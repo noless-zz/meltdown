@@ -31,11 +31,10 @@ env:
   # is dispatched by hand (#812, the owner's choice); a new suite joins the
   # nightly run without a change here.
   SUITE: ${{ inputs.suite || 'nightly' }}
-  # The soak alone measures for 1500 s, so a run that includes it (`soak` or
-  # `all`) waits longer for the game's exit line. timeout-minutes below follows
-  # the same rule; both are written out there because a job's timeout cannot
-  # read env.
-  SUITE_TIMEOUT_SECONDS: ${{ (inputs.suite == 'soak' || inputs.suite == 'all') && 3000 || 900 }}
+  # No wait in seconds is set here (#1517): each script works its own out from
+  # the suites asked for, the sum of their steps' time limits plus a margin
+  # (tools/acceptance_wait.ps1, #1504). A fixed 900 s cut the 27 Nov nightly
+  # run off in m3. tools/check_device_workflow.sh fails if one comes back.
 
 jobs:
   headset:
@@ -43,7 +42,11 @@ jobs:
     # A manual dispatch may pick any branch; only main runs here.
     if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, quest-pc]
-    timeout-minutes: ${{ (inputs.suite == 'soak' || inputs.suite == 'all') && 60 || 30 }}
+    # The backstop behind the script's own wait, the owner's numbers (#1517):
+    # 300 minutes for `nightly` (the scheduled run, which has no inputs) and
+    # `all`, 60 for `soak`, 30 for one suite. Written out, as a job's timeout
+    # cannot read env; the simulator job below has the same line.
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.suite == 'nightly' || inputs.suite == 'all') && 300 || (inputs.suite == 'soak' && 60 || 30) }}
     defaults:
       run:
         shell: powershell
@@ -60,7 +63,7 @@ jobs:
           }
 
       - name: Install the newest build and run the suite
-        run: tools\device_acceptance.ps1 -Suite $env:SUITE -TimeoutSeconds $env:SUITE_TIMEOUT_SECONDS -OutDir build\device-acceptance\headset
+        run: tools\device_acceptance.ps1 -Suite $env:SUITE -OutDir build\device-acceptance\headset
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -75,7 +78,8 @@ jobs:
     # Runs after the headset job whatever its result: both use the one runner.
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: [self-hosted, quest-pc]
-    timeout-minutes: ${{ (inputs.suite == 'soak' || inputs.suite == 'all') && 60 || 30 }}
+    # The same rule as the headset job.
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.suite == 'nightly' || inputs.suite == 'all') && 300 || (inputs.suite == 'soak' && 60 || 30) }}
     defaults:
       run:
         shell: powershell
@@ -94,7 +98,7 @@ jobs:
           }
 
       - name: Run the suite under the simulator, or skip if it cannot start
-        run: tools\simulator_acceptance.ps1 -Suite $env:SUITE -TimeoutSeconds $env:SUITE_TIMEOUT_SECONDS -OutDir build\device-acceptance\simulator
+        run: tools\simulator_acceptance.ps1 -Suite $env:SUITE -OutDir build\device-acceptance\simulator
 
       - uses: actions/upload-artifact@v4
         if: always()

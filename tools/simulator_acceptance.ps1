@@ -14,6 +14,12 @@ unattended: not on Windows, the runner is a service with no desktop, another
 OpenXR runtime is active, or Godot is missing. Frame timing from the simulator
 is not evidence for PRF-1 to PRF-3; only the headset job counts for those.
 
+.PARAMETER TimeoutSeconds
+How long to wait for the game to quit. 0 (the default) works it out from the
+suites asked for, as device_acceptance.ps1 does: the sum of their steps' time
+limits plus a margin (acceptance_wait.ps1, #1504, #1517). Any other value is
+used as given.
+
 .PARAMETER Godot
 The Godot 4.7.2 executable. Defaults to $env:GODOT_PATH, then `godot` on PATH.
 #>
@@ -23,13 +29,15 @@ param(
 	[string]$OutDir = 'build/device-acceptance/simulator',
 	[string]$Godot = '',
 	[string]$ProjectDir = 'game',
-	[int]$TimeoutSeconds = 900,
+	# 0: the sum of the suites' step time limits plus a margin (#1517).
+	[int]$TimeoutSeconds = 0,
 	[int]$ScreenshotEverySeconds = 30,
 	[int]$MaxScreenshots = 10
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'acceptance_common.ps1')
+. (Join-Path $PSScriptRoot 'acceptance_wait.ps1')
 
 $godotVersion = '4.7.2'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -92,6 +100,21 @@ function Save-Screen {
 		Write-Host "Screenshot failed: $($_.Exception.Message)"
 		return $false
 	}
+}
+
+# The same wait as the headset run (#1517): a fixed 900 s is shorter than the
+# nightly suite. The suites are read from -ProjectDir, the game this run starts.
+# Worked out before the checks below, so a run that skips still says its wait
+# and the checks off Windows (test_device_acceptance.sh) can see it.
+if ($TimeoutSeconds -le 0) {
+	# Whole, as .NET reads files from the process's folder, not PowerShell's.
+	$gameDir = $ProjectDir
+	if (Test-Path -LiteralPath $ProjectDir -PathType Container) {
+		$gameDir = (Resolve-Path -LiteralPath $ProjectDir).Path
+	}
+	$wait = Get-AcceptanceWait -Suite $Suite -GameDir $gameDir
+	$TimeoutSeconds = $wait.Seconds
+	Write-Host (Format-AcceptanceWaitLine $wait)
 }
 
 # 1. Preconditions; each missing one is a clean skip with its reason.

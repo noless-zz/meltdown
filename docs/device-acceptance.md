@@ -93,6 +93,13 @@ fails a stuck step at its limit, so the run normally ends long before the wait; 
 matters when the game stops answering. A fixed 900 s cut the 27 November `nightly` run off in
 m3. `-TimeoutSeconds` with any other value is used as given.
 
+`tools/simulator_acceptance.ps1` waits the same way (#1517), reading the suites under its
+`-ProjectDir`. The workflow passes no `-TimeoutSeconds` to either script, and
+`tools/check_device_workflow.sh` fails if it does again. Behind the scripts' own wait stands
+each job's `timeout-minutes`, the owner's numbers: 300 for `nightly` (the scheduled run) and
+`all`, 60 for `soak`, 30 for one suite. Where a script's wait is longer than its job's limit,
+the job's limit ends a run that has stopped answering first.
+
 The progress lines (#1438) match what each poll reads against what earlier polls read, so a
 headset log buffer that dropped its oldest lines between two polls no longer hides the steps
 that ended in between (#1504).
