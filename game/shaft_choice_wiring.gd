@@ -10,8 +10,9 @@ extends RefCounted
 ## 0009): the frame's values reach the rest of `main.gd` idle, so the ship gets
 ## neutral input, and the right stick and A drive `ShaftPanelModel` through the
 ## dev menu's named actions (`DevMenuWiring.actions`). The flat build therefore
-## uses the dev menu's keys: the arrows and Shift. While the session is paused
-## the panel holds still and takes no action.
+## uses the dev menu's keys: the arrows and F, the key that presses A (decision
+## record 0013). While the session is paused the panel holds still and takes
+## no action.
 ##
 ## A confirm calls `RunWiring.choose` and answers the restart that flies the
 ## chosen shaft's level; the view stays dark until then, so the level changes

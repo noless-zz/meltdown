@@ -101,9 +101,10 @@ func test_stepping_choosing_and_closing_with_a_held_never_reaches_the_ship() -> 
 	if problem == "":
 		problem = _frame(main, _values(), start_speed, "the release frame")
 	if problem == "":
+		# A moves the ship down in flight since decision record 0013 (#1542).
 		main.call("apply_controls", _values({A: true}))
-		if not (main.get("input_source") as LatestInputSource).latest_input().afterburner:
-			problem = "a fresh A after the release did not boost"
+		if (main.get("input_source") as LatestInputSource).latest_input().thrust_q.y != -ShipInput.SCALE:
+			problem = "a fresh A after the release did not move the ship down"
 	main.free()
 	return problem
 

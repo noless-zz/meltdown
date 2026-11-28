@@ -69,11 +69,11 @@ static func default_layout() -> Dictionary:
 		"yaw": {"right_stick_x": 1.0},
 		"pitch": {"right_stick_y": 1.0},
 		"roll": {"left_grip": -1.0, "right_grip": 1.0},
-		# The upper face buttons, rather than triggers, which fire: down on Y
-		# mirrors up on B (decision record 0004, #613).
-		"lift": {"left_button_upper": -1.0, "right_button_upper": 1.0},
-		# A, away from the thumb that holds the left stick forward (#149).
-		"afterburner": {"right_button_lower": 1.0},
+		# Up on B and down on A, together under the right thumb (decision
+		# record 0013, #1542); the triggers fire.
+		"lift": {"right_button_lower": -1.0, "right_button_upper": 1.0},
+		# X: the same button in every layout and in the gripped scheme (0013).
+		"afterburner": {"left_button_lower": 1.0},
 		"fire_primary": {"right_trigger": 1.0},
 		# The one control decision record 0004 left free (#312).
 		"slot_part": {"right_stick_click": 1.0},

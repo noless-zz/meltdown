@@ -106,8 +106,9 @@ func test_the_mirrored_file_moves_every_control_to_the_other_hand() -> String:
 			pressed[button] = true
 		if swapped != b["buttons"]:
 			return "tick %d: buttons %s, mirrored %s" % [tick, a["buttons"], b["buttons"]]
-	# Sticks, grips, a trigger and both kinds of face button are all exercised.
-	for button: String in ["left_button_upper", "right_button_upper", "right_button_lower"]:
+	# Sticks, grips, a trigger and the three bound face buttons are all exercised:
+	# B up, A down and X boost (decision record 0013, #1542).
+	for button: String in ["right_button_upper", "right_button_lower", "left_button_lower"]:
 		if not pressed.has(button):
 			return "the flight never presses %s" % button
 	return ""
