@@ -25,7 +25,7 @@ const RING_Z_M: float = -0.0005
 
 ## Whether the picture fills the face now.
 var filled: bool = false
-## The drawing's part of the face (`HubFittingFill.plan`), 0 while not filled.
+## The part of the face the drawing paints (`HubFittingFill.plan`), 0 while not filled.
 var picture_share: float = 0.0
 var hull_share: float = 0.0
 ## A slot icon's size on the face, metres, and the last plan made.

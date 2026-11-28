@@ -16,14 +16,19 @@ const CAPTION_STEP_M: float = 0.006
 const OVER_A_SLOT: float = 10.0
 const BY_ANOTHER: float = 1.0
 const OVER_ITSELF: float = 1000.0
+## The painted share is counted on a grid this fine: fine enough that a 36 mm
+## icon spans about 18 cells, coarse enough to count on every redraw.
+const SHARE_STEP_M: float = 0.002
 
 ## Everything `HubFittingPicture` needs to place the drawing `drawing`
 ## (`HubFitBay.drawing`) on a face of `face` metres with look `look`:
 ## {"scale": the ship node's, "origin": its place on the face, "icon_m",
 ## "slots": slot name to its place on the face, "selected": the selected
 ## slot's name or "", "box": the face inside the margins, "picture": the
-## rectangle round hull, icons and ring, "picture_share": that rectangle's part
-## of the face, "hull_share": the hull shape's own part of the face}.
+## rectangle round hull, icons and ring, "picture_share": the part of the face
+## actually painted by hull, icons and ring (`painted_share`; the rectangle
+## round a thin or diagonal ship would claim far more), "hull_share": the hull
+## shape's own part of the face}.
 static func plan(drawing: Dictionary, face: Vector2, look: Dictionary) -> Dictionary:
 	var outline: Array = drawing["outline"]
 	var bounds: Rect2 = Rect2(outline[0], Vector2.ZERO)
@@ -47,9 +52,42 @@ static func plan(drawing: Dictionary, face: Vector2, look: Dictionary) -> Dictio
 			selected = slot["slot"]
 		picture = picture.merge(around(at, icon * (HubFittingView.SELECTED_RING if slot["selected"] else 1.0)))
 	var whole: Rect2 = Rect2(-face * 0.5, face)
+	var hull: PackedVector2Array = PackedVector2Array()
+	for point: Vector2 in outline:
+		hull.append(origin + point * scale)
+	var discs: Array[Vector3] = []
+	for slot: String in slots:
+		discs.append(Vector3(slots[slot].x, slots[slot].y, icon * (HubFittingView.SELECTED_RING if slot == selected else 1.0) * 0.5))
 	return {"scale": scale, "origin": origin, "icon_m": icon, "slots": slots, "selected": selected, "box": box,
-		"picture": picture, "picture_share": picture.intersection(whole).get_area() / whole.get_area(),
+		"picture": picture, "picture_share": painted_share(hull, discs, face),
 		"hull_share": area(outline) * scale.x * scale.y / whole.get_area()}
+
+
+## The part of a face of `face` metres (centred on the origin) painted by the
+## polygon `hull` or any of `discs` (x, y the middle, z the radius), each spot
+## counted once however many shapes lie over it. Counted at the middles of
+## `SHARE_STEP_M` cells, so the answer is the same for the same drawing.
+static func painted_share(hull: PackedVector2Array, discs: Array[Vector3], face: Vector2) -> float:
+	var columns: int = maxi(1, roundi(face.x / SHARE_STEP_M))
+	var lines: int = maxi(1, roundi(face.y / SHARE_STEP_M))
+	var cell: Vector2 = Vector2(face.x / columns, face.y / lines)
+	var reach: Rect2 = Rect2(hull[0], Vector2.ZERO) if not hull.is_empty() else Rect2()
+	for point: Vector2 in hull:
+		reach = reach.expand(point)
+	var painted: int = 0
+	for line: int in lines:
+		for column: int in columns:
+			var spot: Vector2 = -face * 0.5 + Vector2(column + 0.5, line + 0.5) * cell
+			if _in_a_disc(spot, discs) or (reach.has_point(spot) and Geometry2D.is_point_in_polygon(spot, hull)):
+				painted += 1
+	return float(painted) / float(columns * lines)
+
+
+static func _in_a_disc(spot: Vector2, discs: Array[Vector3]) -> bool:
+	for disc: Vector3 in discs:
+		if spot.distance_squared_to(Vector2(disc.x, disc.y)) <= disc.z * disc.z:
+			return true
+	return false
 
 
 ## Where a caption `size` metres across goes for the selected slot of
