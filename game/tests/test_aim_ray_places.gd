@@ -72,7 +72,7 @@ func test_the_ray_shows_at_the_base_the_shaft_choice_and_the_open_menu() -> Stri
 	if problem == "" and not _shown(rig, ray):
 		problem = "no ray in the open dev menu"
 	if problem == "" and ray.shows_dot():
-		problem = "the ray lands on something in the dev menu, which has no targets yet"
+		problem = "the ray lands on something in the dev menu though it points at no row"
 	rig.free()
 	return problem
 
