@@ -64,8 +64,8 @@ static func label_sizes(root: Node, ancestor: Node, cap_ratio: float, fov_deg: f
 	var found: Array[Dictionary] = []
 	for child: Node in root.find_children("*", "Label3D", true, false):
 		var label: Label3D = child as Label3D
-		if not shown_under(label, ancestor) or label.text.strip_edges() == "":
-			continue
+		if not shown_under(label, ancestor) or label.text.strip_edges() == "" or label.has_meta(HubWarm.UNSEEN):
+			continue  # Hidden, empty, or behind a screen's face where no pilot reads it (#1537).
 		var at: Transform3D = in_space_of(label, ancestor)
 		var scale: float = at.basis.get_scale().y
 		var cap: float = cap_height_m(label.font_size, label.pixel_size, cap_ratio, scale)

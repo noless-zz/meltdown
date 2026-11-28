@@ -52,6 +52,10 @@ var top: int = 0
 var fit_slot: String = ""
 ## The Workbench's face (`HubLocker.TREE` or `LOCKER`); view state, never saved.
 var face: String = HubLocker.TREE
+## The station's rows as last read and what they were read for (#1537): a stick
+## step asks for them a dozen times and the model has not changed in between.
+var _kept_rows: Array[Dictionary] = []
+var _kept_for: String = ""
 
 
 func _init(p_model: HubModel) -> void:
@@ -67,6 +71,7 @@ func page_id() -> String:
 ## Uses station `id`'s rows from now on and selects its first row; an unknown id
 ## goes back to the pages.
 func choose_station(id: String) -> void:
+	_kept_for = ""
 	station = id if HubStationPages.STATIONS.has(id) else ""
 	fit_slot = ""
 	face = HubLocker.TREE
@@ -98,7 +103,10 @@ func selected_line() -> int:
 
 
 ## Moves the selection by `delta` rows, stopping at the first and last.
+## `move(0)` reads the rows afresh, for a model changed from outside.
 func move(delta: int) -> void:
+	if delta == 0:
+		_kept_for = ""
 	var count: int = _selectable().size()
 	row = clampi(row + delta, 0, count - 1) if count > 0 else -1
 	_scroll()
@@ -171,6 +179,7 @@ func press() -> String:
 				resumed = result
 			else:
 				reason = str(result)
+	_kept_for = ""  # The press may have changed the model.
 	if reason == "" and fit_slot != "" and action.get("action", "") in [ACTION_FIT, ACTION_MOVE]:
 		_select_slot("", fit_slot)  # Fitted: back on the ship, on the slot just filled.
 	move(0)  # The rows may have changed; keep the selection on one.
@@ -246,9 +255,14 @@ func _rows() -> Array[Dictionary]:
 
 
 func _station_rows() -> Array[Dictionary]:
-	if station == HubFitBay.STATION:
-		return HubFitBay.rows(model, fit_slot)
-	return HubLocker.rows(model) if _locker() else HubStationPages.rows(model, station)
+	var wanted: String = "%s|%s|%s" % [station, fit_slot, face]
+	if _kept_for != wanted:
+		if station == HubFitBay.STATION:
+			_kept_rows = HubFitBay.rows(model, fit_slot)
+		else:
+			_kept_rows = HubLocker.rows(model) if _locker() else HubStationPages.rows(model, station)
+		_kept_for = wanted
+	return _kept_rows
 
 
 ## Whether the Workbench shows its tree (or its Parts Locker) now.

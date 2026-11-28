@@ -34,5 +34,6 @@
 	"unlock_glow_seconds": 0.6,
 	"unlock_glow_hold_seconds": 0.8,
 	"unlock_glow_alpha": 0.35,
-	"unlock_glow_scale": 1.9
+	"unlock_glow_scale": 1.9,
+	"warm_seconds": 1.0
 }

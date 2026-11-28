@@ -136,6 +136,7 @@ func test_the_bars_take_the_change_words_off_the_rows() -> String:
 	if hub.lines().has(words) or hub.rows_shown() != hub.model.config.fit_bars.compare_rows_visible:
 		return "with bars the rows are %s, %d shown" % [hub.lines(), hub.rows_shown()]
 	hub.model.config.fit_bars = HubFitBars.new()  # A file without the section keeps its words.
+	hub.move(0)  # Changed from outside the hub text: its kept rows are read afresh (#1537).
 	FitBay._select(hub, mount)
 	if not hub.lines().has(words) or not hub.drawing()["board"].is_empty():
 		return "without bars the rows are %s" % [hub.lines()]
