@@ -92,6 +92,7 @@ func test_strip_to_stock_unmounts_everything_and_loses_nothing() -> String:
 		var reason: String = model.fit(fit[0], fit[1])
 		if reason != "":
 			return "fit %s: %s" % [fit, reason]
+	hub.move(0)  # Fitted from outside the hub text: its kept rows are read afresh (#1537).
 	var crafted: Array[String] = model.profile.crafted.duplicate()
 	if not _select(hub, {"action": HubText.ACTION_STRIP}) or hub.press() != "":
 		return "no strip row, or it was refused"
