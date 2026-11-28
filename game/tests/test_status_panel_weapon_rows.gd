@@ -93,6 +93,7 @@ func test_the_row_count_follows_the_ships_slots_and_the_hold_moves_under_them() 
 
 func test_every_weapon_row_draws_only_with_the_weapon_row() -> String:
 	var panel: StatusPanel = StatusPanel.new()
+	panel.show_rows(StatusPanelRowList.FIGHT)  # The shipped file lists none since #1462.
 	panel.show_weapons(["Pulse Cannon", "", "Arc Lance"] as Array[String])
 	var drawn: bool = true
 	for label: Label3D in panel.weapon_rows.labels:
