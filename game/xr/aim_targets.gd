@@ -15,8 +15,11 @@ extends RefCounted
 ## the dev menu is open. Everywhere else, which is flight, it reports nothing
 ## to show. The base needs the room to hold the camera, not only to be visible,
 ## because a room left visible without the camera would let the ray be drawn
-## over the mine, which is what the owner saw (#1503). In the dev menu the ray
-## lands on nothing yet: it reaches its length and fades (#1470 adds rows).
+## over the mine, which is what the owner saw (#1503). While the dev menu is
+## open the ray ends on the row the menu's pick (`DevMenuPoint`) chooses, at
+## the base, the shaft choice and in flight alike, and fades at its length
+## when it picks none (#1519): the menu draws over everything and takes the
+## controls, so a station or entry behind it is not what a press would choose.
 
 const WHERE_BASE: String = "base"
 const WHERE_SHAFT: String = "shaft"
@@ -29,22 +32,26 @@ var shaft_shapes: ShaftPanelShapes = ShaftPanelShapes.load_file()
 ## For the aim pose `aim` (in `rig`'s space): {"shown": true where the ray
 ## shows, "hit": the landing point in `rig`'s space, or null for none,
 ## "where": `WHERE_BASE`, `WHERE_SHAFT`, `WHERE_MENU`, or "" in flight}. The
-## base and the shaft choice come first, so the dev menu opened there keeps
-## their landing point and their labels.
+## base and the shaft choice still name the place with the dev menu open there,
+## so their labels stay; the open menu alone decides the landing point (#1519).
 func find(rig: Node, aim: Transform3D) -> Dictionary:
 	var none: Dictionary = {"shown": false, "hit": null, "where": ""}
 	if rig == null:
 		return none
+	var menu: DevMenu = rig.get_node_or_null(DevMenu.NODE_NAME) as DevMenu
+	var menu_open: bool = menu != null and menu.visible
+	var menu_hit: Variant = DevMenuPoint.hit(menu, aim) if menu_open else null
 	var stations: HubStations = rig.get_node_or_null(HubStations.NODE_NAME) as HubStations
 	var room: HubRoom = rig.get_node_or_null(HubRoom.NODE_NAME) as HubRoom
 	if stations != null and room != null and stations.visible and room.hides_mine():
-		return {"shown": true, "hit": station_hit(stations, room, aim), "where": WHERE_BASE}
+		var at_station: Variant = menu_hit if menu_open else station_hit(stations, room, aim)
+		return {"shown": true, "hit": at_station, "where": WHERE_BASE}
 	var panel: ShaftPanel = rig.get_node_or_null(ShaftPanel.NODE_NAME) as ShaftPanel
 	if panel != null and panel.visible:
-		return {"shown": true, "hit": shaft_hit(panel, aim, shaft_radius()), "where": WHERE_SHAFT}
-	var menu: DevMenu = rig.get_node_or_null(DevMenu.NODE_NAME) as DevMenu
-	if menu != null and menu.visible:
-		return {"shown": true, "hit": null, "where": WHERE_MENU}
+		var at_entry: Variant = menu_hit if menu_open else shaft_hit(panel, aim, shaft_radius())
+		return {"shown": true, "hit": at_entry, "where": WHERE_SHAFT}
+	if menu_open:
+		return {"shown": true, "hit": menu_hit, "where": WHERE_MENU}
 	return none
 
 
