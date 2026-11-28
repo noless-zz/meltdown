@@ -20,8 +20,8 @@ const STEP_IDS: Array[String] = ["shaft_rewards", "shaft_rewards_steady"]
 const RECORD_SWITCH: String = "MELTDOWN_RECORD_M4"
 const RecordSwitch := preload("res://tests/record_switch.gd")
 const BotSweep := preload("res://tests/bot_escape_sweep.gd")
-## Level 1 takes about 7,200 ticks and level 2 up to about 10,000.
-const FRAME_LIMIT: int = 30000
+## Level 1 takes about 7,200 ticks and level 2 up to about 10,000; the runner flies both steps.
+const FRAME_LIMIT: int = 60000
 ## The longest the recorder lets the bot fly level 2: 10 minutes of ticks.
 const RECORD_TICK_LIMIT: int = 36000
 
@@ -132,23 +132,27 @@ func test_two_steps_take_different_shafts_and_pin_different_counts() -> String:
 	return ""
 
 
-## Each step alone, as the headset flies it: every check passes on the chosen shaft's level.
-func test_the_runner_passes_each_step() -> String:
-	for step_id: String in STEP_IDS:
-		var runner: AcceptanceRunner = _run(step_id)
-		var problem: String = ""
-		if runner.exit_code != AcceptanceRunner.EXIT_PASS or not runner.reports[0].passed():
-			problem = "%s: exit %d: %s" % [step_id, runner.exit_code, "\n".join(runner.messages)]
-		else:
-			var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
-			var found: AcceptanceStep = step(step_id)
+## Both steps in one suite, as the headset flies m4: every check passes on each chosen
+## shaft's level, and the last one's kinds_reachable (#1540) adds up both flights.
+func test_the_runner_passes_both_steps() -> String:
+	var runner: AcceptanceRunner = _run(STEP_IDS)
+	var problem: String = ""
+	if runner.exit_code != AcceptanceRunner.EXIT_PASS or not runner.reports[0].passed():
+		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
+	else:
+		for index: int in STEP_IDS.size():
+			var measured: Dictionary = runner.reports[0].steps[index]["measurements"]
+			var found: AcceptanceStep = step(STEP_IDS[index])
 			var want: String = AcceptanceShaftStep.offer_for(12345)[found.shaft_index]
 			if measured.get("shaft") != want or measured.get("level_source") != _level_source(found):
-				problem = "%s measured %s, expected shaft %s" % [step_id, measured, want]
-		_done(runner)
-		if problem != "":
-			return problem
-	return ""
+				problem = "%s measured %s, expected shaft %s" % [found.id, measured, want]
+			elif measured.get("depth") != 2 or measured.get("banked_by_kind") != measured.get("collected"):
+				problem = "%s banked %s at depth %s" % [found.id, measured.get("banked_by_kind"), measured.get("depth")]
+		var last: Dictionary = runner.reports[0].steps[-1]["measurements"]
+		if problem == "" and last.get("reachable_kinds") != "cell_salts, circuit_shards, core_glass, scrap_alloy":
+			problem = "the last step judged the kinds %s" % last.get("reachable_kinds")
+	_done(runner)
+	return problem
 
 
 func test_shaft_fields_are_checked() -> String:
@@ -205,12 +209,12 @@ func _on_quit(code: int) -> void:
 	_quit_codes.append(code)
 
 
-func _run(step_id: String) -> AcceptanceRunner:
+func _run(step_ids: Array[String]) -> AcceptanceRunner:
 	_quit_codes.clear()
 	var suite: AcceptanceSuite = AcceptanceSuite.load_file(SUITE_PATH)
 	var kept: Array[AcceptanceStep] = []
 	for found: AcceptanceStep in suite.steps:
-		if found.id == step_id:
+		if step_ids.has(found.id):
 			kept.append(found)
 	suite.steps = kept
 	var suites: Array[AcceptanceSuite] = [suite]

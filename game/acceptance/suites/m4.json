@@ -34,7 +34,7 @@
 			"replay": "res://acceptance/replays/run_advances.replay",
 			"shaft": 0,
 			"next_replay": "res://acceptance/replays/shaft_rewards_deep.replay",
-			"checks": ["final_hash", "outcome", "no_script_errors", "collected"],
+			"checks": ["final_hash", "outcome", "no_script_errors", "kinds_reachable", "collected"],
 			"expected_hash": 639878521,
 			"expected_outcome": "ESCAPED",
 			"expected_collected": {"cell_salts": 3, "circuit_shards": 2, "core_glass": 1, "scrap_alloy": 2}
@@ -45,7 +45,7 @@
 			"replay": "res://acceptance/replays/run_advances.replay",
 			"shaft": 2,
 			"next_replay": "res://acceptance/replays/shaft_rewards_steady.replay",
-			"checks": ["final_hash", "outcome", "no_script_errors", "collected"],
+			"checks": ["final_hash", "outcome", "no_script_errors", "kinds_reachable", "collected"],
 			"expected_hash": 1697988341,
 			"expected_outcome": "ESCAPED",
 			"expected_collected": {"core_glass": 1}
