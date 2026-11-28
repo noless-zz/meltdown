@@ -8,6 +8,15 @@ extends RefCounted
 ## (`XRRig.point_ray`) all ask this one place, so the highlight, the ray and the
 ## hand it hangs from always agree.
 ##
+## The stick that steps and the button that confirms sit on that same hand
+## (#1496, the owner's answer of 2026-11-28: a left-handed pilot should not have
+## to switch hands at the base): the right stick and A, or the left stick and X.
+## `DevMenuWiring.actions` reads both through `stick_in` and `confirm_held`, so
+## the base, the shaft choice, the open menu and the checklist page agree, and
+## another way to confirm is added in `confirm_held` alone. The end screens ask
+## `confirm_button`. The menu button is not part of this: the tap and the reset
+## hold stay on the left controller (decision records 0004, 0009).
+##
 ## In the flat simulator the controllers report untracked, so tests and
 ## acceptance checks can script a pose per hand (`script_pose`, DEV-6). A
 ## scripted pose is ignored while a headset session runs, so a headset never
@@ -17,6 +26,9 @@ extends RefCounted
 const LEFT: String = "left"
 const RIGHT: String = "right"
 const NODE_NAMES: Dictionary[String, String] = {LEFT: "LeftHand", RIGHT: "RightHand"}
+## The aiming hand's controls, named without the hand as `ControlLabelSet` does.
+const STICK: String = "stick"
+const CONFIRM_BUTTON: String = "button_lower"
 ## Metadata on the rig holding scripted poses: {hand: Transform3D in the rig's space}.
 const SCRIPTED_META: StringName = &"meltdown_scripted_aim"
 
@@ -42,8 +54,34 @@ func pose() -> Dictionary:
 static func hand_on(p_rig: Node) -> String:
 	if p_rig == null:
 		return RIGHT
-	var mapping: ThumbstickMapping = p_rig.get("mapping") as ThumbstickMapping
+	return hand_for(p_rig.get("mapping") as ThumbstickMapping)
+
+
+## The hand that points under `mapping`: `LEFT` in left-handed mode, `RIGHT`
+## otherwise and without a mapping.
+static func hand_for(mapping: ThumbstickMapping) -> String:
 	return LEFT if mapping != null and mapping.left_handed else RIGHT
+
+
+## The sampled value that is `p_hand`'s stick: `right_stick` or `left_stick`.
+static func stick_name(p_hand: String) -> String:
+	return "%s_%s" % [p_hand, STICK]
+
+
+## The button that confirms on `p_hand`: A (`right_button_lower`) or X.
+static func confirm_button(p_hand: String) -> String:
+	return "%s_%s" % [p_hand, CONFIRM_BUTTON]
+
+
+## `p_hand`'s stick in a frame's sampled `values`.
+static func stick_in(values: Dictionary, p_hand: String) -> Vector2:
+	return values.get(stick_name(p_hand), Vector2.ZERO)
+
+
+## True while `p_hand` confirms in a frame's sampled `values`.
+static func confirm_held(values: Dictionary, p_hand: String) -> bool:
+	var buttons: Dictionary = values.get("buttons", {})
+	return bool(buttons.get(confirm_button(p_hand), false))
 
 
 ## The aiming hand's controller node under `p_rig`, or null.

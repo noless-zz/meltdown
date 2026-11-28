@@ -21,7 +21,8 @@ extends RefCounted
 ##
 ## Each shaft is drawn as a thing with gauges from `ShaftPanelShapes` (#1320),
 ## and pointing the aiming hand's controller at a shaft or row highlights it, as
-## at the hub's stations (`AimHand`: the left one in left-handed mode, #1470); the stick still steps and A still confirms. It is
+## at the hub's stations (`AimHand`: the left one in left-handed mode, #1470); that hand's
+## stick still steps and its lower button still confirms (A, or X when left-handed, #1496). It is
 ## presentation only: the shafts' rules and data are not read from here.
 ##
 ## A run with a save store gets one more row after the shafts, "Suspend run"
@@ -85,7 +86,7 @@ func open(run: RunWiring, collected: Dictionary, rescued: int = 0) -> bool:
 func read(values: Dictionary) -> Dictionary:
 	if not is_open():
 		return values
-	_actions = DevMenuWiring.actions(values)
+	_actions = DevMenuWiring.actions(values, aiming.hand())
 	return DevMenuWiring.neutral(values)
 
 

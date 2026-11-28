@@ -20,7 +20,8 @@ extends RefCounted
 ## pulses, silenced whenever an end screen or the shaft choice is up; `main.gd`
 ## does not call `update` while the base is open, so it never sounds there.
 
-## The A button, on the right Touch controller in either hand mode.
+## The A button: the restart press in right-handed mode. Left-handed, the
+## pointing hand's twin, X, restarts (`restart_button`, #1496).
 const RESTART_BUTTON: String = "right_button_lower"
 ## The flat build's restart key, read here so `main.gd` stays short, and the
 ## button name that counts as it, so tests can press it without a keyboard.
@@ -45,6 +46,9 @@ var level_start: LevelStart = null
 ## The lists the screen was last told to show; read where there is no screen node.
 var lists_shown: String = ""
 
+## Says which hand confirms (#1496); its rig is set by `attach`.
+var aiming: AimHand = AimHand.new()
+
 var _last_alpha: float = 0.0
 
 var _restart_held: bool = false
@@ -60,6 +64,7 @@ func attach(rig: Node3D, left: XRController3D, right: XRController3D, p_level_st
 	hull_warning.attach(rig)
 	escape.attach(rig)
 	if rig != null:
+		aiming.rig = rig
 		cover.attach(rig)
 		hands.attach(rig)
 	if screen != null or rig == null:
@@ -68,9 +73,14 @@ func attach(rig: Node3D, left: XRController3D, right: XRController3D, p_level_st
 	rig.add_child(screen)
 
 
-## Reads this frame's buttons: A, or Enter in the flat build, restarts.
+## The button that restarts now: A, or X in left-handed mode.
+func restart_button() -> String:
+	return AimHand.confirm_button(aiming.hand())
+
+
+## Reads this frame's buttons: the restart button, or Enter in the flat build, restarts.
 func read_buttons(buttons: Dictionary) -> void:
-	_restart_held = bool(buttons.get(RESTART_BUTTON, false)) or bool(buttons.get(KEYBOARD_BUTTON, false)) \
+	_restart_held = bool(buttons.get(restart_button(), false)) or bool(buttons.get(KEYBOARD_BUTTON, false)) \
 		or Input.is_physical_key_pressed(KEYBOARD_KEY)
 
 

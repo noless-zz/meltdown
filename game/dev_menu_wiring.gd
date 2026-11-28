@@ -8,7 +8,8 @@ extends RefCounted
 ##
 ## While the menu is open it takes the controls: the frame's values reach the
 ## rest of `main.gd` idle, so the ship gets neutral input and drifts to a stop
-## the way the flight test holds it, and the right stick, A, B, Y and the
+## the way the flight test holds it, and the pointing hand's stick and lower
+## button (`AimHand`: left and X when left-handed, #1496), B, Y and the
 ## triggers drive the menu's named actions instead. Only the menu button
 ## passes through, so a hold still resets. The frame it closes is idle too,
 ## and a stick, trigger or button still held then stays away from the ship
@@ -39,10 +40,8 @@ extends RefCounted
 const STICK_STEP: float = 0.6
 ## A trigger pulled this far steps the seed by ten.
 const TRIGGER_STEP: float = 0.5
-## Button -> menu action while the menu is open. A confirms, as it restarts
-## after a loss; B and Y step the seed up and down, as they lift the ship.
+## Button -> menu action beside the pointing hand's confirm: B and Y step the seed in both hand modes.
 const BUTTON_ACTIONS: Dictionary[String, String] = {
-	"right_button_lower": DevMenuModel.CONFIRM,
 	"right_button_upper": DevMenuModel.SEED_UP,
 	"left_button_upper": DevMenuModel.SEED_DOWN,
 }
@@ -193,6 +192,7 @@ func read(values: Dictionary, now: float = MenuTap.steady_seconds()) -> Dictiona
 	where.show_sign(menu.model.update_version)
 	var was_open: bool = is_open()
 	var before: Dictionary = MenuSoundTable.state(menu)
+	var held: Dictionary = actions(values, AimHand.hand_for(mapping))  # The hand as the frame began.
 	var result: String = ""
 	if blocked() or (is_open() and menu.model.place != where.place()):
 		menu.close()
@@ -201,10 +201,10 @@ func read(values: Dictionary, now: float = MenuTap.steady_seconds()) -> Dictiona
 	if is_open():
 		for entry: DevMenuEntry in entries:
 			entry.follow(menu.model)  # Refresh and Swivel chair follow a Comfort choice.
-		result = menu.update(actions(values))
+		result = menu.update(held)
 		apply(result)
-	sounds.hear(before, actions(values), result, now)
-	(entry_for(DevMenuSpec.KIND_FOVEATION) as DevMenuFoveation).read(values, is_open(), now, _restarts.rig)  # #1523.
+	sounds.hear(before, held, result, now)
+	(entry_for(DevMenuSpec.KIND_FOVEATION) as DevMenuFoveation).read(bool(held[DevMenuModel.CONFIRM]), is_open(), now, _restarts.rig)  # #1523.
 	_show_panel(not is_open())
 	if _session_of.is_valid():
 		DevMenuPause.hold(_session_of.call() as LocalSession, is_open())
@@ -215,15 +215,16 @@ func read(values: Dictionary, now: float = MenuTap.steady_seconds()) -> Dictiona
 	return neutral(values)
 
 
-## The menu's named actions held in `values`.
-static func actions(values: Dictionary) -> Dictionary:
-	var stick: Vector2 = values.get("right_stick", Vector2.ZERO)
+## The menu's named actions held in `values`; `hand` steps and confirms (`AimHand`, #1496).
+static func actions(values: Dictionary, hand: String = AimHand.RIGHT) -> Dictionary:
+	var stick: Vector2 = AimHand.stick_in(values, hand)
 	var buttons: Dictionary = values.get("buttons", {})
 	var held: Dictionary = {
 		DevMenuModel.UP: stick.y >= STICK_STEP,
 		DevMenuModel.DOWN: stick.y <= -STICK_STEP,
 		DevMenuModel.LEFT: stick.x <= -STICK_STEP,
 		DevMenuModel.RIGHT: stick.x >= STICK_STEP,
+		DevMenuModel.CONFIRM: AimHand.confirm_held(values, hand),
 		DevMenuModel.SEED_UP_FAR: float(values.get("right_trigger", 0.0)) >= TRIGGER_STEP,
 		DevMenuModel.SEED_DOWN_FAR: float(values.get("left_trigger", 0.0)) >= TRIGGER_STEP,
 	}

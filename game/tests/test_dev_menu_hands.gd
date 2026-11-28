@@ -42,17 +42,13 @@ static func _select(model: DevMenuModel, kind: String) -> void:
 	DevMenuWalk.select(model, kind, func(action: String) -> void: _tap(model, action))
 
 
-## Walks the wiring's open menu to `kind`, steps it right once and confirms.
-static func _choose(wiring: DevMenuWiring, kind: String, at: float) -> float:
+## Walks the wiring's open menu to `kind`, steps it right once and confirms,
+## with `hand`'s stick and lower button: the hand that points (#1496).
+static func _choose(wiring: DevMenuWiring, kind: String, at: float, hand: String = AimHand.RIGHT) -> float:
 	var now: float = at
-	now = DevMenuWalk.select_wired(wiring, kind, now)
-	var right: Dictionary = _values()
-	right["right_stick"] = Vector2(1.0, 0.0)
-	wiring.read(right, now)
-	wiring.read(_values(), now + FRAME)
-	wiring.read(_values({"right_button_lower": true}), now + 0.1)
-	wiring.read(_values(), now + 0.1 + FRAME)
-	return now + 0.2
+	now = DevMenuWalk.select_wired(wiring, kind, now, hand)
+	now = DevMenuWalk.press_wired(wiring, DevMenuModel.RIGHT, now, hand)
+	return DevMenuWalk.press_wired(wiring, DevMenuModel.CONFIRM, now, hand)
 
 
 func test_the_shipped_menu_lists_hands_and_pitch_after_controls() -> String:
@@ -163,10 +159,16 @@ func test_choosing_left_handed_swaps_the_labels_saves_and_prints_the_line() -> S
 	var now: float = _choose(wiring, DevMenuSpec.KIND_HANDS, 1.3)
 	var after_hands: Dictionary = ControlLabels.for_mapping(mapping)
 	var hands_line: String = chosen.lines[chosen.lines.size() - 1] if not chosen.lines.is_empty() else ""
-	_choose(wiring, DevMenuSpec.KIND_PITCH, now)
+	# The menu is now the left hand's: the right stick and A no longer drive it (#1496).
+	var selected: int = wiring.menu.model.selected
+	now = DevMenuWalk.press_wired(wiring, DevMenuModel.DOWN, now)
+	var right_moved: bool = wiring.menu.model.selected != selected
+	_choose(wiring, DevMenuSpec.KIND_PITCH, now, AimHand.LEFT)
 	var open: bool = wiring.is_open()
 	var pitch_line: String = chosen.lines[chosen.lines.size() - 1] if not chosen.lines.is_empty() else ""
 	wiring.menu.free()
+	if right_moved:
+		return "after hands:left the right stick still steps the menu"
 	if not mapping.left_handed or not mapping.invert_pitch:
 		return "the mapping is left-handed %s, inverted %s" % [mapping.left_handed, mapping.invert_pitch]
 	if after_hands == right_labels:

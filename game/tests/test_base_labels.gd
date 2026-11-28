@@ -65,8 +65,8 @@ func test_shipped_file_names_only_what_acts_there() -> String:
 		return loaded.error
 	if loaded.labels != SHIPPED:
 		return "labels %s" % [loaded.labels]
-	if loaded.mirror_left_handed:
-		return "the base reads the right stick and A in both hand modes"
+	if not loaded.mirror_left_handed:
+		return "the base reads the left stick and X in left-handed mode (#1496), so the labels must mirror"
 	for text: String in loaded.labels.values():
 		for flight_word: String in ["fire", "boost", "nose", "strafe"]:
 			if text.contains(flight_word):
@@ -100,9 +100,6 @@ func test_bad_key_names_its_field_and_leaves_no_labels() -> String:
 
 func test_hand_modes() -> String:
 	var shipped: BaseLabels = BaseLabels.load_file()
-	if shipped.for_hand_mode(false) != SHIPPED or shipped.for_hand_mode(true) != SHIPPED:
-		return "the shipped labels moved: %s" % [shipped.for_hand_mode(true)]
-	shipped.mirror_left_handed = true
 	var mirrored: Dictionary = {
 		"left_stick": "step",
 		"left_button_lower": "select / launch",
@@ -112,6 +109,13 @@ func test_hand_modes() -> String:
 		return "mirrored %s" % [shipped.for_hand_mode(true)]
 	if shipped.for_hand_mode(false) != SHIPPED:
 		return "right-handed moved when mirrored: %s" % [shipped.for_hand_mode(false)]
+	for control: String in mirrored:  # Each label names the control `AimHand` reads there.
+		if control != ResetHold.BUTTON and control != AimHand.stick_name(AimHand.LEFT) \
+				and control != AimHand.confirm_button(AimHand.LEFT):
+			return "left-handed, %s is labelled but the left hand does not read it" % control
+	shipped.mirror_left_handed = false
+	if shipped.for_hand_mode(true) != SHIPPED:
+		return "with the mirror off the labels moved: %s" % [shipped.for_hand_mode(true)]
 	return ""
 
 
