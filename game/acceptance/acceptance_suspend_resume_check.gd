@@ -86,7 +86,7 @@ static func _run(step: AcceptanceStep, main: Node, flown: bool, measurements: Di
 		return [AcceptanceReport.RESULT_FAIL, "the save is still there after the resume"]
 	var plan: RunPlan = AcceptanceRunStep.plan_for(step.run_seed)
 	var want: String = LevelSwitch.seed_source(plan.level_seed_through(1, run.shafts, first),
-		float(run.shafts.risks[first]["robot_count"]))
+		float(run.shafts.risks[first]["robot_count"]), plan.depth(1))
 	var session: LocalSession = main.get("session")
 	var actual: int = AcceptanceStepLevel.level_hash(session.replay)
 	measurements["next_level_source"] = level_start.source

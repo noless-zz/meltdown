@@ -19,8 +19,10 @@ const PINNED_SHAFTS: Array[String] = ["deep", "hot", "deep", "steady"]
 ## the line gained `robot_scales`.
 ## #1195 adds the loss fields after the older summary fields, which keep their
 ## values: lost on level 3, ship destroyed.
-const PINNED_PLAIN_LINE: String = 'MELTDOWN_BOT_RUN {"seed":12345,"planned":5,"flown":3,"escaped":2,"ended":"LOST ship destroyed","robot_scales":[1.00,1.30,1.10]}'
-const PINNED_PLAIN_SUMMARY: String = 'MELTDOWN_BOT_RUNS {"runs":1,"completed":0,"rate":0.0000,"levels_flown":3,"levels_escaped":2,"lost_by_level":[0,0,1],"lost_by_outcome":{"destroyed":1,"timed_out":0,"not_flown":0}}'
+## #1540 places the warden from level 2, so levels 2 to 5 are other levels than
+## before: the run now completes all five. Level 1 is the level it was.
+const PINNED_PLAIN_LINE: String = 'MELTDOWN_BOT_RUN {"seed":12345,"planned":5,"flown":5,"escaped":5,"ended":"completed","robot_scales":[1.00,1.30,1.10,1.30,1.00]}'
+const PINNED_PLAIN_SUMMARY: String = 'MELTDOWN_BOT_RUNS {"runs":1,"completed":1,"rate":1.0000,"levels_flown":5,"levels_escaped":5,"lost_by_level":[],"lost_by_outcome":{"destroyed":0,"timed_out":0,"not_flown":0}}'
 
 
 static func _result(escaped: bool) -> EscapeSweep.SeedResult:

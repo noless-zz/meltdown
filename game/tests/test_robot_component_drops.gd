@@ -8,9 +8,11 @@ const ComponentKinds := preload("res://tests/test_component_kinds.gd")
 const ROBOTS_DIR: String = "res://data/robots"
 const BASE: String = "{\"id\": \"drone\", \"hull\": 20.0, \"radius\": 0.8, \"max_speed\": 8.0, \"acceleration\": 16.0, \"turn_rate\": 120.0, \"movement\": \"hover\", \"weapon\": \"robot_pulse\", \"salvage\": \"pulse_cannon\"%s}"
 const TABLE: String = ", \"components\": [{\"id\": \"scrap_alloy\", \"chance\": 0.5, \"count\": [1, 2]}, {\"id\": \"circuit_shards\", \"chance\": 0.1, \"count\": [1, 1]}]"
-## Tier-2 drops may appear only on these robots, and only rarely.
+## Tier-2 drops may appear only on these robots. They were capped at 0.2
+## until the owner's playtest found Circuit Shards "almost never drop" (#1540);
+## now a tier-2 line must only stay below the robot's likeliest tier-1 line,
+## so the higher tier is still the scarcer one (CRF-7).
 const TIER_2_ROBOTS: Array[String] = ["hauler", "warden"]
-const RARE_CHANCE: float = 0.2
 
 
 func test_no_table_means_no_components() -> String:
@@ -91,16 +93,20 @@ func test_shipped_robots_have_valid_tables() -> String:
 		if robot.error != "":
 			return "%s: %s" % [file, robot.error]
 		var has_tier_1: bool = false
+		var best_tier_1: float = 0.0
+		for drop: ComponentDrop in robot.components:
+			if kinds.get_kind(drop.id).tier == 1:
+				has_tier_1 = true
+				best_tier_1 = maxf(best_tier_1, drop.chance)
 		for drop: ComponentDrop in robot.components:
 			var tier: int = kinds.get_kind(drop.id).tier
-			if tier == 1:
-				has_tier_1 = true
-			elif tier == 2:
+			if tier == 2:
 				if not TIER_2_ROBOTS.has(robot.id):
 					return "%s drops tier-2 %s" % [robot.id, drop.id]
-				if drop.chance > RARE_CHANCE:
-					return "%s drops tier-2 %s at %s, not rare" % [robot.id, drop.id, drop.chance]
-			else:
+				if drop.chance >= best_tier_1:
+					return "%s drops tier-2 %s at %s, no scarcer than its tier-1 line at %s" % [
+							robot.id, drop.id, drop.chance, best_tier_1]
+			elif tier != 1:
 				return "%s drops tier-%d %s" % [robot.id, tier, drop.id]
 		if not has_tier_1:
 			return "%s drops no tier-1 component" % robot.id
@@ -109,7 +115,7 @@ func test_shipped_robots_have_valid_tables() -> String:
 		for drop: ComponentDrop in RobotDef.parse_json(_text(id + ".json"), kinds).components:
 			found = found or kinds.get_kind(drop.id).tier == 2
 		if not found:
-			return "%s has no rare tier-2 drop" % id
+			return "%s has no tier-2 drop" % id
 	return ""
 
 

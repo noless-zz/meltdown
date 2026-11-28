@@ -43,8 +43,10 @@ static func level_two(found: AcceptanceStep, input: ShipInputSource) -> LocalSes
 	var level: LevelDef = LevelSwitch.load_level(run.level_source())
 	var session: LocalSession = LocalSession.for_level(level, 0, input,
 		LocalSession.load_tuning(LevelStart.SHIP_TUNING_PATH))
-	RunLevelRules.load_files(RunLevelRules.COMPONENTS_DIR, RunLevelRules.RESCUE_FILE, run.level_reward()) \
-		.install(session, level)
+	# As `LevelStart.run_rules` loads them: the shaft's alarm risk, and the
+	# level's run depth, so the reactor grants what the game grants (#1540).
+	RunLevelRules.load_files(RunLevelRules.COMPONENTS_DIR, RunLevelRules.RESCUE_FILE, run.level_reward(),
+		RunLevelRules.ALARM_FILE, run.level_alarm_scale(), null, run.state.current_depth()).install(session, level)
 	return session
 
 

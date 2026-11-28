@@ -160,7 +160,8 @@ static func run(step: AcceptanceStep, main: Node, flown: bool, measurements: Dic
 		if stats[key] != STATS_AFTER_ESCAPE[key]:
 			return [AcceptanceReport.RESULT_FAIL, "the statistics count %s %d, expected %d" % [key, stats[key],
 				STATS_AFTER_ESCAPE[key]]]
-	var want: String = LevelSwitch.SEED_PREFIX + str(plan_for(step.run_seed).level_seed(1))
+	var plan: RunPlan = plan_for(step.run_seed)
+	var want: String = LevelSwitch.seed_source(plan.level_seed(1), 1.0, plan.depth(1))  # Depth 2 (#1540).
 	var session: LocalSession = main.get("session")
 	var actual: int = AcceptanceStepLevel.level_hash(session.replay)
 	measurements["next_level_source"] = level_start.source

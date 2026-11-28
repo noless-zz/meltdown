@@ -9,7 +9,7 @@
 			"expected_hash": 2084410374,
 			"expected_level_hash": 395905380,
 			"expected_outcome": "ESCAPED",
-			"expected_next_level_hash": 2500254114
+			"expected_next_level_hash": 3776554146
 		},
 		{
 			"id": "shaft_choice",
@@ -17,7 +17,7 @@
 			"replay": "res://acceptance/replays/run_advances.replay",
 			"checks": ["outcome", "no_script_errors", "shaft_choice"],
 			"expected_outcome": "ESCAPED",
-			"expected_next_level_hash": 2373662751
+			"expected_next_level_hash": 3933922316
 		},
 		{
 			"id": "components_bank",
@@ -35,9 +35,9 @@
 			"shaft": 0,
 			"next_replay": "res://acceptance/replays/shaft_rewards_deep.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "collected"],
-			"expected_hash": 3673083190,
+			"expected_hash": 639878521,
 			"expected_outcome": "ESCAPED",
-			"expected_collected": {"cell_salts": 2, "scrap_alloy": 2}
+			"expected_collected": {"cell_salts": 3, "circuit_shards": 2, "core_glass": 1, "scrap_alloy": 2}
 		},
 		{
 			"id": "shaft_rewards_steady",
@@ -46,9 +46,9 @@
 			"shaft": 2,
 			"next_replay": "res://acceptance/replays/shaft_rewards_steady.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "collected"],
-			"expected_hash": 1778285703,
+			"expected_hash": 1697988341,
 			"expected_outcome": "ESCAPED",
-			"expected_collected": {"cell_salts": 1, "scrap_alloy": 2}
+			"expected_collected": {"core_glass": 1}
 		},
 		{
 			"id": "fitted_start",
@@ -101,7 +101,7 @@
 			"replay": "res://acceptance/replays/run_advances.replay",
 			"checks": ["outcome", "no_script_errors", "suspend_resume"],
 			"expected_outcome": "ESCAPED",
-			"expected_next_level_hash": 4276582550
+			"expected_next_level_hash": 3958587213
 		},
 		{
 			"id": "abandon_run",

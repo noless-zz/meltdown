@@ -128,10 +128,11 @@ static func fly_run(run_seed: int, run_text: String, shafts: ShaftOffer,
 ## the pinned full run (#1118) so it flies exactly as the sweep does.
 static func bot_flies(levels: Levels, tuning: ShipTuning = null) -> Callable:
 	var flown_tuning: ShipTuning = tuning if tuning != null else levels.tuning
-	return func(_run_seed: int, _index: int, level_seed: int,
+	return func(_run_seed: int, index: int, level_seed: int,
 			robot_scale: float) -> EscapeSweep.SeedResult:
-		return EscapeSweep.fly(level_seed, levels.level_of(levels.generate(level_seed), robot_scale),
-				flown_tuning)
+		# Level `index` has run depth `index + 1` (`RunPlan.depth`, #1540).
+		return EscapeSweep.fly(level_seed, levels.level_of(levels.generate(level_seed), robot_scale,
+				index + 1), flown_tuning)
 
 
 ## Run seeds `first_seed` to `first_seed + count - 1`. With no `fly_level` the
