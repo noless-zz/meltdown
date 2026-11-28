@@ -227,9 +227,9 @@ func test_lines_follow_left_handed_and_paired_layouts() -> String:
 	return ""
 
 
-func test_x_is_bare_and_down_stays_on_y_in_left_handed_mode() -> String:
-	# Decision record 0011 (#1260): X (left lower) carries no label any more, and
-	# down keeps its place on Y (left upper); left-handed mode moves both to A and B.
+func test_y_is_bare_and_boost_is_on_x_in_both_hand_modes() -> String:
+	# Decision record 0013 (#1542): Y (left upper) carries no label any more, and
+	# boost sits on X (left lower); left-handed mode moves both to B and A.
 	var table: Dictionary = _anchors().table_points(QUEST3)
 	for left_handed: bool in [false, true]:
 		var labels: Dictionary = ControlLabels.for_layout(ThumbstickMapping.default_layout(), left_handed)
@@ -240,13 +240,13 @@ func test_x_is_bare_and_down_stays_on_y_in_left_handed_mode() -> String:
 		model.set_labels(ControlLabels.for_hand(labels, hand))
 		var leaders: Dictionary = model.label_set().leaders()
 		var message: String = ""
-		if model.label_texts().has("button_lower") or leaders.has("button_lower"):
-			message = "%s button_lower is still labelled: %s" % [hand, model.label_texts()]
-		elif str(model.label_texts().get("button_upper", "")) != "down":
-			message = "%s button_upper reads \"%s\", want down" % [hand, model.label_texts().get("button_upper", "")]
-		elif not ((leaders["button_upper"] as Array)[1] as Vector3).is_equal_approx(
-				model.label_set().mirror(table["button_upper"])):
-			message = "%s down leader no longer ends on the upper button" % hand
+		if model.label_texts().has("button_upper") or leaders.has("button_upper"):
+			message = "%s button_upper is still labelled: %s" % [hand, model.label_texts()]
+		elif str(model.label_texts().get("button_lower", "")) != "boost":
+			message = "%s button_lower reads \"%s\", want boost" % [hand, model.label_texts().get("button_lower", "")]
+		elif not ((leaders["button_lower"] as Array)[1] as Vector3).is_equal_approx(
+				model.label_set().mirror(table["button_lower"])):
+			message = "%s boost leader does not end on the lower button" % hand
 		model.free()
 		if message != "":
 			return message

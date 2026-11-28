@@ -18,16 +18,16 @@ extends RefCounted
 ## so the way the controller happens to point at the grab does not matter.
 ##
 ## Buttons, right-handed (left-handed mode swaps each with its twin):
-## - afterburner on the throttle hand's upper face button, Y, which is free in
-##   this scheme because lift comes from moving the throttle. X does nothing
-##   (decision record 0011, #1260).
+## - afterburner on the throttle hand's lower face button, X, the button that
+##   boosts in every thumbstick layout too (decision record 0013, #1542). Y
+##   does nothing.
 ## - fire on the stick hand's trigger, as in the thumbsticks scheme.
 ## The menu-button reset and the label toggle are read by the caller from the
 ## same values, as for the thumbsticks.
 
 ## The afterburner, right-handed. The one place this scheme names it.
-const AFTERBURNER_BUTTON: String = "left_button_upper"
-const AFTERBURNER_BUTTON_LEFT_HANDED: String = "right_button_upper"
+const AFTERBURNER_BUTTON: String = "left_button_lower"
+const AFTERBURNER_BUTTON_LEFT_HANDED: String = "right_button_lower"
 
 var mapping: GrippedStickMapping = GrippedStickMapping.new()
 ## Hand name -> the pose where that hand grabbed its control.

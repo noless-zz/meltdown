@@ -1,24 +1,25 @@
 extends RefCounted
 
-## Boost on A and primary fire on the right trigger (issue #149, decision
-## record 0004, PLT-5, FLT-2, CMB-1): boost alone moves the ship, a stick
-## pulled back still wins, the triggers fire instead of lifting, and
-## left-handed mode mirrors both.
+## Boost and primary fire on the right trigger (issue #149, decision record
+## 0004, PLT-5, FLT-2, CMB-1): boost alone moves the ship, a stick pulled back
+## still wins, the triggers fire instead of lifting, and left-handed mode
+## mirrors both. Boost is on X since decision record 0013 (#1542); the rules
+## of 0004 hold on it unchanged.
 
 const Z: Vector2 = Vector2.ZERO
-const BOOST: Dictionary = {"right_button_lower": true}
+const BOOST: Dictionary = {"left_button_lower": true}
 
 
 func _default_file() -> ThumbstickMapping:
 	return ThumbstickMapping.from_file(ThumbstickMapping.DEFAULT_LAYOUT_FILE)
 
 
-func test_a_from_a_standstill_boosts_at_full_forward_thrust() -> String:
+func test_x_from_a_standstill_boosts_at_full_forward_thrust() -> String:
 	var input: ShipInput = _default_file().map_controls(Z, Z, 0.0, 0.0, 0.0, 0.0, BOOST)
 	if not input.afterburner:
-		return "A should hold the afterburner"
+		return "X should hold the afterburner"
 	if input.thrust_q != Vector3i(0, 0, -ShipInput.SCALE):
-		return "A alone should give forward thrust 1, got %s" % input.thrust_q
+		return "X alone should give forward thrust 1, got %s" % input.thrust_q
 	return ""
 
 
@@ -68,13 +69,15 @@ func test_left_handed_mirrors_boost_and_fire() -> String:
 		return "left-handed: the left trigger should fire"
 	if m.map_controls(Z, Z, 0.0, 1.0, 0.0, 0.0).fire_primary:
 		return "left-handed: the right trigger should not fire"
-	var boost: ShipInput = m.map_controls(Z, Z, 0.0, 0.0, 0.0, 0.0, {"left_button_lower": true})
-	if not boost.afterburner or boost.thrust_q.z != -ShipInput.SCALE:
-		return "left-handed: X should boost forward, got %s" % boost.thrust_q
+	var boost: ShipInput = m.map_controls(Z, Z, 0.0, 0.0, 0.0, 0.0, {"right_button_lower": true})
+	if not boost.afterburner or boost.thrust_q != Vector3i(0, 0, -ShipInput.SCALE):
+		return "left-handed: A should boost forward, got %s" % boost.thrust_q
 	var up: ShipInput = m.map_controls(Z, Z, 0.0, 0.0, 0.0, 0.0, {"left_button_upper": true})
-	var down: ShipInput = m.map_controls(Z, Z, 0.0, 0.0, 0.0, 0.0, {"right_button_upper": true})
+	var down: ShipInput = m.map_controls(Z, Z, 0.0, 0.0, 0.0, 0.0, {"left_button_lower": true})
 	if up.thrust_q != Vector3i(0, ShipInput.SCALE, 0) or down.thrust_q != Vector3i(0, -ShipInput.SCALE, 0):
-		return "left-handed: Y should lift up and B down, got %s / %s" % [up.thrust_q, down.thrust_q]
+		return "left-handed: Y should lift up and X down, got %s / %s" % [up.thrust_q, down.thrust_q]
+	if up.afterburner or down.afterburner:
+		return "left-handed: up and down should not boost"
 	return ""
 
 

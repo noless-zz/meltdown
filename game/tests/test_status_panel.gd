@@ -131,7 +131,7 @@ func test_main_attaches_the_panel_to_the_rig_not_the_camera() -> String:
 func test_holding_boost_shows_boost_and_speed_in_the_main_scene() -> String:
 	var main: Node = _main()
 	for i: int in 30:
-		main.call("apply_controls", _values({"right_button_lower": true}))
+		main.call("apply_controls", _values({"left_button_lower": true}))
 		main.call("advance_frame", FRAME)
 	var panel: StatusPanel = main.get("status_panel")
 	var shown: Dictionary = panel.texts()
@@ -171,7 +171,7 @@ func test_the_panel_leaves_the_simulation_alone() -> String:
 	var with_panel: Node = _main()
 	var without: Node = (load("res://main.tscn") as PackedScene).instantiate()
 	for i: int in 45:
-		var values: Dictionary = _values({"right_button_lower": i < 20})
+		var values: Dictionary = _values({"left_button_lower": i < 20})
 		values["right_stick"] = Vector2(0.4, 0.2)
 		for main: Node in [with_panel, without]:
 			main.call("apply_controls", values)

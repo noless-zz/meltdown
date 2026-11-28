@@ -8,11 +8,11 @@ extends RefCounted
 ## mapping can be tested without a headset and the same code serves every
 ## controller source. Comfort filtering is not done here (ARC-3).
 ##
-## The default right-handed layout (decision record 0004) and layout files
-## are read by `ThumbstickLayout` (#1158); `default_layout`, `from_file` and
-## `from_json` forward to it so callers do not change. X (left lower) is
-## bound by no layout and does nothing; it is free for future use (decision
-## record 0011, #1260). The comfort preset is chosen in the menu (CMF-4).
+## The default right-handed layout (decision records 0004 and 0013) and layout
+## files are read by `ThumbstickLayout` (#1158); `default_layout`, `from_file`
+## and `from_json` forward to it so callers do not change. Y (left upper) is
+## bound by the default layout to nothing; it is free for future use (decision
+## record 0013, #1542). The comfort preset is chosen in the menu (CMF-4).
 ##
 ## Ship axes use the pilot's view, each -1..1 before scaling:
 ## `strafe` (+ right), `lift` (+ up), `forward` (+ ahead), `pitch` (+ nose up),
