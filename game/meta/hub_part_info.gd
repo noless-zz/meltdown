@@ -70,13 +70,7 @@ func effects(upgrade: UpgradeDef) -> Array[Dictionary]:
 	var id: String = upgrade.grants
 	match upgrade.kind:
 		"weapon":
-			if weapons.has(id):
-				var data: Dictionary = weapons[id]
-				if _is_number(data.get(DAMAGE)):
-					out.append(_entry(DAMAGE, float(data[DAMAGE]), false))
-				var ticks: Variant = data.get("fire_interval_ticks")
-				if _is_number(ticks) and float(ticks) > 0.0:
-					out.append(_entry(RATE, TICKS_PER_SECOND / float(ticks), false))
+			return weapon_effects(id)
 		"module":
 			for key: Variant in modules.get(id, {}):
 				if _is_number(modules[id][key]):
@@ -85,6 +79,20 @@ func effects(upgrade: UpgradeDef) -> Array[Dictionary]:
 			for key: Variant in parts.get(id, {}):
 				if _is_number(parts[id][key]):
 					out.append(_entry(str(key), float(parts[id][key]), true))
+	return out
+
+
+## Weapon `id`'s `damage` and `rate`, as `effects` gives them; a weapon the
+## ship starts with has no upgrade to ask by (#1555).
+func weapon_effects(id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if weapons.has(id):
+		var data: Dictionary = weapons[id]
+		if _is_number(data.get(DAMAGE)):
+			out.append(_entry(DAMAGE, float(data[DAMAGE]), false))
+		var ticks: Variant = data.get("fire_interval_ticks")
+		if _is_number(ticks) and float(ticks) > 0.0:
+			out.append(_entry(RATE, TICKS_PER_SECOND / float(ticks), false))
 	return out
 
 
