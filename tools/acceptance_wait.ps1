@@ -17,7 +17,7 @@ The suites are read from this checkout's game/acceptance/suites, as the game
 picks them (AcceptanceSuite.load_named): one suite, `all`, or `nightly` (every
 suite not marked `manual_only`), with each suite's `include` parts.
 
-Dot-sourced by device_acceptance.ps1. Runs in Windows PowerShell 5.1 and
+Dot-sourced by device_acceptance.ps1 and simulator_acceptance.ps1 (#1517). Runs in Windows PowerShell 5.1 and
 PowerShell 7, so nothing here uses 7-only syntax.
 #>
 
