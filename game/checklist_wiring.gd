@@ -130,6 +130,11 @@ func close() -> void:
 		page.hide_page()
 
 
+## The hand that steps and confirms, as in the menu the page joins (#1496).
+func _hand() -> String:
+	return AimHand.hand_for(_dev_menu.mapping if _dev_menu != null else null)
+
+
 ## Once per frame, after the dev menu, with the values it passed on. Returns
 ## them while the page is not open, idle but for the menu button while it is.
 func read(values: Dictionary) -> Dictionary:
@@ -139,7 +144,7 @@ func read(values: Dictionary) -> Dictionary:
 		pin()  # A tap opened the menu over the page; the page makes way.
 	var was_open: bool = is_open()
 	if was_open:
-		act(model.press(DevMenuWiring.actions(values)))
+		act(model.press(DevMenuWiring.actions(values, _hand())))
 		if is_open():
 			page.refresh(model.page_lines())
 	_pause(is_open())

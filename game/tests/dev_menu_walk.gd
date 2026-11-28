@@ -47,29 +47,30 @@ static func select(model: DevMenuModel, kind: String, press: Callable = Callable
 	return _press_until(act, DevMenuModel.DOWN, func() -> bool: return model.selected == target)
 
 
-## Highlights `kind` on the open menu of `wiring` with the right stick and A,
-## each press a frame held and then released, `PRESS_GAP` apart from `at`.
-## Returns the clock after the last press.
-static func select_wired(wiring: DevMenuWiring, kind: String, at: float) -> float:
+## Highlights `kind` on the open menu of `wiring` with `hand`'s stick and lower
+## button (the right stick and A unless told), each press a frame held and then
+## released, `PRESS_GAP` apart from `at`. Returns the clock after the last press.
+static func select_wired(wiring: DevMenuWiring, kind: String, at: float, hand: String = AimHand.RIGHT) -> float:
 	var clock: Array[float] = [at]
 	select(wiring.menu.model, kind, func(action: String) -> void:
-		clock[0] = press_wired(wiring, action, clock[0]))
+		clock[0] = press_wired(wiring, action, clock[0], hand))
 	return clock[0]
 
 
 ## Presses menu `action` once through `wiring` at `at`; returns the next press's time.
-static func press_wired(wiring: DevMenuWiring, action: String, at: float) -> float:
-	wiring.read(controls(action), at)
-	wiring.read(controls(""), at + FRAME)
+static func press_wired(wiring: DevMenuWiring, action: String, at: float, hand: String = AimHand.RIGHT) -> float:
+	wiring.read(controls(action, hand), at)
+	wiring.read(controls("", hand), at + FRAME)
 	return at + PRESS_GAP
 
 
-## Idle controller values with menu `action` held: a stick push, or A to confirm.
-static func controls(action: String) -> Dictionary:
+## Idle controller values with menu `action` held by `hand`: a stick push, or
+## its lower button (A, or X for the left hand, #1496) to confirm.
+static func controls(action: String, hand: String = AimHand.RIGHT) -> Dictionary:
 	var values: Dictionary = ControllerSampler.idle_values()
-	values["buttons"] = {"right_button_lower": true} if action == DevMenuModel.CONFIRM else {}
+	values["buttons"] = {AimHand.confirm_button(hand): true} if action == DevMenuModel.CONFIRM else {}
 	if STICK.has(action):
-		values["right_stick"] = STICK[action]
+		values[AimHand.stick_name(hand)] = STICK[action]
 	return values
 
 

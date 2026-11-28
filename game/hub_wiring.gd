@@ -16,7 +16,8 @@ extends RefCounted
 ## discards a waiting save; a `--run` launch starts straight into a run, as replays fly.
 ##
 ## While open it takes the controls as the dev menu does (decision record
-## 0009): the ship gets neutral input and the right stick and A drive the hub
+## 0009): the ship gets neutral input and the aiming hand's stick and lower button
+## (`AimHand`: right and A, or left and X when left-handed, #1496) drive the hub
 ## through named actions. Every craft and fit is saved at once, so a killed app
 ## keeps it. It changes only the profile and fitting it was handed (MP-2),
 ## reads no comfort setting (ARC-3), and sits beside `main.gd` as it reads
@@ -141,7 +142,7 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 func read(values: Dictionary) -> Dictionary:
 	if not is_open():
 		return values
-	_actions = DevMenuWiring.actions(values)
+	_actions = DevMenuWiring.actions(values, aiming.hand())
 	return DevMenuWiring.neutral(values)
 
 
