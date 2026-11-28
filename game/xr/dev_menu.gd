@@ -41,6 +41,8 @@ const LAYERS: int = 1 | HubRoom.LAYER_BIT
 
 var model: DevMenuModel
 var icons: HubIcons
+## Moves the highlight to the row the aiming hand points at (#1550).
+var pointing: DevMenuPointing = DevMenuPointing.new()
 var _lines: Array[Label3D] = []
 var _rows: Array[DevMenuRow] = []
 var _plate: MeshInstance3D
@@ -118,6 +120,7 @@ func open(corner: String, source: String, scheme: String = "", left_handed: bool
 		break_on: bool = true, custom_base: int = 0) -> void:
 	model.open(corner, source, scheme, left_handed, invert_pitch, comfort_number, break_on,
 		custom_base)
+	pointing.reset()
 	visible = true
 	_refresh()
 
@@ -146,13 +149,18 @@ func close() -> void:
 	model.close()  # Back to the top list; cancels the Return to base confirm step (#1246).
 
 
-## One frame of named actions while open (see `DevMenuModel.press`).
+## One frame of named actions while open (see `DevMenuModel.press`). The row
+## the aiming hand points at is highlighted first, so a confirm acts on it
+## (`DevMenuPointing`, #1550), and again once a press has changed the list.
 ## Returns what was confirmed, or ""; closed, it ignores input and returns "".
 func update(held: Dictionary) -> String:
 	if not visible:
 		return ""
+	pointing.follow(self, held)
 	var result: String = model.press(held)
 	_refresh()
+	if visible and pointing.follow(self):
+		_refresh()  # The rows' places are the new list's only after the first refresh.
 	return result
 
 

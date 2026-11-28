@@ -3,8 +3,8 @@ extends RefCounted
 ## The m6 `menu_look` step (#1458, CRW-2, PLT-5, decision record 0005): run
 ## through the acceptance runner on the real scene, the menu opens in the mine
 ## and at the home base, and every row it shows, in the top list and in a
-## section, draws its icon and its value. The pilot's own files are never
-## touched.
+## section, draws its icon and its value, and the highlight follows a scripted
+## aim over a section's rows (#1550). The pilot's own files are never touched.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const PART_PATH: String = "res://acceptance/suites/m6/menu.json"
@@ -71,6 +71,9 @@ func test_the_runner_passes_the_step() -> String:
 		for key: String in ["rows_mine_top", "rows_mine_section", "rows_base_top", "rows_base_section"]:
 			if str(measured.get(key, "")) == "":
 				problem = "the step measured no %s: %s" % [key, measured]
+		for key: String in ["pointed_mine", "pointed_base"]:
+			if problem == "" and not str(measured.get(key, "")).begins_with("the highlight followed"):
+				problem = "the step did not see the highlight follow pointing (#1550): %s is \"%s\"" % [key, measured.get(key, "")]
 	for path: String in [CHECK.PROFILE_FILE, CHECK.FITTING_FILE]:
 		if FileAccess.file_exists(path):
 			problem = "the step left %s behind" % path

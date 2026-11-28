@@ -10,8 +10,10 @@ extends RefCounted
 ## `apply_controls` and `advance_frame`: a tap opens the menu in the mine, and
 ## every row it shows must draw its icon from the base's set (no plain marker)
 ## and every value row its drawing. A opens the Comfort section, whose rows are
-## checked the same way, and a screenshot is saved of each list. A tap closes
-## it. Then the ship is lost and restart pressed, so the hub opens in the room
+## checked the same way, and a screenshot is saved of each list. In the
+## section a scripted aim pose (`AimHand.script_pose`) points at each row in
+## turn, from the last up, and the highlight must follow it (#1550). A tap
+## closes it. Then the ship is lost and restart pressed, so the hub opens in the room
 ## (`hub_room_check.gd`), and the same is checked and saved at the base. The
 ## profile and fitting are kept in scratch files. Whether the menu reads at a
 ## glance with fewer words stays a headset check.
@@ -22,6 +24,7 @@ const MenuAtBase := preload("res://acceptance/checks/menu_at_base_check.gd")
 const PROFILE_FILE: String = "user://meltdown_acceptance_menu_look_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_menu_look_fitting.json"
 const A: String = "right_button_lower"
+const SKIPPED: String = "skipped"
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -76,6 +79,11 @@ static func _look(runner: AcceptanceRunner, step_id: String, menu: DevMenuWiring
 			MenuAtBase.frame(main, {})
 			if menu.menu.model.rows.section == DevMenuRows.TOP:
 				return [AcceptanceReport.RESULT_FAIL, "A on the first row in the %s opened no section" % where]
+		else:
+			problem = pointing_problem(main, menu.menu)
+			measurements["pointed_%s" % where] = problem if problem != "" else "the highlight followed the aim over %d rows" % menu.menu.shown_rows().size()
+			if problem != "" and not problem.begins_with(SKIPPED):
+				return [AcceptanceReport.RESULT_FAIL, "in the %s %s" % [where, problem]]
 	MenuAtBase.tap(main)
 	if menu.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "the second tap left the menu open in the %s" % where]
@@ -98,6 +106,29 @@ static func rows_problem(menu: DevMenu) -> String:
 	if not menu.icons.fell_back.is_empty():
 		return "fell back to the plain marker for %s" % [menu.icons.fell_back]
 	return ""
+
+
+## Why the highlight does not follow a scripted aim over the rows `menu`
+## shows, last row first; "" when it does (#1550). A headset session reads no
+## scripted pose, so there it only says it was skipped.
+static func pointing_problem(main: Node, menu: DevMenu) -> String:
+	var rig: Node = menu.get_parent()
+	if rig == null or AimHand.headset_running():
+		return "%s: no rig, or a headset session reads no scripted pose" % SKIPPED
+	var hand: String = AimHand.hand_on(rig)
+	var problem: String = ""
+	for step: int in menu.shown_rows().size():
+		var line: int = menu.shown_rows().size() - 1 - step
+		# From a hand's place between the head and the menu, at the line's centre.
+		var target: Vector3 = menu.transform * Vector3(0.0, menu.shown_rows()[line].position.y, 0.0)
+		var origin: Vector3 = menu.transform * Vector3(0.15, -0.25, 0.3)
+		AimHand.script_pose(rig, hand, Transform3D(Basis.looking_at(target - origin, Vector3.UP), origin))
+		MenuAtBase.frame(main, {})
+		var want: int = menu.model.rows.visible_rows()[line]
+		if problem == "" and menu.model.selected != want:
+			problem = "pointing at line %d highlighted row %d, not %d" % [line, menu.model.selected, want]
+	AimHand.clear_scripted(rig)
+	return problem
 
 
 ## Draws the frame and saves it; returns the path, or why there is none.

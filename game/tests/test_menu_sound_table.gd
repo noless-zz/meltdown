@@ -66,6 +66,13 @@ func test_point_plays_only_when_the_highlight_moves() -> String:
 		return "a highlight moved by the menu itself (no press) made a sound"
 	if table.event(at, at, [], "") != "":
 		return "an idle frame made a sound"
+	# Pointing moved the highlight, with nothing pressed (#1550).
+	var pointed: Dictionary = _open(-1, 1, "Controls")
+	pointed["pointed"] = 1
+	if table.event(at, pointed, [], "") != MenuSoundTable.POINT:
+		return "a highlight moved by pointing was not point"
+	if table.event(pointed, pointed, [], "") != "":
+		return "a hand resting on its row made a sound"
 	return ""
 
 
