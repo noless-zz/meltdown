@@ -38,7 +38,7 @@ static func _open(rig: Node3D, place: String) -> DevMenu:
 	var menu: DevMenu = rig.get_node(DevMenu.NODE_NAME) as DevMenu
 	menu.model.place = place
 	menu.place(Transform3D.IDENTITY)
-	menu.open(PanelCorner.DEFAULT_CORNER, "")
+	menu.open("", "")
 	menu.update({})
 	return menu
 

@@ -2,7 +2,7 @@ class_name ControlsChoice
 extends RefCounted
 
 ## The control choices made in the dev menu (PLT-5), kept between starts in
-## one small file the way `PanelCorner` keeps the corner, so the owner picks
+## one small file the way `ComfortChoice` keeps the preset, so the owner picks
 ## them once in the headset instead of passing switches from adb every
 ## launch (#748): the scheme (#778), and the hand and pitch settings (#790).
 ##

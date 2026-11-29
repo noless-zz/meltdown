@@ -119,25 +119,19 @@ func test_labels_beside_the_quest3_model_do_not_overlap_each_other() -> String:
 	return ""
 
 
-func test_no_label_covers_the_status_panel_in_any_corner() -> String:
-	var saved: String = PanelCorner.current
+func test_no_label_covers_the_status_panel_at_its_place() -> String:
 	var message: String = ""
-	for corner: String in PanelCorner.names():
-		PanelCorner.current = corner
-		var panel: Rect2 = _panel_rect(StatusPanel.rig_transform(Transform3D.IDENTITY))
-		for case: Array in _cases():
-			var rig: Node = _rig(case[0], case[1])
-			var rects: Dictionary = LABEL_LAYOUT._view_rects(rig)
-			rig.free()
-			for key: Variant in rects:
-				if (rects[key] as Rect2).intersects(panel):
-					message = "%s: label '%s' %s covers the panel %s" % [corner, key, rects[key], panel]
-					break
-			if message != "":
+	var panel: Rect2 = _panel_rect(StatusPanel.rig_transform(Transform3D.IDENTITY))
+	for case: Array in _cases():
+		var rig: Node = _rig(case[0], case[1])
+		var rects: Dictionary = LABEL_LAYOUT._view_rects(rig)
+		rig.free()
+		for key: Variant in rects:
+			if (rects[key] as Rect2).intersects(panel):
+				message = "label '%s' %s covers the panel %s" % [key, rects[key], panel]
 				break
 		if message != "":
 			break
-	PanelCorner.current = saved
 	return message
 
 

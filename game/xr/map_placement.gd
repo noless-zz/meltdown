@@ -16,8 +16,7 @@ const FRAME_NAME: String = "CockpitFrame"
 
 
 ## Turns `hologram` as `MapChoice.current_turn` says and, when the cockpit
-## place is chosen and `rig` has a cockpit frame, mounts it there for the
-## panel's corner. Returns whether it is mounted; false leaves the hand to the caller.
+## place is chosen and `rig` has a cockpit frame, mounts it there. Returns whether it is mounted; false leaves the hand to the caller.
 static func apply(hologram: MapHologram, rig: Node) -> bool:
 	hologram.set_follows_ship(MapChoice.current_turn == MapChoice.TURN_FOLLOWS)
 	if MapChoice.current_place != MapChoice.PLACE_COCKPIT:
@@ -26,7 +25,7 @@ static func apply(hologram: MapHologram, rig: Node) -> bool:
 	if frame == null or frame.spec == null:
 		return false
 	var mount: CockpitMapMount = frame.spec.map_mount
-	hologram.mount_on(frame, mount.spot(PanelCorner.current), mount.size_m)
+	hologram.mount_on(frame, mount.spot(), mount.size_m)
 	return true
 
 
