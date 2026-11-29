@@ -16,7 +16,7 @@ const NODE_NAME: String = "DestroyedScreen"
 const LINE_NAME: String = "Line"
 const PROMPT_NAME: String = "Prompt"
 const LINE_TEXT: String = "SHIP DESTROYED"
-const PROMPT_XR: String = "Press A to restart"
+const PROMPT_XR: String = "Press {confirm} to restart"
 const PROMPT_FLAT: String = "Press Enter to restart"
 ## Straight ahead of the eye point, far enough to focus on comfortably. It may
 ## lie beyond a wall; with no depth test and the view faded, that cannot hide it.
@@ -38,14 +38,15 @@ var _lists: Label3D
 func _init(lists: EndScreenLists = EndScreenLists.new()) -> void:
 	name = NODE_NAME
 	_line = _label(LINE_NAME, LINE_TEXT, LINE_POSITION, LINE_FONT, LINE_COLOR)
-	_prompt = _label(PROMPT_NAME, PROMPT_XR, PROMPT_POSITION, PROMPT_FONT, PROMPT_COLOR)
+	_prompt = _label(PROMPT_NAME, ConfirmPrompt.fill(PROMPT_XR, AimHand.RIGHT), PROMPT_POSITION, PROMPT_FONT, PROMPT_COLOR)
 	_lists = lists.make_label(lists.look["destroyed_position_m"])
 	add_child(_lists)
 	visible = false
 
 
 ## Shows the line when `line` is true and the prompt under it when `prompt` is
-## true; `xr_running` picks the button the prompt names. `lists` is shown
+## true; `xr_running` picks the build, and the rig's hand mode the button the
+## headset prompt names. `lists` is shown
 ## under the prompt, and `base_prompt`, when not empty, replaces the prompt's
 ## words: the press ends the run and opens the base (#1376).
 func show_state(line: bool, prompt: bool, xr_running: bool, lists: String = "", base_prompt: String = "") -> void:
@@ -54,6 +55,8 @@ func show_state(line: bool, prompt: bool, xr_running: bool, lists: String = "", 
 	var wanted: String = PROMPT_XR if xr_running else PROMPT_FLAT
 	if base_prompt != "":
 		wanted = base_prompt
+	# The rig it hangs under holds the hand mode: A, or X left-handed (#1573).
+	wanted = ConfirmPrompt.fill_for_rig(wanted, get_parent())
 	if _prompt.text != wanted:
 		_prompt.text = wanted
 	if _lists.text != lists:

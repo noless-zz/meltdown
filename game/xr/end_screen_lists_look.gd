@@ -29,6 +29,8 @@ const TAGS: Dictionary[String, Array] = {
 	"brought_out_text": [MINERS_TAG],
 	"kept_text": [ITEMS_TAG],
 	"lost_text": [ITEMS_TAG, MINERS_TAG],
+	# The headset prompt names the hand mode's confirm button (#1573).
+	"base_prompt_xr": [ConfirmPrompt.TAG],
 }
 const FONT_RANGE: Vector2 = Vector2(16.0, 256.0)
 
@@ -39,7 +41,7 @@ const FALLBACK: Dictionary = {
 	"kept_text": "Kept from earlier escapes: {items}",
 	"lost_text": "Lost on this level: {items} | Miners {miners}",
 	"none_text": "nothing",
-	"base_prompt_xr": "Press A: return to base",
+	"base_prompt_xr": "Press {confirm}: return to base",
 	"base_prompt_flat": "Press Enter: return to base",
 	"color": Color(0.85, 0.95, 1.0),
 	"font_size": 40.0,

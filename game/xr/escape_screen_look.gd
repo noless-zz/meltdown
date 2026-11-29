@@ -49,7 +49,7 @@ const FALLBACK: Dictionary = {
 	"hold_seconds": 3.0,
 	"line_text": "ESCAPED",
 	"time_text": "{time} left",
-	"prompt_xr": "Press A to fly again",
+	"prompt_xr": "Press {confirm} to fly again",
 	"prompt_flat": "Press Enter to fly again",
 	"line_color": Color(0.35, 1.0, 0.45),
 	"time_color": Color(0.85, 0.95, 1.0),
@@ -134,6 +134,9 @@ static func parse(text: String) -> Dictionary:
 		look[key] = data[key]
 	if not (look["time_text"] as String).contains(TIME_MARK):
 		return {"error": "\"time_text\" must contain %s" % TIME_MARK}
+	# The headset prompt names the hand mode's confirm button (#1573).
+	if not (look["prompt_xr"] as String).contains(ConfirmPrompt.TAG):
+		return {"error": "\"prompt_xr\" must contain %s" % ConfirmPrompt.TAG}
 	for key: String in RANGES:
 		var value: Variant = data[key]
 		# A bool must not pass as 0 or 1.

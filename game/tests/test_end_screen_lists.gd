@@ -37,7 +37,7 @@ func test_the_lists_word_copies_and_leave_the_counts_alone() -> String:
 
 func test_the_base_prompt_names_the_button_of_each_build() -> String:
 	var lists: EndScreenLists = EndScreenLists.new()
-	if lists.base_prompt(true) != "Press A: return to base" or lists.base_prompt(false) != "Press Enter: return to base":
+	if lists.base_prompt(true) != "Press A: return to base" or lists.base_prompt(true, AimHand.LEFT) != "Press X: return to base" or lists.base_prompt(false) != "Press Enter: return to base":
 		return "base prompts '%s' and '%s'" % [lists.base_prompt(true), lists.base_prompt(false)]
 	return ""
 
@@ -100,6 +100,6 @@ func _check_screens(escape: EscapeScreen, destroyed: DestroyedScreen) -> String:
 	if destroyed.lists_text() == "" or destroyed.prompt_text() != "Press Enter: return to base":
 		return "destroyed shows '%s' and '%s'" % [destroyed.lists_text(), destroyed.prompt_text()]
 	destroyed.show_state(true, true, true)
-	if destroyed.lists_text() != "" or destroyed.prompt_text() != DestroyedScreen.PROMPT_XR:
+	if destroyed.lists_text() != "" or destroyed.prompt_text() != "Press A to restart":
 		return "outside a run destroyed shows '%s' and '%s'" % [destroyed.lists_text(), destroyed.prompt_text()]
 	return ""
