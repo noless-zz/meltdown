@@ -54,10 +54,10 @@ func test_the_entry_follows_pitch_and_its_texts_come_from_the_file() -> String:
 	if spec.error != "":
 		return "the edited file was rejected: %s" % spec.error
 	var menu: DevMenu = DevMenu.new(spec, [])
-	menu.open("centre", "")
+	menu.open("")
 	var off_line: String = _line(menu)
 	menu.model.foveation = Vector2i(2, 1)
-	menu.open("centre", "")
+	menu.open("")
 	var dynamic_line: String = _line(menu)
 	menu.free()
 	if off_line != "Foveation: < none [now only] >" or dynamic_line != "Foveation: < 2 dyn [now only] >":
@@ -72,7 +72,7 @@ func test_the_entry_follows_pitch_and_its_texts_come_from_the_file() -> String:
 
 func test_left_and_right_step_through_every_setting_and_wrap() -> String:
 	var model: DevMenuModel = DevMenuModel.new(DevMenuSpec.load_file(), [])
-	model.open("centre", "")
+	model.open("")
 	_select(model, DevMenuSpec.KIND_FOVEATION)
 	var seen: Array[String] = []
 	for i: int in SHOWN.size() + 1:
@@ -162,7 +162,7 @@ func test_without_an_interface_the_entry_steps_and_applying_does_nothing() -> St
 	var wiring: DevMenuWiring = _wiring(flat, null)
 	var model: DevMenuModel = wiring.menu.model
 	wiring.entry_for(DevMenuSpec.KIND_FOVEATION).show_on(model)
-	model.open("centre", "")
+	model.open("")
 	_select(model, DevMenuSpec.KIND_FOVEATION)
 	_tap(model, DevMenuModel.RIGHT)
 	_tap(model, DevMenuModel.RIGHT)

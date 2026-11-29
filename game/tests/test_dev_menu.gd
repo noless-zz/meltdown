@@ -24,16 +24,16 @@ static func _select(model: DevMenuModel, kind: String) -> void:
 
 func test_entries_and_their_order_come_from_the_data_file() -> String:
 	var shipped: DevMenuSpec = DevMenuSpec.load_file()
-	if shipped.error != "" or shipped.entries.size() != 20:
+	if shipped.error != "" or shipped.entries.size() != 19:  # 20 until the corner entry retired (#1462).
 		return "the shipped file was not read: %s" % shipped.error
 	var text: String = JSON.stringify({"entries": [{"kind": "close", "label": "Done"},
-		{"kind": "level", "label": "Fly"}], "corners": ["top_left"]})
+		{"kind": "level", "label": "Fly"}]})
 	var spec: DevMenuSpec = DevMenuSpec.parse(text)
 	if spec.error != "" or spec.entries.size() != 2 or spec.entries[0]["kind"] != "close" \
 			or spec.entries[1]["label"] != "Fly":
 		return "the file's entries were not used in order: %s %s" % [spec.entries, spec.error]
 	var menu: DevMenu = DevMenu.new(spec, [])
-	menu.open("top_left", "")
+	menu.open("")
 	var lines: Array[String] = menu.texts()
 	menu.free()
 	if lines != ["> Done", "Fly"]:  # Values are drawn; words on the highlighted row only (#1458).
@@ -50,15 +50,13 @@ func test_entries_and_their_order_come_from_the_data_file() -> String:
 func test_a_bad_menu_file_is_named() -> String:
 	var good_entry: Dictionary = {"kind": "close", "label": "Close"}
 	var cases: Dictionary = {
-		"unknown key": {"entries": [good_entry], "corners": ["a"], "colour": 1},
-		"non-empty list": {"entries": [], "corners": ["a"]},
-		"unknown entry kind \"pause\"": {"entries": [{"kind": "pause", "label": "P"}], "corners": ["a"]},
-		"given twice": {"entries": [good_entry, good_entry], "corners": ["a"]},
-		"needs a non-empty label": {"entries": [{"kind": "close", "label": " "}], "corners": ["a"]},
-		"exactly": {"entries": [{"kind": "close"}], "corners": ["a"]},
-		"\"corners\" must be": {"entries": [good_entry]},
-		"is not a name": {"entries": [good_entry], "corners": ["Top Left"]},
-		"\"seed_text\" must be": {"entries": [good_entry], "corners": ["a"], "seed_text": 3},
+		"unknown key": {"entries": [good_entry], "colour": 1},
+		"non-empty list": {"entries": []},
+		"unknown entry kind \"pause\"": {"entries": [{"kind": "pause", "label": "P"}]},
+		"given twice": {"entries": [good_entry, good_entry]},
+		"needs a non-empty label": {"entries": [{"kind": "close", "label": " "}]},
+		"exactly": {"entries": [{"kind": "close"}]},
+		"\"seed_text\" must be": {"entries": [good_entry], "seed_text": 3},
 	}
 	for expected: String in cases:
 		var spec: DevMenuSpec = DevMenuSpec.parse(JSON.stringify(cases[expected]))
@@ -71,7 +69,7 @@ func test_a_bad_menu_file_is_named() -> String:
 
 func test_the_seed_steps_by_one_and_ten_within_the_limits() -> String:
 	var model: DevMenuModel = _menu()
-	model.open("centre", "seed:31")
+	model.open("seed:31")
 	_select(model, DevMenuSpec.KIND_LEVEL)
 	var seen: Array[int] = []
 	for action: String in [DevMenuModel.SEED_UP, DevMenuModel.SEED_UP_FAR, DevMenuModel.SEED_DOWN_FAR]:
@@ -79,13 +77,13 @@ func test_the_seed_steps_by_one_and_ten_within_the_limits() -> String:
 		seen.append(model.levels.level_seed)
 	if seen != [32, 42, 32]:
 		return "31 stepped +1, +10, -10 gave %s" % [seen]
-	model.open("centre", "seed:3")
+	model.open("seed:3")
 	_select(model, DevMenuSpec.KIND_LEVEL)
 	_tap(model, DevMenuModel.SEED_DOWN_FAR)
 	_tap(model, DevMenuModel.SEED_DOWN)
 	if model.levels.level_seed != 0:
 		return "stepping down from 3 gave %d, not 0" % model.levels.level_seed
-	model.open("centre", "seed:999999999999999995")
+	model.open("seed:999999999999999995")
 	_select(model, DevMenuSpec.KIND_LEVEL)
 	_tap(model, DevMenuModel.SEED_UP_FAR)
 	_tap(model, DevMenuModel.SEED_UP)
@@ -94,7 +92,7 @@ func test_the_seed_steps_by_one_and_ten_within_the_limits() -> String:
 	if LevelSwitch.seed_from(str(model.levels.level_seed)) != model.levels.level_seed:
 		return "the largest seed is not one LevelSwitch accepts"
 	# Away from the seed choice the seed buttons do nothing.
-	model.open("centre", "")
+	model.open("")
 	_select(model, DevMenuSpec.KIND_LEVEL)
 	var kept: int = model.levels.level_seed
 	_tap(model, DevMenuModel.SEED_UP)
@@ -124,14 +122,14 @@ func test_the_level_entry_lists_every_level_file_plus_tunnel_seed_and_random() -
 
 func test_confirming_each_entry_returns_its_result_on_the_press_only() -> String:
 	var model: DevMenuModel = _menu()
-	model.open("top_left", "")
-	_select(model, DevMenuSpec.KIND_CORNER)
+	model.open("")
+	_select(model, DevMenuSpec.KIND_PITCH)
 	_tap(model, DevMenuModel.RIGHT)
-	var corner: String = model.press({DevMenuModel.CONFIRM: true})
+	var pitch: String = model.press({DevMenuModel.CONFIRM: true})
 	var held: String = model.press({DevMenuModel.CONFIRM: true})
 	model.press({})
-	if corner != "corner:top_right" or held != "":
-		return "corner confirm gave '%s', then held '%s'" % [corner, held]
+	if pitch != "pitch:inverted" or held != "":
+		return "pitch confirm gave '%s', then held '%s'" % [pitch, held]
 	_select(model, DevMenuSpec.KIND_LEVEL)
 	var sources: Array[String] = []
 	for step: int in 4:
@@ -139,7 +137,7 @@ func test_confirming_each_entry_returns_its_result_on_the_press_only() -> String
 		_tap(model, DevMenuModel.RIGHT)
 	if sources != ["level:", "level:res://data/levels/g2_level.json", "level:seed:0", "level:random"]:
 		return "level confirms gave %s" % [sources]
-	model.open("centre", "seed:31")
+	model.open("seed:31")
 	_select(model, DevMenuSpec.KIND_LEVEL)
 	if _tap(model, DevMenuModel.CONFIRM) != "level:seed:31":
 		return "an open on seed 31 did not confirm seed 31"
@@ -150,7 +148,7 @@ func test_confirming_each_entry_returns_its_result_on_the_press_only() -> String
 	if restart != "restart" or close != "close":
 		return "restart gave '%s', close gave '%s'" % [restart, close]
 	# Holding down moves one entry, not one per frame.
-	model.open("centre", "")
+	model.open("")
 	for frame: int in 5:
 		model.press({DevMenuModel.DOWN: true})
 	if model.selected != 1:
@@ -161,11 +159,11 @@ func test_confirming_each_entry_returns_its_result_on_the_press_only() -> String
 func test_a_closed_menu_ignores_input() -> String:
 	var menu: DevMenu = DevMenu.new(DevMenuSpec.fallback(), [])
 	var result: String = menu.update({DevMenuModel.CONFIRM: true})
-	menu.open("centre", "")
+	menu.open("")
 	menu.update({})
 	var open_result: String = menu.update({DevMenuModel.CONFIRM: true})
 	menu.free()
-	if result != "" or open_result != "corner:centre":
+	if result != "" or open_result != "level:":
 		return "closed gave '%s', open gave '%s'" % [result, open_result]
 	return ""
 
@@ -177,7 +175,7 @@ func test_an_open_menu_leaves_the_simulation_alone() -> String:
 		var menu: DevMenu = DevMenu.new()
 		main.add_child(menu)
 		if with_menu:
-			menu.open("centre", "")
+			menu.open("")
 		for frame: int in 60:
 			var values: Dictionary = ControllerSampler.idle_values()
 			values["buttons"] = {"right_button_lower": frame < 30}

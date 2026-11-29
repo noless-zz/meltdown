@@ -7,7 +7,6 @@ extends RefCounted
 ## A result `DevMenuModel.press` gives for each kind when confirmed.
 const SAMPLE_RESULTS: Dictionary = {
 	DevMenuSpec.KIND_UPDATE: DevMenuModel.UPDATE,
-	DevMenuSpec.KIND_CORNER: DevMenuModel.CORNER_PREFIX + "top_left",
 	DevMenuSpec.KIND_COMFORT: DevMenuModel.COMFORT_PREFIX + "2",
 	DevMenuSpec.KIND_BREAK: DevMenuModel.BREAK_PREFIX + DevMenuModel.BREAK_OFF,
 	DevMenuSpec.KIND_REFRESH: DevMenuModel.REFRESH_PREFIX + DevMenuModel.REFRESH_HIGH,
@@ -75,7 +74,7 @@ func test_every_kind_the_menu_knows_has_one_helper() -> String:
 
 
 func test_the_wiring_and_its_helpers_stay_under_the_size_guide() -> String:
-	for path: String in ["res://dev_menu_wiring.gd", "res://dev_menu_entry.gd", "res://dev_menu_corner.gd",
+	for path: String in ["res://dev_menu_wiring.gd", "res://dev_menu_entry.gd",
 			"res://dev_menu_controls.gd", "res://dev_menu_comfort.gd", "res://dev_menu_break.gd",
 			"res://dev_menu_refresh.gd", "res://dev_menu_swivel.gd", "res://dev_menu_update.gd",
 			"res://dev_menu_restart.gd", "res://dev_menu_foveation.gd", "res://dev_menu_auto_level.gd"]:

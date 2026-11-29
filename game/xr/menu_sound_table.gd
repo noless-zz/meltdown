@@ -14,7 +14,7 @@ extends RefCounted
 ## `back`, one per thing the menu does, so each keeps its own `min_gap_s` and a
 ## fast scroll does not hold back a value change. The files are the home
 ## base's (`hub_*.wav`), so the menu sounds like the stations. `confirmed` maps
-## what a confirm returned, up to its first `:` (`corner:centre` is `corner`),
+## what a confirm returned, up to its first `:` (`pitch:inverted` is `pitch`),
 ## to a sound; anything else plays `confirm`. Any other field, or a field of the
 ## wrong type, rejects the whole file with `error` naming it, and the menu is
 ## then silent.

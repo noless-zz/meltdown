@@ -23,7 +23,6 @@ static func _wired(hub: HubFlag, restarts: Array[String]) -> DevMenuWiring:
 	var level_start: LevelStart = LevelStart.new()
 	level_start.source = "res://data/levels/g2_level.json"
 	var wiring: DevMenuWiring = DevMenuWiring.new()
-	wiring.corner_store = PanelCorner.new(SCRATCH_DIR + "/panel.json")
 	var restart: Callable = func() -> void: restarts.append(level_start.source)
 	var levels: Array[String] = ["res://data/levels/g2_level.json"]
 	wiring.attach(null, null, level_start, restart, null, null,

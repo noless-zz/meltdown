@@ -37,7 +37,7 @@ func test_the_menu_opens_centred_one_metre_ahead_of_the_head_facing_it() -> Stri
 		var ahead: Vector3 = head.origin - head.basis.z * 1.0
 		var menu: DevMenu = DevMenu.new(spec, [])
 		menu.place(head)
-		menu.open("top_left", "")
+		menu.open("")
 		var centre: Vector3 = menu.transform.origin
 		var rows: Vector3 = _rows_centre(menu)
 		var faces: float = menu.transform.basis.z.normalized().dot((head.origin - centre).normalized())
@@ -55,7 +55,7 @@ func test_a_level_head_puts_the_middle_row_at_eye_height() -> String:
 	var head: Transform3D = _head(25.0, 0.0, Vector3(0.0, 1.55, 0.0))
 	var menu: DevMenu = DevMenu.new(spec, [])
 	menu.place(head)
-	menu.open("top_left", "")
+	menu.open("")
 	var rows: Vector3 = _rows_centre(menu)
 	menu.free()
 	if absf(rows.y - head.origin.y) > 0.001:
@@ -65,7 +65,7 @@ func test_a_level_head_puts_the_middle_row_at_eye_height() -> String:
 
 func test_distance_and_offset_come_from_the_file() -> String:
 	var text: String = JSON.stringify({"entries": [{"kind": "close", "label": "Close"}],
-		"corners": ["top_left"], "distance_m": 1.4, "offset_m": [0.1, -0.2]})
+		"distance_m": 1.4, "offset_m": [0.1, -0.2]})
 	var spec: DevMenuSpec = DevMenuSpec.parse(text)
 	if spec.error != "":
 		return "a valid place was rejected: %s" % spec.error
@@ -76,7 +76,7 @@ func test_distance_and_offset_come_from_the_file() -> String:
 	if at.distance_to(Vector3(0.1, -0.2, -1.4)) > 0.001:
 		return "the menu opened at %s" % [at]
 	for bad: Dictionary in [{"distance_m": 0}, {"distance_m": "far"}, {"offset_m": [1]}, {"offset_m": ["a", 0]}]:
-		var data: Dictionary = {"entries": [{"kind": "close", "label": "Close"}], "corners": ["a"]}
+		var data: Dictionary = {"entries": [{"kind": "close", "label": "Close"}]}
 		data.merge(bad)
 		if DevMenuSpec.parse(JSON.stringify(data)).error == "":
 			return "%s was accepted" % [bad]
@@ -192,7 +192,7 @@ func test_the_view_check_finds_a_menu_over_a_shown_panel() -> String:
 	var head: Transform3D = Transform3D.IDENTITY
 	var menu: DevMenu = DevMenu.new(DevMenuSpec.load_file(), [])
 	menu.place(head)
-	menu.open("top_left", "")
+	menu.open("")
 	var panel: Node3D = Node3D.new()
 	panel.transform = Transform3D(Basis.IDENTITY, Vector3(0.1, 0.1, -0.5))
 	var found: bool = _overlap_in_view(head, menu, panel)
