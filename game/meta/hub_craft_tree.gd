@@ -118,10 +118,12 @@ static func window_middle(model: HubModel, selected: String) -> float:
 
 ## What the station draws for `rows` (its current rows) with `selected` the
 ## index of the selected one: {"kind": "tree", "nodes": [{"id", "at", "icon",
-## "state", "selected"}] for the nodes inside the window, "edges": [{"from",
-## "to", "lit"}] cut at the window's sides, "node_size_m", "edge_width_m",
-## "text_floor_m", "row_icons": one icon ({} for none) per row}. `at` is
-## metres on the screen's face. {} when the hub file draws no tree.
+## "state", "selected", "branch"}] for the nodes inside the window, "edges":
+## [{"from", "to", "lit"}] cut at the window's sides, "node_size_m",
+## "edge_width_m", "text_floor_m", "row_icons": one icon ({} for none) per row,
+## "bands": the branches' places (`HubTreeCaption.bands`), "caption": the
+## selected node's (`HubTreeCaption.of`) or row's (`of_row`), #1556}. `at` is metres
+## on the screen's face. {} when the hub file draws no tree.
 static func drawing(model: HubModel, rows: Array[Dictionary], selected: int) -> Dictionary:
 	var layout: HubTreeLayout = model.config.craft_tree
 	if not layout.has_tree():
@@ -133,7 +135,7 @@ static func drawing(model: HubModel, rows: Array[Dictionary], selected: int) -> 
 	for id: String in order(model):
 		if absf(placed[id].x) <= half + 0.0001:
 			nodes.append({"id": id, "at": placed[id], "icon": HubFitBay.upgrade_icon(model, id),
-				"state": state(model, id), "selected": id == chosen})
+				"state": state(model, id), "selected": id == chosen, "branch": model.tree.get_upgrade(id).branch})
 	var edges: Array[Dictionary] = []
 	for upgrade: UpgradeDef in model.tree.upgrades:
 		for need: String in upgrade.requires:
@@ -144,7 +146,8 @@ static func drawing(model: HubModel, rows: Array[Dictionary], selected: int) -> 
 	for row: Dictionary in rows:
 		icons.append(row.get("icon", {}))
 	return {"kind": "tree", "nodes": nodes, "edges": edges, "node_size_m": layout.node_size_m,
-		"edge_width_m": layout.edge_width_m, "text_floor_m": layout.text_floor_m, "row_icons": icons}
+		"edge_width_m": layout.edge_width_m, "text_floor_m": layout.text_floor_m, "row_icons": icons,
+		"bands": HubTreeCaption.bands(model, placed, half), "caption": HubTreeCaption.of(model, chosen) if chosen != "" else HubTreeCaption.of_row(rows, selected)}
 
 
 ## Every node's place on the face with the window scrolled to `selected`.
