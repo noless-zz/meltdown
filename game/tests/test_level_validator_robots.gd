@@ -125,8 +125,9 @@ func test_the_plan_gives_radii_by_id() -> String:
 	if plan.error != "":
 		return "robots.json: %s" % plan.error
 	var radii: Dictionary[String, int] = plan.radii_by_id()
-	if radii.size() != plan.types.size():
-		return "radii %s for types %s" % [radii, plan.types]
+	# Every type of the file, the deeper ones too (#1540).
+	if radii.size() != plan.all_types.size():
+		return "radii %s for types %s" % [radii, plan.all_types]
 	return "" if radii.get("drone", 0) == 800 else "drone radius %s" % radii.get("drone", 0)
 
 

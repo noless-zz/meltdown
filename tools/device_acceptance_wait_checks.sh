@@ -26,7 +26,7 @@ replay_ticks() {
 nightly_limits() {
 	local suites="$game/acceptance/suites" total="0" file default part steps step
 	for file in "$suites"/*.json; do
-		if [ "$(jq -r '.manual_only // false' "$file")" = "true" ]; then
+		if [ "$(jq -r '(.manual_only // false) or (.by_name_only // false)' "$file")" = "true" ]; then
 			continue
 		fi
 		default="$(jq -r '.default_time_limit_seconds // 120' "$file")"
@@ -83,7 +83,8 @@ fi
 
 # The rule on made-up suites: a step's own limit, the suite default plus the
 # waits and the replay's flight at 72 Hz, a looped replay, an included part,
-# a manual-only suite left out of nightly, and a suite with no file.
+# a manual-only suite left out of nightly, a by-name-only suite left out of
+# both (#1524), and a suite with no file.
 fake="$work/fake_game"
 mkdir -p "$fake/acceptance/suites/a"
 cat > "$fake/acceptance/suites/a.json" <<'JSON'
@@ -94,16 +95,18 @@ JSON
 echo '{"steps": [{"id": "loops", "loop_replay": true, "measure_seconds": 5, "replay": "res://r.replay"}]}' \
 	> "$fake/acceptance/suites/a/p.json"
 echo '{"name": "b", "manual_only": true, "steps": [{"id": "soaks"}]}' > "$fake/acceptance/suites/b.json"
+echo '{"name": "c", "by_name_only": true, "steps": [{"id": "sweeps", "time_limit_seconds": 4}]}' \
+	> "$fake/acceptance/suites/c.json"
 {
 	printf 'meltdown-replay 1\nseed 1\nships 1\ninputs\n'
 	for _ in $(seq 144); do echo '0 0 0 0 0 0'; done
 	printf '\n# a comment\n'
 } > "$fake/r.replay"
-output="nightly $(wait_for nightly "$fake") | all $(wait_for all "$fake") | a $(wait_for a "$fake") | q $(wait_for q "$fake")"
-if [ "$output" = "nightly 336 36 300 a none | all 456 156 300 a,b none | a 336 36 300 a none | q 3600 0 300  problem" ]; then
-	pass "wait: own limits, waits, replay flight, looped replays, parts, manual-only suites and a missing suite"
+output="nightly $(wait_for nightly "$fake") | all $(wait_for all "$fake") | a $(wait_for a "$fake") | c $(wait_for c "$fake") | q $(wait_for q "$fake")"
+if [ "$output" = "nightly 336 36 300 a none | all 456 156 300 a,b none | a 336 36 300 a none | c 304 4 300 c none | q 3600 0 300  problem" ]; then
+	pass "wait: own limits, waits, replay flight, looped replays, parts, manual-only and by-name-only suites and a missing suite"
 else
-	fail "wait: own limits, waits, replay flight, looped replays, parts, manual-only suites and a missing suite"
+	fail "wait: own limits, waits, replay flight, looped replays, parts, manual-only and by-name-only suites and a missing suite"
 fi
 
 # With no -TimeoutSeconds the run says its wait; a -TimeoutSeconds overrides it.

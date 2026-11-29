@@ -107,13 +107,14 @@ func test_the_menu_rows_show_the_choice_and_save_it() -> String:
 	return ""
 
 
-func test_the_display_section_lists_the_two_rows_after_the_corner() -> String:
+func test_the_display_section_starts_with_the_two_map_rows() -> String:
 	var spec: DevMenuSpec = DevMenuSpec.load_file()
 	for section: Dictionary in spec.sections:
 		if section["label"] == "Display":
 			var kinds: Array = section["kinds"]
-			# Rows added after them (Render scale, #1417) do not move them.
-			if kinds.slice(0, 3) != [DevMenuSpec.KIND_CORNER, DevMenuSpec.KIND_MAP_PLACE, DevMenuSpec.KIND_MAP_TURN]:
+			# Rows added after them (Render scale, #1417) do not move them; the
+			# corner row before them is retired (#1462).
+			if kinds.slice(0, 2) != [DevMenuSpec.KIND_MAP_PLACE, DevMenuSpec.KIND_MAP_TURN]:
 				return "the Display section lists %s" % [kinds]
 			for row: String in ["Map place: " + spec.map_hand_text, "Map place: " + spec.map_cockpit_text,
 					"Map turn: " + spec.map_fixed_text, "Map turn: " + spec.map_follows_text]:

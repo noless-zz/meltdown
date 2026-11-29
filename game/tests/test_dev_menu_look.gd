@@ -9,7 +9,7 @@ extends RefCounted
 
 static func _menu() -> DevMenu:
 	var menu: DevMenu = DevMenu.new(DevMenuSpec.load_file(), DevMenuLevels.files())
-	menu.open("centre", "")
+	menu.open("")
 	return menu
 
 
@@ -36,7 +36,7 @@ func test_every_value_kind_maps_to_a_drawing() -> String:
 	var menu: DevMenu = _menu()
 	var model: DevMenuModel = menu.model
 	var expected: Dictionary = {DevMenuSpec.KIND_BREAK: DevMenuValue.DRAW_SWITCH,
-		DevMenuSpec.KIND_SWIVEL: DevMenuValue.DRAW_SWITCH, DevMenuSpec.KIND_CORNER: DevMenuValue.DRAW_MARKS,
+		DevMenuSpec.KIND_SWIVEL: DevMenuValue.DRAW_SWITCH,
 		DevMenuSpec.KIND_COMFORT: DevMenuValue.DRAW_MARKS, DevMenuSpec.KIND_RENDER_SCALE: DevMenuValue.DRAW_BAR}
 	var problem: String = ""
 	for kind: String in DevMenuSpec.KINDS:
@@ -91,11 +91,11 @@ func test_words_show_on_the_highlighted_row_and_beside_a_bar() -> String:
 	for row: DevMenuRow in rows:
 		drawn += 1 if row.drawing.part_count() > 0 else 0
 	menu.free()
-	var expected: Array[String] = ["Back", "Panel corner", "> Map place: < hand >", "Map turn",
+	var expected: Array[String] = ["Back", "> Map place: < hand >", "Map turn",
 		"Render scale: 100%"]
 	if shown != expected:
 		return "the Display section shows %s, expected %s" % [shown, expected]
-	if rows.size() != 5 or drawn != 4:
+	if rows.size() != 4 or drawn != 3:
 		return "%d of %d rows drew their value" % [drawn, rows.size()]
 	return ""
 
@@ -149,7 +149,7 @@ func test_the_plate_holds_the_bases_readability_thresholds() -> String:
 func test_the_drawing_changes_nothing_the_menu_does() -> String:
 	var menu: DevMenu = _menu()
 	var bare: DevMenuModel = DevMenuModel.new(DevMenuSpec.load_file(), DevMenuLevels.files())
-	bare.open("centre", "")
+	bare.open("")
 	var presses: Array[Dictionary] = [{DevMenuModel.CONFIRM: true}, {DevMenuModel.DOWN: true},
 		{DevMenuModel.RIGHT: true}, {DevMenuModel.CONFIRM: true}, {DevMenuModel.UP: true},
 		{DevMenuModel.UP: true}, {DevMenuModel.CONFIRM: true}, {DevMenuModel.DOWN: true},
@@ -170,7 +170,7 @@ func test_the_drawing_changes_nothing_the_menu_does() -> String:
 
 
 func test_a_bad_icons_block_is_named() -> String:
-	var base: Dictionary = {"entries": [{"kind": "close", "label": "Done"}], "corners": ["centre"],
+	var base: Dictionary = {"entries": [{"kind": "close", "label": "Done"}],
 		"sections": [{"label": "Go", "entries": ["close"]}]}
 	for case: Array in [[{"nope": {}}, "unknown key"], [{"back": "menu"}, "icons.back"],
 			[{"entries": {"level": "menu/level"}}, "does not list"],

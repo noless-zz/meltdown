@@ -106,7 +106,8 @@ func test_old_format_text_reads_with_the_flag_off() -> String:
 		OLD_HEADER + "0 0 0 0 0 0 0 0 0 0 1\n": "each ship needs 10 numbers, or 13 with an aim, found 11",
 		NEW_HEADER + "0 0 0 0 0 0 0 0 0 0\n": "each ship needs 11 numbers, or 14 with an aim, found 10",
 		NEW_HEADER + "0 0 0 0 0 0 0 0 0 0 2\n": "fire secondary must be 0 or 1, found 2",
-		"meltdown-replay 23\nseed 1\nships 1\ninputs\n": "unsupported format version 23",
+		"meltdown-replay %d\nseed 1\nships 1\ninputs\n" % (Replay.FORMAT_VERSION + 1):
+				"unsupported format version %d" % (Replay.FORMAT_VERSION + 1),
 	}
 	for text: String in cases:
 		var replay: Replay = Replay.from_text(text)

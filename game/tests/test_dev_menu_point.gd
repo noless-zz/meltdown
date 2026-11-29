@@ -22,7 +22,7 @@ static func _aim_at(origin: Vector3, target: Vector3) -> Transform3D:
 
 ## The open menu placed in front of `HEAD`.
 static func _open(menu: DevMenu) -> void:
-	menu.open(PanelCorner.DEFAULT_CORNER, "")
+	menu.open("")
 	menu.place(HEAD)
 
 

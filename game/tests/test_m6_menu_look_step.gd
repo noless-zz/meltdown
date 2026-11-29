@@ -49,7 +49,7 @@ func test_the_check_is_registered_and_the_step_is_in_the_menu_part() -> String:
 
 func test_the_check_finds_a_row_without_its_drawing() -> String:
 	var menu: DevMenu = DevMenu.new(DevMenuSpec.load_file(), [])
-	menu.open("centre", "")
+	menu.open("")
 	var clean: String = CHECK.rows_problem(menu)
 	var row: DevMenuRow = menu.shown_rows()[0]
 	row.icon.free()

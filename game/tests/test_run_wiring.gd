@@ -24,7 +24,8 @@ func _plan(run_seed: int) -> RunPlan:
 
 
 func _seed_source(run_seed: int, index: int) -> String:
-	return LevelSwitch.SEED_PREFIX + str(_plan(run_seed).level_seed(index))
+	# A level below the first names its depth (#1540).
+	return LevelSwitch.seed_source(_plan(run_seed).level_seed(index), 1.0, index + 1)
 
 
 func test_a_run_starts_on_its_first_level() -> String:

@@ -82,7 +82,7 @@ static func _comfort_line(menu: DevMenu) -> String:
 
 func test_the_entry_steps_and_wraps_through_the_four_presets_by_name() -> String:
 	var model: DevMenuModel = DevMenuModel.new(DevMenuSpec.fallback(), [])
-	model.open("centre", "", "", false, false, 1)
+	model.open("", "", false, false, 1)
 	_select(model, DevMenuSpec.KIND_COMFORT)
 	var seen: Array[String] = [model.comfort_text()]
 	for step: int in 4:
@@ -98,16 +98,18 @@ func test_the_entry_steps_and_wraps_through_the_four_presets_by_name() -> String
 	return "" if confirmed == "comfort:4" else "confirming preset 4 returned \"%s\"" % confirmed
 
 
-func test_the_shipped_file_puts_comfort_after_the_panel_corner() -> String:
+## The panel corner entry that once came first is retired (#1462): Comfort now
+## follows the update entry, at the top of the list.
+func test_the_shipped_file_puts_comfort_right_after_the_update_entry() -> String:
 	var spec: DevMenuSpec = DevMenuSpec.load_file()
 	var kinds: Array[String] = []
 	for entry: Dictionary in spec.entries:
 		kinds.append(str(entry["kind"]))
-	var corner: int = kinds.find(DevMenuSpec.KIND_CORNER)
-	if spec.error != "" or corner < 0 or kinds.find(DevMenuSpec.KIND_COMFORT) != corner + 1:
+	var update: int = kinds.find(DevMenuSpec.KIND_UPDATE)
+	if spec.error != "" or update < 0 or kinds.find(DevMenuSpec.KIND_COMFORT) != update + 1:
 		return "the shipped entries are %s (%s)" % [kinds, spec.error]
 	var menu: DevMenu = DevMenu.new(spec, [])
-	menu.open("centre", "", "", false, false, 3)
+	menu.open("", "", false, false, 3)
 	var line: String = _comfort_line(menu)
 	menu.free()
 	return "" if line == "Comfort: < %s >" % _name(3) else "the entry reads \"%s\"" % line

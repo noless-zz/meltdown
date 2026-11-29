@@ -29,7 +29,7 @@ static func _rig_with_menu() -> Node3D:
 	var menu: DevMenu = DevMenu.new(DevMenuSpec.load_file(), ["res://data/levels/g2_level.json"])
 	rig.add_child(menu)
 	menu.place(HEAD)
-	menu.open(PanelCorner.DEFAULT_CORNER, "")
+	menu.open("")
 	return rig
 
 
@@ -182,7 +182,7 @@ func test_left_handed_the_left_hand_points_and_the_right_does_not() -> String:
 	var menu: DevMenu = DevMenu.new()
 	rig.add_child(menu)
 	menu.place(HEAD)
-	menu.open(PanelCorner.DEFAULT_CORNER, "", "", true)
+	menu.open("", "", true)
 	var rows: Array[int] = menu.model.rows.visible_rows()
 	var opened_on: int = menu.model.selected
 	var problem: String = ""
@@ -208,7 +208,6 @@ func test_through_the_wiring_pointing_sounds_the_move_and_a_confirms_it() -> Str
 	var rig: Node3D = Node3D.new()
 	var level_start: LevelStart = LevelStart.new()
 	var wiring: DevMenuWiring = DevMenuWiring.new()
-	wiring.corner_store = PanelCorner.new(Menu.scratch("pointing_panel.json"))
 	var levels: Array[String] = ["res://data/levels/g2_level.json"]
 	wiring.attach(rig, null, level_start, func() -> void: pass, null, null,
 		DevMenu.new(DevMenuSpec.load_file(), levels))
@@ -238,7 +237,7 @@ func test_pointing_changes_the_highlight_and_nothing_else() -> String:
 	var rig: Node3D = _rig_with_menu()
 	var menu: DevMenu = _menu(rig)
 	var model: DevMenuModel = menu.model
-	var before: Array = [model.rows.section, model.rows.first, model.corner(), model.scheme(), model.hands(),
+	var before: Array = [model.rows.section, model.rows.first, model.scheme(), model.hands(),
 		model.pitch(), model.comfort_number(), model.break_on, model.levels.choice()]
 	var plain: Array[String] = []
 	for row: int in model.rows.visible_rows():
@@ -246,7 +245,7 @@ func test_pointing_changes_the_highlight_and_nothing_else() -> String:
 	for index: int in menu.shown_rows().size():
 		_point(rig, index)
 		menu.update({})
-	var after: Array = [model.rows.section, model.rows.first, model.corner(), model.scheme(), model.hands(),
+	var after: Array = [model.rows.section, model.rows.first, model.scheme(), model.hands(),
 		model.pitch(), model.comfort_number(), model.break_on, model.levels.choice()]
 	var plain_after: Array[String] = []
 	for row: int in model.rows.visible_rows():

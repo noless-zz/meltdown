@@ -97,6 +97,7 @@ func test_the_check_fails_a_panel_one_eye_sees_only_in_part() -> String:
 	var check: GDScript = load(CHECK_SCRIPT)
 	var frame: CockpitFrame = CockpitFrame.new(CockpitSpec.for_preset(ComfortPresetFiles.load_number(1)))
 	var panel: StatusPanel = StatusPanel.new()
+	panel.show_rows(StatusPanelRowList.FIGHT)  # The check judges drawn rows; as shipped none draw since #1462.
 	var saved: Dictionary = StatusPanelLook.shared()["corners"].duplicate()
 	var corners: Dictionary = StatusPanelLook.shared()["corners"]
 	corners["bottom_left"] = Vector3(-0.298, -0.155, -0.497)
