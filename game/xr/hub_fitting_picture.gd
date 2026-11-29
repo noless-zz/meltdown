@@ -25,8 +25,15 @@ const RING_Z_M: float = -0.0005
 
 ## Whether the picture fills the face now.
 var filled: bool = false
-## The part of the face the drawing paints (`HubFittingFill.plan`), 0 while not filled.
-var picture_share: float = 0.0
+## The part of the face the drawing paints (`HubFittingFill.share_of`), 0
+## while not filled. Counted the first time it is read after a `fit` and kept
+## until the next, so the redraws on every stick step and aim change count
+## nothing (PRF-2); only the tests and the `fitting_look` check read it.
+var picture_share: float:
+	get:
+		if _share < 0.0:
+			_share = HubFittingFill.share_of(planned) if filled else 0.0
+		return _share
 var hull_share: float = 0.0
 ## A slot icon's size on the face, metres, and the last plan made.
 var icon_m: float = 0.0
@@ -36,6 +43,7 @@ var caption: HubFittingCaption
 var caption_covers: int = 0
 
 var _look: Dictionary
+var _share: float = -1.0
 
 
 func _init(screen: Dictionary, layers: int, look: Dictionary = HubFittingLook.load_file()) -> void:
@@ -85,6 +93,7 @@ static func of(view: HubFittingView) -> HubFittingPicture:
 ## or puts it back as the view left it when the picture does not fill.
 func fit(view: HubFittingView, drawing: Dictionary, face: Vector2) -> void:
 	filled = fills(drawing)
+	_share = -1.0
 	caption.visible = false
 	caption_covers = 0
 	var spot_scale: Vector3 = Vector3.ONE
@@ -93,7 +102,6 @@ func fit(view: HubFittingView, drawing: Dictionary, face: Vector2) -> void:
 		var scale_by: Vector2 = planned["scale"]
 		var origin: Vector2 = planned["origin"]
 		icon_m = planned["icon_m"]
-		picture_share = planned["picture_share"]
 		hull_share = planned["hull_share"]
 		view.ship.scale = Vector3(scale_by.x, scale_by.y, 1.0)
 		view.ship.position = Vector3(origin.x, origin.y, 0.0)
@@ -104,7 +112,6 @@ func fit(view: HubFittingView, drawing: Dictionary, face: Vector2) -> void:
 			_caption(drawing["caption"])
 	else:
 		planned = {}
-		picture_share = 0.0
 		hull_share = 0.0
 		icon_m = float(drawing.get("slot_size_m", 0.0))
 		view.ship.scale = Vector3.ONE

@@ -17,18 +17,22 @@ const OVER_A_SLOT: float = 10.0
 const BY_ANOTHER: float = 1.0
 const OVER_ITSELF: float = 1000.0
 ## The painted share is counted on a grid this fine: fine enough that a 36 mm
-## icon spans about 18 cells, coarse enough to count on every redraw.
+## icon spans about 18 cells. A count is tens of milliseconds in GDScript, far
+## past a 90 Hz frame (PRF-2), so `plan` never counts; `share_of` does, only
+## where the share is read (the tests and the `fitting_look` check).
 const SHARE_STEP_M: float = 0.002
+
+## How many times `painted_share` has counted, so a test can show a redraw does not.
+static var counts: int = 0
 
 ## Everything `HubFittingPicture` needs to place the drawing `drawing`
 ## (`HubFitBay.drawing`) on a face of `face` metres with look `look`:
 ## {"scale": the ship node's, "origin": its place on the face, "icon_m",
 ## "slots": slot name to its place on the face, "selected": the selected
 ## slot's name or "", "box": the face inside the margins, "picture": the
-## rectangle round hull, icons and ring, "picture_share": the part of the face
-## actually painted by hull, icons and ring (`painted_share`; the rectangle
-## round a thin or diagonal ship would claim far more), "hull_share": the hull
-## shape's own part of the face}.
+## rectangle round hull, icons and ring, "hull", "discs" and "face": what
+## `share_of` counts the painted part from, "hull_share": the hull shape's own
+## part of the face}. It counts no cells, so it is cheap enough for every redraw.
 static func plan(drawing: Dictionary, face: Vector2, look: Dictionary) -> Dictionary:
 	var outline: Array = drawing["outline"]
 	var bounds: Rect2 = Rect2(outline[0], Vector2.ZERO)
@@ -59,8 +63,17 @@ static func plan(drawing: Dictionary, face: Vector2, look: Dictionary) -> Dictio
 	for slot: String in slots:
 		discs.append(Vector3(slots[slot].x, slots[slot].y, icon * (HubFittingView.SELECTED_RING if slot == selected else 1.0) * 0.5))
 	return {"scale": scale, "origin": origin, "icon_m": icon, "slots": slots, "selected": selected, "box": box,
-		"picture": picture, "picture_share": painted_share(hull, discs, face),
+		"picture": picture, "hull": hull, "discs": discs, "face": face,
 		"hull_share": area(outline) * scale.x * scale.y / whole.get_area()}
+
+
+## The part of the face `planned` (`plan`'s) actually paints with hull, icons
+## and ring (`painted_share`; the rectangle round a thin or diagonal ship would
+## claim far more). Counts cells: call it where the share is read, not per redraw.
+static func share_of(planned: Dictionary) -> float:
+	var discs: Array[Vector3] = []
+	discs.assign(planned["discs"])
+	return painted_share(planned["hull"], discs, planned["face"])
 
 
 ## The part of a face of `face` metres (centred on the origin) painted by the
@@ -74,6 +87,7 @@ static func painted_share(hull: PackedVector2Array, discs: Array[Vector3], face:
 	var reach: Rect2 = Rect2(hull[0], Vector2.ZERO) if not hull.is_empty() else Rect2()
 	for point: Vector2 in hull:
 		reach = reach.expand(point)
+	counts += 1
 	var painted: int = 0
 	for line: int in lines:
 		for column: int in columns:
