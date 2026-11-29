@@ -66,8 +66,7 @@ extends RefCounted
 ##
 ## Older versions lack some columns and lines; `ReplayHeader` lists which.
 ## A file is written as the oldest version that holds it: 17, or the version of
-## its newest line (`ReplayRulesLine.format_version`) or column (`ReplayLines.frames_version`).
-##
+## its newest line (`ReplayRulesLine.format_version`, `ReplayLines.weapons_version`) or column.
 ## Numbers are the integers of `ShipInput`, so saving and loading is exact.
 ## Blank lines and lines starting with `#` are ignored.
 
@@ -246,7 +245,8 @@ func walls() -> BoxUnion:
 
 func to_text() -> String:
 	var lines: PackedStringArray = PackedStringArray()
-	var version: int = maxi(ReplayRulesLine.format_version(self), ReplayLines.frames_version(frames))
+	var version: int = maxi(maxi(ReplayRulesLine.format_version(self), ReplayLines.frames_version(frames)),
+		ReplayLines.weapons_version(loadout))
 	lines.append("%s %d" % [FORMAT_NAME, version])
 	lines.append("seed %d" % run_seed)
 	lines.append("ships %d" % ship_count)

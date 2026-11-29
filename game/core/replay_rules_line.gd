@@ -34,14 +34,13 @@ const TIERS_KEY: String = "kind_tiers"
 const GRANT_VERSION: int = 23
 
 
-## The format version `replay.to_text()` writes; an alarm line (#1342), a crew line (#1386) or a
-## secondary weapon on a weapon line (#1553) needs a later one.
+## The format version `replay.to_text()` writes; an alarm line (#1342) or a crew line (#1386) needs a later one.
 static func format_version(replay: Replay) -> int:
 	var version: int = VERSION if replay.component_rules != null or replay.rescue_rules != null else PLAIN_VERSION
 	if _grants(replay.component_rules):
 		version = GRANT_VERSION
-	return maxi(maxi(maxi(version, ReplayAlarmLine.format_version(replay)),
-		ReplayCrewLine.format_version(replay)), ReplayLines.weapons_version(replay.loadout))
+	return maxi(maxi(version, ReplayAlarmLine.format_version(replay)),
+		ReplayCrewLine.format_version(replay))
 
 
 static func lines(replay: Replay) -> PackedStringArray:
