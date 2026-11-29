@@ -92,7 +92,7 @@ func test_the_shipped_menu_lists_the_entry_with_its_label() -> String:
 			if entry["label"] != "Flight test":
 				return "the entry is labelled '%s'" % entry["label"]
 			var model: DevMenuModel = DevMenuModel.new(spec, [])
-			model.open("centre", "")
+			model.open("")
 			DevMenuWalk.select(model, DevMenuSpec.KIND_FLIGHT_TEST)
 			var result: String = model.press({DevMenuModel.CONFIRM: true})
 			return "" if result == DevMenuModel.FLIGHT_TEST else "confirming it gave '%s'" % result

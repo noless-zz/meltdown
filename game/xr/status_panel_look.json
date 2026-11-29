@@ -21,7 +21,7 @@
 	"tally_miner_text": "Miner aboard",
 	"tally_flash_color": [0.35, 1.0, 0.45],
 	"tally_flash_seconds": 1,
-	"rows": ["meltdown", "hull", "shield", "energy", "weapon", "hold", "tally", "outcome"],
+	"rows": [],
 	"corners": {
 		"top_left": [-0.245, 0.245, -0.550],
 		"top_right": [0.297, 0.262, -0.515],

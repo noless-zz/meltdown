@@ -121,6 +121,8 @@ var look: CockpitLook = CockpitLook.new()
 ## The instruments the file declares (#1216); its optional `"instruments"`
 ## list, empty without one. None is drawn yet (M6).
 var instruments: Array[CockpitInstrument] = []
+## The console's other read-outs (#1462): the optional `"readouts"` list.
+var readouts: Array[CockpitReadout] = []
 
 ## The surfaces' physically based finish and the glass's edge reflection:
 ## the file's optional `"finish"` object (#1306); neutral without one.
@@ -152,7 +154,7 @@ static func parse_json(text: String) -> CockpitSpec:
 	for key: Variant in data:
 		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or COLOR_KEYS.has(key) or key == GLASS_TINT_KEY
 				or key == LOOK_KEY
-				or key == CockpitInstrument.LIST_KEY or key == FINISH_KEY or key == CockpitDashPiece.LIST_KEY
+				or key == CockpitInstrument.LIST_KEY or key == CockpitReadout.LIST_KEY or key == FINISH_KEY or key == CockpitDashPiece.LIST_KEY
 				or key == CockpitMapMount.KEY):
 			return _rejected("unknown key \"%s\"" % str(key))
 	var spec: CockpitSpec = CockpitSpec.new()
@@ -201,6 +203,11 @@ static func parse_json(text: String) -> CockpitSpec:
 		if parsed is String:
 			return _rejected(parsed)
 		spec.instruments = parsed
+	if data.has(CockpitReadout.LIST_KEY):
+		var listed: Variant = CockpitReadout.parse_list(data[CockpitReadout.LIST_KEY], spec.frame_distance_m)
+		if listed is String:
+			return _rejected(listed)
+		spec.readouts = listed
 	if data.has(CockpitMapMount.KEY):
 		var mount: Variant = CockpitMapMount.parse(data[CockpitMapMount.KEY])
 		if mount is String:

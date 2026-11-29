@@ -65,6 +65,6 @@ func step(_direction: int) -> void:
 	pass
 
 
-## What confirming the entry returns, prefix included (`corner:centre`, ...).
+## What confirming the entry returns, prefix included (`pitch:inverted`, ...).
 func confirmed() -> String:
 	return ""

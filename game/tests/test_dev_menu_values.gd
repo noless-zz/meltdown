@@ -36,7 +36,7 @@ func test_every_known_kind_resolves() -> String:
 
 func test_confirming_a_value_entry_returns_its_helpers_choice() -> String:
 	var model: DevMenuModel = _model()
-	model.open("centre", "")
+	model.open("")
 	for index: int in model.spec.entries.size():
 		model.selected = index
 		var helper: DevMenuValue = model.value(model.kind())
@@ -69,7 +69,7 @@ func test_a_locked_toggle_does_not_step_and_shows_its_note() -> String:
 ## kind's helper, words and confirmed choice, so the split cannot drift.
 func test_model_and_value_table_agree_on_every_kind() -> String:
 	var model: DevMenuModel = _model()
-	model.open("centre", "")
+	model.open("")
 	for index: int in model.spec.entries.size():
 		model.selected = index
 		model.press({DevMenuModel.RIGHT: true})
@@ -81,8 +81,7 @@ func test_model_and_value_table_agree_on_every_kind() -> String:
 			if model.value_text(kind) != model.values.value_text(kind):
 				return "the %s words differ: \"%s\" and \"%s\"" % [kind, model.value_text(kind),
 					model.values.value_text(kind)]
-	var pairs: Array = [[model.corner(), model.values.corner.current()],
-		[model.scheme(), model.values.scheme.current()],
+	var pairs: Array = [[model.scheme(), model.values.scheme.current()],
 		[model.hands_text(), model.values.hands.value_text()],
 		[model.pitch_text(), model.values.pitch.value_text()],
 		[model.comfort_text(), model.values.comfort.value_text()],

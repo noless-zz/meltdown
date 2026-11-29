@@ -2,7 +2,7 @@ class_name DevMenu
 extends Node3D
 
 ## The in-headset development menu (#753, part 2 of #748): a small panel of
-## text lines so the owner can choose the status panel's corner, the control
+## text lines so the owner can choose the control
 ## scheme (#778), the hand and pitch settings (#790), the comfort preset (#805),
 ## the break reminder (#821), the 120 Hz option (#852), the swivel chair (#853),
 ## what to fly, and restart, without adb, and the waiting update. `DevMenuWiring` (#763)
@@ -112,13 +112,13 @@ func _lay_out(spec: DevMenuSpec) -> void:
 	_words_x = _draw_x + DevMenuLook.DRAW_W_M + gap
 
 
-## Shows the menu with `corner`, the level `source`, the control `scheme`,
+## Shows the menu with the level `source`, the control `scheme`,
 ## the hand and pitch settings, the comfort preset and the break reminder's
 ## on/off in use selected; `custom_base` > 0 offers the custom comfort mode (#837).
-func open(corner: String, source: String, scheme: String = "", left_handed: bool = false,
+func open(source: String, scheme: String = "", left_handed: bool = false,
 		invert_pitch: bool = false, comfort_number: int = ComfortPresetFiles.START_NUMBER,
 		break_on: bool = true, custom_base: int = 0) -> void:
-	model.open(corner, source, scheme, left_handed, invert_pitch, comfort_number, break_on,
+	model.open(source, scheme, left_handed, invert_pitch, comfort_number, break_on,
 		custom_base)
 	pointing.reset()
 	visible = true

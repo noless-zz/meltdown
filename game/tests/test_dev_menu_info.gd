@@ -19,7 +19,7 @@ static func _rig() -> Node3D:
 	var info: DevMenuInfo = DevMenuInfo.new()
 	info.source = rig
 	menu.add_child(info)
-	menu.open("bottom_left", "")
+	menu.open("")
 	info.refresh()
 	return rig
 
