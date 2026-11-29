@@ -108,6 +108,14 @@ func words() -> Array[String]:
 	return shown
 
 
+## Each shown cost's count ("31/3"), in the order of `cost_icons`.
+func counts() -> Array[String]:
+	var shown: Array[String] = []
+	for i: int in cost_icons.size():
+		shown.append(_counts[i].text)
+	return shown
+
+
 ## The rectangles the words take on the face, for `HubTreePicture`'s share.
 func word_boxes() -> Array[Rect2]:
 	var boxes: Array[Rect2] = []

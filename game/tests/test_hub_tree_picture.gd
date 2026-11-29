@@ -97,6 +97,9 @@ func test_a_cost_is_component_icons_with_have_and_need_and_short_is_marked() -> 
 		for line: String in shown:
 			if line.begins_with("Cost") or line.contains(":"):
 				return _done(stations, "the caption still writes a sentence: %s" % line)
+		var read_back: Array[String] = AcceptanceWorkbenchCosts.caption_lines(hub.model, caption)
+		if read_back != HubCraftRows.texts(HubCraftRows.cost_lines(hub.model, view.selected_node)):
+			return _done(stations, "the cost icons read back as %s" % [read_back])
 		if short > 0:
 			problem = ""
 			break
