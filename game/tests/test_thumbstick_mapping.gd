@@ -47,14 +47,14 @@ func test_each_axis_at_full_deflection() -> String:
 		["yaw left", _map(m, Vector2.ZERO, Vector2(-1, 0)), _expect(Vector3.ZERO, Vector3(0, yaw, 0))],
 		["pitch up", _map(m, Vector2.ZERO, Vector2(0, 1)), _expect(Vector3.ZERO, Vector3(pitch, 0, 0))],
 		["pitch down", _map(m, Vector2.ZERO, Vector2(0, -1)), _expect(Vector3.ZERO, Vector3(-pitch, 0, 0))],
-		["down", _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 0.0, {"left_button_upper": true}),
+		["down", _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 0.0, {"right_button_lower": true}),
 			_expect(Vector3(0, -1, 0), Vector3.ZERO)],
 		["up", _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 0.0, {"right_button_upper": true}),
 			_expect(Vector3(0, 1, 0), Vector3.ZERO)],
 		["roll left", _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 1.0), _expect(Vector3.ZERO, Vector3(0, 0, roll))],
 		["roll right", _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 1.0), _expect(Vector3.ZERO, Vector3(0, 0, -roll))],
 		["both lift buttons cancel", _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 0.0,
-			{"left_button_upper": true, "right_button_upper": true}), ShipInput.new()],
+			{"right_button_lower": true, "right_button_upper": true}), ShipInput.new()],
 	]
 	for c: Array in cases:
 		var problem: String = _diff(c[1], c[2], c[0])
@@ -181,22 +181,22 @@ func test_invert_pitch() -> String:
 		plain.map_controls(ls, rs, 0.3, 0.0, 0.7, 0.0), "other axes")
 
 
-func test_a_holds_the_afterburner() -> String:
+func test_x_holds_the_afterburner() -> String:
 	var m: ThumbstickMapping = ThumbstickMapping.new()
 	var held: ShipInput = _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 0.0,
-		{"right_button_lower": true})
+		{"left_button_lower": true})
 	# Boost alone flies forward at full thrust (#149).
 	var problem: String = _diff(held, ShipInput.from_floats(Vector3(0, 0, -1), Vector3.ZERO, true),
 		"pressed")
 	if problem != "":
 		return problem
 	problem = _diff(_map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 0.0,
-		{"right_button_lower": false}), ShipInput.new(), "released")
+		{"left_button_lower": false}), ShipInput.new(), "released")
 	if problem != "":
 		return problem
-	# The stick clicks and X (the comfort preset, #613) do nothing in the flight layout.
+	# The stick clicks and Y (free since decision record 0013) do nothing in the flight layout.
 	problem = _diff(_map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 0.0,
-		{"right_stick_click": true, "left_stick_click": true, "left_button_lower": true}),
+		{"right_stick_click": true, "left_stick_click": true, "left_button_upper": true}),
 		ShipInput.new(), "other buttons")
 	if problem != "":
 		return problem
@@ -204,14 +204,14 @@ func test_a_holds_the_afterburner() -> String:
 	var ls: Vector2 = Vector2(0.3, 0.6)
 	var rs: Vector2 = Vector2(-0.5, 0.4)
 	var flying: ShipInput = m.map_controls(ls, rs, 0.2, 0.7, 0.0, 0.4)
-	var boosting: ShipInput = m.map_controls(ls, rs, 0.2, 0.7, 0.0, 0.4, {"right_button_lower": true})
+	var boosting: ShipInput = m.map_controls(ls, rs, 0.2, 0.7, 0.0, 0.4, {"left_button_lower": true})
 	if boosting.turn_q != flying.turn_q or boosting.thrust_q.x != flying.thrust_q.x \
 			or boosting.thrust_q.y != flying.thrust_q.y:
 		return "the afterburner changed an axis other than forward"
 	if boosting.thrust_q.z != -ShipInput.SCALE:
 		return "boosting should give full forward thrust, got %d" % boosting.thrust_q.z
 	if flying.afterburner or not boosting.afterburner:
-		return "afterburner should follow A while flying"
+		return "afterburner should follow X while flying"
 	return ""
 
 
@@ -222,20 +222,20 @@ func test_afterburner_defaults_to_released() -> String:
 		return "no buttons argument should mean no afterburner"
 	if _map(m, Vector2.ZERO, Vector2.ZERO).afterburner:
 		return "an empty buttons dictionary should mean no afterburner"
-	if ThumbstickMapping.default_layout()["afterburner"] != {"right_button_lower": 1.0}:
-		return "the default afterburner control should be A (right lower button)"
+	if ThumbstickMapping.default_layout()["afterburner"] != {"left_button_lower": 1.0}:
+		return "the default afterburner control should be X (left lower button)"
 	return ""
 
 
-func test_left_handed_moves_the_afterburner_to_x() -> String:
+func test_left_handed_moves_the_afterburner_to_a() -> String:
 	var m: ThumbstickMapping = ThumbstickMapping.new()
 	m.left_handed = true
 	if not _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 0.0,
-			{"left_button_lower": true}).afterburner:
-		return "X should boost in left-handed mode"
-	if _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 0.0,
 			{"right_button_lower": true}).afterburner:
-		return "A should not boost in left-handed mode"
+		return "A should boost in left-handed mode"
+	if _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 0.0,
+			{"left_button_lower": true}).afterburner:
+		return "X should not boost in left-handed mode"
 	return ""
 
 
@@ -247,7 +247,7 @@ func test_custom_afterburner_control() -> String:
 			{"left_stick_click": true}).afterburner:
 		return "the remapped button should boost"
 	if _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 0.0, 0.0,
-			{"right_button_lower": true}).afterburner:
+			{"left_button_lower": true}).afterburner:
 		return "the old control should no longer boost"
 	# An analogue control works too, from half pull.
 	layout["afterburner"] = {"left_grip": 1.0}
@@ -257,8 +257,8 @@ func test_custom_afterburner_control() -> String:
 		return "a grip at half pull should boost"
 	# A layout without the action never boosts.
 	layout.erase("afterburner")
-	if _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 1.0, 0.0, {"right_button_lower": true}).afterburner:
+	if _map(m, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0, 1.0, 0.0, {"left_button_lower": true}).afterburner:
 		return "a layout without an afterburner entry should never boost"
-	if ThumbstickMapping.default_layout()["afterburner"] != {"right_button_lower": 1.0}:
+	if ThumbstickMapping.default_layout()["afterburner"] != {"left_button_lower": 1.0}:
 		return "editing a layout changed the default"
 	return ""

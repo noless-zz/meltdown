@@ -14,6 +14,11 @@ extends RefCounted
 ## owner can try corners from adb before the in-headset menu exists (#748).
 ## The menu will call `choose` too. An unknown name is ignored with one line.
 ##
+## Retired as a setting (#1462): the dev menu no longer offers a corner and a
+## launch no longer calls `from_launch`, so `current` stays `DEFAULT_CORNER`
+## for the flight-test panel, the escape cue and the map's clearance until
+## #1545 gives them a fixed place and removes this file.
+##
 ## Presentation only: the file holds the corner and nothing else, and
 ## `current` is read by `StatusPanel.rig_transform` alone, so no choice here
 ## can reach the simulation (ARC-3, CMF-6).

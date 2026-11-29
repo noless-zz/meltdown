@@ -74,7 +74,7 @@ func test_the_shipped_plan_loads_each_runs_deepest_level_through_the_shaft() -> 
 		var run: RunPlan = RunPlan.build(plan.run_seeds[index], run_text)
 		var deepest: int = run.level_seed_through(run.level_count() - 1, _shafts(), plan.shaft)
 		var robot_scale: float = float((_shafts().risks[plan.shaft] as Dictionary)["robot_count"])
-		if loads[index]["source"] != LevelSwitch.seed_source(deepest, robot_scale):
+		if loads[index]["source"] != LevelSwitch.seed_source(deepest, robot_scale, run.level_count()):
 			return "run %d loads %s" % [plan.run_seeds[index], loads[index]]
 	if loads[-1]["source"] != LevelSwitch.path_for("stress") or loads[-1]["shaft"] != "":
 		return "the stress level is not loaded alone: %s" % loads[-1]

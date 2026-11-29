@@ -37,9 +37,19 @@ the download and install are skipped when the checksum of the APK on the
 headset equals the release's (#1437). Also MELTDOWN_FORCE_INSTALL=1.
 
 .PARAMETER Suite
-The suite name the game's --acceptance switch takes; `all` runs every suite,
-`nightly` every suite but the manual-only soak (#812). Each runs to its end in
+The suite name the game's --acceptance switch takes; `all` runs every suite but
+the by-name-only ones (foveation, #1524), `nightly` also leaves out the
+manual-only soak (#812). Each runs to its end in
 one command: the wait for the exit line comes from the suites asked for.
+
+.PARAMETER Foveation
+A foveation level, 0 to 3, for this launch (#1524): passed as the intent extra
+meltdown_foveation, which the game reads at start (FoveationSwitch, #738). Not
+given: the game keeps its own setting.
+
+.PARAMETER FoveationDynamic
+`on` or `off`, passed as the intent extra meltdown_foveation_dynamic. Not given:
+the game keeps its own setting. tools\foveation_sweep.ps1 runs every setting.
 
 .PARAMETER TimeoutSeconds
 How long to wait for the game's exit line. 0 (the default) works it out from the
@@ -75,7 +85,10 @@ param(
 	[int]$ReconnectSeconds = 300,
 	[int]$ReconnectPollSeconds = 2,
 	# Install even when the headset already has this build (#1437); also MELTDOWN_FORCE_INSTALL=1.
-	[switch]$Force
+	[switch]$Force,
+	# -1: not given. Passed to the game as intent extras (#1524, acceptance_foveation.ps1).
+	[ValidateRange(-1, 3)][int]$Foveation = -1,
+	[ValidateSet('', 'on', 'off')][string]$FoveationDynamic = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -88,6 +101,7 @@ $ProgressPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot 'apk_cache.ps1')
 . (Join-Path $PSScriptRoot 'acceptance_progress.ps1')
 . (Join-Path $PSScriptRoot 'acceptance_wait.ps1')
+. (Join-Path $PSScriptRoot 'acceptance_foveation.ps1')
 $script:deviceWaitSeconds = $DeviceWaitSeconds
 $script:warnings = New-Object System.Collections.Generic.List[string]
 
@@ -161,6 +175,11 @@ $startExtras = @('--es', $intentExtra, $Suite)
 if ($unattendedRun) {
 	$startExtras += @('--es', 'meltdown_unattended', '1')
 	Write-Host 'Unattended run: controllers asleep in m0/controllers_bound are reported skipped.'
+}
+$foveationExtras = Get-FoveationExtras -Level $Foveation -Dynamic $FoveationDynamic
+if ($foveationExtras.Count -gt 0) {
+	$startExtras += $foveationExtras
+	Write-Host "Foveation for this launch: $($foveationExtras -join ' ')"
 }
 
 # 2. The newest main build, unless the headset already holds it (#1437): only

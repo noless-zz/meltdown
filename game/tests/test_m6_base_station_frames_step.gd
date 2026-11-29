@@ -1,0 +1,118 @@
+extends RefCounted
+
+## The m6 `base_station_frames` step (#1537, PRF-1, CRW-2, DEV-6, decision
+## record 0005): it is in the base suite, the runner flies it headless and it
+## passes on what was made alone, leaving no scratch files; and its judge
+## fails a round that made something anywhere, and a frame over budget only
+## where frame times count.
+
+const TreeStep: GDScript = preload("res://tests/test_m6_workbench_tree_step.gd")
+const Check: GDScript = preload("res://acceptance/checks/base_station_frames_check.gd")
+const STEP_ID: String = "base_station_frames"
+const NOTHING: Dictionary[String, int] = {"pieces": 0, "meshes": 0, "materials": 0, "textures": 0}
+
+
+static func _step() -> AcceptanceStep:
+	var suites: Array[AcceptanceSuite] = AcceptanceSuite.load_named("m6")
+	if suites.size() != 1 or suites[0].error != "":
+		return null
+	for found: AcceptanceStep in suites[0].steps:
+		if found.id == STEP_ID:
+			return found
+	return null
+
+
+static func _frames(slow_ms: float) -> Array[Dictionary]:
+	var frames: Array[Dictionary] = []
+	for station: String in ["crew", "craft"]:
+		for moment: String in BaseStationFrames.MOMENTS:
+			frames.append({"station": station, "moment": moment, "cycle": 0, "seconds": 0.006})
+	frames.append({"station": "craft", "moment": BaseStationFrames.STEP, "cycle": 1, "seconds": slow_ms / 1000.0})
+	return frames
+
+
+func test_the_data_file_reads_and_starts_with_no_frame_allowed_over() -> String:
+	var data: Dictionary = BaseStationFrames.load_data()
+	if data.has("error"):
+		return str(data["error"])
+	if int(data["cycles"]) != 2 or int(data["frames_over_allowed"]) != 0:
+		return "the step runs %s rounds and allows %s frames over" % [data["cycles"], data["frames_over_allowed"]]
+	var path: String = "user://meltdown_test_base_station_frames.json"
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("{\"cycles\": 2, \"budget_slack_ms\": true}")
+	file.close()
+	var bad: Dictionary = BaseStationFrames.load_data(path)
+	DirAccess.remove_absolute(path)
+	return "" if bad.has("error") else "a data file with a missing key and a bool was read as %s" % bad
+
+
+func test_the_judge_fails_what_was_made_everywhere_and_slow_frames_only_on_the_headset() -> String:
+	var data: Dictionary = BaseStationFrames.load_data()
+	var measured: Dictionary = {}
+	var made: Dictionary[String, int] = NOTHING.duplicate()
+	made["pieces"] = 3
+	var verdict: Array = Check.judge(_frames(6.0), made, data, 120.0, false, measured)
+	if verdict[0] != AcceptanceReport.RESULT_FAIL or not str(verdict[1]).contains("pieces"):
+		return "three pieces made off the headset: %s" % [verdict]
+	verdict = Check.judge(_frames(40.0), NOTHING, data, 120.0, false, measured)
+	if verdict[0] != AcceptanceReport.RESULT_PASS or not str(verdict[1]).contains("not judged here") \
+			or measured["times_judged"] or measured["worst_ms"]["craft/step"] != 40.0:
+		return "a 40 ms frame off the headset: %s, measured %s" % [verdict, measured]
+	verdict = Check.judge(_frames(40.0), NOTHING, data, 120.0, true, measured)
+	if verdict[0] != AcceptanceReport.RESULT_FAIL or not str(verdict[1]).contains("craft/step") \
+			or measured["frames_over_budget"] != 1:
+		return "a 40 ms frame on the headset at 120 Hz: %s, measured %s" % [verdict, measured]
+	verdict = Check.judge(_frames(9.0), NOTHING, data, 120.0, true, measured)
+	if verdict[0] != AcceptanceReport.RESULT_PASS or measured["budget_ms"] != snappedf(1000.0 / 120.0 + 1.0, 0.01):
+		return "a 9 ms frame on the headset at 120 Hz: %s, measured %s" % [verdict, measured]
+	verdict = Check.judge(_frames(9.0), NOTHING, data, 90.0, true, measured)
+	if verdict[0] != AcceptanceReport.RESULT_PASS:
+		return "a 9 ms frame at 90 Hz: %s" % [verdict]
+	var none: Array[Dictionary] = []
+	verdict = Check.judge(none, NOTHING, data, 90.0, true, measured)
+	return "" if verdict[0] == AcceptanceReport.RESULT_FAIL else "no timed frame passed"
+
+
+func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
+	var found: AcceptanceStep = _step()
+	if found == null:
+		return "m6 base has no %s step" % STEP_ID
+	if found.checks[-1] != STEP_ID:
+		return "the step checks %s" % [found.checks]
+	var suite: AcceptanceSuite = AcceptanceSuite.new()
+	suite.name = "m6"
+	suite.steps.append(found)
+	var suites: Array[AcceptanceSuite] = [suite]
+	var runner: AcceptanceRunner = AcceptanceRunner.new()
+	runner.quit_callback = func(_code: int) -> void: pass
+	var main: Node = (load("res://main.tscn") as PackedScene).instantiate()
+	main.get_node("XRRig").call("build")
+	main.call("_ready")
+	runner.setup(main, suites, null)
+	var frames: int = 0
+	while not runner.finished and frames < TreeStep.FRAME_LIMIT * 4:
+		runner.process_frame()
+		frames += 1
+	var problem: String = ""
+	if not runner.finished or runner.exit_code != AcceptanceRunner.EXIT_PASS:
+		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
+	else:
+		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
+		var worst: Dictionary = measured.get("worst_ms", {})
+		var stations: int = int(measured.get("stations", 0))
+		if stations != 6 or measured.get("made") != NOTHING or bool(measured.get("times_judged", true)):
+			problem = "the step measured %s" % measured
+		elif worst.size() != stations * BaseStationFrames.MOMENTS.size():
+			problem = "worst frames for %d station moments, not %d: %s" % [worst.size(),
+				stations * BaseStationFrames.MOMENTS.size(), worst.keys()]
+		elif (main.get("hub") as HubWiring).is_open():
+			problem = "the step left the hub open"
+	for path: String in [BaseStationFrames.PROFILE_FILE, BaseStationFrames.FITTING_FILE]:
+		if FileAccess.file_exists(path):
+			problem = "the step left %s behind" % path
+	for path: String in runner.report_paths:
+		DirAccess.remove_absolute(path)
+	if runner.main != null:
+		runner.main.free()
+	runner.free()
+	return problem

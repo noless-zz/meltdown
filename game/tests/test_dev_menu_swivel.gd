@@ -83,7 +83,7 @@ func test_a_bad_file_is_warned_by_path_and_off() -> String:
 
 func test_left_and_right_step_and_wrap_and_confirm_returns_the_choice() -> String:
 	var model: DevMenuModel = DevMenuModel.new(DevMenuSpec.fallback(), [])
-	model.open("centre", "")
+	model.open("")
 	model.set_swivel(false, false)
 	DevMenuWalk.select(model, DevMenuSpec.KIND_SWIVEL, func(action: String) -> void: tap(model, action))
 	var seen: Array[String] = [model.swivel_text()]

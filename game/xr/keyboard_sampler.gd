@@ -9,11 +9,11 @@ extends RefCounted
 ## shape:
 ## - W / S: forward / back (left stick y)
 ## - A / D: strafe left / right (left stick x)
-## - R / F: up / down (B / Y, decision record 0004)
+## - R / F: up / down (B / A, decision record 0013)
 ## - Up / Down arrow: nose up / down (right stick y; `invert_pitch` flips it)
 ## - Left / Right arrow: yaw left / right (right stick x)
 ## - Q / E: roll left / right (left / right grip)
-## - Shift: afterburner (A)
+## - Shift: afterburner (X)
 ## - Space: primary fire (right trigger)
 ## - G (`SLOT_PART_KEY`): slot the held part (right stick click, #312)
 ##
@@ -35,7 +35,7 @@ static func default_bindings() -> Dictionary[int, Array]:
 		KEY_D: ["left_stick_x", 1.0],
 		KEY_A: ["left_stick_x", -1.0],
 		KEY_R: ["right_button_upper", 1.0],
-		KEY_F: ["left_button_upper", 1.0],
+		KEY_F: ["right_button_lower", 1.0],
 		KEY_SPACE: ["right_trigger", 1.0],
 		KEY_UP: ["right_stick_y", 1.0],
 		KEY_DOWN: ["right_stick_y", -1.0],
@@ -43,7 +43,7 @@ static func default_bindings() -> Dictionary[int, Array]:
 		KEY_LEFT: ["right_stick_x", -1.0],
 		KEY_Q: ["left_grip", 1.0],
 		KEY_E: ["right_grip", 1.0],
-		KEY_SHIFT: ["right_button_lower", 1.0],
+		KEY_SHIFT: ["left_button_lower", 1.0],
 		SLOT_PART_KEY: ["right_stick_click", 1.0],
 	}
 

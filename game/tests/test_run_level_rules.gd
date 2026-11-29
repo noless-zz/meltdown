@@ -91,7 +91,7 @@ func test_the_escape_banks_the_collected_component() -> String:
 	var next: String = run.after_session(_flight())
 	var saved: Profile = ProfileStore.new(PROFILE_PATH).load_profile()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE_PATH))
-	if next != LevelSwitch.SEED_PREFIX + str(run.state.plan.level_seed(1)):
+	if next != LevelSwitch.seed_source(run.state.plan.level_seed(1), 1.0, 2):
 		return "the run flies %s next" % next
 	if run.profile.count_of("cell_salts") != 1 or saved.count_of("cell_salts") != 1:
 		return "banked %s, saved %s" % [run.profile.banked, saved.banked]

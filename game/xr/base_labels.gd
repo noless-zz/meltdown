@@ -12,12 +12,12 @@ extends RefCounted
 ## `left_menu`). The file sits beside the layouts, not among them, because
 ## every file in `ThumbstickLayout.LAYOUTS_DIR` is read as a flight layout.
 ##
-## The base and the shaft choice read the right stick, A and the right
-## controller's aim in both hand modes (`DevMenuWiring.actions`), so the shipped
-## file leaves `mirror_left_handed` off. Set on, left-handed mode swaps each
-## label to the other hand's twin as decision record 0004 swaps the flight
+## The base and the shaft choice read the aiming hand's stick, lower button and
+## aim (`AimHand`, #1496): the right hand's, or the left hand's in left-handed
+## mode. So the shipped file sets `mirror_left_handed`: left-handed mode swaps
+## each label to the other hand's twin as decision record 0004 swaps the flight
 ## controls; the menu stays on the left menu button either way, as the reset
-## hold does. A bad file names its field and leaves no labels at all.
+## hold does. Left off, the labels would stay on the right hand in both modes. A bad file names its field and leaves no labels at all.
 ##
 ## Presentation only: reads no input, ship or comfort state (ARC-3).
 

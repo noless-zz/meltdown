@@ -62,6 +62,8 @@ var _icons: HubIcons
 ## Station id to its drawing (a `HubFittingView` or `HubTreeView`), made the
 ## first time the hub text draws there.
 var _views: Dictionary[String, Node3D] = {}
+## Draws every station once as the base opens (#1537); null without stations.
+var keep: HubStationKeep = null
 
 
 ## Puts a screen on each station of `room`; a room that was not built gives none.
@@ -86,6 +88,8 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 		_screens[id] = HubStationScreen.new(look, HubRoom.LAYER_BIT, screen)
 		_screens[id].set_eye(HubScreenMeasure.in_space_of(mesh, room).affine_inverse() * Vector3.ZERO)
 		mesh.add_child(_screens[id])
+	if has_stations():
+		keep = HubStationKeep.new(_screens[ids[0]], look, screen, _icons, HubRoom.LAYER_BIT)
 
 
 func _process(delta: float) -> void:
@@ -97,6 +101,8 @@ func _process(delta: float) -> void:
 func advance(seconds: float) -> void:
 	for id: String in ids:
 		_screens[id].advance(seconds)
+	if keep != null:
+		keep.advance(seconds)
 
 
 ## The screen on station `id`, or null.
@@ -123,6 +129,8 @@ func open(p_hub: Object) -> void:
 	_held = {}
 	for action: String in HubPanel.ACTIONS:
 		_held[action] = true
+	if keep != null:
+		keep.prepare(self, _views.values(), _refresh)  # Under the arrival fade: nothing is made once the pilot looks.
 	visible = true
 	_refresh()
 
@@ -195,22 +203,9 @@ func point(origin: Vector3, direction: Vector3) -> String:
 	return id
 
 
-## The station whose point the ray passes nearest, within `radius` and in
-## front of `origin`; "" when none does.
+## `HubStationAim.pick`, under the name the aim's callers know.
 static func pick(origin: Vector3, direction: Vector3, points: Dictionary[String, Vector3], radius: float) -> String:
-	if direction.length() < 0.001:
-		return ""
-	var along: Vector3 = direction.normalized()
-	var best: String = ""
-	var best_miss: float = radius
-	for id: String in points:
-		var to_point: Vector3 = points[id] - origin
-		var ahead: float = to_point.dot(along)
-		var miss: float = (to_point - along * ahead).length()
-		if ahead > 0.0 and miss <= best_miss:
-			best = id
-			best_miss = miss
-	return best
+	return HubStationAim.pick(origin, direction, points, radius)
 
 
 ## The lines on the station in use (title first), or the titles while choosing.

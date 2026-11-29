@@ -84,7 +84,7 @@ static func _saved(path: String) -> String:
 
 func test_left_and_right_step_and_wrap_and_confirm_returns_the_rate() -> String:
 	var model: DevMenuModel = DevMenuModel.new(DevMenuSpec.load_file(), [])
-	model.open("centre", "")
+	model.open("")
 	model.set_refresh(false, true)
 	_select(model, DevMenuSpec.KIND_REFRESH)
 	var seen: Array[String] = [model.refresh_text()]
@@ -118,7 +118,7 @@ func test_the_entry_and_its_texts_come_from_the_file() -> String:
 		return "the edited file was rejected: %s" % spec.error
 	var menu: DevMenu = DevMenu.new(spec, [])
 	menu.model.set_refresh(true, false)
-	menu.open("centre", "")
+	menu.open("")
 	var line: String = _refresh_line(menu)
 	menu.free()
 	if line != "Refresh: < fast [4 only] >":

@@ -14,7 +14,7 @@ extends RefCounted
 ## `back`, one per thing the menu does, so each keeps its own `min_gap_s` and a
 ## fast scroll does not hold back a value change. The files are the home
 ## base's (`hub_*.wav`), so the menu sounds like the stations. `confirmed` maps
-## what a confirm returned, up to its first `:` (`corner:centre` is `corner`),
+## what a confirm returned, up to its first `:` (`pitch:inverted` is `pitch`),
 ## to a sound; anything else plays `confirm`. Any other field, or a field of the
 ## wrong type, rejects the whole file with `error` naming it, and the menu is
 ## then silent.
@@ -87,13 +87,14 @@ static func parse(text: String) -> MenuSoundTable:
 
 
 ## What the menu looks like for `event`: open or not, the list shown, the
-## highlighted row and that row's words. `menu` is a `DevMenu`, or null.
+## highlighted row, that row's words and how often pointing has moved the
+## highlight. `menu` is a `DevMenu`, or null.
 static func state(menu: DevMenu) -> Dictionary:
 	if menu == null or not menu.visible:
 		return {"open": false}
 	var model: DevMenuModel = menu.model
 	return {"open": true, "section": model.rows.section, "row": model.selected,
-		"text": DevMenu.row_text(model, model.selected, true)}
+		"text": DevMenu.row_text(model, model.selected, true), "pointed": menu.pointing.moves}
 
 
 ## The menu actions (`DevMenuModel.ACTIONS`) down in `held` and not in `before`.
@@ -108,7 +109,8 @@ static func pressed(before: Dictionary, held: Dictionary) -> Array[String]:
 ## The sound for one frame of the menu, or "": `before` and `after` are
 ## `state()` around it, `down` the actions pressed that frame (`pressed`) and
 ## `result` what the menu returned. A frame with nothing pressed only sounds
-## when the menu opens or closes, so an update hiding a row is silent.
+## when the menu opens or closes, or when pointing moved the highlight
+## (#1550), so an update hiding a row is silent.
 func event(before: Dictionary, after: Dictionary, down: Array[String], result: String) -> String:
 	var was_open: bool = bool(before.get("open", false))
 	var is_open: bool = bool(after.get("open", false))
@@ -116,8 +118,10 @@ func event(before: Dictionary, after: Dictionary, down: Array[String], result: S
 		return OPEN
 	if was_open and not is_open:
 		return confirmed_sound(result) if result != "" else BACK
-	if not is_open or down.is_empty():
+	if not is_open:
 		return ""
+	if down.is_empty():  # Only the hand can have moved the highlight (#1550).
+		return POINT if after.get("pointed", 0) != before.get("pointed", 0) else ""
 	if result != "":
 		return confirmed_sound(result)
 	if before["section"] != after["section"]:

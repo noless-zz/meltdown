@@ -21,6 +21,9 @@ extends Node3D
 ##
 ## The Workbench's Parts Locker face (#1413) is drawn here too, as a drawing
 ## with no nodes and a `board` of component tiles for its `HubBoardView`.
+##
+## Nodes, edges and row icons are made once and kept (`HubKept`, #1537): a
+## stick step only shows, hides and places them, so it costs no frame.
 
 const NODE_NAME: String = "TreeView"
 ## The node states the drawing names (the hub text's; `xr/` names no meta class).
@@ -61,8 +64,7 @@ var _icons: HubIcons
 var _screen: Dictionary
 var _layers: int
 var _drawn: Node3D
-static var _edge_mesh: BoxMesh
-static var _flat: Dictionary[Color, StandardMaterial3D] = {}
+var _kept: HubKept = HubKept.new()
 
 
 func _init(icons: HubIcons, screen: Dictionary, layers: int = 1) -> void:
@@ -98,7 +100,7 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 		before.assign(states)
 	var spent: Array[Dictionary] = _component_icons()
 	visible = true
-	_clear()
+	_begin()
 	var size: float = drawing.get("node_size_m", 0.0)
 	for edge: Dictionary in drawing.get("edges", []):
 		_edge(edge["from"], edge["to"], drawing["edge_width_m"], edge["lit"])
@@ -113,11 +115,15 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 	for line: Dictionary in shown:
 		var index: int = first + int(line["row"])
 		if index < icons.size() and not (icons[index] as Dictionary).is_empty():
-			var drawn: HubIcon = _icon(icons[index], row_size)
+			var key: String = "row|%s|%s" % [icons[index], row_size]
+			var drawn: HubIcon = _kept.take(key) as HubIcon
+			if drawn == null:
+				drawn = _kept.keep(key, _icon(icons[index], row_size)) as HubIcon
+				drawn.set_meta(&"icon", icons[index])
+				add_child(drawn)
 			drawn.position = Vector3(-face.x * 0.5 + HubStationScreen.MARGIN_M + row_size * 0.5, line["y"], ICON_Z_M)
-			drawn.set_meta(&"icon", icons[index])
-			add_child(drawn)
 			row_icons.append(drawn)
+	_kept.end()
 	_start_moment(before, spent, size)
 	moment.apply(nodes)
 
@@ -172,11 +178,27 @@ func point_on(origin: Vector3, direction: Vector3, ancestor: Node) -> Variant:
 	return Vector2(hit.x, hit.y)
 
 
+## Places node `node`: the piece kept for its id, state, icon and selection, or a new one.
 func _node(node: Dictionary, size: float) -> void:
-	var spot: Node3D = Node3D.new()
 	var id: String = node["id"]
-	spot.name = "Node_%s" % id
+	var key: String = "node|%s|%s|%s|%s|%s" % [id, node["state"], node["selected"], node["icon"], size]
+	var spot: Node3D = _kept.take(key)
+	if spot == null:
+		spot = _kept.keep(key, _make_node(node, size))
+		_drawn.add_child(spot)
+	else:  # A crafting moment may have left it part grown.
+		for part: String in ["Icon", "Frame"]:
+			HubCraftMoment._set_scale(spot.get_node_or_null(part) as Node3D, 1.0)
 	spot.position = Vector3((node["at"] as Vector2).x, (node["at"] as Vector2).y, 0.0)
+	if node["selected"]:
+		selected_node = id
+	nodes[id] = spot
+	states[id] = node["state"]
+
+
+func _make_node(node: Dictionary, size: float) -> Node3D:
+	var spot: Node3D = Node3D.new()
+	spot.name = "Node_%s" % node["id"]
 	var drawn_state: String = node["state"]
 	match drawn_state:
 		BUILT:
@@ -194,10 +216,7 @@ func _node(node: Dictionary, size: float) -> void:
 		chosen.name = "Selected"
 		chosen.position.z = FRAME_Z_M * 0.5
 		spot.add_child(chosen)
-		selected_node = id
-	_drawn.add_child(spot)
-	nodes[id] = spot
-	states[id] = drawn_state
+	return spot
 
 
 ## A square frame `side` across: four bars, so it reads as a shape.
@@ -208,7 +227,7 @@ func _square(side: float, color: Color) -> Node3D:
 	var half: float = (side - bar) * 0.5
 	for at: Vector2 in [Vector2(0.0, half), Vector2(0.0, -half), Vector2(half, 0.0), Vector2(-half, 0.0)]:
 		var long: Vector2 = Vector2(side, bar) if at.y != 0.0 else Vector2(bar, side)
-		frame.add_child(_flat_box(Vector3(at.x, at.y, FRAME_Z_M), Vector3(long.x, long.y, HubIcon.THICK_M), color))
+		frame.add_child(HubFlat.box(Vector3(at.x, at.y, FRAME_Z_M), Vector3(long.x, long.y, HubIcon.THICK_M), color, _layers))
 	return frame
 
 
@@ -218,39 +237,31 @@ func _edge(from: Vector2, to: Vector2, width: float, lit: bool) -> void:
 		return
 	var middle: Vector2 = (from + to) * 0.5
 	var color: Color = _screen["selected_color"] if lit else (_screen["text_color"] as Color).darkened(0.45)
-	var bar: MeshInstance3D = _flat_box(Vector3(middle.x, middle.y, EDGE_Z_M), Vector3(length, width, HubIcon.THICK_M), color)
+	var bar: MeshInstance3D = _kept.take("edge") as MeshInstance3D
+	if bar == null:  # Edges are all one bar; the drawing turns, stretches and colours it.
+		bar = _kept.keep("edge", HubFlat.box(Vector3.ZERO, Vector3.ONE, color, _layers)) as MeshInstance3D
+		bar.name = "Edge%d" % edge_count
+		_drawn.add_child(bar)
+	bar.material_override = HubFlat.material(color)
+	bar.position = Vector3(middle.x, middle.y, EDGE_Z_M)
+	bar.scale = Vector3(length, width, HubIcon.THICK_M)
 	bar.rotation.z = (to - from).angle()
-	bar.name = "Edge%d" % edge_count
-	_drawn.add_child(bar)
 	edge_count += 1
 	lit_edges += 1 if lit else 0
 
 
-func _flat_box(at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
-	if _edge_mesh == null:
-		_edge_mesh = BoxMesh.new()
-		_edge_mesh.size = Vector3.ONE
-	if not _flat.has(color):
-		var made: StandardMaterial3D = StandardMaterial3D.new()
-		made.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		made.albedo_color = color
-		_flat[color] = made
-	var box: MeshInstance3D = MeshInstance3D.new()
-	box.mesh = _edge_mesh
-	box.material_override = _flat[color]
-	box.layers = _layers
-	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	box.position = at
-	box.scale = size
-	return box
+## Frees the pieces no drawing used since the last call (`HubKept.forget_unseen`).
+func forget_unseen() -> int:
+	return _kept.forget_unseen() + board.forget_unseen()
 
 
-func _clear() -> void:
-	var drawn: Array[Node] = _drawn.get_children()
-	drawn.append_array(row_icons)
-	for node: Node in drawn:
-		node.get_parent().remove_child(node)
-		node.free()
+func kept_count() -> int:
+	return _kept.count() + board.kept_count()
+
+
+## Starts a drawing: nothing is shown yet, every kept piece may be taken again.
+func _begin() -> void:
+	_kept.begin()
 	nodes.clear()
 	states.clear()
 	row_icons.clear()

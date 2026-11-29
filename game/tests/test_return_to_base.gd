@@ -120,7 +120,7 @@ func test_confirm_and_each_way_to_cancel() -> String:
 	var menu: DevMenu = DevMenu.new(DevMenuSpec.load_file(), [])
 	var model: DevMenuModel = menu.model
 	model.set_run(true)
-	menu.open("centre", "")
+	menu.open("")
 	if not _to_return(model):
 		menu.free()
 		return "the highlight never reached the row"
@@ -139,11 +139,11 @@ func test_confirm_and_each_way_to_cancel() -> String:
 	menu.close()
 	if model.return_armed:
 		problems.append("closing the menu did not cancel")
-	menu.open("centre", "")
+	menu.open("")
 	_to_return(model)
 	if _press(model, DevMenuModel.CONFIRM) != "":
 		problems.append("after closing, one press abandoned")
-	model.open("centre", "")
+	model.open("")
 	if model.return_armed:
 		problems.append("opening the menu again did not cancel")
 	menu.update({})
@@ -213,7 +213,6 @@ func test_the_row_fades_to_the_hub_from_the_paused_menu() -> String:
 	var destroyed: DestroyedWiring = DestroyedWiring.new()
 	var calls: Array[bool] = []
 	var wiring: DevMenuWiring = DevMenuWiring.new()
-	wiring.corner_store = PanelCorner.new(_path("panel"))
 	wiring.attach(null, null, level_start, func(moved_on: bool) -> void: calls.append(moved_on), null,
 		destroyed, DevMenu.new(DevMenuSpec.load_file(), []), hub.is_open, func() -> LocalSession: return session)
 	var now: float = 1.0

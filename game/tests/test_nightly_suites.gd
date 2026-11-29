@@ -89,3 +89,29 @@ func test_manual_only_must_be_true_or_false() -> String:
 	if AcceptanceSuite.parse_json(_suite("x", "false")).error != "":
 		return "manual_only false was rejected"
 	return ""
+
+
+## #1524: a `by_name_only` suite is left out of both ALL and NIGHTLY, and still
+## loads when asked for by name.
+func test_by_name_only_suites_run_only_when_named() -> String:
+	var dir: String = _scratch_dir({
+		"a.json": _suite("a", ""),
+		"f.json": "{\"name\": \"f\", \"by_name_only\": true, \"steps\": [%s]}" % STEP_JSON,
+	})
+	for asked: String in [AcceptanceSuite.ALL, AcceptanceSuite.NIGHTLY]:
+		var names: Array[String] = _names(AcceptanceSuite.load_named(asked, dir))
+		if names != ["a"]:
+			return "%s gave %s" % [asked, names]
+	var named: Array[AcceptanceSuite] = AcceptanceSuite.load_named("f", dir)
+	if _names(named) != ["f"] or not named[0].by_name_only:
+		return "f by name gave %s" % [_names(named)]
+	return ""
+
+
+func test_by_name_only_must_be_true_or_false() -> String:
+	for bad: String in ["1", "\"yes\"", "null"]:
+		var text: String = "{\"name\": \"x\", \"by_name_only\": %s, \"steps\": [%s]}" % [bad, STEP_JSON]
+		var suite: AcceptanceSuite = AcceptanceSuite.parse_json(text)
+		if suite.error == "" or not suite.error.contains("by_name_only"):
+			return "by_name_only %s gave '%s'" % [bad, suite.error]
+	return ""

@@ -117,6 +117,8 @@ func _build() -> void:
 	_add_dash("Knobs", _knob())
 	if not spec.instruments.is_empty():
 		add_child(ConsoleGauges.new(spec.instruments))  # Hull, shield, energy (#1461).
+	if not spec.readouts.is_empty():
+		add_child(ConsoleReadouts.new(spec.readouts))  # Slots, hold, tally, countdown (#1462).
 	var light: OmniLight3D = CockpitMaterials.light(spec.look)
 	if light != null:
 		add_child(light)

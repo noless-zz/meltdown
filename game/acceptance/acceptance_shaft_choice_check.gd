@@ -64,7 +64,7 @@ static func run(step: AcceptanceStep, main: Node, flown: bool, measurements: Dic
 	var kind: String = offered[PICK]
 	var plan: RunPlan = AcceptanceRunStep.plan_for(step.run_seed)
 	var want: String = LevelSwitch.seed_source(plan.level_seed_through(1, run.shafts, kind),
-		float(run.shafts.risks[kind]["robot_count"]))
+		float(run.shafts.risks[kind]["robot_count"]), plan.depth(1))
 	var session: LocalSession = main.get("session")
 	var actual: int = AcceptanceStepLevel.level_hash(session.replay)
 	measurements["chosen"] = kind

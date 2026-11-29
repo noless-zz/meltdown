@@ -42,14 +42,14 @@ func attach(rig: Node3D) -> void:
 		openxr.session_visible.connect(cancel)
 
 
-## One frame of `DevMenuWiring.read`: its controller `values`, whether the
-## menu is open and the steady clock. The cue goes under `rig` on the first
-## frame that has one.
-func read(values: Dictionary, menu_open: bool, now: float, rig: Node3D = null) -> void:
+## One frame of `DevMenuWiring.read`: whether the pointing hand's confirm is
+## held (`AimHand`, #1496), whether the menu is open and the steady clock. The
+## cue goes under `rig` on the first frame that has one.
+func read(confirm_held: bool, menu_open: bool, now: float, rig: Node3D = null) -> void:
 	if rig != null:
 		attach(rig)
 	if keep != null:
-		keep.update(bool(DevMenuWiring.actions(values)[DevMenuModel.CONFIRM]), menu_open, now)
+		keep.update(confirm_held, menu_open, now)
 
 
 ## Focus lost: a change not yet kept reverts now.

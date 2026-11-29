@@ -149,8 +149,9 @@ func test_the_flight_layout_needs_every_action_on_its_hand() -> String:
 		["strafe", "left_stick_x", "left", "primary"],
 		["fire_primary", "right_trigger", "right", "trigger"],
 		["roll", "left_grip", "left", "grip"],
-		["lift", "left_button_upper", "left", "by_button"],
-		["afterburner", "right_button_lower", "right", "ax_button"],
+		["lift", "right_button_upper", "right", "by_button"],
+		["lift", "right_button_lower", "right", "ax_button"],
+		["afterburner", "left_button_lower", "left", "ax_button"],
 		["slot_part", "right_stick_click", "right", "primary_click"],
 		["show_map", "left_stick_click", "left", "primary_click"],
 	]:

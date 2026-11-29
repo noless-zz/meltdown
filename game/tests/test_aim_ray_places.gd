@@ -68,11 +68,11 @@ func test_the_ray_shows_at_the_base_the_shaft_choice_and_the_open_menu() -> Stri
 	if problem == "" and not _shown(rig, ray):
 		problem = "no ray at the shaft choice"
 	panel.visible = false
-	_menu(rig).open(PanelCorner.DEFAULT_CORNER, "")
+	_menu(rig).open("")
 	if problem == "" and not _shown(rig, ray):
 		problem = "no ray in the open dev menu"
 	if problem == "" and ray.shows_dot():
-		problem = "the ray lands on something in the dev menu, which has no targets yet"
+		problem = "the ray lands on something in the dev menu though it points at no row"
 	rig.free()
 	return problem
 
@@ -115,7 +115,7 @@ func test_closing_the_menu_in_flight_hides_the_ray() -> String:
 	var problem: String = ""
 	if _shown(rig, ray):
 		problem = "the ray shows in flight before the menu opens"
-	_menu(rig).open(PanelCorner.DEFAULT_CORNER, "")
+	_menu(rig).open("")
 	if problem == "" and not _shown(rig, ray):
 		problem = "the open menu shows no ray"
 	_menu(rig).close()
@@ -129,7 +129,7 @@ func test_an_untracked_controller_shows_no_ray_in_the_menu() -> String:
 	var rig: Node3D = _rig()
 	var ray: AimRay = AimRay.new()
 	rig.add_child(ray)
-	_menu(rig).open(PanelCorner.DEFAULT_CORNER, "")
+	_menu(rig).open("")
 	ray.follow(rig, _aim(), false)
 	var problem: String = "an untracked controller shows a ray" if ray.visible else ""
 	rig.free()
@@ -141,7 +141,7 @@ func test_the_open_menu_in_flight_keeps_flight_labels() -> String:
 	rig.call("build")
 	var menu: DevMenu = DevMenu.new()
 	rig.add_child(menu)
-	menu.open(PanelCorner.DEFAULT_CORNER, "")
+	menu.open("")
 	rig.call("refresh_labels")
 	var problem: String = ""
 	if bool(rig.call("pointing_selects")) or bool(rig.call("base_labels_shown")):

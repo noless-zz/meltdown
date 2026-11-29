@@ -52,6 +52,12 @@
 			"checks": ["final_hash", "outcome", "console_gauges", "no_script_errors"],
 			"expected_outcome": "LOST",
 			"expected_hash": 16303287
+		},
+		{
+			"id": "console_readouts",
+			"replay": "res://acceptance/replays/slot_choice_replace.replay",
+			"checks": ["final_hash", "ship_alive", "console_readouts", "no_script_errors"],
+			"expected_hash": 2581100220
 		}
 	]
 }

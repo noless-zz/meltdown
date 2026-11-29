@@ -1,9 +1,10 @@
 extends RefCounted
 
-## The status panel in flight draws only what a pilot needs in a fight (#1207):
-## hull, shield, energy, the meltdown countdown, the outcome, weapon and hold.
-## The development rows keep their values for the dev menu's Info section but
-## never draw, and which rows draw is a list in the look file (ARC-4).
+## Which status panel rows draw is a list in the look file (#1207, ARC-4). The
+## fight rows (hull, shield, energy, the countdown, the outcome, weapon, hold,
+## tally) drew until #1462 moved them to the console; the shipped list is now
+## empty, so the floating panel draws nothing in flight. Every row keeps its
+## value, so the dev menu's Info section still reads it.
 
 const LOOK_FILE: String = "res://xr/status_panel_look.json"
 
@@ -17,24 +18,29 @@ static func _look_text(rows: Variant) -> String:
 
 func test_the_panel_in_flight_draws_exactly_the_listed_rows() -> String:
 	var panel: StatusPanel = StatusPanel.new()
+	var shipped: Array[String] = []
+	for row: String in StatusPanelRowList.names():
+		if StatusPanelRowList.drawn(panel, row):
+			shipped.append(row)
+	var rows: Array[String] = panel.rows
+	panel.show_rows(StatusPanelRowList.FIGHT)
 	var wrong: Array[String] = []
 	for row: String in StatusPanelRowList.names():
 		if StatusPanelRowList.drawn(panel, row) != StatusPanelRowList.FIGHT.has(row):
 			wrong.append(row)
-	var rows: Array[String] = panel.rows
 	panel.free()
+	if not shipped.is_empty() or not rows.is_empty():
+		return "the shipped panel draws %s, listing %s" % [", ".join(shipped), rows]
 	if not wrong.is_empty():
 		return "rows drawn against the fight list: %s" % ", ".join(wrong)
-	if rows != StatusPanelRowList.FIGHT:
-		return "the panel lists %s" % [rows]
 	return ""
 
 
-func test_the_shipped_look_file_lists_the_fight_rows() -> String:
+func test_the_shipped_look_file_lists_no_row() -> String:
 	var look: Dictionary = StatusPanelLook.parse(FileAccess.get_file_as_string(LOOK_FILE))
 	if look.has("error"):
 		return "the shipped look file is rejected: %s" % look["error"]
-	if look["rows"] != StatusPanelRowList.FIGHT:
+	if not (look["rows"] as Array).is_empty():
 		return "the shipped file lists %s" % [look["rows"]]
 	return ""
 
@@ -73,8 +79,11 @@ func test_hidden_rows_stay_undrawn_when_they_show_themselves() -> String:
 	return ""
 
 
+## The row still takes its value; the console's countdown read-out draws it
+## (`test_console_readouts.gd`).
 func test_the_countdown_still_appears_when_the_meltdown_starts() -> String:
 	var panel: StatusPanel = StatusPanel.new()
+	panel.show_rows(StatusPanelRowList.FIGHT)
 	var before: bool = panel.meltdown_visible()
 	panel.show_gauges(ShipGauges.of(1.0, 1.0, 1.0, 90.0))
 	var after: bool = panel.meltdown_visible()

@@ -1,0 +1,12 @@
+{
+	"steps": [
+		{
+			"id": "aim_ray_targets",
+			"run": 12345,
+			"replay": "res://acceptance/replays/run_advances.replay",
+			"time_limit_seconds": 300,
+			"checks": ["outcome", "no_script_errors", "aim_ray_targets"],
+			"expected_outcome": "ESCAPED"
+		}
+	]
+}

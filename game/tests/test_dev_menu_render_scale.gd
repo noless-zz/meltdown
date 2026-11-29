@@ -36,7 +36,7 @@ func test_it_shows_and_follows_the_scale_and_changes_nothing() -> String:
 	var shown: Array[float] = [0.85]
 	entry.read_scale = func() -> float: return shown[0]
 	entry.show_on(model)
-	model.open("centre", "")
+	model.open("")
 	var problem: String = ""
 	if not DevMenuWalk.select(model, DevMenuSpec.KIND_RENDER_SCALE):
 		problem = "the row cannot be highlighted"

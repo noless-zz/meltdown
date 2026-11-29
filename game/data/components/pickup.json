@@ -1,3 +1,4 @@
 {
-	"pickup_reach": 2.5
+	"pickup_reach": 2.5,
+	"reactor_grant": {"id": "core_glass", "first_level": 2, "count": 1, "per_level": 1}
 }

@@ -98,6 +98,7 @@ static func _hit_robot(sim: Sim, projectile: Projectile, from: Vector3,
 						EscapePath.longest_for_ships(sim))
 				hit_events.append(SimEvent.new(SimEvent.Kind.REACTOR_DESTROYED,
 					projectile.owner_index, 0.0, sim.reactor.position()))
+				ReactorGrant.give(sim, projectile.owner_index, hit_events)
 			return true
 	if best < 0:
 		return false

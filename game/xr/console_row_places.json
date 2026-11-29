@@ -1,0 +1,17 @@
+{
+	"rows": {
+		"meltdown": {"console": ["countdown"], "cue": "meltdown_cue"},
+		"hull": {"console": ["hull"]},
+		"shield": {"console": ["shield"]},
+		"energy": {"console": ["energy"]},
+		"weapon": {"console": ["primary", "secondary"]},
+		"hold": {"console": ["held"]},
+		"tally": {"console": ["carried", "miners"], "cue": "end_screens"},
+		"outcome": {"cue": "end_screens"},
+		"speed": {"dev_menu": "info"},
+		"preset": {"dev_menu": "info"},
+		"preset_large": {"dev_menu": "info"},
+		"build": {"dev_menu": "info"},
+		"level": {"dev_menu": "info"}
+	}
+}
