@@ -31,8 +31,8 @@ extends RefCounted
 ##     weapon primary 1 pulse_cannon {"fire_interval_ticks":10,...}
 ##                              optional (version 7), one per filled slot:
 ##                              kind, slot 1 or 2, weapon id and the weapon's
-##                              data file on one line; every ship starts with
-##                              these weapons (`ShipLoadout`)
+##                              data file on one line (a secondary's keys from
+##                              24); every ship starts with them (`ShipLoadout`)
 ##     robot 0 500 -16000 0 0 1000 {"robot":{"id":"drone",...},"weapon":{...}}
 ##                              optional (version 8), one per robot in spawn
 ##                              order: position and facing in millimetres, then
@@ -72,7 +72,7 @@ extends RefCounted
 ## Blank lines and lines starting with `#` are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 23
+const FORMAT_VERSION: int = 24
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1
