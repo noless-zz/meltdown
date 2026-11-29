@@ -22,9 +22,18 @@ const NODE_NAME: String = "Picture"
 const BAND_Z_M: float = 0.0005
 const STRIPE_Z_M: float = 0.0008
 
-## The part of the face the picture paints (`painted_share`).
-var picture_share: float = 0.0
-## The nodes' own part of the face, frames and icons only: what the bands leave out.
+## The part of the face the picture paints (`HubTreePaint.share_of`): node
+## frames and icons, edges, the selected ring, cost icons and short rings,
+## stripes, and bands that stand out from the screen; words left out. Counted
+## on the first read after a `fit` and kept until the next, so a stick step
+## counts nothing (PRF-2).
+var picture_share: float:
+	get:
+		if _share < 0.0:
+			_share = HubTreePaint.share_of(_planned) if visible and not _planned.is_empty() else 0.0
+		return _share
+## The nodes' own part of the face, frames and icons only: what the bands leave
+## out. Cheap, so it is worked out on every `fit`.
 var node_share: float = 0.0
 ## Branch to its band and stripe, made once.
 var bands: Dictionary[String, MeshInstance3D] = {}
@@ -32,13 +41,17 @@ var stripes: Dictionary[String, MeshInstance3D] = {}
 var caption: HubTreeCaptionView
 
 var _look: Dictionary
+var _screen_color: Color
 var _band_rects: Array[Rect2] = []
 var _face: Vector2 = Vector2.ONE
+var _planned: Dictionary = {}
+var _share: float = -1.0
 
 
 func _init(icons: HubIcons, screen: Dictionary, layers: int, look: Dictionary = HubTreeLook.load_file()) -> void:
 	name = NODE_NAME
 	_look = look
+	_screen_color = screen["screen_color"]
 	for branch: String in UpgradeDef.BRANCHES:
 		bands[branch] = HubFlat.box(Vector3.ZERO, Vector3.ONE, (look["band_colors"] as Dictionary)[branch], layers, "Band_%s" % branch)
 		stripes[branch] = HubFlat.box(Vector3.ZERO, Vector3.ONE, (look["stripe_colors"] as Dictionary)[branch], layers, "Stripe_%s" % branch)
@@ -59,8 +72,9 @@ func fit(drawing: Dictionary, face: Vector2) -> void:
 	_face = face
 	visible = fills(drawing)
 	_band_rects.clear()
+	_planned = {}
+	_share = -1.0
 	if not visible:
-		picture_share = 0.0
 		node_share = 0.0
 		return
 	var top: float = _look["band_top_m"]
@@ -69,6 +83,8 @@ func fit(drawing: Dictionary, face: Vector2) -> void:
 	for branch: String in bands:
 		bands[branch].visible = false
 		stripes[branch].visible = false
+	var colors: Array[Color] = []
+	var stripe_rects: Array[Rect2] = []
 	for band: Dictionary in drawing.get("bands", []):
 		var branch: String = band["branch"]
 		var width: float = float(band["right"]) - float(band["left"])
@@ -80,6 +96,9 @@ func fit(drawing: Dictionary, face: Vector2) -> void:
 		stripes[branch].position = Vector3(middle, top - stripe * 0.5, STRIPE_Z_M)
 		stripes[branch].scale = Vector3(width, maxf(stripe, 0.0001), HubIcon.THICK_M)
 		_band_rects.append(Rect2(Vector2(float(band["left"]), bottom), Vector2(width, top - bottom)))
+		colors.append((_look["band_colors"] as Dictionary)[branch])
+		if stripe > 0.0:
+			stripe_rects.append(Rect2(Vector2(float(band["left"]), top - stripe), Vector2(width, stripe)))
 	var selected_x: float = 0.0
 	var size: float = drawing["node_size_m"]
 	var node_area: float = 0.0
@@ -91,7 +110,8 @@ func fit(drawing: Dictionary, face: Vector2) -> void:
 	var icons: Array[Rect2] = []
 	for icon: HubIcon in caption.cost_icons:
 		icons.append(Rect2(Vector2(icon.position.x, icon.position.y) - Vector2.ONE * icon.size_m * 0.5, Vector2.ONE * icon.size_m))
-	picture_share = painted_share(_band_rects, icons, caption.word_boxes(), face)
+	_planned = HubTreePaint.plan(drawing, face, _band_rects, stripe_rects, colors, icons, caption.short_rings(),
+		caption.word_boxes(), _look, _screen_color)
 	node_share = node_area / (face.x * face.y)
 
 
@@ -101,38 +121,6 @@ static func half_window(drawing: Dictionary) -> float:
 	for band: Dictionary in drawing.get("bands", []):
 		half = maxf(half, maxf(absf(float(band["left"])), absf(float(band["right"]))))
 	return half
-
-
-## The part of a face of `face` metres (centred on the origin) that `shapes`
-## or `icons` paint where no word of `words` stands on them; an icon is
-## painted under any word. Exact for rectangles: cut along every edge.
-static func painted_share(shapes: Array[Rect2], icons: Array[Rect2], words: Array[Rect2], face: Vector2) -> float:
-	var whole: Rect2 = Rect2(-face * 0.5, face)
-	var xs: Array[float] = [whole.position.x, whole.end.x]
-	var ys: Array[float] = [whole.position.y, whole.end.y]
-	for each: Rect2 in shapes + icons + words:
-		var cut: Rect2 = each.intersection(whole)
-		xs.append_array([cut.position.x, cut.end.x])
-		ys.append_array([cut.position.y, cut.end.y])
-	xs.sort()
-	ys.sort()
-	var painted: float = 0.0
-	for i: int in xs.size() - 1:
-		for j: int in ys.size() - 1:
-			var cell: Vector2 = Vector2(xs[i + 1] - xs[i], ys[j + 1] - ys[j])
-			if cell.x <= 0.0 or cell.y <= 0.0:
-				continue
-			var spot: Vector2 = Vector2(xs[i], ys[j]) + cell * 0.5
-			if _inside(icons, spot) or (_inside(shapes, spot) and not _inside(words, spot)):
-				painted += cell.x * cell.y
-	return painted / whole.get_area()
-
-
-static func _inside(rects: Array[Rect2], spot: Vector2) -> bool:
-	for each: Rect2 in rects:
-		if each.has_point(spot):
-			return true
-	return false
 
 
 ## A node's frame or icon area: square frame built, round frame ready, the
@@ -150,12 +138,26 @@ func min_picture_share() -> float:
 	return _look["min_picture_share"]
 
 
+func min_node_share() -> float:
+	return _look["min_node_share"]
+
+
+## How far each band placed now stands out from the screen, by branch.
+func band_contrasts() -> Dictionary[String, float]:
+	var out: Dictionary[String, float] = {}
+	for branch: String in bands:
+		if bands[branch].visible:
+			out[branch] = HubScreenMeasure.contrast((_look["band_colors"] as Dictionary)[branch], _screen_color)
+	return out
+
+
 func min_icon_deg() -> float:
 	return _look["min_icon_deg"]
 
 
 ## What is wrong with the filled tree, or "": the share against the look
-## file's least, and any caption line taller than the icon it describes (a
+## file's least, the nodes' own share against theirs (so the bands cannot
+## carry a tree of tiny nodes), and any caption line taller than the icon it describes (a
 ## cost icon, or the node, `size` across). Shared by the unit tests and the
 ## `workbench_look` check.
 func problem(size: float) -> String:
@@ -163,6 +165,8 @@ func problem(size: float) -> String:
 		return "the tree does not fill the face"
 	if picture_share < min_picture_share():
 		return "the picture paints %.3f of the face, the look file asks %.2f" % [picture_share, min_picture_share()]
+	if node_share < min_node_share():
+		return "the nodes paint %.3f of the face, the look file asks %.2f" % [node_share, min_node_share()]
 	if caption.visible and caption.line_m() > minf(size, float(_look["cost_icon_m"])):
 		return "a caption line is %.4f m tall, over the %.4f m node or the %.4f m cost icon" % [
 			caption.line_m(), size, _look["cost_icon_m"]]

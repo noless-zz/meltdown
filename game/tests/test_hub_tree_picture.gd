@@ -202,7 +202,8 @@ func test_a_refusal_takes_the_titles_line_off_the_picture() -> String:
 
 
 func test_the_picture_writes_nothing_and_names_no_meta_class() -> String:
-	for path: String in ["res://xr/hub_tree_picture.gd", "res://xr/hub_tree_caption_view.gd", "res://xr/hub_tree_look.gd"]:
+	for path: String in ["res://xr/hub_tree_picture.gd", "res://xr/hub_tree_caption_view.gd", "res://xr/hub_tree_look.gd",
+			"res://xr/hub_tree_paint.gd"]:
 		var source: String = FileAccess.get_file_as_string(path)
 		for banned: String in ["Profile", "Fitting.", "ComfortSettings", "Input.", "HubModel", "HubCraftTree", "HubText"]:
 			if source.find(banned) >= 0:
@@ -218,12 +219,97 @@ func test_a_painted_share_counts_each_spot_once_and_leaves_out_words() -> String
 	var none: Array[Rect2] = []
 	var word: Array[Rect2] = [Rect2(-0.1, -0.05, 0.02, 0.1)]
 	var icon: Array[Rect2] = [Rect2(-0.1, -0.05, 0.01, 0.1)]
-	var overlap: float = HubTreePicture.painted_share(halves, none, none, face)
-	var worded: float = HubTreePicture.painted_share(halves, none, word, face)
-	var iconed: float = HubTreePicture.painted_share(halves, icon, word, face)
+	var overlap: float = _share({"rects": halves}, face)
+	var worded: float = _share({"rects": halves, "words": word}, face)
+	var iconed: float = _share({"rects": halves, "words": word, "icons": icon}, face)
 	if not is_equal_approx(overlap, 0.75) or not is_equal_approx(worded, 0.65) or not is_equal_approx(iconed, 0.7):
 		return "shares %s, %s, %s; expected 0.75, 0.65, 0.7" % [overlap, worded, iconed]
+	# A disc, a ring and a line paint about their own area, not their box's.
+	var disc: float = _share({"discs": [Vector3(0.0, 0.0, 0.03)]}, face)
+	var ring: float = _share({"hoops": [Vector4(0.0, 0.0, 0.02, 0.03)]}, face)
+	var line: float = _share({"lines": [Vector4(-0.08, -0.04, 0.08, 0.04)], "half_width": 0.002}, face)
+	var area: float = face.x * face.y
+	for each: Array in [[disc, PI * 0.0009], [ring, PI * 0.0005], [line, Vector2(0.16, 0.08).length() * 0.004]]:
+		if absf(float(each[0]) * area - float(each[1])) > float(each[1]) * 0.12:
+			return "a shape painted %.6f m², expected about %.6f m²" % [float(each[0]) * area, each[1]]
 	return ""
+
+
+func test_redrawing_the_tree_counts_no_cells() -> String:
+	var opened: Array = TreeView._on_the_bench()
+	var stations: HubStations = opened[1]
+	var picture: HubTreePicture = stations.tree_view(HubCraftTree.STATION).picture
+	var before: int = HubTreePaint.counts
+	for i: int in 8:
+		Stations._tap(stations, DevMenuModel.DOWN)
+	if HubTreePaint.counts != before:
+		return _done(stations, "eight stick steps counted the painted share %d times" % (HubTreePaint.counts - before))
+	var first: float = picture.picture_share
+	var again: float = picture.picture_share
+	if HubTreePaint.counts != before + 1 or first != again:
+		return _done(stations, "two reads counted %d times and gave %s, %s" % [HubTreePaint.counts - before, first, again])
+	Stations._tap(stations, DevMenuModel.DOWN)
+	var _read: float = picture.picture_share
+	if HubTreePaint.counts != before + 2:
+		return _done(stations, "a read after a stick step did not count afresh")
+	return _done(stations, "")
+
+
+func test_faint_bands_and_small_nodes_fall_under_the_share() -> String:
+	var opened: Array = TreeView._on_the_bench()
+	var hub: HubText = opened[0]
+	var stations: HubStations = opened[1]
+	var view: HubTreeView = stations.tree_view(HubCraftTree.STATION)
+	var face: Vector2 = stations.screen(HubCraftTree.STATION).face_size()
+	Stations._tap(stations, DevMenuModel.DOWN)
+	var small: Dictionary = hub.drawing().duplicate(true)
+	small["node_size_m"] = 0.005
+	# The bands this pull request first shipped: about 1.2:1 from the screen.
+	var faint: Dictionary = HubTreeLook.load_file()
+	faint["band_colors"] = {"weapons": Color(0.2, 0.07, 0.06), "defence": Color(0.06, 0.1, 0.22),
+		"engines": Color(0.19, 0.13, 0.03), "utility": Color(0.05, 0.16, 0.09)}
+	var dim: HubTreePicture = HubTreePicture.new(view._icons, view._screen, 1, faint)
+	var shipped: HubTreePicture = HubTreePicture.new(view._icons, view._screen, 1)
+	var problem: String = ""
+	for drawing: Dictionary in [small, hub.drawing()]:
+		dim.fit(drawing, face)
+		if problem == "" and dim.picture_share >= dim.min_picture_share():
+			problem = "faint bands with %.3f m nodes still paint %.3f of the face" % [drawing["node_size_m"], dim.picture_share]
+	shipped.fit(small, face)
+	if problem == "" and not shipped.problem(0.005).contains("nodes paint"):
+		return "bright bands carried a tree of 5 mm nodes: %s (share %.3f, nodes %.3f)" % [
+			shipped.problem(0.005), shipped.picture_share, shipped.node_share]
+	dim.free()
+	shipped.free()
+	return _done(stations, problem)
+
+
+func test_every_caption_word_stands_on_a_plate_of_the_screen() -> String:
+	var opened: Array = _thin_bench()
+	var stations: HubStations = opened[1]
+	var view: HubTreeView = stations.tree_view(HubCraftTree.STATION)
+	var screen_color: Color = view._screen["screen_color"]
+	for i: int in 12:
+		Stations._tap(stations, DevMenuModel.DOWN)
+		for found: Node in view.picture.caption.find_children("*", "Label3D", false, false):
+			var label: Label3D = found as Label3D
+			if not label.visible:
+				continue
+			var plate: MeshInstance3D = label.get_node_or_null("Plate") as MeshInstance3D
+			if plate == null or not plate.is_visible_in_tree() or plate.material_override == null \
+					or (plate.material_override as StandardMaterial3D).albedo_color != screen_color:
+				return _done(stations, "\"%s\" stands on no plate of the screen's colour" % label.text)
+			if plate.scale.x < view.picture.caption._width(label.text) or plate.scale.y < view.picture.caption.line_m():
+				return _done(stations, "\"%s\"'s plate is %s, smaller than the word" % [label.text, plate.scale])
+	return _done(stations, "")
+
+
+static func _share(shapes: Dictionary, face: Vector2) -> float:
+	var planned: Dictionary = {"face": face, "rects": [] as Array[Rect2], "discs": [] as Array[Vector3],
+		"hoops": [] as Array[Vector4], "lines": [] as Array[Vector4], "half_width": 0.0,
+		"icons": [] as Array[Rect2], "marks": [] as Array[Vector4], "words": [] as Array[Rect2]}
+	planned.merge(shapes, true)
+	return HubTreePaint.share_of(planned)
 
 
 static func _done(stations: HubStations, problem: String) -> String:

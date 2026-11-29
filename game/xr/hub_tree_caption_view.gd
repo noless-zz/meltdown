@@ -6,9 +6,11 @@ extends Node3D
 ## numbers, on the second its cost as component icons, each with what is held
 ## over what is needed ("31/3"). A component the pilot is short of has its
 ## number in the screens' refusal colour and a ring round its icon, so the
-## mark is a shape and not colour alone. The lines stand straight on the dark
-## branch bands, in the screens' row letters (`row_font_size`), so they keep
-## #1359's limits; the unit test holds every band against those colours.
+## mark is a shape and not colour alone. The lines stand straight in the
+## screens' row letters (`row_font_size`), each word on a plate of the screen's
+## own colour, so the branch bands under the caption can be bright enough to
+## see and the words still keep #1359's 7:1 (the refusal colour would fall to
+## about 5:1 on a band).
 ##
 ## Labels are made once and keep their text while it does not change; a
 ## component's icon is made the first time it is shown and kept (#1537).
@@ -17,6 +19,10 @@ const NODE_NAME: String = "Caption"
 ## In front of the bands, edges, frames and node icons (`HubTreeView`).
 const ICON_Z_M: float = 0.009
 const TEXT_Z_M: float = 0.010
+## A word's plate: behind the cost icons and short rings, in front of the
+## bands and the tree, and this much wider than the word on every side.
+const PLATE_Z_M: float = 0.0075
+const PLATE_PAD_M: float = 0.001
 const MOST_COSTS: int = 4
 
 ## The cost icons shown now, in the caption's order (the crafting moment flies them in).
@@ -124,6 +130,15 @@ func word_boxes() -> Array[Rect2]:
 	return boxes
 
 
+## Each short ring shown: x, y its middle on the view's face, z its outer radius.
+func short_rings() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for ring: HubIcon in _rings:
+		if visible and ring.visible:
+			out.append(Vector3(ring.position.x, ring.position.y, ring.scale.x * 0.5))
+	return out
+
+
 ## How many cost icons are ringed as short.
 func short_marks() -> int:
 	return _rings.filter(func(ring: HubIcon) -> bool: return ring.visible).size()
@@ -158,7 +173,9 @@ func _put(label: Label3D, text: String, left: float, y: float) -> void:
 		label.text = text  # Label3D rebuilds its glyphs on every assignment.
 	var width: float = _width(text)
 	label.position = Vector3(left + width * 0.5, y, TEXT_Z_M)
-	_word_boxes.append(Rect2(Vector2(left, y - line_m() * 0.5), Vector2(width, line_m())))
+	var box: Rect2 = Rect2(Vector2(left, y - line_m() * 0.5), Vector2(width, line_m())).grow(PLATE_PAD_M)
+	(label.get_node("Plate") as Node3D).scale = Vector3(box.size.x, box.size.y, HubIcon.THICK_M)
+	_word_boxes.append(box)
 
 
 func _cost_icon(icon: Dictionary, size: float) -> HubIcon:
@@ -196,5 +213,8 @@ func _label(part: String, color: Color) -> Label3D:
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	label.layers = _layers
 	label.visible = false
+	var plate: MeshInstance3D = HubFlat.box(Vector3(0.0, 0.0, PLATE_Z_M - TEXT_Z_M), Vector3.ONE,
+		_screen["screen_color"], _layers, "Plate")
+	label.add_child(plate)  # Shown, hidden and moved with its word.
 	add_child(label)
 	return label

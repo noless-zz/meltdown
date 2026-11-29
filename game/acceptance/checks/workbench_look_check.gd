@@ -10,7 +10,9 @@ extends RefCounted
 ## After the replay the hub opens on the run with the profile and fitting in
 ## scratch files, as `workbench_tree_check.gd` does. Scripted stick and A
 ## presses take the Workbench into use. With it settled forward the picture
-## must paint at least the look file's `min_picture_share` of the face, no
+## must paint at least the look file's `min_picture_share` of the face (bands
+## count only where they stand out by `min_band_contrast`), its nodes at least
+## `min_node_share`, no
 ## caption line may be taller than the node or the cost icon it describes,
 ## the caption must name the selected node and carry its cost icons, no row of
 ## words may show beside the title, and every node's icon must subtend at
@@ -68,6 +70,11 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 	measurements["picture_share"] = snappedf(picture.picture_share, 0.001)
 	measurements["min_picture_share"] = picture.min_picture_share()
 	measurements["node_share"] = snappedf(picture.node_share, 0.001)
+	measurements["min_node_share"] = picture.min_node_share()
+	var contrasts: Dictionary = {}
+	for branch: String in picture.band_contrasts():
+		contrasts[branch] = snappedf(picture.band_contrasts()[branch], 0.01)
+	measurements["band_contrast"] = contrasts
 	measurements["node_m"] = size
 	measurements["caption"] = picture.caption.words()
 	measurements["caption_line_m"] = snappedf(picture.caption.line_m(), 0.0001)
