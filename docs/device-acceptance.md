@@ -137,3 +137,33 @@ at a time, each with a nightly run:
 
 The script now waits out the reset either way, so a run that loses adb for a moment still
 finishes with the full table.
+
+## The foveation sweep
+
+Which foveation setting the Quest 3 can use (#734) takes one device run per setting. One
+command runs them all in one sitting and puts the answers in one table (#1524):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\foveation_sweep.ps1
+```
+
+Leave the headset on its charger, unlocked, as for an unattended run. The sweep runs the
+`foveation` suite (m1's test-tunnel steps `view_not_flat` and `frame_budget`, with the same
+checks and limits) once per setting, in order: off; levels 1, 2 and 3 with dynamic off; level 1
+with dynamic on. Each run is `tools/device_acceptance.ps1 -Suite foveation -Foveation <level>
+-FoveationDynamic on|off`, which passes the setting to the game as the intent extras
+`meltdown_foveation` and `meltdown_foveation_dynamic` (#738). Once a fixed level fails
+`view_not_flat`, the higher fixed levels are not tried and the sweep goes on to the dynamic
+row. Each setting flies about two minutes of steps (60 s of `view_not_flat`, then the
+`frame_budget` flight) plus the game's start; a run that stops answering is given up after
+the suite's wait, about 11 minutes.
+
+At the end it prints the table and saves it as `build/device-acceptance/foveation/summary.md`:
+the setting, the level the game's `MELTDOWN_FOVEATION` lines read back, `view_not_flat` pass or
+fail, frame p95 and dropped frames. A run that could not start (no headset, the headset locked)
+says so in its row. Each setting's reports, screenshots and device log are in its own folder
+next to the summary. `-Serial` picks the headset and `-Force` installs the build again on the
+first run.
+
+The `foveation` suite is marked `by_name_only`, so `all` and `nightly` leave it out. The
+default setting is the owner's choice from the table, recorded in a decision record (#734).
