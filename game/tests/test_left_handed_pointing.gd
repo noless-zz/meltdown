@@ -85,13 +85,13 @@ func test_the_menu_actions_come_from_the_pointing_hand_only() -> String:
 			return "%s hand: its lower button does not confirm" % hand
 		if bool(DevMenuWiring.actions(_values(_other(hand), Vector2.ZERO, true), hand)[DevMenuModel.CONFIRM]):
 			return "%s hand: the other hand's lower button confirms" % hand
-		# The seed steps are not the pointing hand's: B and Y, and the triggers, in both modes.
+		# The seed steps are not the pointing hand's: B and Y in both modes, and the other trigger (#1538).
 		var seeds: Dictionary = ControllerSampler.idle_values()
 		seeds["buttons"] = {"right_button_upper": true}
-		seeds["left_trigger"] = 1.0
+		seeds[_other(hand) + "_trigger"] = 1.0
 		var held: Dictionary = DevMenuWiring.actions(seeds, hand)
 		if not bool(held[DevMenuModel.SEED_UP]) or bool(held[DevMenuModel.SEED_DOWN]) \
-				or not bool(held[DevMenuModel.SEED_DOWN_FAR]) or bool(held[DevMenuModel.SEED_UP_FAR]):
+				or bool(held[DevMenuModel.SEED_DOWN_FAR]) or not bool(held[DevMenuModel.SEED_UP_FAR]):
 			return "%s hand: the seed steps moved: %s" % [hand, held]
 		for action: String in DevMenuModel.ACTIONS:
 			if not held.has(action):
