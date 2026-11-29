@@ -35,7 +35,7 @@ static func _menu(rig: Node3D) -> DevMenu:
 static func _open(menu: DevMenu, place: String, preset: int) -> void:
 	menu.model.place = place
 	menu.place(HEAD)
-	menu.open(PanelCorner.DEFAULT_CORNER, "", "", false, false, preset)
+	menu.open("", "", false, false, preset)
 
 
 ## Opens the Comfort section, the first row: its six entries and Back fill every line.
