@@ -7,6 +7,10 @@ and the requirements only.
 ## Steps
 
 1. Read `CLAUDE.md` and `docs/requirements.md`.
+   Then look at the newest finished CI run on `main`. If it failed, `main` is red: make
+   sure one open issue labelled `main-red` and `ready` (no lane, not `triage`) names the
+   failing tests and the pull requests involved, filing it if there is none. While
+   `main` is red, review as usual but merge only a pull request that fixes that issue.
 2. For each open pull request, oldest first:
    1. Skip it if CI is not green or it already has a review newer than its last commit.
    2. Read the linked issue and the full diff.
@@ -39,7 +43,10 @@ and the requirements only.
    - Any other protected path (`CLAUDE.md`, `docs/requirements.md`, `docs/routines/`,
      `.github/CODEOWNERS`), and any workflow change that fails a condition above, is
      labelled `needs-human` and waits for the owner.
-4. Write `docs/devlog/<YYYY-MM-DD>-<HHMM>-reviewer.md` on a branch and open a pull request
+4. If you merged anything, look at CI on `main` again before you finish. If the run for
+   your last merge has failed, file the `main-red` issue as in step 1 so the next Builder
+   run takes it. Two pull requests that are each green can still break `main` together.
+5. Write `docs/devlog/<YYYY-MM-DD>-<HHMM>-reviewer.md` on a branch and open a pull request
    for it only if you reviewed at least one pull request; list each verdict in one line.
 
 ## Devlog-only pull requests
