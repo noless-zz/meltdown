@@ -22,6 +22,10 @@ extends RefCounted
 ## `robot_scale` (#991, RUN-1) scales the robot count range through
 ## `RobotPlan.scaled`, so a riskier shaft can give a busier level. `--seed`
 ## and the sweep keep the default 1.0, which gives the same levels as before.
+##
+## `depth` (#1540, CRF-7) is the run depth the level is built for: the robot
+## types come from `RobotPlan.for_depth`, so a type with a `first_level` waits
+## for it. `--seed` and the sweep keep depth 1, a run's first level.
 
 ## Modules per level, as the validator sweep builds them.
 const MODULE_COUNT: int = 10
@@ -88,7 +92,7 @@ static func load_inputs(validator_text: String = "", overrides: Dictionary = {})
 ## like a level file's that leaves it out (ARC-4).
 static func load_level(level_seed: int, defaults_path: String = LevelSwitch.DEFAULTS_FILE,
 		validator_text: String = "", overrides: Dictionary = {},
-		robot_scale: float = 1.0) -> LevelDef:
+		robot_scale: float = 1.0, depth: int = 1) -> LevelDef:
 	var defaults: LevelDefaults = LevelSwitch.load_defaults(defaults_path)
 	if defaults == null:
 		return _rejected(level_seed, ["level defaults %s rejected" % defaults_path])
@@ -96,7 +100,7 @@ static func load_level(level_seed: int, defaults_path: String = LevelSwitch.DEFA
 	if inputs.error != "":
 		return _rejected(level_seed, [inputs.error])
 	var generator: MineGenerator = inputs.generate(level_seed)
-	var level: LevelDef = inputs.level_of(generator, robot_scale)
+	var level: LevelDef = inputs.level_of(generator, robot_scale, depth)
 	if level.error != "":
 		return _rejected(level_seed, ["level: %s" % level.error])
 	level.exit_radius_mm = defaults.exit_radius_mm
@@ -114,12 +118,12 @@ func generate(level_seed: int, module_count: int = MODULE_COUNT) -> MineGenerato
 
 
 ## The generated level with its reactor, robots, debris and miners, not yet
-## validated, with the robot count range scaled by `robot_scale`. A bad scale
-## gives a level whose `error` says so.
-func level_of(generator: MineGenerator, robot_scale: float = 1.0) -> LevelDef:
-	var robots: RobotPlan = robot_plan
+## validated, with the robot types of run depth `depth` and the robot count
+## range scaled by `robot_scale`. A bad scale gives a level whose `error` says so.
+func level_of(generator: MineGenerator, robot_scale: float = 1.0, depth: int = 1) -> LevelDef:
+	var robots: RobotPlan = robot_plan if depth <= 1 else robot_plan.for_depth(depth)
 	if robot_scale != 1.0:
-		robots = robot_plan.scaled(robot_scale, generator.placements.size())
+		robots = robots.scaled(robot_scale, generator.placements.size())
 		if robots.error != "":
 			var rejected: LevelDef = LevelDef.new()
 			rejected.error = robots.error

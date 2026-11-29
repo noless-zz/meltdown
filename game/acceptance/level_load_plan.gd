@@ -70,7 +70,7 @@ func loads(run_text: String, shafts: ShaftOffer) -> Array[Dictionary]:
 		var last: int = run.level_count() - 1
 		var level_seed: int = run.level_seed_through(last, shafts, shaft)
 		found.append({"label": "run %d level %d seed %d" % [run_seed, run.depth(last), level_seed],
-			"source": LevelSwitch.seed_source(level_seed, robot_scale), "shaft": shaft})
+			"source": LevelSwitch.seed_source(level_seed, robot_scale, run.depth(last)), "shaft": shaft})
 	for level_name: String in levels:
 		found.append({"label": "level %s" % level_name, "source": LevelSwitch.path_for(level_name), "shaft": ""})
 	return found

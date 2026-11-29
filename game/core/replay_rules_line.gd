@@ -11,7 +11,9 @@ extends RefCounted
 ##
 ## `components` is `ComponentPickup`'s data file, plus, for a level reached
 ## through a shaft (#1000), "tier_weights" and "kind_tiers" (each component
-## kind's tier by id) only when the rules are weighted. With it, every robot line
+## kind's tier by id) only when the rules are weighted, and (version 23, #1540)
+## "reactor_grant" only on a level whose reactor grants something, written as
+## `ReactorGrant.resolved`. With it, every robot line
 ## carries its type's drop table under "components" too, so the replay drops
 ## exactly what the live run dropped. `rescue` is `MinerRescue`'s data file
 ## plus "miners", the trapped miners in whole millimetres, in level order.
@@ -28,11 +30,15 @@ const PLAIN_VERSION: int = ReplayLines.AIM_VERSION
 const MINERS_KEY: String = "miners"
 const WEIGHTS_KEY: String = "tier_weights"
 const TIERS_KEY: String = "kind_tiers"
+## First format version whose `components` line may carry a reactor grant.
+const GRANT_VERSION: int = 23
 
 
 ## The format version `replay.to_text()` writes; an alarm line (#1342) or a crew line (#1386) needs a later one.
 static func format_version(replay: Replay) -> int:
 	var version: int = VERSION if replay.component_rules != null or replay.rescue_rules != null else PLAIN_VERSION
+	if _grants(replay.component_rules):
+		version = GRANT_VERSION
 	return maxi(maxi(version, ReplayAlarmLine.format_version(replay)),
 		ReplayCrewLine.format_version(replay))
 
@@ -45,6 +51,8 @@ static func lines(replay: Replay) -> PackedStringArray:
 		if not rules.tier_weights.is_empty():
 			data[WEIGHTS_KEY] = rules.tier_weights
 			data[TIERS_KEY] = rules.kind_tiers
+		if _grants(rules):
+			data[ComponentPickup.GRANT_KEY] = rules.reactor_grant.resolved()
 		out.append("components " + JSON.stringify(data, "", true, true))
 	if replay.rescue_rules != null:
 		var miners: Array = []
@@ -92,6 +100,9 @@ static func parse_components(replay: Replay, json_text: String,
 		return "components: \"%s\" and \"%s\" come together" % [WEIGHTS_KEY, TIERS_KEY]
 	data.erase(WEIGHTS_KEY)
 	data.erase(TIERS_KEY)
+	if data.has(ComponentPickup.GRANT_KEY) and version < GRANT_VERSION:
+		return "components: \"%s\" needs format version %d or later" % [
+				ComponentPickup.GRANT_KEY, GRANT_VERSION]
 	var rules: ComponentPickup = ComponentPickup.parse_json(JSON.stringify(data, "", true, true))
 	if rules.error != "":
 		return "components: " + rules.error
@@ -129,6 +140,11 @@ static func parse_rescue(replay: Replay, json_text: String,
 	replay.rescue_rules = rules
 	replay.miners = miners
 	return ""
+
+
+## True when `rules` grants something for the reactor on its level.
+static func _grants(rules: ComponentPickup) -> bool:
+	return rules != null and rules.reactor_grant != null and rules.reactor_grant.amount() > 0
 
 
 static func _check_line(key: String, seen: Dictionary[String, bool], version: int) -> String:
