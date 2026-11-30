@@ -42,9 +42,9 @@
 	},
 	"max_view_blocked": 0.05,
 	"dash": [
-		{"shape": "box", "yaw_deg": 0.73, "pitch_deg": -41.6, "distance_m": 0.4, "size_m": [0.098, 0.012, 0.04], "tone": 1.1},
-		{"shape": "box", "yaw_deg": 14.4, "pitch_deg": -41.6, "distance_m": 0.4, "size_m": [0.098, 0.012, 0.04], "tone": 1.1},
-		{"shape": "box", "yaw_deg": 28.07, "pitch_deg": -41.6, "distance_m": 0.4, "size_m": [0.098, 0.012, 0.04], "tone": 1.1},
+		{"shape": "box", "yaw_deg": 0.73, "pitch_deg": -41.85, "distance_m": 0.4, "size_m": [0.098, 0.012, 0.04], "tone": 1.1},
+		{"shape": "box", "yaw_deg": 14.4, "pitch_deg": -41.85, "distance_m": 0.4, "size_m": [0.098, 0.012, 0.04], "tone": 1.1},
+		{"shape": "box", "yaw_deg": 28.07, "pitch_deg": -41.85, "distance_m": 0.4, "size_m": [0.098, 0.012, 0.04], "tone": 1.1},
 		{"shape": "box", "yaw_deg": -48, "pitch_deg": -30, "distance_m": 0.55, "size_m": [0.01, 0.3, 0.015], "tone": 0.9},
 		{"shape": "box", "yaw_deg": -48, "pitch_deg": 0, "distance_m": 0.55, "size_m": [0.01, 0.3, 0.015], "tone": 0.9},
 		{"shape": "box", "yaw_deg": -48, "pitch_deg": 30, "distance_m": 0.55, "size_m": [0.01, 0.3, 0.015], "tone": 0.9},
