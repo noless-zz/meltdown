@@ -328,12 +328,10 @@ func test_a_replay_carries_the_secondaries_exactly() -> String:
 	return ""
 
 
-func test_the_catalogue_leaves_out_secondaries() -> String:
+func test_the_catalogue_holds_the_secondaries_robots_drop() -> String:
 	var parts: Dictionary[String, WeaponDef] = SpawnLoader.load_parts()
-	if parts.has(BREAKER) or parts.has(SEEKER):
-		return "a secondary is in the salvage catalogue"
-	var loadout: ShipLoadout = ShipLoadout.new()
-	loadout.set_slot("secondary", 0, BREAKER, _weapon(BREAKER))
-	if SpawnLoader.with_loadout_weapons(parts, loadout).has(BREAKER):
-		return "a fitted secondary joined the catalogue"
+	if not parts.has(BREAKER) or not parts.has(SEEKER):
+		return "the salvage catalogue lacks a secondary (#1646): %s" % [parts.keys()]
+	if not parts[BREAKER].is_secondary() or not parts[SEEKER].is_secondary():
+		return "a secondary was read as a primary"
 	return ""

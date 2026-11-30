@@ -110,7 +110,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	show_hit_flash(delta)
 	music.update(session, hub_open, delta)
 	if slot_popup != null:
-		slot_popup.show_open(slot_popup_input.is_open, camera)
+		slot_popup.show_open(slot_popup_input.is_open, camera, slot_popup_input.for_secondary)
 	var ship: ShipState = session.current_ship()
 	# The one snapshot of the gauges this frame (#1216), for the panel and the
 	# console's instruments under the rig's frame (#1461); the reactor is a copy.
@@ -122,9 +122,10 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 		if hit_flash != null:
 			panel.flash_bar(false, hit_flash.bar_color, hit_flash.bar_amount(HitFlash.SHIELD))
 			panel.flash_bar(true, hit_flash.bar_color, hit_flash.bar_amount(HitFlash.HULL))
-		panel.show_hold(held_part(ship))
+		panel.show_hold(held_part(ship), SlotPopupInput.held_secondary(ship, session.sim))
 		panel.show_weapons(weapon_names(ship))
-		var message: String = hold_messages.update(ship.hold, ship.primary_ids, session.sim.get_instance_id())
+		var message: String = hold_messages.update(ship.hold, ship.primary_ids, session.sim.get_instance_id(),
+			ship.secondary.ids)
 		var in_run: bool = run != null and run.state != null
 		panel.tally_row.advance(delta)
 		# A rise is cued on the console's Carried or Miners line, never on the hold's (#1597).
@@ -232,8 +233,8 @@ func slot_input(input: ShipInput, values: Dictionary, mapping: ThumbstickMapping
 		_place_slot_popup(hand)
 	var stick: Variant = values.get(hand + "_stick", Vector2.ZERO)
 	var ended: bool = session.sim.outcome() != ExitRule.Outcome.RUNNING
-	return slot_popup_input.filter(input, stick if stick is Vector2 else Vector2.ZERO,
-		session.current_ship(), session.sim.tick, held, ended)
+	return slot_popup_input.filter(input, stick if stick is Vector2 else Vector2.ZERO, session.current_ship(),
+		session.sim.tick, held, ended, SlotPopupInput.held_secondary(session.current_ship(), session.sim))
 
 
 ## Puts the popup under `hand`'s controller, above its stick; nothing without one.

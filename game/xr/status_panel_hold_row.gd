@@ -1,7 +1,8 @@
 class_name StatusPanelHoldRow
 extends RefCounted
 
-## The status panel's hold row: "Hold <part>" or "Hold empty" (#290), and for
+## The status panel's hold row: "Hold <part>" or "Hold empty" (#290), with
+## "secondary" after a secondary weapon's part (#1646), and for
 ## a short while after a pickup or a slotting, a message saying what happened
 ## instead (#605). Split out of `StatusPanel` so the panel stays short.
 
@@ -23,10 +24,18 @@ func _init(label: Label3D, message_seconds: float) -> void:
 	_label.text = _part_text
 
 
+## Word added after a held secondary part, so the pilot knows it goes to a
+## secondary slot rather than a gun.
+const SECONDARY_WORD: String = "secondary"
+
+
 ## Shows the part in the hold by name; an empty string shows `HOLD_EMPTY`.
-## A message that is up keeps the row until it runs out.
-func show_part(part_name: String) -> void:
+## `secondary` adds SECONDARY_WORD. A message that is up keeps the row until
+## it runs out.
+func show_part(part_name: String, secondary: bool = false) -> void:
 	_part_text = StatusPanel.HOLD_EMPTY if part_name.is_empty() else "Hold %s" % part_name
+	if secondary and not part_name.is_empty():
+		_part_text += " " + SECONDARY_WORD
 	_refresh()
 
 

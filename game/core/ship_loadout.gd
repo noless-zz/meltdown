@@ -219,6 +219,7 @@ func equip(ship: ShipState) -> void:
 	ship.primary_slots.assign(primary_weapons)
 	for slot: int in SLOTS_PER_KIND:
 		ship.primary_ids[slot] = primary_ids[slot] if primary_weapons[slot] != null else ""
+		ship.secondary.ids[slot] = secondary_ids[slot] if secondary_weapons[slot] != null else ""
 	ship.secondary_slots.assign(secondary_weapons)
 	ship.secondary.fill(ship.secondary_slots)
 

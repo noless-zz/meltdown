@@ -17,7 +17,7 @@
 				"final_hash",
 				"room_reverb_changed"
 			],
-			"expected_hash": 802400918
+			"expected_hash": 3379699272
 		},
 		{
 			"id": "music_follows_alarm",
@@ -35,7 +35,7 @@
 				"final_hash",
 				"robot_voices_heard"
 			],
-			"expected_hash": 802400918
+			"expected_hash": 3379699272
 		},
 		{
 			"id": "engine_sound",
@@ -44,7 +44,7 @@
 				"final_hash",
 				"engine_follows_thrust"
 			],
-			"expected_hash": 802400918
+			"expected_hash": 3379699272
 		},
 		{
 			"id": "room_tones",

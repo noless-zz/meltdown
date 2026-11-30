@@ -63,8 +63,10 @@ func test_a_level_flown_alone_has_neither() -> String:
 	var alone: LocalSession = _session(null, run.level_source())
 	if alone.sim.component_rules != null or alone.sim.rescue != null:
 		return "a lone --seed session has rules"
-	if not alone.replay.to_text().begins_with("meltdown-replay 17\n"):
-		return "a lone session's replay is not written as version 17"
+	# Version 25, not 17, since the shipped catalogue holds secondaries (#1646);
+	# it carries no rules line.
+	if not alone.replay.to_text().begins_with("meltdown-replay %d\n" % ReplayPartLines.SECONDARY_PART_VERSION):
+		return "a lone session's replay is not written as version %d" % ReplayPartLines.SECONDARY_PART_VERSION
 	var other: LocalSession = _session(run, LevelSwitch.SEED_PREFIX + "31")
 	if other.sim.component_rules != null or other.sim.rescue != null:
 		return "a seed the run is not flying got rules"
@@ -101,8 +103,9 @@ func test_the_escape_banks_the_collected_component() -> String:
 func test_a_recorded_run_level_replays_to_the_same_hash() -> String:
 	var session: LocalSession = _flight()
 	var text: String = session.replay.to_text()
-	# Version 20 since the run level's alarm joined it (#1342).
-	if not text.begins_with("meltdown-replay 20\n") or not text.contains("\ncomponents ") \
+	# Version 20 since the run level's alarm joined it (#1342), 25 since the
+	# catalogue holds secondaries (#1646).
+	if not text.begins_with("meltdown-replay %d\n" % ReplayPartLines.SECONDARY_PART_VERSION) or not text.contains("\ncomponents ") \
 			or not text.contains("\nrescue ") or not text.contains("\"components\":[{"):
 		return "the replay does not carry the rules and drop tables"
 	var replay: Replay = Replay.from_text(text)

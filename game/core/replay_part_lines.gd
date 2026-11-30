@@ -5,8 +5,25 @@ extends RefCounted
 ## the part catalogue (`Sim.set_parts`). Kept apart from `ReplayLines`, which
 ## is near its size limit; the format is documented in `Replay`.
 ##
+## A secondary weapon in the catalogue needs version 25 (#1646): before it,
+## no robot dropped one and a held part could only go to a primary slot, so an
+## older replay that named one would fly differently today.
+##
 ## The parse function returns "" on success, with the part stored on the
 ## replay, or a problem without the line number, which `Replay.from_text` adds.
+
+
+## First format version whose part lines may carry a secondary weapon.
+const SECONDARY_PART_VERSION: int = 25
+
+
+## The format version `parts` needs: `SECONDARY_PART_VERSION` once it holds a
+## secondary weapon, else 0 (no need of its own).
+static func parts_version(parts: Dictionary[String, WeaponDef]) -> int:
+	for weapon: WeaponDef in parts.values():
+		if weapon != null and weapon.is_secondary():
+			return SECONDARY_PART_VERSION
+	return 0
 
 
 ## `part <id> <json>` for every part, sorted by id so the text is stable. The
@@ -44,5 +61,7 @@ static func parse_part_line(replay: Replay, line: String,
 	var weapon: WeaponDef = WeaponDef.parse_json(words[2])
 	if weapon.error != "":
 		return "%s: %s" % [seen_key, weapon.error]
+	if weapon.is_secondary() and version < SECONDARY_PART_VERSION:
+		return "%s: a secondary part needs format version %d or later" % [seen_key, SECONDARY_PART_VERSION]
 	replay.parts[id] = weapon
 	return ""

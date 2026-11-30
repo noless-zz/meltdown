@@ -43,7 +43,7 @@ extends RefCounted
 ##     part pulse_cannon {"fire_interval_ticks":10,...}
 ##                              optional (version 10), one per part of the
 ##                              catalogue, sorted by id: part id and the
-##                              weapon's data file on one line (`Sim.set_parts`)
+##                              weapon's data file (`Sim.set_parts`); a secondary from 25
 ##     salvage {"pickup_reach":2.5,...}
 ##                              optional (version 16): `ReplaySalvageLine`
 ##     aim {"cone_degrees":35.0,...}
@@ -71,7 +71,7 @@ extends RefCounted
 ## Blank lines and lines starting with `#` are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 24
+const FORMAT_VERSION: int = 25
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1
@@ -246,7 +246,7 @@ func walls() -> BoxUnion:
 func to_text() -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	var version: int = maxi(maxi(ReplayRulesLine.format_version(self), ReplayLines.frames_version(frames)),
-		ReplayLines.weapons_version(loadout))
+		maxi(ReplayLines.weapons_version(loadout), ReplayPartLines.parts_version(parts)))
 	lines.append("%s %d" % [FORMAT_NAME, version])
 	lines.append("seed %d" % run_seed)
 	lines.append("ships %d" % ship_count)
