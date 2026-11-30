@@ -154,6 +154,11 @@ Quest 3: 2064 x 2208 per eye, Snapdragon XR2 Gen 2, 8 GB RAM, 72/90/120 Hz. Fram
 | GFX-5 | Baked ambient light per module. | S |
 | GFX-6 | Meltdown effects without full-screen passes. | S |
 | GFX-7 | Dynamic resolution scaling. | M |
+| SKN-1 | Ship, cockpit, mine themes and home base take their textures and material values from a skin pack: a folder with a manifest and its textures. The default look is the pack `default`. | S |
+| SKN-2 | A skin changes presentation only. It cannot change simulation state, and hazards, pickups and robots stay readable under every pack. | S |
+| SKN-3 | A pack that is broken or over the texture memory budget is refused with the reason, and the default stays. | S |
+| SKN-4 | A developer can load a new pack onto the headset without a new build and switch packs from the dev menu. | C |
+| SKN-5 | A PC tool previews a pack on the game's own assets and lighting, packs it and sends it to the headset. Images come from a local model on the PC or from files; no service and no key in the repository or the build. | C |
 | AUD-1 | Head-tracked spatial audio with reverb that changes with room size. | M |
 | AUD-2 | Robots are identifiable by sound before they are seen. | S |
 | AUD-3 | Adaptive music that escalates with the alarm and switches at meltdown. | S |
@@ -227,7 +232,7 @@ order is M0 to M4, then M6, M5, M7, M8, M9. Gate G6 is closed before work on M5 
 - **M3 Mine and escape.** One theme's module kit, generator, validators, reactor, meltdown, map. Gate G3.
 - **M4 Roguelike layer.** Multi-level runs, shaft choice, 30 parts, components, crafting and tech tree, utility slots, miners and crew, hub, profiles, suspend and resume. Gate G4.
 - **M5 Co-op.** Worked after M6. Room codes, host and server modes, prediction, voice, pods, rejoin. Gate G5.
-- **M6 Look, sound, speed.** Worked before M5. Materials, lighting, effects, audio, music, optimisation. Gate G6.
+- **M6 Look, sound, speed.** Worked before M5. Materials, lighting, effects, audio, music, optimisation, skins (developer feature). Gate G6.
 - **M7 Content and balance.** Remaining themes, 12 robots, bosses, onboarding, alarm tuning. Gate G7.
 - **M8 Release candidate.** Stability, settings, accessibility, signed build in both households. Gate G8.
 - **M9 Publishing.** Title (NAM-2), Meta store checks, hosted servers, invites, 8 players, matchmaking.
