@@ -93,6 +93,12 @@ enum Kind {
 	## because the alarm belongs to the level, not to a ship. Reported after
 	## the robots moved, in step order. Only with alarm rules set.
 	ALARM_RAISED,
+	## The secondary trigger was pressed (held this tick, not the one before)
+	## while a filled secondary slot had no rounds left (#1553, CMB-1): that
+	## weapon did not fire. One per empty slot per press, so the view can play
+	## a dry click. `ship` is that ship and `magnitude` the slot index (0 or
+	## 1). Reported with that ship's other events, before the projectile hits.
+	SECONDARY_EMPTY,
 }
 
 var kind: Kind = Kind.AFTERBURNER_STARTED

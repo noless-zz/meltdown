@@ -7,9 +7,8 @@ extends RefCounted
 ##     "map_mount": {"yaw_deg": 27, "pitch_deg": -10, "distance_m": 0.4, "size_m": 0.075}
 ##
 ## seen from the eye point like `CockpitInstrument` (yaw right of straight
-## ahead, pitch above it). The spot is the one on the right; while the status
-## panel sits in a right-hand corner the map moves to the mirrored spot on the
-## left, so map and panel never share a side. `size_m` is the edge of the cube
+## ahead, pitch above it). The spot is on the right, away from the status
+## panel's fixed place on the left (#1545). `size_m` is the edge of the cube
 ## the map is fitted into there, smaller than in the hand so it stays clear of
 ## the panel and inside the window (`MapPanelClearance`). A file without the
 ## object gets `FALLBACK`. View only: nothing here reaches the simulation (ARC-3).
@@ -24,8 +23,6 @@ const RANGES: Dictionary[String, Array] = {
 	"distance_m": [0.3, 0.85],
 	"size_m": [0.03, 0.3],
 }
-## The panel corners on the right, which send the map to the mirrored spot.
-const RIGHT_CORNERS: Array[String] = ["top_right", "bottom_right"]
 ## Used without a `map_mount` object: the spot the shipped files name.
 const FALLBACK: Dictionary = {"yaw_deg": 27.0, "pitch_deg": -10.0, "distance_m": 0.4, "size_m": 0.075}
 
@@ -60,14 +57,8 @@ static func parse(value: Variant) -> Variant:
 	return mount
 
 
-## Whether the map sits on the left: while the panel is in a right-hand corner.
-static func on_left(panel_corner: String) -> bool:
-	return RIGHT_CORNERS.has(panel_corner)
-
-
-## The map's centre in the cockpit frame's space (eye at the origin, -z ahead)
-## for a panel in `panel_corner`.
-func spot(panel_corner: String) -> Vector3:
-	var yaw: float = deg_to_rad(-yaw_deg if on_left(panel_corner) else yaw_deg)
+## The map's centre in the cockpit frame's space (eye at the origin, -z ahead).
+func spot() -> Vector3:
+	var yaw: float = deg_to_rad(yaw_deg)
 	var pitch: float = deg_to_rad(pitch_deg)
 	return Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)) * distance_m

@@ -94,7 +94,8 @@ func test_frame_is_primitive_meshes_without_collision() -> String:
 	return message
 
 
-## Preset 4 is the minimal glass canopy: shell and glass, no shapes.
+## Preset 4 is the minimal glass canopy: shell and glass, no shapes; only a
+## few dash pieces in the window (#1546, `test_cockpit_view_block.gd`).
 func test_glass_canopy_builds_no_shapes() -> String:
 	var frame: CockpitFrame = CockpitFrame.new(FrameTests.spec_for(4))
 	var message: String = ""
@@ -133,7 +134,8 @@ func test_switching_preset_swaps_the_frame_without_touching_a_sim() -> String:
 	frame.free()
 	if solid_after >= solid_before:
 		return "solid panels %d before, %d after: the frame was not swapped" % [solid_before, solid_after]
-	if parts != ["Solid", "Glass", ConsoleGauges.NODE_NAME, ConsoleReadouts.NODE_NAME, CockpitMaterials.LIGHT_NAME]:
+	# Preset 4's dash edge and canopy struts are its only modelled parts (#1546).
+	if parts != ["Solid", "Glass", "Dash", ConsoleGauges.NODE_NAME, ConsoleReadouts.NODE_NAME, CockpitMaterials.LIGHT_NAME]:
 		return "parts %s after the swap; the old frame was not removed" % [parts]
 	if sim.state_hash() != hash_before:
 		return "switching the cockpit changed the simulation"

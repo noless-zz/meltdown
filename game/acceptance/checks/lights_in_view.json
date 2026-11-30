@@ -1,0 +1,6 @@
+{
+	"max_dynamic_lights": 8,
+	"shadow_classes": ["Headlight"],
+	"seconds": 60,
+	"cap_issue": 1592
+}

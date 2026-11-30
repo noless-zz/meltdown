@@ -56,6 +56,23 @@ static func judge(model: HubModel, seen: Dictionary[String, Array]) -> String:
 	return ""
 
 
+## The cost lines the Workbench's filled tree (#1556) says without words:
+## for each cost icon on `caption`, its component and count read back into
+## the line `cost_line` names, so the walk judges the picture as it did the
+## rows. [] while the caption shows no cost.
+static func caption_lines(model: HubModel, caption: HubTreeCaptionView) -> Array[String]:
+	var out: Array[String] = []
+	var words: HubWords = model.config.words
+	var counts: Array[String] = caption.counts()
+	for i: int in caption.cost_icons.size():
+		var component: String = str((caption.cost_icons[i].get_meta(&"icon", {}) as Dictionary).get("id", ""))
+		var count: PackedStringArray = counts[i].split("/")
+		if count.size() == 2:
+			out.append(words.row("cost_row", {"cost": words.row("cost_item", {
+				"name": HubCraftRows.component_name(model, component), "have": count[0], "need": count[1]})}))
+	return out
+
+
 ## The line that states upgrade `id`'s cost with what is held. The one place
 ## this check reads how a cost is worded, so a new cost layout (#1367) changes
 ## only this function.

@@ -271,9 +271,9 @@ func _refresh() -> void:
 		var lines: Array[String] = []
 		lines.assign(hub.call("lines"))
 		var first: int = hub.call("first_shown")
-		var rows: Array[String] = lines.slice(1 + first, 1 + first + int(hub.call("rows_shown")))
-		var chosen: int = int(hub.call("selected_line")) - 1 - first
 		var drawing: Dictionary = hub.call("drawing") if hub.has_method("drawing") else {}
+		var rows: Array[String] = HubFittingPicture.rows_for(drawing, lines.slice(1 + first, 1 + first + int(hub.call("rows_shown"))))
+		var chosen: int = int(hub.call("selected_line")) - 1 - first
 		_screens[id].text_floor_m = float(drawing.get("text_floor_m", -INF))
 		_screens[id].show_rows(_labels[id], rows, chosen, str(hub.call("note")), _reason)
 		_draw(id, first, drawing)
@@ -291,4 +291,4 @@ func _draw(id: String, first: int, drawing: Dictionary) -> void:
 		var made: GDScript = kinds.get(str(drawing.get("kind", "")), HubFittingView)
 		_views[id] = made.new(_icons, _screen_look, HubRoom.LAYER_BIT)
 		_screens[id].add_child(_views[id])
-	_views[id].call("show_drawing", drawing, _screens[id].shown_rows(), first, _screens[id].face_size())
+	HubFittingPicture.draw(_views[id], drawing, _screens[id].shown_rows(), first, _screens[id].face_size(), _screen_look)

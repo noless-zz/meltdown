@@ -1,0 +1,5 @@
+{
+	"max_seconds": 60.0,
+	"min_seconds": 0.5,
+	"ask_line": "Spoken notes need the microphone: allow it, then hold again. Notes stay on the headset."
+}

@@ -17,13 +17,13 @@ func test_choices_restart_on_a_seed_or_the_same_source() -> String:
 	Wiring.tap(wiring, now)
 	var right: Dictionary = Wiring.pad_values()
 	right["right_stick"] = Vector2(1.0, 0.0)
-	# Level: step to the seed choice, then the right trigger up to 40 and B up to 42.
+	# Level: step to the seed choice, then the left trigger (not the pointing one, #1538) up to 40 and B up to 42.
 	now = Wiring.select(wiring, DevMenuSpec.KIND_LEVEL, now + 0.5)
 	while wiring.menu.model.levels.choice() != DevMenuLevels.CHOICE_SEED:
 		Wiring.press(wiring, right, now)
 		now += 0.1
 	var far: Dictionary = Wiring.pad_values()
-	far["right_trigger"] = 1.0
+	far["left_trigger"] = 1.0
 	for step: int in 4:
 		Wiring.press(wiring, far, now)
 		now += 0.1

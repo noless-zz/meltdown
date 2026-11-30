@@ -18,6 +18,7 @@ const DEFAULT_LABELS: Dictionary = {
 	"right_button_lower": "down",
 	"left_button_lower": "boost",
 	"right_trigger": "fire both",  # Both primaries fire together (decision record 0011).
+	"left_trigger": "secondary",  # The secondaries (#1562).
 	"right_stick_click": "click: slot held part",
 	# A short click is the label toggle; holding it shows the map (#314, #606).
 	"left_stick_click": "click: map, hold: labels",
@@ -50,7 +51,7 @@ func test_default_layout_labels_every_bound_control() -> String:
 
 func test_unbound_controls_get_no_label() -> String:
 	var got: Dictionary = ControlLabels.for_layout(ThumbstickMapping.default_layout())
-	for control: String in ["left_trigger", "right_menu"]:
+	for control: String in ["right_menu"]:
 		if got.has(control):
 			return "%s is unbound but labelled '%s'" % [control, got[control]]
 	var zero: Dictionary = ControlLabels.for_layout({"lift": {"right_trigger": 0.0}})
@@ -81,6 +82,7 @@ func test_left_handed_moves_labels_to_the_other_hand() -> String:
 
 func test_remapping_one_axis_changes_its_label() -> String:
 	var layout: Dictionary = ThumbstickMapping.default_layout()
+	layout.erase("fire_secondary")  # Frees the left trigger for lift.
 	layout["lift"] = {"left_trigger": -1.0, "right_grip": 1.0}
 	var got: Dictionary = ControlLabels.for_layout(layout)
 	if got.has("right_button_upper") or got.has("right_button_lower"):
@@ -126,7 +128,7 @@ func test_labels_split_by_hand() -> String:
 		return "hands should share all %d labels, got %d + %d" % [labels.size(), left.size(), right.size()]
 	if right.get("button_lower", "") != "down" or right.get("button_upper", "") != "up" \
 			or left.get("button_lower", "") != "boost" or left.has("button_upper") \
-			or right.get("trigger", "") != "fire both" or left.has("trigger"):
+			or right.get("trigger", "") != "fire both" or left.get("trigger", "") != "secondary":
 		return "labels per hand wrong: %s / %s" % [left, right]
 	return ""
 

@@ -1,7 +1,7 @@
 // The walls of every level (#609, #660, `LevelLook`): a lit surface in one
 // tint, plated in panels with dark seams, under a grid of lines fixed in
-// world space, so the eye has detail to judge depth and motion by. No
-// texture: everything is worked out from the position, on the two axes along
+// world space, so the eye has detail to judge depth and motion by. Under the
+// skin pack `default` no texture is read: everything is worked out from the position, on the two axes along
 // the surface (the third is the one the normal is nearest).
 // Floor, wall and ceiling are told apart by the face normal here, with the
 // same 45 degree rule as `LevelLook.surface_class`, and each kind gets its own
@@ -34,6 +34,11 @@
 // towards a warning hue and the guide strips in an alert colour, dimming with
 // the pulse. One uniform, `meltdown`, carries it all, set once a frame from
 // the time since the death; its default draws the walls exactly as before.
+// A skin pack (`Skins`, SKN-1, #1561) may give the walls a colour, normal,
+// roughness and emission texture, tiled every `skin_tile` metres along the
+// face on the same two axes as the plating. Each is read only while its
+// `skin_use_` flag is set; with none set, as under the pack `default`, the
+// walls draw exactly as before.
 shader_type spatial;
 render_mode ambient_light_disabled;
 
@@ -83,6 +88,17 @@ uniform vec3 meltdown_glow : source_color = vec3(0.0);
 uniform vec3 meltdown_ambient : source_color = vec3(1.0);
 uniform float meltdown_ambient_shift = 0.0;
 uniform vec3 meltdown_strip : source_color = vec3(1.0);
+
+// Skin pack textures (`Skins`); the flags are off until a pack fills the slot.
+uniform bool skin_use_albedo = false;
+uniform bool skin_use_normal = false;
+uniform bool skin_use_roughness = false;
+uniform bool skin_use_emission = false;
+uniform sampler2D skin_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D skin_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D skin_roughness : filter_linear_mipmap, repeat_enable;
+uniform sampler2D skin_emission : source_color, filter_linear_mipmap, repeat_enable;
+uniform float skin_tile = 2.0;
 
 varying vec3 world_position;
 varying vec3 world_normal;
@@ -222,13 +238,25 @@ void fragment() {
 		vec2 bevel = side * ramp * bevel_strength * detail;
 		slope += bevel.x * axis_u + bevel.y * axis_v;
 	}
+	vec2 skin_uv = along / skin_tile;
+	if (skin_use_normal) {
+		// A tangent-space normal leans the face towards +u by x and +v by y.
+		vec2 lean = texture(skin_normal, skin_uv).xy * 2.0 - 1.0;
+		slope -= lean.x * axis_u + lean.y * axis_v;
+	}
 	bool metal = plate_hash(floor(cell) + vec2(17.0, 31.0)) < metal_share;
 
 	vec3 face_tint = tint_by_kind ? floor_tint * kind.x + tint * kind.y + ceiling_tint * kind.z : tint;
+	if (skin_use_albedo) {
+		face_tint = texture(skin_albedo, skin_uv).rgb;
+	}
 	vec3 base = face_tint * plate_tone * seam_tone * (1.0 + albedo_noise * 2.0 * grain);
 	vec3 albedo = clamp(base * mix(1.0, line_factor, on_line), vec3(0.0), vec3(1.0));
 	ALBEDO = albedo;
 	float rough = metal ? metal_roughness : roughness_value;
+	if (skin_use_roughness) {
+		rough = texture(skin_roughness, skin_uv).g;
+	}
 	ROUGHNESS = clamp(rough + roughness_noise * 2.0 * grain, 0.05, 1.0);
 	float metallic = metal ? metallic_value : 0.0;
 	METALLIC = metallic;
@@ -236,5 +264,8 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
 	// VERTEX is the view-space position here, so its length is the distance.
 	EMISSION = glow + strip_glow + albedo * (1.0 - metallic) * ambient + meltdown_glow * meltdown.y;
+	if (skin_use_emission) {
+		EMISSION += texture(skin_emission, skin_uv).rgb;
+	}
 	FOG = vec4(fog_color, 1.0 - exp(-fog_density * length(VERTEX)));
 }

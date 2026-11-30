@@ -1,0 +1,13 @@
+{
+	"name": "Wisp Seeker",
+	"slot_kind": "secondary",
+	"fire_interval_ticks": 30,
+	"projectile_speed": 45.0,
+	"lifetime": 4.0,
+	"damage": 18.0,
+	"energy_cost": 0.0,
+	"ammo_max": 8,
+	"ammo_start": 8,
+	"seek_turn_rate": 120.0,
+	"seek_cone_degrees": 40.0
+}

@@ -1,0 +1,16 @@
+{
+	"id": "swap",
+	"name": "Test swap",
+	"slots": {
+		"mine_wall_rock.albedo": {"file": "albedo.png", "source": "flat 4x4 colour written for the skin tests (#1561)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"mine_wall_rock.normal": {"file": "normal.png", "source": "flat 4x4 colour written for the skin tests (#1561)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"mine_wall_rock.roughness": {"file": "roughness.png", "source": "flat 4x4 colour written for the skin tests (#1561)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"mine_wall_rock.emission": {"file": "emission.png", "source": "flat 4x4 colour written for the skin tests (#1561)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"}
+	},
+	"values": {
+		"mine_wall_rock": {
+			"metallic": 0.0,
+			"metal_share": 0.0
+		}
+	}
+}

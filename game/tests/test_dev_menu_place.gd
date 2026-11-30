@@ -152,11 +152,9 @@ static func _overlap_in_view(head: Transform3D, menu: DevMenu, panel: Node3D) ->
 	return _view_box(head, menu_points).intersects(_view_box(head, panel_points))
 
 
-## Opens the menu through the wiring with the status panel at `corner` and
+## Opens the menu through the wiring with the status panel at its place and
 ## says whether the pilot would see the menu over the panel.
-static func _clear_of_panel(corner: String) -> String:
-	var saved: String = PanelCorner.current
-	PanelCorner.current = corner
+static func _clear_of_panel() -> String:
 	var rig: Node3D = Node3D.new()
 	var camera: Node3D = Node3D.new()
 	camera.name = "Camera"
@@ -173,17 +171,15 @@ static func _clear_of_panel(corner: String) -> String:
 	wiring.read({"buttons": {}}, 1.2)
 	var result: String = ""
 	if not wiring.is_open():
-		result = "%s: the tap did not open the menu" % corner
+		result = "the tap did not open the menu"
 	elif _overlap_in_view(head, wiring.menu, panel):
-		result = "%s: the open menu covers the status panel in view" % corner
+		result = "the open menu covers the status panel in view"
 	if result == "":
 		wiring.read({"buttons": {ControllerSampler.MENU_BUTTON: true}}, 2.0)
 		wiring.read({"buttons": {}}, 2.2)
 		if wiring.is_open() or not panel.visible:
-			result = "%s: closing the menu left it open %s, the panel shown %s" % [
-				corner, wiring.is_open(), panel.visible]
+			result = "closing the menu left it open %s, the panel shown %s" % [wiring.is_open(), panel.visible]
 	rig.free()
-	PanelCorner.current = saved
 	return result
 
 
@@ -205,21 +201,5 @@ func test_the_view_check_finds_a_menu_over_a_shown_panel() -> String:
 	return ""
 
 
-func test_the_menu_does_not_overlap_the_panel_bottom_left() -> String:
-	return _clear_of_panel("bottom_left")
-
-
-func test_the_menu_does_not_overlap_the_panel_bottom_right() -> String:
-	return _clear_of_panel("bottom_right")
-
-
-func test_the_menu_does_not_overlap_the_panel_top_left() -> String:
-	return _clear_of_panel("top_left")
-
-
-func test_the_menu_does_not_overlap_the_panel_top_right() -> String:
-	return _clear_of_panel("top_right")
-
-
-func test_the_menu_does_not_overlap_the_panel_centre() -> String:
-	return _clear_of_panel(PanelCorner.CENTRE)
+func test_the_menu_does_not_overlap_the_panel() -> String:
+	return _clear_of_panel()

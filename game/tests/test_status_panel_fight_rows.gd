@@ -143,19 +143,41 @@ func test_bad_row_lists_are_rejected_naming_the_field() -> String:
 	return ""
 
 
-func test_the_panel_corner_choice_is_unchanged() -> String:
-	var corners: Dictionary = StatusPanelLook.shared()["corners"]
-	var expected: Dictionary = {
-		# Moved out of the middle of the view by #1452, then into both eyes' views by #1507.
-		"top_left": Vector3(-0.245, 0.245, -0.550),
-		"top_right": Vector3(0.297, 0.262, -0.515),
-		"bottom_left": Vector3(-0.258, -0.223, -0.553),
-		"bottom_right": Vector3(0.323, -0.174, -0.537),
+func test_the_panel_place_is_unchanged() -> String:
+	# The bottom-left corner of the retired setting (#1452, #1507), fixed by #1545.
+	var expected: Vector3 = Vector3(-0.258, -0.223, -0.553)
+	var at: Vector3 = StatusPanelLook.shared()["place_m"]
+	if not at.is_equal_approx(expected):
+		return "the panel's place moved to %s" % at
+	if not (StatusPanelLook.FALLBACK["place_m"] as Vector3).is_equal_approx(expected):
+		return "the built-in place is %s" % StatusPanelLook.FALLBACK["place_m"]
+	var placed: Transform3D = StatusPanelLook.placement(StatusPanelLook.shared())
+	if not placed.origin.is_equal_approx(expected):
+		return "the panel is placed at %s" % placed.origin
+	return ""
+
+
+func test_the_look_names_a_bad_place_and_drops_the_old_corners() -> String:
+	var shipped: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(StatusPanelLook.DEFAULT_FILE))
+	if shipped.has("corners"):
+		return "the shipped look still lists corners"
+	var cases: Dictionary = {
+		"\"place_m\" must be three": [-0.1, -0.1],
+		"\"place_m\" is 0.05 m": [0.0, 0.0, -0.05],
+		"\"place_m\" must lie": [0.3, 0.3, 0.0],
+		"unknown key \"corners\"": null,
 	}
-	for corner: String in expected:
-		if not (corners[corner] as Vector3).is_equal_approx(expected[corner]):
-			return "corner %s moved to %s" % [corner, corners[corner]]
-	var placed: Transform3D = StatusPanelLook.placement(StatusPanelLook.shared(), "top_right")
-	if not placed.origin.is_equal_approx(expected["top_right"]):
-		return "the top right corner places the panel at %s" % placed.origin
+	for expected: String in cases:
+		var data: Dictionary = shipped.duplicate(true)
+		if cases[expected] == null:
+			data["corners"] = {"bottom_left": [-0.258, -0.223, -0.553]}
+		else:
+			data["place_m"] = cases[expected]
+		var result: Dictionary = StatusPanelLook.parse(JSON.stringify(data))
+		if not str(result.get("error", "")).contains(expected):
+			return "expected an error with '%s', got %s" % [expected, result.get("error", "none")]
+	shipped.erase("place_m")
+	var without: Dictionary = StatusPanelLook.parse(JSON.stringify(shipped))
+	if without.has("error") or not (without["place_m"] as Vector3).is_equal_approx(StatusPanelLook.FALLBACK["place_m"]):
+		return "a look without place_m gave %s" % [without]
 	return ""

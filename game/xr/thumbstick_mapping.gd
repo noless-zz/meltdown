@@ -26,7 +26,7 @@ extends RefCounted
 ## right.
 ##
 ## Besides the six axes the layout holds button actions, `afterburner`,
-## `fire_primary` and `slot_part`. They are bound like an axis, so the settings menu remaps
+## `fire_primary`, `fire_secondary` and `slot_part`. They are bound like an axis, so the settings menu remaps
 ## them the same way, and each counts as held when its bound controls add up
 ## to at least `BUTTON_THRESHOLD`. Left-handed mode moves them to the other
 ## hand like everything else.
@@ -153,6 +153,7 @@ func map_controls(left_stick: Vector2, right_stick: Vector2,
 		thrust.z = -1.0
 	var input: ShipInput = ShipInput.from_floats(thrust, turn, afterburner)
 	input.fire_primary = _axis_value(controls, "fire_primary") >= BUTTON_THRESHOLD
+	input.fire_secondary = _axis_value(controls, "fire_secondary") >= BUTTON_THRESHOLD
 	input.slot_held = _axis_value(controls, "slot_part") >= BUTTON_THRESHOLD
 	return input
 

@@ -47,6 +47,15 @@ static func frame(main: Node, hand: String = AimHand.RIGHT, stick: Vector2 = Vec
 	main.call("advance_frame", FRAME)
 
 
+## One frame with `hand`'s trigger pulled fully, then one with it released (#1538).
+static func pull(main: Node, hand: String) -> void:
+	var values: Dictionary = ControllerSampler.idle_values()
+	values[hand + "_trigger"] = 1.0
+	main.call("apply_controls", values)
+	main.call("advance_frame", FRAME)
+	frame(main)
+
+
 ## Draws the rig's ray for this frame's pose, then: "" when its dot shows on
 ## the ray across from `target` (in the rig's space), or why not.
 static func ray_problem(rig: Node, target: Vector3, what: String) -> String:
@@ -126,20 +135,25 @@ static func stations_problem(main: Node, rig: Node, hub: HubWiring, hand: String
 	return ""
 
 
-## The Fitting Bay: pointed at and entered with the pointing hand, then every
-## slot it draws, then left with the pointing hand's stick. Returns the
-## problem and how many slots were pointed at.
-static func bay_problem(main: Node, rig: Node, hub: HubWiring, hand: String) -> Array:
+## The Fitting Bay: pointed at and entered with the pointing hand (its lower
+## button, or with `by_trigger` its trigger, #1538), then every slot it draws,
+## then left with the pointing hand's stick. Returns the problem and how many
+## slots were pointed at.
+static func bay_problem(main: Node, rig: Node, hub: HubWiring, hand: String, by_trigger: bool = false) -> Array:
 	var stations: HubStations = hub.stations
 	var room: HubRoom = hub.room
 	var bay: Vector3 = room.transform * room.station_points()[HubFitBay.STATION]
 	AimHand.script_pose(rig, hand, aim(room.transform * Vector3(side(hand, 0.2), -0.4, -0.3), bay))
 	frame(main)
-	frame(main, hand, Vector2.ZERO, true)
+	if by_trigger:
+		pull(main, hand)
+	else:
+		frame(main, hand, Vector2.ZERO, true)
 	AimHand.clear_scripted(rig)
 	frame(main)
 	if stations.in_use != HubFitBay.STATION:
-		return ["the pointing hand's lower button on the Fitting Bay took '%s' into use" % stations.in_use, 0]
+		return ["the pointing hand's %s on the Fitting Bay took '%s' into use"
+			% ["trigger" if by_trigger else "lower button", stations.in_use], 0]
 	stations.advance(HubStations.SETTLE_SECONDS)  # Its screen comes forward, as frames in the tree would move it.
 	var view: HubFittingView = stations.view(HubFitBay.STATION)
 	if view == null or view.slot_nodes.is_empty():
@@ -201,3 +215,24 @@ static func menu_problem(main: Node, rig: Node, menu: DevMenu, hand: String) -> 
 			return problem
 	AimHand.clear_scripted(rig)
 	return ""
+
+
+## Points at the open menu's Close row and pulls the pointing hand's trigger
+## (#1538): "" once the menu has closed, else what went wrong. The other hand's
+## trigger is pulled first and must close nothing.
+static func menu_close_by_trigger(main: Node, rig: Node, menu: DevMenuWiring, hand: String) -> String:
+	var shown: int = menu.menu.shown_rows().size()
+	for line: int in shown:
+		var target: Vector3 = menu.menu.transform * Vector3(0.0, menu.menu.shown_rows()[line].position.y, 0.0)
+		AimHand.script_pose(rig, hand, aim(menu.menu.transform * Vector3(side(hand, 0.15), -0.25, 0.3), target))
+		frame(main)
+		if menu.menu.model.kind() != DevMenuSpec.KIND_CLOSE:
+			continue
+		pull(main, other(hand))
+		if not menu.is_open():
+			return "the other hand's trigger confirmed Close"
+		pull(main, hand)
+		AimHand.clear_scripted(rig)
+		return "" if not menu.is_open() else "the pointing hand's trigger on Close left the menu open"
+	AimHand.clear_scripted(rig)
+	return "the open menu shows no Close row to point at"

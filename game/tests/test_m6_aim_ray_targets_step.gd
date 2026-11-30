@@ -4,7 +4,8 @@ extends RefCounted
 ## record 0005): lane-c's `m6/hands` part, run through the acceptance runner on
 ## the real scene. In both hand modes a scripted aim at every shaft, station,
 ## Fitting Bay slot and open menu row is picked by the selection, and the aim
-## ray's dot sits across from it. The pilot's own files and hand mode are left
+## ray's dot sits across from it. The pointing trigger enters the Fitting Bay
+## left-handed and confirms the menu's Close row in both modes (#1538). The pilot's own files and hand mode are left
 ## as they were.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"

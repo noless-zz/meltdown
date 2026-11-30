@@ -52,8 +52,8 @@ func test_each_state_is_a_shape() -> String:
 				result = "no node drawn %s: %s" % [each, view.states]
 		if result == "" and (view.selected_node == "" or view.nodes[view.selected_node].get_node_or_null("Selected") == null):
 			result = "no node is ringed as selected"
-		if result == "" and view.row_icons.is_empty():
-			result = "the detail rows have no icons"
+		if result == "" and view.states.get(view.selected_node, "") != HubTreeView.BUILT and view.row_icons.is_empty():
+			result = "the selected node's cost has no icons"  # Its caption's, since #1556.
 	Stations._free(stations)
 	return result
 
