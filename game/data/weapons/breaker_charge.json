@@ -1,0 +1,12 @@
+{
+	"name": "Breaker Charge",
+	"slot_kind": "secondary",
+	"fire_interval_ticks": 90,
+	"projectile_speed": 60.0,
+	"lifetime": 2.5,
+	"damage": 80.0,
+	"energy_cost": 0.0,
+	"ammo_max": 5,
+	"ammo_start": 5,
+	"blast_radius": 3.0
+}

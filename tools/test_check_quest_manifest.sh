@@ -24,11 +24,18 @@ touch "$scratch/app.apk"
 
 ns="http://schemas.android.com/apk/res/android"
 
-# manifest_with <supportedDevices value, or empty for no entry>
+# manifest_with <supportedDevices value, or empty for no entry> [permission, default RECORD_AUDIO, "" for none]
 manifest_with() {
+	local permission="${2-android.permission.RECORD_AUDIO}"
 	echo "N: android=$ns (line=2)"
 	echo "  E: manifest (line=2)"
 	echo "    A: $ns:versionCode(0x0101021b)=1"
+	echo "    E: uses-permission (line=10)"
+	echo "      A: $ns:name(0x01010003)=\"android.permission.INTERNET\" (Raw: \"android.permission.INTERNET\")"
+	if [ -n "$permission" ]; then
+		echo "    E: uses-permission (line=11)"
+		echo "      A: $ns:name(0x01010003)=\"$permission\" (Raw: \"$permission\")"
+	fi
 	echo "      E: application (line=20)"
 	echo "        E: meta-data (line=30)"
 	echo "          A: $ns:name(0x01010003)=\"org.godotengine.editor.version\" (Raw: \"org.godotengine.editor.version\")"
@@ -44,7 +51,11 @@ manifest_with() {
 
 check() {
 	local name="$1" devices="$2" want="$3"
-	manifest_with "$devices" > "$scratch/manifest.txt"
+	if [ "$#" -ge 4 ]; then
+		manifest_with "$devices" "$4" > "$scratch/manifest.txt"
+	else
+		manifest_with "$devices" > "$scratch/manifest.txt"
+	fi
 	if STUB_MANIFEST="$scratch/manifest.txt" AAPT2="$scratch/aapt2" "$script" "$scratch/app.apk" \
 		> "$scratch/out.log" 2>&1; then
 		got=pass
@@ -65,6 +76,8 @@ check "Quest 2, Pro, 3 and 3S pass" "quest2|quest3|quest3s|questpro" pass
 check "quest3 alone passes" "quest3" pass
 check "no supportedDevices entry fails" "" fail
 check "only quest3s fails" "quest2|quest3s" fail
+check "no RECORD_AUDIO fails (#1541)" "quest3" fail ""
+check "another permission is not RECORD_AUDIO" "quest3" fail "android.permission.RECORD_VIDEO"
 
 if "$script" "$scratch/none.apk" > /dev/null 2>&1; then
 	fail "missing APK: the script succeeded"

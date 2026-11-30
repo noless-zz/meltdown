@@ -12,8 +12,9 @@ extends RefCounted
 ## lamps, and adds no light (GFX-4). Both are optional.
 ##
 ## The dash stays inside the preset's frame limits (CMF-1): `CockpitSpec`
-## rejects a piece that reaches into the window or past the shell, so the
-## window and what it shows never change. View only (ARC-3).
+## rejects a piece that reaches past the shell, or into the window unless the
+## file gives the dash a view budget (`CockpitViewBlock`, #1546), so the
+## window and what it shows never change beyond that. View only (ARC-3).
 
 const LIST_KEY: String = "dash"
 const SHAPES: Array[String] = ["box", "knob"]
@@ -49,15 +50,16 @@ func placed() -> Transform3D:
 
 ## Why the piece does not fit a frame with window half-angles `window` (yaw,
 ## pitch) and its shell `frame_distance_m` away, or "": every corner lies
-## outside the window, and the piece between `MIN_DISTANCE_M` and the shell.
-func fit_error(window: Vector2, frame_distance_m: float) -> String:
+## outside the window, unless `in_window` lets it in (a file with a view
+## budget, `CockpitViewBlock`), and the piece between `MIN_DISTANCE_M` and the shell.
+func fit_error(window: Vector2, frame_distance_m: float, in_window: bool = false) -> String:
 	if distance_m < MIN_DISTANCE_M:
 		return "distance_m is %s, nearer than %s" % [distance_m, MIN_DISTANCE_M]
 	for corner: Vector3 in CockpitGeometry.corners(placed(), true):
 		if corner.length() > frame_distance_m:
 			return "reaches %.3f m from the eye, past the shell at %s" % [corner.length(), frame_distance_m]
 		var angles: Vector2 = CockpitGeometry.yaw_pitch(corner)
-		if absf(angles.x) < window.x and absf(angles.y) < window.y:
+		if not in_window and absf(angles.x) < window.x and absf(angles.y) < window.y:
 			return "reaches into the window at yaw %.1f, pitch %.1f" % [angles.x, angles.y]
 	return ""
 

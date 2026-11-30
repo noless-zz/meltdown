@@ -55,10 +55,12 @@ func test_right_trigger_fires_primary_from_half_pull() -> String:
 	return ""
 
 
-func test_left_trigger_is_unbound_until_secondaries_exist() -> String:
+func test_left_trigger_fires_only_the_secondaries() -> String:
 	var input: ShipInput = _default_file().map_controls(Z, Z, 1.0, 0.0, 0.0, 0.0)
+	if not input.fire_secondary:
+		return "the left trigger should fire the secondaries (#1562)"
 	if input.fire_primary or input.thrust_q != Vector3i.ZERO or input.turn_q != Vector3i.ZERO:
-		return "the left trigger should do nothing yet"
+		return "the left trigger should do nothing else"
 	return ""
 
 

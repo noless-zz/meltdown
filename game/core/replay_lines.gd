@@ -19,6 +19,9 @@ const AIM_VERSION: int = 17
 const CHOICE_VERSION: int = 19
 ## First format version whose tick lines have a secondary fire column (CMB-1).
 const SECONDARY_VERSION: int = 22
+## First format version whose weapon lines may carry a secondary weapon's keys
+## (#1553): `slot_kind`, ammunition, guidance and blast.
+const SECONDARY_WEAPON_VERSION: int = 24
 ## The two keys of a version 9 robot line's JSON object.
 const ROBOT_LINE_KEYS: Array[String] = ["robot", "weapon"]
 
@@ -95,6 +98,8 @@ static func parse_weapon_line(replay: Replay, line: String,
 	var weapon: WeaponDef = WeaponDef.parse_json(words[4])
 	if weapon.error != "":
 		return "%s: %s" % [seen_key, weapon.error]
+	if weapon.is_secondary() and version < SECONDARY_WEAPON_VERSION:
+		return "%s: a secondary weapon needs format version %d or later" % [seen_key, SECONDARY_WEAPON_VERSION]
 	if replay.loadout == null:
 		replay.loadout = ShipLoadout.new()
 	replay.loadout.set_slot(kind, slot - 1, words[3], weapon)
@@ -177,7 +182,22 @@ static func weapon_data(weapon: WeaponDef) -> Dictionary:
 	if weapon.has_bursts():
 		for key: String in WeaponDef.OPTIONAL_KEYS:
 			data[key] = weapon.get(key)
+	# Secondary keys only for a secondary, so every primary's line reads as before (#1553).
+	if weapon.is_secondary():
+		data[WeaponDef.SLOT_KIND_KEY] = weapon.slot_kind
+		for key: String in WeaponDef.SECONDARY_KEYS:
+			data[key] = weapon.get(key)
 	return data
+
+
+## The format version `loadout`'s weapon lines need: `SECONDARY_WEAPON_VERSION`
+## once a slot holds a secondary weapon, else 0 (no need of its own).
+static func weapons_version(loadout: ShipLoadout) -> int:
+	if loadout != null:
+		for weapon: WeaponDef in loadout.primary_weapons + loadout.secondary_weapons:
+			if weapon != null and weapon.is_secondary():
+				return SECONDARY_WEAPON_VERSION
+	return 0
 
 
 ## Splits a version 9 robot object into the robot type's text and the

@@ -14,8 +14,10 @@ extends RefCounted
 ## `DevMenuWiring.actions` reads both through `stick_in` and `confirm_held`, so
 ## the base, the shaft choice, the open menu and the checklist page agree, and
 ## another way to confirm is added in `confirm_held` alone. The end screens ask
-## `confirm_button`. The menu button is not part of this: the tap and the reset
-## hold stay on the left controller (decision records 0004, 0009).
+## it too. The same hand's trigger confirms beside the button (#1538): the
+## frame's values carry its pull as `trigger_button`, set by `PointingTrigger`
+## only on a screen, never in flight. The menu button is not part of this: the
+## tap and the reset hold stay on the left controller (decision records 0004, 0009).
 ##
 ## In the flat simulator the controllers report untracked, so tests and
 ## acceptance checks can script a pose per hand (`script_pose`, DEV-6). A
@@ -29,6 +31,8 @@ const NODE_NAMES: Dictionary[String, String] = {LEFT: "LeftHand", RIGHT: "RightH
 ## The aiming hand's controls, named without the hand as `ControlLabelSet` does.
 const STICK: String = "stick"
 const CONFIRM_BUTTON: String = "button_lower"
+## The button a pulled trigger becomes on a screen (`PointingTrigger`).
+const TRIGGER_PRESS: String = "trigger_press"
 ## Metadata on the rig holding scripted poses: {hand: Transform3D in the rig's space}.
 const SCRIPTED_META: StringName = &"meltdown_scripted_aim"
 
@@ -63,6 +67,11 @@ static func hand_for(mapping: ThumbstickMapping) -> String:
 	return LEFT if mapping != null and mapping.left_handed else RIGHT
 
 
+## The hand that does not point when `p_hand` does.
+static func other(p_hand: String) -> String:
+	return LEFT if p_hand == RIGHT else RIGHT
+
+
 ## The sampled value that is `p_hand`'s stick: `right_stick` or `left_stick`.
 static func stick_name(p_hand: String) -> String:
 	return "%s_%s" % [p_hand, STICK]
@@ -73,15 +82,20 @@ static func confirm_button(p_hand: String) -> String:
 	return "%s_%s" % [p_hand, CONFIRM_BUTTON]
 
 
+## The button `p_hand`'s pulled trigger becomes on a screen: `right_trigger_press` or the left one.
+static func trigger_button(p_hand: String) -> String:
+	return "%s_%s" % [p_hand, TRIGGER_PRESS]
+
+
 ## `p_hand`'s stick in a frame's sampled `values`.
 static func stick_in(values: Dictionary, p_hand: String) -> Vector2:
 	return values.get(stick_name(p_hand), Vector2.ZERO)
 
 
-## True while `p_hand` confirms in a frame's sampled `values`.
+## True while `p_hand` confirms in a frame's sampled `values`: its lower button or its pulled trigger.
 static func confirm_held(values: Dictionary, p_hand: String) -> bool:
 	var buttons: Dictionary = values.get("buttons", {})
-	return bool(buttons.get(confirm_button(p_hand), false))
+	return bool(buttons.get(confirm_button(p_hand), false)) or bool(buttons.get(trigger_button(p_hand), false))
 
 
 ## The aiming hand's controller node under `p_rig`, or null.

@@ -286,10 +286,10 @@ func hull_warning_shown() -> bool:
 
 ## The panel's transform under the rig origin. `cockpit` is where the ship's
 ## centre (the eye point) sits in the rig's tracked space, so the panel moves
-## with the ship and not with the head. Where it sits comes from the look file
-## (#605) and the corner the owner chose (#752, `PanelCorner.current`).
+## with the ship and not with the head. Where it sits is the look file's fixed
+## `place_m` (#605, #1545): the flight-test panel and the escape cue hang from it.
 static func rig_transform(cockpit: Transform3D) -> Transform3D:
-	return cockpit * StatusPanelLook.placement(StatusPanelLook.shared(), PanelCorner.current)
+	return cockpit * StatusPanelLook.placement(StatusPanelLook.shared())
 
 
 ## Where a row at panel height `row_y` sits from the eye point, in the

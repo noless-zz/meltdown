@@ -82,6 +82,9 @@ func test_keys_match_the_fields() -> String:
 	var fields: Array[String] = []
 	var colors: Array[String] = []
 	for property: Dictionary in load(SPEC_SCRIPT).get_script_property_list():
+		# The view budget is optional, so not a required key (#1546).
+		if property["name"] == CockpitViewBlock.KEY:
+			continue
 		if property["type"] == TYPE_FLOAT:
 			fields.append(property["name"])
 		elif property["type"] == TYPE_COLOR:

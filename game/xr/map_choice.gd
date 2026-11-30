@@ -2,8 +2,8 @@ class_name MapChoice
 extends RefCounted
 
 ## Where the map hologram is and how it turns (#1321, MAP-1, PLT-5), kept
-## between starts in its own small file, the way `PanelCorner` keeps the
-## status panel's corner:
+## between starts in its own small file, the way `ComfortChoice` keeps the
+## preset:
 ##
 ##     {"place": "hand" | "cockpit", "turn": "fixed" | "follows_ship"}
 ##

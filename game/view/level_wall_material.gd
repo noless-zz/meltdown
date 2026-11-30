@@ -132,6 +132,13 @@ static func apply(material: ShaderMaterial, values: Dictionary) -> void:
 		material.set_shader_parameter(UNIFORMS[key], float(values.get(key, NEUTRAL[key])))
 
 
+## One theme's values checked against `RANGES`, every key filled from
+## `NEUTRAL`, or a String naming the bad field. Skin packs (`SkinPack`) carry
+## their wall values in this shape.
+static func check_theme(raw: Dictionary, name: String) -> Variant:
+	return _parse_theme(raw, name)
+
+
 ## One theme's values, every key filled, or a String naming the bad field.
 static func _parse_theme(raw: Dictionary, name: String) -> Variant:
 	var values: Dictionary = NEUTRAL.duplicate()

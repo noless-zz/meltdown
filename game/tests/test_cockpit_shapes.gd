@@ -44,6 +44,10 @@ static func _window_clear_message(frame: CockpitFrame) -> String:
 	for part_name: String in CockpitFrame.PARTS:
 		if part_name == "Glass":
 			continue
+		# A file with a view budget may hang its dash in the window;
+		# `test_cockpit_view_block.gd` measures it instead (#1546).
+		if frame.spec.max_view_blocked > 0.0 and CockpitDashPiece.SHAPE_PART.values().has(part_name):
+			continue
 		var deep: bool = CockpitFrame.BOX_PARTS.has(part_name)
 		for placed: Transform3D in frame.instance_transforms(part_name):
 			var message: String = _outside_message(frame.spec, CockpitGeometry.corners(placed, deep))

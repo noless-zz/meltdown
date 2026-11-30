@@ -56,7 +56,7 @@ var _suite_index: int = 0
 var _step_index: int = 0
 var _step_started: bool = false
 var _step_deadline_msec: int = 0  # On `clock_msec`: the step fails when it is reached (#1444).
-var _checks: AcceptanceChecks = null  # The step's samplers and check dispatch (#817).
+var checks: AcceptanceChecks = null  # The step's samplers and check dispatch (#817); judges read it (#1525).
 
 
 ## The suite asked for, or "" when the switch is off. A command-line argument
@@ -128,10 +128,10 @@ func process_frame(frame_seconds: float = 0.0) -> void:
 	var was_running: bool = _step_started
 	if not _step_started:
 		_start_step(step)
-	_checks.add_frame(frame_seconds, was_running)
+	checks.add_frame(frame_seconds, was_running)
 	if int(clock_msec.call()) >= _step_deadline_msec:  # Stuck: fail it, go on (#1444).
 		var limit: float = AcceptanceTimeLimit.seconds_for(step, suite.default_time_limit_seconds)
-		var message: String = AcceptanceStepRecord.time_out(self, step, _checks, reports[_suite_index], limit)
+		var message: String = AcceptanceStepRecord.time_out(self, step, checks, reports[_suite_index], limit)
 		_say("%s: step %s %s %s (%s)" % [LOG_PREFIX, step.id, AcceptanceReport.RESULT_FAIL, _step_fields(), message])
 	elif _step_ready(step):
 		_record_step(step)
@@ -147,15 +147,15 @@ func _start_step(step: AcceptanceStep) -> void:
 	xr_waited = 0
 	replay_source = null
 	level_problem = ""
-	_checks = AcceptanceChecks.begin(step, xr_available(), on_headset, screenshots.grab)
-	_checks.errors_at_start = errors.count()
+	checks = AcceptanceChecks.begin(step, xr_available(), on_headset, screenshots.grab)
+	checks.errors_at_start = errors.count()
 	_say("%s: step %s %s" % [LOG_PREFIX, step.id, _step_fields()])
 	screenshots.begin(suites[_suite_index].name, step)
 	AcceptanceStepLevel.clear_end_screens(main)  # Before any screenshot or frame of the step (#917).
 	if step.preset != AcceptanceStep.NO_PRESET:
 		main.call("set_comfort_preset", step.preset)
 	level_problem = AcceptanceCustomComfort.apply(main, step)  # #836.
-	_checks.begin_scene(step, main)
+	checks.begin_scene(step, main)
 	if step.replay_path == "" or level_problem != "":
 		return
 	# The scene draws the level and drops the tunnel, as `--level=` does; the
@@ -183,20 +183,20 @@ func _step_ready(step: AcceptanceStep) -> bool:
 	if replay_source != null:
 		var session: LocalSession = main.get("session")
 		screenshots.take(session.sim.tick, replay_source.tick_count())
-		if session.sim.tick < replay_source.tick_count() or AcceptanceLoopReplay.keeps_flying(step, _checks.frames):
-			_checks.before_tick(main, session.sim.tick)
+		if session.sim.tick < replay_source.tick_count() or AcceptanceLoopReplay.keeps_flying(step, checks.frames, checks.lights):
+			checks.before_tick(main, session.sim.tick)
 			main.call("advance_frame", ShipState.TICK_DT)
-			_checks.after_tick(main)
+			checks.after_tick(main)
 			return false
 		replay_source.finish()
-		if AcceptanceShaftStep.flies_on(self, step, _checks):  # Level 2 of a shaft step (#1065).
+		if AcceptanceShaftStep.flies_on(self, step, checks):  # Level 2 of a shaft step (#1065).
 			return false
 		main.set_process(true)
-	return not _checks.still_waits(step, self)  # Samplers, the headset, then drawn frames (#1480).
+	return not checks.still_waits(step, self)  # Samplers, the headset, then drawn frames (#1480).
 
 
 func _record_step(step: AcceptanceStep) -> void:
-	var result: String = AcceptanceStepRecord.record(self, step, _checks, reports[_suite_index])
+	var result: String = AcceptanceStepRecord.record(self, step, checks, reports[_suite_index])
 	_say("%s: step %s %s %s" % [LOG_PREFIX, step.id, result, _step_fields()])
 
 
@@ -206,7 +206,7 @@ func _step_fields() -> String:
 
 ## The step's drawn frames, where a check's frame work left what its judge reads (#1480), or null.
 func frame_hook() -> AcceptanceFrameHook:
-	return _checks.drawn if _checks != null else null
+	return checks.drawn if checks != null else null
 
 
 func xr_available() -> bool:

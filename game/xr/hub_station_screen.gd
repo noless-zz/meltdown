@@ -12,9 +12,7 @@ extends Node3D
 ## The station in use comes towards the eye and grows (`focus_scale`,
 ## `focus_forward_m`) over `focus_seconds`, so its rows read at the size the
 ## look file asks for; leaving it sends it back. Only this node moves, never
-## the camera (CMF-8). Sizes and colours are `HubScreenLook`'s, the mark is
-## the hub panel's (`HubPanelLook`); the words are the hub text's and the
-## room's labels.
+## the camera (CMF-8). Looks are `HubScreenLook`'s and `HubPanelLook`'s.
 
 const NODE_NAME: String = "Words"
 ## Just in front of the screen box's face (`HubRoomParts.SCREEN_SIZE_M.z` / 2).
@@ -59,8 +57,7 @@ func _init(look: Dictionary, layers: int, screen: Dictionary = HubScreenLook.loa
 	_reason.modulate = screen["reason_color"]
 
 
-## Where the eye is in the parent's space (the screen mesh's), so the station
-## in use comes straight towards it.
+## Where the eye is in the parent's space, so the station in use comes straight at it.
 func set_eye(eye_in_parent: Vector3) -> void:
 	var to_eye: Vector3 = eye_in_parent - _rest
 	if to_eye.length() > 0.001:
@@ -145,6 +142,13 @@ func _fits(texts: Array[String], start: int, end: int, bottom: float) -> int:
 		top -= height + float(_screen["row_step_m"]) - _line_m()
 		count += 1
 	return count
+
+
+## No rows, for a picture that says them (#1556); a refusal takes the title's line.
+func quiet_rows() -> void:
+	show_rows(_title.text, [], -1, "", _reason.text)
+	_title.visible = not _reason.visible
+	_reason.position = _title.position
 
 
 ## Moves the screen `seconds` on towards where it is heading.

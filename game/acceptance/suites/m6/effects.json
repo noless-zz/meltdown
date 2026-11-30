@@ -81,6 +81,14 @@
 			"expected_hash": 1956914250
 		},
 		{
+			"id": "lights_in_view",
+			"level": "stress",
+			"replay": "res://acceptance/replays/stress_scene.replay",
+			"checks": ["stress_scene", "lights_in_view", "no_script_errors"],
+			"loop_replay": true,
+			"time_limit_seconds": 300
+		},
+		{
 			"id": "no_screen_pass_base",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

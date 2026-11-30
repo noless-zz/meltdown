@@ -15,6 +15,7 @@ extends RefCounted
 ## - Q / E: roll left / right (left / right grip)
 ## - Shift: afterburner (X)
 ## - Space: primary fire (right trigger)
+## - C (`SECONDARY_FIRE_KEY`): secondary fire (left trigger, #1562)
 ## - G (`SLOT_PART_KEY`): slot the held part (right stick click, #312)
 ##
 ## The key state is passed in, so nothing here reads a device.
@@ -22,6 +23,9 @@ extends RefCounted
 ## Slots the part in the hold, through the control the layout binds to
 ## `slot_part`; G sits beside the movement keys under the left hand.
 const SLOT_PART_KEY: Key = KEY_G
+## Fires the secondaries through the left trigger, as the controllers do. C is
+## under the left hand next to Space's primary fire and no other key uses it.
+const SECONDARY_FIRE_KEY: Key = KEY_C
 
 ## Physical key -> [control, value]. Stick controls add up, so opposite keys
 ## cancel; triggers, grips and buttons are set while their key is held.
@@ -37,6 +41,7 @@ static func default_bindings() -> Dictionary[int, Array]:
 		KEY_R: ["right_button_upper", 1.0],
 		KEY_F: ["right_button_lower", 1.0],
 		KEY_SPACE: ["right_trigger", 1.0],
+		SECONDARY_FIRE_KEY: ["left_trigger", 1.0],
 		KEY_UP: ["right_stick_y", 1.0],
 		KEY_DOWN: ["right_stick_y", -1.0],
 		KEY_RIGHT: ["right_stick_x", 1.0],

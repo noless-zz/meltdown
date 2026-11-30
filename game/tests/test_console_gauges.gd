@@ -137,11 +137,8 @@ func test_the_contrast_formula_matches_wcag() -> String:
 
 func test_label_text_is_no_smaller_than_the_status_panels() -> String:
 	var height: float = float(StatusPanel.SMALL_FONT) * StatusPanel.PIXEL_SIZE
-	var panel_deg: float = 0.0
-	var corners: Dictionary = StatusPanelLook.shared()["corners"]
-	for corner: String in corners:
-		var placed: Transform3D = StatusPanelLook.placement(StatusPanelLook.shared(), corner)
-		panel_deg = maxf(panel_deg, rad_to_deg(2.0 * atan(height * 0.5 / placed.origin.length())))
+	var placed: Transform3D = StatusPanelLook.placement(StatusPanelLook.shared())
+	var panel_deg: float = rad_to_deg(2.0 * atan(height * 0.5 / placed.origin.length()))
 	if panel_deg <= 0.0:
 		return "no status panel text size to compare with"
 	for spec: CockpitSpec in _specs():
@@ -173,13 +170,11 @@ func test_the_instruments_clear_the_dash_the_panel_and_the_map() -> String:
 					piece_rect = Rect2(at, Vector2.ZERO) if k == 0 else piece_rect.expand(at)
 				if rect.intersects(piece_rect):
 					return "%s overlaps a dash piece at yaw %s, pitch %s" % [instrument.id, piece.yaw_deg, piece.pitch_deg]
-			for corner: String in StatusPanelLook.shared()["corners"]:
-				if rect.intersects(MapPanelClearance.panel_rect(corner)):
-					return "%s overlaps the status panel in %s" % [instrument.id, corner]
-		for corner: String in StatusPanelLook.shared()["corners"]:
-			var map: String = MapPanelClearance.mount_problem(spec, corner)
-			if map != "":
-				return "with the panel in %s: %s" % [corner, map]
+			if rect.intersects(MapPanelClearance.panel_rect()):
+				return "%s overlaps the status panel's place" % instrument.id
+		var map: String = MapPanelClearance.mount_problem(spec)
+		if map != "":
+			return map
 	return ""
 
 

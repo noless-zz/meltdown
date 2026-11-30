@@ -179,6 +179,14 @@ func resolve(texts: Dictionary) -> String:
 			if weapon.error != "":
 				return "\"%s\" weapon \"%s\": %s" % [field, id, weapon.error]
 			parsed[id] = weapon
+	# Each kind of slot takes only its own kind of weapon (#1553): the primary
+	# trigger never spends ammunition, and the secondary one never reads look-aim.
+	for kind: String in KINDS:
+		var ids: Array[String] = ids_of(kind)
+		for slot: int in SLOTS_PER_KIND:
+			if ids[slot] != "" and parsed[ids[slot]].slot_kind != kind:
+				return "\"loadout.%s[%d]\" weapon \"%s\" is a %s weapon" % [kind, slot, ids[slot],
+					parsed[ids[slot]].slot_kind]
 	for kind: String in KINDS:
 		var ids: Array[String] = ids_of(kind)
 		var weapons: Array[WeaponDef] = weapons_of(kind)
@@ -212,6 +220,7 @@ func equip(ship: ShipState) -> void:
 	for slot: int in SLOTS_PER_KIND:
 		ship.primary_ids[slot] = primary_ids[slot] if primary_weapons[slot] != null else ""
 	ship.secondary_slots.assign(secondary_weapons)
+	ship.secondary.fill(ship.secondary_slots)
 
 
 static func _failed(message: String) -> ShipLoadout:

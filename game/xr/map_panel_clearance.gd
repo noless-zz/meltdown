@@ -4,8 +4,8 @@ extends RefCounted
 ## Whether a map mounted in the cockpit (#1321, MAP-1) stays readable and out
 ## of the way: seen from the eye, it lies inside the cockpit's window (so it
 ## reads in preset 1's reduced view too), in front of the frame's shell, and
-## clear of the status panel in its corner and of every declared instrument.
-## The unit tests run it over every corner, turn and preset, and the m6
+## clear of the status panel's fixed place and of every declared instrument.
+## The unit tests run it over every turn and preset, and the m6
 ## acceptance step `map_places` runs it on the live scene.
 ##
 ## Views are in degrees of yaw and pitch from the eye at the frame's origin
@@ -28,10 +28,10 @@ const INSTRUMENT_HALF_DEG: float = 4.0
 const SPHERE_PER_EDGE: float = 0.8660254
 
 
-## The status panel in `corner`, as the eye sees it: the box round its four
+## The status panel at its place, as the eye sees it: the box round its four
 ## corners in yaw and pitch.
-static func panel_rect(corner: String, look: Dictionary = StatusPanelLook.shared()) -> Rect2:
-	var placed: Transform3D = StatusPanelLook.placement(look, corner)
+static func panel_rect(look: Dictionary = StatusPanelLook.shared()) -> Rect2:
+	var placed: Transform3D = StatusPanelLook.placement(look)
 	var rect: Rect2 = Rect2()
 	var first: bool = true
 	for x: float in [PANEL_RECT.position.x, PANEL_RECT.end.x]:
@@ -51,9 +51,9 @@ static func map_rect(centre: Vector3, edge_m: float) -> Rect2:
 	return Rect2(seen - Vector2(half, half), Vector2(half, half) * 2.0)
 
 
-## The first problem with a map of edge `edge_m` at `centre` in cockpit `spec`
-## while the panel is in `corner`, or "" when it is clear.
-static func problem(spec: CockpitSpec, corner: String, centre: Vector3, edge_m: float) -> String:
+## The first problem with a map of edge `edge_m` at `centre` in cockpit `spec`,
+## or "" when it is clear.
+static func problem(spec: CockpitSpec, centre: Vector3, edge_m: float) -> String:
 	var map: Rect2 = map_rect(centre, edge_m)
 	var window: Rect2 = Rect2(-spec.window_half_angle_h_deg, -spec.window_half_angle_v_deg,
 		2.0 * spec.window_half_angle_h_deg, 2.0 * spec.window_half_angle_v_deg)
@@ -63,9 +63,9 @@ static func problem(spec: CockpitSpec, corner: String, centre: Vector3, edge_m: 
 	var back: float = centre.length() + edge_m * SPHERE_PER_EDGE
 	if back >= spec.frame_distance_m:
 		return "map reaches %.3f m from the eye, behind the shell at %.3f m" % [back, spec.frame_distance_m]
-	var panel: Rect2 = panel_rect(corner)
+	var panel: Rect2 = panel_rect()
 	if map.grow(GAP_DEG).intersects(panel):
-		return "map %s overlaps the panel in %s at %s" % [_text(map), corner, _text(panel)]
+		return "map %s overlaps the panel at %s" % [_text(map), _text(panel)]
 	for instrument: CockpitInstrument in spec.instruments:
 		var at: Vector2 = Vector2(instrument.yaw_deg, instrument.pitch_deg)
 		var reach: Rect2 = Rect2(at, Vector2.ZERO).grow(INSTRUMENT_HALF_DEG)
@@ -74,11 +74,10 @@ static func problem(spec: CockpitSpec, corner: String, centre: Vector3, edge_m: 
 	return ""
 
 
-## The first problem with the map at `spec`'s own mount for a panel in
-## `corner`, or "" when it is clear.
-static func mount_problem(spec: CockpitSpec, corner: String) -> String:
+## The first problem with the map at `spec`'s own mount, or "" when it is clear.
+static func mount_problem(spec: CockpitSpec) -> String:
 	var mount: CockpitMapMount = spec.map_mount
-	return problem(spec, corner, mount.spot(corner), mount.size_m)
+	return problem(spec, mount.spot(), mount.size_m)
 
 
 static func _text(rect: Rect2) -> String:
