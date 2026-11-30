@@ -1,8 +1,9 @@
 extends RefCounted
 
 ## The Fitting Bay's picture filling its screen (#1555, CRW-2, GFX-2, ARC-3,
-## ARC-4, MP-2): the drawing's share of the face against the look file, the
-## caption against the icon it describes, words on the selected slot only, an
+## ARC-4, MP-2), on the station template's picture side since #1649: the
+## drawing's share of that side against the look file, the card's lines
+## against the icon they describe, words on the selected slot's card only, an
 ## empty slot as a socket with no word, the icons' size from the seat, the
 ## bay as before on rows that are no slot, and the same hub text results as a
 ## bare one given the same presses.
@@ -13,7 +14,7 @@ const Bay: GDScript = preload("res://tests/test_hub_fit_bay.gd")
 const CHECK: GDScript = preload("res://acceptance/checks/fitting_look_check.gd")
 const FACE: Vector2 = Vector2(0.344, 0.224)
 const XR_FILES: Array[String] = ["res://xr/hub_fitting_picture.gd", "res://xr/hub_fitting_fill.gd",
-	"res://xr/hub_fitting_caption.gd", "res://xr/hub_fitting_look.gd"]
+	"res://xr/hub_fitting_look.gd", "res://xr/hub_item_card_view.gd", "res://xr/hub_card_words.gd"]
 
 
 ## Each slot of the bay in turn with the stick, calling `each(hub, stations, view, picture)`
@@ -47,10 +48,12 @@ func test_the_ship_covers_the_look_files_share_on_every_slot() -> String:
 			return "the view has no picture"
 		if picture.problem() != "":
 			return picture.problem()
-		var whole: Rect2 = Rect2(-FACE * 0.5, FACE)
-		if not whole.encloses(picture.planned["picture"]):
-			return "the drawing %s runs off the face" % [picture.planned["picture"]]
-		if view.ship.scale.x <= 1.0 or view.ship.scale.y <= 1.0:
+		var side: Vector2 = HubStationTemplate.picture_size(HubStationTemplate.load_file(), FACE)
+		if not Rect2(-side * 0.5, side).encloses(picture.planned["picture"]):
+			return "the drawing %s runs off the template's picture side %s" % [picture.planned["picture"], side]
+		# On the template's narrower picture side (#1649) the long ship is drawn
+		# narrower than the hub file's, but still grown in height.
+		if view.ship.scale.y <= 1.0:
 			return "the ship is drawn at %s of the hub file's size" % [view.ship.scale]
 		return "")
 
@@ -62,7 +65,7 @@ func test_a_share_below_the_look_files_least_is_a_problem() -> String:
 	var view: HubFittingView = stations.view(HubFitBay.STATION)
 	var tight: Dictionary = HubFittingLook.load_file().duplicate()
 	tight["side_margin_m"] = 0.09
-	var small: HubFittingPicture = HubFittingPicture.new(HubScreenLook.load_file(), 1, tight)
+	var small: HubFittingPicture = HubFittingPicture.new(HubIcons.load_file(), HubScreenLook.load_file(), 1, tight)
 	small.fit(view, hub.drawing(), FACE)
 	var result: String = ""
 	if not small.problem().contains("covers"):
@@ -72,39 +75,35 @@ func test_a_share_below_the_look_files_least_is_a_problem() -> String:
 	return result
 
 
-func test_a_caption_taller_than_its_icon_is_a_problem() -> String:
+func test_a_card_line_taller_than_the_slot_icon_is_a_problem() -> String:
 	var opened: Array = View._on_the_bay()
 	var stations: HubStations = opened[1]
 	var hub: HubText = opened[0]
 	var view: HubFittingView = stations.view(HubFitBay.STATION)
 	var tiny: Dictionary = HubFittingLook.load_file().duplicate()
-	tiny["slot_icon_m"] = 0.015
-	var small: HubFittingPicture = HubFittingPicture.new(HubScreenLook.load_file(), 1, tiny)
+	tiny["slot_icon_m"] = 0.01
+	tiny["min_picture_share"] = 0.0  # Smaller icons paint less; the share is another test's.
+	var small: HubFittingPicture = HubFittingPicture.new(HubIcons.load_file(), HubScreenLook.load_file(), 1, tiny)
 	small.fit(view, hub.drawing(), FACE)
 	var result: String = ""
 	if not small.problem().contains("taller"):
-		result = "with 15 mm icons the picture said \"%s\"" % small.problem()
+		result = "with 10 mm icons the picture said \"%s\" (a card line %.4f m)" % [small.problem(), small.card.line_m()]
 	small.free()
 	Stations._free(stations)
 	return result
 
 
-func test_only_the_selected_slot_has_words_and_the_rows_give_way() -> String:
+func test_only_the_selected_slot_has_words_on_the_templates_card() -> String:
 	return _on_each_slot(func(hub: HubText, stations: HubStations, view: HubFittingView, picture: HubFittingPicture) -> String:
-		var words: Dictionary = HubFitCaption.of(hub.model, view.selected_slot)
-		var named: String = words["name"] if words["name"] != "" else words["slot_name"]
-		var problem: String = CHECK.screen_problem(stations, view, named)
+		var card: Dictionary = HubFitCaption.card(hub.model, view.selected_slot)
+		var problem: String = CHECK.screen_problem(stations, view, card["name"])
 		if problem != "":
 			return problem
-		var lines: Array[String] = picture.caption.lines()
-		if lines.size() > 2 or (lines.size() == 2) != (not (words["numbers"] as Array).is_empty()):
-			return "the caption reads %s for %s" % [lines, words]
-		var plate: Rect2 = picture.caption.plate()
-		if not (picture.planned["box"] as Rect2).grow(0.0001).encloses(plate):
-			return "the caption %s leaves the face's box" % [plate]
-		var ring: Rect2 = HubFittingFill.around(picture.planned["slots"][view.selected_slot], picture.icon_m * HubFittingView.SELECTED_RING)
-		if plate.intersects(ring):
-			return "the caption lies over its own slot"
+		var words: Array[String] = picture.card.words()
+		if not words.has(card["needs_text"]) or not str(card["needs_text"]).contains(str(card["slot_name"])):
+			return "the card reads %s, not the slot %s" % [words, card["slot_name"]]
+		if card["have_text"] != "" and not words.has(card["have_text"]):
+			return "the card reads %s, not what is fitted (%s)" % [words, card["have_text"]]
 		return "")
 
 
@@ -115,29 +114,31 @@ func test_an_empty_slot_is_a_socket_without_the_word() -> String:
 		var drawn: HubIcon = view.slot_nodes[view.selected_slot].get_child(0) as HubIcon
 		if HubFitBay.slot_icon(hub.model, slot).is_empty() and (drawn == null or drawn.part_count() != 1):
 			return "an empty slot draws %s, not one ring" % [drawn]
-		for line: String in stations.texts() + picture.caption.lines():
+		for line: String in stations.texts() + picture.card.words():
 			if line.to_lower().contains(empty_word.to_lower()):
 				return "\"%s\" is written for the slot" % line
 		return "")
 
 
-func test_a_weapon_caption_gives_its_name_and_a_number() -> String:
+func test_a_weapon_card_gives_its_name_numbers_slot_and_what_is_fitted() -> String:
 	var opened: Array = View._on_the_bay()
 	var hub: HubText = opened[0]
 	var stations: HubStations = opened[1]
 	var weapon: String = Bay._weapon(hub)
 	Stations._press(stations, hub, {"action": HubText.ACTION_FIT, "slot": "primary[1]", "id": weapon})
 	var picture: HubFittingPicture = HubFittingPicture.of(stations.view(HubFitBay.STATION))
-	var lines: Array[String] = picture.caption.lines()
-	var words: Dictionary = HubFitCaption.of(hub.model, "primary[1]")
+	var lines: Array[String] = picture.card.words()
+	var words: Dictionary = HubFitCaption.card(hub.model, "primary[1]")
+	var template: Dictionary = HubStationTemplate.load_file()
 	var result: String = ""
 	if hub.model.fitting.primary[1] != weapon or not picture.filled:
 		result = "%s was not mounted through the picture: %s" % [weapon, hub.model.fitting.primary]
-	elif lines.size() != 2 or lines[0] != hub.model.tree.get_upgrade(weapon).display_name \
-			or not lines[1].begins_with(str(words["numbers"][0])):
-		result = "the caption reads %s for %s" % [lines, words]
-	elif lines[1].split(str(HubFittingLook.load_file()["number_join"])).size() > int(HubFittingLook.load_file()["max_numbers"]):
-		result = "the caption gives more numbers than the look file allows: %s" % [lines]
+	elif lines.size() != 4 or lines[0] != hub.model.tree.get_upgrade(weapon).display_name \
+			or not lines[1].begins_with(str(words["numbers"][0])) or lines[2] != words["needs_text"] \
+			or lines[3] != words["have_text"] or not lines[3].contains(lines[0]):
+		result = "the card reads %s for %s" % [lines, words]
+	elif lines[1].split(str(template["number_join"])).size() > int(template["max_numbers"]):
+		result = "the card gives more numbers than the template allows: %s" % [lines]
 	Stations._free(stations)
 	return result
 
@@ -182,7 +183,7 @@ func test_a_row_that_is_no_slot_and_the_item_list_keep_the_bay_as_it_was() -> St
 	var picture: HubFittingPicture = HubFittingPicture.of(view)
 	var result: String = ""
 	Stations._press(stations, hub, {"action": HubFitBay.ACTION_SLOT, "slot": "primary[0]"})
-	if picture.filled or picture.caption.visible or stations.texts().size() < 2:
+	if picture.filled or picture.card.visible or stations.texts().size() < 2:
 		result = "choosing an item kept the picture: filled %s, screen %s" % [picture.filled, stations.texts()]
 	Stations._tap(stations, DevMenuModel.LEFT)
 	if result == "" and (not picture.filled or stations.texts().size() != 1):
@@ -191,7 +192,7 @@ func test_a_row_that_is_no_slot_and_the_item_list_keep_the_bay_as_it_was() -> St
 		if str(hub.selected().get("slot", "")) == "" and view.selected_slot == "":
 			break
 		Stations._tap(stations, DevMenuModel.DOWN)
-	if result == "" and (picture.filled or picture.caption.visible or stations.texts().size() < 2):
+	if result == "" and (picture.filled or picture.card.visible or stations.texts().size() < 2):
 		result = "on a row that is no slot the picture stayed: filled %s, screen %s" % [picture.filled, stations.texts()]
 	if result == "" and view.ship.visible and view.ship.scale != Vector3.ONE:
 		result = "the ship kept the picture's scale %s beside the rows" % [view.ship.scale]
@@ -260,8 +261,8 @@ func test_the_look_file_is_read_and_a_bad_one_is_named() -> String:
 	if shipped != HubFittingLook.FALLBACK:
 		return "the built-in look differs from the shipped file: %s" % [shipped]
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HubFittingLook.DEFAULT_FILE))
-	for case: Array in [["min_picture_share", 1.5, "within"], ["max_numbers", 1.5, "whole"], ["slot_icon_m", true, "number"],
-			["number_join", 3, "text"], ["nope", 1, "unknown key"]]:
+	for case: Array in [["min_picture_share", 1.5, "within"], ["max_stretch", 0.5, "within"], ["slot_icon_m", true, "number"],
+			["caption_pad_m", 0.003, "unknown key"], ["nope", 1, "unknown key"]]:
 		var bad: Dictionary = data.duplicate()
 		bad[case[0]] = case[1]
 		var read: Dictionary = HubFittingLook.parse(JSON.stringify(bad))

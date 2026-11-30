@@ -2,7 +2,8 @@ class_name HubFittingFill
 extends RefCounted
 
 ## Where the Fitting Bay's ship goes when it fills its screen (#1555, CRW-2,
-## GFX-2): the arithmetic only, so a unit test can hold it to the look file
+## GFX-2; since #1649 the station template's picture side, which callers pass
+## as the face): the arithmetic only, so a unit test can hold it to the look file
 ## without drawing anything. The hub file's outline and slot places stay as
 ## they are (`HubFitLayout`); the picture is that drawing scaled to the face
 ## inside the look file's margins, each direction on its own up to
@@ -10,12 +11,6 @@ extends RefCounted
 ## Pointing still works in the ship's own metres (`HubFittingView.point_on_ship`),
 ## since the ship node carries the scale.
 
-## Caption places tried this far apart, and what covering a slot or standing
-## nearer another slot costs against a metre of distance from its own.
-const CAPTION_STEP_M: float = 0.006
-const OVER_A_SLOT: float = 10.0
-const BY_ANOTHER: float = 1.0
-const OVER_ITSELF: float = 1000.0
 ## The painted share is counted on a grid this fine: fine enough that a 36 mm
 ## icon spans about 18 cells. A count is tens of milliseconds in GDScript, far
 ## past a 90 Hz frame (PRF-2), so `plan` never counts; `share_of` does, only
@@ -41,11 +36,26 @@ static func plan(drawing: Dictionary, face: Vector2, look: Dictionary) -> Dictio
 	var side: float = look["side_margin_m"]
 	var low: float = -face.y * 0.5 + float(look["bottom_margin_m"])
 	var box: Rect2 = Rect2(-face.x * 0.5 + side, low, face.x - side * 2.0, face.y * 0.5 - float(look["top_margin_m"]) - low)
-	var scale: Vector2 = Vector2(box.size.x / maxf(bounds.size.x, 0.0001), box.size.y / maxf(bounds.size.y, 0.0001))
-	var most: float = look["max_stretch"]
-	scale = Vector2(minf(scale.x, scale.y * most), minf(scale.y, scale.x * most))
-	var origin: Vector2 = box.get_center() - bounds.get_center() * scale
 	var icon: float = look["slot_icon_m"]
+	# A slot's icon keeps its size whatever the ship's scale, so one near the
+	# hull's edge reaches past it; the hull is drawn in a box shrunk by as much,
+	# with room for the selected ring at every slot so the ship never moves as
+	# the selection does (#1649: the picture side is narrower than the face).
+	var drawn_in: Rect2 = box
+	for pass_number: int in 2:
+		var tried: Vector2 = _scale_into(bounds, drawn_in, look["max_stretch"])
+		var at_origin: Vector2 = drawn_in.get_center() - bounds.get_center() * tried
+		var reach: Rect2 = Rect2(at_origin + bounds.position * tried, bounds.size * tried)
+		for slot: Dictionary in drawing["slots"]:
+			reach = reach.merge(around(at_origin + (slot["at"] as Vector2) * tried, icon * HubFittingView.SELECTED_RING))
+		var left: float = maxf(0.0, box.position.x - reach.position.x)
+		var right: float = maxf(0.0, reach.end.x - box.end.x)
+		var under: float = maxf(0.0, box.position.y - reach.position.y)
+		var over: float = maxf(0.0, reach.end.y - box.end.y)
+		drawn_in = Rect2(drawn_in.position + Vector2(left, under),
+			(drawn_in.size - Vector2(left + right, under + over)).max(Vector2.ONE * 0.001))
+	var scale: Vector2 = _scale_into(bounds, drawn_in, look["max_stretch"])
+	var origin: Vector2 = drawn_in.get_center() - bounds.get_center() * scale
 	var picture: Rect2 = Rect2(origin + bounds.position * scale, bounds.size * scale)
 	var slots: Dictionary[String, Vector2] = {}
 	var selected: String = ""
@@ -65,6 +75,13 @@ static func plan(drawing: Dictionary, face: Vector2, look: Dictionary) -> Dictio
 	return {"scale": scale, "origin": origin, "icon_m": icon, "slots": slots, "selected": selected, "box": box,
 		"picture": picture, "hull": hull, "discs": discs, "face": face,
 		"hull_share": area(outline) * scale.x * scale.y / whole.get_area()}
+
+
+## The scale that fits `bounds` into `box`, each direction on its own but
+## never stretched more than `most` times the other.
+static func _scale_into(bounds: Rect2, box: Rect2, most: float) -> Vector2:
+	var scale: Vector2 = Vector2(box.size.x / maxf(bounds.size.x, 0.0001), box.size.y / maxf(bounds.size.y, 0.0001))
+	return Vector2(minf(scale.x, scale.y * most), minf(scale.y, scale.x * most))
 
 
 ## The part of the face `planned` (`plan`'s) actually paints with hull, icons
@@ -102,49 +119,6 @@ static func _in_a_disc(spot: Vector2, discs: Array[Vector3]) -> bool:
 		if spot.distance_squared_to(Vector2(disc.x, disc.y)) <= disc.z * disc.z:
 			return true
 	return false
-
-
-## Where a caption `size` metres across goes for the selected slot of
-## `planned`: {"middle": its middle on the face, "covered": how many other
-## slots it lies over}. It stays on the box and never on the selected slot's
-## ring, lies over as few other slots as it can, stands nearer its own slot
-## than any other when such a place is free, and of those takes the nearest. The slots stand close, so places are tried
-## `CAPTION_STEP_M` apart across the whole box.
-static func caption_place(planned: Dictionary, size: Vector2, look: Dictionary) -> Dictionary:
-	var slots: Dictionary[String, Vector2] = planned["slots"]
-	var at: Vector2 = slots[planned["selected"]]
-	var icon: float = planned["icon_m"]
-	var ring: Rect2 = around(at, icon * HubFittingView.SELECTED_RING).grow(float(look["caption_gap_m"]))
-	var others: Array[Rect2] = []
-	for other: String in slots:
-		if other != planned["selected"]:
-			others.append(around(slots[other], icon))
-	var box: Rect2 = planned["box"]
-	var low: Vector2 = box.position + size * 0.5
-	var room: Vector2 = (box.size - size).max(Vector2.ZERO)
-	var best: Vector2 = box.get_center()
-	var best_cost: float = INF
-	var covered: int = 0
-	for column: int in int(room.x / CAPTION_STEP_M) + 2:
-		for line: int in int(room.y / CAPTION_STEP_M) + 2:
-			var middle: Vector2 = low + Vector2(minf(column * CAPTION_STEP_M, room.x), minf(line * CAPTION_STEP_M, room.y))
-			var plate: Rect2 = Rect2(middle - size * 0.5, size)
-			var over: int = 0
-			for other: Rect2 in others:
-				if plate.intersects(other):
-					over += 1
-			var away: float = at.distance_to(at.clamp(plate.position, plate.end))
-			var cost: float = away + over * OVER_A_SLOT + (OVER_ITSELF if plate.intersects(ring) else 0.0)
-			for other: Rect2 in others:
-				var middle_of: Vector2 = other.get_center()
-				if middle_of.distance_to(middle_of.clamp(plate.position, plate.end)) < away:
-					cost += BY_ANOTHER  # It would read as that slot's caption.
-					break
-			if cost < best_cost:
-				best = middle
-				best_cost = cost
-				covered = over
-	return {"middle": best, "covered": covered}
 
 
 ## The square `across` metres wide round `at`.

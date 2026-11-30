@@ -291,4 +291,5 @@ func _draw(id: String, first: int, drawing: Dictionary) -> void:
 		var made: GDScript = kinds.get(str(drawing.get("kind", "")), HubFittingView)
 		_views[id] = made.new(_icons, _screen_look, HubRoom.LAYER_BIT)
 		_screens[id].add_child(_views[id])
-	HubFittingPicture.draw(_views[id], drawing, _screens[id].shown_rows(), first, _screens[id].face_size(), _screen_look)
+	HubFittingPicture.draw(_views[id], drawing, _screens[id].shown_rows(), first, _screens[id].face_size(), _screen_look,
+		_icons)

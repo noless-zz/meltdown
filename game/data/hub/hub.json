@@ -126,6 +126,8 @@
 		"locked_header": "Locked",
 		"built_header": "Built",
 		"card_ready": "Can craft now",
+		"card_slot": "Slot: {slot}",
+		"card_fitted": "Fitted now: {fitted}",
 		"ready_row": "Build {name}",
 		"locked_row": "{name}",
 		"locked_note": "{reason}",

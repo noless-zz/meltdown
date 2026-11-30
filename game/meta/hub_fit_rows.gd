@@ -37,6 +37,13 @@ static func rows(model: HubModel) -> Array[Dictionary]:
 ## "Primary 1: Pulse Cannon": the slot's name and what is in it (`fit_slots` row).
 static func slot_line(model: HubModel, slot: Dictionary) -> String:
 	var words: HubWords = model.config.words
+	return words.row("slot_row", {"slot": words.slot_name(slot["kind"], slot["index"]), "fitted": fitted(model, slot)})
+
+
+## What `slot` (a `fit_slots` row) holds, as its row words it: the upgrade's
+## or part's name, "stock" or "empty".
+static func fitted(model: HubModel, slot: Dictionary) -> String:
+	var words: HubWords = model.config.words
 	var fitted: String = words.row("slot_empty")
 	if slot["upgrade"] != "":
 		fitted = words.row("slot_upgrade", {"name": _name(model, slot["upgrade"])})
@@ -45,7 +52,7 @@ static func slot_line(model: HubModel, slot: Dictionary) -> String:
 		fitted = words.row("slot_part", {"part": part}) if part != "" else words.row("slot_stock")
 	elif Fitting.PART_KEYS.has(slot["kind"]):
 		fitted = words.row("slot_stock")
-	return words.row("slot_row", {"slot": words.slot_name(slot["kind"], slot["index"]), "fitted": fitted})
+	return fitted
 
 
 ## What `slot` (a `fit_slots` row) can take, given the crafted upgrades

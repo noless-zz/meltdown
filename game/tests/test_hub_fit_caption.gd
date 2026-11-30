@@ -2,7 +2,8 @@ extends RefCounted
 
 ## The caption of a Fitting Bay slot (#1555, CRW-2, ARC-3, ARC-4): the slot's
 ## name, what it holds and what that does, from the data files, with nothing
-## written anywhere.
+## written anywhere; and its card on the station template (#1649): what the
+## part does, what slot it takes, what is fitted now.
 
 const Bay: GDScript = preload("res://tests/test_hub_fit_bay.gd")
 
@@ -58,7 +59,7 @@ func test_the_drawing_carries_the_selected_slots_caption_and_none_while_choosing
 		return "no row chooses primary[1]"
 	var before: String = hub.model.fitting.to_json()
 	var drawing: Dictionary = hub.drawing()
-	if drawing.get("caption", {}) != HubFitCaption.of(hub.model, "primary[1]"):
+	if drawing.get("caption", {}) != HubFitCaption.card(hub.model, "primary[1]"):
 		return "the drawing's caption is %s" % [drawing.get("caption")]
 	hub.press()
 	if not (hub.drawing().get("caption", {}) as Dictionary).is_empty():
@@ -75,4 +76,47 @@ func test_a_weapons_effects_are_the_same_asked_by_upgrade_or_by_id() -> String:
 		return "effects %s, weapon_effects %s" % [hub.model.parts.effects(upgrade), hub.model.parts.weapon_effects(upgrade.grants)]
 	if not hub.model.parts.weapon_effects("no_such_weapon").is_empty():
 		return "an unknown weapon has effects"
+	return ""
+
+
+## #1649: the card has the Workbench card's keys, so the one template draws
+## both, and its needs and have rows say the slot and what is fitted now.
+func test_a_fitted_slots_card_says_what_it_does_its_slot_and_what_is_fitted() -> String:
+	var hub: HubText = Bay._built_hub()
+	var weapon: String = Bay._weapon(hub)
+	var refused: String = Bay._fit(hub, "primary[1]", {"action": HubText.ACTION_FIT, "slot": "primary[1]", "id": weapon})
+	if refused != "":
+		return refused
+	var card: Dictionary = HubFitCaption.card(hub.model, "primary[1]")
+	var tree: Dictionary = HubTreeCaption.of(hub.model, weapon)
+	for key: String in tree:
+		if not card.has(key):
+			return "the fitting card lacks the Workbench card's \"%s\": %s" % [key, card]
+	var words: HubWords = hub.model.config.words
+	var name: String = hub.model.tree.get_upgrade(weapon).display_name
+	if card["name"] != name or card["numbers"] != HubFitCaption.of(hub.model, "primary[1]")["numbers"]:
+		return "the card's first row is %s %s" % [card["name"], card["numbers"]]
+	if card["needs_text"] != words.row("card_slot", {"slot": "Primary 2"}):
+		return "the card's slot row reads \"%s\"" % card["needs_text"]
+	if card["have_text"] != words.row("card_fitted", {"fitted": words.row("slot_upgrade", {"name": name})}):
+		return "the card's fitted row reads \"%s\"" % card["have_text"]
+	if not (card["costs"] as Array).is_empty() or card["status"] != "" or card["can_craft"]:
+		return "a slot's card has a cost or a status: %s" % [card]
+	return ""
+
+
+func test_an_empty_slots_card_names_the_slot_and_says_nothing_is_fitted_in_no_word() -> String:
+	var hub: HubText = Bay._built_hub()
+	var row: Dictionary = HubFitBay.slot_of(hub.model, "primary[1]")
+	if row["upgrade"] != "" or row["part"] != "":
+		return "primary[1] is not empty in the built hub, so the test proves nothing: %s" % [row]
+	var card: Dictionary = HubFitCaption.card(hub.model, "primary[1]")
+	if card["name"] != "Primary 2" or card["have_text"] != "" or not str(card["needs_text"]).contains("Primary 2"):
+		return "an empty slot's card is %s" % [card]
+	var stock: Dictionary = HubFitCaption.card(hub.model, "engine")
+	var words: HubWords = hub.model.config.words
+	if stock["have_text"] != words.row("card_fitted", {"fitted": words.row("slot_stock")}):
+		return "a stock engine's card says \"%s\"" % stock["have_text"]
+	if not HubFitCaption.card(hub.model, "nowhere").is_empty():
+		return "a slot the ship lacks got a card"
 	return ""
