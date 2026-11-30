@@ -1,0 +1,10 @@
+{
+	"cue_seconds": 2.5,
+	"cue_color": [0.35, 1.0, 0.45],
+	"carried_text": "+{rise} {name}: {count}",
+	"miners_text": "Miner aboard: {count}",
+	"picked_up_text": "Picked up {part}",
+	"slotted_text": "Slotted {part}",
+	"replaced_text": "{part} replaced {old}",
+	"dumped_text": "Dumped {part}"
+}

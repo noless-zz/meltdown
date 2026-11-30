@@ -36,6 +36,10 @@ var collected_confirmations: int = 0
 var miner_confirmations: int = 0
 ## Seconds the flash colour has left; 0 when the row shows its own colour.
 var flash_left: float = 0.0
+## What the last `update` saw rise, by kind id, and how many miners came
+## aboard: the console's Carried and Miners read-outs cue them (#1597).
+var last_rises: Dictionary[String, int] = {}
+var last_miner_rise: int = 0
 
 var _look: Dictionary
 var _names: Dictionary[String, String]
@@ -71,16 +75,20 @@ static func shipped_names(dir: String = COMPONENTS_DIR) -> Dictionary[String, St
 func update(collected: Dictionary, rescued: int, run_banked: Dictionary, p_in_run: bool) -> String:
 	var fresh: Dictionary[String, int] = counts_of(collected)
 	var message: String = ""
+	last_rises = {}
+	last_miner_rise = 0
 	if _primed:
 		for kind: String in sorted_ids(fresh):
 			var rise: int = fresh[kind] - carried.get(kind, 0)
 			if rise > 0:
+				last_rises[kind] = rise
 				collected_confirmations += 1
 				if message == "":
 					message = (_look["tally_collected_text"] as String).replace(COUNT_TAG, str(rise)) \
 						.replace(NAME_TAG, name_of(kind))
 		if rescued > miners:
-			miner_confirmations += rescued - miners
+			last_miner_rise = rescued - miners
+			miner_confirmations += last_miner_rise
 			message = _look["tally_miner_text"]
 	if message != "":
 		flash_left = float(_look["tally_flash_seconds"])
