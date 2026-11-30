@@ -25,6 +25,9 @@ and the requirements only.
       - The tests would fail if the feature were broken.
       - A feature pull request adds or updates its step in the milestone's acceptance
         suite, or says why no suite can drive the behaviour yet (decision record 0005).
+      - A stacked pull request (its body starts with `Stacked on #<n>`, see the Builder
+        routine) shows the earlier part's changes too until that part is merged. Review
+        only its own commits: compare its branch with the earlier part's branch.
    4. Post one verdict as a pull request comment starting with `Reviewer: approved` or
       `Reviewer: changes requested`, the latter with a numbered list of specific,
       checkable items. Add the label `approved` or remove it to match. Scheduled runs
@@ -34,6 +37,29 @@ and the requirements only.
 3. Squash-merge a pull request labelled `approved` that has green CI and changes only
    unprotected paths. If it has a merge conflict with `main`, do not merge; comment
    `Reviewer: changes requested` asking for a rebase.
+   - **Test the batch first.** When two or more pull requests are to be merged in this
+     run, they are tested together before any of them reaches `main` (issue #1642):
+     1. Create the branch `batch-<YYYYMMDD>-<HHMM>` from the latest `main` and merge the
+        pull requests' branches into it, oldest first, an earlier part before the part
+        stacked on it. A pull request that does not merge cleanly leaves the batch and
+        gets `Reviewer: changes requested` asking for a rebase.
+     2. Push it and open a draft pull request titled `Batch test <YYYY-MM-DD HH:MM>: do
+        not merge` that lists the pull requests in it. CI runs on it as on any other.
+     3. Green: squash-merge the batch's pull requests to `main` in the same order.
+        Red: merge none of them yet. Take out the pull request or pair the failing tests
+        point to, comment on each with the failing tests and the other pull requests of
+        the batch, clear its `approved` label, and test what is left once more. A run
+        makes at most two batch tests; what is still untested waits for the next run.
+     4. Close the draft pull request and delete the batch branch, green or red. A batch
+        branch is never merged.
+     One pull request alone needs no batch: its own CI is the test. Devlog-only pull
+     requests are not part of a batch.
+   - **Stacked pull requests** merge in order. Merge the earlier part first; then update
+     the stacked pull request's branch from `main`
+     (`gh api -X PUT repos/<owner>/<repo>/pulls/<n>/update-branch`) and merge it when CI
+     is green on the new head, in this run if CI finishes and otherwise in the next. A
+     verdict stays current when the only commits newer than it are merges from `main`.
+     If the earlier part gets `changes requested`, the stacked part waits with it.
    - A change under `.github/workflows/` may also be merged when all of these hold: the
      linked issue explicitly permits editing workflows; no job runs on a self-hosted
      runner (`self-hosted` or `quest-pc` appears nowhere in the changed files under
