@@ -1,0 +1,94 @@
+name: Old branch cleanup
+
+# One-time tidy-up for the owner (issue #1672): deletes branches left behind by
+# pull requests that were merged or closed before "Automatically delete head
+# branches" was turned on. Started only by hand. Nothing is lost: GitHub keeps
+# every pull request's commits under refs/pull/<n>/head. Remove this file after
+# the run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: "Really delete (leave unticked to only list)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  cleanup:
+    name: Delete branches of finished pull requests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DELETE: ${{ inputs.delete }}
+    steps:
+      - name: Work out which branches are finished
+        run: |
+          owner="${GH_REPO%%/*}"
+          # Every branch with its tip, and every pull request of this repository
+          # (not forks) with its branch, state and last commit.
+          gh api --paginate "repos/${GH_REPO}/branches?per_page=100" \
+            --jq '.[] | [.name, .commit.sha] | @tsv' | sort > branches.tsv
+          gh api --paginate "repos/${GH_REPO}/pulls?state=all&per_page=100" \
+            --jq ".[] | select(.head.repo != null and .head.repo.owner.login == \"${owner}\") | [.head.ref, .state, .head.sha] | @tsv" > pulls.tsv
+          : > delete.txt
+          : > keep.txt
+          while IFS=$'\t' read -r name sha; do
+            case "$name" in
+              main | stable) echo "$name: always kept" >> keep.txt; continue ;;
+            esac
+            if ! awk -F'\t' -v b="$name" '$1 == b { found = 1 } END { exit !found }' pulls.tsv; then
+              echo "$name: never had a pull request" >> keep.txt
+            elif awk -F'\t' -v b="$name" '$1 == b && $2 == "open" { found = 1 } END { exit !found }' pulls.tsv; then
+              echo "$name: has an open pull request" >> keep.txt
+            elif ! awk -F'\t' -v b="$name" -v s="$sha" '$1 == b && $3 == s { found = 1 } END { exit !found }' pulls.tsv; then
+              echo "$name: has commits that are not in its pull request" >> keep.txt
+            else
+              echo "$name" >> delete.txt
+            fi
+          done < branches.tsv
+          {
+            echo "### Old branch cleanup"
+            echo "- Branches in the repository: $(wc -l < branches.tsv)"
+            echo "- Finished, to delete: $(wc -l < delete.txt)"
+            echo "- Kept: $(wc -l < keep.txt)"
+            echo
+            echo "<details><summary>Kept, with the reason</summary>"
+            echo
+            sed 's/^/- /' keep.txt
+            echo
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "To delete: $(wc -l < delete.txt). Kept: $(wc -l < keep.txt)."
+          cat keep.txt
+
+      - name: Delete them
+        if: inputs.delete
+        run: |
+          git init --quiet cleanup
+          cd cleanup
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.git"
+          # In groups, so one refused branch does not stop the rest.
+          failed=0
+          while mapfile -t -n 40 group && [ "${#group[@]}" -gt 0 ]; do
+            refs=()
+            for name in "${group[@]}"; do refs+=(":refs/heads/${name}"); done
+            if git push --quiet origin "${refs[@]}"; then
+              echo "Deleted ${#group[@]} branches"
+            else
+              echo "::warning::a group of ${#group[@]} branches was not fully deleted"
+              failed=1
+            fi
+          done < ../delete.txt
+          echo "- Deleted this run: see the log; run again to see what is left." >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"
+
+      - name: Say that nothing was deleted
+        if: ${{ !inputs.delete }}
+        run: echo "List only. Run again with the delete box ticked to delete." | tee -a "$GITHUB_STEP_SUMMARY"
