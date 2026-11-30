@@ -132,7 +132,12 @@ static func component_name(model: HubModel, id: String) -> String:
 
 
 ## A multiplier as a signed whole percent ("+40%", "-15%"); any other number
-## whole when it is, else to one decimal.
+## whole when it is, else to one decimal: as the effect rows write them, so the
+## tree's caption (#1556) gives the same numbers.
+static func number(value: float, multiplier: bool) -> String:
+	return _number(value, multiplier)
+
+
 static func _number(value: float, multiplier: bool) -> String:
 	if multiplier:
 		var percent: int = roundi((value - 1.0) * 100.0)

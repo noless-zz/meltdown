@@ -91,7 +91,7 @@ static func _craft_fit_launch(main: Node, hub: HubWiring, measurements: Dictiona
 ## (#1300: the title, `max_rows_visible` rows, a note and a reason), and every
 ## other one only its title.
 static func _only_in_use_shows_rows(hub: HubWiring) -> String:
-	if hub.stations.texts().size() < 2:
+	if hub.stations.texts().size() < 2 and _caption(hub).is_empty():
 		return "the station in use shows no rows: %s" % [hub.stations.texts()]
 	if hub.stations.texts().size() > hub.text.rows_shown() + 3:
 		return "the station in use shows %d lines: %s" % [hub.stations.texts().size(), hub.stations.texts()]
@@ -115,12 +115,24 @@ static func _workbench_shows_costs(main: Node, hub: HubWiring, measurements: Dic
 		return "the craft station selects no upgrade"
 	var cost: String = AcceptanceWorkbenchCosts.cost_line(model, id)
 	measurements["cost"] = cost
-	if not hub.stations.texts().has(cost):
-		return "the craft station's screen does not show \"%s\": %s" % [cost, hub.stations.texts()]
-	var seen: Dictionary[String, Array] = AcceptanceWorkbenchCosts.walk(hub.text, hub.stations.texts,
+	var screen: Callable = func() -> Array: return hub.stations.texts() + _caption(hub)
+	if not screen.call().has(cost):
+		return "the craft station's screen does not show \"%s\": %s" % [cost, screen.call()]
+	var seen: Dictionary[String, Array] = AcceptanceWorkbenchCosts.walk(hub.text, screen,
 		func(delta: int) -> void: _stick(main, delta))
 	measurements["costs_seen"] = seen.size()
 	return AcceptanceWorkbenchCosts.judge(model, seen)
+
+
+## What the Workbench's filled tree says in place of rows (#1556): its
+## caption's words and its cost icons read back as cost lines; [] elsewhere.
+static func _caption(hub: HubWiring) -> Array[String]:
+	var view: HubTreeView = hub.stations.tree_view(hub.stations.in_use)
+	var out: Array[String] = []
+	if view != null and view.visible and view.picture.visible and view.picture.caption.visible:
+		out.append_array(view.picture.caption.words())
+		out.append_array(AcceptanceWorkbenchCosts.caption_lines(hub.text.model, view.picture.caption))
+	return out
 
 
 ## One stick move through the scene's own controls: a frame with nothing held,

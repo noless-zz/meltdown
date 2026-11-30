@@ -24,6 +24,10 @@ extends Node3D
 ##
 ## Nodes, edges and row icons are made once and kept (`HubKept`, #1537): a
 ## stick step only shows, hides and places them, so it costs no frame.
+##
+## With nodes to draw, the tree fills the face (`HubTreePicture`, #1556): branch
+## bands behind it, the selected node's caption under it, and the screen's rows
+## of words quiet; the caption's cost icons are then the row icons.
 
 const NODE_NAME: String = "TreeView"
 ## The node states the drawing names (the hub text's; `xr/` names no meta class).
@@ -59,6 +63,8 @@ var moment: HubCraftMoment
 var board: HubBoardView
 ## False draws every change at rest at once, with no moment (for tests).
 var moments_enabled: bool = true
+## The bands and caption that make the tree the screen's picture (#1556).
+var picture: HubTreePicture
 
 var _icons: HubIcons
 var _screen: Dictionary
@@ -75,6 +81,8 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int = 1) -> void:
 	_drawn = Node3D.new()
 	_drawn.name = "Tree"
 	add_child(_drawn)
+	picture = HubTreePicture.new(icons, screen, layers)
+	add_child(picture)
 	moment = HubCraftMoment.new(screen, LOCKED_SCALE)
 	add_child(moment)
 	board = HubBoardView.new(icons, screen, layers)
@@ -110,6 +118,13 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 	board.visible = not tiles.is_empty()
 	if board.visible:
 		board.show_drawing(tiles, shown, first, face)
+	picture.fit(drawing, face)
+	if picture.visible:
+		var words: HubStationScreen = get_parent() as HubStationScreen
+		if words != null:
+			words.quiet_rows()
+		row_icons.assign(picture.caption.cost_icons)
+		shown = []
 	var icons: Array = drawing["row_icons"]
 	var row_size: float = minf(_icons.numbers["size_m"], float(_screen["row_step_m"]) * 0.8)
 	for line: Dictionary in shown:

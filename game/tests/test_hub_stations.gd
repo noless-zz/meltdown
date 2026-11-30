@@ -116,8 +116,11 @@ func test_a_uses_the_station_and_stick_left_goes_back() -> String:
 	_use(stations, "craft")
 	if stations.in_use != "craft" or hub.station != "craft":
 		result = "A on the craft station left %s in use" % stations.in_use
-	elif stations.texts().slice(1) != _window(hub):
-		result = "the craft station shows %s, the hub text %s" % [stations.texts(), hub.lines()]
+	elif stations.texts() != [hub.lines()[0]] \
+			or not hub.lines()[hub.selected_line()].ends_with(stations.tree_view("craft").picture.caption.words()[0]):
+		# The Workbench's tree says the selected row in its caption, not in rows (#1556).
+		result = "the craft station shows %s and the caption %s, the hub text selects %s" % [stations.texts(),
+			stations.tree_view("craft").picture.caption.words(), hub.lines()[hub.selected_line()]]
 	var first: int = hub.selected_line()
 	_tap(stations, DevMenuModel.DOWN)
 	if result == "" and hub.selected_line() <= first:
@@ -159,6 +162,8 @@ func test_the_rows_scroll_with_the_selection() -> String:
 	var hub: HubText = _hub(_rich_profile())
 	var stations: HubStations = _open(hub)
 	_use(stations, "craft")
+	# The Parts Locker: the Workbench's tree has no rows of words (#1556).
+	_press(stations, hub, HubLocker.switch_row(hub.model, HubLocker.TREE)["action"])
 	var result: String = ""
 	for i: int in 40:
 		_tap(stations, DevMenuModel.DOWN)

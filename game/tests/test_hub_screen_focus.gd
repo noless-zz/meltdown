@@ -120,9 +120,12 @@ func test_wrapped_lines_stay_on_the_face_with_the_selection() -> String:
 			var lines: int = shown.size() - (1 if stations.reason_text() != "" else 0)
 			if result == "" and lines > hub.rows_shown() + 1:
 				result = "the %s station shows %d lines, over %d rows and a note" % [id, lines, hub.rows_shown()]
-			# On the bay's filled picture the caption beside the ringed slot says the selection (#1555).
+			# A filled picture says the selection in its caption: the bay's beside the
+			# ringed slot (#1555), the Workbench's under the tree (#1556).
 			var picture: HubFittingPicture = HubFittingPicture.of(stations.view(id))
-			var captioned: bool = picture != null and picture.filled and not picture.caption.lines().is_empty()
+			var tree: HubTreeView = stations.tree_view(id)
+			var captioned: bool = (picture != null and picture.filled and not picture.caption.lines().is_empty()) \
+				or (tree != null and tree.picture.visible and not tree.picture.caption.words().is_empty())
 			if result == "" and hub.selected_line() > 0 and not captioned and not shown.any(func(line: String) -> bool:
 					return line.begins_with(mark)):
 				result = "the %s station's selected row is off its face: %s" % [id, shown]
