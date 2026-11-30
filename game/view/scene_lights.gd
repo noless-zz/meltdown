@@ -9,6 +9,8 @@ extends Node3D
 ##
 ## Positions, colours, ranges and energies come from the data file, read by
 ## the caller (ARC-4); this only draws them and never touches the simulation.
+## They count toward GFX-4's 8 like any other, so their energy goes through
+## the `LightBudget` (#1592).
 
 const NODE_NAME: String = "SceneLights"
 
@@ -32,7 +34,8 @@ static func place(parent: Node3D, lights: Array[Dictionary]) -> SceneLights:
 		lamp.position = light["position"]
 		lamp.light_color = light["color"]
 		lamp.omni_range = light["range"]
-		lamp.light_energy = light["energy"]
+		# The budget fades it in among the other lights (#1592, GFX-4).
+		LightBudget.want(lamp, light["energy"])
 		lamp.shadow_enabled = false
 		node.add_child(lamp)
 	parent.add_child(node)

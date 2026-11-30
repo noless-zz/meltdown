@@ -16,8 +16,9 @@ extends Node3D
 ## `core_scale_r` of the radius, inside a `ReactorMachine` that becomes a
 ## breached, burning wreck once destroyed; without one it is the bare sphere.
 ##
-## The light counts toward the 8-light budget (GFX-4) and casts no shadow:
-## only the player's headlight does. The look lives in
+## The light counts toward the 8-light budget (GFX-4), which may fade it out
+## for nearer lights (`LightBudget`, #1592), and casts no shadow: only the
+## player's headlight does. The look lives in
 ## `res://view/reactor_look.json` (`ReactorLook`, ARC-4).
 
 const NODE_NAME: String = "ReactorView"
@@ -218,7 +219,8 @@ func _apply() -> void:
 	_material.emission = core_color
 	_material.emission_energy_multiplier = core_energy * level
 	_light.light_color = _look["meltdown_light_color"] if _destroyed else _look["light_color"]
-	_light.light_energy = float(_look["light_energy"]) * level
+	# The budget may fade the light out for nearer ones (#1592, GFX-4).
+	LightBudget.want(_light, float(_look["light_energy"]) * level)
 
 
 ## A unit sphere; the node's scale is the reactor's radius, so a new radius
