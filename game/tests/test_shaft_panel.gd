@@ -183,7 +183,7 @@ func test_the_view_shows_the_model_with_the_highlight_marked() -> String:
 	var problem: String = ""
 	if not panel.visible or texts.size() != 3 or not texts[1].begins_with("> ") or texts[0].begins_with("> "):
 		problem = "shown %s" % texts
-	elif panel.detail_texts()[1] != model.details[1] or panel.prompt_text() != ShaftPanelLook.FALLBACK["prompt_xr"]:
+	elif panel.detail_texts()[1] != model.details[1] or panel.prompt_text() != "Stick: choose    A: fly":
 		problem = "details %s, prompt %s" % [panel.detail_texts(), panel.prompt_text()]
 	panel.show_model(null, false)
 	if problem == "" and panel.visible:

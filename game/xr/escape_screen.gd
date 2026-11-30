@@ -29,8 +29,8 @@ func _init(look: Dictionary = EscapeScreenLook.FALLBACK, lists: EndScreenLists =
 	_look = look
 	_line = _label(LINE_NAME, look["line_text"], look["line_position_m"], look["line_font_size"], look["line_color"])
 	_time = _label(TIME_NAME, "", look["time_position_m"], look["time_font_size"], look["time_color"])
-	_prompt = _label(PROMPT_NAME, look["prompt_xr"], look["prompt_position_m"], look["prompt_font_size"],
-		look["prompt_color"])
+	_prompt = _label(PROMPT_NAME, ConfirmPrompt.fill(look["prompt_xr"], AimHand.RIGHT), look["prompt_position_m"],
+		look["prompt_font_size"], look["prompt_color"])
 	_lists = lists.make_label(lists.look["escape_position_m"])
 	add_child(_lists)
 	visible = false
@@ -57,6 +57,8 @@ func show_state(line: bool, prompt: bool, seconds_left: float, xr_running: bool,
 	var wanted: String = _look["prompt_xr"] if xr_running else _look["prompt_flat"]
 	if base_prompt != "":
 		wanted = base_prompt
+	# The rig it hangs under holds the hand mode: A, or X left-handed (#1573).
+	wanted = ConfirmPrompt.fill_for_rig(wanted, get_parent())
 	if _prompt.text != wanted:
 		_prompt.text = wanted
 	if _lists.text != lists:

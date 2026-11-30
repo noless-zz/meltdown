@@ -15,7 +15,11 @@ extends RefCounted
 ## picked must be the one aimed at, and the aim ray's dot must sit across from
 ## it (`AcceptanceAimProbe`). Each place is done right-handed and then
 ## left-handed (#1496), where the left hand points, steps and confirms and the
-## right hand's stick and A do nothing. The pointing hand's trigger confirms as
+## right hand's stick and A do nothing. The headset prompts name the pointing
+## hand's confirm button (#1573): right-handed the escape screen's names A, and
+## the shaft choice's names A right-handed and X left-handed. The step flies
+## flat, so those headset words are drawn once for the check and the next frame
+## draws the flat ones again. The pointing hand's trigger confirms as
 ## its lower button does (#1538): left-handed it enters the Fitting Bay, and in
 ## both modes it confirms the menu's Close row. Left-handed, X takes a shaft into the
 ## next level; the ship is then lost and restart pressed, so the hub opens in
@@ -82,8 +86,8 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	_remove_scratch()
 	if verdict[0] != AcceptanceReport.RESULT_PASS:
 		return verdict
-	return [AcceptanceReport.RESULT_PASS, "in both hand modes the ray's dot sat on the picked shaft, station, bay slot and menu row, and the trigger confirmed: %s" %
-		measurements.get("pointed", "")]
+	return [AcceptanceReport.RESULT_PASS, "in both hand modes the ray's dot sat on the picked shaft, station, bay slot and menu row, the trigger confirmed, and the prompts named the pointing hand's button: %s; %s" %
+		[measurements.get("pointed", ""), measurements.get("prompts", "")]]
 
 
 ## Every shaft in both hand modes; the left hand's X then takes the first one.
@@ -96,6 +100,15 @@ static func _at_the_shaft_choice(main: Node, rig: Node, mapping: ThumbstickMappi
 	if not destroyed.escape.sequence.prompt_shown():
 		return [AcceptanceReport.RESULT_FAIL, "the escape screen's prompt never showed"]
 	AcceptanceAimProbe.frame(main)
+	var screen: EscapeScreen = destroyed.escape.screen
+	if screen == null:
+		return [AcceptanceReport.RESULT_FAIL, "the escape screen has no node"]
+	screen.show_state(true, true, 0.0, true)
+	var problem: String = _prompt_problem(screen.prompt_text(), AimHand.RIGHT)
+	if problem != "":
+		return [AcceptanceReport.RESULT_FAIL, "on the escape screen, right hand: %s" % problem]
+	_prompt_seen(measurements, "escape", screen.prompt_text())
+	AcceptanceAimProbe.frame(main)
 	AcceptanceAimProbe.frame(main, AimHand.RIGHT, Vector2.ZERO, true)
 	var choice: ShaftChoiceWiring = destroyed.escape.choice
 	if not choice.is_open() or choice.panel == null:
@@ -103,7 +116,11 @@ static func _at_the_shaft_choice(main: Node, rig: Node, mapping: ThumbstickMappi
 	AcceptanceAimProbe.frame(main)
 	for hand: String in HANDS:
 		mapping.left_handed = hand == AimHand.LEFT
-		var problem: String = AcceptanceAimProbe.shaft_problem(main, rig, choice, hand)
+		problem = AcceptanceAimProbe.shaft_problem(main, rig, choice, hand)
+		if problem == "":
+			choice.panel.show_model(choice.model, true)
+			problem = _prompt_problem(choice.panel.prompt_text(), hand)
+			_prompt_seen(measurements, "shafts %s" % hand, choice.panel.prompt_text())
 		if problem != "":
 			return [AcceptanceReport.RESULT_FAIL, "at the shaft choice, %s hand: %s" % [hand, problem]]
 	_count(measurements, "shafts", choice.model.shaft_count)
@@ -147,6 +164,22 @@ static func _at_the_base(main: Node, rig: Node, mapping: ThumbstickMapping, hub:
 			_count(measurements, "bay slots", int(bay[1]))
 			_count(measurements, "menu rows", rows)
 	return [AcceptanceReport.RESULT_PASS, ""]
+
+
+## What is wrong with a headset prompt for `hand`: it must name that hand's
+## confirm button and not the other hand's (#1573).
+static func _prompt_problem(text: String, hand: String) -> String:
+	var words: PackedStringArray = text.replace(":", " ").split(" ", false)
+	var wanted: String = ConfirmPrompt.button_name(hand)
+	var wrong: String = ConfirmPrompt.button_name(AimHand.other(hand))
+	if not words.has(wanted) or words.has(wrong) or text.contains(ConfirmPrompt.TAG):
+		return "the headset prompt \"%s\" should name %s and not %s" % [text, wanted, wrong]
+	return ""
+
+
+static func _prompt_seen(measurements: Dictionary, where: String, text: String) -> void:
+	var before: String = str(measurements.get("prompts", ""))
+	measurements["prompts"] = "%s%s%s \"%s\"" % [before, ", " if before != "" else "", where, text]
 
 
 static func _count(measurements: Dictionary, what: String, count: int) -> void:

@@ -69,7 +69,10 @@ func show_model(model: ShaftPanelModel, xr_running: bool) -> void:
 		_put_line(_labels[i], (_look["mark_text"] if lit else "") + model.labels[i], row_top + step * (row + 1), color)
 		_put_line(_details[i], model.details[i], row_top + step * (row + 1.45), color)
 		_points[model.kinds[i]] = _labels[i].position
-	_put_line(_prompt, _look["prompt_xr"] if xr_running else _look["prompt_flat"],
+	# The rig it hangs under holds the hand mode: A, or X left-handed (#1573).
+	var prompt: String = ConfirmPrompt.fill_for_rig(_look["prompt_xr"], get_parent()) if xr_running \
+		else _look["prompt_flat"]
+	_put_line(_prompt, prompt,
 		row_top + step * (model.kinds.size() - first_row + 1.2), _look["title_color"])
 
 

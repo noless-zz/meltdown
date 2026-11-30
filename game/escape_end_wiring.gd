@@ -68,7 +68,7 @@ func update(session: LocalSession, delta_seconds: float, restart_held: bool, hea
 	if screen != null:
 		screen.transform = head_point
 		screen.show_state(sequence.line_shown(), sequence.prompt_shown(), seconds_left(session), xr_running,
-			run_won(), lists_shown, lists.base_prompt(xr_running) if to_base else "")
+			run_won(), lists_shown, lists.base_prompt(xr_running, choice.aiming.hand()) if to_base else "")
 	if due and escaped and run != null and run.choice_due_after_escape() \
 			and choice.open(run, session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim)):
 		return choice.update(run, session.paused, head_point, xr_running, delta_seconds)
