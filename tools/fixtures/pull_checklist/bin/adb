@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Stub adb for tools/test_pull_checklist.sh. Every call is appended to
+# $STUB_ADB_LOG.
+#
+# - `adb devices` prints $STUB_ADB_DEVICES.
+# - `-s <serial> exec-out run-as <package> cat <path>` prints the file at
+#   $STUB_GAME_DIR/<path> byte for byte, or fails as run-as does.
+# - `-s <serial> shell run-as <package> ls <folder>` lists $STUB_GAME_DIR/<folder>,
+#   or fails when the folder does not exist (no note recorded yet).
+set -euo pipefail
+echo "$*" >> "$STUB_ADB_LOG"
+if [ "${1:-}" = "-s" ]; then
+	shift 2
+fi
+case "${1:-}" in
+	devices)
+		echo "List of devices attached"
+		printf '%b' "$STUB_ADB_DEVICES"
+		;;
+	exec-out)
+		path="$STUB_GAME_DIR/$5"
+		if [ "$2 $4" != "run-as cat" ] || [ ! -f "$path" ]; then
+			echo "cat: $5: No such file or directory" >&2
+			exit 1
+		fi
+		cat "$path"
+		;;
+	shell)
+		folder="$STUB_GAME_DIR/$5"
+		if [ ! -d "$folder" ]; then
+			echo "ls: $5: No such file or directory" >&2
+			exit 1
+		fi
+		ls -1 "$folder"
+		;;
+	*)
+		echo "stub adb: unexpected call: $*" >&2
+		exit 1
+		;;
+esac

@@ -1,0 +1,17 @@
+{
+	"format": 1,
+	"checklist": "g6",
+	"title": "Gate G6: look, sound, speed",
+	"issue": 1304,
+	"build": "4a94a40",
+	"started": "2026-11-30T01:05:00Z",
+	"updated": "2026-11-30T01:30:00Z",
+	"counts": {"pass": 2, "fail": 1, "skip": 0, "open": 2},
+	"steps": [
+		{"id": "base_room", "part": "Home base", "do": "Sit in the home base on preset 1 and look around.", "mark": "pass", "remark": "", "time": "2026-11-30T01:10:00Z", "preset": 1, "source": "page", "note": "g6_base_room_20261130T011000Z.wav"},
+		{"id": "base_stations", "part": "Home base", "do": "Craft, fit and launch from the stations by pointing.", "mark": "fail", "remark": "unclear", "time": "2026-11-30T01:12:00Z", "preset": 1, "source": "page"},
+		{"id": "base_reading", "part": "Home base", "do": "Spend two minutes reading every station from the seat.", "mark": null},
+		{"id": "map_place", "part": "In the mine", "do": "Open the map.", "mark": "pass", "remark": "", "time": "2026-11-30T01:20:00Z", "preset": 2, "source": "page"},
+		{"id": "voice_note", "part": "In the mine", "do": "Record a spoken note.", "mark": null, "note": "g6_voice_note_20261130T012500Z.wav"}
+	]
+}

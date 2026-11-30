@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Stub whisper.cpp for tools/test_pull_checklist.sh: prints a line naming the
+# note it was given, as `whisper-cli -m <model> -f <wav> ... -nt -np` prints the text.
+set -euo pipefail
+model=""
+file=""
+while [ "$#" -gt 0 ]; do
+	case "$1" in
+		-m) model="$2"; shift 2 ;;
+		-f) file="$2"; shift 2 ;;
+		*) shift ;;
+	esac
+done
+if [ ! -f "$model" ] || [ ! -f "$file" ]; then
+	echo "stub whisper: missing model or file" >&2
+	exit 1
+fi
+echo " heard in $(basename "$file")"
