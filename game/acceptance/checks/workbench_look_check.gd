@@ -10,14 +10,16 @@ extends RefCounted
 ## After the replay the hub opens on the run with the profile and fitting in
 ## scratch files, as `workbench_tree_check.gd` does. Scripted stick and A
 ## presses take the Workbench into use. With it settled forward the picture
-## must paint at least the look file's `min_picture_share` of the face (bands
-## count only where they stand out by `min_band_contrast`), its nodes at least
-## `min_node_share`, no
-## caption line may be taller than the node or the cost icon it describes,
-## the caption must name the selected node and carry its cost icons, no row of
-## words may show beside the title, and every node's icon must subtend at
-## least `min_icon_deg` from the seat. One screenshot is saved (skipped on a
-## headless display). Whether the tree reads at a glance stays a headset check.
+## must paint at least the look file's `min_picture_share` of the station
+## template's picture side (bands count only where they stand out by
+## `min_band_contrast`), its nodes at least `min_node_share`, no card line may
+## be taller than the node or the card icon it describes, the card (#1647)
+## must stand in the template's box with its four rows in order, name the
+## selected node and carry its need icons, no row of words may show beside the
+## title, every node's icon must subtend at least `min_icon_deg` from the seat
+## and every node's pick target the template's `min_target_deg`. One
+## screenshot is saved (skipped on a headless display). Whether the tree and
+## card read at a glance stays a headset check.
 
 const CHECK: String = "workbench_look"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
@@ -76,40 +78,56 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 		contrasts[branch] = snappedf(picture.band_contrasts()[branch], 0.01)
 	measurements["band_contrast"] = contrasts
 	measurements["node_m"] = size
-	measurements["caption"] = picture.caption.words()
-	measurements["caption_line_m"] = snappedf(picture.caption.line_m(), 0.0001)
-	measurements["cost_icons"] = picture.caption.cost_icons.size()
+	measurements["card"] = picture.card.words()
+	measurements["card_rows"] = picture.card.rows().map(func(row: Dictionary) -> String: return row["kind"])
+	measurements["card_line_m"] = snappedf(picture.card.line_m(), 0.0001)
+	measurements["cost_icons"] = picture.card.cost_icons.size()
 	var least: float = icon_deg(view, hub.room)
 	measurements["icon_deg"] = snappedf(least, 0.01)
 	if least < picture.min_icon_deg():
 		return [AcceptanceReport.RESULT_FAIL, "a node's icon is %.2f° from the seat, the look file asks %.2f°" % [
 			least, picture.min_icon_deg()]]
+	var target: float = target_deg(view, hub.room, model.config.craft_tree.pick_radius_m * 2.0)
+	var wanted: float = HubStationTemplate.load_file()["min_target_deg"]
+	measurements["target_deg"] = snappedf(target, 0.01)
+	if target < wanted:
+		return [AcceptanceReport.RESULT_FAIL, "a node's pick target is %.2f° from the seat, the template asks %.2f°" % [
+			target, wanted]]
 	measurements["screenshot"] = _screenshot(runner, step_id)
-	return [AcceptanceReport.RESULT_PASS, "the tree paints %.2f of the face (at least %.2f asked), caption %s" %
-		[picture.picture_share, picture.min_picture_share(), picture.caption.words()]]
+	return [AcceptanceReport.RESULT_PASS, "the tree paints %.2f of the picture side (at least %.2f asked), card %s" %
+		[picture.picture_share, picture.min_picture_share(), picture.card.words()]]
 
 
 ## What is wrong with the Workbench's filled screen, or "": the picture's own
-## measures (`HubTreePicture.problem`), `named` first on the caption with its
-## cost icons, no row of words beside the title and no word on the tree
-## outside the caption.
+## measures (`HubTreePicture.problem`), the card's four rows in order inside
+## the template's box, `named` first on the card with its need icons, no row
+## of words beside the title and no word on the tree outside the card.
 static func screen_problem(stations: HubStations, view: HubTreeView, named: String, size: float) -> String:
 	if view == null or not view.visible or view.nodes.is_empty():
 		return "the Workbench draws no tree"
 	var problem: String = view.picture.problem(size)
 	if problem != "":
 		return problem
-	var caption: HubTreeCaptionView = view.picture.caption
-	if named == "" or caption.words().is_empty() or caption.words()[0] != named:
-		return "the caption reads %s, the selected node is %s" % [caption.words(), named]
-	if view.states.get(view.selected_node, "") != HubTreeView.BUILT and caption.cost_icons.is_empty():
+	var card: HubItemCardView = view.picture.card
+	var kinds: Array[String] = []
+	for row: Dictionary in card.rows():
+		kinds.append(row["kind"])
+	if kinds != HubItemCardView.ROWS:
+		return "the card's rows are %s, not %s" % [kinds, HubItemCardView.ROWS]
+	var box: Rect2 = HubStationTemplate.card_rect(HubStationTemplate.load_file()).grow(0.0001)
+	for row: Dictionary in card.rows():
+		if float(row["top"]) > box.end.y or float(row["bottom"]) < box.position.y:
+			return "the card's %s row leaves the template's card box" % row["kind"]
+	if named == "" or card.words().is_empty() or card.words()[0] != named:
+		return "the card reads %s, the selected node is %s" % [card.words(), named]
+	if view.states.get(view.selected_node, "") != HubTreeView.BUILT and card.cost_icons.is_empty():
 		return "the selected node's cost is drawn with no component icons"
 	if stations.texts().size() != 1:
 		return "the screen still shows rows of words: %s" % [stations.texts()]
 	for found: Node in view.find_children("*", "Label3D", true, false):
 		var label: Label3D = found as Label3D
-		if HubScreenMeasure.shown_under(label, view) and label.text.strip_edges() != "" and not caption.is_ancestor_of(label):
-			return "\"%s\" is written on the tree outside the caption" % label.text
+		if HubScreenMeasure.shown_under(label, view) and label.text.strip_edges() != "" and not card.is_ancestor_of(label):
+			return "\"%s\" is written on the tree outside the card" % label.text
 	return ""
 
 
@@ -120,6 +138,16 @@ static func icon_deg(view: HubTreeView, seat: Node) -> float:
 		var icon: HubIcon = view.nodes[id].get_node("Icon") as HubIcon
 		var at: Transform3D = HubScreenMeasure.in_space_of(icon, seat)
 		least = minf(least, HubScreenMeasure.angle_deg(icon.size_m * at.basis.get_scale().y, at.origin.length()))
+	return least
+
+
+## The angle the smallest node's pick target, `across` metres on the face,
+## subtends from `seat`'s origin.
+static func target_deg(view: HubTreeView, seat: Node, across: float) -> float:
+	var least: float = INF
+	for id: String in view.nodes:
+		var at: Transform3D = HubScreenMeasure.in_space_of(view.nodes[id], seat)
+		least = minf(least, HubScreenMeasure.angle_deg(across * at.basis.get_scale().y, at.origin.length()))
 	return least
 
 

@@ -125,7 +125,7 @@ func test_wrapped_lines_stay_on_the_face_with_the_selection() -> String:
 			var picture: HubFittingPicture = HubFittingPicture.of(stations.view(id))
 			var tree: HubTreeView = stations.tree_view(id)
 			var captioned: bool = (picture != null and picture.filled and not picture.caption.lines().is_empty()) \
-				or (tree != null and tree.picture.visible and not tree.picture.caption.words().is_empty())
+				or (tree != null and tree.picture.visible and not tree.picture.card.words().is_empty())
 			if result == "" and hub.selected_line() > 0 and not captioned and not shown.any(func(line: String) -> bool:
 					return line.begins_with(mark)):
 				result = "the %s station's selected row is off its face: %s" % [id, shown]

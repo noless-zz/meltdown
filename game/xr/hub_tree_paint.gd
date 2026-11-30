@@ -4,14 +4,14 @@ extends RefCounted
 ## The part of the Workbench's screen the filled tech tree actually paints
 ## (#1556, CRW-2, GFX-2): the shapes only, so a unit test can hold the share
 ## to the look file without drawing anything. The shapes are what
-## `HubTreeView` and `HubTreeCaptionView` draw: each node's frame (a built
-## node's square, a ready node's round frame, a locked node's smaller icon),
-## the selected node's ring, every edge, the caption's cost icons and their
-## short rings, the branch bands' stripes, and a branch band only when it
+## `HubTreeView` draws: each node's frame (a built node's square, a ready
+## node's round frame, a locked node's smaller icon), the selected node's
+## ring, every edge, the branch bands' stripes, and a branch band only when it
 ## stands out from the screen by the look file's `min_band_contrast`; a band
-## the eye barely sees is backdrop, not picture. The caption's words stand on
-## plates of the screen's own colour and are left out, though an icon under
-## a word still counts.
+## the eye barely sees is backdrop, not picture. Words are left out, though an
+## icon under a word still counts. Since #1647 the selected node's card stands
+## beside the picture (`HubStationTemplate`), so `HubTreePicture` plans the
+## picture side alone and gives no icons, rings or words.
 ##
 ## Counting is tens of milliseconds in GDScript, far past a 90 Hz frame
 ## (PRF-2), so `plan` counts nothing and `HubTreePicture` calls `share_of` only

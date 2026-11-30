@@ -129,9 +129,9 @@ static func _workbench_shows_costs(main: Node, hub: HubWiring, measurements: Dic
 static func _caption(hub: HubWiring) -> Array[String]:
 	var view: HubTreeView = hub.stations.tree_view(hub.stations.in_use)
 	var out: Array[String] = []
-	if view != null and view.visible and view.picture.visible and view.picture.caption.visible:
-		out.append_array(view.picture.caption.words())
-		out.append_array(AcceptanceWorkbenchCosts.caption_lines(hub.text.model, view.picture.caption))
+	if view != null and view.visible and view.picture.visible and view.picture.card.visible:
+		out.append_array(view.picture.card.words())
+		out.append_array(AcceptanceWorkbenchCosts.caption_lines(hub.text.model, view.picture.card))
 	return out
 
 
