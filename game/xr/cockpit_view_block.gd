@@ -9,8 +9,8 @@ extends RefCounted
 ## forward cone they may cover. Without the key the budget is 0 and the old
 ## rule holds, so the other files mean what they meant before.
 ##
-## The budget is a measure, not a parse check: sampling the cone costs a few
-## hundred thousand ray tests, too much for a preset switch on the headset,
+## The budget is a measure, not a parse check: sampling the cone casts about
+## 43,000 rays (120 rings by 360 spokes), too much for a preset switch on the headset,
 ## so `test_cockpit_view_block.gd` measures every shipped file in CI.
 ## View only (ARC-3, CMF-6).
 
