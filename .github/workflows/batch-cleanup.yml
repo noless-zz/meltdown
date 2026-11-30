@@ -1,0 +1,49 @@
+name: Batch branch cleanup
+
+# The Reviewer tests approved pull requests together on a temporary
+# batch-<date>-<time> branch behind a draft pull request (docs/routines/reviewer.md,
+# step 3). The scheduled runs cannot delete branches, so this removes them
+# (issue #1667). It only ever deletes branches named batch-* that have no open
+# pull request, it checks out no code, and it uses no secret but the run's token.
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  cleanup:
+    name: Delete finished batch branches
+    # Only for a batch test of this repository, never a fork's pull request.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (startsWith(github.head_ref, 'batch-') &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Delete batch branches with no open pull request
+        run: |
+          owner="${GH_REPO%%/*}"
+          gh api --paginate "repos/${GH_REPO}/git/matching-refs/heads/batch-" --jq '.[].ref' |
+            while IFS= read -r ref; do
+              branch="${ref#refs/heads/}"
+              case "$branch" in
+                batch-*) ;;
+                *) continue ;;
+              esac
+              open="$(gh api "repos/${GH_REPO}/pulls?state=open&head=${owner}:${branch}" --jq 'length')"
+              if [ "$open" -eq 0 ]; then
+                echo "Deleting $branch"
+                gh api -X DELETE "repos/${GH_REPO}/git/refs/heads/${branch}"
+              else
+                echo "Keeping $branch: its batch test is still open"
+              fi
+            done
