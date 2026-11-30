@@ -50,8 +50,9 @@ and the requirements only.
         point to, comment on each with the failing tests and the other pull requests of
         the batch, clear its `approved` label, and test what is left once more. A run
         makes at most two batch tests; what is still untested waits for the next run.
-     4. Close the draft pull request and delete the batch branch, green or red. A batch
-        branch is never merged.
+     4. Close the draft pull request, green or red. A batch branch is never merged. Do
+        not try to delete it: a scheduled run cannot delete branches, and the
+        `Batch branch cleanup` workflow removes it when the draft is closed (issue #1667).
      One pull request alone needs no batch: its own CI is the test. Devlog-only pull
      requests are not part of a batch.
    - **Stacked pull requests** merge in order. Merge the earlier part first; then update
