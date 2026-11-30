@@ -1,0 +1,222 @@
+class_name LightBudget
+extends Node
+
+## The dynamic light budget (#1592, GFX-4, PRF-2, PRF-8): at most
+## `max_in_view` dynamic lights in view, the headlight and the cockpit lamp
+## included. Those two are never handled here and so are always kept; their
+## `reserved_slots` come off the top, and the budget lights at most the rest of
+## its own lights, nearest the camera first.
+##
+## Owners (`SceneLights`, `BoltLights` for `ProjectileView`, `ReactorView`)
+## never set a budgeted light's energy themselves: they hand the energy they
+## want to `want`, as often as they like. The budget writes `wanted * level`,
+## where the level fades from 0 to 1 over `fade_seconds` for a light joining
+## the kept set and back to 0 for one leaving it, so no lamp pops. A joining
+## light starts only once a leaving one is fully dark, so the count of lit
+## lights never passes the budget on any frame, mid-fade included.
+##
+## Without a budget in the tree (unit tests of one owner, the hub) `want`
+## writes the energy straight through, as before #1592. One budget lives in
+## the main scene. Pure view: it reads light and camera positions and writes
+## only light energies, never simulation state (MP-2).
+
+const NODE_NAME: String = "LightBudget"
+## The budget itself, so an owner can find it from any of its lights.
+const GROUP: StringName = &"meltdown_light_budget"
+## Every light an owner has handed to `want`.
+const LIGHTS_GROUP: StringName = &"meltdown_budgeted_lights"
+const META_WANTED: StringName = &"light_budget_wanted"
+const META_LEVEL: StringName = &"light_budget_level"
+
+## Set when the last look file was rejected; empty otherwise.
+var look_error: String = ""
+## Dynamic lights allowed in view in all (GFX-4).
+var max_in_view: int = LightBudgetLook.FALLBACK["max_in_view"]
+## Lights outside the budget that are always kept: headlight, cockpit lamp.
+var reserved_slots: int = LightBudgetLook.FALLBACK["reserved_slots"]
+## Seconds a light takes to fade fully in or out.
+var fade_seconds: float = LightBudgetLook.FALLBACK["fade_seconds"]
+
+
+func _init() -> void:
+	name = NODE_NAME
+	add_to_group(GROUP)
+	load_look()
+
+
+func _enter_tree() -> void:
+	if not get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.connect(_on_node_added)
+	# Lights handed over before the budget arrived wrote their energy straight.
+	for light: Light3D in lights():
+		_apply(light)
+
+
+func _exit_tree() -> void:
+	if get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
+
+
+func _process(delta: float) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	advance(delta, camera.global_position if camera != null else Vector3.ZERO)
+
+
+## Applies the look file at `path`. A missing or rejected file keeps the
+## built-in numbers, sets `look_error` and pushes a warning naming the field.
+## Returns `look_error`.
+func load_look(path: String = LightBudgetLook.DEFAULT_FILE) -> String:
+	var values: Dictionary = LightBudgetLook.parse(FileAccess.get_file_as_string(path)) \
+		if FileAccess.file_exists(path) else {"error": "file not found"}
+	look_error = ""
+	if values.has("error"):
+		look_error = "%s: %s" % [path, values["error"]]
+		push_warning("LightBudget uses the built-in numbers; %s" % look_error)
+		values = LightBudgetLook.FALLBACK
+	max_in_view = int(values["max_in_view"])
+	reserved_slots = int(values["reserved_slots"])
+	fade_seconds = float(values["fade_seconds"])
+	return look_error
+
+
+## Hands `light` the energy its owner wants. With a budget in the light's tree
+## the light gets that energy scaled by its fade level; without one, all of it.
+static func want(light: Light3D, energy: float) -> void:
+	light.set_meta(META_WANTED, maxf(energy, 0.0))
+	if not light.is_in_group(LIGHTS_GROUP):
+		light.add_to_group(LIGHTS_GROUP)
+	if find(light) != null:
+		_apply(light)
+	else:
+		light.light_energy = maxf(energy, 0.0)
+
+
+## The budget in `node`'s tree, or null.
+static func find(node: Node) -> LightBudget:
+	if node == null or not node.is_inside_tree():
+		return null
+	return node.get_tree().get_first_node_in_group(GROUP) as LightBudget
+
+
+## The energy `light`'s owner last asked for, or 0.
+static func wanted_of(light: Light3D) -> float:
+	return float(light.get_meta(META_WANTED, 0.0))
+
+
+## How far `light` is faded in, 0 to 1; a light the budget has not lit is 0.
+static func level_of(light: Light3D) -> float:
+	return float(light.get_meta(META_LEVEL, 0.0))
+
+
+## Budgeted lights it may light at once.
+func slots() -> int:
+	return maxi(max_in_view - reserved_slots, 0)
+
+
+## Every budgeted light in this tree.
+func lights() -> Array[Light3D]:
+	var found: Array[Light3D] = []
+	if not is_inside_tree():
+		return found
+	for node: Node in get_tree().get_nodes_in_group(LIGHTS_GROUP):
+		if node is Light3D:
+			found.append(node as Light3D)
+	return found
+
+
+## Budgeted lights shown, wanting energy and so worth lighting.
+static func candidates(all: Array[Light3D]) -> Array[Light3D]:
+	var wanting: Array[Light3D] = []
+	for light: Light3D in all:
+		if shown(light) and wanted_of(light) > 0.0:
+			wanting.append(light)
+	return wanting
+
+
+## The at most `count` of `wanting` nearest `viewer`, nearest first. Equal
+## distances keep the order of `wanting`, so the choice is the same each frame.
+static func nearest(wanting: Array[Light3D], viewer: Vector3, count: int) -> Array[Light3D]:
+	var order: Array[int] = []
+	var distances: Array[float] = []
+	for index: int in wanting.size():
+		order.append(index)
+		distances.append(viewer.distance_squared_to(where(wanting[index])))
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return distances[a] < distances[b] or (distances[a] == distances[b] and a < b))
+	var kept: Array[Light3D] = []
+	for index: int in order.slice(0, maxi(count, 0)):
+		kept.append(wanting[index])
+	return kept
+
+
+## Moves every fade on by `seconds`, keeping the lights nearest `viewer`, and
+## writes each budgeted light's energy.
+func advance(seconds: float, viewer: Vector3) -> void:
+	step(lights(), seconds, viewer)
+
+
+## `advance` for the lights `all`; public so tests can drive it without a tree.
+func step(all: Array[Light3D], seconds: float, viewer: Vector3) -> void:
+	var kept: Array[Light3D] = nearest(candidates(all), viewer, slots())
+	var fade: float = maxf(seconds, 0.0) / fade_seconds
+	var lit: int = 0
+	# Leaving lights first, so one that goes dark now frees its slot this frame.
+	for light: Light3D in all:
+		if not shown(light):
+			light.set_meta(META_LEVEL, 0.0)  # Hidden, so nothing shows the drop.
+		elif not kept.has(light):
+			light.set_meta(META_LEVEL, maxf(level_of(light) - fade, 0.0))
+		if shown(light) and level_of(light) > 0.0:
+			lit += 1
+	for light: Light3D in kept:
+		var level: float = level_of(light)
+		if level > 0.0:
+			light.set_meta(META_LEVEL, minf(level + fade, 1.0))
+		elif fade > 0.0 and lit < slots():
+			light.set_meta(META_LEVEL, minf(fade, 1.0))
+			lit += 1
+	for light: Light3D in all:
+		_apply(light)
+
+
+## Budgeted lights shown with energy above zero, for tests and reports.
+func lit_count() -> int:
+	var count: int = 0
+	for light: Light3D in lights():
+		if shown(light) and light.light_energy > 0.0:
+			count += 1
+	return count
+
+
+## False when `light` or a parent is hidden. Walked by hand, unlike
+## `is_visible_in_tree`, so it also answers outside a tree (unit tests).
+static func shown(light: Light3D) -> bool:
+	var node: Node = light
+	while node != null:
+		if node is Node3D and not (node as Node3D).visible:
+			return false
+		node = node.get_parent()
+	return true
+
+
+## Where `light` is, from its parents' transforms when it is not in a tree.
+static func where(light: Light3D) -> Vector3:
+	if light.is_inside_tree():
+		return light.global_position
+	var at: Transform3D = light.transform
+	var parent: Node = light.get_parent()
+	while parent is Node3D:
+		at = (parent as Node3D).transform * at
+		parent = parent.get_parent()
+	return at.origin
+
+
+static func _apply(light: Light3D) -> void:
+	light.light_energy = wanted_of(light) * level_of(light)
+
+
+func _on_node_added(node: Node) -> void:
+	# A light handed over while outside the tree had its full energy; it starts
+	# dark here instead, before any frame can draw or count it.
+	if node is Light3D and node.has_meta(META_WANTED):
+		_apply(node as Light3D)

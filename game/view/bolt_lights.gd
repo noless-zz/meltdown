@@ -114,5 +114,5 @@ func _add_light(light_range: float, energy: float, color: Color) -> void:
 
 static func _style(lamp: OmniLight3D, light_range: float, energy: float, color: Color) -> void:
 	lamp.omni_range = light_range
-	lamp.light_energy = energy
+	LightBudget.want(lamp, energy)  # Faded in and out by the budget (#1592, GFX-4).
 	lamp.light_color = color
