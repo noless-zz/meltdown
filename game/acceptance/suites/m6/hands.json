@@ -7,6 +7,12 @@
 			"time_limit_seconds": 300,
 			"checks": ["outcome", "no_script_errors", "aim_ray_targets"],
 			"expected_outcome": "ESCAPED"
+		},
+		{
+			"id": "trigger_selects",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "trigger_selects"]
 		}
 	]
 }
