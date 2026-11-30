@@ -219,8 +219,11 @@ static func menu_problem(main: Node, rig: Node, menu: DevMenu, hand: String) -> 
 
 ## Points at the open menu's Close row and pulls the pointing hand's trigger
 ## (#1538): "" once the menu has closed, else what went wrong. The other hand's
-## trigger is pulled first and must close nothing.
-static func menu_close_by_trigger(main: Node, rig: Node, menu: DevMenuWiring, hand: String) -> String:
+## trigger is pulled first and must close nothing. `pull_with`, when given, is
+## `func(main, hand)` in place of `pull` here (the `trigger_selects` test).
+static func menu_close_by_trigger(main: Node, rig: Node, menu: DevMenuWiring, hand: String,
+		pull_with: Callable = Callable()) -> String:
+	var pulling: Callable = pull_with if pull_with.is_valid() else pull
 	var shown: int = menu.menu.shown_rows().size()
 	for line: int in shown:
 		var target: Vector3 = menu.menu.transform * Vector3(0.0, menu.menu.shown_rows()[line].position.y, 0.0)
@@ -228,10 +231,10 @@ static func menu_close_by_trigger(main: Node, rig: Node, menu: DevMenuWiring, ha
 		frame(main)
 		if menu.menu.model.kind() != DevMenuSpec.KIND_CLOSE:
 			continue
-		pull(main, other(hand))
+		pulling.call(main, other(hand))
 		if not menu.is_open():
 			return "the other hand's trigger confirmed Close"
-		pull(main, hand)
+		pulling.call(main, hand)
 		AimHand.clear_scripted(rig)
 		return "" if not menu.is_open() else "the pointing hand's trigger on Close left the menu open"
 	AimHand.clear_scripted(rig)
