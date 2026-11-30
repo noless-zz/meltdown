@@ -60,7 +60,7 @@ static func judge(model: HubModel, seen: Dictionary[String, Array]) -> String:
 ## for each cost icon on `caption`, its component and count read back into
 ## the line `cost_line` names, so the walk judges the picture as it did the
 ## rows. [] while the caption shows no cost.
-static func caption_lines(model: HubModel, caption: HubTreeCaptionView) -> Array[String]:
+static func caption_lines(model: HubModel, caption: HubItemCardView) -> Array[String]:
 	var out: Array[String] = []
 	var words: HubWords = model.config.words
 	var counts: Array[String] = caption.counts()

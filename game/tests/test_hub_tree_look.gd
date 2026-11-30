@@ -22,11 +22,9 @@ func test_a_bad_file_is_refused_naming_its_key() -> String:
 	var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HubTreeLook.DEFAULT_FILE))
 	var cases: Dictionary = {
 		"min_picture_share": 1.5,
-		"cost_icon_m": "big",
-		"max_numbers": 1.5,
+		"min_icon_deg": "big",
 		"band_colors": {"weapons": [0.1, 0.1, 0.1]},
 		"stripe_colors": [0.1, 0.1, 0.1],
-		"number_join": 3,
 		"band_bottom_m": 0.09,
 		"min_band_contrast": 0.5,
 		"min_node_share": true,
@@ -42,8 +40,8 @@ func test_a_bad_file_is_refused_naming_its_key() -> String:
 	if not str(HubTreeLook.parse(JSON.stringify(extra)).get("error", "")).contains("glow"):
 		return "an unknown key was accepted"
 	var missing: Dictionary = good.duplicate(true)
-	missing.erase("item_gap_m")
-	if not str(HubTreeLook.parse(JSON.stringify(missing)).get("error", "")).contains("item_gap_m"):
+	missing.erase("band_stripe_m")
+	if not str(HubTreeLook.parse(JSON.stringify(missing)).get("error", "")).contains("band_stripe_m"):
 		return "a missing key was accepted"
 	return ""
 

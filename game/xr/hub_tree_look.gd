@@ -22,16 +22,13 @@ extends RefCounted
 ## - `band_colors`, `stripe_colors`: each branch's band and stripe
 ##   (`UpgradeDef.BRANCHES`), so branches are told apart by colour as well as
 ##   by place.
-## - `caption_bottom_m`: where the selected node's caption ends at the bottom.
-## - `cost_icon_m`: a cost component's icon; no caption line may be taller.
-## - `item_gap_m`: the room between the caption's items on a line.
-## - `short_ring`: the ring round a component the pilot is short of, in icon sizes.
-## - `max_numbers`: how many of the upgrade's numbers the caption gives.
 ## - `min_icon_deg`: the least angle any node's icon must subtend from the
 ##   seat with the station in use, so an upgrade can be told by its icon. It
 ##   is measured on a locked node, drawn smallest; a full node is about half
-##   as large again. Three tiers and the caption share the face's height.
-## - `number_join`: what stands between two numbers on the caption's line.
+##   as large again.
+##
+## The selected node's card and its sizes are the home base's station
+## template's (`HubStationTemplate`, #1647), as on every station.
 
 const DEFAULT_FILE: String = "res://xr/hub_tree.json"
 const RANGES: Dictionary[String, Array] = {
@@ -41,16 +38,11 @@ const RANGES: Dictionary[String, Array] = {
 	"band_top_m": [-0.12, 0.12],
 	"band_bottom_m": [-0.12, 0.12],
 	"band_stripe_m": [0.0, 0.02],
-	"caption_bottom_m": [-0.12, 0.12],
-	"cost_icon_m": [0.01, 0.1],
-	"item_gap_m": [0.0, 0.05],
-	"short_ring": [1.0, 2.0],
-	"max_numbers": [0.0, 4.0],
 	"min_icon_deg": [0.0, 20.0],
 }
 const COLOR_KEYS: Array[String] = ["band_colors", "stripe_colors"]
-const WHOLE_KEYS: Array[String] = ["max_numbers"]
-const TEXT_KEYS: Array[String] = ["number_join"]
+const WHOLE_KEYS: Array[String] = []
+const TEXT_KEYS: Array[String] = []
 const FALLBACK_COLOR: Color = Color(0.1, 0.1, 0.12)
 
 
@@ -70,9 +62,7 @@ static func fallback() -> Dictionary:
 	for branch: String in UpgradeDef.BRANCHES:
 		colors[branch] = FALLBACK_COLOR
 	return {"min_picture_share": 0.6, "min_node_share": 0.06, "min_band_contrast": 1.7, "band_top_m": 0.072, "band_bottom_m": -0.108, "band_stripe_m": 0.003,
-		"band_colors": colors, "stripe_colors": colors.duplicate(), "caption_bottom_m": -0.106,
-		"cost_icon_m": 0.024, "item_gap_m": 0.008, "short_ring": 1.35, "max_numbers": 2.0,
-		"min_icon_deg": 1.8, "number_join": "  "}
+		"band_colors": colors, "stripe_colors": colors.duplicate(), "min_icon_deg": 1.8}
 
 
 ## The look with numbers as floats and colours as `Color`, or a dictionary
