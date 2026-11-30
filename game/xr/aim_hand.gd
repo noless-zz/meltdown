@@ -16,8 +16,11 @@ extends RefCounted
 ## another way to confirm is added in `confirm_held` alone. The end screens ask
 ## it too. The same hand's trigger confirms beside the button (#1538): the
 ## frame's values carry its pull as `trigger_button`, set by `PointingTrigger`
-## only on a screen, never in flight. The menu button is not part of this: the
-## tap and the reset hold stay on the left controller (decision records 0004, 0009).
+## only on a screen, never in flight. The flat build's Enter confirms too, in
+## both hand modes (`KEYBOARD_CONFIRM`, #1569): it belongs to no hand, so the
+## confirm key does not move when a layout rebinds A or X. The menu button is
+## not part of this: the tap and the reset hold stay on the left controller
+## (decision records 0004, 0009).
 ##
 ## In the flat simulator the controllers report untracked, so tests and
 ## acceptance checks can script a pose per hand (`script_pose`, DEV-6). A
@@ -33,6 +36,9 @@ const STICK: String = "stick"
 const CONFIRM_BUTTON: String = "button_lower"
 ## The button a pulled trigger becomes on a screen (`PointingTrigger`).
 const TRIGGER_PRESS: String = "trigger_press"
+## The button the flat build's confirm key sets (`KeyboardSampler.CONFIRM_KEY`).
+## No mapping binds it, so it never reaches the ship (#1569).
+const KEYBOARD_CONFIRM: String = "confirm_key"
 ## Metadata on the rig holding scripted poses: {hand: Transform3D in the rig's space}.
 const SCRIPTED_META: StringName = &"meltdown_scripted_aim"
 
@@ -92,10 +98,12 @@ static func stick_in(values: Dictionary, p_hand: String) -> Vector2:
 	return values.get(stick_name(p_hand), Vector2.ZERO)
 
 
-## True while `p_hand` confirms in a frame's sampled `values`: its lower button or its pulled trigger.
+## True while `p_hand` confirms in a frame's sampled `values`: its lower
+## button, its pulled trigger, or the flat build's confirm key.
 static func confirm_held(values: Dictionary, p_hand: String) -> bool:
 	var buttons: Dictionary = values.get("buttons", {})
-	return bool(buttons.get(confirm_button(p_hand), false)) or bool(buttons.get(trigger_button(p_hand), false))
+	return bool(buttons.get(confirm_button(p_hand), false)) or bool(buttons.get(trigger_button(p_hand), false)) \
+		or bool(buttons.get(KEYBOARD_CONFIRM, false))
 
 
 ## The aiming hand's controller node under `p_rig`, or null.
