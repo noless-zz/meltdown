@@ -1,0 +1,13 @@
+{
+	"min_picture_share": 0.6,
+	"side_margin_m": 0.012,
+	"top_margin_m": 0.046,
+	"bottom_margin_m": 0.012,
+	"max_stretch": 1.8,
+	"slot_icon_m": 0.036,
+	"min_icon_deg": 3.0,
+	"max_numbers": 2,
+	"caption_gap_m": 0.004,
+	"caption_pad_m": 0.0035,
+	"number_join": "  "
+}

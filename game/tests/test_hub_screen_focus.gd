@@ -120,7 +120,10 @@ func test_wrapped_lines_stay_on_the_face_with_the_selection() -> String:
 			var lines: int = shown.size() - (1 if stations.reason_text() != "" else 0)
 			if result == "" and lines > hub.rows_shown() + 1:
 				result = "the %s station shows %d lines, over %d rows and a note" % [id, lines, hub.rows_shown()]
-			if result == "" and hub.selected_line() > 0 and not shown.any(func(line: String) -> bool:
+			# On the bay's filled picture the caption beside the ringed slot says the selection (#1555).
+			var picture: HubFittingPicture = HubFittingPicture.of(stations.view(id))
+			var captioned: bool = picture != null and picture.filled and not picture.caption.lines().is_empty()
+			if result == "" and hub.selected_line() > 0 and not captioned and not shown.any(func(line: String) -> bool:
 					return line.begins_with(mark)):
 				result = "the %s station's selected row is off its face: %s" % [id, shown]
 			STATIONS_TEST._tap(stations, DevMenuModel.DOWN)
