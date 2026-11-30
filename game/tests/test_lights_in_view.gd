@@ -178,7 +178,8 @@ func test_the_data_file_holds_the_gfx4_limit() -> String:
 		return problem
 	if sampler.max_lights != 8 or sampler.shadow_classes != ALLOWED or sampler.seconds != 60.0:
 		return "read %d, %s, %s" % [sampler.max_lights, sampler.shadow_classes, sampler.seconds]
-	return "" if sampler.cap_issue == 1592 else "the cap issue is %d, not #1592" % sampler.cap_issue
+	# #1592 brought the count under the limit, so no open cap issue is named.
+	return "" if sampler.cap_issue == 0 else "the file still names cap issue #%d" % sampler.cap_issue
 
 
 func test_a_failure_names_the_cap_issue() -> String:
