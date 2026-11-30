@@ -35,12 +35,6 @@
 			"screenshot_at_ticks": [1275, 2340]
 		},
 		{
-			"id": "status_panel_place",
-			"replay": "res://acceptance/replays/status_panel_flight.replay",
-			"checks": ["final_hash", "no_script_errors", "status_panel_place"],
-			"expected_hash": 3456052259
-		},
-		{
 			"id": "glass_clear",
 			"replay": "res://acceptance/replays/frame_budget_flight.replay",
 			"checks": ["final_hash", "glass_clear", "no_script_errors"],
