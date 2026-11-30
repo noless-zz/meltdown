@@ -88,3 +88,10 @@ Decision record 0004 is not edited; this record overrides the parts listed here.
 Done in the issues above: both guns fire on the right trigger; with both slots full the
 click opens the popup and one flick replaces or dumps; X does nothing and the preset still
 changes from the menu.
+
+## Addendum 2026-11-30: the left trigger fires the secondaries (issue #1608)
+
+Secondary weapons now exist: since #1562 (pull request #1627) the left trigger fires the
+secondary slots, through `ShipInput.fire_secondary`, in every layout and on the keyboard.
+This overrides "does nothing until they exist" in the firing table above, and "unbound until
+secondaries exist" in 0004's layout table. The right trigger still fires both primaries.

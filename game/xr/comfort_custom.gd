@@ -20,7 +20,7 @@ const FIELD_NAME: String = "display_name"
 const DEFAULT_NAME: String = "Custom"
 const LOG_PREFIX: String = "Meltdown: custom comfort"
 ## Preset fields the custom file may not set. Look-aim stays off in custom mode,
-## as at presets 3 and 4, until the owner decides (decision record 0010).
+## as at presets 3 and 4: the owner answered no (decision record 0010, #1608).
 const NOT_SETTABLE: Array[String] = ["look_aim"]
 
 ## The preset to use, or null when there is no custom file.
