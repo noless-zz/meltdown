@@ -11,6 +11,11 @@ extends RefCounted
 ##
 ## `press` returns what was confirmed: `mark:<pass|fail|skip>` (with `remark`
 ## to go with it), `do` (the step's action), `pin` or `close`; "" otherwise.
+##
+## Spoken notes (#1541): beside the marks, `note` is held to record. A press
+## on it returns `note`; the wiring starts the microphone and sets
+## `recording`. While recording every other press is ignored, and letting go
+## of confirm returns `note_stop`. `play` plays the step's note back.
 ## Choosing the remark steps it here and returns "". The model only returns
 ## these; marking and acting are the wiring's (ARC-3).
 
@@ -21,8 +26,13 @@ const REMARK: String = "remark"
 const DO: String = "do"
 const PIN: String = "pin"
 const CLOSE: String = "close"
+const NOTE: String = "note"
+const NOTE_STOP: String = "note_stop"
+const PLAY: String = "play"
+## What the note choice says while the microphone is refused (#1541).
+const MIC_REFUSED: String = "microphone not allowed"
 const MARK_PREFIX: String = "mark:"
-const CHOICE_WORDS: Dictionary = {PASS: "Pass", FAIL: "Fail", SKIP: "Skip", PIN: "Pin", CLOSE: "Close"}
+const CHOICE_WORDS: Dictionary = {PASS: "Pass", FAIL: "Fail", SKIP: "Skip", PIN: "Pin", CLOSE: "Close", PLAY: "Play note"}
 
 var session: ChecklistSession
 ## The step shown, an index into the checklist's steps.
@@ -33,6 +43,13 @@ var choice: int = 0
 var remark: String = ""
 ## Why the step's action did nothing, shown under its mark until the next press; "" for none.
 var notice: String = ""
+## Whether a note is being recorded on the step shown; the wiring sets it.
+var recording: bool = false
+## How long the note being recorded has gone, and may go, in seconds.
+var recording_seconds: float = 0.0
+var recording_limit: float = 0.0
+## False once the microphone was refused; the note choice then says so.
+var mic_allowed: bool = true
 
 var _held: Dictionary = {}
 
@@ -61,10 +78,13 @@ func current_step() -> ChecklistStep:
 	return session.checklist.steps[step]
 
 
-## The choices under the step, left to right: the marks, the remark when the
-## step offers any, its action when it has one, then pin and close.
+## The choices under the step, left to right: the marks, the note and its
+## playback when there is one, the remark when the step offers any, its
+## action when it has one, then pin and close.
 func choices() -> Array[String]:
-	var listed: Array[String] = [PASS, FAIL, SKIP]
+	var listed: Array[String] = [PASS, FAIL, SKIP, NOTE]
+	if session.note_of(step) != "":
+		listed.append(PLAY)
 	if not current_step().remarks.is_empty():
 		listed.append(REMARK)
 	if current_step().action != ChecklistStep.ACTION_NONE:
@@ -75,6 +95,8 @@ func choices() -> Array[String]:
 
 ## One frame of named actions held; returns what was confirmed, or "".
 func press(held: Dictionary) -> String:
+	if recording:
+		return _press_recording(held)
 	var result: String = ""
 	var acted: bool = false
 	for action: String in DevMenuModel.ACTIONS:
@@ -97,6 +119,7 @@ func step_remark(direction: int) -> void:
 func choice_text(name: String) -> String:
 	match name:
 		REMARK: return "Remark: %s" % (remark if remark != "" else "none")
+		NOTE: return _note_text()
 		DO: return "Do: %s" % current_step().action_text()
 	return str(CHOICE_WORDS.get(name, name))
 
@@ -117,6 +140,8 @@ func page_lines() -> Array[String]:
 		lines.append("Not marked yet")
 	else:
 		lines.append("Marked %s%s" % [choice_text(marked).to_lower(), " (%s)" % noted if noted != "" else ""])
+	if session.note_of(step) != "":
+		lines[-1] += " · has a spoken note"
 	if notice != "":
 		lines.append(notice)
 	var row: Array[String] = []
@@ -159,3 +184,18 @@ func _confirm() -> String:
 		step_remark(1)
 		return ""
 	return picked
+
+
+## While recording: only letting go of confirm counts, and it stops the note.
+func _press_recording(held: Dictionary) -> String:
+	for action: String in DevMenuModel.ACTIONS:
+		_held[action] = bool(held.get(action, false))
+	return "" if bool(_held[DevMenuModel.CONFIRM]) else NOTE_STOP
+
+
+func _note_text() -> String:
+	if recording:
+		return "Recording %d of %d s, let go to stop" % [int(recording_seconds), int(recording_limit)]
+	if not mic_allowed:
+		return "Note: %s" % MIC_REFUSED
+	return "Hold: record again" if session.note_of(step) != "" else "Hold: record a note"

@@ -9,6 +9,10 @@ config/name="Meltdown"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 
+[audio]
+
+driver/enable_input=true
+
 [physics]
 
 common/physics_ticks_per_second=60

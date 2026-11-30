@@ -27,6 +27,9 @@ extends RefCounted
 ## session the hub waits on, which keeps the stations from the stick and the aim. A
 ## `station` action takes the station into use with the stick's own presses
 ## (`HubStationSelect`); away from the base it does nothing and says so.
+##
+## Each step can carry a spoken note, held on the page's Note choice
+## (`ChecklistNoteWiring`, #1541); it records only while the page is open.
 
 const LOG_PREFIX: String = "Meltdown: checklist"
 ## The solo session's pause reason while the page is open (`LocalSession.set_paused`).
@@ -49,6 +52,8 @@ var save_error: String = ""
 var release: DevMenuRelease = DevMenuRelease.new()
 ## The hub, whose stations a `station` action uses; null in tests without one.
 var hub: HubWiring = null
+## The steps' spoken notes (#1541); tests give it a fake recorder before `attach`.
+var notes: ChecklistNoteWiring = ChecklistNoteWiring.new()
 
 var _dev_menu: DevMenuWiring = null
 var _comfort: ComfortWiring = null
@@ -90,6 +95,7 @@ func attach(rig: Node3D, dev_menu: DevMenuWiring, comfort: ComfortWiring, level_
 	_session_of = session_of
 	commit = p_commit
 	hub = p_hub
+	notes.attach(session, model, store, p_commit, rig)
 	if dev_menu != null:
 		if not apply_choice.is_valid():
 			apply_choice = dev_menu.apply
@@ -122,11 +128,13 @@ func open() -> void:
 
 ## Shrinks the page to the next step's line.
 func pin() -> void:
+	notes.stop()
 	if page != null:
 		page.show_pinned(model.pinned_line(), _head())
 
 
 func close() -> void:
+	notes.stop()
 	if page != null:
 		page.hide_page()
 
@@ -146,8 +154,9 @@ func read(values: Dictionary) -> Dictionary:
 	var was_open: bool = is_open()
 	if was_open:
 		act(model.press(DevMenuWiring.actions(values, _hand())))
-		if is_open():
-			page.refresh(model.page_lines())
+	notes.tend(is_open())
+	if was_open and is_open():
+		page.refresh(model.page_lines())
 	_pause(is_open())
 	if not is_open() and not was_open:
 		return release.filter(values)
@@ -158,6 +167,8 @@ func read(values: Dictionary) -> Dictionary:
 
 ## Acts on a result of `ChecklistPageModel.press`.
 func act(result: String) -> void:
+	if notes.act(result):
+		return
 	if result.begins_with(ChecklistPageModel.MARK_PREFIX):
 		mark(result.substr(ChecklistPageModel.MARK_PREFIX.length()))
 	elif result == ChecklistPageModel.DO:
