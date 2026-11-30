@@ -46,7 +46,7 @@ func test_bad_loop_replay_values_are_rejected() -> String:
 		_step_json("\"loop_replay\": true", "[\"frame_budget\", \"no_script_errors\"]").replace(
 			"\"replay\": \"%s\", " % SHORT_REPLAY, ""): "lists no replay",
 		"{\"name\": \"x\", \"steps\": [{\"id\": \"s\", \"replay\": \"%s\", \"checks\": [\"ship_alive\"], " % SHORT_REPLAY
-			+ "\"loop_replay\": true}]}": "needs the frame_budget check",
+			+ "\"loop_replay\": true}]}": "needs the frame_budget or lights_in_view check",
 	}
 	for text: String in cases:
 		var suite: AcceptanceSuite = AcceptanceSuite.parse_json(text)
