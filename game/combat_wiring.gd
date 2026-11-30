@@ -26,6 +26,8 @@ var miner_view: MinerView = null
 var ships_view: OtherShipsView = null
 ## Says on the hold row what was just picked up or slotted (#605).
 var hold_messages: HoldMessages = HoldMessages.new()
+## What the console's read-outs say for a moment: hold, pickups, miners (#1597).
+var console_cues: ConsoleCues = ConsoleCues.new()
 ## The positional sound cues (#1290), beside the bolts once `attach` has run.
 var sound_cues: SoundCues = null
 ## The reverb of the room the ship is in (#1291), on the bus the cues play on.
@@ -122,14 +124,15 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 			panel.flash_bar(true, hit_flash.bar_color, hit_flash.bar_amount(HitFlash.HULL))
 		panel.show_hold(held_part(ship))
 		panel.show_weapons(weapon_names(ship))
-		var message: String = hold_messages.update(ship.hold, ship.primary_ids)
+		var message: String = hold_messages.update(ship.hold, ship.primary_ids, session.sim.get_instance_id())
 		var in_run: bool = run != null and run.state != null
 		panel.tally_row.advance(delta)
-		var counted: String = panel.tally_row.show_counts(session.sim.collected.duplicate(),
+		# A rise is cued on the console's Carried or Miners line, never on the hold's (#1597).
+		panel.tally_row.show_counts(session.sim.collected.duplicate(),
 			RunWiring.rescued_in(session.sim), run.state.banked.duplicate() if in_run else {}, in_run)
-		panel.show_hold_message(counted if counted != "" else message)
-	# After the panel, which still words the hold's messages and counts the tally (#1462).
-	ConsoleReadouts.feed(frame, ConsoleReadoutValues.take(ship, panel, gauges))
+		panel.show_hold_message(message)
+		console_cues.take(hold_messages, panel.tally_row.tally, delta)
+	ConsoleReadouts.feed(frame, ConsoleReadoutValues.take(ship, panel, gauges, console_cues))
 	if projectile_view == null:
 		return
 	if camera != null:
@@ -256,8 +259,7 @@ func show_hit_flash(delta: float) -> void:
 		hit_overlay.show_flash(hit_flash.side, hit_flash.edge_opacity(), hit_flash.edge_color)
 
 
-## Reads the hit-flash file at `path`. A rejected file is printed once and
-## gives null, so no edge or bar flashes rather than one with guessed values.
+## The hit-flash file at `path`; a rejected one is printed and gives null, so nothing flashes.
 static func load_hit_flash(path: String) -> HitFlash:
 	var flash: HitFlash = HitFlash.load_file(path)
 	if flash.error != "":
@@ -266,8 +268,7 @@ static func load_hit_flash(path: String) -> HitFlash:
 	return flash
 
 
-## The part `ship`, a session copy, would slot next: the first id in its hold,
-## or "" when the hold is empty. The hold row shows the id.
+## The part `ship`, a session copy, would slot next: its hold's first id, or "".
 static func held_part(ship: ShipState) -> String:
 	return ship.hold[0] if not ship.hold.is_empty() else ""
 
@@ -290,9 +291,8 @@ static func weapon_names(ship: ShipState) -> Array[String]:
 	return names
 
 
-## How far a shot from `ship`'s longest-reaching primary weapon flies, in
-## metres: its speed times its lifetime, or 0 with both slots empty. Both slots
-## fire together (#1261), so the reticle reaches as far as the furthest shot.
+## How far, in metres, a shot from `ship`'s longest-reaching primary flies (0 with
+## both slots empty): both fire together (#1261), so the reticle reaches the furthest.
 static func weapon_range(ship: ShipState) -> float:
 	var weapon: WeaponDef = ship.aim_primary()
 	if weapon == null:

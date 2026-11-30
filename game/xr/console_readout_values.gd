@@ -4,8 +4,9 @@ extends RefCounted
 ## What the console's read-outs show this frame (#1462): plain copies taken
 ## once per frame from the ship and the status panel's tally and hold row, so
 ## a read-out never holds the ship or the session and cannot write either
-## (ARC-3, MP-2). The panel no longer draws, but it still words the hold and
-## counts the pickups, and the dev menu's Info section still reads it.
+## (ARC-3, MP-2). The panel no longer draws, but it still counts the pickups,
+## and the dev menu's Info section still reads it. What just happened shows
+## through `ConsoleCues` (#1597).
 
 ## Shown for an empty weapon slot, and for an empty hold.
 const EMPTY: String = "empty"
@@ -14,7 +15,7 @@ const EMPTY: String = "empty"
 var primary: Array[String] = []
 ## Each secondary slot's weapon name, "" for an empty slot.
 var secondary: Array[String] = []
-## The part in the hold, or the hold row's message while one is up; "" empty.
+## The part in the hold, "" when empty.
 var held: String = ""
 ## What this level's flight carries, worded as the tally words it.
 var carried: String = ""
@@ -22,25 +23,34 @@ var carried: String = ""
 var miners: int = 0
 ## Seconds to the meltdown; negative when none runs.
 var countdown: float = -1.0
+## The cue words standing in for a line's value, by `CockpitReadout` kind (#1597).
+var cued: Dictionary[String, String] = {}
+## The colour a cued line's value is drawn in.
+var cue_color: Color = Color.WHITE
 
 
-## The values for `ship` and `panel` (either may be null) and `gauges`'s countdown.
-static func take(ship: ShipState, panel: StatusPanel, gauges: ShipGauges) -> ConsoleReadoutValues:
+## The values for `ship` and `panel` (either may be null), `gauges`'s countdown
+## and, when given, the lines `cues` has a cue up on (#1597): a cue stands in
+## for its line's value and draws in the cue colour. A miner or a component
+## never reaches the Held line; only the hold's own moments do.
+static func take(ship: ShipState, panel: StatusPanel, gauges: ShipGauges,
+		cues: ConsoleCues = null) -> ConsoleReadoutValues:
 	var values: ConsoleReadoutValues = ConsoleReadoutValues.new()
 	if ship != null:
 		values.primary = CombatWiring.weapon_names(ship)
 		values.secondary = slot_names(ship.secondary_slots)
 		values.held = CombatWiring.held_part(ship).capitalize()  # "needle_gun" reads "Needle Gun".
 	if panel != null:
-		# What just happened to the hold ("+1 Cell Salt", "Miner aboard") outranks
-		# the part for the look's `message_seconds`, as it did on the panel.
-		if panel.hold_message_seconds_left() > 0.0:
-			values.held = str(panel.texts().get(StatusPanel.HOLD_NAME, values.held))
 		var tally: StatusPanelTally = panel.tally_row.tally
 		values.carried = tally.items_text(tally.carried)
 		values.miners = tally.miners
 	if gauges != null:
 		values.countdown = gauges.countdown
+	if cues != null:
+		values.cue_color = cues.look.cue_color
+		for kind: String in [CockpitReadout.HELD, CockpitReadout.CARRIED, CockpitReadout.MINERS]:
+			if cues.is_cued(kind):
+				values.cued[kind] = cues.text_of(kind)
 	return values
 
 
@@ -55,6 +65,8 @@ static func slot_names(slots: Array[WeaponDef]) -> Array[String]:
 
 ## What `readout` reads now; "" only for a countdown that is not running.
 func text_for(readout: CockpitReadout) -> String:
+	if cued.has(readout.shows):
+		return cued[readout.shows]
 	match readout.shows:
 		CockpitReadout.PRIMARY:
 			return _slot_text(primary, readout.slot)
@@ -69,6 +81,11 @@ func text_for(readout: CockpitReadout) -> String:
 		CockpitReadout.COUNTDOWN:
 			return countdown_text(countdown)
 	return ""
+
+
+## Whether `readout` shows a cue now.
+func is_cued(readout: CockpitReadout) -> bool:
+	return cued.has(readout.shows)
 
 
 ## Whether `readout` shows nothing worth the eye: an empty slot or hold.

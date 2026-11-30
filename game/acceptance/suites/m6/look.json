@@ -52,6 +52,15 @@
 			"replay": "res://acceptance/replays/slot_choice_replace.replay",
 			"checks": ["final_hash", "ship_alive", "console_readouts", "no_script_errors"],
 			"expected_hash": 2581100220
+		},
+		{
+			"id": "console_pickups",
+			"run": 12345,
+			"replay": "res://acceptance/replays/crew_joins.replay",
+			"checks": ["final_hash", "outcome", "no_script_errors", "console_pickups", "crew_joins"],
+			"expected_hash": 2982118127,
+			"expected_outcome": "ESCAPED",
+			"expected_crew": 1
 		}
 	]
 }
