@@ -36,10 +36,12 @@ extends RefCounted
 const STICK_STEP: float = 0.6
 ## The other hand's trigger pulled this far steps the seed up by ten; the pointing one confirms (#1538).
 const TRIGGER_STEP: float = 0.5
-## Button -> menu action beside the pointing hand's confirm: B and Y step the seed in both hand modes.
+## Button -> menu action beside the pointing hand's confirm: B and Y step the seed in both hand modes,
+## and the flat build's Minus steps it down as Y does (#1569).
 const BUTTON_ACTIONS: Dictionary[String, String] = {
 	"right_button_upper": DevMenuModel.SEED_UP,
 	"left_button_upper": DevMenuModel.SEED_DOWN,
+	KeyboardSampler.SEED_DOWN_BUTTON: DevMenuModel.SEED_DOWN,
 }
 const FADE_SECONDS: float = DevMenuRestart.FADE_SECONDS
 const LOG_PREFIX: String = DevMenuRestart.LOG_PREFIX
