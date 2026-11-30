@@ -26,8 +26,10 @@ extends Node3D
 ## stick step only shows, hides and places them, so it costs no frame.
 ##
 ## With nodes to draw, the tree fills the face (`HubTreePicture`, #1556): branch
-## bands behind it, the selected node's caption under it, and the screen's rows
-## of words quiet; the caption's cost icons are then the row icons.
+## bands behind it and the screen's rows of words quiet. Since #1647 it fills
+## the station template's picture side, the nodes moved by the picture's
+## `offset_x`, and the selected node's card stands in the template's card box;
+## the card's need icons are then the row icons.
 
 const NODE_NAME: String = "TreeView"
 ## The node states the drawing names (the hub text's; `xr/` names no meta class).
@@ -119,11 +121,13 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 	if board.visible:
 		board.show_drawing(tiles, shown, first, face)
 	picture.fit(drawing, face)
+	_drawn.position.x = picture.offset_x if picture.visible else 0.0
+	moment.position.x = _drawn.position.x
 	if picture.visible:
 		var words: HubStationScreen = get_parent() as HubStationScreen
 		if words != null:
 			words.quiet_rows()
-		row_icons.assign(picture.caption.cost_icons)
+		row_icons.assign(picture.card.cost_icons)
 		shown = []
 	var icons: Array = drawing["row_icons"]
 	var row_size: float = minf(_icons.numbers["size_m"], float(_screen["row_step_m"]) * 0.8)
@@ -156,8 +160,8 @@ func _start_moment(before: Dictionary[String, String], spent: Array[Dictionary],
 	if built == "" or not moments_enabled:
 		return
 	var flying: Array[Dictionary] = []
-	for each: Dictionary in spent:
-		flying.append({"icon": _icon(each["icon"], each["size"]), "at": each["at"]})
+	for each: Dictionary in spent:  # The moment stands where the nodes do.
+		flying.append({"icon": _icon(each["icon"], each["size"]), "at": each["at"] - moment.position})
 	moment.start(built, opened, flying, size, _layers)
 
 

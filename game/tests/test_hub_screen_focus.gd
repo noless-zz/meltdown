@@ -47,10 +47,12 @@ func test_a_small_font_fails_the_size_floor() -> String:
 	room.add_child(stations)
 	stations.open(STATIONS_TEST._hub(STATIONS_TEST._rich_profile()))
 	stations.update({})
-	STATIONS_TEST._use(stations, "craft")
+	# The Workbench's words are its card's since #1647, sized by the station
+	# template (`test_hub_station_template.gd`); the Crew station writes rows.
+	STATIONS_TEST._use(stations, "crew")
 	stations.advance(HubStations.SETTLE_SECONDS)
 	var worst: Dictionary = {"deg": INF, "px": INF, "contrast": INF, "text": "", "where": ""}
-	var problem: String = CHECK.judge_view(room, stations, look, "craft", worst)
+	var problem: String = CHECK.judge_view(room, stations, look, "crew", worst)
 	room.free()
 	return "" if problem.contains("deg") else "16 px rows pass the size floor: \"%s\"" % problem
 
@@ -125,7 +127,7 @@ func test_wrapped_lines_stay_on_the_face_with_the_selection() -> String:
 			var picture: HubFittingPicture = HubFittingPicture.of(stations.view(id))
 			var tree: HubTreeView = stations.tree_view(id)
 			var captioned: bool = (picture != null and picture.filled and not picture.caption.lines().is_empty()) \
-				or (tree != null and tree.picture.visible and not tree.picture.caption.words().is_empty())
+				or (tree != null and tree.picture.visible and not tree.picture.card.words().is_empty())
 			if result == "" and hub.selected_line() > 0 and not captioned and not shown.any(func(line: String) -> bool:
 					return line.begins_with(mark)):
 				result = "the %s station's selected row is off its face: %s" % [id, shown]

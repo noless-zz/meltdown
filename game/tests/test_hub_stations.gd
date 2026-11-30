@@ -117,10 +117,10 @@ func test_a_uses_the_station_and_stick_left_goes_back() -> String:
 	if stations.in_use != "craft" or hub.station != "craft":
 		result = "A on the craft station left %s in use" % stations.in_use
 	elif stations.texts() != [hub.lines()[0]] \
-			or not hub.lines()[hub.selected_line()].ends_with(stations.tree_view("craft").picture.caption.words()[0]):
+			or not hub.lines()[hub.selected_line()].ends_with(stations.tree_view("craft").picture.card.words()[0]):
 		# The Workbench's tree says the selected row in its caption, not in rows (#1556).
 		result = "the craft station shows %s and the caption %s, the hub text selects %s" % [stations.texts(),
-			stations.tree_view("craft").picture.caption.words(), hub.lines()[hub.selected_line()]]
+			stations.tree_view("craft").picture.card.words(), hub.lines()[hub.selected_line()]]
 	var first: int = hub.selected_line()
 	_tap(stations, DevMenuModel.DOWN)
 	if result == "" and hub.selected_line() <= first:

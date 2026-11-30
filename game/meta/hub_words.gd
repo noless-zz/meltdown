@@ -26,6 +26,7 @@ const PLACEHOLDERS: Dictionary[String, Array] = {
 	"locked_note": ["reason"],
 	"locked_needs": ["name"],
 	"locked_short": ["count", "name"],
+	"card_ready": [],
 	"cost_row": ["cost"],
 	"cost_item": ["name", "have", "need"],
 	"effect_row": ["effect"],

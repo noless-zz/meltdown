@@ -15,7 +15,9 @@ extends RefCounted
 ## The caption of upgrade `id`: {"id", "name", "state" (`HubCraftTree.state`),
 ## "costs": [{"icon": a component icon, "have", "need", "short": fewer held
 ## than needed}] in the upgrade file's order, none once it is built, "numbers":
-## its effects as the hub file words them}; {} for an id the tree lacks.
+## its effects as the hub file words them, "status": whether it can be built
+## now in words (#1647: the card's last row), "can_craft": true when it can};
+## {} for an id the tree lacks.
 static func of(model: HubModel, id: String) -> Dictionary:
 	if not model.tree.has_upgrade(id):
 		return {}
@@ -33,7 +35,20 @@ static func of(model: HubModel, id: String) -> Dictionary:
 		var shown: String = model.config.words.effect(entry["key"], HubCraftRows.number(entry["value"], entry["multiplier"]))
 		if shown != "":
 			numbers.append(shown)
-	return {"id": id, "name": upgrade.display_name, "state": state, "costs": costs, "numbers": numbers}
+	return {"id": id, "name": upgrade.display_name, "state": state, "costs": costs, "numbers": numbers,
+		"status": status(model, id, state), "can_craft": state == HubCraftTree.READY}
+
+
+## The card's last row for upgrade `id` in `state` (#1647): "Built", that it
+## can be built now, or the one fact that stops it (`HubCraftRows.reason`).
+static func status(model: HubModel, id: String, state: String) -> String:
+	var words: HubWords = model.config.words
+	match state:
+		HubCraftTree.BUILT:
+			return words.row("built_header")
+		HubCraftTree.READY:
+			return words.row("card_ready")
+	return HubCraftRows.reason(model, id)
 
 
 ## The caption of a selected row that is no node (the Parts Locker's door):
@@ -41,7 +56,8 @@ static func of(model: HubModel, id: String) -> Dictionary:
 static func of_row(rows: Array[Dictionary], selected: int) -> Dictionary:
 	if selected < 0 or selected >= rows.size():
 		return {}
-	return {"id": "", "name": str(rows[selected]["text"]), "state": "", "costs": [], "numbers": []}
+	return {"id": "", "name": str(rows[selected]["text"]), "state": "", "costs": [], "numbers": [], "status": "",
+		"can_craft": false}
 
 
 ## One band per branch with a node on the face (`UpgradeDef.BRANCHES` order):

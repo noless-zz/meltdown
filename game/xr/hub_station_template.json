@@ -1,0 +1,17 @@
+{
+	"picture_left_m": -0.168,
+	"picture_right_m": 0.046,
+	"card_left_m": 0.054,
+	"card_right_m": 0.166,
+	"card_top_m": 0.066,
+	"card_bottom_m": -0.106,
+	"card_font_size": 32,
+	"card_icon_m": 0.024,
+	"row_gap_m": 0.004,
+	"item_gap_m": 0.004,
+	"short_ring": 1.35,
+	"max_numbers": 2,
+	"number_join": "  ",
+	"min_target_deg": 2.5,
+	"min_card_icon_deg": 1.8
+}

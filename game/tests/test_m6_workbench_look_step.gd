@@ -50,12 +50,14 @@ func test_the_check_finds_rows_left_a_word_on_the_tree_and_a_wrong_caption() -> 
 	var worded: String = CHECK.screen_problem(stations, view, named, size)
 	stray.free()
 	var tiny: String = CHECK.screen_problem(stations, view, named, 0.01)
+	view.picture.card.show_card({})
+	var no_card: String = CHECK.screen_problem(stations, view, named, size)
 	stations.screen(HubCraftTree.STATION).show_rows("Workbench", ["a row"], 0, "", "")
 	var listing: String = CHECK.screen_problem(stations, view, named, size)
 	Stations._free(stations)
-	if clean != "" or misnamed == "" or worded == "" or tiny == "" or listing == "":
-		return "the check said \"%s\" of the filled tree, \"%s\" with another name, \"%s\" with a word on a node, \"%s\" with tiny nodes, \"%s\" with a row" % [
-			clean, misnamed, worded, tiny, listing]
+	if clean != "" or misnamed == "" or worded == "" or tiny == "" or listing == "" or no_card == "":
+		return "the check said \"%s\" of the filled tree, \"%s\" with another name, \"%s\" with a word on a node, \"%s\" with tiny nodes, \"%s\" with a row, \"%s\" with no card" % [
+			clean, misnamed, worded, tiny, listing, no_card]
 	return ""
 
 
@@ -83,7 +85,9 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		if float(measured.get("picture_share", 0.0)) < float(measured.get("min_picture_share", 1.0)) \
-				or (measured.get("caption", []) as Array).is_empty() or float(measured.get("icon_deg", 0.0)) <= 0.0:
+				or (measured.get("card", []) as Array).is_empty() or float(measured.get("icon_deg", 0.0)) <= 0.0 \
+				or measured.get("card_rows", []) != ["does", "needs", "have", "status"] \
+				or float(measured.get("target_deg", 0.0)) <= 0.0:
 			problem = "the step measured %s" % measured
 	for path: String in [CHECK.PROFILE_FILE, CHECK.FITTING_FILE]:
 		if FileAccess.file_exists(path):
