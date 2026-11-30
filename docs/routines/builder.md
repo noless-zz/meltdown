@@ -21,13 +21,21 @@ A run that was given no lane behaves as `lane-a`.
 3. List open pull requests whose issue is in your lane. If one has failing CI, a merge
    conflict with `main`, or a `Reviewer: changes requested` comment newer than its last
    commit, fix that pull request first (rebase on `main` for a conflict) and stop after
-   pushing the fix. Do not start a new issue in the same run.
+   pushing the fix. Do not start a new issue in the same run. When the part a stacked
+   pull request sits on has changed or merged, bring the stacked branch up to date
+   (merge that branch, or `main` once it has merged) as part of the same fix.
 4. Otherwise pick the issue to work on: open, labelled `ready` and your lane, not labelled
    `needs-human` or `in-progress`, with no open pull request, in the earliest open
    milestone that has one, lowest issue number first. If there is
    none, write a devlog entry saying so and stop.
 5. Add the `in-progress` label and comment "Builder run started".
 6. Create branch `issue-<number>-<short-slug>` from the latest `main`.
+   - **Stacking (issue #1642).** If the issue says `May stack on #<n>` and #<n>'s pull
+     request is open, in your lane, has green CI and no `Reviewer: changes requested`
+     newer than its last commit, create the branch from that pull request's branch
+     instead, so the part can be built before the earlier part is merged. Only one part
+     may be unmerged underneath: if #<n>'s pull request is itself stacked, do not stack;
+     pick another issue or stop as in step 4. If #<n> has merged, branch from `main`.
 7. Implement the acceptance criteria and nothing beyond them. Follow the layer rules in
    `CLAUDE.md`. Add or update unit tests for every criterion that can be tested. If the
    issue adds behaviour an acceptance suite can drive (a replay or scripted input), add
@@ -39,7 +47,9 @@ A run that was given no lane behaves as `lane-a`.
 10. Commit with messages that explain why. Push the branch.
 11. Open a pull request titled `<issue title> (#<number>)` whose body lists: the issue it
     closes, the requirement IDs served, what changed, how it was tested, and anything a
-    human must check in a headset.
+    human must check in a headset. A stacked pull request still targets `main`, and
+    its body starts with `Stacked on #<pull request>`: until that one merges the diff
+    shows both parts, and the Reviewer merges them in order.
 12. Add `docs/devlog/<YYYY-MM-DD>-<HHMM>-builder-issue-<number>.md` to the same pull
     request: issue, summary, test results, open questions, next suggested issue.
 13. Remove `in-progress` from the issue.

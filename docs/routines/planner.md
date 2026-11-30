@@ -35,7 +35,10 @@ One run keeps the backlog small, ordered and ready, and tells the owner where th
 6. Give every `ready` issue exactly one lane label. Issues that edit the same files, or
    where one builds on the other, go in the same lane, in the order they must be done.
    Different lanes must not edit the same files. Changes to `.github/workflows/` all go
-   in one lane. Balance the lanes so none runs dry.
+   in one lane. Balance the lanes so none runs dry. When an issue is the next part of
+   a feature and builds on the part before it, write `May stack on #<n>` in its body
+   (the earlier part's issue number), so a Builder may start it before that part is
+   merged (issue #1642). Only for parts of one feature in the same lane.
 7. If every issue in a milestone is closed except the `gate` issue, comment on the gate
    issue with the automated criteria and their status, list everything the owner must
    check in a headset (collected from the merged pull requests' "Needs a headset check"
