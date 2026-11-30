@@ -2,47 +2,59 @@ extends RefCounted
 
 ## The m6 `stress_scene` step (#1288, #1354, PRF-1 to PRF-3, PRF-8, G6):
 ## lane-a's perf part flies the stress level's four ships, ship 0 as the local
-## view and ships 1 to 3 drawn beside it, measures frame times with the
-## frame_budget check (skipped off the headset) and judges the scene with the
-## stress_scene check. Flown here through the runner in the main scene, so CI
-## sees the step pass everywhere but the headset's frame times.
+## view and ships 1 to 3 drawn beside it, and judges the scene with the
+## stress_scene check. Since #1584 the frame times are measured by a second
+## step, `stress_scene_frames`, that loops the same replay (the frame_budget
+## check is skipped off the headset), so the first keeps its final hash. Both
+## are flown here through the runner in the main scene, so CI sees them pass
+## everywhere but the headset's frame times.
 
 const PART_PATH: String = "res://acceptance/suites/m6/perf.json"
 const STEP_ID: String = "stress_scene"
-## The replay is 5,600 ticks; the runner flies one per frame.
-const FRAME_LIMIT: int = 8000
+const FRAMES_ID: String = "stress_scene_frames"
+## The replay is 5,600 ticks, flown once by each step off the headset; the
+## runner flies one per frame.
+const FRAME_LIMIT: int = 14000
 
 
-static func _shipped_step() -> AcceptanceStep:
+static func _shipped_step(id: String = STEP_ID) -> AcceptanceStep:
 	var found: Array[AcceptanceSuite] = AcceptanceSuite.load_named("m6")
 	if found.size() != 1 or found[0].error != "":
 		return null
 	for step: AcceptanceStep in found[0].steps:
-		if step.id == STEP_ID:
+		if step.id == id:
 			return step
 	return null
 
 
-func test_the_step_measures_the_stress_level_for_60_seconds() -> String:
-	if not FileAccess.get_file_as_string(PART_PATH).contains("\"%s\"" % STEP_ID):
-		return "%s does not hold the %s step" % [PART_PATH, STEP_ID]
+func test_the_steps_judge_and_measure_the_stress_level_for_60_seconds() -> String:
+	for id: String in [STEP_ID, FRAMES_ID]:
+		if not FileAccess.get_file_as_string(PART_PATH).contains("\"%s\"" % id):
+			return "%s does not hold the %s step" % [PART_PATH, id]
 	var step: AcceptanceStep = _shipped_step()
-	if step == null:
-		return "m6 has no %s step" % STEP_ID
-	if step.level != "stress" or step.measure_seconds != 60.0:
-		return "the step flies level \"%s\" for %s s" % [step.level, step.measure_seconds]
-	for check: String in ["frame_budget", "stress_scene", "final_hash", "no_script_errors"]:
+	var frames: AcceptanceStep = _shipped_step(FRAMES_ID)
+	if step == null or frames == null:
+		return "m6 lacks %s or %s" % [STEP_ID, FRAMES_ID]
+	if step.level != "stress" or frames.level != "stress" or frames.measure_seconds != 60.0:
+		return "the steps fly \"%s\" and \"%s\", measuring %s s" % [step.level, frames.level, frames.measure_seconds]
+	for check: String in ["stress_scene", "final_hash", "no_script_errors"]:
 		if not step.checks.has(check):
-			return "the step does not list %s" % check
+			return "%s does not list %s" % [STEP_ID, check]
+	for check: String in ["frame_budget", "stress_scene", "no_script_errors"]:
+		if not frames.checks.has(check):
+			return "%s does not list %s" % [FRAMES_ID, check]
 	return ""
 
 
-func test_the_shipped_step_passes_in_the_main_scene() -> String:
+func test_the_shipped_steps_pass_in_the_main_scene() -> String:
 	var step: AcceptanceStep = _shipped_step()
-	if step == null:
-		return "m6 has no %s step" % STEP_ID
+	var frames_step: AcceptanceStep = _shipped_step(FRAMES_ID)
+	if step == null or frames_step == null:
+		return "m6 lacks %s or %s" % [STEP_ID, FRAMES_ID]
 	var suite: AcceptanceSuite = AcceptanceSuite.new()
 	suite.name = "m6"
+	# The frames step first, so the ships checked below are the hashed step's.
+	suite.steps.append(frames_step)
 	suite.steps.append(step)
 	var suites: Array[AcceptanceSuite] = [suite]
 	var runner: AcceptanceRunner = AcceptanceRunner.new()
@@ -65,9 +77,9 @@ func test_the_shipped_step_passes_in_the_main_scene() -> String:
 		runner.main.free()
 	runner.free()
 	if code != AcceptanceRunner.EXIT_PASS or report == null:
-		return "the step did not pass (exit %d): %s" % [code, text]
-	if not text.contains("stress_scene: 20 robots") or not text.contains("frame_budget: not on the headset"):
-		return "the step's report lacks the scene or the skipped frame budget: %s" % text
+		return "the steps did not pass (exit %d): %s" % [code, text]
+	if text.count("stress_scene: 20 robots") != 2 or text.count("frame_budget: not on the headset") != 1:
+		return "the report lacks the scene twice or the skipped frame budget once: %s" % text
 	if not text.contains("4 ships flown, 3 drawn beside the local one"):
 		return "the step did not fly and draw the four ships: %s" % text
 	return followed
