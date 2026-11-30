@@ -83,3 +83,18 @@ it, so state hashes stay deterministic (ARC-2). `xr/` never writes simulation st
   the core fires along it, default "nose" so existing replays keep their hashes. Then the
   preset hook in `xr/`, a world-locked reticle and visibly swivelling muzzles. Modules and
   crafting wait for M4.
+
+## Addendum 2026-11-30: custom mode answered (issue #1608)
+
+Custom mode, answered 30 Nov (#1608): no. Look-aim stays a crafted module on presets 3 and 4
+in custom mode; `ComfortCustom.NOT_SETTABLE` keeps look-aim.
+
+The owner's answer, relayed from his chat session on 30 Nov at 13:25 Israel time
+([relayed here](https://github.com/noless-zz/meltdown/issues/1608#issuecomment-7277026628)):
+"no. Custom comfort mode may not switch look-aim on without the crafted module on presets 3
+and 4; it stays crafted there, as decided on 21 Nov."
+
+This settles the "Custom mode" item under "Left open" above. A custom comfort file that sets
+`look_aim` is refused with the field named and the base preset used unchanged;
+`tests/test_comfort_custom_look_aim.gd` pins it. The in-game screen for custom mode stays
+planned for M8 (settings).
