@@ -34,7 +34,8 @@ func test_a_replay_without_the_line_keeps_its_version() -> String:
 	var replay: Replay = Replay.load_file(PLAIN_REPLAY)
 	if replay.error != "" or replay.alarm_rules != null:
 		return "the plain replay: '%s'" % replay.error
-	if not replay.to_text().begins_with("meltdown-replay 17\n"):
+	# Its own version: 25 since its catalogue holds the secondaries (#1646).
+	if not replay.to_text().begins_with("meltdown-replay %d\n" % replay.parse_version):
 		return "the plain replay is written as a newer version"
 	return "" if replay.run().alarm == null else "the plain replay flew with an alarm"
 

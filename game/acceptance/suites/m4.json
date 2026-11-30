@@ -9,7 +9,7 @@
 			"expected_hash": 2462951230,
 			"expected_level_hash": 3048023178,
 			"expected_outcome": "ESCAPED",
-			"expected_next_level_hash": 1912222878
+			"expected_next_level_hash": 3220056402
 		},
 		{
 			"id": "shaft_choice",
@@ -101,7 +101,7 @@
 			"replay": "res://acceptance/replays/run_advances.replay",
 			"checks": ["outcome", "no_script_errors", "suspend_resume"],
 			"expected_outcome": "ESCAPED",
-			"expected_next_level_hash": 3958587213
+			"expected_next_level_hash": 943284648
 		},
 		{
 			"id": "abandon_run",

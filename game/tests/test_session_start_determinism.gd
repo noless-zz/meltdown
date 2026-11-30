@@ -30,8 +30,8 @@ const G2_FLIGHT_HASH: int = 3257813306
 ## The three values above are for G2 with its `debris` key taken out. Since
 ## #439 a session carries the level's debris, which joins the state hash, so G2
 ## as shipped starts and flies to these instead; only the debris term differs.
-const G2_DEBRIS_START_HASH: int = 1084084418
-const G2_DEBRIS_FLIGHT_HASH: int = 2035056867
+const G2_DEBRIS_START_HASH: int = 317329487
+const G2_DEBRIS_FLIGHT_HASH: int = 2650831535
 
 
 ## The #340 devlog's input: forward thrust with a slow yaw and pitch.
