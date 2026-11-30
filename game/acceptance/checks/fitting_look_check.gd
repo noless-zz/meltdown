@@ -11,12 +11,15 @@ extends RefCounted
 ## scratch files, as `fitting_ship_check.gd` does. Scripted stick and A presses
 ## build the first weapon the Workbench offers, take the Fitting Bay into use
 ## and mount the weapon in Primary 1. With the bay settled forward the ship
-## must fill the face: the drawing's share of it at least the look file's
-## `min_picture_share`, the caption no taller than the icon it describes, the
-## weapon's name on it, no row of words on the screen and no other words on
-## the picture, and each slot's icon at least `min_icon_deg` from the seat.
-## One screenshot is saved (skipped on a headless display). Whether the
-## picture reads well stays a headset check.
+## must fill the station template's picture side (#1649): the drawing's share
+## of it at least the look file's `min_picture_share`, the card's lines no
+## taller than the icon they describe, the card's four rows in order inside
+## the template's card box with the weapon's name first, no row of words on
+## the screen and no other words on the picture, each slot's icon at least
+## `min_icon_deg` and each slot's pick target the template's `min_target_deg`
+## from the seat. One screenshot is saved (skipped on a headless display).
+## Whether the picture reads well, and as one design with the Workbench, stays
+## a headset check.
 
 const CHECK: String = "fitting_look"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
@@ -74,26 +77,32 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 	measurements["min_picture_share"] = picture.min_picture_share()
 	measurements["hull_share"] = snappedf(picture.hull_share, 0.001)
 	measurements["icon_m"] = picture.icon_m
-	measurements["caption"] = picture.caption.lines()
-	measurements["caption_line_m"] = snappedf(picture.caption.line_m(), 0.0001)
-	measurements["caption_covers_slots"] = picture.caption_covers
+	measurements["card"] = picture.card.words()
+	measurements["card_rows"] = picture.card.rows().map(func(row: Dictionary) -> String: return row["kind"])
+	measurements["card_line_m"] = snappedf(picture.card.line_m(), 0.0001)
 	var problem: String = screen_problem(hub.stations, view, model.tree.get_upgrade(weapon).display_name)
 	if problem == "":
 		var seen: Dictionary = icon_view(view, hub.room)
 		measurements["icon_deg"] = snappedf(seen["deg"], 0.01)
 		if float(seen["deg"]) < float(seen["min_deg"]):
 			problem = "a slot icon is %.2f° from the seat, the look file asks %.2f°" % [seen["deg"], seen["min_deg"]]
+	if problem == "":
+		var target: float = target_deg(view, hub.room, model.config.fit_layout.pick_radius_m * 2.0)
+		var wanted: float = HubStationTemplate.load_file()["min_target_deg"]
+		measurements["target_deg"] = snappedf(target, 0.01)
+		if target < wanted:
+			problem = "a slot's pick target is %.2f° from the seat, the template asks %.2f°" % [target, wanted]
 	if problem != "":
 		return [AcceptanceReport.RESULT_FAIL, problem]
 	measurements["screenshot"] = SHIP_CHECK._screenshot(runner, step_id, "picture")
-	return [AcceptanceReport.RESULT_PASS, "the ship covers %.2f of the face (at least %.2f asked), caption %s" %
-		[picture.picture_share, picture.min_picture_share(), picture.caption.lines()]]
+	return [AcceptanceReport.RESULT_PASS, "the ship covers %.2f of the picture side (at least %.2f asked), card %s" %
+		[picture.picture_share, picture.min_picture_share(), picture.card.words()]]
 
 
 ## What is wrong with the bay's filled screen, or "": the picture's own
-## measures (`HubFittingPicture.problem`), `named` on the caption's first line,
-## no row of words on the screen beside its title and no words on the view
-## beside the caption's.
+## measures (`HubFittingPicture.problem`), the card's four rows in order inside
+## the template's box with `named` first, no row of words on the screen beside
+## its title and no words on the view outside the card.
 static func screen_problem(stations: HubStations, view: HubFittingView, named: String) -> String:
 	var picture: HubFittingPicture = HubFittingPicture.of(view)
 	if view == null or picture == null or not view.visible or not view.ship.visible:
@@ -101,15 +110,25 @@ static func screen_problem(stations: HubStations, view: HubFittingView, named: S
 	var problem: String = picture.problem()
 	if problem != "":
 		return problem
-	var lines: Array[String] = picture.caption.lines()
+	var card: HubItemCardView = picture.card
+	var kinds: Array[String] = []
+	for row: Dictionary in card.rows():
+		kinds.append(row["kind"])
+	if kinds != HubItemCardView.ROWS:
+		return "the card's rows are %s, not %s" % [kinds, HubItemCardView.ROWS]
+	var box: Rect2 = HubStationTemplate.card_rect(HubStationTemplate.load_file()).grow(0.0001)
+	for row: Dictionary in card.rows():
+		if float(row["top"]) > box.end.y or float(row["bottom"]) < box.position.y:
+			return "the card's %s row leaves the template's card box" % row["kind"]
+	var lines: Array[String] = card.words()
 	if lines.is_empty() or lines[0] != named:
-		return "the caption reads %s, the selected slot holds %s" % [lines, named]
+		return "the card reads %s, the selected slot holds %s" % [lines, named]
 	if stations.texts().size() != 1:
 		return "the screen still shows rows of words: %s" % [stations.texts()]
 	for found: Node in view.find_children("*", "Label3D", true, false):
 		var label: Label3D = found as Label3D
-		if HubScreenMeasure.shown_under(label, view) and label.text.strip_edges() != "" and not picture.caption.is_ancestor_of(label):
-			return "\"%s\" is written on the picture beside the selected slot's caption" % label.text
+		if HubScreenMeasure.shown_under(label, view) and label.text.strip_edges() != "" and not card.is_ancestor_of(label):
+			return "\"%s\" is written on the picture outside the card" % label.text
 	return ""
 
 
@@ -122,6 +141,17 @@ static func icon_view(view: HubFittingView, seat: Node) -> Dictionary:
 		var across: float = (view.slot_nodes[slot].get_child(0) as HubIcon).size_m * at.basis.get_scale().y
 		least = minf(least, HubScreenMeasure.angle_deg(across, at.origin.length()))
 	return {"deg": least, "min_deg": picture.min_icon_deg()}
+
+
+## The angle the smallest slot's pick target, `across` metres in the ship's
+## own drawing (`HubFitBay.slot_at` measures there), subtends from `seat`'s origin.
+static func target_deg(view: HubFittingView, seat: Node, across: float) -> float:
+	var ship: Vector3 = HubScreenMeasure.in_space_of(view.ship, seat).basis.get_scale()
+	var least: float = INF
+	for slot: String in view.slot_nodes:
+		var at: Vector3 = HubScreenMeasure.in_space_of(view.slot_nodes[slot], seat).origin
+		least = minf(least, HubScreenMeasure.angle_deg(across * minf(ship.x, ship.y), at.length()))
+	return least
 
 
 static func _remove_scratch() -> void:
