@@ -27,6 +27,7 @@ const WORDS: Dictionary = {
 	"roll": ["roll left", "roll right"],
 	"afterburner": ["boost", "boost"],
 	"fire_primary": ["fire both", "fire both"],
+	"fire_secondary": ["secondary", "secondary"],
 	"slot_part": ["click: slot held part", "click: slot held part"],
 	"show_map": ["click: map", "click: map"],
 }
