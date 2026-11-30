@@ -38,7 +38,7 @@ func test_no_input_until_a_grip_is_pulled() -> String:
 	var moved_left: Transform3D = LEFT_GRAB.translated(Vector3(0.0, 0.0, -0.1))
 	var tilted_right: Transform3D = _turned(RIGHT_GRAB, Basis(Vector3.RIGHT, -0.5))
 	for values: Dictionary in [_values(LEFT_GRAB, RIGHT_GRAB, 0.0, 0.0),
-			_values(moved_left, tilted_right, 0.4, 0.4, {"left_button_upper": true})]:
+			_values(moved_left, tilted_right, 0.4, 0.4, {"left_button_lower": true})]:
 		var input: ShipInput = sampler.map_values(values, thumbs)
 		if not _still(input):
 			return "input %s %s before a grip was pulled" % [input.thrust_q, input.turn_q]
@@ -97,17 +97,19 @@ func test_a_stick_tilted_ahead_pitches_the_nose_down() -> String:
 	return ""
 
 
-func test_y_boosts_and_x_does_not() -> String:
+## The afterburner is back on X, the boost button of every scheme (decision
+## record 0013, #1542); Y, which held it since #739, does nothing.
+func test_x_boosts_and_y_does_not() -> String:
 	var sampler: GrippedSampler = GrippedSampler.new()
 	var thumbs: ThumbstickMapping = ThumbstickMapping.new()
 	var y: ShipInput = sampler.map_values(
 		_values(LEFT_GRAB, RIGHT_GRAB, 1.0, 0.0, {"left_button_upper": true}), thumbs)
 	var x: ShipInput = sampler.map_values(
 		_values(LEFT_GRAB, RIGHT_GRAB, 1.0, 0.0, {"left_button_lower": true}), thumbs)
-	if not y.afterburner or x.afterburner:
-		return "Y boosts %s, X boosts %s" % [y.afterburner, x.afterburner]
-	if sampler.afterburner_button() == "left_button_lower":
-		return "the afterburner sits on X, the free button (decision record 0011)"
+	if not x.afterburner or y.afterburner:
+		return "X boosts %s, Y boosts %s" % [x.afterburner, y.afterburner]
+	if sampler.afterburner_button() != "left_button_lower":
+		return "the afterburner sits on %s, not X (decision record 0013)" % sampler.afterburner_button()
 	return ""
 
 
@@ -134,17 +136,17 @@ func test_left_handed_mode_swaps_the_hands() -> String:
 	var tilted_left: Transform3D = _turned(LEFT_GRAB, Basis(Vector3.RIGHT, -deg_to_rad(20.0)))
 	var right_ahead: Transform3D = RIGHT_GRAB.translated(Vector3(0.0, 0.0, -0.10))
 	var values: Dictionary = _values(tilted_left, right_ahead, 1.0, 1.0,
-		{"right_button_upper": true})
+		{"right_button_lower": true})
 	values["left_trigger"] = 1.0
 	var input: ShipInput = sampler.map_values(values, thumbs)
 	if input.turn().x >= -0.1 or input.thrust().z > -0.99:
 		return "left-handed: turn %s thrust %s" % [input.turn(), input.thrust()]
 	if not input.afterburner or not input.fire_primary:
-		return "left-handed: B boosts %s, left trigger fires %s" % [
+		return "left-handed: A boosts %s, left trigger fires %s" % [
 			input.afterburner, input.fire_primary]
-	values["buttons"] = {"left_button_upper": true}
+	values["buttons"] = {"left_button_lower": true}
 	if sampler.map_values(values, thumbs).afterburner:
-		return "left-handed: Y still boosts"
+		return "left-handed: X still boosts"
 	return ""
 
 

@@ -97,7 +97,7 @@ func test_tint_follows_the_way_a_face_points() -> String:
 
 func test_the_environment_is_dark_and_walls_fog_with_distance() -> String:
 	var look: Dictionary = LevelLook.FALLBACK
-	var env: Environment = LevelLook.environment(look)
+	var env: Environment = LevelLookMaterials.environment(look)
 	if float(look["fog_density"]) <= 0.0:
 		return "the shipped look has no fog, so far walls do not darken"
 	var code: String = (load(LevelLook.WALL_SHADER) as Shader).code
@@ -115,7 +115,7 @@ func test_the_environment_is_dark_and_walls_fog_with_distance() -> String:
 
 func test_wall_material_carries_the_grid_and_tint() -> String:
 	var look: Dictionary = LevelLook.FALLBACK
-	var material: ShaderMaterial = LevelLook.wall_material(look, look["floor_color"])
+	var material: ShaderMaterial = LevelLookMaterials.wall_material(look, look["floor_color"])
 	if material.shader == null:
 		return "the wall shader did not load"
 	var expected: Dictionary = {
@@ -127,8 +127,14 @@ func test_wall_material_carries_the_grid_and_tint() -> String:
 	for parameter: String in expected:
 		if material.get_shader_parameter(parameter) != expected[parameter]:
 			return "%s is %s, expected %s" % [parameter, material.get_shader_parameter(parameter), expected[parameter]]
-	if FileAccess.get_file_as_string(LevelLook.WALL_SHADER).contains("texture("):
-		return "the wall shader samples a texture; the grid must be worked out"
+	# Only a skin pack's own slots may be sampled (#1561), and only while their
+	# flag is set; the grid is always worked out.
+	var sampled: RegEx = RegEx.create_from_string("texture\\((\\w+)")
+	for found: RegExMatch in sampled.search_all(FileAccess.get_file_as_string(LevelLook.WALL_SHADER)):
+		if not found.get_string(1).begins_with("skin_"):
+			return "the wall shader samples %s; the grid must be worked out" % found.get_string(1)
+	if material.get_shader_parameter("skin_use_albedo") == true:
+		return "the shipped look reads a skin texture"
 	return ""
 
 
@@ -233,7 +239,7 @@ func test_face_kind_boundaries_including_sloped_faces() -> String:
 
 func test_wall_material_carries_the_plating_of_every_kind() -> String:
 	var look: Dictionary = LevelLook.FALLBACK
-	var material: ShaderMaterial = LevelLook.wall_material(look, look["wall_color"])
+	var material: ShaderMaterial = LevelLookMaterials.wall_material(look, look["wall_color"])
 	var expected: Dictionary = {
 		"plate_size": Vector3(look["plate_floor_m"], look["plate_wall_m"], look["plate_ceiling_m"]),
 		"plate_aspect": Vector3(look["plate_floor_aspect"], look["plate_wall_aspect"], look["plate_ceiling_aspect"]),

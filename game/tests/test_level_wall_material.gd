@@ -21,7 +21,7 @@ func _other_value(key: String) -> float:
 
 
 func _material(values: Dictionary) -> ShaderMaterial:
-	return LevelLook.wall_material(LevelLook.FALLBACK, LevelLook.FALLBACK["wall_color"], values)
+	return LevelLookMaterials.wall_material(LevelLook.FALLBACK, LevelLook.FALLBACK["wall_color"], values)
 
 
 ## The default value of every `uniform float` in the wall shader, by name.
@@ -48,7 +48,7 @@ func test_the_shipped_file_parses_with_its_default_theme() -> String:
 
 func test_the_wall_material_builds_from_the_data_file() -> String:
 	var theme: Dictionary = LevelWallMaterial.load_theme("", FILE)
-	var material: ShaderMaterial = LevelLook.wall_material(LevelLook.FALLBACK, LevelLook.FALLBACK["floor_color"])
+	var material: ShaderMaterial = LevelLookMaterials.wall_material(LevelLook.FALLBACK, LevelLook.FALLBACK["floor_color"])
 	for key: String in LevelWallMaterial.UNIFORMS:
 		var uniform: String = LevelWallMaterial.UNIFORMS[key]
 		if not is_equal_approx(float(material.get_shader_parameter(uniform)), float(theme[key])):
@@ -147,9 +147,13 @@ func test_the_level_view_draws_walls_with_the_shipped_theme() -> String:
 
 func test_nothing_is_an_image() -> String:
 	# ARC-5: text resources only; the shader works the surface out from noise.
+	# Its only samplers are a skin pack's slots (#1561), empty under `default`.
 	var code: String = FileAccess.get_file_as_string(LevelLook.WALL_SHADER)
-	if code.contains("sampler2D") or code.contains("texture("):
-		return "the wall shader samples a texture"
+	var samplers: RegEx = RegEx.create_from_string("sampler2D (\\w+)|texture\\((\\w+)")
+	for found: RegExMatch in samplers.search_all(code):
+		var name: String = found.get_string(1) + found.get_string(2)
+		if not name.begins_with("skin_"):
+			return "the wall shader samples %s, which is not a skin slot" % name
 	if not FileAccess.get_file_as_string(FILE).is_empty() and FileAccess.get_file_as_string(FILE).contains(".png"):
 		return "the material file names an image"
 	return ""

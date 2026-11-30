@@ -8,8 +8,11 @@ extends RefCounted
 ##
 ## While the menu is open it takes the controls: the frame's values reach the
 ## rest of `main.gd` idle, so the ship gets neutral input and drifts to a stop
-## the way the flight test holds it, and the right stick, A, B, Y and the
-## triggers drive the menu's named actions instead. Only the menu button
+## the way the flight test holds it, and the pointing hand's stick, lower
+## button and trigger (`AimHand`: the left ones when left-handed, #1496,
+## #1538), B, Y and the other trigger drive the menu's named actions. Being
+## first to read the controls, it also turns the pointing trigger into a
+## button for every screen (`PointingTrigger`, #1538). Only the menu button
 ## passes through, so a hold still resets. The frame it closes is idle too,
 ## and a stick, trigger or button still held then stays away from the ship
 ## until released once (`DevMenuRelease`, #1206). The status panel hides while
@@ -18,31 +21,23 @@ extends RefCounted
 ## session from the start, behind a fade (MP-2, ARC-3, CMF-8). In solo play
 ## the open menu also pauses the session (`DevMenuPause`, #1245).
 ##
-## The tap opens it wherever the pilot sits: in the mine, at the home base, at
-## the shaft choice and on the end screens, each showing only its own entries
+## The tap opens it wherever the pilot sits, showing only that place's entries
 ## (`DevMenuWhere`, #1450, which withdraws #1170's "the hub closes the menu").
-## It does nothing during the first-launch flight test or a fade between places
-## and closes a menu left open when the place changes; the hub still drops a
-## level the menu was fading to (decision record 0009).
-## The break prompt (#716) takes a tap first; a waiting build is a menu entry (`UpdateWiring`).
+## It does nothing during the flight test or a fade between places and closes a
+## menu left open when the place changes (decision record 0009). The break
+## prompt (#716) takes a tap first; a waiting build is a menu entry (`UpdateWiring`).
 ##
-## Each entry's choice goes to its helper (`DevMenuEntry`, #892): the Panel
-## corner to `DevMenuCorner`, Controls, Hands and Pitch to `DevMenuControls`,
-## Comfort to `DevMenuComfort`, Break reminder to `DevMenuBreak`, Refresh to
-## `DevMenuRefresh`, Swivel chair to `DevMenuSwivel`, Foveation to
-## `DevMenuFoveation` (#871), the update to `DevMenuUpdate`, Level, Restart level and
-## Flight test to `DevMenuRestart`, which owns the fade, and Return to base to
-## `DevMenuReturn` (#1246). A new entry adds one helper and one line in `_init`. It
-## sits beside `main.gd` because it restarts the `net/` session and reads the flight test and end screens.
+## Each entry's choice goes to its helper (`DevMenuEntry`, #892; Level, Restart
+## level and Flight test to `DevMenuRestart`, which owns the fade). A new entry
+## adds one helper and one line in `_init`. It sits beside `main.gd` because it
+## restarts the `net/` session and reads the flight test and end screens.
 
 ## A stick pushed this far counts as a menu step; well past drift, short of the rim.
 const STICK_STEP: float = 0.6
-## A trigger pulled this far steps the seed by ten.
+## The other hand's trigger pulled this far steps the seed up by ten; the pointing one confirms (#1538).
 const TRIGGER_STEP: float = 0.5
-## Button -> menu action while the menu is open. A confirms, as it restarts
-## after a loss; B and Y step the seed up and down, as they lift the ship.
+## Button -> menu action beside the pointing hand's confirm: B and Y step the seed in both hand modes.
 const BUTTON_ACTIONS: Dictionary[String, String] = {
-	"right_button_lower": DevMenuModel.CONFIRM,
 	"right_button_upper": DevMenuModel.SEED_UP,
 	"left_button_upper": DevMenuModel.SEED_DOWN,
 }
@@ -69,12 +64,13 @@ var refresh: DevMenuRefresh = null
 var swivel: DevMenuSwivel = null
 ## The read-only Info section under the menu's entries, once `attach` has run.
 var info: DevMenuInfo = null
+## The menu's sounds at the panel (#1457), once `attach` has run.
+var sounds: MenuSounds = null
+## The pointing trigger as a button on every screen, held back across a change (#1538).
+var trigger: PointingTrigger = PointingTrigger.load_file()
 
 ## The stores and settings below live in the helpers; these names stay for
 ## `main.gd` and the tests.
-var corner_store: PanelCorner:
-	get: return _corner.store
-	set(value): _corner.store = value
 var controls_store: ControlsChoice:
 	get: return _controls.store
 	set(value): _controls.store = value
@@ -88,7 +84,6 @@ var pick_seed: Callable:
 var alpha: float:
 	get: return maxf(_restarts.alpha, _return.alpha)
 
-var _corner: DevMenuCorner = DevMenuCorner.new()
 var _controls: DevMenuControls = null
 var _comfort_entry: DevMenuComfort = null
 var _break_entry: DevMenuBreak = null
@@ -114,7 +109,7 @@ func _init(p_scheme: ControlSchemeSwitch = null, p_mapping: ThumbstickMapping = 
 	swivel.start()
 	var no_refresh: DevMenuEntry = DevMenuEntry.new([DevMenuSpec.KIND_REFRESH], [DevMenuModel.REFRESH_PREFIX])
 	var close: DevMenuEntry = DevMenuEntry.new([DevMenuSpec.KIND_CLOSE], [DevMenuModel.CLOSE], true)
-	entries = [_update_entry, _corner, _comfort_entry, _break_entry,
+	entries = [_update_entry, _comfort_entry, _break_entry,
 		refresh if refresh != null else no_refresh, swivel, DevMenuAutoLevel.started(p_comfort), _controls,
 		DevMenuFoveation.new(p_foveation), DevMenuMap.new(), DevMenuRenderScale.new(), _restarts, _return, DevMenuChecklist.new(), close]
 
@@ -143,6 +138,7 @@ func attach(rig: Node3D, update: UpdateWiring, level_start: LevelStart, restart:
 	info = DevMenuInfo.new(menu.model.spec.info_title_text)  # The panel's development lines (#1207).
 	info.source = rig
 	menu.add_child(info)
+	sounds = MenuSounds.new(menu)
 	if rig != null:
 		rig.add_child(menu)
 
@@ -173,6 +169,7 @@ func entry_for(kind: String) -> DevMenuEntry:
 ## rest of the frame should read: `values` while the menu is closed, idle
 ## values but for the menu button while it is open.
 func read(values: Dictionary, now: float = MenuTap.steady_seconds()) -> Dictionary:
+	values = trigger.read(values, where.screen(is_open(), (entry_for(DevMenuSpec.KIND_CHECKLIST) as DevMenuChecklist).page_shown()))
 	if _update != null:
 		_update.step()
 	if hub_is_open():
@@ -189,6 +186,9 @@ func read(values: Dictionary, now: float = MenuTap.steady_seconds()) -> Dictiona
 		_update != null and _update.download_busy())
 	where.show_sign(menu.model.update_version)
 	var was_open: bool = is_open()
+	var before: Dictionary = MenuSoundTable.state(menu)
+	var held: Dictionary = actions(values, AimHand.hand_for(mapping))  # The hand as the frame began.
+	var result: String = ""
 	if blocked() or (is_open() and menu.model.place != where.place()):
 		menu.close()
 	elif tapped:
@@ -196,7 +196,10 @@ func read(values: Dictionary, now: float = MenuTap.steady_seconds()) -> Dictiona
 	if is_open():
 		for entry: DevMenuEntry in entries:
 			entry.follow(menu.model)  # Refresh and Swivel chair follow a Comfort choice.
-		apply(menu.update(actions(values)))
+		result = menu.update(held)
+		apply(result)
+	sounds.hear(before, held, result, now)
+	(entry_for(DevMenuSpec.KIND_FOVEATION) as DevMenuFoveation).read(bool(held[DevMenuModel.CONFIRM]), is_open(), now, _restarts.rig)  # #1523.
 	_show_panel(not is_open())
 	if _session_of.is_valid():
 		DevMenuPause.hold(_session_of.call() as LocalSession, is_open())
@@ -207,17 +210,18 @@ func read(values: Dictionary, now: float = MenuTap.steady_seconds()) -> Dictiona
 	return neutral(values)
 
 
-## The menu's named actions held in `values`.
-static func actions(values: Dictionary) -> Dictionary:
-	var stick: Vector2 = values.get("right_stick", Vector2.ZERO)
+## The menu's named actions held in `values`; `hand` steps and confirms (`AimHand`, #1496).
+static func actions(values: Dictionary, hand: String = AimHand.RIGHT) -> Dictionary:
+	var stick: Vector2 = AimHand.stick_in(values, hand)
 	var buttons: Dictionary = values.get("buttons", {})
 	var held: Dictionary = {
 		DevMenuModel.UP: stick.y >= STICK_STEP,
 		DevMenuModel.DOWN: stick.y <= -STICK_STEP,
 		DevMenuModel.LEFT: stick.x <= -STICK_STEP,
 		DevMenuModel.RIGHT: stick.x >= STICK_STEP,
-		DevMenuModel.SEED_UP_FAR: float(values.get("right_trigger", 0.0)) >= TRIGGER_STEP,
-		DevMenuModel.SEED_DOWN_FAR: float(values.get("left_trigger", 0.0)) >= TRIGGER_STEP,
+		DevMenuModel.CONFIRM: AimHand.confirm_held(values, hand),
+		DevMenuModel.SEED_UP_FAR: float(values.get(AimHand.other(hand) + "_trigger", 0.0)) >= TRIGGER_STEP,
+		DevMenuModel.SEED_DOWN_FAR: false,  # Y steps down; down by ten lost its trigger to confirming (#1538).
 	}
 	for button: String in BUTTON_ACTIONS:
 		held[BUTTON_ACTIONS[button]] = bool(buttons.get(button, false))
@@ -257,7 +261,7 @@ func _toggle() -> void:
 	for entry: DevMenuEntry in entries:
 		entry.show_on(menu.model)
 	menu.place(head())  # In front of the eyes as they are now, then world-locked (#1206).
-	menu.open(PanelCorner.current, _level_start.source if _level_start != null else "",
+	menu.open(_level_start.source if _level_start != null else "",
 		_controls.scheme_shown(), _controls.left_handed(), _controls.invert_pitch(),
 		_comfort_shown(), _break_shown(), _comfort_entry.custom_base())
 

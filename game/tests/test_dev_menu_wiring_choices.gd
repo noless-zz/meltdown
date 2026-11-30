@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The dev menu's choices through its wiring (#763, PLT-5, DEV-6, ARC-3,
-## CMF-8, MP-2): they save the corner, restart on a seed or the same source
+## CMF-8, MP-2): they restart on a seed or the same source
 ## behind a fade, fly a fresh random seed, and take a waiting update. Split
 ## from `test_dev_menu_wiring.gd` (#1283), whose fixtures these are.
 
@@ -10,32 +10,20 @@ const FIXTURE: String = "res://tests/fixtures/main_latest_release.json"
 const OTHER_COMMIT: String = "0123456789abcdef0123456789abcdef01234567"
 
 
-func test_choices_save_the_corner_and_restart_on_a_seed_or_the_same_source() -> String:
+func test_choices_restart_on_a_seed_or_the_same_source() -> String:
 	var restarts: Array[String] = []
 	var wiring: DevMenuWiring = Wiring.wired("res://data/levels/g2_level.json", restarts)
 	var now: float = 1.0
 	Wiring.tap(wiring, now)
-	# Corner: right from the opened corner until top_left, then confirm.
-	now = Wiring.select(wiring, DevMenuSpec.KIND_CORNER, now + 0.5)
 	var right: Dictionary = Wiring.pad_values()
 	right["right_stick"] = Vector2(1.0, 0.0)
-	while wiring.menu.model.corner() != "top_left":
-		Wiring.press(wiring, right, now)
-		now += 0.1
-	Wiring.confirm(wiring, now)
-	var saved: PanelCorner = PanelCorner.new(Wiring.SCRATCH_DIR + "/panel.json")
-	saved.load_saved()
-	if saved.corner() != "top_left" or PanelCorner.current != "top_left" or not wiring.is_open():
-		Wiring.done(wiring)
-		return "corner saved as %s, current %s, menu open %s" % [saved.corner(), PanelCorner.current, wiring.is_open()]
-	PanelCorner.current = PanelCorner.DEFAULT_CORNER
-	# Level: step to the seed choice, then the right trigger up to 40 and B up to 42.
+	# Level: step to the seed choice, then the left trigger (not the pointing one, #1538) up to 40 and B up to 42.
 	now = Wiring.select(wiring, DevMenuSpec.KIND_LEVEL, now + 0.5)
 	while wiring.menu.model.levels.choice() != DevMenuLevels.CHOICE_SEED:
 		Wiring.press(wiring, right, now)
 		now += 0.1
 	var far: Dictionary = Wiring.pad_values()
-	far["right_trigger"] = 1.0
+	far["left_trigger"] = 1.0
 	for step: int in 4:
 		Wiring.press(wiring, far, now)
 		now += 0.1

@@ -123,14 +123,14 @@ func test_bad_text_and_missing_file_are_rejected() -> String:
 
 func test_the_boost_hand_follows_the_mapping() -> String:
 	var mapping: ThumbstickMapping = ThumbstickMapping.new()
-	if HapticsSpec.hand_for_action(mapping, "afterburner") != "right":
+	if HapticsSpec.hand_for_action(mapping, "afterburner") != "left":
 		return "default layout boosts on '%s'" % HapticsSpec.hand_for_action(mapping, "afterburner")
 	mapping.left_handed = true
-	if HapticsSpec.hand_for_action(mapping, "afterburner") != "left":
+	if HapticsSpec.hand_for_action(mapping, "afterburner") != "right":
 		return "left-handed mode boosts on '%s'" % HapticsSpec.hand_for_action(mapping, "afterburner")
 	var layout: Dictionary = ThumbstickMapping.default_layout()
-	layout["afterburner"] = {"left_stick_click": 1.0, "right_trigger": 0.4}
-	if HapticsSpec.hand_for_action(ThumbstickMapping.new(layout), "afterburner") != "left":
+	layout["afterburner"] = {"right_stick_click": 1.0, "left_trigger": 0.4}
+	if HapticsSpec.hand_for_action(ThumbstickMapping.new(layout), "afterburner") != "right":
 		return "the strongest binding did not decide the hand"
 	layout.erase("afterburner")
 	if HapticsSpec.hand_for_action(ThumbstickMapping.new(layout), "afterburner") != "":
@@ -147,15 +147,15 @@ func test_holding_and_releasing_boost_asks_for_one_start_and_one_stop() -> Strin
 	for frame: int in 60:
 		var values: Dictionary = ControllerSampler.idle_values()
 		if frame >= 5 and frame < 35:
-			values["buttons"] = {"right_button_lower": true}
+			values["buttons"] = {"left_button_lower": true}
 		main.call("apply_controls", values)
 		main.call("advance_frame", FRAME)
 	main.free()
 	if spec == null:
 		return "the shipped haptics file was rejected"
 	var expected: Array[Array] = [
-		["right", spec.pulse_for(HapticsSpec.BOOST_START)],
-		["right", spec.pulse_for(HapticsSpec.BOOST_STOP)],
+		["left", spec.pulse_for(HapticsSpec.BOOST_START)],
+		["left", spec.pulse_for(HapticsSpec.BOOST_STOP)],
 	]
 	if requests != expected:
 		return "the flat scene asked for %s" % [requests]
@@ -167,7 +167,7 @@ func test_no_pulse_is_sent_without_a_session_or_controller() -> String:
 	var mapping: ThumbstickMapping = ThumbstickMapping.new()
 	# No XR session: nothing reaches the (real) controller and nothing fails.
 	var hand: XRController3D = XRController3D.new()
-	haptics.right_controller = hand
+	haptics.left_controller = hand
 	if haptics.update(true, mapping, false) != HapticsSpec.BOOST_START:
 		hand.free()
 		return "the start was not noticed"
@@ -176,7 +176,7 @@ func test_no_pulse_is_sent_without_a_session_or_controller() -> String:
 		return "a held boost counted twice"
 	hand.free()
 	# A session but no controllers: still nothing fails.
-	haptics.right_controller = null
+	haptics.left_controller = null
 	if haptics.update(false, mapping, true) != HapticsSpec.BOOST_STOP:
 		return "the stop was not noticed"
 	return ""
@@ -190,7 +190,7 @@ func test_haptics_leave_the_simulation_alone() -> String:
 			(main.get("boost_haptics") as BoostHaptics).spec = null
 		for frame: int in 40:
 			var values: Dictionary = ControllerSampler.idle_values()
-			values["buttons"] = {"right_button_lower": frame < 25}
+			values["buttons"] = {"left_button_lower": frame < 25}
 			main.call("apply_controls", values)
 			main.call("advance_frame", FRAME)
 		states.append(str((main.get("session") as LocalSession).current_ship().state_hash()))

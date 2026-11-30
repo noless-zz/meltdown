@@ -14,9 +14,14 @@ extends RefCounted
 ##
 ## In a run the screen lists what earlier escapes kept and what this level
 ## lost, from copies (#1376, RUN-7, MP-2). When the press ends the run and
-## opens the base (`HubWiring.ends_run`), both end screens' prompts say so.
+## opens the base (`HubOpening.ends_run`), both end screens' prompts say so.
+##
+## The low-hull tone (#1456) runs here on the same copy of the hull as the
+## pulses, silenced whenever an end screen or the shaft choice is up; `main.gd`
+## does not call `update` while the base is open, so it never sounds there.
 
-## The A button, on the right Touch controller in either hand mode.
+## The A button: the restart press in right-handed mode. Left-handed, the
+## pointing hand's twin, X, restarts (`restart_button`, #1496).
 const RESTART_BUTTON: String = "right_button_lower"
 ## The flat build's restart key, read here so `main.gd` stays short, and the
 ## button name that counts as it, so tests can press it without a keyboard.
@@ -25,11 +30,14 @@ const KEYBOARD_BUTTON: String = "restart_key"
 
 var sequence: DestroyedSequence = DestroyedSequence.load_file()
 var haptics: DefenceHaptics = DefenceHaptics.load_shipped()
+var hull_warning: HullWarning = HullWarning.new()
 ## Under the rig origin once `attach` has run, null before.
 var screen: DestroyedScreen = null
 var escape: EscapeEndWiring = EscapeEndWiring.new()
 ## Hides the status panel and the map while an end screen is up (#1228).
 var cover: EndScreenCover = EndScreenCover.new()
+## Draws the controllers over the dark fade while an end screen is up (#1468).
+var hands: HandsOverFade = HandsOverFade.new()
 ## Whether the fade went down on some frame while an end screen was up, since
 ## the last `reset`; the acceptance check reads it (#1228, CMF-8).
 var fade_dropped: bool = false
@@ -37,6 +45,9 @@ var fade_dropped: bool = false
 var level_start: LevelStart = null
 ## The lists the screen was last told to show; read where there is no screen node.
 var lists_shown: String = ""
+
+## Says which hand confirms (#1496); its rig is set by `attach`.
+var aiming: AimHand = AimHand.new()
 
 var _last_alpha: float = 0.0
 
@@ -50,18 +61,27 @@ func attach(rig: Node3D, left: XRController3D, right: XRController3D, p_level_st
 		level_start = p_level_start
 	haptics.left_controller = left
 	haptics.right_controller = right
+	hull_warning.attach(rig)
 	escape.attach(rig)
 	if rig != null:
+		aiming.rig = rig
 		cover.attach(rig)
+		hands.attach(rig)
 	if screen != null or rig == null:
 		return
 	screen = DestroyedScreen.new(escape.lists)
 	rig.add_child(screen)
 
 
-## Reads this frame's buttons: A, or Enter in the flat build, restarts.
+## The button that restarts now: A, or X in left-handed mode.
+func restart_button() -> String:
+	return AimHand.confirm_button(aiming.hand())
+
+
+## Reads this frame's buttons: the restart button, the same hand's pulled
+## trigger (`AimHand.confirm_held`, #1538), or Enter in the flat build, restarts.
 func read_buttons(buttons: Dictionary) -> void:
-	_restart_held = bool(buttons.get(RESTART_BUTTON, false)) or bool(buttons.get(KEYBOARD_BUTTON, false)) \
+	_restart_held = AimHand.confirm_held({"buttons": buttons}, aiming.hand()) or bool(buttons.get(KEYBOARD_BUTTON, false)) \
 		or Input.is_physical_key_pressed(KEYBOARD_KEY)
 
 
@@ -78,6 +98,9 @@ func update(session: LocalSession, delta_seconds: float, recentre: HeadRecentre,
 	var due: bool = sequence.update(ship.hull, 0.0 if session.paused else delta_seconds, _restart_held)
 	if due:
 		haptics.reset()
+	hull_warning.update(hull, 0.0 if session.paused else delta_seconds,
+		end_screen_up() or hull <= 0.0 or session.sim.outcome() != ExitRule.Outcome.RUNNING,
+		RigViews.head_point(recentre))
 	escape.to_base = ends_run(session)
 	lists_shown = lost_lists(session) if sequence.line_shown() else ""
 	if screen != null:
@@ -92,7 +115,7 @@ func update(session: LocalSession, delta_seconds: float, recentre: HeadRecentre,
 
 ## True when the restart press after `session` ends the run and opens the base.
 func ends_run(session: LocalSession) -> bool:
-	return level_start != null and HubWiring.ends_run(level_start, session)
+	return level_start != null and HubOpening.ends_run(level_start, session)
 
 
 ## What earlier escapes kept and this level lost, from copies of the run's
@@ -111,10 +134,12 @@ func end_screen_up() -> bool:
 	return sequence.line_shown() or escape.sequence.line_shown() or escape.choice.is_open()
 
 
-## Hides the panel and map while an end screen is up and notes a fade that went down.
+## Hides the panel and map and raises the hands while an end screen is up, and
+## notes a fade that went down.
 func _watch_fade() -> void:
 	var up: bool = end_screen_up()
 	cover.update(up)
+	hands.update(up)
 	var alpha: float = fade_alpha()
 	if up and alpha < _last_alpha:
 		fade_dropped = true
@@ -133,10 +158,12 @@ func fade_alpha() -> float:
 func reset() -> void:
 	sequence = DestroyedSequence.new({"fade_seconds": sequence.fade_seconds, "hold_seconds": sequence.hold_seconds})
 	haptics.reset()  # As on the restart frame, so the next low hull warns again.
+	hull_warning.reset()
 	if screen != null:
 		screen.visible = false
 	escape.reset()
 	lists_shown = ""
 	cover.restore()
+	hands.update(false)
 	fade_dropped = false
 	_last_alpha = 0.0

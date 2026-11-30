@@ -81,6 +81,29 @@ artifact and adds any suite the log did not hold to the table; `acceptance_exit.
 the suite that was running come from the `Meltdown: acceptance: step` lines, and the reason
 says the table is partial.
 
+## How long the run waits
+
+Without `-TimeoutSeconds` (or with 0), the script works out how long to wait for the exit line
+from the suites asked for (#1504): the sum of every step's time limit by the #1444 rule
+(`game/acceptance/acceptance_time_limit.gd`: the step's own `time_limit_seconds`, else the
+suite default plus the step's waits and its replays' flight at 72 Hz), plus a margin of 300 s
+set once in `tools/acceptance_wait.ps1`. The suite files are read from the checkout the
+script runs in. It prints `Waiting up to N s for the exit line: ...` with the sum. The game
+fails a stuck step at its limit, so the run normally ends long before the wait; the wait only
+matters when the game stops answering. A fixed 900 s cut the 27 November `nightly` run off in
+m3. `-TimeoutSeconds` with any other value is used as given.
+
+`tools/simulator_acceptance.ps1` waits the same way (#1517), reading the suites under its
+`-ProjectDir`. The workflow passes no `-TimeoutSeconds` to either script, and
+`tools/check_device_workflow.sh` fails if it does again. Behind the scripts' own wait stands
+each job's `timeout-minutes`, the owner's numbers: 300 for `nightly` (the scheduled run) and
+`all`, 60 for `soak`, 30 for one suite. Where a script's wait is longer than its job's limit,
+the job's limit ends a run that has stopped answering first.
+
+The progress lines (#1438) match what each poll reads against what earlier polls read, so a
+headset log buffer that dropped its oldest lines between two polls no longer hides the steps
+that ended in between (#1504).
+
 ## Unattended runs and the controllers
 
 A scheduled workflow run, `-Suite nightly` or `-Unattended` starts the game with the intent
@@ -114,3 +137,33 @@ at a time, each with a nightly run:
 
 The script now waits out the reset either way, so a run that loses adb for a moment still
 finishes with the full table.
+
+## The foveation sweep
+
+Which foveation setting the Quest 3 can use (#734) takes one device run per setting. One
+command runs them all in one sitting and puts the answers in one table (#1524):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\foveation_sweep.ps1
+```
+
+Leave the headset on its charger, unlocked, as for an unattended run. The sweep runs the
+`foveation` suite (m1's test-tunnel steps `view_not_flat` and `frame_budget`, with the same
+checks and limits) once per setting, in order: off; levels 1, 2 and 3 with dynamic off; level 1
+with dynamic on. Each run is `tools/device_acceptance.ps1 -Suite foveation -Foveation <level>
+-FoveationDynamic on|off`, which passes the setting to the game as the intent extras
+`meltdown_foveation` and `meltdown_foveation_dynamic` (#738). Once a fixed level fails
+`view_not_flat`, the higher fixed levels are not tried and the sweep goes on to the dynamic
+row. Each setting flies about two minutes of steps (60 s of `view_not_flat`, then the
+`frame_budget` flight) plus the game's start; a run that stops answering is given up after
+the suite's wait, about 11 minutes.
+
+At the end it prints the table and saves it as `build/device-acceptance/foveation/summary.md`:
+the setting, the level the game's `MELTDOWN_FOVEATION` lines read back, `view_not_flat` pass or
+fail, frame p95 and dropped frames. A run that could not start (no headset, the headset locked)
+says so in its row. Each setting's reports, screenshots and device log are in its own folder
+next to the summary. `-Serial` picks the headset and `-Force` installs the build again on the
+first run.
+
+The `foveation` suite is marked `by_name_only`, so `all` and `nightly` leave it out. The
+default setting is the owner's choice from the table, recorded in a decision record (#734).

@@ -22,7 +22,7 @@ func _main() -> Node:
 static func _values(boost: bool) -> Dictionary:
 	var values: Dictionary = ControllerSampler.idle_values()
 	if boost:
-		values["buttons"] = {"right_button_lower": true}
+		values["buttons"] = {"left_button_lower": true}
 	return values
 
 

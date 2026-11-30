@@ -151,9 +151,11 @@ func crew_bonus() -> CrewBonus:
 
 
 ## The level source of the run's current level, or "" without a run:
-## `seed:<n>`, with `:robots=<scale>` when its shaft scales the robots (#1011).
+## `seed:<n>`, with `:depth=<d>` below the first level (#1540) and
+## `:robots=<scale>` when its shaft scales the robots (#1011).
 func level_source() -> String:
-	return LevelSwitch.seed_source(state.current_level_seed(), level_robot_scale()) if active() else ""
+	return LevelSwitch.seed_source(state.current_level_seed(), level_robot_scale(),
+		state.current_depth()) if active() else ""
 
 
 ## True when the level flown now is the run's last: escaping it wins the run.

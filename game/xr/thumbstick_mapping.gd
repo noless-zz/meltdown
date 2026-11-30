@@ -8,11 +8,11 @@ extends RefCounted
 ## mapping can be tested without a headset and the same code serves every
 ## controller source. Comfort filtering is not done here (ARC-3).
 ##
-## The default right-handed layout (decision record 0004) and layout files
-## are read by `ThumbstickLayout` (#1158); `default_layout`, `from_file` and
-## `from_json` forward to it so callers do not change. X (left lower) is
-## bound by no layout and does nothing; it is free for future use (decision
-## record 0011, #1260). The comfort preset is chosen in the menu (CMF-4).
+## The default right-handed layout (decision records 0004 and 0013) and layout
+## files are read by `ThumbstickLayout` (#1158); `default_layout`, `from_file`
+## and `from_json` forward to it so callers do not change. Y (left upper) is
+## bound by the default layout to nothing; it is free for future use (decision
+## record 0013, #1542). The comfort preset is chosen in the menu (CMF-4).
 ##
 ## Ship axes use the pilot's view, each -1..1 before scaling:
 ## `strafe` (+ right), `lift` (+ up), `forward` (+ ahead), `pitch` (+ nose up),
@@ -26,7 +26,7 @@ extends RefCounted
 ## right.
 ##
 ## Besides the six axes the layout holds button actions, `afterburner`,
-## `fire_primary` and `slot_part`. They are bound like an axis, so the settings menu remaps
+## `fire_primary`, `fire_secondary` and `slot_part`. They are bound like an axis, so the settings menu remaps
 ## them the same way, and each counts as held when its bound controls add up
 ## to at least `BUTTON_THRESHOLD`. Left-handed mode moves them to the other
 ## hand like everything else.
@@ -153,6 +153,7 @@ func map_controls(left_stick: Vector2, right_stick: Vector2,
 		thrust.z = -1.0
 	var input: ShipInput = ShipInput.from_floats(thrust, turn, afterburner)
 	input.fire_primary = _axis_value(controls, "fire_primary") >= BUTTON_THRESHOLD
+	input.fire_secondary = _axis_value(controls, "fire_secondary") >= BUTTON_THRESHOLD
 	input.slot_held = _axis_value(controls, "slot_part") >= BUTTON_THRESHOLD
 	return input
 

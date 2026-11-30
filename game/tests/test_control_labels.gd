@@ -13,11 +13,12 @@ const DEFAULT_LABELS: Dictionary = {
 	"right_stick": "nose up\nleft  <  yaw  >  right\nnose down",
 	"left_grip": "roll left",
 	"right_grip": "roll right",
-	# Down on Y mirrors up on B; X is free and unlabelled (decision record 0011, #1260).
-	"left_button_upper": "down",
+	# Up on B, down on A, boost on X; Y is free and unlabelled (decision record 0013, #1542).
 	"right_button_upper": "up",
-	"right_button_lower": "boost",
+	"right_button_lower": "down",
+	"left_button_lower": "boost",
 	"right_trigger": "fire both",  # Both primaries fire together (decision record 0011).
+	"left_trigger": "secondary",  # The secondaries (#1562).
 	"right_stick_click": "click: slot held part",
 	# A short click is the label toggle; holding it shows the map (#314, #606).
 	"left_stick_click": "click: map, hold: labels",
@@ -50,7 +51,7 @@ func test_default_layout_labels_every_bound_control() -> String:
 
 func test_unbound_controls_get_no_label() -> String:
 	var got: Dictionary = ControlLabels.for_layout(ThumbstickMapping.default_layout())
-	for control: String in ["left_trigger", "right_menu"]:
+	for control: String in ["right_menu"]:
 		if got.has(control):
 			return "%s is unbound but labelled '%s'" % [control, got[control]]
 	var zero: Dictionary = ControlLabels.for_layout({"lift": {"right_trigger": 0.0}})
@@ -71,19 +72,20 @@ func test_left_handed_moves_labels_to_the_other_hand() -> String:
 	var message: String = _compare(got, want, "left-handed")
 	if message != "":
 		return message
-	if got.get("left_button_lower", "") != "boost" or got.get("left_trigger", "") != "fire both":
-		return "left-handed boost should be on X and fire on the left trigger: %s" % got
-	if got.has("right_button_lower") or got.get("left_button_upper", "") != "up" \
-			or got.get("right_button_upper", "") != "down":
-		return "left-handed: Y up, B down, A unlabelled, got %s" % got
+	if got.get("right_button_lower", "") != "boost" or got.get("left_trigger", "") != "fire both":
+		return "left-handed boost should be on A and fire on the left trigger: %s" % got
+	if got.has("right_button_upper") or got.get("left_button_upper", "") != "up" \
+			or got.get("left_button_lower", "") != "down":
+		return "left-handed: Y up, X down, B unlabelled, got %s" % got
 	return ""
 
 
 func test_remapping_one_axis_changes_its_label() -> String:
 	var layout: Dictionary = ThumbstickMapping.default_layout()
+	layout.erase("fire_secondary")  # Frees the left trigger for lift.
 	layout["lift"] = {"left_trigger": -1.0, "right_grip": 1.0}
 	var got: Dictionary = ControlLabels.for_layout(layout)
-	if got.has("right_button_upper") or got.has("left_button_upper"):
+	if got.has("right_button_upper") or got.has("right_button_lower"):
 		return "buttons still labelled after lift moved away: %s" % got
 	if got.get("left_trigger", "") != "down" or got.get("right_grip", "") != "roll right, up":
 		return "left trigger should read down and right grip roll right, up; got %s" % got
@@ -124,9 +126,9 @@ func test_labels_split_by_hand() -> String:
 	var right: Dictionary = ControlLabels.for_hand(labels, "right")
 	if left.size() + right.size() != labels.size():
 		return "hands should share all %d labels, got %d + %d" % [labels.size(), left.size(), right.size()]
-	if left.get("button_upper", "") != "down" or right.get("button_upper", "") != "up" \
-			or left.has("button_lower") \
-			or right.get("trigger", "") != "fire both" or left.has("trigger"):
+	if right.get("button_lower", "") != "down" or right.get("button_upper", "") != "up" \
+			or left.get("button_lower", "") != "boost" or left.has("button_upper") \
+			or right.get("trigger", "") != "fire both" or left.get("trigger", "") != "secondary":
 		return "labels per hand wrong: %s / %s" % [left, right]
 	return ""
 
@@ -197,9 +199,9 @@ func test_rig_rebuilds_labels_on_remap_and_left_handed() -> String:
 		var left: ControllerModel = rig.call("model_for", "left") as ControllerModel
 		if left.label_texts().get("stick_click", "") != "up, click: slot held part":
 			message = "left-handed not shown: %s" % left.label_texts()
-		elif right.label_texts().has("button_lower") \
-				or left.label_texts().get("button_lower", "") != "boost":
-			message = "boost should move to X and A stay bare: %s / %s" % [left.label_texts(), right.label_texts()]
+		elif left.label_texts().has("button_lower") \
+				or right.label_texts().get("button_lower", "") != "boost":
+			message = "boost should move to A and X stay bare: %s / %s" % [left.label_texts(), right.label_texts()]
 	rig.free()
 	return message
 

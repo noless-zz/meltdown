@@ -17,15 +17,14 @@ static func _head(yaw_deg: float, pitch_deg: float, at: Vector3) -> Transform3D:
 	return Transform3D(basis, at)
 
 
-## The mean of the shown rows' positions in the menu's parent space.
+## The mean of the shown rows' positions in the menu's parent space. A row's
+## icon, label and drawing are centred on its node (#1458).
 static func _rows_centre(menu: DevMenu) -> Vector3:
 	var sum: Vector3 = Vector3.ZERO
 	var count: int = 0
-	for child: Node in menu.get_children():
-		var line: Label3D = child as Label3D
-		if line != null and line.visible:
-			sum += menu.transform * line.position
-			count += 1
+	for row: DevMenuRow in menu.shown_rows():
+		sum += menu.transform * row.position
+		count += 1
 	return sum / maxf(1.0, float(count))
 
 
@@ -38,7 +37,7 @@ func test_the_menu_opens_centred_one_metre_ahead_of_the_head_facing_it() -> Stri
 		var ahead: Vector3 = head.origin - head.basis.z * 1.0
 		var menu: DevMenu = DevMenu.new(spec, [])
 		menu.place(head)
-		menu.open("top_left", "")
+		menu.open("")
 		var centre: Vector3 = menu.transform.origin
 		var rows: Vector3 = _rows_centre(menu)
 		var faces: float = menu.transform.basis.z.normalized().dot((head.origin - centre).normalized())
@@ -56,7 +55,7 @@ func test_a_level_head_puts_the_middle_row_at_eye_height() -> String:
 	var head: Transform3D = _head(25.0, 0.0, Vector3(0.0, 1.55, 0.0))
 	var menu: DevMenu = DevMenu.new(spec, [])
 	menu.place(head)
-	menu.open("top_left", "")
+	menu.open("")
 	var rows: Vector3 = _rows_centre(menu)
 	menu.free()
 	if absf(rows.y - head.origin.y) > 0.001:
@@ -66,7 +65,7 @@ func test_a_level_head_puts_the_middle_row_at_eye_height() -> String:
 
 func test_distance_and_offset_come_from_the_file() -> String:
 	var text: String = JSON.stringify({"entries": [{"kind": "close", "label": "Close"}],
-		"corners": ["top_left"], "distance_m": 1.4, "offset_m": [0.1, -0.2]})
+		"distance_m": 1.4, "offset_m": [0.1, -0.2]})
 	var spec: DevMenuSpec = DevMenuSpec.parse(text)
 	if spec.error != "":
 		return "a valid place was rejected: %s" % spec.error
@@ -77,7 +76,7 @@ func test_distance_and_offset_come_from_the_file() -> String:
 	if at.distance_to(Vector3(0.1, -0.2, -1.4)) > 0.001:
 		return "the menu opened at %s" % [at]
 	for bad: Dictionary in [{"distance_m": 0}, {"distance_m": "far"}, {"offset_m": [1]}, {"offset_m": ["a", 0]}]:
-		var data: Dictionary = {"entries": [{"kind": "close", "label": "Close"}], "corners": ["a"]}
+		var data: Dictionary = {"entries": [{"kind": "close", "label": "Close"}]}
 		data.merge(bad)
 		if DevMenuSpec.parse(JSON.stringify(data)).error == "":
 			return "%s was accepted" % [bad]
@@ -123,16 +122,14 @@ static func _view_box(head: Transform3D, points: Array[Vector3]) -> Rect2:
 	return box
 
 
-## The corners of the menu's shown rows, generously sized from their text.
+## The corners of the plate the menu's shown rows stand on (#1458).
 static func _menu_points(menu: DevMenu) -> Array[Vector3]:
 	var points: Array[Vector3] = []
-	for child: Node in menu.get_children():
-		var line: Label3D = child as Label3D
-		if line == null or not line.visible or not menu.visible:
-			continue
-		var half: Vector2 = Vector2(line.text.length() * 0.6, 1.0) * line.font_size * line.pixel_size * 0.5
-		for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
-			points.append(menu.transform * (line.position + Vector3(half.x * corner.x, half.y * corner.y, 0.0)))
+	var plate: MeshInstance3D = menu.get_node_or_null(DevMenu.PLATE_NAME) as MeshInstance3D
+	if plate == null or not plate.visible or not menu.visible:
+		return points
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+		points.append(menu.transform * (plate.transform * Vector3(0.5 * corner.x, 0.5 * corner.y, 0.0)))
 	return points
 
 
@@ -155,11 +152,9 @@ static func _overlap_in_view(head: Transform3D, menu: DevMenu, panel: Node3D) ->
 	return _view_box(head, menu_points).intersects(_view_box(head, panel_points))
 
 
-## Opens the menu through the wiring with the status panel at `corner` and
+## Opens the menu through the wiring with the status panel at its place and
 ## says whether the pilot would see the menu over the panel.
-static func _clear_of_panel(corner: String) -> String:
-	var saved: String = PanelCorner.current
-	PanelCorner.current = corner
+static func _clear_of_panel() -> String:
 	var rig: Node3D = Node3D.new()
 	var camera: Node3D = Node3D.new()
 	camera.name = "Camera"
@@ -176,17 +171,15 @@ static func _clear_of_panel(corner: String) -> String:
 	wiring.read({"buttons": {}}, 1.2)
 	var result: String = ""
 	if not wiring.is_open():
-		result = "%s: the tap did not open the menu" % corner
+		result = "the tap did not open the menu"
 	elif _overlap_in_view(head, wiring.menu, panel):
-		result = "%s: the open menu covers the status panel in view" % corner
+		result = "the open menu covers the status panel in view"
 	if result == "":
 		wiring.read({"buttons": {ControllerSampler.MENU_BUTTON: true}}, 2.0)
 		wiring.read({"buttons": {}}, 2.2)
 		if wiring.is_open() or not panel.visible:
-			result = "%s: closing the menu left it open %s, the panel shown %s" % [
-				corner, wiring.is_open(), panel.visible]
+			result = "closing the menu left it open %s, the panel shown %s" % [wiring.is_open(), panel.visible]
 	rig.free()
-	PanelCorner.current = saved
 	return result
 
 
@@ -195,7 +188,7 @@ func test_the_view_check_finds_a_menu_over_a_shown_panel() -> String:
 	var head: Transform3D = Transform3D.IDENTITY
 	var menu: DevMenu = DevMenu.new(DevMenuSpec.load_file(), [])
 	menu.place(head)
-	menu.open("top_left", "")
+	menu.open("")
 	var panel: Node3D = Node3D.new()
 	panel.transform = Transform3D(Basis.IDENTITY, Vector3(0.1, 0.1, -0.5))
 	var found: bool = _overlap_in_view(head, menu, panel)
@@ -208,21 +201,5 @@ func test_the_view_check_finds_a_menu_over_a_shown_panel() -> String:
 	return ""
 
 
-func test_the_menu_does_not_overlap_the_panel_bottom_left() -> String:
-	return _clear_of_panel("bottom_left")
-
-
-func test_the_menu_does_not_overlap_the_panel_bottom_right() -> String:
-	return _clear_of_panel("bottom_right")
-
-
-func test_the_menu_does_not_overlap_the_panel_top_left() -> String:
-	return _clear_of_panel("top_left")
-
-
-func test_the_menu_does_not_overlap_the_panel_top_right() -> String:
-	return _clear_of_panel("top_right")
-
-
-func test_the_menu_does_not_overlap_the_panel_centre() -> String:
-	return _clear_of_panel(PanelCorner.CENTRE)
+func test_the_menu_does_not_overlap_the_panel() -> String:
+	return _clear_of_panel()

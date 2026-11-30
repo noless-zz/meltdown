@@ -14,7 +14,8 @@
 	"window_half_angle_h_deg": 50,
 	"window_half_angle_v_deg": 30,
 	"frame_distance_m": 0.55,
-	"glass_tint_alpha": 0.12,
+	"glass_transmission": 0.94,
+	"glass_tint": [0.96, 0.98, 1.0],
 	"ledge_top_deg": 30,
 	"ledge_height_deg": 12,
 	"ledge_half_width_deg": 70,
@@ -34,7 +35,10 @@
 		"ledge": {"roughness": 0.5, "metallic": 0.5, "seam_depth_m": 0.0012, "bolt_height_m": 0, "wear": 0.2},
 		"pillars": {"roughness": 0.55, "metallic": 0.45, "seam_depth_m": 0.0012, "bolt_height_m": 0, "wear": 0.15},
 		"rim": {"roughness": 0.55, "metallic": 0.45, "seam_depth_m": 0.0012, "bolt_height_m": 0, "wear": 0.15},
-		"wear_scale_m": 0.06
+		"wear_scale_m": 0.06,
+		"glass_fresnel": 0.06,
+		"glass_fresnel_power": 6,
+		"glass_fresnel_color": [0.75, 0.85, 1.0]
 	},
 	"dash": [
 		{"shape": "box", "yaw_deg": -19, "pitch_deg": -36.5, "distance_m": 0.375, "size_m": [0.139, 0.04, 0.025], "tone": 0.8},
@@ -52,5 +56,22 @@
 		{"shape": "box", "yaw_deg": 46, "pitch_deg": -37.0, "distance_m": 0.371, "size_m": [0.01, 0.006, 0.004], "tone": 0.6, "lamp_color": [0.9, 0.2, 0.15]}
 	],
 	"map_mount": {"yaw_deg": 27, "pitch_deg": -10, "distance_m": 0.4, "size_m": 0.075},
-	"instruments": []
+	"instruments": [
+		{"id": "hull_bar", "gauge": "hull", "yaw_deg": 0, "pitch_deg": -34, "distance_m": 0.38, "size_m": [0.0693, 0.0358], "label": "HULL",
+			"color": [0.55, 0.95, 1.0], "low_color": [1.0, 0.45, 0.25], "low_below": 0.25, "low_pulse_s": 1.6, "low_pulse_min": 0.7},
+		{"id": "shield_bar", "gauge": "shield", "yaw_deg": 11.5, "pitch_deg": -34, "distance_m": 0.38, "size_m": [0.0693, 0.0358], "label": "SHIELD",
+			"color": [0.55, 0.95, 1.0], "low_color": [1.0, 0.45, 0.25], "low_below": 0.25, "low_pulse_s": 1.6, "low_pulse_min": 0.7},
+		{"id": "energy_bar", "gauge": "energy", "yaw_deg": 23, "pitch_deg": -34, "distance_m": 0.38, "size_m": [0.0693, 0.0358], "label": "ENERGY",
+			"color": [0.55, 0.95, 1.0], "low_color": [1.0, 0.45, 0.25], "low_below": 0.25, "low_pulse_s": 1.6, "low_pulse_min": 0.7}
+	],
+	"readouts": [
+		{"id": "primary_1", "shows": "primary", "slot": 1, "yaw_deg": -1.1, "pitch_deg": -29.0, "distance_m": 0.38, "size_m": [0.0545, 0.0239], "label": "PRI 1"},
+		{"id": "primary_2", "shows": "primary", "slot": 2, "yaw_deg": 7.7, "pitch_deg": -29.0, "distance_m": 0.38, "size_m": [0.0545, 0.0239], "label": "PRI 2"},
+		{"id": "secondary_1", "shows": "secondary", "slot": 1, "yaw_deg": 16.5, "pitch_deg": -29.0, "distance_m": 0.38, "size_m": [0.0545, 0.0239], "label": "SEC 1"},
+		{"id": "secondary_2", "shows": "secondary", "slot": 2, "yaw_deg": 25.3, "pitch_deg": -29.0, "distance_m": 0.38, "size_m": [0.0545, 0.0239], "label": "SEC 2"},
+		{"id": "held", "shows": "held", "yaw_deg": -1.1, "pitch_deg": -38.8, "distance_m": 0.38, "size_m": [0.0545, 0.0239], "label": "HELD"},
+		{"id": "carried", "shows": "carried", "yaw_deg": 10.1, "pitch_deg": -38.8, "distance_m": 0.38, "size_m": [0.0866, 0.0239], "label": "CARRIED"},
+		{"id": "miners", "shows": "miners", "yaw_deg": 21.0, "pitch_deg": -38.8, "distance_m": 0.38, "size_m": [0.0465, 0.0239], "label": "MINERS"},
+		{"id": "countdown", "shows": "countdown", "yaw_deg": 29.5, "pitch_deg": -38.8, "distance_m": 0.38, "size_m": [0.0598, 0.0239], "label": "MELTDOWN"}
+	]
 }

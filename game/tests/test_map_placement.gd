@@ -1,10 +1,11 @@
 extends RefCounted
 
 ## Where the map goes for each choice (#1321, MAP-1, MAP-2, CMF-6): in the
-## hand as before, or at the cockpit file's spot on the side away from the
-## panel; turned with the ship or not; clear of the panel and inside the window
-## for every corner, place, turn and preset (preset 1's reduced view
-## included); kept through a preset change; and never touching the simulation.
+## hand as before, or at the cockpit file's spot on the right, away from the
+## panel's fixed place (#1545); turned with the ship or not; clear of the panel
+## and inside the window for every place, turn and preset (preset 1's reduced
+## view included); kept through a preset change; and never touching the
+## simulation.
 
 const CHECK: GDScript = preload("res://acceptance/checks/map_places_check.gd")
 const RIG_SCENE: String = "res://xr/xr_rig.tscn"
@@ -14,7 +15,6 @@ const FRAME: float = 1.0 / 72.0
 static func _restore() -> void:
 	MapChoice.current_place = MapChoice.PLACE_HAND
 	MapChoice.current_turn = MapChoice.TURN_FIXED
-	PanelCorner.current = PanelCorner.DEFAULT_CORNER
 
 
 static func _spec(number: int) -> CockpitSpec:
@@ -62,13 +62,14 @@ func test_a_bad_mount_is_rejected_naming_the_field() -> String:
 	return ""
 
 
-func test_the_spot_mirrors_away_from_a_panel_on_the_right() -> String:
+func test_the_spot_is_on_the_right_away_from_the_panel() -> String:
 	var mount: CockpitMapMount = CockpitMapMount.new()
-	for corner: String in PanelCorner.names():
-		var at: Vector3 = mount.spot(corner)
-		var right: bool = CockpitMapMount.RIGHT_CORNERS.has(corner)
-		if (at.x < 0.0) != right or at.z >= 0.0 or not is_equal_approx(at.length(), mount.distance_m):
-			return "panel %s puts the map at %s" % [corner, at]
+	var at: Vector3 = mount.spot()
+	var panel: Vector3 = StatusPanelLook.shared()["place_m"]
+	if at.x <= 0.0 or at.z >= 0.0 or not is_equal_approx(at.length(), mount.distance_m):
+		return "the map is at %s" % at
+	if panel.x >= 0.0:
+		return "the panel's place %s is not on the left" % panel
 	return ""
 
 
@@ -78,22 +79,18 @@ func test_each_combination_places_the_map_where_the_data_says() -> String:
 	var map: MapWiring = scene[1]
 	var problem: String = ""
 	var frame: CockpitFrame = MapPlacement.cockpit_frame(rig)
-	for corner: String in PanelCorner.names():
-		for place: String in MapChoice.PLACES:
-			MapChoice.current_place = place
-			PanelCorner.current = corner
-			map.follow_choice()
-			var parent: Node = map.hologram.get_parent()
-			if place == MapChoice.PLACE_HAND and (parent == null or parent.name != "LeftHand"
-					or map.hologram.position != MapHologram.HAND_OFFSET or map.hologram.mount_scale() != 1.0):
-				problem = "hand, %s: under %s at %s" % [corner, parent, map.hologram.position]
-			var want: Vector3 = frame.spec.map_mount.spot(corner)
-			if place == MapChoice.PLACE_COCKPIT and (parent != frame or not map.hologram.position.is_equal_approx(want)
-					or not is_equal_approx(map.hologram.mount_scale(),
-					frame.spec.map_mount.size_m / float(map.hologram.look()["size_m"]))):
-				problem = "cockpit, %s: under %s at %s, want %s" % [corner, parent, map.hologram.position, want]
-			if problem != "":
-				break
+	for place: String in MapChoice.PLACES:
+		MapChoice.current_place = place
+		map.follow_choice()
+		var parent: Node = map.hologram.get_parent()
+		if place == MapChoice.PLACE_HAND and (parent == null or parent.name != "LeftHand"
+				or map.hologram.position != MapHologram.HAND_OFFSET or map.hologram.mount_scale() != 1.0):
+			problem = "hand: under %s at %s" % [parent, map.hologram.position]
+		var want: Vector3 = frame.spec.map_mount.spot()
+		if place == MapChoice.PLACE_COCKPIT and (parent != frame or not map.hologram.position.is_equal_approx(want)
+				or not is_equal_approx(map.hologram.mount_scale(),
+				frame.spec.map_mount.size_m / float(map.hologram.look()["size_m"]))):
+			problem = "cockpit: under %s at %s, want %s" % [parent, map.hologram.position, want]
 		if problem != "":
 			break
 	rig.free()
@@ -116,16 +113,14 @@ func test_a_map_that_follows_the_ship_points_the_ship_ahead() -> String:
 	return ""
 
 
-func test_map_and_panel_never_overlap_in_any_combination() -> String:
+func test_map_and_panel_never_overlap_on_any_preset() -> String:
 	var checked: int = 0
 	for number: int in range(1, ComfortPresetFiles.PATHS.size() + 1):
-		var spec: CockpitSpec = _spec(number)
-		for corner: String in PanelCorner.names():
-			var problem: String = MapPanelClearance.mount_problem(spec, corner)
-			if problem != "":
-				return "preset %d, panel %s: %s" % [number, corner, problem]
-			checked += 1
-	return "" if checked == 20 else "checked %d combinations, want 20" % checked
+		var problem: String = MapPanelClearance.mount_problem(_spec(number))
+		if problem != "":
+			return "preset %d: %s" % [number, problem]
+		checked += 1
+	return "" if checked == 4 else "checked %d presets, want 4" % checked
 
 
 func test_the_live_check_passes_every_combination_and_puts_things_back() -> String:
@@ -135,31 +130,30 @@ func test_the_live_check_passes_every_combination_and_puts_things_back() -> Stri
 	var map: MapWiring = scene[1]
 	var measurements: Dictionary = {}
 	var verdict: Array = CHECK.judge_map(map, rig, measurements)
-	var after: Array = [MapChoice.current_place, MapChoice.current_turn, PanelCorner.current,
-		str(map.hologram.get_parent().name)]
+	var after: Array = [MapChoice.current_place, MapChoice.current_turn, str(map.hologram.get_parent().name)]
 	rig.free()
 	_restore()
 	if verdict[0] != AcceptanceReport.RESULT_PASS:
 		return "the check said %s" % [verdict]
-	# 4 presets x 5 corners x 2 places x 2 turns.
-	if int(measurements.get("map_place_cases", 0)) != 80:
+	# 4 presets x 2 places x 2 turns.
+	if int(measurements.get("map_place_cases", 0)) != 16:
 		return "the check ran %s cases" % measurements.get("map_place_cases")
-	if after != [MapChoice.PLACE_HAND, MapChoice.TURN_FIXED, PanelCorner.DEFAULT_CORNER, "LeftHand"]:
+	if after != [MapChoice.PLACE_HAND, MapChoice.TURN_FIXED, "LeftHand"]:
 		return "the check left %s" % [after]
 	return ""
 
 
 func test_the_check_fails_a_mount_over_the_panel() -> String:
 	var spec: CockpitSpec = _spec(4)  # The widest window, so only the panel is in the way.
-	spec.map_mount.yaw_deg = 0.0
-	spec.map_mount.pitch_deg = -19.0
-	var over: String = MapPanelClearance.mount_problem(spec, PanelCorner.CENTRE)
+	# A mount only reaches the right; put the map straight on the panel's place.
+	var on_panel: Vector3 = (StatusPanelLook.shared()["place_m"] as Vector3).normalized() * spec.map_mount.distance_m
+	var over: String = MapPanelClearance.problem(spec, on_panel, spec.map_mount.size_m)
 	spec = _spec(1)
 	spec.map_mount.yaw_deg = 60.0
 	spec.map_mount.pitch_deg = 0.0
-	var outside: String = MapPanelClearance.mount_problem(spec, PanelCorner.CENTRE)
+	var outside: String = MapPanelClearance.mount_problem(spec)
 	if not over.contains("overlaps the panel"):
-		return "a map on the centre panel gave \"%s\"" % over
+		return "a map on the panel gave \"%s\"" % over
 	if not outside.contains("leaves the"):
 		return "a map outside preset 1's window gave \"%s\"" % outside
 	return ""

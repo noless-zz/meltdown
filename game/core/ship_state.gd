@@ -66,9 +66,8 @@ var shield_recharge: float = 5.0
 ## Energy units spent per shield point regained.
 var shield_energy_cost: float = 1.0
 
-## Weapon slots (CMB-1). Every slot starts empty; in a run they are filled
-## only by salvage, so a ship cannot simply choose its loadout. Two primary
-## and two secondary slots.
+## Weapon slots (CMB-1), two primary and two secondary. Every slot starts
+## empty; in a run only salvage fills them.
 var primary_slots: Array[WeaponDef] = [null, null]
 var secondary_slots: Array[WeaponDef] = [null, null]
 ## Part id of the weapon in each primary slot, "" when empty or unknown. A
@@ -83,6 +82,8 @@ var utility_slots: Array[String] = []
 ## Every filled slot fires on the primary trigger, each on its own interval
 ## (decision record 0011, #1261), so each counts down on its own.
 var fire_cooldowns: Array[int] = [0, 0]
+## Rounds and intervals of the secondary slots (#1553); see `SecondaryFire`.
+var secondary: SecondaryBay = SecondaryBay.new()
 
 ## Salvage hold (SLV-1): parts taken from the mine wait here, by id, until slotted.
 const HOLD_CAPACITY: int = 1
@@ -218,9 +219,8 @@ func fire_primary(held: bool) -> Array[int]:
 	return fired
 
 
-## The filled primary weapon whose shots fly furthest, or null with both
-## slots empty; on equal range the lower slot. Bots aim and judge reach with
-## it, as both slots fire together (#1261).
+## The filled primary weapon whose shots fly furthest, or null with both slots
+## empty; on equal range the lower slot. Bots aim with it (#1261).
 func aim_primary() -> WeaponDef:
 	var best: WeaponDef = null
 	for weapon: WeaponDef in primary_slots:
@@ -229,14 +229,13 @@ func aim_primary() -> WeaponDef:
 	return best
 
 
-## How far a shot from `weapon` flies, in metres, over its whole lifetime.
+## How far a shot from `weapon` flies, metres, over its lifetime.
 static func range_of(weapon: WeaponDef) -> float:
 	return weapon.projectile_speed * float(weapon.lifetime_ticks()) * TICK_DT
 
 
-## Hull at zero: the ship is lost (RUN-7). It takes no input, fires, picks up
-## and slots nothing, and no robot engages it. An escaped ship is not
-## destroyed; it keeps its hull.
+## Hull at zero: the ship is lost (RUN-7): no input, fire, pickup or slotting,
+## and no robot engages it. An escaped ship is not destroyed.
 func is_destroyed() -> bool:
 	return hull <= 0.0
 
@@ -286,6 +285,8 @@ func state_hash() -> int:
 			weapons.append(["cooldown", slot, fire_cooldowns[slot]])
 	if armed:
 		parts.append(weapons)
+	if secondary.is_hashed():
+		parts.append(secondary.hash_parts())
 	# Joins only off the nose, so runs that never aimed keep their hashes.
 	if gun_direction != LookAim.NOSE:
 		parts.append(["gun", gun_direction])

@@ -116,8 +116,9 @@ func test_the_shipped_look_words_the_tally() -> String:
 		if not look.has(key) or look[key] != StatusPanelLook.FALLBACK[key]:
 			return "the shipped look's %s is %s, the fallback's %s" % [key, look.get(key),
 				StatusPanelLook.FALLBACK[key]]
-	if not (look["rows"] as Array).has("tally"):
-		return "the shipped panel does not draw the tally: %s" % [look["rows"]]
+	# The tally is the console's carried and miners read-outs since #1462; the panel only counts.
+	if (look["rows"] as Array).has("tally"):
+		return "the shipped panel still draws the tally: %s" % [look["rows"]]
 	var rejected: Dictionary = StatusPanelLook.parse('{"escaped_color": [0, 1, 0], "position_m": [0, -0.2, -0.5], '
 		+ '"tilt_deg": 19, "max_row_angle_deg": 30, "message_seconds": 2, "tally_miner_text": " "}')
 	if not rejected.has("error") or not String(rejected["error"]).contains("tally_miner_text"):
@@ -134,6 +135,8 @@ func test_the_panel_feeds_the_hold_row_and_tints_the_line() -> String:
 	panel.tally_row.advance(2.0)
 	var after: bool = panel.tally_row.flashing()
 	var drawn: bool = StatusPanelRowList.drawn(panel, "tally")
+	panel.show_rows(StatusPanelRowList.FIGHT)  # A file that brings the rows back draws them.
+	var listed: bool = StatusPanelRowList.drawn(panel, "tally")
 	panel.free()
 	if said != "Miner aboard":
 		return "the row returned \"%s\"" % said
@@ -142,8 +145,8 @@ func test_the_panel_feeds_the_hold_row_and_tints_the_line() -> String:
 		return "the panel shows %s" % [texts]
 	if not flashing or after:
 		return "flash at the rescue %s, after 2 s %s" % [flashing, after]
-	if not drawn:
-		return "the shipped panel does not draw the tally rows"
+	if drawn or not listed:
+		return "the tally rows draw %s as shipped (#1462) and %s when listed" % [drawn, listed]
 	return ""
 
 

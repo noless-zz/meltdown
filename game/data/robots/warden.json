@@ -1,5 +1,6 @@
 {
 	"id": "warden",
+	"name": "Warden",
 	"hull": 90.0,
 	"radius": 2.0,
 	"max_speed": 2.0,
@@ -11,6 +12,6 @@
 	"components": [
 		{"id": "scrap_alloy", "chance": 0.8, "count": [2, 3]},
 		{"id": "cell_salts", "chance": 0.5, "count": [1, 2]},
-		{"id": "circuit_shards", "chance": 0.15, "count": [1, 1]}
+		{"id": "circuit_shards", "chance": 0.6, "count": [1, 2]}
 	]
 }

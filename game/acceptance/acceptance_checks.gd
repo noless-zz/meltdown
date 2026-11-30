@@ -27,11 +27,16 @@ var map_route: AcceptanceMapRouteCheck = null  # The held map's escape route (#8
 var escape_cue: AcceptanceEscapeCueCheck = null  # The cockpit's meltdown cue (#885), or null.
 var map_markers: AcceptanceMapMarkersCheck = null  # The held map's exit and reactor (#913), or null.
 var vignette: AcceptanceVignetteCheck = null  # The comfort vignette shown (#850), or null.
+var lights: AcceptanceLightsSampler = null  # The lights in view on each frame (#1525), or null.
 ## Script errors logged before the step started, set by the runner once the
 ## samplers above exist; no_script_errors counts the rest.
 var errors_at_start: int = 0
 ## True once a shaft step's `next_replay` has been started (#1065, `AcceptanceShaftStep.flies_on`).
 var next_started: bool = false
+## The drawn frames the step's check files asked for (#1480), made when their frame work starts,
+## or null when no check has any; tests set their own before the step ends.
+var drawn: AcceptanceFrameHook = null
+var _frame_work_started: bool = false
 
 
 ## The samplers that start with the step, before its comfort preset is set.
@@ -41,6 +46,7 @@ static func begin(step: AcceptanceStep, xr_available: bool, on_headset: bool, gr
 			and AcceptanceFrameBudgetCheck.measures_here(xr_available, on_headset):
 		checks.frames = AcceptanceFrameBudgetCheck.new(step)
 	checks.view = AcceptanceViewFlatCheck.for_step(step, xr_available, on_headset, grab)
+	checks.lights = AcceptanceLightsSampler.for_step(step, on_headset)
 	return checks
 
 
@@ -61,6 +67,8 @@ func begin_scene(step: AcceptanceStep, main: Node) -> void:
 
 ## After the step's checks ran: the scene gets back what the step changed.
 func end_step(main: Node) -> void:
+	if drawn != null:
+		drawn.end()
 	if refresh_120 != null:
 		refresh_120.restore(main)
 		refresh_120 = null
@@ -74,6 +82,8 @@ func add_frame(frame_seconds: float, step_was_running: bool) -> void:
 		view.add(frame_seconds)
 	if flight != null:
 		flight.add_frame(frame_seconds)
+	if step_was_running and lights != null:
+		lights.add_frame(frame_seconds)
 
 
 ## Before the frame that flies the replay's `tick`: a preset change or the
@@ -104,6 +114,8 @@ func after_tick(main: Node) -> void:
 		vignette.sample_main(main, ShipState.TICK_DT)
 	if pause != null:
 		pause.after_frame(main)
+	if lights != null:
+		lights.sample_main(main)
 
 
 ## True while a sampler still needs frames.
@@ -123,6 +135,20 @@ func waits_for_xr(step: AcceptanceStep, runner: AcceptanceRunner) -> bool:
 	var reads_rate: bool = step.has_check(AcceptanceStep.CHECK_REFRESH_RATE) \
 		or step.has_check(AcceptanceStep.CHECK_FRAME_BUDGET)
 	return reads_rate and not AcceptanceRefreshCheck.settled(runner.main)
+
+
+## True while the step still needs frames once its replay has flown: a sampler, the headset's
+## session (counted in `runner.xr_waited`), then a check's drawn frames (#1480), started here once.
+func still_waits(step: AcceptanceStep, runner: AcceptanceRunner) -> bool:
+	if sampling():
+		return true
+	if waits_for_xr(step, runner) and runner.xr_waited < AcceptanceRunner.XR_WAIT_FRAMES:
+		runner.xr_waited += 1
+		return true
+	if not _frame_work_started:
+		_frame_work_started = true
+		drawn = AcceptanceFrameHook.start_work(step, runner, drawn)
+	return drawn != null and drawn.still_waiting()
 
 
 ## Every check name `run` can judge: the replay checks, those with a judge here and the check files'.

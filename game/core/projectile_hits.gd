@@ -5,6 +5,11 @@ extends RefCounted
 ## `Sim` so the tick there stays short; `Sim.step` calls `advance` once per
 ## tick, before the ships move, and `fire` for each ship after it moves.
 
+## What `_hit_robot` returns for a shot that hit nothing, and for one that hit
+## the reactor; otherwise it returns the robot's index.
+const MISSED: int = -2
+const REACTOR: int = -1
+
 
 ## Moves every projectile in `sim.projectiles` one tick and removes those that
 ## hit a robot or the reactor (ship shots) or a ship or the reactor (robot
@@ -20,6 +25,8 @@ static func advance(sim: Sim, hit_events: Array[SimEvent], killers: Dictionary) 
 	var kept: Array[Projectile] = []
 	for projectile: Projectile in sim.projectiles:
 		var from: Vector3 = projectile.position
+		if projectile.seek_turn_rate > 0.0 and not projectile.is_robot_owned():
+			SecondaryShots.steer(sim, projectile)
 		var alive: bool = projectile.advance()
 		# Solid debris (RUN-4) ends the segment where the shot meets it, so only
 		# what lies before it can be hit; then the shot is gone.
@@ -32,9 +39,16 @@ static func advance(sim: Sim, hit_events: Array[SimEvent], killers: Dictionary) 
 			stopped = exit
 		if stopped >= 0.0:
 			projectile.position = from.lerp(projectile.position, stopped)
-		var hit: bool = (_hit_ship(sim, projectile, from, hit_events)
-			if projectile.is_robot_owned()
-			else _hit_robot(sim, projectile, from, hit_events, killers))
+		var hit: bool = false
+		if projectile.is_robot_owned():
+			hit = _hit_ship(sim, projectile, from, hit_events)
+		else:
+			var struck: int = _hit_robot(sim, projectile, from, hit_events, killers)
+			hit = struck != MISSED
+			# A blast shot bursts where it hit or stopped (#1553); one that
+			# simply runs out of lifetime fizzles.
+			if projectile.blast_radius > 0.0 and (hit or stopped >= 0.0):
+				SecondaryShots.blast(sim, projectile, projectile.position, struck, hit_events, killers)
 		if hit or stopped >= 0.0:
 			continue
 		if not alive:
@@ -74,12 +88,13 @@ static func fire(sim: Sim, index: int, held: bool) -> void:
 
 ## Applies `projectile`'s damage to the first live robot or intact reactor its
 ## segment from `from` to its current position passes within reach of, and
-## records the events. Returns whether it hit, so the caller removes it: one
-## shot never hits two targets. Robots are tested in index order, then the
+## records the events. Returns the robot's index, `REACTOR` or `MISSED`, so
+## the caller removes a shot that hit: one shot never hits two targets. A
+## blast shot (#1553) that hit is moved to where it struck, for its blast. Robots are tested in index order, then the
 ## reactor, and only a strictly nearer entry replaces the best, so ties go to
 ## the lower index and robots win ties with the reactor.
 static func _hit_robot(sim: Sim, projectile: Projectile, from: Vector3,
-		hit_events: Array[SimEvent], killers: Dictionary) -> bool:
+		hit_events: Array[SimEvent], killers: Dictionary) -> int:
 	var best: int = -1
 	var best_t: float = INF
 	for r: int in sim.robots.size():
@@ -98,9 +113,12 @@ static func _hit_robot(sim: Sim, projectile: Projectile, from: Vector3,
 						EscapePath.longest_for_ships(sim))
 				hit_events.append(SimEvent.new(SimEvent.Kind.REACTOR_DESTROYED,
 					projectile.owner_index, 0.0, sim.reactor.position()))
-			return true
+				ReactorGrant.give(sim, projectile.owner_index, hit_events)
+			_move_to_hit(projectile, from, reactor_t)
+			return REACTOR
 	if best < 0:
-		return false
+		return MISSED
+	_move_to_hit(projectile, from, best_t)
 	var robot: RobotState = sim.robots[best]
 	robot.apply_damage(projectile.damage)
 	var direction: Vector3 = projectile.velocity.normalized()
@@ -109,7 +127,15 @@ static func _hit_robot(sim: Sim, projectile: Projectile, from: Vector3,
 	if not robot.is_alive():
 		hit_events.append(SimEvent.new(SimEvent.Kind.ROBOT_DESTROYED, projectile.owner_index))
 		killers[best] = projectile.owner_index
-	return true
+	return best
+
+
+## Moves a blast shot to fraction `t` of its segment from `from`, where it
+## struck. Other shots are left alone: the shot is removed either way, and
+## nothing else reads where a removed shot ended.
+static func _move_to_hit(projectile: Projectile, from: Vector3, t: float) -> void:
+	if projectile.blast_radius > 0.0:
+		projectile.position = from.lerp(projectile.position, t)
 
 
 ## As `_hit_robot`, for a robot's shot against the live ships (hull above

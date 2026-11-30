@@ -35,8 +35,23 @@
 			"screenshot_at_ticks": [1275, 2340]
 		},
 		{
-			"id": "status_panel_place",
-			"checks": ["no_script_errors", "status_panel_place"]
+			"id": "glass_clear",
+			"replay": "res://acceptance/replays/frame_budget_flight.replay",
+			"checks": ["final_hash", "glass_clear", "no_script_errors"],
+			"expected_hash": 1960961122
+		},
+		{
+			"id": "console_gauges",
+			"replay": "res://acceptance/replays/low_hull_test_tunnel.replay",
+			"checks": ["final_hash", "outcome", "console_gauges", "no_script_errors"],
+			"expected_outcome": "LOST",
+			"expected_hash": 16303287
+		},
+		{
+			"id": "console_readouts",
+			"replay": "res://acceptance/replays/slot_choice_replace.replay",
+			"checks": ["final_hash", "ship_alive", "console_readouts", "no_script_errors"],
+			"expected_hash": 2581100220
 		}
 	]
 }

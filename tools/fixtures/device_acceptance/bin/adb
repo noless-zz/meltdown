@@ -30,6 +30,10 @@
 # - `shell pm path` and `shell sha256sum` report the installed build from
 #   $STUB_ADB_INSTALLED_SHA (see installed_sha); $STUB_ADB_PM is `fail` or
 #   `nosum` to make the check fail (#1437).
+# - $STUB_GODOT_LOG_BY_FOVEATION, a folder: the game log is the file there named
+#   for the last `am start`'s foveation extras, `<level>-<dynamic>.log` (`-` for
+#   one not given), in place of $STUB_GODOT_LOG (#1524). The stream then prints
+#   nothing, since it starts before the game does.
 set -euo pipefail
 echo "$*" >> "$STUB_ADB_LOG"
 state="$(dirname "$STUB_ADB_LOG")"
@@ -65,6 +69,29 @@ installed_sha() {
 			return
 		fi
 	done
+}
+
+# The game log the headset holds now (see $STUB_GODOT_LOG_BY_FOVEATION).
+godot_log() {
+	if [ -n "${STUB_GODOT_LOG_BY_FOVEATION:-}" ]; then
+		echo "$STUB_GODOT_LOG_BY_FOVEATION/$(cat "$state/stub-foveation" 2>/dev/null || echo none).log"
+	else
+		echo "${STUB_GODOT_LOG:-}"
+	fi
+}
+
+# "<level>-<dynamic>" from an `am start`'s extras, `-` for one not given.
+foveation_of() {
+	local level="-" dynamic="-"
+	while [ "$#" -gt 0 ]; do
+		if [ "$1" = "--es" ] && [ "${2:-}" = "meltdown_foveation" ]; then
+			level="${3:-}"
+		elif [ "$1" = "--es" ] && [ "${2:-}" = "meltdown_foveation_dynamic" ]; then
+			dynamic="${3:-}"
+		fi
+		shift
+	done
+	echo "$level-$dynamic"
 }
 
 gone="$state/stub-gone"
@@ -129,10 +156,10 @@ case "${1:-}" in
 			if [[ " $* " == *" godot:V "* ]] && [ -n "${STUB_GODOT_EARLY_LOG:-}" ] \
 				&& [ "$(count poll)" -le "${STUB_GODOT_EARLY_POLLS:-0}" ]; then
 				cat "$STUB_GODOT_EARLY_LOG"
-			elif [ -f "${STUB_GODOT_LOG:-}" ]; then
-				cat "$STUB_GODOT_LOG"
+			elif [ -f "$(godot_log)" ]; then
+				cat "$(godot_log)"
 			fi
-		elif [[ " $* " == *" threadtime "* ]]; then
+		elif [[ " $* " == *" threadtime "* ]] && [ -z "${STUB_GODOT_LOG_BY_FOVEATION:-}" ]; then
 			echo "stub stream"
 			if [ -f "${STUB_GODOT_LOG:-}" ]; then
 				cat "$STUB_GODOT_LOG"
@@ -244,6 +271,7 @@ case "${1:-}" in
 						echo "java.lang.SecurityException: Permission Denial: starting Intent { flg=0x10000000 cmp=${5} (has extras) } from null (pid=4321, uid=2000) not exported from uid 10207"
 						exit 255
 					fi
+					foveation_of "$@" > "$state/stub-foveation"
 					echo "Starting: Intent { cmp=${5:-} (has extras) }"
 				fi
 				;;

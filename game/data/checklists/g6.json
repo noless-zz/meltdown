@@ -59,6 +59,12 @@
 					"do": "Hold up the map on preset 1, then try the cockpit place and both turns.",
 					"look_for": "Readable at 27° right, 10° down, 40 cm; note whether turning with the ship or fixed should be the default.",
 					"action": {"comfort": 1}
+				},
+				{
+					"id": "voice_note",
+					"do": "On this step, hold Note, say a sentence, let go; play it back, then record it again.",
+					"look_for": "The microphone is asked for once, with a reason, only now; the step shows it has a spoken note; playback is your voice; recording again replaces it; the PC pull lists the note beside the results.",
+					"remarks": ["unclear", "too quiet", "broken"]
 				}
 			]
 		},

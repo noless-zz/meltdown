@@ -144,7 +144,7 @@ func test_a_failed_save_is_noted_and_the_run_flies_on() -> String:
 	_cleanup()
 	if not run.stats.logged or not run.stats.error.contains("not saved"):
 		return "the failure was not noted: '%s'" % run.stats.error
-	if not run.active() or next != LevelSwitch.SEED_PREFIX + str(run.state.plan.level_seed(1)):
+	if not run.active() or next != LevelSwitch.seed_source(run.state.plan.level_seed(1), 1.0, 2):
 		return "the run stopped: flies '%s'" % next
 	run.after_level(ExitRule.Outcome.RUNNING, 0.0, {})
 	if run.ended == null or not run.ended.lost or not run.active() or not run.stats.error.contains("not saved"):

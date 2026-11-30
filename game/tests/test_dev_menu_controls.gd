@@ -53,7 +53,7 @@ func test_the_controls_entry_steps_through_the_schemes_and_returns_the_choice() 
 	if spec.error != "" or spec.schemes != ControlSchemeSwitch.SCHEMES:
 		return "the shipped file's schemes: %s %s" % [spec.schemes, spec.error]
 	var menu: DevMenu = DevMenu.new(spec, [])
-	menu.open("centre", "", ControlSchemeSwitch.GRIPPED)
+	menu.open("", ControlSchemeSwitch.GRIPPED)
 	var model: DevMenuModel = menu.model
 	DevMenuWalk.select(model, DevMenuSpec.KIND_CONTROLS, func(action: String) -> void:
 		menu.update({action: true})
@@ -72,7 +72,7 @@ func test_the_controls_entry_steps_through_the_schemes_and_returns_the_choice() 
 		return "confirming returned \"%s\"" % result
 	# Left wraps the other way, and an unknown scheme opens on the first.
 	var plain: DevMenuModel = DevMenuModel.new(DevMenuSpec.fallback(), [])
-	plain.open("centre", "", "joystick")
+	plain.open("", "joystick")
 	DevMenuWalk.select(plain, DevMenuSpec.KIND_CONTROLS, func(action: String) -> void: _tap(plain, action))
 	_tap(plain, DevMenuModel.LEFT)
 	var left: String = _tap(plain, DevMenuModel.CONFIRM)
@@ -80,7 +80,7 @@ func test_the_controls_entry_steps_through_the_schemes_and_returns_the_choice() 
 
 
 func test_a_bad_schemes_list_is_named() -> String:
-	var good: Dictionary = {"entries": [{"kind": "controls", "label": "Controls"}], "corners": ["a"]}
+	var good: Dictionary = {"entries": [{"kind": "controls", "label": "Controls"}]}
 	for bad: Variant in [[], ["joystick"], ["gripped", "gripped"], [3], "gripped"]:
 		var data: Dictionary = good.duplicate()
 		data["schemes"] = bad
@@ -159,7 +159,6 @@ func test_choosing_through_the_wiring_switches_saves_and_keeps_the_menu_open() -
 	var wiring: DevMenuWiring = DevMenuWiring.new(chosen, mapping)
 	var path: String = _scratch("wiring.json")
 	wiring.controls_store = ControlsChoice.new(path)
-	wiring.corner_store = PanelCorner.new(_scratch("panel.json"))
 	wiring.attach(null, null, LevelStart.new(), Callable(), null, null,
 		DevMenu.new(DevMenuSpec.load_file(), []))
 	wiring.read(_values({ControllerSampler.MENU_BUTTON: true}), 1.0)
@@ -194,7 +193,6 @@ func test_a_switch_with_the_menu_open_leaves_the_state_as_neutral_input() -> Str
 		main.call("_ready")
 		var wiring: DevMenuWiring = main.get("dev_menu")
 		wiring.controls_store = ControlsChoice.new(saved)
-		wiring.corner_store = PanelCorner.new(_scratch("main_panel.json"))
 		var scheme: ControlSchemeSwitch = main.get("scheme")
 		scheme.scheme = ControlSchemeSwitch.THUMBSTICKS
 		# Both runs open the menu; one also walks to Controls and picks gripped.

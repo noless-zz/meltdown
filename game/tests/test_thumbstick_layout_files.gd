@@ -3,8 +3,8 @@ extends RefCounted
 ## Control layouts as data files (issue #82, PLT-5, ARC-4, FLT-1): the
 ## default file matches the built-in layout, the paired layout puts both
 ## directions of lift and roll on one hand each, and bad files are rejected
-## with the built-in default kept. Both files follow decision record 0004
-## (#149): triggers fire, A boosts, face buttons lift.
+## with the built-in default kept. Both files follow decision records 0004 and
+## 0013 (#149, #1542): triggers fire, X boosts, face buttons lift.
 
 const ROLL: float = ThumbstickMapping.MAX_ROLL_RATE
 
@@ -54,9 +54,10 @@ func test_default_layout_is_unchanged() -> String:
 		"yaw": {"right_stick_x": 1.0},
 		"pitch": {"right_stick_y": 1.0},
 		"roll": {"left_grip": -1.0, "right_grip": 1.0},
-		"lift": {"left_button_upper": -1.0, "right_button_upper": 1.0},
-		"afterburner": {"right_button_lower": 1.0},
+		"lift": {"right_button_lower": -1.0, "right_button_upper": 1.0},
+		"afterburner": {"left_button_lower": 1.0},
 		"fire_primary": {"right_trigger": 1.0},
+		"fire_secondary": {"left_trigger": 1.0},
 		"slot_part": {"right_stick_click": 1.0},
 		"show_map": {"left_stick_click": 1.0},
 	}
@@ -71,8 +72,9 @@ func test_paired_file_follows_decision_record() -> String:
 		"pitch": {"right_stick_y": 1.0},
 		"roll": {"left_button_upper": -1.0, "left_grip": 1.0},
 		"lift": {"right_button_upper": 1.0, "right_grip": -1.0},
-		"afterburner": {"right_button_lower": 1.0},
+		"afterburner": {"left_button_lower": 1.0},
 		"fire_primary": {"right_trigger": 1.0},
+		"fire_secondary": {"left_trigger": 1.0},
 		"slot_part": {"right_stick_click": 1.0},
 		"show_map": {"left_stick_click": 1.0},
 	}
@@ -158,7 +160,7 @@ func test_left_handed_paired_swaps_hands() -> String:
 		["right grip roll right", m.map_controls(z, z, 0.0, 0.0, 0.0, 1.0),
 			ShipInput.from_floats(Vector3.ZERO, Vector3(0, 0, -ROLL))],
 		["left trigger fires", m.map_controls(z, z, 1.0, 0.0, 0.0, 0.0), fire],
-		["X boosts forward", m.map_controls(z, z, 0.0, 0.0, 0.0, 0.0, {"left_button_lower": true}),
+		["A boosts forward", m.map_controls(z, z, 0.0, 0.0, 0.0, 0.0, {"right_button_lower": true}),
 			ShipInput.from_floats(Vector3(0, 0, -1), Vector3.ZERO, true)],
 	]
 	for c: Array in cases:

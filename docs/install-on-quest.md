@@ -93,3 +93,21 @@ adb logcat -d -s godot | grep MELTDOWN_VIEW > meltdown_view.log
 In PowerShell use `Select-String MELTDOWN_VIEW` in place of `grep MELTDOWN_VIEW`. There is
 one line a second while flying, plus one for each preset change and each time the cockpit
 frame is re-placed around the head. Starting the game from the Library leaves the log off.
+
+## Pulling checklist results and spoken notes
+
+After marking steps in the dev menu's Test checklist, bring the results and every spoken
+note to the PC with the headset connected (#1563):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\pull_checklist.ps1 -Checklist g6
+```
+
+It makes a folder under `checklist-results\` holding the results file, the notes as
+`<checklist>_<step>_<time>.wav`, and `g6.md`: each step with its mark, and under each step
+the name and length of its note. A note that matches no step is listed at the end.
+
+If [whisper.cpp](https://github.com/ggml-org/whisper.cpp)'s `whisper-cli` is on PATH and a
+`ggml-*.bin` model is beside it, in its `models` folder or named in
+`MELTDOWN_WHISPER_MODEL`, the text of each note is added under it. The script installs and
+uploads nothing; paste the report into the gate issue yourself.

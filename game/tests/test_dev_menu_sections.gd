@@ -11,7 +11,7 @@ const SHIPPED_SECTIONS: Array = [
 	["Comfort", ["comfort", "break", "refresh", "swivel", "auto_level", "foveation"]],
 	["Controls", ["controls", "hands", "pitch"]],
 	["Mine", ["level", "restart", "return", "flight_test"]],
-	["Display", ["corner", "map_place", "map_turn", "render_scale"]],
+	["Display", ["map_place", "map_turn", "render_scale"]],
 ]
 
 
@@ -37,7 +37,7 @@ func test_sections_and_their_entries_come_from_the_data_file() -> String:
 	if str(shipped) != str(SHIPPED_SECTIONS):
 		return "the shipped sections are %s" % [shipped]
 	var model: DevMenuModel = _shipped()
-	model.open("centre", "")
+	model.open("")
 	var top: Array[String] = _row_texts(model, model.rows.rows())
 	if top != ["Comfort", "Controls", "Mine", "Display", "Close"]:
 		return "the top list without a waiting build is %s" % [top]
@@ -48,21 +48,21 @@ func test_sections_and_their_entries_come_from_the_data_file() -> String:
 	# A file's own grouping is used as written.
 	var text: String = JSON.stringify({"entries": [{"kind": "close", "label": "Done"},
 		{"kind": "level", "label": "Fly"}, {"kind": "restart", "label": "Again"}],
-		"corners": ["centre"], "sections": [{"label": "Go", "entries": ["restart", "level"]}],
+		"sections": [{"label": "Go", "entries": ["restart", "level"]}],
 		"back_text": "Up"})
 	var own: DevMenuModel = DevMenuModel.new(DevMenuSpec.parse(text), [])
-	own.open("centre", "")
+	own.open("")
 	var own_top: Array[String] = _row_texts(own, own.rows.rows())
 	DevMenuWalk.tap(own, DevMenuModel.CONFIRM)
 	var inside: Array[String] = _row_texts(own, own.rows.rows())
-	if own_top != ["Go", "Done"] or inside != ["Up", "Again", "Fly: Test tunnel"]:
+	if own_top != ["Go", "Done"] or inside != ["Up", "Again", "Fly"]:
 		return "a file's own sections show %s, then %s" % [own_top, inside]
 	return ""
 
 
 func test_a_bad_section_list_is_named() -> String:
 	var base: Dictionary = {"entries": [{"kind": "close", "label": "Close"},
-		{"kind": "level", "label": "Level"}], "corners": ["centre"]}
+		{"kind": "level", "label": "Level"}]}
 	var cases: Dictionary = {
 		"\"sections\" must be a list": {"sections": {"label": "A"}},
 		"exactly \"label\" and \"entries\"": {"sections": [{"label": "A"}]},
@@ -87,7 +87,7 @@ func test_a_bad_section_list_is_named() -> String:
 func test_a_opens_a_section_back_and_closing_return_to_the_top_list() -> String:
 	var menu: DevMenu = DevMenu.new(DevMenuSpec.load_file(), [])
 	var model: DevMenuModel = menu.model
-	menu.open("centre", "")
+	menu.open("")
 	var opened: Array[String] = menu.texts()
 	menu.update({DevMenuModel.CONFIRM: true})
 	var in_comfort: Array[String] = menu.texts()
@@ -103,7 +103,7 @@ func test_a_opens_a_section_back_and_closing_return_to_the_top_list() -> String:
 	menu.close()
 	var closed_section: int = model.rows.section
 	DevMenuWalk.select(model, DevMenuSpec.KIND_LEVEL)
-	menu.open("centre", "")
+	menu.open("")
 	var reopened: Array[String] = menu.texts()
 	menu.free()
 	if opened != ["> Comfort", "Controls", "Mine", "Display", "Close"]:
@@ -125,7 +125,7 @@ func test_at_most_max_rows_show_and_the_highlight_stays_on_screen() -> String:
 	model.set_run(true)
 	model.checklist_shown = true  # A development build with a checklist (#1325).
 	menu.set_update("abc1234", false)
-	menu.open("centre", "")
+	menu.open("")
 	var problem: String = ""
 	var count: int = model.rows.rows().size()
 	for step: int in count * 2 + 3:
@@ -149,7 +149,7 @@ func test_at_most_max_rows_show_and_the_highlight_stays_on_screen() -> String:
 func test_notes_show_only_on_the_highlighted_row() -> String:
 	var menu: DevMenu = DevMenu.new(DevMenuSpec.load_file(), [])
 	var model: DevMenuModel = menu.model
-	menu.open("centre", "")
+	menu.open("")
 	model.set_refresh(false, false)
 	model.set_swivel(true, true)
 	model.values.auto_level.noted = true
@@ -186,7 +186,7 @@ func test_every_shipped_label_and_its_longest_value_fit() -> String:
 	for section: Dictionary in spec.sections:
 		texts.append(str(section["label"]))
 	var values: Dictionary = {
-		DevMenuSpec.KIND_CORNER: spec.corners, DevMenuSpec.KIND_CONTROLS: spec.schemes,
+		DevMenuSpec.KIND_CONTROLS: spec.schemes,
 		DevMenuSpec.KIND_HANDS: [spec.right_handed_text, spec.left_handed_text],
 		DevMenuSpec.KIND_PITCH: [spec.normal_pitch_text, spec.inverted_pitch_text],
 		DevMenuSpec.KIND_COMFORT: model.values.comfort.preset_names + [spec.custom_text.replace("{base}", "4")],
@@ -228,7 +228,7 @@ func test_every_row_still_reaches_its_action() -> String:
 		DevMenuSpec.KIND_CHECKLIST: DevMenuModel.CHECKLIST,
 	}
 	var model: DevMenuModel = _shipped()
-	model.open("centre", "")
+	model.open("")
 	model.set_run(true)
 	model.checklist_shown = true
 	model.set_update("abc1234", false)

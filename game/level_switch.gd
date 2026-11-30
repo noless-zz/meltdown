@@ -31,7 +31,9 @@ extends RefCounted
 ## its source is `seed:<n>:robots=<scale>`, and `load_level` hands the scale to
 ## `SeedLevel`. The source names the level, so the same source always builds the
 ## same level (ARC-2). `seed:<n>` alone still means a scale of 1.0, and a scale
-## of 1.0 is never written, so every unscaled level keeps its source.
+## of 1.0 is never written, so every unscaled level keeps its source. A run
+## level below the first also names its depth, `seed:<n>:depth=<d>` (#1540,
+## `SeedSource`), because deeper levels may place robot types level 1 never sees.
 ##
 ## It sits beside `main.gd`, like `CombatWiring`, because it joins the `net/`
 ## session's level to the `view/` level drawing. It reads the level file and
@@ -160,40 +162,24 @@ static func random_seed() -> int:
 
 ## `text` as a seed, or -1 unless it is only digits (at most `SEED_MAX_DIGITS`).
 static func seed_from(text: String) -> int:
-	if text == "" or text.length() > SEED_MAX_DIGITS:
-		return -1
-	for character: String in text:
-		if not "0123456789".contains(character):
-			return -1
-	return text.to_int()
+	return SeedSource.number_from(text)
 
 
-## The source of generated level `level_seed` with its robot count scaled by
-## `robot_scale`: `seed:<n>`, with `:robots=<scale>` only when the scale is not 1.0.
-static func seed_source(level_seed: int, robot_scale: float = 1.0) -> String:
-	var source: String = SEED_PREFIX + str(level_seed)
-	return source if robot_scale == 1.0 else source + ROBOTS_SUFFIX + str(robot_scale)
+## The source of generated level `level_seed` (`SeedSource`): `seed:<n>`, with
+## `:depth=<d>` for a run depth above 1 and `:robots=<scale>` for a scale not 1.0.
+static func seed_source(level_seed: int, robot_scale: float = 1.0, depth: int = 1) -> String:
+	return SeedSource.write(level_seed, robot_scale, depth)
 
 
 ## The seed a `seed:` source names, or -1 when it is not one.
 static func source_seed(source: String) -> int:
-	if not source.begins_with(SEED_PREFIX):
-		return -1
-	var rest: String = source.substr(SEED_PREFIX.length())
-	var cut: int = rest.find(ROBOTS_SUFFIX)
-	return seed_from(rest if cut < 0 else rest.substr(0, cut))
+	return SeedSource.seed_of(source)
 
 
 ## The robot count scale a `seed:` source names: 1.0 when it names none, -1.0
-## when its scale is not a number above 0, so a bad source is never flown.
+## when it is not a number above 0, so a bad source is never flown.
 static func source_robot_scale(source: String) -> float:
-	var cut: int = source.find(ROBOTS_SUFFIX)
-	if cut < 0:
-		return 1.0
-	var text: String = source.substr(cut + ROBOTS_SUFFIX.length())
-	if not text.is_valid_float() or text.to_float() <= 0.0 or not is_finite(text.to_float()):
-		return -1.0
-	return text.to_float()
+	return SeedSource.robot_scale_of(source)
 
 
 ## The level `path` names, a level file or `seed:<n>` (`requested_path`), or
@@ -203,10 +189,11 @@ static func load_level(path: String, defaults_path: String = DEFAULTS_FILE) -> L
 	if path.begins_with(SEED_PREFIX):
 		var level_seed: int = source_seed(path)
 		var robot_scale: float = source_robot_scale(path)
-		if level_seed < 0 or robot_scale <= 0.0:
+		var depth: int = SeedSource.depth_of(path)
+		if level_seed < 0 or robot_scale <= 0.0 or depth < 1:
 			print("Meltdown: %s is not a seed; flying the test tunnel" % path)
 			return null
-		return SeedLevel.load_level(level_seed, defaults_path, "", {}, robot_scale)
+		return SeedLevel.load_level(level_seed, defaults_path, "", {}, robot_scale, depth)
 	var problem: String = ""
 	var level: LevelDef = null
 	var defaults: LevelDefaults = load_defaults(defaults_path)

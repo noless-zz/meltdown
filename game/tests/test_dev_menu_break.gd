@@ -86,7 +86,7 @@ static func _done(wiring: DevMenuWiring, break_prompt: BreakPromptWiring) -> voi
 
 func test_left_and_right_toggle_and_confirm_returns_the_choice() -> String:
 	var model: DevMenuModel = DevMenuModel.new(DevMenuSpec.fallback(), [])
-	model.open("centre", "", "", false, false, 1, true)
+	model.open("", "", false, false, 1, true)
 	_select(model, DevMenuSpec.KIND_BREAK)
 	var seen: Array[String] = [model.break_text()]
 	_tap(model, DevMenuModel.RIGHT)
@@ -113,7 +113,7 @@ func test_the_texts_come_from_the_file() -> String:
 	if spec.error != "":
 		return "the edited file was rejected: %s" % spec.error
 	var menu: DevMenu = DevMenu.new(spec, [])
-	menu.open("centre", "", "", false, false, 1, false)
+	menu.open("", "", false, false, 1, false)
 	var off: String = _break_line(menu)
 	menu.model.break_on = true
 	menu.update({})

@@ -2,7 +2,7 @@ class_name BreakChoice
 extends RefCounted
 
 ## Whether the take-a-break reminder is on (CMF-10, #820), kept between starts
-## in its own small file the way `PanelCorner` keeps the corner and
+## in its own small file the way `ComfortChoice` keeps the preset and
 ## `ControlsChoice` the scheme. Without a file the break prompt's data file
 ## (`"enabled"` in `break_prompt.json`) decides.
 ##

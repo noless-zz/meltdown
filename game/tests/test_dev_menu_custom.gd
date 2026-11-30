@@ -61,7 +61,7 @@ static func _open_on_comfort(wiring: DevMenuWiring) -> void:
 ## The numbers the entry shows stepping right `steps` times from preset 1.
 static func _stepped(custom_base: int, steps: int) -> Array[int]:
 	var model: DevMenuModel = DevMenuModel.new(DevMenuSpec.fallback(), [])
-	model.open("centre", "", "", false, false, 1, true, custom_base)
+	model.open("", "", false, false, 1, true, custom_base)
 	DevMenuWalk.select(model, DevMenuSpec.KIND_COMFORT, func(action: String) -> void: _tap(model, action))
 	var seen: Array[int] = [model.comfort_number()]
 	for step: int in steps:
@@ -82,13 +82,13 @@ func test_without_a_custom_file_the_entry_stays_on_the_four_presets() -> String:
 	if seen != [1, 2, 3, 4, 1, 2]:
 		return "without a custom file the entry showed %s" % str(seen)
 	var model: DevMenuModel = DevMenuModel.new(DevMenuSpec.fallback(), [])
-	model.open("centre", "", "", false, false, CUSTOM, true, 0)
+	model.open("", "", false, false, CUSTOM, true, 0)
 	return "" if model.comfort_number() == 1 else "custom without a file opened on %d" % model.comfort_number()
 
 
 func test_left_from_preset_1_reaches_custom_and_a_confirms_it() -> String:
 	var model: DevMenuModel = DevMenuModel.new(DevMenuSpec.fallback(), [])
-	model.open("centre", "", "", false, false, 1, true, 2)
+	model.open("", "", false, false, 1, true, 2)
 	DevMenuWalk.select(model, DevMenuSpec.KIND_COMFORT, func(action: String) -> void: _tap(model, action))
 	_tap(model, DevMenuModel.LEFT)
 	var confirmed: String = _tap(model, DevMenuModel.CONFIRM)
@@ -102,7 +102,7 @@ func test_the_custom_label_comes_from_the_file() -> String:
 	var text: String = FileAccess.get_file_as_string(DevMenuSpec.DEFAULT_FILE)
 	var spec: DevMenuSpec = DevMenuSpec.parse(text.replace("Custom (base {base})", "Own, from {base}"))
 	var menu: DevMenu = DevMenu.new(spec, [])
-	menu.open("centre", "", "", false, false, CUSTOM, true, 3)
+	menu.open("", "", false, false, CUSTOM, true, 3)
 	var line: String = DevMenuWalk.entry_line(menu.model, DevMenuSpec.KIND_COMFORT)
 	menu.free()
 	if spec.error != "" or line != "Comfort: < Own, from 3 >":

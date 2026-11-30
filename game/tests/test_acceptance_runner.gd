@@ -34,7 +34,7 @@ func _run(suites: Array[AcceptanceSuite]) -> AcceptanceRunner:
 	while not runner.finished and frames < FRAME_LIMIT:
 		# The flight test step (#762) is timed by the scene's own frames, which
 		# `main._process` runs in the game; out of a tree they are run here.
-		var checks: AcceptanceChecks = runner.get("_checks")
+		var checks: AcceptanceChecks = runner.checks
 		var flight: AcceptanceFlightTestCheck = checks.flight if checks != null else null
 		if flight != null and not flight.done():
 			runner.main.call("apply_controls", {})

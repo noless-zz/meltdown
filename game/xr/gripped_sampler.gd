@@ -18,16 +18,18 @@ extends RefCounted
 ## so the way the controller happens to point at the grab does not matter.
 ##
 ## Buttons, right-handed (left-handed mode swaps each with its twin):
-## - afterburner on the throttle hand's upper face button, Y, which is free in
-##   this scheme because lift comes from moving the throttle. X does nothing
-##   (decision record 0011, #1260).
+## - afterburner on the throttle hand's lower face button, X, the button that
+##   boosts in every thumbstick layout too (decision record 0013, #1542). Y
+##   does nothing.
 ## - fire on the stick hand's trigger, as in the thumbsticks scheme.
+## - secondary fire on the throttle hand's trigger (#1562), the trigger the
+##   thumbstick layouts give it too.
 ## The menu-button reset and the label toggle are read by the caller from the
 ## same values, as for the thumbsticks.
 
 ## The afterburner, right-handed. The one place this scheme names it.
-const AFTERBURNER_BUTTON: String = "left_button_upper"
-const AFTERBURNER_BUTTON_LEFT_HANDED: String = "right_button_upper"
+const AFTERBURNER_BUTTON: String = "left_button_lower"
+const AFTERBURNER_BUTTON_LEFT_HANDED: String = "right_button_lower"
 
 var mapping: GrippedStickMapping = GrippedStickMapping.new()
 ## Hand name -> the pose where that hand grabbed its control.
@@ -58,6 +60,11 @@ func stick_hand() -> String:
 ## Lets go of both controls, as if both grips were released.
 func release_all() -> void:
 	_grabs.clear()
+
+
+## The hand that holds the throttle: the one that does not fly the stick.
+func throttle_hand() -> String:
+	return "right" if mapping.left_handed else "left"
 
 
 ## The physical afterburner button for the current hand setting.
@@ -94,6 +101,8 @@ func map_values(values: Dictionary, thumbsticks: ThumbstickMapping) -> ShipInput
 		1.0 if holds("left") else 0.0, 1.0 if holds("right") else 0.0,
 		{mapped_button: bool(buttons.get(afterburner_button(), false))})
 	input.fire_primary = float(values.get(stick_hand() + "_trigger", 0.0)) \
+		>= ThumbstickMapping.BUTTON_THRESHOLD
+	input.fire_secondary = float(values.get(throttle_hand() + "_trigger", 0.0)) \
 		>= ThumbstickMapping.BUTTON_THRESHOLD
 	return input
 

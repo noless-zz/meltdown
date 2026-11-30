@@ -32,6 +32,12 @@ var reset_to_start: bool = false
 ## Primary fire held: the ship fires every filled primary slot whenever its
 ## fire interval and energy allow (CMB-1, decision record 0011).
 var fire_primary: bool = false
+## Secondary fire held: the ship fires its filled secondary slots (CMB-1).
+## Recorded input only for now: no secondary weapon exists yet, so the core
+## does not read it (#1552, part 1 of #1543). Not a constructor argument, so
+## every input built before it, and every replay and packet without it, reads
+## as false.
+var fire_secondary: bool = false
 ## Slot the part in the hold into a primary weapon slot on this tick (SLV-1).
 ## Set by the cockpit's hand gesture; `PartSlotting` decides what it does.
 var slot_held: bool = false

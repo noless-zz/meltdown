@@ -31,8 +31,8 @@ extends RefCounted
 ##     weapon primary 1 pulse_cannon {"fire_interval_ticks":10,...}
 ##                              optional (version 7), one per filled slot:
 ##                              kind, slot 1 or 2, weapon id and the weapon's
-##                              data file on one line; every ship starts with
-##                              these weapons (`ShipLoadout`)
+##                              data file on one line (a secondary's keys from
+##                              24); every ship starts with them (`ShipLoadout`)
 ##     robot 0 500 -16000 0 0 1000 {"robot":{"id":"drone",...},"weapon":{...}}
 ##                              optional (version 8), one per robot in spawn
 ##                              order: position and facing in millimetres, then
@@ -51,28 +51,27 @@ extends RefCounted
 ##     components {"pickup_reach":2.5}
 ##     rescue {"hold_seconds":2.0,"miners":[...],...}
 ##                              optional (version 18): `ReplayRulesLine`
-##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`
+##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; a reactor grant in `components` is 23
 ##     inputs                   end of header
-##     0 0 -1000 0 250 0 1 0 1 0
+##     0 0 -1000 0 250 0 1 0 1 0 0
 ##                              one line per tick: thrust x y z, turn x y z,
 ##                              afterburner, reset to start, fire primary,
 ##                              slot held part (0 off, 1 on; from version 19
 ##                              plus twice the slot popup's choice: 1 slot 1,
-##                              2 slot 2, 3 dump); from version 17
-##                              then aim x y z only when it is off the nose
-##     0 0 -1000 0 0 0 0 0 0 0 | ...
+##                              2 slot 2, 3 dump), fire secondary (version 22);
+##                              from version 17 then aim x y z only when it is
+##                              off the nose (`ReplayTickLine`)
+##     0 0 -1000 0 0 0 0 0 0 0 0 | ...
 ##                              further ships follow after " | "
 ##
 ## Older versions lack some columns and lines; `ReplayHeader` lists which.
-## Files are written as the current version, except that a replay without
-## version 18's lines is written as 17 (`ReplayRulesLine.format_version`) and
-## one without a slot choice as 18 or 17 (`ReplayLines.frames_version`).
-##
+## A file is written as the oldest version that holds it: 17, or the version of
+## its newest line (`ReplayRulesLine.format_version`, `ReplayLines.weapons_version`) or column.
 ## Numbers are the integers of `ShipInput`, so saving and loading is exact.
 ## Blank lines and lines starting with `#` are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 21
+const FORMAT_VERSION: int = 24
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1
@@ -246,8 +245,9 @@ func walls() -> BoxUnion:
 
 func to_text() -> String:
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("%s %d" % [FORMAT_NAME,
-		maxi(ReplayRulesLine.format_version(self), ReplayLines.frames_version(frames))])
+	var version: int = maxi(maxi(ReplayRulesLine.format_version(self), ReplayLines.frames_version(frames)),
+		ReplayLines.weapons_version(loadout))
+	lines.append("%s %d" % [FORMAT_NAME, version])
 	lines.append("seed %d" % run_seed)
 	lines.append("ships %d" % ship_count)
 	if expected_hash != NO_HASH:
@@ -272,7 +272,7 @@ func to_text() -> String:
 	lines.append_array(ReplayRulesLine.lines(self))
 	lines.append("inputs")
 	for frame: Array in frames:
-		lines.append(ReplayLines.tick_text(frame))
+		lines.append(ReplayLines.tick_text(frame, version))
 	return "\n".join(lines) + "\n"
 
 

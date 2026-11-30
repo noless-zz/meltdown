@@ -34,6 +34,9 @@ extends RefCounted
 ##   sizes across: the glow fades in over `unlock_glow_seconds` (under a
 ##   second, so nothing flashes: CMF-3), holds `unlock_glow_hold_seconds` and
 ##   fades out as slowly. All of it is drawn on the face; nothing else moves.
+## - `warm_seconds`: how long, from the base opening, one hidden piece of every
+##   kind the stations draw is kept drawn (#1537, `HubWarm`), so shaders and
+##   letters are ready before the arrival fade clears.
 
 const DEFAULT_FILE: String = "res://xr/hub_screen.json"
 const COLOR_KEYS: Array[String] = ["screen_color", "title_color", "text_color", "selected_color", "reason_color",
@@ -71,6 +74,7 @@ const RANGES: Dictionary[String, Array] = {
 	"unlock_glow_hold_seconds": [0.0, 5.0],
 	"unlock_glow_alpha": [0.0, 1.0],
 	"unlock_glow_scale": [1.0, 3.0],
+	"warm_seconds": [0.0, 5.0],
 }
 const WHOLE_KEYS: Array[String] = ["title_font_size", "open_title_font_size", "row_font_size"]
 
@@ -112,6 +116,7 @@ const FALLBACK: Dictionary = {
 	"unlock_glow_hold_seconds": 0.8,
 	"unlock_glow_alpha": 0.35,
 	"unlock_glow_scale": 1.9,
+	"warm_seconds": 1.0,
 }
 
 

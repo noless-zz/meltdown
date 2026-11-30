@@ -3,10 +3,11 @@ extends RefCounted
 
 ## Keeps the controls the dev menu was using away from the ship after it
 ## closes (#1206). The owner's playtest of 22 Nov found that choosing a row
-## flew the ship: A confirms in the menu and is the afterburner in flight, so
-## an A still down on the frame after Close, Level or Restart level closed the
-## menu boosted the ship forward. A stick or trigger still held when a tap
-## closed the menu reached the ship the same way.
+## flew the ship: A confirms in the menu and was then the afterburner in flight
+## (it moves the ship down since decision record 0013), so an A still down on
+## the frame after Close, Level or Restart level closed the menu boosted the
+## ship forward. A stick or trigger still held when a tap closed the menu
+## reached the ship the same way.
 ##
 ## `hold` notes every stick off centre, every trigger or grip pulled and every
 ## button down when the menu closes; `filter` then reads each of them as idle

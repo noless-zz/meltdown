@@ -94,13 +94,13 @@ func test_unexpected_reads_count_as_released() -> String:
 
 
 func test_controller_chain_flies_forward_and_boosts() -> String:
-	var hands: Dictionary = {"left": {"primary": Vector2(0.0, 1.0)}, "right": {"ax_button": true}}
+	var hands: Dictionary = {"left": {"primary": Vector2(0.0, 1.0), "ax_button": true}}
 	var values: Dictionary = _fake_controllers(["left", "right"], hands).sample()
 	var input: ShipInput = ControllerSampler.map_values(ThumbstickMapping.new(), values)
 	if input.thrust_q != Vector3i(0, 0, -1000):
 		return "full left stick forward gave thrust %s" % str(input.thrust_q)
 	if not input.afterburner:
-		return "A did not hold the afterburner"
+		return "X did not hold the afterburner"
 	var trigger: Dictionary = {"right": {"trigger": 1.0}}
 	var fired: ShipInput = ControllerSampler.map_values(ThumbstickMapping.new(),
 		_fake_controllers(["left", "right"], trigger).sample())
@@ -121,7 +121,7 @@ func test_keyboard_keys_reach_plain_values() -> String:
 		return "Space gave triggers %s / %s" % [values["left_trigger"], values["right_trigger"]]
 	if values["right_grip"] != 1.0 or values["left_grip"] != 0.0:
 		return "E gave grips %s / %s" % [values["left_grip"], values["right_grip"]]
-	if values["buttons"] != {"right_button_upper": true, "right_button_lower": true}:
+	if values["buttons"] != {"right_button_upper": true, "left_button_lower": true}:
 		return "R and Shift gave buttons %s" % str(values["buttons"])
 	return ""
 

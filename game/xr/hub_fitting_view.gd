@@ -16,6 +16,9 @@ extends Node3D
 ## The summary's and a mount's bars (#1385) are drawn by a `HubBoardView`
 ## held here, since a station's view is made once: on a summary row it takes
 ## the ship's place; under a chosen slot's item rows it sits below the words.
+##
+## The hull, each slot as it is filled and each row's icon are made once and
+## kept (`HubKept`, #1537): a stick step only shows, hides and places them.
 
 const NODE_NAME: String = "FittingView"
 const SHIP_NAME: String = "Ship"
@@ -40,6 +43,7 @@ var board: HubBoardView
 var _icons: HubIcons
 var _screen: Dictionary
 var _layers: int
+var _kept: HubKept = HubKept.new()
 
 
 func _init(icons: HubIcons, screen: Dictionary, layers: int = 1) -> void:
@@ -60,45 +64,81 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int = 1) -> void:
 ## starting at row `first`.
 func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, face: Vector2) -> void:
 	visible = true
-	_clear()
+	_kept.begin()
+	slot_nodes.clear()
+	row_icons.clear()
+	selected_slot = ""
 	var bars: Dictionary = drawing.get("board", {})
 	board.visible = not bars.is_empty()
 	if board.visible:
 		board.show_drawing(bars, shown, first, face)
 	ship.visible = not drawing["choosing"] and not board.visible
 	if drawing["choosing"]:
-		var size: float = _icons.numbers["size_m"]
-		var icons: Array = drawing["row_icons"]
-		for line: Dictionary in shown:
-			var index: int = first + int(line["row"])
-			if index < icons.size() and not (icons[index] as Dictionary).is_empty():
-				var drawn: HubIcon = _icon(icons[index], size)
-				drawn.position = Vector3(-face.x * 0.5 + HubStationScreen.MARGIN_M + size * 0.5, line["y"], ICON_Z_M)
-				add_child(drawn)
-				row_icons.append(drawn)
-		return
-	if board.visible:
-		return
+		_row_icons(drawing["row_icons"], shown, first, face)
+	elif not board.visible:
+		_ship(drawing)
+	_kept.end()
+
+
+## An icon at the face's left edge beside each item row that has one.
+func _row_icons(icons: Array, shown: Array[Dictionary], first: int, face: Vector2) -> void:
+	var size: float = _icons.numbers["size_m"]
+	for line: Dictionary in shown:
+		var index: int = first + int(line["row"])
+		if index >= icons.size() or (icons[index] as Dictionary).is_empty():
+			continue
+		var key: String = "row|%s" % [icons[index]]
+		var drawn: HubIcon = _kept.take(key) as HubIcon
+		if drawn == null:
+			drawn = _kept.keep(key, _icon(icons[index], size)) as HubIcon
+			add_child(drawn)
+		drawn.position = Vector3(-face.x * 0.5 + HubStationScreen.MARGIN_M + size * 0.5, line["y"], ICON_Z_M)
+		row_icons.append(drawn)
+
+
+## The hull and a piece for each slot: the one kept for what it holds and
+## whether it is selected, or a new one.
+func _ship(drawing: Dictionary) -> void:
 	ship.position = Vector3(0.0, drawing["center_y_m"], 0.0)
-	ship.add_child(_hull(drawing["outline"], drawing["hull_color"]))
+	var hull_key: String = "hull|%s|%s" % [drawing["outline"], drawing["hull_color"]]
+	if _kept.take(hull_key) == null:
+		ship.add_child(_kept.keep(hull_key, _hull(drawing["outline"], drawing["hull_color"])))
 	var slot_size: float = drawing["slot_size_m"]
 	for slot: Dictionary in drawing["slots"]:
-		var spot: Node3D = Node3D.new()
-		spot.name = "Slot_%s" % str(slot["slot"]).replace("[", "_").replace("]", "")
+		var key: String = "slot|%s|%s|%s|%s" % [slot["slot"], slot["icon"], slot["selected"], slot_size]
+		var spot: Node3D = _kept.take(key)
+		if spot == null:
+			spot = _kept.keep(key, _make_slot(slot, slot_size))
+			ship.add_child(spot)
 		spot.position = Vector3((slot["at"] as Vector2).x, (slot["at"] as Vector2).y, ICON_Z_M)
-		var icon: Dictionary = slot["icon"]
-		if icon.is_empty():
-			spot.add_child(HubIcon.new(_ring(_screen["text_color"], EMPTY_RING), slot_size, _layers))
-		else:
-			spot.add_child(_icon(icon, slot_size))
 		if slot["selected"]:
-			var ring: HubIcon = HubIcon.new(_ring(_screen["frame_color"], SELECTED_RING), slot_size, _layers)
-			ring.name = "Selected"
-			ring.position = Vector3(0.0, 0.0, -ICON_Z_M * 0.5)
-			spot.add_child(ring)
 			selected_slot = slot["slot"]
-		ship.add_child(spot)
 		slot_nodes[slot["slot"]] = spot
+
+
+func _make_slot(slot: Dictionary, slot_size: float) -> Node3D:
+	var spot: Node3D = Node3D.new()
+	spot.name = "Slot_%s" % str(slot["slot"]).replace("[", "_").replace("]", "")
+	var icon: Dictionary = slot["icon"]
+	if icon.is_empty():
+		spot.add_child(HubIcon.new(_ring(_screen["text_color"], EMPTY_RING), slot_size, _layers))
+	else:
+		spot.add_child(_icon(icon, slot_size))
+	if slot["selected"]:
+		var ring: HubIcon = HubIcon.new(_ring(_screen["frame_color"], SELECTED_RING), slot_size, _layers)
+		ring.name = "Selected"
+		ring.position = Vector3(0.0, 0.0, -ICON_Z_M * 0.5)
+		spot.add_child(ring)
+	return spot
+
+
+## Frees the pieces no drawing used since the last call (`HubKept.forget_unseen`).
+func forget_unseen() -> int:
+	return _kept.forget_unseen() + board.forget_unseen()
+
+
+func kept_count() -> int:
+	return _kept.count() + board.kept_count()
 
 
 ## Whether the aim can pick a slot here now (the ship is shown).
@@ -125,17 +165,6 @@ func point_on_ship(origin: Vector3, direction: Vector3, ancestor: Node) -> Varia
 		return null
 	var hit: Vector3 = from + along * distance
 	return Vector2(hit.x, hit.y)
-
-
-func _clear() -> void:
-	var drawn: Array[Node] = ship.get_children()
-	drawn.append_array(row_icons)
-	for node: Node in drawn:
-		node.get_parent().remove_child(node)
-		node.free()
-	slot_nodes.clear()
-	row_icons.clear()
-	selected_slot = ""
 
 
 func _icon(icon: Dictionary, size: float) -> HubIcon:

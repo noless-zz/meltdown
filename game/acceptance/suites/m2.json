@@ -45,6 +45,18 @@
 			"replay": "res://acceptance/replays/look_aim_shot.replay",
 			"checks": ["final_hash"],
 			"expected_hash": 1998918371
+		},
+		{
+			"id": "secondary_fire",
+			"replay": "res://acceptance/replays/secondary_fire.replay",
+			"checks": ["final_hash", "secondary_fire"],
+			"expected_hash": 1809909612
+		},
+		{
+			"id": "secondary_empty",
+			"replay": "res://acceptance/replays/secondary_empty.replay",
+			"checks": ["final_hash", "secondary_empty"],
+			"expected_hash": 2077032182
 		}
 	]
 }

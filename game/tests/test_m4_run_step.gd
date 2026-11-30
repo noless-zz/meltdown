@@ -89,7 +89,7 @@ func test_the_runner_passes_the_step() -> String:
 		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
-		var want: String = LevelSwitch.SEED_PREFIX + str(AcceptanceRunStep.plan_for(12345).level_seed(1))
+		var want: String = LevelSwitch.seed_source(AcceptanceRunStep.plan_for(12345).level_seed(1), 1.0, 2)
 		if measured.get("outcome") != "ESCAPED" or measured.get("next_level_source") != want:
 			problem = "measured %s" % measured
 		elif not str(measured.get("stats", "")).contains("\"levels_escaped\":1"):

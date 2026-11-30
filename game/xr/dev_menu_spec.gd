@@ -2,13 +2,13 @@ class_name DevMenuSpec
 extends RefCounted
 
 ## The in-headset development menu's data file, `res://xr/dev_menu.json`
-## (#753, ARC-4): which entries it shows and in what order, the panel corners
-## the corner entry offers, the control schemes the controls entry offers
-## (#778), and the words for the level choices and the hand and pitch
-## settings (#790).
+## (#753, ARC-4): which entries it shows and in what order, the control
+## schemes the controls entry offers (#778), and the words for the level
+## choices and the hand and pitch settings (#790). The panel corner entry and
+## its `corners` list are retired (#1462): the console shows the read-outs.
 ##
-##     {"entries": [{"kind": "corner", "label": "Panel corner"}, ...],
-##      "corners": ["top_left", ...], "schemes": ["thumbsticks", "gripped"],
+##     {"entries": [{"kind": "comfort", "label": "Comfort"}, ...],
+##      "schemes": ["thumbsticks", "gripped"],
 ##      "tunnel_text": "Test tunnel",
 ##      "seed_text": "Seed {seed}", "random_text": "Random seed"}
 ##
@@ -51,9 +51,9 @@ extends RefCounted
 ## top of each section that returns to the top list. `max_rows_visible` rows
 ## show at once and the list scrolls with the highlight; a label and its value
 ## should fit `max_row_chars` (a check for the shipped file, not a cut).
+## `icons` (#1458, optional) names the base icon each row shows (`DevMenuIcons`).
 
 const DEFAULT_FILE: String = "res://xr/dev_menu.json"
-const KIND_CORNER: String = "corner"
 const KIND_LEVEL: String = "level"
 const KIND_RESTART: String = "restart"
 const KIND_CLOSE: String = "close"
@@ -73,7 +73,7 @@ const KIND_MAP_PLACE: String = "map_place"
 const KIND_MAP_TURN: String = "map_turn"
 const KIND_CHECKLIST: String = "checklist"
 const KIND_RENDER_SCALE: String = "render_scale"  # Shows the render scale; read-only (#1417).
-const KINDS: Array[String] = [KIND_CORNER, KIND_LEVEL, KIND_RESTART, KIND_CLOSE, KIND_UPDATE,
+const KINDS: Array[String] = [KIND_LEVEL, KIND_RESTART, KIND_CLOSE, KIND_UPDATE,
 	KIND_CONTROLS, KIND_HANDS, KIND_PITCH, KIND_COMFORT, KIND_BREAK, KIND_FLIGHT_TEST,
 	KIND_REFRESH, KIND_SWIVEL, KIND_FOVEATION, KIND_AUTO_LEVEL, KIND_RETURN, KIND_MAP_PLACE,
 	KIND_MAP_TURN, KIND_CHECKLIST, KIND_RENDER_SCALE]
@@ -86,7 +86,6 @@ const TEXT_KEYS: Array[String] = ["tunnel_text", "seed_text", "random_text", "ca
 	"back_text", "map_hand_text", "map_cockpit_text", "map_fixed_text", "map_follows_text"]
 const COUNT_KEYS: Array[String] = ["max_rows_visible", "max_row_chars"]
 const BUILT_IN_LABELS: Dictionary = {
-	KIND_CORNER: "Panel corner",
 	KIND_LEVEL: "Level",
 	KIND_RESTART: "Restart level",
 	KIND_CLOSE: "Close",
@@ -108,12 +107,9 @@ const BUILT_IN_LABELS: Dictionary = {
 	KIND_RENDER_SCALE: "Render scale",
 }
 const PLACE_KEYS: Array[String] = ["distance_m", "offset_m"]
-## Corner names are lower-case letters and underscores, like `PanelCorner`'s.
-const NAME_CHARACTERS: String = "abcdefghijklmnopqrstuvwxyz_"
 
 ## Each entry as `{"kind": ..., "label": ...}`, top to bottom.
 var entries: Array[Dictionary] = []
-var corners: Array[String] = []
 var schemes: Array[String] = ControlSchemeSwitch.SCHEMES.duplicate()
 var tunnel_text: String = "Test tunnel"
 var seed_text: String = "Seed {seed}"
@@ -152,6 +148,8 @@ var confirm_return_text: String = "Confirm: abandon run"
 var back_text: String = "Back"
 ## Each section as `{"label": ..., "kinds": [...]}`, top to bottom (#1301).
 var sections: Array[Dictionary] = []
+## Row to icon name: `back`, `section:<label>` or an entry kind (#1458).
+var icons: Dictionary[String, String] = {}
 ## How many rows show at once, and how long a row's label and value may be (#1301).
 var max_rows_visible: int = 6
 var max_row_chars: int = 28
@@ -159,13 +157,11 @@ var max_row_chars: int = 28
 var error: String = ""
 
 
-## The built-in menu: every entry in `KINDS` order, the four corners
-## and the default place.
+## The built-in menu: every entry in `KINDS` order and the default place.
 static func fallback() -> DevMenuSpec:
 	var spec: DevMenuSpec = DevMenuSpec.new()
 	for kind: String in KINDS:
 		spec.entries.append({"kind": kind, "label": BUILT_IN_LABELS[kind], DevMenuPlaces.KEY: DevMenuPlaces.ALL.duplicate()})
-	spec.corners = ["bottom_left", "bottom_right", "top_left", "top_right", "centre"]
 	return spec
 
 
@@ -192,19 +188,22 @@ static func parse(text: String) -> DevMenuSpec:
 		return spec
 	var data: Dictionary = json.data
 	for key: Variant in data:
-		if not (["entries", "corners", "schemes", "sections"] + PLACE_KEYS + TEXT_KEYS
+		if not (["entries", "schemes", "sections", "icons"] + PLACE_KEYS + TEXT_KEYS
 				+ COUNT_KEYS).has(str(key)):
 			spec.error = "unknown key \"%s\"" % str(key)
 			return spec
 	spec.error = spec._read_entries(data.get("entries"))
-	if spec.error == "":
-		spec.error = DevMenuLists.read_corners(data.get("corners"), spec.corners)
 	if spec.error == "" and data.has("schemes"):
 		spec.error = DevMenuLists.read_schemes(data["schemes"], spec.schemes)
 	if spec.error == "":
 		spec.error = spec._read_place(data)
 	if spec.error == "" and data.has("sections"):
 		spec.error = spec._read_sections(data["sections"])
+	if spec.error == "" and data.has("icons"):
+		var kinds: Array[String] = []
+		for entry: Dictionary in spec.entries:
+			kinds.append(str(entry["kind"]))
+		spec.error = DevMenuIcons.read(data["icons"], spec.sections, kinds, spec.icons)
 	for key: String in COUNT_KEYS:
 		if spec.error == "" and data.has(key):
 			if not (data[key] is float or data[key] is int) or int(data[key]) < 1 \

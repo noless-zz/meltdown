@@ -5,7 +5,9 @@ extends RefCounted
 ## pass, fail or skip, an optional canned remark, and what the game was doing
 ## when it was marked (the comfort preset and the level or seed flying), with
 ## the time. `results()` is what `ChecklistStore` saves for a PC script to pull;
-## `restore` takes a saved one back, so a killed app keeps its marks. No nodes,
+## `restore` takes a saved one back, so a killed app keeps its marks. A step
+## may also carry a spoken note (#1541), kept as the name of its file beside
+## the results (`ChecklistStore.note_path`), marked or not. No nodes,
 ## and nothing here reads or writes the simulation (ARC-3).
 
 const PASS: String = "pass"
@@ -20,6 +22,8 @@ var checklist: Checklist
 var marks: Dictionary[String, Dictionary] = {}
 ## The step to show next: the first unmarked one after the last marked, or the last step.
 var current: int = 0
+## Each noted step's note file name by step id; a step has at most one.
+var notes: Dictionary[String, String] = {}
 ## When the first mark was made, as an ISO time; "" before.
 var started: String = ""
 ## When the latest mark was made, as an ISO time; "" before.
@@ -67,6 +71,20 @@ func remark_of(index: int) -> String:
 	return str(record.get("remark", ""))
 
 
+## The note file of step `index`, or "" for none.
+func note_of(index: int) -> String:
+	return notes.get(checklist.steps[index].id, "")
+
+
+## Gives step `index` the note in `file`, replacing any. Returns the file it
+## replaced, which the caller deletes, or "".
+func set_note(index: int, file: String) -> String:
+	var step_id: String = checklist.steps[index].id
+	var old: String = notes.get(step_id, "")
+	notes[step_id] = file
+	return old if old != file else ""
+
+
 ## The first unmarked step after `index`, wrapping; the step after `index`
 ## (the last one at most) when every step is marked.
 func next_unmarked(index: int) -> int:
@@ -89,7 +107,7 @@ func counts() -> Dictionary:
 
 
 ## The results file's contents: the checklist, the build `commit`, and every
-## step in order with its mark or null.
+## step in order with its mark or null, and its `note` file when it has one.
 func results(commit: String) -> Dictionary:
 	var listed: Array[Dictionary] = []
 	for step: ChecklistStep in checklist.steps:
@@ -99,6 +117,8 @@ func results(commit: String) -> Dictionary:
 		for key: String in ["remark", "time", "preset", "source"]:
 			if not record.is_empty():
 				entry[key] = record[key]
+		if notes.has(step.id):
+			entry["note"] = notes[step.id]
 		listed.append(entry)
 	return {
 		"format": FORMAT,
@@ -114,19 +134,24 @@ func results(commit: String) -> Dictionary:
 
 
 ## Takes back the marks in `saved` (a `results` dictionary) for steps this
-## checklist still has; a file from another checklist is ignored. Returns how
-## many marks came back.
+## checklist still has, with their notes; a file from another checklist is
+## ignored. Returns how many marks came back.
 func restore(saved: Dictionary) -> int:
 	if str(saved.get("checklist", "")) != checklist.id or typeof(saved.get("steps")) != TYPE_ARRAY:
 		return 0
 	var taken: int = 0
 	var last: int = -1
 	for item: Variant in saved["steps"]:
-		if typeof(item) != TYPE_DICTIONARY or not MARKS.has(str((item as Dictionary).get("mark"))):
+		if typeof(item) != TYPE_DICTIONARY:
 			continue
 		var entry: Dictionary = item
 		var step: ChecklistStep = checklist.step(str(entry.get("id", "")))
 		if step == null:
+			continue
+		var note: String = str(entry.get("note", ""))
+		if entry.get("note") is String and note != "" and note.get_file() == note:  # A name, never a path.
+			notes[step.id] = note
+		if not MARKS.has(str(entry.get("mark"))):
 			continue
 		var remark: String = str(entry.get("remark", ""))
 		marks[step.id] = {

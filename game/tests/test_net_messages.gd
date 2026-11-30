@@ -6,7 +6,7 @@ extends RefCounted
 
 func _same_input(a: ShipInput, b: ShipInput) -> String:
 	for field: String in NetMessages.VECTOR_FIELDS + NetMessages.BOOL_FIELDS + [NetMessages.AIM_FIELD,
-			NetMessages.SLOT_CHOICE_FIELD]:
+			NetMessages.SLOT_CHOICE_FIELD, NetMessages.FIRE_SECONDARY_FIELD]:
 		if a.get(field) != b.get(field):
 			return "%s: sent %s, received %s" % [field, a.get(field), b.get(field)]
 	return ""
@@ -119,6 +119,7 @@ func test_net_messages_carries_every_ship_input_property() -> String:
 	var carried: Array[String] = NetMessages.VECTOR_FIELDS + NetMessages.BOOL_FIELDS
 	carried.append(NetMessages.AIM_FIELD)
 	carried.append(NetMessages.SLOT_CHOICE_FIELD)
+	carried.append(NetMessages.FIRE_SECONDARY_FIELD)
 	var declared: Array[String] = []
 	for property: Dictionary in ShipInput.new().get_property_list():
 		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
@@ -202,16 +203,40 @@ func test_unknown_type_is_refused() -> String:
 	return ""
 
 
-func test_input_with_out_of_range_thrust_or_unknown_flags_is_refused() -> String:
+func test_input_with_out_of_range_thrust_is_refused() -> String:
 	var bytes: PackedByteArray = NetMessages.encode_input(1, 0, ShipInput.new())
 	var thrust: PackedByteArray = bytes.duplicate()
 	thrust.encode_s32(6, 5000)
-	var result: String = _expect_error(thrust, "thrust")
-	if not result.is_empty():
-		return result
-	var flags: PackedByteArray = bytes.duplicate()
-	flags.encode_u8(NetMessages.INPUT_SIZE - 1, 0x80)
-	return _expect_error(flags, "unknown bits")
+	return _expect_error(thrust, "thrust")
+
+
+## Since protocol 5 every bit of the flags byte has a meaning, so decode has no
+## unknown bit to refuse. This holds the byte to that: the named bits do not
+## overlap and fill it, and every value decodes to an input that encodes back
+## to the same byte, so one input still has exactly one packet (MP-2).
+func test_every_flags_byte_is_one_input() -> String:
+	var bools: int = (1 << NetMessages.BOOL_FIELDS.size()) - 1
+	var masks: Array[int] = [bools, NetMessages.AIM_FLAG, NetMessages.SLOT_CHOICE_MASK,
+		NetMessages.FIRE_SECONDARY_FLAG]
+	var seen: int = 0
+	for mask: int in masks:
+		if seen & mask != 0:
+			return "flag bits 0x%02x are used twice" % (seen & mask)
+		seen |= mask
+	if seen != 0xFF:
+		return "flag bits 0x%02x have no meaning, and decode no longer refuses them" % (~seen & 0xFF)
+	var aimed: ShipInput = ShipInput.new()
+	aimed.aim_q = Vector3i(0, 200, -980)
+	for flags: int in 256:
+		var source: ShipInput = aimed if flags & NetMessages.AIM_FLAG != 0 else ShipInput.new()
+		var bytes: PackedByteArray = NetMessages.encode_input(1, 0, source)
+		bytes.encode_u8(NetMessages.INPUT_SIZE - 1, flags)
+		var message: Dictionary = NetMessages.decode(bytes)
+		if message.has("error"):
+			return "flags 0x%02x: %s" % [flags, message["error"]]
+		if NetMessages.encode_input(1, 0, message["input"]) != bytes:
+			return "flags 0x%02x decode to an input that encodes differently" % flags
+	return ""
 
 
 func test_each_slot_choice_travels_with_and_without_an_aim() -> String:

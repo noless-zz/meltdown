@@ -8,7 +8,6 @@ extends RefCounted
 ## lines). The helpers only hold the menu's own choice; none reads or writes
 ## the simulation (MP-2, ARC-3).
 
-var corner: DevMenuValueList
 var scheme: DevMenuValueList
 var hands: DevMenuValueList
 var pitch: DevMenuValueList
@@ -29,7 +28,6 @@ var _by_kind: Dictionary[String, DevMenuValue] = {}
 
 ## The value helpers for the entries of `spec`, the Level entry showing `levels`.
 func _init(spec: DevMenuSpec, levels: DevMenuLevels) -> void:
-	corner = DevMenuValueList.new(DevMenuModel.CORNER_PREFIX, spec.corners)
 	scheme = DevMenuValueList.new(DevMenuModel.CONTROLS_PREFIX, spec.schemes)
 	hands = DevMenuValueList.new(DevMenuModel.HANDS_PREFIX, DevMenuModel.HANDS,
 		[spec.right_handed_text, spec.left_handed_text] as Array[String])
@@ -54,7 +52,7 @@ func _init(spec: DevMenuSpec, levels: DevMenuLevels) -> void:
 		MapChoice.PLACE_HAND, spec.map_cockpit_text, spec.map_hand_text)
 	map_turn = DevMenuValueToggle.new(MapChoice.TURN_PREFIX, MapChoice.TURN_FOLLOWS,
 		MapChoice.TURN_FIXED, spec.map_follows_text, spec.map_fixed_text)
-	_by_kind = {DevMenuSpec.KIND_CORNER: corner, DevMenuSpec.KIND_CONTROLS: scheme,
+	_by_kind = {DevMenuSpec.KIND_CONTROLS: scheme,
 		DevMenuSpec.KIND_HANDS: hands, DevMenuSpec.KIND_PITCH: pitch,
 		DevMenuSpec.KIND_COMFORT: comfort, DevMenuSpec.KIND_BREAK: break_reminder,
 		DevMenuSpec.KIND_REFRESH: refresh, DevMenuSpec.KIND_SWIVEL: swivel,

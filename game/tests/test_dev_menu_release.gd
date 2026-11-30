@@ -69,11 +69,12 @@ func test_stepping_choosing_and_closing_with_a_held_never_reaches_the_ship() -> 
 	# Every eighth frame the stick steps or A presses: into the Comfort section,
 	# down to Foveation, A twice there (a setting for this session only, so the
 	# menu stays open), Back to the top list and down to Close (#1301). The
-	# triggers and left stick are held throughout, as a pilot would.
+	# left trigger and stick are held throughout, as a pilot would; the right
+	# trigger is the pointing hand's confirm since #1538.
 	for frame: int in 200:
 		var values: Dictionary = _values()
 		values["left_stick"] = Vector2(0.2, 1.0)
-		values["right_trigger"] = 1.0
+		values["left_trigger"] = 1.0
 		var model: DevMenuModel = wiring.menu.model
 		if model.kind() == DevMenuSpec.KIND_CLOSE and chosen >= 2:
 			break
@@ -101,9 +102,10 @@ func test_stepping_choosing_and_closing_with_a_held_never_reaches_the_ship() -> 
 	if problem == "":
 		problem = _frame(main, _values(), start_speed, "the release frame")
 	if problem == "":
+		# A moves the ship down in flight since decision record 0013 (#1542).
 		main.call("apply_controls", _values({A: true}))
-		if not (main.get("input_source") as LatestInputSource).latest_input().afterburner:
-			problem = "a fresh A after the release did not boost"
+		if (main.get("input_source") as LatestInputSource).latest_input().thrust_q.y != -ShipInput.SCALE:
+			problem = "a fresh A after the release did not move the ship down"
 	main.free()
 	return problem
 

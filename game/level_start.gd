@@ -138,7 +138,8 @@ func run_rules(path: String) -> RunLevelRules:
 	if run == null or not run.active() or not run.level_rules or path != run.level_source():
 		return null
 	return RunLevelRules.load_files(RunLevelRules.COMPONENTS_DIR, RunLevelRules.RESCUE_FILE,
-		run.level_reward(), RunLevelRules.ALARM_FILE, run.level_alarm_scale(), run.crew_bonus())
+		run.level_reward(), RunLevelRules.ALARM_FILE, run.level_alarm_scale(), run.crew_bonus(),
+		run.state.current_depth())
 
 
 ## Takes what the launch asks to fly (`LevelSwitch.requested_path`). A run,
@@ -178,12 +179,12 @@ func fresh_session(world: Node3D, input: ShipInputSource, ended: LocalSession = 
 ## The seed digits and level name the status panel names `p_source` by
 ## (#747): `seed:31` is ["31", ""], a level file is ["", its file name without
 ## `_level.json`, upper-cased, so `g2` is "G2"], and the tunnel is ["", ""]. A
-## scaled run level (#1011) is named by its seed alone: `seed:31:robots=1.3` is ["31", ""].
+## run level's depth or robot scale (#1011, #1540) is left out: `seed:31:depth=2:robots=1.3` is ["31", ""].
 ## Level files carry no name of their own yet.
 static func shown_level(p_source: String) -> PackedStringArray:
 	if p_source == "":
 		return PackedStringArray(["", ""])
 	if p_source.begins_with(LevelSwitch.SEED_PREFIX):
 		var digits: String = p_source.substr(LevelSwitch.SEED_PREFIX.length())
-		return PackedStringArray([digits.get_slice(LevelSwitch.ROBOTS_SUFFIX, 0), ""])
+		return PackedStringArray([digits.get_slice(":", 0), ""])
 	return PackedStringArray(["", p_source.get_file().trim_suffix(LevelSwitch.LEVEL_SUFFIX).to_upper()])

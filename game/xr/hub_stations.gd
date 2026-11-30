@@ -24,9 +24,9 @@ extends Node3D
 ## `slot_at`, `point_slot`; #1366): the Fitting Bay shows its ship with slots
 ## (`HubFittingView`), stick left steps back from choosing an item to the ship
 ## before it leaves the station, and the aim picks a slot on the ship. The
-## Workbench draws its tech tree the same way (`HubTreeView`, #1367) and the
-## aim picks a node on it; the Crew Quarters and Logbook draw boards
-## (`HubBoardView`, #1368).
+## Workbench draws its tech tree or its Parts Locker (#1413) the same way
+## (`HubTreeView`, #1367) and the aim picks a node on the tree; the Crew
+## Quarters and Logbook draw boards (`HubBoardView`, #1368).
 
 const NODE_NAME: String = "HubStations"
 ## The hub text's methods the stations call.
@@ -62,6 +62,8 @@ var _icons: HubIcons
 ## Station id to its drawing (a `HubFittingView` or `HubTreeView`), made the
 ## first time the hub text draws there.
 var _views: Dictionary[String, Node3D] = {}
+## Draws every station once as the base opens (#1537); null without stations.
+var keep: HubStationKeep = null
 
 
 ## Puts a screen on each station of `room`; a room that was not built gives none.
@@ -86,6 +88,8 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 		_screens[id] = HubStationScreen.new(look, HubRoom.LAYER_BIT, screen)
 		_screens[id].set_eye(HubScreenMeasure.in_space_of(mesh, room).affine_inverse() * Vector3.ZERO)
 		mesh.add_child(_screens[id])
+	if has_stations():
+		keep = HubStationKeep.new(_screens[ids[0]], look, screen, _icons, HubRoom.LAYER_BIT)
 
 
 func _process(delta: float) -> void:
@@ -97,6 +101,8 @@ func _process(delta: float) -> void:
 func advance(seconds: float) -> void:
 	for id: String in ids:
 		_screens[id].advance(seconds)
+	if keep != null:
+		keep.advance(seconds)
 
 
 ## The screen on station `id`, or null.
@@ -123,6 +129,8 @@ func open(p_hub: Object) -> void:
 	_held = {}
 	for action: String in HubPanel.ACTIONS:
 		_held[action] = true
+	if keep != null:
+		keep.prepare(self, _views.values(), _refresh)  # Under the arrival fade: nothing is made once the pilot looks.
 	visible = true
 	_refresh()
 
@@ -195,22 +203,9 @@ func point(origin: Vector3, direction: Vector3) -> String:
 	return id
 
 
-## The station whose point the ray passes nearest, within `radius` and in
-## front of `origin`; "" when none does.
+## `HubStationAim.pick`, under the name the aim's callers know.
 static func pick(origin: Vector3, direction: Vector3, points: Dictionary[String, Vector3], radius: float) -> String:
-	if direction.length() < 0.001:
-		return ""
-	var along: Vector3 = direction.normalized()
-	var best: String = ""
-	var best_miss: float = radius
-	for id: String in points:
-		var to_point: Vector3 = points[id] - origin
-		var ahead: float = to_point.dot(along)
-		var miss: float = (to_point - along * ahead).length()
-		if ahead > 0.0 and miss <= best_miss:
-			best = id
-			best_miss = miss
-	return best
+	return HubStationAim.pick(origin, direction, points, radius)
 
 
 ## The lines on the station in use (title first), or the titles while choosing.
@@ -276,9 +271,9 @@ func _refresh() -> void:
 		var lines: Array[String] = []
 		lines.assign(hub.call("lines"))
 		var first: int = hub.call("first_shown")
-		var rows: Array[String] = lines.slice(1 + first, 1 + first + int(hub.call("rows_shown")))
-		var chosen: int = int(hub.call("selected_line")) - 1 - first
 		var drawing: Dictionary = hub.call("drawing") if hub.has_method("drawing") else {}
+		var rows: Array[String] = HubFittingPicture.rows_for(drawing, lines.slice(1 + first, 1 + first + int(hub.call("rows_shown"))))
+		var chosen: int = int(hub.call("selected_line")) - 1 - first
 		_screens[id].text_floor_m = float(drawing.get("text_floor_m", -INF))
 		_screens[id].show_rows(_labels[id], rows, chosen, str(hub.call("note")), _reason)
 		_draw(id, first, drawing)
@@ -292,8 +287,8 @@ func _draw(id: String, first: int, drawing: Dictionary) -> void:
 			_views[id].visible = false
 		return
 	if not _views.has(id):
-		var kinds: Dictionary = {"tree": HubTreeView, "board": HubBoardView}
+		var kinds: Dictionary = {"tree": HubTreeView, "locker": HubTreeView, "board": HubBoardView}
 		var made: GDScript = kinds.get(str(drawing.get("kind", "")), HubFittingView)
 		_views[id] = made.new(_icons, _screen_look, HubRoom.LAYER_BIT)
 		_screens[id].add_child(_views[id])
-	_views[id].call("show_drawing", drawing, _screens[id].shown_rows(), first, _screens[id].face_size())
+	HubFittingPicture.draw(_views[id], drawing, _screens[id].shown_rows(), first, _screens[id].face_size(), _screen_look)

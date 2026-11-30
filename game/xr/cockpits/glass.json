@@ -14,7 +14,8 @@
 	"window_half_angle_h_deg": 90,
 	"window_half_angle_v_deg": 75,
 	"frame_distance_m": 0.65,
-	"glass_tint_alpha": 0.05,
+	"glass_transmission": 0.96,
+	"glass_tint": [0.96, 0.98, 1.0],
 	"ledge_top_deg": 75,
 	"ledge_height_deg": 0,
 	"ledge_half_width_deg": 60,
@@ -35,10 +36,41 @@
 		"pillars": {"roughness": 0.5, "metallic": 0.5, "seam_depth_m": 0.002, "bolt_height_m": 0.0015, "wear": 0.3},
 		"rim": {"roughness": 0.5, "metallic": 0.5, "seam_depth_m": 0.002, "bolt_height_m": 0.0015, "wear": 0.3},
 		"wear_scale_m": 0.06,
-		"glass_fresnel": 0.08,
-		"glass_fresnel_power": 3,
+		"glass_fresnel": 0.06,
+		"glass_fresnel_power": 6,
 		"glass_fresnel_color": [0.75, 0.85, 1.0]
 	},
+	"max_view_blocked": 0.05,
+	"dash": [
+		{"shape": "box", "yaw_deg": 0.73, "pitch_deg": -41.85, "distance_m": 0.4, "size_m": [0.098, 0.012, 0.04], "tone": 1.1},
+		{"shape": "box", "yaw_deg": 14.4, "pitch_deg": -41.85, "distance_m": 0.4, "size_m": [0.098, 0.012, 0.04], "tone": 1.1},
+		{"shape": "box", "yaw_deg": 28.07, "pitch_deg": -41.85, "distance_m": 0.4, "size_m": [0.098, 0.012, 0.04], "tone": 1.1},
+		{"shape": "box", "yaw_deg": -48, "pitch_deg": -30, "distance_m": 0.55, "size_m": [0.01, 0.3, 0.015], "tone": 0.9},
+		{"shape": "box", "yaw_deg": -48, "pitch_deg": 0, "distance_m": 0.55, "size_m": [0.01, 0.3, 0.015], "tone": 0.9},
+		{"shape": "box", "yaw_deg": -48, "pitch_deg": 30, "distance_m": 0.55, "size_m": [0.01, 0.3, 0.015], "tone": 0.9},
+		{"shape": "box", "yaw_deg": -48, "pitch_deg": 60, "distance_m": 0.55, "size_m": [0.01, 0.3, 0.015], "tone": 0.9},
+		{"shape": "box", "yaw_deg": 48, "pitch_deg": -30, "distance_m": 0.55, "size_m": [0.01, 0.3, 0.015], "tone": 0.9},
+		{"shape": "box", "yaw_deg": 48, "pitch_deg": 0, "distance_m": 0.55, "size_m": [0.01, 0.3, 0.015], "tone": 0.9},
+		{"shape": "box", "yaw_deg": 48, "pitch_deg": 30, "distance_m": 0.55, "size_m": [0.01, 0.3, 0.015], "tone": 0.9},
+		{"shape": "box", "yaw_deg": 48, "pitch_deg": 60, "distance_m": 0.55, "size_m": [0.01, 0.3, 0.015], "tone": 0.9}
+	],
 	"map_mount": {"yaw_deg": 27, "pitch_deg": -10, "distance_m": 0.4, "size_m": 0.075},
-	"instruments": []
+	"instruments": [
+		{"id": "hull_bar", "gauge": "hull", "yaw_deg": 0, "pitch_deg": -34, "distance_m": 0.4, "size_m": [0.0729, 0.0376], "label": "HULL",
+			"color": [0.55, 0.95, 1.0], "low_color": [1.0, 0.45, 0.25], "low_below": 0.25, "low_pulse_s": 1.6, "low_pulse_min": 0.7},
+		{"id": "shield_bar", "gauge": "shield", "yaw_deg": 11.5, "pitch_deg": -34, "distance_m": 0.4, "size_m": [0.0729, 0.0376], "label": "SHIELD",
+			"color": [0.55, 0.95, 1.0], "low_color": [1.0, 0.45, 0.25], "low_below": 0.25, "low_pulse_s": 1.6, "low_pulse_min": 0.7},
+		{"id": "energy_bar", "gauge": "energy", "yaw_deg": 23, "pitch_deg": -34, "distance_m": 0.4, "size_m": [0.0729, 0.0376], "label": "ENERGY",
+			"color": [0.55, 0.95, 1.0], "low_color": [1.0, 0.45, 0.25], "low_below": 0.25, "low_pulse_s": 1.6, "low_pulse_min": 0.7}
+	],
+	"readouts": [
+		{"id": "primary_1", "shows": "primary", "slot": 1, "yaw_deg": -1.1, "pitch_deg": -29.0, "distance_m": 0.4, "size_m": [0.0573, 0.0251], "label": "PRI 1"},
+		{"id": "primary_2", "shows": "primary", "slot": 2, "yaw_deg": 7.7, "pitch_deg": -29.0, "distance_m": 0.4, "size_m": [0.0573, 0.0251], "label": "PRI 2"},
+		{"id": "secondary_1", "shows": "secondary", "slot": 1, "yaw_deg": 16.5, "pitch_deg": -29.0, "distance_m": 0.4, "size_m": [0.0573, 0.0251], "label": "SEC 1"},
+		{"id": "secondary_2", "shows": "secondary", "slot": 2, "yaw_deg": 25.3, "pitch_deg": -29.0, "distance_m": 0.4, "size_m": [0.0573, 0.0251], "label": "SEC 2"},
+		{"id": "held", "shows": "held", "yaw_deg": -1.1, "pitch_deg": -38.8, "distance_m": 0.4, "size_m": [0.0573, 0.0251], "label": "HELD"},
+		{"id": "carried", "shows": "carried", "yaw_deg": 10.1, "pitch_deg": -38.8, "distance_m": 0.4, "size_m": [0.0911, 0.0251], "label": "CARRIED"},
+		{"id": "miners", "shows": "miners", "yaw_deg": 21.0, "pitch_deg": -38.8, "distance_m": 0.4, "size_m": [0.0489, 0.0251], "label": "MINERS"},
+		{"id": "countdown", "shows": "countdown", "yaw_deg": 29.5, "pitch_deg": -38.8, "distance_m": 0.4, "size_m": [0.063, 0.0251], "label": "MELTDOWN"}
+	]
 }

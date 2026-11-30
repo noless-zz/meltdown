@@ -9,8 +9,9 @@ extends RefCounted
 ## - left stick: x strafe, y forward and back
 ## - right stick: x yaw, y pitch
 ## - left grip rolls left, right grip rolls right
-## - right trigger fires the primary weapon (CMB-1); the left trigger is kept
-##   for the secondary weapon and is unbound until secondaries exist
+## - right trigger fires the primary weapon (CMB-1); the left trigger fires
+##   the secondary weapons (`fire_secondary`, #1562), the place decision record
+##   0004 kept for them
 ## - B (right upper) moves up, Y (left upper) moves down, so the two mirror
 ##   (#613); both are on/off for now and may change
 ## - A (right lower) holds the afterburner (FLT-2), which also gives full
@@ -32,7 +33,7 @@ extends RefCounted
 
 const AXES: Array[String] = ["strafe", "lift", "forward", "pitch", "yaw", "roll"]
 ## On/off actions held while their controls are pressed.
-const BUTTON_ACTIONS: Array[String] = ["afterburner", "fire_primary", "slot_part"]
+const BUTTON_ACTIONS: Array[String] = ["afterburner", "fire_primary", "fire_secondary", "slot_part"]
 ## Actions bound in the layout that only the view reads; never in `ShipInput`.
 const VIEW_ACTIONS: Array[String] = ["show_map"]
 ## Physical controls a layout may bind. Buttons are named by position rather
@@ -69,12 +70,13 @@ static func default_layout() -> Dictionary:
 		"yaw": {"right_stick_x": 1.0},
 		"pitch": {"right_stick_y": 1.0},
 		"roll": {"left_grip": -1.0, "right_grip": 1.0},
-		# The upper face buttons, rather than triggers, which fire: down on Y
-		# mirrors up on B (decision record 0004, #613).
-		"lift": {"left_button_upper": -1.0, "right_button_upper": 1.0},
-		# A, away from the thumb that holds the left stick forward (#149).
-		"afterburner": {"right_button_lower": 1.0},
+		# Up on B and down on A, together under the right thumb (decision
+		# record 0013, #1542); the triggers fire.
+		"lift": {"right_button_lower": -1.0, "right_button_upper": 1.0},
+		# X: the same button in every layout and in the gripped scheme (0013).
+		"afterburner": {"left_button_lower": 1.0},
 		"fire_primary": {"right_trigger": 1.0},
+		"fire_secondary": {"left_trigger": 1.0},
 		# The one control decision record 0004 left free (#312).
 		"slot_part": {"right_stick_click": 1.0},
 		# Shares the label toggle's click; a hold tells them apart (#314).

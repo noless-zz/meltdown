@@ -10,8 +10,9 @@ extends RefCounted
 ## 0009): the frame's values reach the rest of `main.gd` idle, so the ship gets
 ## neutral input, and the right stick and A drive `ShaftPanelModel` through the
 ## dev menu's named actions (`DevMenuWiring.actions`). The flat build therefore
-## uses the dev menu's keys: the arrows and Shift. While the session is paused
-## the panel holds still and takes no action.
+## uses the dev menu's keys: the arrows and F, the key that presses A (decision
+## record 0013). While the session is paused the panel holds still and takes
+## no action.
 ##
 ## A confirm calls `RunWiring.choose` and answers the restart that flies the
 ## chosen shaft's level; the view stays dark until then, so the level changes
@@ -19,8 +20,9 @@ extends RefCounted
 ## sits beside `main.gd` because it reads `RunWiring`.
 ##
 ## Each shaft is drawn as a thing with gauges from `ShaftPanelShapes` (#1320),
-## and pointing the right controller's aim at a shaft or row highlights it, as
-## at the hub's stations; the stick still steps and A still confirms. It is
+## and pointing the aiming hand's controller at a shaft or row highlights it, as
+## at the hub's stations (`AimHand`: the left one in left-handed mode, #1470); that hand's
+## stick still steps and its lower button still confirms (A, or X when left-handed, #1496). It is
 ## presentation only: the shafts' rules and data are not read from here.
 ##
 ## A run with a save store gets one more row after the shafts, "Suspend run"
@@ -42,8 +44,10 @@ var model: ShaftPanelModel = null
 ## Under the panel once `attach` has run, null before.
 var sounds: ShaftChoiceSounds = null
 
+## The hand whose aim picks the shaft (#1470); its rig is set by `attach`.
+var aiming: AimHand = AimHand.new()
+
 var _actions: Dictionary = {}
-var _aim: XRController3D = null
 
 
 ## Hangs the panel under `rig`. Calling it again adds nothing.
@@ -54,7 +58,7 @@ func attach(rig: Node3D) -> void:
 	rig.add_child(panel)
 	sounds = ShaftChoiceSounds.new()
 	panel.add_child(sounds)
-	_aim = rig.get_node_or_null("RightHand") as XRController3D
+	aiming.rig = rig
 
 
 func is_open() -> bool:
@@ -82,7 +86,7 @@ func open(run: RunWiring, collected: Dictionary, rescued: int = 0) -> bool:
 func read(values: Dictionary) -> Dictionary:
 	if not is_open():
 		return values
-	_actions = DevMenuWiring.actions(values)
+	_actions = DevMenuWiring.actions(values, aiming.hand())
 	return DevMenuWiring.neutral(values)
 
 
@@ -114,13 +118,14 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 	return false
 
 
-## Hands the model the entry the right controller's aim points at, in the
-## panel's space; a controller that is not tracked points at nothing.
+## Hands the model the entry the aiming hand points at, in the panel's space;
+## a controller that is not tracked points at nothing.
 func _point() -> void:
-	if _aim == null or not _aim.get_is_active() or model == null:
+	var held: Dictionary = aiming.pose()
+	if not bool(held["tracked"]) or model == null:
 		return
 	var radius: float = shapes.lengths.get("point_radius_m", 0.0) if shapes.error == "" else 0.0
-	model.point(point_in(panel, _aim.transform, radius))
+	model.point(point_in(panel, held["aim"], radius))
 
 
 ## The kind of `panel`'s entry that an aim at `aim` (in the panel's parent's

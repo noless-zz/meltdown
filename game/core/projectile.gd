@@ -23,6 +23,16 @@ var damage: float = 0.0
 ## draws each slot's bolts from its own gun. Not hashed: it changes nothing a
 ## shot does, and the position, velocity and damage are hashed already.
 var slot: int = 0
+## The secondary slot that fired it (0 or 1), or -1 for a primary or robot
+## shot (#1553). Not hashed, as `slot`.
+var secondary_slot: int = -1
+## Guidance and blast of a secondary shot (#1553), copied from its weapon:
+## degrees per second it turns, degrees off its heading it seeks within, and
+## metres around where it bursts that robots also take its damage. Each joins
+## the hash only when set, so every other shot keeps its hash.
+var seek_turn_rate: float = 0.0
+var seek_cone_degrees: float = 0.0
+var blast_radius: float = 0.0
 
 
 func _init(p_position: Vector3 = Vector3.ZERO, p_velocity: Vector3 = Vector3.ZERO,
@@ -79,4 +89,9 @@ static func segment_entry(from: Vector3, to: Vector3, centre: Vector3, radius: f
 
 
 func state_hash() -> int:
-	return hash([position, velocity, owner_index, ticks_left, damage])
+	var parts: Array = [position, velocity, owner_index, ticks_left, damage]
+	if seek_turn_rate > 0.0:
+		parts.append(["seek", seek_turn_rate, seek_cone_degrees])
+	if blast_radius > 0.0:
+		parts.append(["blast", blast_radius])
+	return hash(parts)

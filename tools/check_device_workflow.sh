@@ -2,12 +2,15 @@
 # Checks the device acceptance workflow without the owner's runner (#154):
 # the YAML parses, it has only the manual and nightly triggers (never pull
 # requests or pushes: it runs on the owner's PC), every job on the PC is
-# limited to main, and every PowerShell script in tools/ parses.
-# Usage: tools/check_device_workflow.sh
+# limited to main, and every PowerShell script in tools/ parses. Also #1517:
+# the workflow sets no wait in seconds, since the scripts work theirs out from
+# the suites asked for (acceptance_wait.ps1), and both jobs on the PC share
+# one time limit, 300 minutes for the nightly run.
+# Usage: tools/check_device_workflow.sh [workflow file]
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-workflow="$root/.github/workflows/device-acceptance.yml"
+workflow="${1:-$root/.github/workflows/device-acceptance.yml}"
 
 python3 - "$workflow" <<'PY'
 import sys
@@ -39,6 +42,33 @@ for name, job in workflow.get("jobs", {}).items():
             problems.append("job %s runs on the owner's PC but is not limited to main" % name)
         if "permissions" in job:
             problems.append("job %s on the owner's PC must not widen the token's permissions" % name)
+
+# A fixed wait handed to a script overrides the one it works out; 900 s cut the
+# 27 Nov nightly run off in m3 (#1504, #1517).
+if any("TIMEOUT_SECONDS" in str(key).upper() for key in (workflow.get("env") or {})):
+    problems.append("the workflow sets a wait in seconds in env; the scripts work their own out")
+pc_limits = {}
+for name, job in workflow.get("jobs", {}).items():
+    for key in job.get("env") or {}:
+        if "TIMEOUT_SECONDS" in str(key).upper():
+            problems.append("job %s sets a wait in seconds in env; the scripts work their own out" % name)
+    for step in job.get("steps") or []:
+        if "-timeoutseconds" in str(step.get("run", "")).lower():
+            problems.append(
+                "job %s passes -TimeoutSeconds in step '%s'; the script works its wait out from the suites"
+                % (name, step.get("name", "?"))
+            )
+    runs_on = job.get("runs-on")
+    if "self-hosted" in (runs_on if isinstance(runs_on, list) else [runs_on]):
+        pc_limits[name] = str(job.get("timeout-minutes", ""))
+for name, limit in pc_limits.items():
+    # The scheduled run has no inputs, so the rule must name the schedule itself.
+    for needed in ("github.event_name == 'schedule'", "inputs.suite == 'nightly'", "inputs.suite == 'all'", "&& 300"):
+        if needed not in limit:
+            problems.append("job %s: timeout-minutes must give the nightly run and `all` 300 minutes (no \"%s\" in it)" % (name, needed))
+if len(set(pc_limits.values())) > 1:
+    problems.append("the jobs on the owner's PC must share one timeout-minutes rule")
+
 if workflow.get("permissions") != {"contents": "read"}:
     problems.append("the workflow's default permissions must be contents: read")
 
@@ -46,7 +76,7 @@ for problem in problems:
     print("FAIL %s" % problem, file=sys.stderr)
 if problems:
     sys.exit(1)
-print("ok   %s: triggers, runners and permissions" % path)
+print("ok   %s: triggers, runners, permissions and waits" % path)
 PY
 
 # Windows PowerShell 5.1 runs these on the PC; PowerShell 7 parses the same

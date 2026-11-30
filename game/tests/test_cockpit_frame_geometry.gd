@@ -48,7 +48,7 @@ func test_nearest_valid_frame_stays_beyond_near_plane() -> String:
 		data[key] = CockpitSpec.RANGES[key][0]
 	for key: String in ["ledge_height_deg", "ledge_half_width_deg", "pillar_width_deg", "rim_height_deg"]:
 		data[key] = CockpitSpec.RANGES[key][1]
-	data["glass_tint_alpha"] = 1.0
+	data["glass_transmission"] = CockpitSpec.MIN_GLASS_TRANSMISSION
 	var spec: CockpitSpec = CockpitSpec.parse_json(JSON.stringify(data))
 	if spec.error != "":
 		return "nearest combination rejected: %s" % spec.error
@@ -74,6 +74,12 @@ func test_frame_is_primitive_meshes_without_collision() -> String:
 		elif child is OmniLight3D and child.name == CockpitMaterials.LIGHT_NAME:
 			# The frame's own dim light (#659); `test_cockpit_look.gd` checks it.
 			continue
+		elif child is ConsoleGauges or (child is Label3D and child.get_parent() is ConsoleGauges):
+			# The console's instruments and their labels (#1461); `test_console_gauges.gd`.
+			continue
+		elif child is ConsoleReadouts or (child is Label3D and child.get_parent() is ConsoleReadouts):
+			# The console's read-outs and their texts (#1462); `test_console_readouts.gd`.
+			continue
 		elif not child is MultiMeshInstance3D:
 			message = "%s is a %s" % [child.name, child.get_class()]
 		else:
@@ -88,7 +94,8 @@ func test_frame_is_primitive_meshes_without_collision() -> String:
 	return message
 
 
-## Preset 4 is the minimal glass canopy: shell and glass, no shapes.
+## Preset 4 is the minimal glass canopy: shell and glass, no shapes; only a
+## few dash pieces in the window (#1546, `test_cockpit_view_block.gd`).
 func test_glass_canopy_builds_no_shapes() -> String:
 	var frame: CockpitFrame = CockpitFrame.new(FrameTests.spec_for(4))
 	var message: String = ""
@@ -101,9 +108,9 @@ func test_glass_canopy_builds_no_shapes() -> String:
 	return message
 
 
-func test_zero_tint_builds_no_glass() -> String:
+func test_full_transmission_builds_no_glass() -> String:
 	var data: Dictionary = FrameTests.valid_data()
-	data["glass_tint_alpha"] = 0.0
+	data["glass_transmission"] = 1.0
 	var frame: CockpitFrame = CockpitFrame.new(CockpitSpec.parse_json(JSON.stringify(data)))
 	var glass: MultiMeshInstance3D = frame.part("Glass")
 	frame.free()
@@ -127,7 +134,8 @@ func test_switching_preset_swaps_the_frame_without_touching_a_sim() -> String:
 	frame.free()
 	if solid_after >= solid_before:
 		return "solid panels %d before, %d after: the frame was not swapped" % [solid_before, solid_after]
-	if parts != ["Solid", "Glass", CockpitMaterials.LIGHT_NAME]:
+	# Preset 4's dash edge and canopy struts are its only modelled parts (#1546).
+	if parts != ["Solid", "Glass", "Dash", ConsoleGauges.NODE_NAME, ConsoleReadouts.NODE_NAME, CockpitMaterials.LIGHT_NAME]:
 		return "parts %s after the swap; the old frame was not removed" % [parts]
 	if sim.state_hash() != hash_before:
 		return "switching the cockpit changed the simulation"

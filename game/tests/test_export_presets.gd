@@ -132,3 +132,20 @@ func test_only_the_quest_preset_requests_install_packages() -> String:
 	if _find_preset(config, "Android Quest") == "":
 		return "no preset named Android Quest"
 	return ""
+
+
+## Spoken checklist notes (#1541) record from the headset microphone: the
+## Quest build declares RECORD_AUDIO (asked for at the first note, not at
+## start) and the project enables audio input, without which the microphone is silent.
+func test_the_quest_preset_records_audio_and_the_project_enables_input() -> String:
+	var config: ConfigFile = _load()
+	if config == null:
+		return "could not read %s" % PRESETS_PATH
+	var section: String = _find_preset(config, "Android Quest")
+	if section == "":
+		return "no preset named Android Quest"
+	if config.get_value(section + ".options", "permissions/record_audio", false) != true:
+		return "Android Quest preset does not set permissions/record_audio"
+	if ProjectSettings.get_setting("audio/driver/enable_input", false) != true:
+		return "project.godot does not set audio/driver/enable_input"
+	return ""

@@ -398,15 +398,33 @@ source "$tools/device_acceptance_drop_checks.sh"
 # Live progress lines while a suite runs (#1438).
 # shellcheck source=tools/device_acceptance_progress_checks.sh
 source "$tools/device_acceptance_progress_checks.sh"
+# The wait for the exit line, from the suites asked for (#1504).
+# shellcheck source=tools/device_acceptance_wait_checks.sh
+source "$tools/device_acceptance_wait_checks.sh"
 
 # The simulator job skips cleanly away from Windows.
 sim_out="$work/simulator"
 status=0
-output="$(pwsh -NoProfile -NonInteractive -File "$tools/simulator_acceptance.ps1" -Suite m1 -OutDir "$sim_out" 2>&1)" || status=$?
+output="$(pwsh -NoProfile -NonInteractive -File "$tools/simulator_acceptance.ps1" -Suite m1 \
+	-ProjectDir "$tools/../game" -OutDir "$sim_out" 2>&1)" || status=$?
 if [ "$status" -eq 0 ] && [ "$(status_of "$sim_out")" = "skipped" ] && grep -q "Not on Windows" <<< "$output"; then
 	pass "simulator off Windows: skipped with exit 0"
 else
 	fail "simulator off Windows: skipped with exit 0"
+fi
+
+# #1517: the simulator run works its wait out as the headset run does, from
+# the suites under -ProjectDir, and a -TimeoutSeconds still overrides it.
+sim_wait="$(grep -E '^Waiting up to [0-9]+ s for the exit line: the step time limits of m1 add up to [0-9]+ s, plus 300 s margin' <<< "$output" || true)"
+headset_wait="$(grep -E '^Waiting up to ' <<< "$derived" || true)"
+status=0
+fixed="$(pwsh -NoProfile -NonInteractive -File "$tools/simulator_acceptance.ps1" -Suite m1 -TimeoutSeconds 900 \
+	-ProjectDir "$tools/../game" -OutDir "$work/simulator_fixed" 2>&1)" || status=$?
+if [ -n "$sim_wait" ] && [ "$sim_wait" = "$headset_wait" ] && [ "$status" -eq 0 ] && ! grep -q 'Waiting up to' <<< "$fixed"; then
+	pass "simulator wait: the same wait as the headset run, and -TimeoutSeconds overrides it"
+else
+	output="simulator: $output"$'\n'"headset: $headset_wait"$'\n'"fixed: $fixed"
+	fail "simulator wait: the same wait as the headset run, and -TimeoutSeconds overrides it"
 fi
 
 # The report job (post_acceptance.ps1): one failing and one passing set of

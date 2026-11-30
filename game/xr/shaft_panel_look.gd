@@ -40,7 +40,7 @@ const FAR_M: float = 3.0
 const FALLBACK: Dictionary = {
 	"title_text": "CHOOSE A SHAFT",
 	"prompt_xr": "Stick: choose    A: fly",
-	"prompt_flat": "Up / Down: choose    Shift: fly",
+	"prompt_flat": "Up / Down: choose    F: fly",
 	"mark_text": "> ",
 	"detail_text": "robots x{robots}, alarm x{alarm}: {reward}",
 	"rewards": [

@@ -21,12 +21,11 @@ extends RefCounted
 ## `position_m` is in the cockpit's space from the eye point (x right, y up,
 ## -z ahead). `tilt_deg` turns the panel's top away from the eye.
 ##
-## `corners` may be left out (#752): the panel's centre for each of the four
-## corners of the view the owner can choose, in the same space, as
-## `{"top_left": [x, y, z], "top_right": ..., "bottom_left": ...,
-## "bottom_right": ...}`. A panel in a corner is turned to face the eye with
-## its rows level. `position_m` and `tilt_deg` stay the panel's place when the
-## centre is chosen (`PanelCorner.CENTRE`); the default is a corner (#1452).
+## `place_m` may be left out: where the panel's centre sits, in the same
+## space, turned to face the eye with its rows level. It is the bottom-left
+## place the retired corner setting (#752, #1462) gave by default, kept fixed
+## (#1545) because the flight-test panel and the escape cue still hang from it.
+## `position_m` and `tilt_deg` stay required: the break prompt sits there.
 ##
 ## `rows` may be left out (#1207): the names of the rows the panel draws, from
 ## `StatusPanelRowList.NODES`; without it, `StatusPanelRowList.FIGHT`.
@@ -59,12 +58,10 @@ const OPTIONAL_COLOR_KEYS: Array[String] = ["level_color", "tally_flash_color"]
 const OPTIONAL_TEXT_KEYS: Array[String] = ["level_tunnel_text", "level_seed_text", "level_file_text",
 	"preset_swivel_text", "preset_custom_text", "preset_custom_rejected_text", "tally_text",
 	"tally_banked_text", "tally_none_text", "tally_collected_text", "tally_miner_text"]
-## The four corners a `corners` value must name, and nothing else.
-const CORNER_NAMES: Array[String] = ["top_left", "top_right", "bottom_left", "bottom_right"]
-## A corner nearer the eye than this would fill the view and could not be
+## A place nearer the eye than this would fill the view and could not be
 ## faced at the eye reliably.
-const MIN_CORNER_DISTANCE_M: float = 0.2
-## A corner must lie at least this far ahead (-z), so it can be faced at the eye.
+const MIN_PLACE_DISTANCE_M: float = 0.2
+## The place must lie at least this far ahead (-z), so it can be faced at the eye.
 const AHEAD_M: float = 0.1
 ## The panel must stay inside the ship's 1 m collision sphere, so no wall can
 ## come between it and the eyes.
@@ -100,19 +97,10 @@ const FALLBACK: Dictionary = {
 	"tally_miner_text": "Miner aboard",
 	"tally_flash_color": Color(0.35, 1.0, 0.45),
 	"tally_flash_seconds": 1.0,
-	# 0.6 m out, the left corners 31 degrees to the side and the right ones 37,
-	# because the labels start left of the panel's centre; the top corners 8
-	# degrees up, bottom left 15 down and bottom right 11, clear of the right
-	# stick's label (#1452). Every drawn row, the tally lines,
-	# stays outside a 25 degree cone around straight ahead, where the tunnel
-	# is, and within 50 degrees of it. At 17 and 13 degrees the tally rows of
-	# #1356 reached the eye line.
-	"corners": {
-		"top_left": Vector3(-0.306, 0.084, -0.509),
-		"top_right": Vector3(0.360, 0.084, -0.475),
-		"bottom_left": Vector3(-0.298, -0.155, -0.497),
-		"bottom_right": Vector3(0.355, -0.115, -0.470),
-	},
+	# The bottom-left corner of the retired setting (#1452, #1507): wholly
+	# inside both eyes' views, 0.65 m out, its centre outside the 25 degree
+	# cone round straight ahead, every row within a 30 degree glance down.
+	"place_m": Vector3(-0.258, -0.223, -0.553),
 	"rows": StatusPanelRowList.FIGHT,
 }
 
@@ -151,7 +139,7 @@ static func parse(text: String) -> Dictionary:
 	for key: Variant in data:
 		if typeof(key) != TYPE_STRING or not (known.has(key) or OPTIONAL_NUMBER_RANGES.has(key) \
 				or OPTIONAL_COLOR_KEYS.has(key) or OPTIONAL_TEXT_KEYS.has(key) \
-				or ["corners", "rows"].has(key)):
+				or ["place_m", "rows"].has(key)):
 			return {"error": "unknown key \"%s\"" % str(key)}
 	for key: String in known:
 		if not data.has(key):
@@ -172,11 +160,11 @@ static func parse(text: String) -> Dictionary:
 		if at.length() > MAX_DISTANCE_M:
 			return {"error": "\"%s\" is %.2f m from the eye, more than %.2f" % [key, at.length(), MAX_DISTANCE_M]}
 		look[key] = at
-	if data.has("corners"):
-		var corners: Variant = _corners(data["corners"])
-		if corners is String:
-			return {"error": corners}
-		look["corners"] = corners
+	if data.has("place_m"):
+		var place: Variant = _place(data["place_m"])
+		if place is String:
+			return {"error": place}
+		look["place_m"] = place
 	if data.has("rows"):
 		var rows: Variant = StatusPanelRowList.parse(data["rows"])
 		if rows is String:
@@ -202,43 +190,26 @@ static func parse(text: String) -> Dictionary:
 	return look
 
 
-## The panel's transform in the cockpit's space from the eye point, for
-## `corner` (one of `CORNER_NAMES`) or, for any other name, the look's own
-## `position_m` and `tilt_deg`: the place it had before corners (#752).
-static func placement(look: Dictionary, corner: String) -> Transform3D:
-	var corners: Dictionary = look.get("corners", {})
-	if corners.has(corner):
-		var at: Vector3 = corners[corner]
-		# -z away from the eye, so the panel's face (+z) looks back at it.
-		return Transform3D(Basis.looking_at(at, Vector3.UP), at)
-	var tilt: float = deg_to_rad(float(look["tilt_deg"]))
-	return Transform3D(Basis(Vector3.RIGHT, -tilt), look["position_m"] as Vector3)
+## The panel's transform in the cockpit's space from the eye point: at
+## `place_m`, faced at the eye with its rows level (#1545).
+static func placement(look: Dictionary) -> Transform3D:
+	var at: Vector3 = look.get("place_m", FALLBACK["place_m"])
+	# -z away from the eye, so the panel's face (+z) looks back at it.
+	return Transform3D(Basis.looking_at(at, Vector3.UP), at)
 
 
-## The `corners` value as names to `Vector3`, or a message naming what is wrong.
-static func _corners(value: Variant) -> Variant:
-	if typeof(value) != TYPE_DICTIONARY:
-		return "\"corners\" must be an object"
-	var given: Dictionary = value
-	for corner_name: Variant in given:
-		if not CORNER_NAMES.has(str(corner_name)):
-			return "unknown corner \"%s\"" % str(corner_name)
-	var corners: Dictionary = {}
-	for corner_name: String in CORNER_NAMES:
-		var key: String = "corners.%s" % corner_name
-		if not given.has(corner_name):
-			return "missing corner \"%s\"" % corner_name
-		var problem: String = _triple_problem(key, given[corner_name], Vector2(-MAX_DISTANCE_M, MAX_DISTANCE_M))
-		if problem != "":
-			return problem
-		var at: Vector3 = Vector3(float(given[corner_name][0]), float(given[corner_name][1]), float(given[corner_name][2]))
-		if at.length() > MAX_DISTANCE_M or at.length() < MIN_CORNER_DISTANCE_M:
-			return "\"%s\" is %.2f m from the eye, must be %.2f..%.2f" % [
-				key, at.length(), MIN_CORNER_DISTANCE_M, MAX_DISTANCE_M]
-		if at.z > -AHEAD_M:
-			return "\"%s\" must lie at least %.2f m ahead of the eye" % [key, AHEAD_M]
-		corners[corner_name] = at
-	return corners
+## The `place_m` value as a `Vector3`, or a message naming what is wrong.
+static func _place(value: Variant) -> Variant:
+	var problem: String = _triple_problem("place_m", value, Vector2(-MAX_DISTANCE_M, MAX_DISTANCE_M))
+	if problem != "":
+		return problem
+	var at: Vector3 = Vector3(float(value[0]), float(value[1]), float(value[2]))
+	if at.length() > MAX_DISTANCE_M or at.length() < MIN_PLACE_DISTANCE_M:
+		return "\"place_m\" is %.2f m from the eye, must be %.2f..%.2f" % [
+			at.length(), MIN_PLACE_DISTANCE_M, MAX_DISTANCE_M]
+	if at.z > -AHEAD_M:
+		return "\"place_m\" must lie at least %.2f m ahead of the eye" % AHEAD_M
+	return at
 
 
 ## Empty when `parts` is three numbers within `range_`, else what is wrong.
