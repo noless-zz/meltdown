@@ -55,6 +55,13 @@ A pull request that only adds files under `docs/devlog/` and has green CI is squ
 without a verdict, by any Reviewer run, including one from the run that wrote it. The owner
 decided this in issue #20 so that devlog entries reach `main` without waiting for him.
 
+CI skips the tests and builds for such a pull request and still reports green (issue
+#1660). If its CI failed or was cancelled all the same, update its branch from `main`
+once (`gh api -X PUT repos/<owner>/<repo>/pulls/<n>/update-branch`), which runs CI again,
+and merge it in this run if that finishes green, otherwise in the next. Do not leave it
+with a note that it needs a re-run. A devlog merge publishes no new build: the
+`main-latest` release stays on the last commit that changed something else.
+
 ## Never
 
 Approve or merge a pull request with failing CI, or close a milestone gate.
