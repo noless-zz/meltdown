@@ -96,6 +96,7 @@ func attach(rig: Node3D, dev_menu: DevMenuWiring, comfort: ComfortWiring, level_
 		var entry: DevMenuChecklist = dev_menu.entry_for(DevMenuSpec.KIND_CHECKLIST) as DevMenuChecklist
 		if entry != null:
 			entry.open_page = open
+			entry.page_open = is_open  # Its trigger confirms on the page (#1538).
 
 
 func is_open() -> bool:
