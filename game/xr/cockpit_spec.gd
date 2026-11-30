@@ -131,6 +131,9 @@ var finish: CockpitFinish = CockpitFinish.new()
 var dash: Array[CockpitDashPiece] = []
 ## Where the map hangs in the cockpit place: the optional `"map_mount"` (#1321).
 var map_mount: CockpitMapMount = CockpitMapMount.new()
+## Share of the forward view the dash may cover from inside the window: the
+## optional `CockpitViewBlock.KEY`, 0 without it, when no piece may enter (#1546).
+var max_view_blocked: float = 0.0
 
 ## Set when the text was rejected; empty otherwise.
 var error: String = ""
@@ -155,7 +158,7 @@ static func parse_json(text: String) -> CockpitSpec:
 		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or COLOR_KEYS.has(key) or key == GLASS_TINT_KEY
 				or key == LOOK_KEY
 				or key == CockpitInstrument.LIST_KEY or key == CockpitReadout.LIST_KEY or key == FINISH_KEY or key == CockpitDashPiece.LIST_KEY
-				or key == CockpitMapMount.KEY):
+				or key == CockpitMapMount.KEY or key == CockpitViewBlock.KEY):
 			return _rejected("unknown key \"%s\"" % str(key))
 	var spec: CockpitSpec = CockpitSpec.new()
 	for key: String in KEYS:
@@ -216,13 +219,18 @@ static func parse_json(text: String) -> CockpitSpec:
 	return _parse_finish_and_dash(data, spec)
 
 
-## The optional `"finish"` object and `"dash"` list (#1306) of `data`, set on
-## `spec`; a rejected spec when either is wrong or a piece leaves the frame.
+## The optional `"finish"` object, `"dash"` list (#1306) and view budget
+## (#1546) of `data`, set on `spec`; a rejected spec when one is wrong or a
+## piece leaves the frame.
 static func _parse_finish_and_dash(data: Dictionary, spec: CockpitSpec) -> CockpitSpec:
 	if data.has(FINISH_KEY):
 		spec.finish = CockpitFinish.parse(data[FINISH_KEY])
 		if spec.finish.error != "":
 			return _rejected("key \"%s\": %s" % [FINISH_KEY, spec.finish.error])
+	var budget: Variant = CockpitViewBlock.parse(data)
+	if budget is String:
+		return _rejected(budget)
+	spec.max_view_blocked = budget
 	if data.has(CockpitDashPiece.LIST_KEY):
 		var parsed: Variant = CockpitDashPiece.parse_list(data[CockpitDashPiece.LIST_KEY])
 		if parsed is String:
@@ -230,7 +238,7 @@ static func _parse_finish_and_dash(data: Dictionary, spec: CockpitSpec) -> Cockp
 		spec.dash = parsed
 	var window: Vector2 = Vector2(spec.window_half_angle_h_deg, spec.window_half_angle_v_deg)
 	for index: int in spec.dash.size():
-		var misfit: String = spec.dash[index].fit_error(window, spec.frame_distance_m)
+		var misfit: String = spec.dash[index].fit_error(window, spec.frame_distance_m, spec.max_view_blocked > 0.0)
 		if misfit != "":
 			return _rejected("%s[%d] %s" % [CockpitDashPiece.LIST_KEY, index, misfit])
 	return spec
