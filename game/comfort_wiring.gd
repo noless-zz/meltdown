@@ -212,6 +212,7 @@ func hand_input(input: ShipInput, orientation: Basis, reset_due: bool, ship_held
 		filtered.turn_q = Vector3i.ZERO
 		filtered.afterburner = false
 		filtered.fire_primary = false
+		filtered.fire_secondary = false
 		filtered.reset_to_start = true
 	one_tick_pending = snapped or filtered.reset_to_start
 	_input_source.set_input(filtered)

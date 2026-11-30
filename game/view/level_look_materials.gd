@@ -10,7 +10,8 @@ extends RefCounted
 ## distance fog. One per surface class; walls of every level share the shader.
 ## Every material carries the plating of all three kinds, since the shader
 ## picks one per face from its normal. `surface` is a `LevelWallMaterial`
-## theme; empty takes the shipped default theme (GFX-2).
+## theme; empty takes the wall values of the skin pack in use (`Skins`, GFX-2).
+## Either way the pack's textures follow `Skins.apply`.
 static func wall_material(look: Dictionary, tint: Color, surface: Dictionary = {}) -> ShaderMaterial:
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = load(LevelLook.WALL_SHADER) as Shader
@@ -30,7 +31,11 @@ static func wall_material(look: Dictionary, tint: Color, surface: Dictionary = {
 	# The shader adds ambient itself (#1400); without a bake it is the global one.
 	var ambient: Color = AmbientBake.global(look)
 	material.set_shader_parameter("ambient_light", Vector3(ambient.r, ambient.g, ambient.b))
-	LevelWallMaterial.apply(material, surface if not surface.is_empty() else LevelWallMaterial.load_theme())
+	# With no theme given, the skin pack in use decides the values as well as
+	# the textures; `default` holds the shipped theme, so nothing changes (#1561).
+	if not surface.is_empty():
+		LevelWallMaterial.apply(material, surface)
+	Skins.dress_wall(material, surface.is_empty())
 	return material
 
 

@@ -1,0 +1,131 @@
+extends RefCounted
+
+## The `fitting_look` check (#1555, CRW-2, GFX-2, DEV-1, decision record 0005):
+## the Fitting Bay's picture fills its screen. In `suites/m6/base.json`:
+##
+##     {"id": "fitting_look", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
+##      "profile": "res://acceptance/fittings/craft_and_fit_profile.json",
+##      "checks": ["no_script_errors", "fitting_look"]}
+##
+## After the replay the hub opens on the run with the profile and fitting in
+## scratch files, as `fitting_ship_check.gd` does. Scripted stick and A presses
+## build the first weapon the Workbench offers, take the Fitting Bay into use
+## and mount the weapon in Primary 1. With the bay settled forward the ship
+## must fill the face: the drawing's share of it at least the look file's
+## `min_picture_share`, the caption no taller than the icon it describes, the
+## weapon's name on it, no row of words on the screen and no other words on
+## the picture, and each slot's icon at least `min_icon_deg` from the seat.
+## One screenshot is saved (skipped on a headless display). Whether the
+## picture reads well stays a headset check.
+
+const CHECK: String = "fitting_look"
+const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
+const SHIP_CHECK: GDScript = preload("res://acceptance/checks/fitting_ship_check.gd")
+const PROFILE_FILE: String = "user://meltdown_acceptance_fitting_look_profile.json"
+const FITTING_FILE: String = "user://meltdown_acceptance_fitting_look_fitting.json"
+const SLOT: String = "primary[0]"
+
+
+static func judges() -> Dictionary[String, Callable]:
+	return {CHECK: _judge}
+
+
+static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	if not runner.flown():
+		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
+	var main: Node = runner.main
+	var level_start: LevelStart = main.get("level_start") as LevelStart
+	var hub: HubWiring = main.get("hub") as HubWiring
+	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
+		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
+	_remove_scratch()
+	level_start.run.store = ProfileStore.new(PROFILE_FILE)
+	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
+	var verdict: Array = [AcceptanceReport.RESULT_FAIL, "the hub did not open"]
+	if hub.open_for(level_start.run):
+		var arrival: String = ROOM_CHECK.wait_for_arrival(main, hub)
+		verdict = _look(runner, step.id, hub, measurements) if arrival == "" \
+			else [AcceptanceReport.RESULT_FAIL, arrival]
+	if hub.is_open():
+		hub.close()
+	_remove_scratch()
+	return verdict
+
+
+static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, measurements: Dictionary) -> Array:
+	var main: Node = runner.main
+	if hub.stations == null:
+		return [AcceptanceReport.RESULT_FAIL, "the hub opened on the flat panel, not the stations"]
+	var model: HubModel = hub.text.model
+	var weapon: String = AcceptanceCraftAndFitCheck.first_weapon(model)
+	if weapon == "" or not AcceptanceCraftAndFitCheck.press_row(main, hub, {"action": HubText.ACTION_CRAFT, "id": weapon}):
+		return [AcceptanceReport.RESULT_FAIL, "no Workbench row builds a weapon from the profile's bank"]
+	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, HubFitBay.STATION):
+		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the Fitting Bay into use"]
+	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubFitBay.ACTION_SLOT, "slot": SLOT}) \
+			or not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}):
+		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not mount %s in %s" % [weapon, SLOT]]
+	hub.stations.advance(HubStations.SETTLE_SECONDS)
+	var view: HubFittingView = hub.stations.view(HubFitBay.STATION)
+	var picture: HubFittingPicture = HubFittingPicture.of(view)
+	if picture == null:
+		return [AcceptanceReport.RESULT_FAIL, "the Fitting Bay has no picture"]
+	measurements["picture_share"] = snappedf(picture.picture_share, 0.001)
+	measurements["min_picture_share"] = picture.min_picture_share()
+	measurements["hull_share"] = snappedf(picture.hull_share, 0.001)
+	measurements["icon_m"] = picture.icon_m
+	measurements["caption"] = picture.caption.lines()
+	measurements["caption_line_m"] = snappedf(picture.caption.line_m(), 0.0001)
+	measurements["caption_covers_slots"] = picture.caption_covers
+	var problem: String = screen_problem(hub.stations, view, model.tree.get_upgrade(weapon).display_name)
+	if problem == "":
+		var seen: Dictionary = icon_view(view, hub.room)
+		measurements["icon_deg"] = snappedf(seen["deg"], 0.01)
+		if float(seen["deg"]) < float(seen["min_deg"]):
+			problem = "a slot icon is %.2f° from the seat, the look file asks %.2f°" % [seen["deg"], seen["min_deg"]]
+	if problem != "":
+		return [AcceptanceReport.RESULT_FAIL, problem]
+	measurements["screenshot"] = SHIP_CHECK._screenshot(runner, step_id, "picture")
+	return [AcceptanceReport.RESULT_PASS, "the ship covers %.2f of the face (at least %.2f asked), caption %s" %
+		[picture.picture_share, picture.min_picture_share(), picture.caption.lines()]]
+
+
+## What is wrong with the bay's filled screen, or "": the picture's own
+## measures (`HubFittingPicture.problem`), `named` on the caption's first line,
+## no row of words on the screen beside its title and no words on the view
+## beside the caption's.
+static func screen_problem(stations: HubStations, view: HubFittingView, named: String) -> String:
+	var picture: HubFittingPicture = HubFittingPicture.of(view)
+	if view == null or picture == null or not view.visible or not view.ship.visible:
+		return "the Fitting Bay draws no ship"
+	var problem: String = picture.problem()
+	if problem != "":
+		return problem
+	var lines: Array[String] = picture.caption.lines()
+	if lines.is_empty() or lines[0] != named:
+		return "the caption reads %s, the selected slot holds %s" % [lines, named]
+	if stations.texts().size() != 1:
+		return "the screen still shows rows of words: %s" % [stations.texts()]
+	for found: Node in view.find_children("*", "Label3D", true, false):
+		var label: Label3D = found as Label3D
+		if HubScreenMeasure.shown_under(label, view) and label.text.strip_edges() != "" and not picture.caption.is_ancestor_of(label):
+			return "\"%s\" is written on the picture beside the selected slot's caption" % label.text
+	return ""
+
+
+## How large the smallest slot icon is from `seat`'s origin: {"deg", "min_deg"}.
+static func icon_view(view: HubFittingView, seat: Node) -> Dictionary:
+	var picture: HubFittingPicture = HubFittingPicture.of(view)
+	var least: float = INF
+	for slot: String in view.slot_nodes:
+		var at: Transform3D = HubScreenMeasure.in_space_of(view.slot_nodes[slot], seat)
+		var across: float = (view.slot_nodes[slot].get_child(0) as HubIcon).size_m * at.basis.get_scale().y
+		least = minf(least, HubScreenMeasure.angle_deg(across, at.origin.length()))
+	return {"deg": least, "min_deg": picture.min_icon_deg()}
+
+
+static func _remove_scratch() -> void:
+	for path: String in [PROFILE_FILE, FITTING_FILE]:
+		for each: String in [path, SafeFileWrite.temp_path(path)]:
+			if FileAccess.file_exists(each):
+				DirAccess.remove_absolute(each)

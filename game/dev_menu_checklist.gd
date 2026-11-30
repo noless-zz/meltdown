@@ -8,6 +8,8 @@ extends DevMenuEntry
 
 ## Opens the page; unset (a release build, or no valid checklist file), the row hides.
 var open_page: Callable = Callable()
+## True while the page is open (`ChecklistWiring.is_open`); unset, it never is.
+var page_open: Callable = Callable()
 
 
 func _init() -> void:
@@ -21,3 +23,8 @@ func show_on(model: DevMenuModel) -> void:
 func choose(_result: String) -> void:
 	if open_page.is_valid():
 		open_page.call()
+
+
+## Whether the checklist page takes the controls now (#1538).
+func page_shown() -> bool:
+	return page_open.is_valid() and bool(page_open.call())

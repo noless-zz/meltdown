@@ -127,8 +127,14 @@ func test_wall_material_carries_the_grid_and_tint() -> String:
 	for parameter: String in expected:
 		if material.get_shader_parameter(parameter) != expected[parameter]:
 			return "%s is %s, expected %s" % [parameter, material.get_shader_parameter(parameter), expected[parameter]]
-	if FileAccess.get_file_as_string(LevelLook.WALL_SHADER).contains("texture("):
-		return "the wall shader samples a texture; the grid must be worked out"
+	# Only a skin pack's own slots may be sampled (#1561), and only while their
+	# flag is set; the grid is always worked out.
+	var sampled: RegEx = RegEx.create_from_string("texture\\((\\w+)")
+	for found: RegExMatch in sampled.search_all(FileAccess.get_file_as_string(LevelLook.WALL_SHADER)):
+		if not found.get_string(1).begins_with("skin_"):
+			return "the wall shader samples %s; the grid must be worked out" % found.get_string(1)
+	if material.get_shader_parameter("skin_use_albedo") == true:
+		return "the shipped look reads a skin texture"
 	return ""
 
 

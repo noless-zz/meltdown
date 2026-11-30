@@ -15,7 +15,9 @@ extends RefCounted
 ## picked must be the one aimed at, and the aim ray's dot must sit across from
 ## it (`AcceptanceAimProbe`). Each place is done right-handed and then
 ## left-handed (#1496), where the left hand points, steps and confirms and the
-## right hand's stick and A do nothing. Left-handed, X takes a shaft into the
+## right hand's stick and A do nothing. The pointing hand's trigger confirms as
+## its lower button does (#1538): left-handed it enters the Fitting Bay, and in
+## both modes it confirms the menu's Close row. Left-handed, X takes a shaft into the
 ## next level; the ship is then lost and restart pressed, so the hub opens in
 ## the room (`hub_room_check.gd`). The Fitting Bay is entered and left with the
 ## pointing hand. The profile and fitting are kept in scratch files, and the
@@ -80,7 +82,7 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	_remove_scratch()
 	if verdict[0] != AcceptanceReport.RESULT_PASS:
 		return verdict
-	return [AcceptanceReport.RESULT_PASS, "in both hand modes the ray's dot sat on the picked shaft, station, bay slot and menu row: %s" %
+	return [AcceptanceReport.RESULT_PASS, "in both hand modes the ray's dot sat on the picked shaft, station, bay slot and menu row, and the trigger confirmed: %s" %
 		measurements.get("pointed", "")]
 
 
@@ -128,7 +130,7 @@ static func _at_the_base(main: Node, rig: Node, mapping: ThumbstickMapping, hub:
 		var problem: String = AcceptanceAimProbe.stations_problem(main, rig, hub, hand)
 		if problem != "":
 			return [AcceptanceReport.RESULT_FAIL, "at the base, %s hand: %s" % [hand, problem]]
-		var bay: Array = AcceptanceAimProbe.bay_problem(main, rig, hub, hand)
+		var bay: Array = AcceptanceAimProbe.bay_problem(main, rig, hub, hand, hand == AimHand.LEFT)
 		if str(bay[0]) != "":
 			return [AcceptanceReport.RESULT_FAIL, "in the Fitting Bay, %s hand: %s" % [hand, bay[0]]]
 		MenuAtBase.tap(main)
@@ -136,11 +138,10 @@ static func _at_the_base(main: Node, rig: Node, mapping: ThumbstickMapping, hub:
 			return [AcceptanceReport.RESULT_FAIL, "a tap at the base did not open the menu, %s hand" % hand]
 		problem = AcceptanceAimProbe.menu_problem(main, rig, menu.menu, hand)
 		var rows: int = menu.menu.shown_rows().size()
-		MenuAtBase.tap(main)
+		if problem == "":
+			problem = AcceptanceAimProbe.menu_close_by_trigger(main, rig, menu, hand)
 		if problem != "":
 			return [AcceptanceReport.RESULT_FAIL, "in the open menu, %s hand: %s" % [hand, problem]]
-		if menu.is_open():
-			return [AcceptanceReport.RESULT_FAIL, "the second tap left the menu open, %s hand" % hand]
 		if hand == AimHand.RIGHT:
 			_count(measurements, "stations", hub.stations.ids.size())
 			_count(measurements, "bay slots", int(bay[1]))

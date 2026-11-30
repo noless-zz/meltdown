@@ -27,6 +27,7 @@ var map_route: AcceptanceMapRouteCheck = null  # The held map's escape route (#8
 var escape_cue: AcceptanceEscapeCueCheck = null  # The cockpit's meltdown cue (#885), or null.
 var map_markers: AcceptanceMapMarkersCheck = null  # The held map's exit and reactor (#913), or null.
 var vignette: AcceptanceVignetteCheck = null  # The comfort vignette shown (#850), or null.
+var lights: AcceptanceLightsSampler = null  # The lights in view on each frame (#1525), or null.
 ## Script errors logged before the step started, set by the runner once the
 ## samplers above exist; no_script_errors counts the rest.
 var errors_at_start: int = 0
@@ -45,6 +46,7 @@ static func begin(step: AcceptanceStep, xr_available: bool, on_headset: bool, gr
 			and AcceptanceFrameBudgetCheck.measures_here(xr_available, on_headset):
 		checks.frames = AcceptanceFrameBudgetCheck.new(step)
 	checks.view = AcceptanceViewFlatCheck.for_step(step, xr_available, on_headset, grab)
+	checks.lights = AcceptanceLightsSampler.for_step(step, on_headset)
 	return checks
 
 
@@ -80,6 +82,8 @@ func add_frame(frame_seconds: float, step_was_running: bool) -> void:
 		view.add(frame_seconds)
 	if flight != null:
 		flight.add_frame(frame_seconds)
+	if step_was_running and lights != null:
+		lights.add_frame(frame_seconds)
 
 
 ## Before the frame that flies the replay's `tick`: a preset change or the
@@ -110,6 +114,8 @@ func after_tick(main: Node) -> void:
 		vignette.sample_main(main, ShipState.TICK_DT)
 	if pause != null:
 		pause.after_frame(main)
+	if lights != null:
+		lights.sample_main(main)
 
 
 ## True while a sampler still needs frames.

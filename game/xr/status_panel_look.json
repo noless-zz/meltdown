@@ -22,10 +22,5 @@
 	"tally_flash_color": [0.35, 1.0, 0.45],
 	"tally_flash_seconds": 1,
 	"rows": [],
-	"corners": {
-		"top_left": [-0.245, 0.245, -0.550],
-		"top_right": [0.297, 0.262, -0.515],
-		"bottom_left": [-0.258, -0.223, -0.553],
-		"bottom_right": [0.323, -0.174, -0.537]
-	}
+	"place_m": [-0.258, -0.223, -0.553]
 }

@@ -4,8 +4,8 @@ extends RefCounted
 ## Where the status panel's drawn rows reach, seen from the eye (#1452). The
 ## owner saw the panel drift into the middle of the view, over the tunnel;
 ## this measures how near straight ahead any drawn part of it comes, so a unit
-## test and the m6 `status_panel_place` step can hold it outside a central
-## cone in every corner and on every cockpit.
+## test can hold its fixed place (#1545) outside a central cone on every
+## cockpit.
 ##
 ## Labels are measured from their font with wide sample words for the rows
 ## whose text changes in flight, so the panel needs no scene tree and a short

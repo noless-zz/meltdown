@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The rest of the status panel on the console (#1462, GFX-2, CMF-8, PLT-5,
 ## SLV-1, CMB-1, ARC-3, ARC-4): the same place on all four presets, room for
-## the gauges, the dash, the panel corners and the map, text at least the
+## the gauges, the dash, the panel's place and the map, text at least the
 ## panel's size with contrast to read it, and the values a frame hands it.
 
 const TEXT_CONTRAST: float = 4.5
@@ -24,11 +24,8 @@ static func _instrument_rect(instrument: CockpitInstrument) -> Rect2:
 
 static func _panel_text_deg() -> float:
 	var height: float = float(StatusPanel.SMALL_FONT) * StatusPanel.PIXEL_SIZE
-	var deg: float = 0.0
-	for corner: String in StatusPanelLook.shared()["corners"]:
-		var placed: Transform3D = StatusPanelLook.placement(StatusPanelLook.shared(), corner)
-		deg = maxf(deg, rad_to_deg(2.0 * atan(height * 0.5 / placed.origin.length())))
-	return deg
+	var placed: Transform3D = StatusPanelLook.placement(StatusPanelLook.shared())
+	return rad_to_deg(2.0 * atan(height * 0.5 / placed.origin.length()))
 
 
 func test_every_preset_has_each_read_out_in_the_same_place() -> String:
@@ -82,11 +79,10 @@ func test_the_read_outs_clear_each_other_the_gauges_the_dash_the_panel_and_the_m
 					piece_rect = Rect2(at, Vector2.ZERO) if k == 0 else piece_rect.expand(at)
 				if rect.intersects(piece_rect):
 					return "%s overlaps a dash piece at yaw %s, pitch %s" % [readout.id, piece.yaw_deg, piece.pitch_deg]
-			# The panel draws no more, but its corners still place the flight test
+			# The panel draws no more, but its place still holds the flight test
 			# panel and the escape cue.
-			for corner: String in StatusPanelLook.shared()["corners"]:
-				if rect.intersects(MapPanelClearance.panel_rect(corner)):
-					return "%s overlaps the panel's place in %s" % [readout.id, corner]
+			if rect.intersects(MapPanelClearance.panel_rect()):
+				return "%s overlaps the panel's place" % readout.id
 			var mount: CockpitMapMount = spec.map_mount
 			if mount != null:
 				var half: float = rad_to_deg(atan(mount.size_m * 0.5 / mount.distance_m))

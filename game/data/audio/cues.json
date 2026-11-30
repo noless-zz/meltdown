@@ -56,6 +56,18 @@
 			"pitch_min": 0.95,
 			"pitch_max": 1.05
 		},
+		"SHOT_FIRED:breaker_charge": {
+			"sound": "res://data/audio/shot_drift_mortar.wav",
+			"volume_db": -6.0,
+			"pitch_min": 0.7,
+			"pitch_max": 0.75
+		},
+		"SHOT_FIRED:wisp_seeker": {
+			"sound": "res://data/audio/shot_needle_gun.wav",
+			"volume_db": -8.0,
+			"pitch_min": 0.8,
+			"pitch_max": 0.85
+		},
 		"SHOT_FIRED:robot": {
 			"sound": "res://data/audio/shot_robot.wav",
 			"volume_db": -6.0,
@@ -148,6 +160,7 @@
 		"ENERGY_DEPLETED",
 		"SALVAGE_DROPPED",
 		"SHIP_LOST_IN_MELTDOWN",
-		"DEBRIS_HELD"
+		"DEBRIS_HELD",
+		"SECONDARY_EMPTY"
 	]
 }

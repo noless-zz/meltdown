@@ -3,9 +3,9 @@ extends RefCounted
 ## The corner setting is retired (#1462, criterion 3): the console carries the
 ## read-outs the floating panel used to show, so the dev menu no longer offers
 ## a corner, no helper takes a corner choice, and a launch no longer reads a
-## saved corner or `--panel=`. What still sits by the corner (the flight-test
-## panel, the escape cue, the map's clearance) stays at the default corner
-## until #1545 gives it a place of its own.
+## saved corner or `--panel=`. #1545 removed the corner store itself: the
+## flight-test panel, the escape cue and the map's clearance use the status
+## panel's fixed place, the look file's `place_m`.
 
 
 func test_the_shipped_menu_has_no_corner_entry_or_corners_list() -> String:
@@ -56,18 +56,30 @@ func test_no_menu_helper_takes_a_corner_choice() -> String:
 	return ""
 
 
-func test_adding_the_status_panel_reads_no_saved_corner() -> String:
-	# Before the retirement this reloaded the saved corner; now the one in use stays.
-	var kept: String = PanelCorner.current
-	PanelCorner.current = "top_right"
-	var rig: Node3D = Node3D.new()
-	var panel: StatusPanel = RigViews.add_status_panel(rig)
-	var after: String = PanelCorner.current
-	var added: bool = panel != null
-	PanelCorner.current = kept
-	rig.free()
-	if not added:
-		return "no status panel was added"
-	if after != "top_right":
-		return "adding the panel changed the corner to %s" % after
+func test_no_corner_store_or_switch_is_left() -> String:
+	# #1545: the store, its `--panel=` switch and its saved file are gone.
+	if ResourceLoader.exists("res://xr/panel_corner.gd"):
+		return "xr/panel_corner.gd is still shipped"
+	for entry: Dictionary in ProjectSettings.get_global_class_list():
+		if str(entry["class"]) == "PanelCorner":
+			return "a PanelCorner class is still declared"
+	if StatusPanelLook.FALLBACK.has("corners"):
+		return "the built-in look still lists corners"
+	return ""
+
+
+func test_the_flight_test_panel_and_escape_cue_hang_from_the_fixed_place() -> String:
+	var cockpit: Transform3D = Transform3D(Basis(Vector3.UP, 0.4), Vector3(0.2, 1.3, -0.1))
+	var fixed: Transform3D = cockpit * StatusPanelLook.placement(StatusPanelLook.shared())
+	var flight: FlightTestPanel = FlightTestPanel.new()
+	var raised: Transform3D = fixed * Transform3D(Basis.IDENTITY, Vector3(0.0, flight.raise_m(), 0.0))
+	var placed: Transform3D = flight.rig_transform(cockpit)
+	flight.free()
+	if not placed.is_equal_approx(raised):
+		return "the flight-test panel sits at %s, want %s" % [placed.origin, raised.origin]
+	# The escape cue is put at the panel's transform less its place: the eye point.
+	var panel_at: Transform3D = StatusPanel.rig_transform(cockpit)
+	var cue_at: Transform3D = panel_at * StatusPanel.rig_transform(Transform3D.IDENTITY).affine_inverse()
+	if not cue_at.is_equal_approx(cockpit):
+		return "the escape cue would sit at %s, not the eye point %s" % [cue_at.origin, cockpit.origin]
 	return ""

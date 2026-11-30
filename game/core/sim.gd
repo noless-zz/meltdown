@@ -127,6 +127,7 @@ func step(inputs: Array[ShipInput]) -> bool:
 		PartSlotting.apply(self, i, inputs[i], slot_drops)
 		look_aim.turn_gun(ship, inputs[i].aim())
 		ProjectileHits.fire(self, i, inputs[i].fire_primary)
+		SecondaryFire.fire(self, i, inputs[i].fire_secondary, last_events)
 	var shots: int = projectiles.size() - shots_before
 	last_events.append_array(_hit_events)
 	SalvagePickup.collect(self, from)

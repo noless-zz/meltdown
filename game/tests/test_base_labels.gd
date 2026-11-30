@@ -10,6 +10,7 @@ const RIG_SCENE: String = "res://xr/xr_rig.tscn"
 const SHIPPED: Dictionary = {
 	"right_stick": "step",
 	"right_button_lower": "select / launch",
+	"right_trigger": "select / launch",  # The trigger confirms beside A (#1538).
 	"left_menu": "tap: menu",
 }
 
@@ -103,6 +104,7 @@ func test_hand_modes() -> String:
 	var mirrored: Dictionary = {
 		"left_stick": "step",
 		"left_button_lower": "select / launch",
+		"left_trigger": "select / launch",
 		"left_menu": "tap: menu",
 	}
 	if shipped.for_hand_mode(true) != mirrored:
@@ -111,7 +113,7 @@ func test_hand_modes() -> String:
 		return "right-handed moved when mirrored: %s" % [shipped.for_hand_mode(false)]
 	for control: String in mirrored:  # Each label names the control `AimHand` reads there.
 		if control != ResetHold.BUTTON and control != AimHand.stick_name(AimHand.LEFT) \
-				and control != AimHand.confirm_button(AimHand.LEFT):
+				and control != AimHand.confirm_button(AimHand.LEFT) and control != "left_trigger":
 			return "left-handed, %s is labelled but the left hand does not read it" % control
 	shipped.mirror_left_handed = false
 	if shipped.for_hand_mode(true) != SHIPPED:

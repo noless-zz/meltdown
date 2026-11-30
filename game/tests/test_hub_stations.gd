@@ -192,8 +192,10 @@ func test_only_the_station_in_use_shows_rows() -> String:
 			shown += 1 if label is Label3D and (label as Label3D).visible else 0
 		if result == "" and id != "fit" and shown != 1:
 			result = "%s shows %d lines while fit is in use" % [id, shown]
-		if result == "" and id == "fit" and shown < 2:
-			result = "the fit station shows %d lines" % shown
+		# The bay's ship fills its screen and the selected slot's caption stands for the row (#1555).
+		var picture: HubFittingPicture = HubFittingPicture.of(stations.view(id))
+		if result == "" and id == "fit" and shown < 2 and (picture == null or picture.caption.lines().is_empty()):
+			result = "the fit station shows %d lines and no caption" % shown
 	if result == "" and (stations.view("fit") == null or stations.view("fit").slot_nodes.is_empty()):
 		result = "the fit station draws no ship with slots"
 	_free(stations)

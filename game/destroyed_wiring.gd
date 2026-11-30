@@ -78,9 +78,10 @@ func restart_button() -> String:
 	return AimHand.confirm_button(aiming.hand())
 
 
-## Reads this frame's buttons: the restart button, or Enter in the flat build, restarts.
+## Reads this frame's buttons: the restart button, the same hand's pulled
+## trigger (`AimHand.confirm_held`, #1538), or Enter in the flat build, restarts.
 func read_buttons(buttons: Dictionary) -> void:
-	_restart_held = bool(buttons.get(restart_button(), false)) or bool(buttons.get(KEYBOARD_BUTTON, false)) \
+	_restart_held = AimHand.confirm_held({"buttons": buttons}, aiming.hand()) or bool(buttons.get(KEYBOARD_BUTTON, false)) \
 		or Input.is_physical_key_pressed(KEYBOARD_KEY)
 
 

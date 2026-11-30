@@ -50,6 +50,21 @@ func place() -> String:
 	return DevMenuPlaces.MINE
 
 
+## What takes the controls now, for `PointingTrigger` (#1538): "menu" while
+## the menu is open, "checklist" while the test checklist's page is, the place
+## off the mine, and "" while flying.
+static func screen_of(menu_open: bool, page_open: bool, at: String) -> String:
+	if menu_open:
+		return "menu"
+	if page_open:
+		return "checklist"
+	return "" if at == DevMenuPlaces.MINE else at
+
+
+func screen(menu_open: bool, page_open: bool) -> String:
+	return screen_of(menu_open, page_open, place())
+
+
 ## Whether the tap is ignored now: the flight test runs, the view is fading
 ## between the mine and an end screen, or the hub's launch is fading out.
 func blocked() -> bool:

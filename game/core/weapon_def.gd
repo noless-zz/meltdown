@@ -47,6 +47,37 @@ var crafted_only: bool = false
 ## naming a weapon moves no hash; "" when the file names none.
 var name: String = ""
 
+## Optional secondary keys (#1553, CMB-1). Every existing file leaves them out
+## and reads as a primary weapon exactly as before; only a secondary may set
+## the others, because the primary trigger never reads them and a silently
+## ignored value would look tuned when it is not.
+
+## Which slots the weapon fits: `primary` (the default) or `secondary`.
+var slot_kind: String = SLOT_PRIMARY
+## Rounds a secondary slot holds at most, whole rounds, 0..999. 0 means the
+## weapon uses no ammunition and fires on energy alone.
+var ammo_max: int = 0
+## Rounds it holds when a run starts, whole rounds, 0..`ammo_max`.
+var ammo_start: int = 0
+## How fast a guided shot turns towards its target, degrees per second, 0..720.
+## 0 means unguided. Set together with `seek_cone_degrees`.
+var seek_turn_rate: float = 0.0
+## A guided shot seeks only robots within this many degrees of its heading
+## (half the cone's opening), degrees, 0..90.
+var seek_cone_degrees: float = 0.0
+## Robots within this many metres of where the shot bursts take its damage
+## too, metres, 0..20. 0 means no blast.
+var blast_radius: float = 0.0
+
+const SLOT_PRIMARY: String = "primary"
+const SLOT_SECONDARY: String = "secondary"
+const SLOT_KINDS: Array[String] = [SLOT_PRIMARY, SLOT_SECONDARY]
+const SLOT_KIND_KEY: String = "slot_kind"
+## Number keys only a secondary may set; each defaults to its field above.
+const SECONDARY_KEYS: Array[String] = [
+	"ammo_max", "ammo_start", "seek_turn_rate", "seek_cone_degrees", "blast_radius",
+]
+
 ## Every key of the data file, in the order the file lists them.
 const KEYS: Array[String] = [
 	"fire_interval_ticks", "projectile_speed", "lifetime", "damage", "energy_cost",
@@ -65,7 +96,8 @@ const MAX_NAME_LENGTH: int = 24
 
 ## Keys read as whole numbers.
 const WHOLE_KEYS: Array[String] = [
-	"fire_interval_ticks", "burst_shots", "burst_pause_ticks", "windup_ticks",
+	"fire_interval_ticks", "burst_shots", "burst_pause_ticks", "windup_ticks", "ammo_max",
+	"ammo_start",
 ]
 
 ## Allowed range of each key, inclusive: [minimum, maximum]. Keep these in step
@@ -79,6 +111,11 @@ const RANGES: Dictionary = {
 	"burst_shots": [1.0, 100.0],
 	"burst_pause_ticks": [0.0, 600.0],
 	"windup_ticks": [0.0, 600.0],
+	"ammo_max": [0.0, 999.0],
+	"ammo_start": [0.0, 999.0],
+	"seek_turn_rate": [0.0, 720.0],
+	"seek_cone_degrees": [0.0, 90.0],
+	"blast_radius": [0.0, 20.0],
 }
 
 ## Set by `parse_json` when the text was rejected; empty otherwise.
@@ -100,7 +137,8 @@ static func parse_json(text: String) -> WeaponDef:
 	var data: Dictionary = json.data
 	for key: Variant in data:
 		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or OPTIONAL_KEYS.has(key)
-				or FLAG_KEYS.has(key) or TEXT_KEYS.has(key)):
+				or FLAG_KEYS.has(key) or TEXT_KEYS.has(key) or SECONDARY_KEYS.has(key)
+				or key == SLOT_KIND_KEY):
 			return _failed("unknown key \"%s\"" % str(key))
 	var weapon: WeaponDef = WeaponDef.new()
 	for key: String in FLAG_KEYS:
@@ -122,7 +160,47 @@ static func parse_json(text: String) -> WeaponDef:
 		var message: String = _set_number(weapon, key, data[key])
 		if message != "":
 			return _failed(message)
+	var problem: String = _read_secondary(weapon, data)
+	if problem != "":
+		return _failed(problem)
 	return weapon
+
+
+## Reads `slot_kind` and the secondary keys of `data` into `weapon`; returns
+## the problem, naming the field, or "".
+static func _read_secondary(weapon: WeaponDef, data: Dictionary) -> String:
+	if data.has(SLOT_KIND_KEY):
+		if typeof(data[SLOT_KIND_KEY]) != TYPE_STRING or not SLOT_KINDS.has(data[SLOT_KIND_KEY]):
+			return "key \"%s\" must be one of %s" % [SLOT_KIND_KEY, SLOT_KINDS]
+		weapon.slot_kind = data[SLOT_KIND_KEY]
+	for key: String in SECONDARY_KEYS:
+		if not data.has(key):
+			continue
+		if not weapon.is_secondary():
+			return "key \"%s\" needs \"%s\": \"%s\"" % [key, SLOT_KIND_KEY, SLOT_SECONDARY]
+		var message: String = _set_number(weapon, key, data[key])
+		if message != "":
+			return message
+	if weapon.ammo_start > weapon.ammo_max:
+		return "key \"ammo_start\" is %d, more than \"ammo_max\" %d" % [weapon.ammo_start, weapon.ammo_max]
+	if (weapon.seek_turn_rate > 0.0) != (weapon.seek_cone_degrees > 0.0):
+		return "key \"seek_turn_rate\" and key \"seek_cone_degrees\" must both be above 0 or both 0"
+	return ""
+
+
+## True for a weapon that fits the secondary slots (#1553).
+func is_secondary() -> bool:
+	return slot_kind == SLOT_SECONDARY
+
+
+## True when each shot takes a round of ammunition.
+func uses_ammo() -> bool:
+	return ammo_max > 0
+
+
+## True for a guided shot.
+func is_guided() -> bool:
+	return seek_turn_rate > 0.0
 
 
 ## Ticks a projectile of this weapon lives, never fewer than one.
@@ -147,6 +225,10 @@ func values_hash() -> int:
 	var values: Array = [fire_interval_ticks, projectile_speed, lifetime, damage, energy_cost]
 	if has_bursts():
 		values.append_array(["burst", burst_shots, burst_pause_ticks, windup_ticks])
+	# Only for a secondary, so every primary keeps its hash (#1553).
+	if is_secondary():
+		values.append_array(["secondary", ammo_max, ammo_start, seek_turn_rate, seek_cone_degrees,
+			blast_radius])
 	return hash(values)
 
 
