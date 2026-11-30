@@ -39,7 +39,7 @@ const FAR_M: float = 3.0
 ## Used when the file is missing or rejected; matches the shipped file.
 const FALLBACK: Dictionary = {
 	"title_text": "CHOOSE A SHAFT",
-	"prompt_xr": "Stick: choose    A: fly",
+	"prompt_xr": "Stick: choose    {confirm}: fly",
 	"prompt_flat": "Up / Down: choose    F: fly",
 	"mark_text": "> ",
 	"detail_text": "robots x{robots}, alarm x{alarm}: {reward}",
@@ -115,6 +115,9 @@ static func parse(text: String) -> Dictionary:
 	for mark: String in MARKS:
 		if not (look["detail_text"] as String).contains(mark):
 			return {"error": "\"detail_text\" must contain %s" % mark}
+	# The headset prompt names the hand mode's confirm button (#1573).
+	if not (look["prompt_xr"] as String).contains(ConfirmPrompt.TAG):
+		return {"error": "\"prompt_xr\" must contain %s" % ConfirmPrompt.TAG}
 	for key: String in COLOR_KEYS:
 		var parts: Array = _three_numbers(data[key])
 		if parts.is_empty() or parts.min() < 0.0 or parts.max() > 1.0:

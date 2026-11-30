@@ -48,9 +48,10 @@ func destroyed_text(kept: Dictionary, lost: Dictionary, lost_miners: int) -> Str
 
 
 ## The prompt when the press ends the run and opens the base; `xr_running`
-## picks the button it names.
-func base_prompt(xr_running: bool) -> String:
-	return look["base_prompt_xr"] if xr_running else look["base_prompt_flat"]
+## picks the build, and `hand` the pointing hand whose confirm button the
+## headset prompt names (#1573).
+func base_prompt(xr_running: bool, hand: String = AimHand.RIGHT) -> String:
+	return ConfirmPrompt.fill(look["base_prompt_xr"], hand) if xr_running else look["base_prompt_flat"]
 
 
 ## `counts` worded by kind, or the look's `none_text`.

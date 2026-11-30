@@ -175,6 +175,8 @@ static func _fit(label: Label3D, readout: CockpitReadout) -> void:
 
 
 static func _value_color(readout: CockpitReadout, values: ConsoleReadoutValues) -> Color:
+	if values.is_cued(readout):
+		return values.cue_color
 	if readout.shows == CockpitReadout.COUNTDOWN and values.countdown >= 0.0 \
 			and values.countdown < StatusPanel.MELTDOWN_WARNING_SECONDS:
 		return StatusPanel.HULL_WARNING_COLOR
