@@ -1,0 +1,77 @@
+class_name HubCardWords
+extends RefCounted
+
+## The words of the home base's item card (`HubItemCardView`, #1647, #1649):
+## each a `Label3D` on a plate of the screen's colour (#1556), so it reads at
+## the screens' contrast over whatever lies behind the card. Kept apart from
+## the card so the card's file holds its rows and this one how a word is laid.
+## Presentation only (ARC-3, MP-2).
+
+const TEXT_Z_M: float = 0.010
+const PLATE_Z_M: float = 0.0075
+const PLATE_PAD_M: float = 0.001
+
+
+## A label of `font_size` in `color` named `part`, hidden, with its plate; a
+## `wraps` label wraps at its width and hangs from its top.
+static func label(part: String, color: Color, wraps: bool, screen: Dictionary, font_size: int, layers: int) -> Label3D:
+	var made: Label3D = Label3D.new()
+	made.name = part
+	made.pixel_size = float(screen["pixel_size"])
+	made.font_size = font_size
+	made.outline_size = 0
+	made.shaded = false
+	made.double_sided = false
+	made.modulate = color
+	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	made.layers = layers
+	made.visible = false
+	if wraps:
+		made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		made.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		made.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var plate: MeshInstance3D = HubFlat.box(Vector3(0.0, 0.0, PLATE_Z_M - TEXT_Z_M), Vector3.ONE,
+		screen["screen_color"], layers, "Plate")
+	made.add_child(plate)  # Shown, hidden and moved with its word.
+	return made
+
+
+## Writes `text` on wrapping `label` from `left`, its top at `top`, `width`
+## wide; the height it takes, one line at least.
+static func wrapped(label: Label3D, text: String, left: float, top: float, width: float, screen: Dictionary) -> float:
+	label.visible = true
+	if label.text != text:
+		label.text = text  # Label3D rebuilds its glyphs on every assignment.
+	var pixel: float = screen["pixel_size"]
+	label.width = width / pixel
+	var font: Font = ThemeDB.fallback_font
+	var height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, label.width, label.font_size).y * pixel
+	height = maxf(height, line_m(screen, label.font_size))
+	label.position = Vector3(left + width * 0.5, top, TEXT_Z_M)
+	var plate: Node3D = label.get_node("Plate") as Node3D
+	plate.position = Vector3(0.0, -height * 0.5, PLATE_Z_M - TEXT_Z_M)
+	plate.scale = Vector3(width + PLATE_PAD_M * 2.0, height + PLATE_PAD_M * 2.0, HubIcon.THICK_M)
+	return height
+
+
+## Writes `text` on one-line `label` with its left edge at `left` and its middle at `y`.
+static func put(label: Label3D, text: String, left: float, y: float, screen: Dictionary) -> void:
+	label.visible = true
+	if label.text != text:
+		label.text = text
+	var across: float = width(text, screen, label.font_size)
+	label.position = Vector3(left + across * 0.5, y, TEXT_Z_M)
+	var plate: Node3D = label.get_node("Plate") as Node3D
+	plate.position = Vector3(0.0, 0.0, PLATE_Z_M - TEXT_Z_M)
+	plate.scale = Vector3(across + PLATE_PAD_M * 2.0, line_m(screen, label.font_size) + PLATE_PAD_M * 2.0, HubIcon.THICK_M)
+
+
+## How wide `text` is at `font_size`, metres.
+static func width(text: String, screen: Dictionary, font_size: int) -> float:
+	return ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x \
+		* float(screen["pixel_size"])
+
+
+## One line at `font_size`, metres.
+static func line_m(screen: Dictionary, font_size: int) -> float:
+	return ThemeDB.fallback_font.get_height(font_size) * float(screen["pixel_size"])

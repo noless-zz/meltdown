@@ -15,6 +15,12 @@ extends Node3D
 ##    component's icon, so short and enough differ by a shape, not colour alone;
 ## 4. **status**: "Can craft now", "Built", or the one fact that stops it.
 ##
+## A station whose item costs nothing gives its needs and have rows as words
+## instead (`needs_text`, `have_text`): the Fitting Bay says there what slot a
+## part takes and what is fitted now (#1649). The rows, their order and the box
+## stay the template's, so every station's card is one design; what differs is
+## the data.
+##
 ## Text is a caption, not the big thing (#1539): no line is taller than a card
 ## icon, and each word stands on a plate of the screen's colour (#1556). It
 ## draws the hub text's `caption` only: no profile, no simulation state (MP-2),
@@ -23,9 +29,6 @@ extends Node3D
 const NODE_NAME: String = "Card"
 const ROWS: Array[String] = ["does", "needs", "have", "status"]
 const ICON_Z_M: float = 0.009
-const TEXT_Z_M: float = 0.010
-const PLATE_Z_M: float = 0.0075
-const PLATE_PAD_M: float = 0.001
 const MOST_COSTS: int = 4
 
 ## The need icons shown now, in the card's order (the crafting moment flies them in).
@@ -40,6 +43,8 @@ var _layers: int
 var _name: Label3D
 var _numbers: Label3D
 var _status: Label3D
+var _needs_text: Label3D
+var _have_text: Label3D
 var _needs: Array[Label3D] = []
 var _haves: Array[Label3D] = []
 var _made_icons: Dictionary[String, HubIcon] = {}
@@ -58,13 +63,16 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int, template: Dictionar
 	_name = _label("Name", screen["title_color"], true)
 	_numbers = _label("Numbers", screen["text_color"], true)
 	_status = _label("Status", screen["text_color"], true)
+	_needs_text = _label("NeedsText", screen["text_color"], true)
+	_have_text = _label("HaveText", screen["text_color"], true)
 	for i: int in MOST_COSTS:
 		_needs.append(_label("Need%d" % i, screen["text_color"], false))
 		_haves.append(_label("Have%d" % i, screen["text_color"], false))
 
 
 ## Shows `card` (`HubTreeCaption.of`: "name", "numbers", "costs" of {"icon",
-## "have", "need", "short"}, "status", "can_craft") in the template's box;
+## "have", "need", "short"}, "status", "can_craft"; or `HubFitCaption.card`,
+## with "needs_text" and "have_text" in place of costs) in the template's box;
 ## an empty card hides it.
 func show_card(card: Dictionary) -> void:
 	cost_icons.clear()
@@ -72,7 +80,7 @@ func show_card(card: Dictionary) -> void:
 	visible = not card.is_empty()
 	for each: HubIcon in _made_icons.values():
 		each.visible = false
-	for label: Label3D in [_name, _numbers, _status] + _needs + _haves:
+	for label: Label3D in _all_labels():
 		label.visible = false
 	_costs = (card.get("costs", []) as Array).slice(0, MOST_COSTS) if visible else []
 	if not visible:
@@ -93,6 +101,8 @@ func _lay(card: Dictionary) -> float:
 	for ring: HubIcon in _rings:
 		ring.visible = false
 	_numbers.visible = false
+	_needs_text.visible = false
+	_have_text.visible = false
 	var box: Rect2 = HubStationTemplate.card_rect(_template)
 	var gap: float = _template["row_gap_m"]
 	var top: float = box.end.y
@@ -102,8 +112,12 @@ func _lay(card: Dictionary) -> float:
 		var joined: String = str(_template["number_join"]).join(PackedStringArray(numbers.slice(0, numbers_shown)))
 		height += _wrapped(_numbers, joined, box.position.x, top - height, box.size.x)
 	top = _row("does", top, height, gap)
-	top = _row("needs", top, _needs_row(box.position.x, top), gap)
-	top = _row("have", top, _have_row(top), gap)
+	var needs: float = _needs_row(box.position.x, top) if not _costs.is_empty() \
+		else _text_row(_needs_text, str(card.get("needs_text", "")), box, top)
+	top = _row("needs", top, needs, gap)
+	var have: float = _have_row(top) if not _costs.is_empty() \
+		else _text_row(_have_text, str(card.get("have_text", "")), box, top)
+	top = _row("have", top, have, gap)
 	var status: String = str(card.get("status", ""))
 	var color: Color = _screen["selected_color"] if card.get("can_craft", false) else \
 		(_screen["reason_color"] if str(card.get("state", "")) == HubTreeView.LOCKED else _screen["text_color"])
@@ -121,10 +135,11 @@ func rows() -> Array[Dictionary]:
 	return out
 
 
-## The words shown, top first: the name, the numbers, each need, each have, the status.
+## The words shown, top first: the name, the numbers, each need (or the
+## needs row's words), each have (or the have row's words), the status.
 func words() -> Array[String]:
 	var shown: Array[String] = []
-	for label: Label3D in [_name, _numbers] + _needs + _haves + [_status]:
+	for label: Label3D in _all_labels():
 		if visible and label.visible:
 			shown.append(label.text)
 	return shown
@@ -168,7 +183,7 @@ func short_marks() -> int:
 
 ## One line of the card's font, in metres.
 func line_m() -> float:
-	return ThemeDB.fallback_font.get_height(font_size()) * float(_screen["pixel_size"])
+	return HubCardWords.line_m(_screen, font_size())
 
 
 func font_size() -> int:
@@ -177,6 +192,21 @@ func font_size() -> int:
 
 func icon_m() -> float:
 	return _template["card_icon_m"]
+
+
+## The labels in the card's reading order.
+func _all_labels() -> Array[Label3D]:
+	var out: Array[Label3D] = [_name, _numbers]
+	out.append_array(_needs)
+	out.append(_needs_text)
+	out.append_array(_haves)
+	out.append_array([_have_text, _status])
+	return out
+
+
+## Writes `text` across the card's `box` from `top`, its height; none for no text.
+func _text_row(label: Label3D, text: String, box: Rect2, top: float) -> float:
+	return _wrapped(label, text, box.position.x, top, box.size.x) if text != "" else 0.0
 
 
 func _row(kind: String, top: float, height: float, gap: float) -> float:
@@ -217,39 +247,16 @@ func _have_row(top: float) -> float:
 	return line_m()
 
 
-## Writes `text` on wrapping `label` from `left`, its top at `top`, `width`
-## wide; the height it takes.
 func _wrapped(label: Label3D, text: String, left: float, top: float, width: float) -> float:
-	label.visible = true
-	if label.text != text:
-		label.text = text  # Label3D rebuilds its glyphs on every assignment.
-	var pixel: float = _screen["pixel_size"]
-	label.width = width / pixel
-	var font: Font = ThemeDB.fallback_font
-	var height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, label.width, font_size()).y * pixel
-	height = maxf(height, line_m())
-	label.position = Vector3(left + width * 0.5, top, TEXT_Z_M)
-	var plate: Node3D = label.get_node("Plate") as Node3D
-	plate.position = Vector3(0.0, -height * 0.5, PLATE_Z_M - TEXT_Z_M)
-	plate.scale = Vector3(width + PLATE_PAD_M * 2.0, height + PLATE_PAD_M * 2.0, HubIcon.THICK_M)
-	return height
+	return HubCardWords.wrapped(label, text, left, top, width, _screen)
 
 
-## Writes `text` on one-line `label` with its left edge at `left` and its middle at `y`.
 func _put(label: Label3D, text: String, left: float, y: float) -> void:
-	label.visible = true
-	if label.text != text:
-		label.text = text
-	var width: float = _width(text)
-	label.position = Vector3(left + width * 0.5, y, TEXT_Z_M)
-	var plate: Node3D = label.get_node("Plate") as Node3D
-	plate.position = Vector3(0.0, 0.0, PLATE_Z_M - TEXT_Z_M)
-	plate.scale = Vector3(width + PLATE_PAD_M * 2.0, line_m() + PLATE_PAD_M * 2.0, HubIcon.THICK_M)
+	HubCardWords.put(label, text, left, y, _screen)
 
 
 func _width(text: String) -> float:
-	return ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size()).x \
-		* float(_screen["pixel_size"])
+	return HubCardWords.width(text, _screen, font_size())
 
 
 func _cost_icon(icon: Dictionary, size: float) -> HubIcon:
@@ -276,23 +283,6 @@ func _short_ring(index: int, at: Vector3, across: float) -> void:
 
 
 func _label(part: String, color: Color, wraps: bool) -> Label3D:
-	var label: Label3D = Label3D.new()
-	label.name = part
-	label.pixel_size = float(_screen["pixel_size"])
-	label.font_size = font_size()
-	label.outline_size = 0
-	label.shaded = false
-	label.double_sided = false
-	label.modulate = color
-	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	label.layers = _layers
-	label.visible = false
-	if wraps:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	var plate: MeshInstance3D = HubFlat.box(Vector3(0.0, 0.0, PLATE_Z_M - TEXT_Z_M), Vector3.ONE,
-		_screen["screen_color"], _layers, "Plate")
-	label.add_child(plate)  # Shown, hidden and moved with its word.
-	add_child(label)
-	return label
+	var made: Label3D = HubCardWords.label(part, color, wraps, _screen, font_size(), _layers)
+	add_child(made)
+	return made
