@@ -5,6 +5,9 @@
 # for an unknown step is listed at the end, and a stub whisper.cpp adds the text.
 # Needs pwsh, which GitHub's Ubuntu runners have.
 # Usage: tools/test_pull_checklist.sh
+#
+# The expected report lines quote step ids and file names in Markdown backticks.
+# shellcheck disable=SC2016
 set -euo pipefail
 
 tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,13 +31,13 @@ fail() {
 le() {
 	local value="$1" bytes="$2" i
 	for ((i = 0; i < bytes; i++)); do
-		printf "\\$(printf '%03o' $(((value >> (8 * i)) & 255)))"
+		printf '%b' "\\0$(printf '%03o' $(((value >> (8 * i)) & 255)))"
 	done
 }
 
 # Writes a WAV of `seconds` of silence at 8 kHz, 8-bit mono to `path`.
 make_wav() {
-	local path="$1" seconds="$2" size=$(( $2 * 8000 ))
+	local path="$1" size=$(( $2 * 8000 ))
 	{
 		printf 'RIFF'; le $((36 + size)) 4; printf 'WAVE'
 		printf 'fmt '; le 16 4; le 1 2; le 1 2; le 8000 4; le 8000 4; le 1 2; le 8 2
