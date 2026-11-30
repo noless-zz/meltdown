@@ -196,11 +196,11 @@ func flash_bar(hull: bool, color: Color, amount: float) -> void:
 	bar.set_color(bar.color().lerp(color, clampf(amount, 0.0, 1.0)))
 
 
-## Shows the part in the hold by name; an empty string shows `HOLD_EMPTY`.
-## While a message from `show_hold_message` is up, the row keeps the message.
+## Shows the part in the hold by name (`secondary` marks one, #1646); an empty
+## string shows `HOLD_EMPTY`. A message from `show_hold_message` keeps the row.
 ## Safe to call every frame: the label is only rebuilt when the text changes.
-func show_hold(part_name: String) -> void:
-	_hold_row.show_part(part_name)
+func show_hold(part_name: String, secondary: bool = false) -> void:
+	_hold_row.show_part(part_name, secondary)
 
 
 ## Puts `message` on the hold row for the look's `message_seconds` (#605).

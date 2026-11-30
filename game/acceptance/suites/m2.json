@@ -38,13 +38,19 @@
 			"level": "g2",
 			"replay": "res://acceptance/replays/bot_g2_level.replay",
 			"checks": ["final_hash", "robots_cleared", "ship_alive"],
-			"expected_hash": 802400918
+			"expected_hash": 3379699272
 		},
 		{
 			"id": "look_aim_shot",
 			"replay": "res://acceptance/replays/look_aim_shot.replay",
 			"checks": ["final_hash"],
 			"expected_hash": 1998918371
+		},
+		{
+			"id": "secondary_salvage",
+			"replay": "res://acceptance/replays/secondary_salvage.replay",
+			"checks": ["final_hash", "secondary_salvage"],
+			"expected_hash": 3165731506
 		},
 		{
 			"id": "secondary_fire",

@@ -2,8 +2,8 @@ class_name SlotPopupInput
 extends RefCounted
 
 ## The slot popup's input step (#1263, decision record 0011, SLV-1): with a
-## part in the hold and both primary slots full, the slot click opens the
-## popup, and while it is open the stick on that hand chooses instead of
+## part in the hold and both slots of its kind full (primary, or secondary for
+## a secondary part, #1646), the slot click opens the popup, and while it is open the stick on that hand chooses instead of
 ## turning. Left replaces slot 2 (the left gun), right replaces slot 1 (the
 ## right gun), down dumps the part; a second click cancels.
 ##
@@ -31,6 +31,8 @@ var flick_threshold: float = SlotPopupLook.FALLBACK["flick_threshold"]
 var rest_threshold: float = SlotPopupLook.FALLBACK["rest_threshold"]
 ## True while the popup shows and the stick chooses.
 var is_open: bool = false
+## Whether it last opened for a secondary part, so its words say "secondary".
+var for_secondary: bool = false
 ## Why it last closed: one of the CLOSED_ values, or "" before it ever did.
 var closed_reason: String = ""
 
@@ -71,22 +73,36 @@ func choice_for(stick: Vector2) -> int:
 	return CHOICE_DOWN if stick.y < 0.0 else ShipInput.SLOT_CHOICE_NONE
 
 
+## Whether the part in `ship`'s hold (a copy) is a secondary weapon in
+## `sim`'s catalogue (#1646). Reads the catalogue only; false for an empty
+## hold or an unknown part.
+static func held_secondary(ship: ShipState, sim: Sim) -> bool:
+	if ship == null or sim == null or ship.hold.is_empty():
+		return false
+	var weapon: WeaponDef = sim.part(ship.hold[0])
+	return weapon != null and weapon.is_secondary()
+
+
 ## Whether `ship` (a copy) is where the popup applies: alive, in the level,
-## a part in the hold and no primary slot empty.
-static func can_choose(ship: ShipState) -> bool:
+## a part in the hold and no slot of its kind empty. `held_secondary` says
+## the held part is a secondary weapon (`PartSlotting.slots_for`).
+static func can_choose(ship: ShipState, held_secondary: bool = false) -> bool:
+	var slots: Array[WeaponDef] = ship.secondary_slots if held_secondary else ship.primary_slots
 	return ship.hull > 0.0 and not ship.escaped and not ship.hold.is_empty() \
-		and not ship.primary_slots.has(null)
+		and not slots.has(null)
 
 
 ## One frame: `input` as mapped, `stick` the choosing hand's raw stick,
 ## `ship` a copy of the local ship, `tick` the sim's tick before this frame's
 ## advance, `held` whether the ship is held (menu, flight test, pause, lost
-## ship; `ShipHold`) and `ended` whether the level has ended. Returns `input`.
+## ship; `ShipHold`), `ended` whether the level has ended and
+## `held_secondary` whether the held part is a secondary weapon (#1646).
+## Returns `input`.
 func filter(input: ShipInput, stick: Vector2, ship: ShipState, tick: int, held: bool,
-		ended: bool) -> ShipInput:
+		ended: bool, held_secondary: bool = false) -> ShipInput:
 	var clicked: bool = input.slot_held and not _click_was
 	_click_was = input.slot_held
-	var allowed: bool = not held and not ended and can_choose(ship)
+	var allowed: bool = not held and not ended and can_choose(ship, held_secondary)
 	_send_pending(input, tick, held or ended)
 	if is_open:
 		if not allowed:
@@ -104,6 +120,7 @@ func filter(input: ShipInput, stick: Vector2, ship: ShipState, tick: int, held: 
 				_close(CLOSED_CHOSEN)
 	elif clicked and allowed and _pending == ShipInput.SLOT_CHOICE_NONE:
 		is_open = true
+		for_secondary = held_secondary
 		_armed = stick.length() < rest_threshold
 	if _wait_rest and stick.length() < rest_threshold:
 		_wait_rest = false

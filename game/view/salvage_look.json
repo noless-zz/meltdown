@@ -15,6 +15,18 @@
 				]
 			}
 		},
+		"breaker_charge": {
+			"shape": "sphere", "scale": 1.0, "emission_color": [1.0, 0.45, 0.2],
+			"model": {
+				"body": {"albedo": [0.32, 0.28, 0.25], "roughness": 0.5, "metallic": 0.75},
+				"pieces": [
+					{"shape": "box", "size": [0.5, 0.3, 0.3], "offset": [0.0, 0.0, 0.35]},
+					{"shape": "sphere", "size": [0.34, 0.34, 0.34], "offset": [-0.13, 0.0, -0.15], "glow": true},
+					{"shape": "sphere", "size": [0.34, 0.34, 0.34], "offset": [0.13, 0.0, -0.15], "glow": true},
+					{"shape": "torus", "size": [0.5, 0.2, 0.5], "offset": [0.0, 0.0, 0.1], "turn": [90.0, 0.0, 0.0]}
+				]
+			}
+		},
 		"needle_gun": {
 			"shape": "cylinder", "scale": 0.8, "emission_color": [0.6, 1.0, 0.75],
 			"model": {
@@ -36,6 +48,19 @@
 					{"shape": "cylinder", "size": [0.22, 0.45, 0.22], "offset": [0.0, 0.0, -0.2], "turn": [90.0, 0.0, 0.0]},
 					{"shape": "torus", "size": [0.38, 0.5, 0.38], "offset": [0.0, 0.0, -0.68], "turn": [90.0, 0.0, 0.0], "glow": true},
 					{"shape": "sphere", "size": [0.16, 0.16, 0.16], "offset": [0.0, 0.0, -0.68], "glow": true}
+				]
+			}
+		},
+		"wisp_seeker": {
+			"shape": "cylinder", "scale": 0.9, "emission_color": [0.45, 0.95, 1.0],
+			"model": {
+				"body": {"albedo": [0.27, 0.3, 0.33], "roughness": 0.35, "metallic": 0.85},
+				"pieces": [
+					{"shape": "box", "size": [0.36, 0.2, 0.35], "offset": [0.0, 0.0, 0.4]},
+					{"shape": "cylinder", "size": [0.1, 0.6, 0.1], "offset": [-0.1, 0.0, -0.2], "turn": [90.0, 0.0, 0.0]},
+					{"shape": "cylinder", "size": [0.1, 0.6, 0.1], "offset": [0.1, 0.0, -0.2], "turn": [90.0, 0.0, 0.0]},
+					{"shape": "sphere", "size": [0.12, 0.12, 0.12], "offset": [-0.1, 0.0, -0.55], "glow": true},
+					{"shape": "sphere", "size": [0.12, 0.12, 0.12], "offset": [0.1, 0.0, -0.55], "glow": true}
 				]
 			}
 		},

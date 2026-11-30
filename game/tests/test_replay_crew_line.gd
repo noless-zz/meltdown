@@ -52,7 +52,8 @@ func test_a_replay_without_crew_keeps_its_version() -> String:
 		return "the plain replay: '%s'" % replay.error
 	replay.crew = CrewBonus.of(0, 0)
 	var text: String = replay.to_text()
-	if not text.begins_with("meltdown-replay 17\n") or text.contains("\ncrew "):
+	# Its own version: 25 since its catalogue holds the secondaries (#1646).
+	if not text.begins_with("meltdown-replay %d\n" % replay.parse_version) or text.contains("\ncrew "):
 		return "a zero crew was written"
 	return ""
 

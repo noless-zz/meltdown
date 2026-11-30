@@ -5,10 +5,14 @@ extends RefCounted
 ## decision record 0011, ARC-4): its wording, sizes, distances, colours and
 ## the stick thresholds that pick a choice.
 ##
-##     {"left_text": s, "right_text": s, "down_text": s, "cancel_text": s,
+##     {"left_text": s, "right_text": s, "secondary_left_text": s,
+##      "secondary_right_text": s, "down_text": s, "cancel_text": s,
 ##      "height_m": h, "spread_m": d, "pixel_size": p, "choice_font": n,
 ##      "cancel_font": n, "choice_color": [r, g, b], "cancel_color": [r, g, b],
 ##      "flick_threshold": f, "rest_threshold": r}
+##
+## The `secondary_` texts replace left and right while the held part is a
+## secondary weapon (#1646), so the pilot sees which slots it goes to.
 ##
 ## `height_m` is how far above the stick the popup's centre floats, and
 ## `spread_m` how far each choice sits from that centre. A flick counts once
@@ -18,7 +22,8 @@ extends RefCounted
 ## never jerks the ship round.
 
 const DEFAULT_FILE: String = "res://xr/slot_popup.json"
-const TEXT_KEYS: Array[String] = ["left_text", "right_text", "down_text", "cancel_text"]
+const TEXT_KEYS: Array[String] = ["left_text", "right_text", "secondary_left_text",
+	"secondary_right_text", "down_text", "cancel_text"]
 const COLOR_KEYS: Array[String] = ["choice_color", "cancel_color"]
 ## Each number key with the range it must lie in. The distances keep the
 ## popup within a hand's width of the stick, so it reads as the stick's own.
@@ -36,6 +41,8 @@ const INT_KEYS: Array[String] = ["choice_font", "cancel_font"]
 const FALLBACK: Dictionary = {
 	"left_text": "Replace left gun",
 	"right_text": "Replace right gun",
+	"secondary_left_text": "Replace left secondary",
+	"secondary_right_text": "Replace right secondary",
 	"down_text": "Dump",
 	"cancel_text": "Click: cancel",
 	"height_m": 0.06,

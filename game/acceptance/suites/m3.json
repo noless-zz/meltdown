@@ -6,7 +6,7 @@
 			"level": "g2",
 			"replay": "res://acceptance/replays/bot_g2_escape.replay",
 			"checks": ["final_hash", "robots_cleared", "outcome", "escape_screen"],
-			"expected_hash": 2519309766,
+			"expected_hash": 1014126533,
 			"expected_outcome": "ESCAPED"
 		},
 		{
@@ -14,8 +14,8 @@
 			"seed": 43,
 			"replay": "res://acceptance/replays/bot_generated_escape.replay",
 			"checks": ["final_hash", "level_hash", "robots_cleared", "outcome", "escape_screen", "debris_fallen", "escape_cue", "map_markers"],
-			"expected_hash": 3709902663,
-			"expected_level_hash": 1189226856,
+			"expected_hash": 1872283652,
+			"expected_level_hash": 3420045688,
 			"expected_outcome": "ESCAPED"
 		},
 		{
@@ -23,8 +23,8 @@
 			"seed": 26,
 			"replay": "res://acceptance/replays/bot_generated_door_escape.replay",
 			"checks": ["final_hash", "level_hash", "robots_cleared", "outcome", "escape_screen", "door_fallen", "map_route", "map_markers"],
-			"expected_hash": 854268051,
-			"expected_level_hash": 3403894836,
+			"expected_hash": 3953926086,
+			"expected_level_hash": 2940954543,
 			"expected_outcome": "ESCAPED"
 		},
 		{
@@ -32,8 +32,8 @@
 			"seed": 31,
 			"replay": "res://acceptance/replays/bot_generated_sight.replay",
 			"checks": ["final_hash", "level_hash", "outcome", "escape_screen", "no_hidden_hits", "map_markers"],
-			"expected_hash": 3580536022,
-			"expected_level_hash": 2718543947,
+			"expected_hash": 707806407,
+			"expected_level_hash": 2109738161,
 			"expected_outcome": "ESCAPED"
 		},
 		{
@@ -41,8 +41,8 @@
 			"seed": 29,
 			"replay": "res://acceptance/replays/bot_generated_fire_escape.replay",
 			"checks": ["final_hash", "level_hash", "outcome", "fire_burned", "map_markers"],
-			"expected_hash": 3137378879,
-			"expected_level_hash": 3096639754,
+			"expected_hash": 2123250516,
+			"expected_level_hash": 455322213,
 			"expected_outcome": "ESCAPED"
 		},
 		{
@@ -52,7 +52,7 @@
 			"checks": ["held_while_paused", "final_hash", "outcome", "escape_cue"],
 			"pause_at_tick": 4342,
 			"pause_seconds": 5,
-			"expected_hash": 3709902663,
+			"expected_hash": 1872283652,
 			"expected_outcome": "ESCAPED"
 		},
 		{
@@ -60,8 +60,8 @@
 			"seed": 136,
 			"replay": "res://acceptance/replays/bot_generated_door_marked.replay",
 			"checks": ["final_hash", "level_hash", "outcome", "map_route"],
-			"expected_hash": 193905223,
-			"expected_level_hash": 1221174438,
+			"expected_hash": 848483804,
+			"expected_level_hash": 3849667041,
 			"expected_outcome": "ESCAPED"
 		}
 	]

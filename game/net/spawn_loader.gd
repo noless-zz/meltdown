@@ -144,9 +144,9 @@ static func parts_from_files(weapon_dir: String, names: PackedStringArray) -> Di
 			print("Meltdown: part %s rejected (%s); it cannot be slotted"
 				% [weapon_dir.path_join(file), problem])
 			continue
-		# Secondaries are not dropped by robots yet (#1553: salvage for them
-		# comes later), and the catalogue is hashed, so adding one moves nothing.
-		if weapon.crafted_only or weapon.is_secondary():
+		# Secondaries are in since robots drop them (#1646); `PartSlotting`
+		# puts each kind only into its own slots.
+		if weapon.crafted_only:
 			continue
 		parts[id] = weapon
 	return parts
@@ -162,13 +162,16 @@ static func with_loadout_weapons(parts: Dictionary[String, WeaponDef],
 		return parts
 	var all: Dictionary[String, WeaponDef] = parts
 	var copied: bool = false
+	# A catalogue recorded before secondaries dropped (#1646) holds none and is
+	# hashed, so a fitted secondary joins only a catalogue that already has one.
+	var takes_secondaries: bool = ReplayPartLines.parts_version(parts) > 0
 	for kind: String in ShipLoadout.KINDS:
 		var ids: Array[String] = loadout.ids_of(kind)
 		var weapons: Array[WeaponDef] = loadout.weapons_of(kind)
 		for slot: int in mini(ids.size(), weapons.size()):
 			var id: String = ids[slot]
-			# Secondaries stay out, as in `parts_from_files` (#1553).
-			if id == "" or all.has(id) or weapons[slot] == null or weapons[slot].is_secondary():
+			if id == "" or all.has(id) or weapons[slot] == null \
+					or (weapons[slot].is_secondary() and not takes_secondaries):
 				continue
 			# Copied once, so the caller's catalogue is never changed under it.
 			if not copied:

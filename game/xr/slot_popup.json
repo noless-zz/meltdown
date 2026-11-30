@@ -1,6 +1,8 @@
 {
 	"left_text": "Replace left gun",
 	"right_text": "Replace right gun",
+	"secondary_left_text": "Replace left secondary",
+	"secondary_right_text": "Replace right secondary",
 	"down_text": "Dump",
 	"cancel_text": "Click: cancel",
 	"height_m": 0.06,

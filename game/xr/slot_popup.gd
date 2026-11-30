@@ -3,7 +3,8 @@ extends Node3D
 
 ## The slot popup's look (#1263, decision record 0011): three choices just
 ## above the choosing hand's stick, left "Replace left gun", right "Replace
-## right gun", down "Dump", and a cancel hint above them. Wording, sizes,
+## right gun", down "Dump", and a cancel hint above them. For a secondary
+## part left and right say "secondary" instead (#1646). Wording, sizes,
 ## distances and colours come from `res://xr/slot_popup.json` (ARC-4); where
 ## the stick is comes from `res://xr/controller_anchors.json`, the right
 ## hand's point, mirrored for the left (PLT-5).
@@ -64,9 +65,13 @@ func place(anchors: ControllerAnchors, p_hand: String) -> void:
 	position = place_for(anchors, p_hand, look)
 
 
-## Shows it while `open`, turned to face `camera` when both are in the tree.
-func show_open(open: bool, camera: Node3D) -> void:
+## Shows it while `open`, turned to face `camera` when both are in the tree,
+## worded for a secondary part when `secondary`.
+func show_open(open: bool, camera: Node3D, secondary: bool = false) -> void:
 	visible = open
+	var prefix: String = "secondary_" if secondary else ""
+	left_label.text = str(look[prefix + "left_text"])
+	right_label.text = str(look[prefix + "right_text"])
 	if open and camera != null and is_inside_tree() and camera.is_inside_tree():
 		var at: Vector3 = global_position
 		global_transform = Transform3D(camera.global_basis.orthonormalized(), at)
