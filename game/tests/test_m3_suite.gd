@@ -27,7 +27,9 @@ const RecordSwitch := preload("res://tests/record_switch.gd")
 ## The input line changed in the doctored copy: the first one from here on
 ## that is not already all zeros, so zeroing it really changes the flight.
 const DOCTORED_FROM_TICK: int = 30
-const ZERO_INPUT_LINE: String = "0 0 0 0 0 0 0 0 0 0"
+## Eleven numbers: the replay is version 25 since its catalogue holds the
+## secondaries (#1646), whose tick lines carry the secondary trigger.
+const ZERO_INPUT_LINE: String = "0 0 0 0 0 0 0 0 0 0 0"
 ## The runner flies one tick per frame; the four steps together take some
 ## 22,000 ticks since #615 added the line-of-sight step.
 const FRAME_LIMIT: int = 40000

@@ -9,6 +9,9 @@ const WEAPON_DIR: String = "res://data/weapons/"
 const SHIP_FILE: String = "res://data/ships/default_ship.json"
 const SCRATCH_DIR: String = "user://test_crafted_only_weapons"
 const WEAPON_IDS: Array[String] = ["arc_lance", "needle_gun", "pulse_cannon", "slug_thrower"]
+## The shipped catalogue: the dropped primaries and, since #1646, the two secondaries.
+const CATALOGUE_IDS: Array[String] = ["arc_lance", "breaker_charge", "needle_gun", "pulse_cannon",
+	"slug_thrower", "wisp_seeker"]
 const GOOD: String = "{\"fire_interval_ticks\": 10, \"projectile_speed\": 120.0, \"lifetime\": 1.5, \"damage\": 8.0, \"energy_cost\": 2.0%s}"
 
 
@@ -65,7 +68,7 @@ func test_the_catalogue_leaves_out_crafted_only_weapons() -> String:
 	var parts: Dictionary[String, WeaponDef] = LocalSession.load_parts(SCRATCH_DIR)
 	if _sorted_ids(parts) != ["needle_gun"]:
 		return "the catalogue holds %s, expected only needle_gun" % [_sorted_ids(parts)]
-	if _sorted_ids(LocalSession.load_parts()) != WEAPON_IDS:
+	if _sorted_ids(LocalSession.load_parts()) != CATALOGUE_IDS:
 		return "the shipped catalogue holds %s" % [_sorted_ids(LocalSession.load_parts())]
 	return ""
 
@@ -96,7 +99,7 @@ func test_the_plain_ship_session_keeps_the_shipped_catalogue() -> String:
 	var parts: Dictionary[String, WeaponDef] = LocalSession.load_parts()
 	var session: LocalSession = LocalSession.new(1, null, null,
 		LocalSession.load_tuning(SHIP_FILE), [], null, parts)
-	if session.sim.part_ids() != WEAPON_IDS:
+	if session.sim.part_ids() != CATALOGUE_IDS:
 		return "the plain session catalogue holds %s" % [session.sim.part_ids()]
 	return ""
 

@@ -44,8 +44,9 @@ enum Kind {
 	## before this tick's pickups and `vector` where it floated. Reported after the
 	## projectile hits and before any SALVAGE_DROPPED of the tick, in ship order.
 	SALVAGE_COLLECTED,
-	## A ship slotted the part from its hold into a primary slot (SLV-1).
-	## `ship` is that ship, `magnitude` the primary slot index (0 or 1) and
+	## A ship slotted the part from its hold into a weapon slot (SLV-1).
+	## `ship` is that ship, `magnitude` the slot: 0 or 1 primary, 2 or 3
+	## secondary (`PartSlotting.SECONDARY_EVENT_OFFSET`, #1646), and
 	## `dropped` whether the weapon it replaced was dropped as salvage, in
 	## which case `vector` is where. Reported with that ship's other events,
 	## after any WALL_IMPACT and before the projectile hits.

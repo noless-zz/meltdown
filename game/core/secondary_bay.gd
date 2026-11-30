@@ -15,6 +15,10 @@ extends RefCounted
 var ammo: Array[int] = [0, 0]
 ## Ticks until each secondary slot may fire again, by slot; 0 means ready.
 var cooldowns: Array[int] = [0, 0]
+## Part id of the weapon in each secondary slot, "" when empty or unknown, as
+## `ShipState.primary_ids` is for the primaries (#1646): a secondary replaced
+## by slotting is dropped under it. Not hashed, for the reason given there.
+var ids: Array[String] = ["", ""]
 ## Whether `fire_secondary` was held on the last tick the ship was stepped, so
 ## an empty weapon reports one dry press rather than one per tick. Not hashed:
 ## it is the last tick's input, which a replay already holds.
@@ -29,6 +33,14 @@ func fill(weapons: Array[WeaponDef]) -> void:
 		ammo[slot] = weapon.ammo_start if weapon != null and weapon.uses_ammo() else 0
 		cooldowns[slot] = 0
 	was_held = false
+
+
+## Fills slot `slot` with `weapon` as a part slotted from the hold (#1646):
+## its starting rounds from its weapon file, ready to fire. The rounds a
+## replaced secondary had left go with it.
+func load_slot(slot: int, weapon: WeaponDef) -> void:
+	ammo[slot] = weapon.ammo_start if weapon != null and weapon.uses_ammo() else 0
+	cooldowns[slot] = 0
 
 
 ## Whether anything here would change the ship's hash.

@@ -7,6 +7,9 @@ extends RefCounted
 
 const WEAPONS_DIR: String = "res://data/weapons"
 const DROPPED_IDS: Array[String] = ["arc_lance", "needle_gun", "pulse_cannon", "slug_thrower"]
+## The salvage catalogue: the dropped primaries and, since #1646, the two secondaries.
+const CATALOGUE_IDS: Array[String] = ["arc_lance", "breaker_charge", "needle_gun", "pulse_cannon",
+	"slug_thrower", "wisp_seeker"]
 ## Crafted weapon id -> [tier, the upgrade it requires].
 const CRAFTED: Dictionary = {
 	"drift_mortar": [2, "slug_thrower"],
@@ -100,6 +103,6 @@ func test_the_salvage_catalogue_keeps_only_dropped_weapons() -> String:
 	var ids: Array[String] = []
 	ids.assign(LocalSession.load_parts().keys())
 	ids.sort()
-	if ids != DROPPED_IDS:
+	if ids != CATALOGUE_IDS:
 		return "the salvage catalogue holds %s" % [ids]
 	return ""

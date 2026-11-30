@@ -37,8 +37,9 @@ const RIGHT_WAY: Array[Vector3] = [Vector3(8, 0, -60), Vector3(8, 0, -8), Vector
 ## `Sim.state_hash` once the bot has escaped the ring level without its fire,
 ## recorded on `main` before #498 (at ecf07d4), and again after #615, when
 ## robots stopped firing without a clear line to the ship, and after #603, when
-## the pulse cannon went to 4 shots/s at 5.5 energy.
-const NO_FIRE_FINAL_HASH: int = 2959453760
+## the pulse cannon went to 4 shots/s at 5.5 energy, and after #1646, when the
+## hashed part catalogue took in the two secondaries (the flight is unchanged).
+const NO_FIRE_FINAL_HASH: int = 2489346554
 const NO_FIRE_FINAL_TICK: int = 1288
 
 
