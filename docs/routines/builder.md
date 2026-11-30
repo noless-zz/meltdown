@@ -13,31 +13,36 @@ A run that was given no lane behaves as `lane-a`.
 ## Steps
 
 1. Read `CLAUDE.md`, `docs/requirements.md` and the three newest files in `docs/devlog/`.
-2. List open pull requests whose issue is in your lane. If one has failing CI, a merge
+2. Check `main` first. If an open issue labelled `main-red` has no open pull request and
+   is not `in-progress` with a "Builder run started" comment from the last 40 minutes,
+   take it now, whatever its lane or yours: steps 5 to 13 apply, and the pull request
+   changes only what makes `main` green again. A red `main` blocks every build and every
+   other pull request, so it outranks step 3 and step 4 (DEV-5).
+3. List open pull requests whose issue is in your lane. If one has failing CI, a merge
    conflict with `main`, or a `Reviewer: changes requested` comment newer than its last
    commit, fix that pull request first (rebase on `main` for a conflict) and stop after
    pushing the fix. Do not start a new issue in the same run.
-3. Otherwise pick the issue to work on: open, labelled `ready` and your lane, not labelled
+4. Otherwise pick the issue to work on: open, labelled `ready` and your lane, not labelled
    `needs-human` or `in-progress`, with no open pull request, in the earliest open
    milestone that has one, lowest issue number first. If there is
    none, write a devlog entry saying so and stop.
-4. Add the `in-progress` label and comment "Builder run started".
-5. Create branch `issue-<number>-<short-slug>` from the latest `main`.
-6. Implement the acceptance criteria and nothing beyond them. Follow the layer rules in
+5. Add the `in-progress` label and comment "Builder run started".
+6. Create branch `issue-<number>-<short-slug>` from the latest `main`.
+7. Implement the acceptance criteria and nothing beyond them. Follow the layer rules in
    `CLAUDE.md`. Add or update unit tests for every criterion that can be tested. If the
    issue adds behaviour an acceptance suite can drive (a replay or scripted input), add
    or update its step in the milestone's suite under `game/acceptance/suites/`; if no
    suite can drive it yet, say so in the pull request (decision record 0005).
-7. Run the tests exactly as CI does. Fix until green.
-8. If the issue turns out too large for one run, implement the smallest coherent part,
+8. Run the tests exactly as CI does. Fix until green.
+9. If the issue turns out too large for one run, implement the smallest coherent part,
    say so in the pull request, and open follow-up issues labelled `triage` for the rest.
-9. Commit with messages that explain why. Push the branch.
-10. Open a pull request titled `<issue title> (#<number>)` whose body lists: the issue it
+10. Commit with messages that explain why. Push the branch.
+11. Open a pull request titled `<issue title> (#<number>)` whose body lists: the issue it
     closes, the requirement IDs served, what changed, how it was tested, and anything a
     human must check in a headset.
-11. Add `docs/devlog/<YYYY-MM-DD>-<HHMM>-builder-issue-<number>.md` to the same pull
+12. Add `docs/devlog/<YYYY-MM-DD>-<HHMM>-builder-issue-<number>.md` to the same pull
     request: issue, summary, test results, open questions, next suggested issue.
-12. Remove `in-progress` from the issue.
+13. Remove `in-progress` from the issue.
 
 ## Stop conditions
 

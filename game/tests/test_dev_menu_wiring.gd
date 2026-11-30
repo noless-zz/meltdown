@@ -29,7 +29,6 @@ static func wired(source: String, restarts: Array[String], update: UpdateWiring 
 	var level_start: LevelStart = LevelStart.new()
 	level_start.source = source
 	var wiring: DevMenuWiring = DevMenuWiring.new()
-	wiring.corner_store = PanelCorner.new(scratch("panel.json"))
 	var restart: Callable = func() -> void: restarts.append(level_start.source)
 	var spec: DevMenuSpec = DevMenuSpec.load_file()
 	var levels: Array[String] = ["res://data/levels/g2_level.json"]

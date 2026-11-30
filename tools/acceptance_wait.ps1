@@ -14,8 +14,9 @@ seconds it is told to wait (`settle_seconds`, `measure_seconds`, `view_seconds`,
 the whole run cannot take longer than the sum, apart from what the margin covers.
 
 The suites are read from this checkout's game/acceptance/suites, as the game
-picks them (AcceptanceSuite.load_named): one suite, `all`, or `nightly` (every
-suite not marked `manual_only`), with each suite's `include` parts.
+picks them (AcceptanceSuite.load_named): one suite, `all` (every suite not marked
+`by_name_only`), or `nightly` (every suite marked neither `by_name_only` nor
+`manual_only`), with each suite's `include` parts.
 
 Dot-sourced by device_acceptance.ps1 and simulator_acceptance.ps1 (#1517). Runs in Windows PowerShell 5.1 and
 PowerShell 7, so nothing here uses 7-only syntax.
@@ -59,11 +60,13 @@ function Get-AcceptanceSuiteFiles {
 	}
 	$files = @()
 	foreach ($file in @(Get-ChildItem -LiteralPath $SuitesDir -File | Where-Object { $_.Extension -eq '.json' } | Sort-Object Name)) {
-		if ($Name -eq 'nightly') {
-			$data = Read-JsonFile $file.FullName
-			if ((Test-JsonField $data 'manual_only') -and $data.manual_only -eq $true) {
-				continue
-			}
+		$data = Read-JsonFile $file.FullName
+		# A `by_name_only` suite (the foveation sweep's, #1524) is in neither.
+		if ((Test-JsonField $data 'by_name_only') -and $data.by_name_only -eq $true) {
+			continue
+		}
+		if ($Name -eq 'nightly' -and (Test-JsonField $data 'manual_only') -and $data.manual_only -eq $true) {
+			continue
 		}
 		$files += $file.FullName
 	}

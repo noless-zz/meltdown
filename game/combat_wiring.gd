@@ -95,7 +95,8 @@ func attach(world: Node3D) -> void:
 
 ## Shows this frame's projectiles, robots and salvage, blended by the session's interpolation
 ## fraction like the rig. The bolts nearest `camera` get the lights (#187).
-## The console's instruments show the ship's gauges (#1461). `panel`, if given,
+## The console's instruments show the ship's gauges (#1461), and its read-outs
+## the slots, the hold, the tally and the countdown (#1462). `panel`, if given,
 ## shows them too (#1216), and the weapon slots and the part in its
 ## hold, and what just happened to the hold. The hit flashes run by `delta`.
 ## The aim reticle shows along the ship's gun direction on every preset
@@ -112,7 +113,8 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	# The one snapshot of the gauges this frame (#1216), for the panel and the
 	# console's instruments under the rig's frame (#1461); the reactor is a copy.
 	var gauges: ShipGauges = ShipGauges.take(ship, SessionSnapshots.reactor(session.sim.reactor))
-	ConsoleGauges.feed(MapPlacement.cockpit_frame(camera.get_parent() if camera != null else null), gauges, delta)
+	var frame: Node3D = MapPlacement.cockpit_frame(camera.get_parent() if camera != null else null)
+	ConsoleGauges.feed(frame, gauges, delta)
 	if panel != null:
 		panel.show_gauges(gauges)
 		if hit_flash != null:
@@ -126,6 +128,8 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 		var counted: String = panel.tally_row.show_counts(session.sim.collected.duplicate(),
 			RunWiring.rescued_in(session.sim), run.state.banked.duplicate() if in_run else {}, in_run)
 		panel.show_hold_message(counted if counted != "" else message)
+	# After the panel, which still words the hold's messages and counts the tally (#1462).
+	ConsoleReadouts.feed(frame, ConsoleReadoutValues.take(ship, panel, gauges))
 	if projectile_view == null:
 		return
 	if camera != null:

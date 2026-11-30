@@ -34,6 +34,8 @@ func test_every_row_is_within_a_glance_down_on_every_preset() -> String:
 	for number: int in [1, 2, 3, 4]:
 		var frame: CockpitFrame = CockpitFrame.new(CockpitSpec.for_preset(ComfortPresetFiles.load_number(number)))
 		var panel: StatusPanel = StatusPanel.new()
+		# The shipped file draws no row since #1462; a file that lists the fight rows again must keep them in a glance.
+		panel.show_rows(StatusPanelRowList.FIGHT)
 		var recentre: HeadRecentre = HeadRecentre.new()
 		# A recentre off the floor origin: the panel must follow the head point.
 		recentre.offset = Transform3D(Basis.IDENTITY, Vector3(0.1, -1.2, 0.3))
@@ -59,9 +61,9 @@ func test_every_row_is_within_a_glance_down_on_every_preset() -> String:
 
 func test_the_shipped_rows_leave_out_speed_and_preset() -> String:
 	var rows: Array[String] = StatusPanelLook.load_file()["rows"]
-	for row: String in ["meltdown", "hull", "shield", "energy", "weapon", "hold"]:
-		if not rows.has(row):
-			return "the shipped panel does not draw %s" % row
+	# Since #1462 the console carries every fight row and the floating panel draws none.
+	if not rows.is_empty():
+		return "the shipped panel still draws %s" % [rows]
 	if rows.has("speed") or rows.has("preset"):
 		return "the shipped panel draws speed or preset below the glance: %s" % [rows]
 	return ""

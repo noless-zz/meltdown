@@ -86,11 +86,11 @@ func test_the_deep_shaft_builds_the_scaled_level() -> String:
 	var level_seed: int = run.state.current_level_seed()
 	if run.level_robot_scale() != DEEP_SCALE:
 		return "after deep the scale is %s" % run.level_robot_scale()
-	if run.level_source() != LevelSwitch.seed_source(level_seed, DEEP_SCALE):
+	if run.level_source() != LevelSwitch.seed_source(level_seed, DEEP_SCALE, 2):
 		return "after deep the run flies %s" % run.level_source()
 	var flown: LevelDef = LevelSwitch.load_level(run.level_source())
-	var expected: LevelDef = SeedLevel.load_level(level_seed, LevelSwitch.DEFAULTS_FILE, "", {}, DEEP_SCALE)
-	var plain: LevelDef = SeedLevel.load_level(level_seed)
+	var expected: LevelDef = SeedLevel.load_level(level_seed, LevelSwitch.DEFAULTS_FILE, "", {}, DEEP_SCALE, 2)
+	var plain: LevelDef = SeedLevel.load_level(level_seed, LevelSwitch.DEFAULTS_FILE, "", {}, 1.0, 2)
 	if flown == null or expected == null or plain == null:
 		return "seed %d: a level was rejected" % level_seed
 	if _robots(flown) != _robots(expected):
@@ -106,10 +106,10 @@ func test_the_steady_shaft_builds_the_unscaled_level() -> String:
 	if run == null:
 		return "the run did not take the steady shaft"
 	var level_seed: int = run.state.current_level_seed()
-	if run.level_source() != LevelSwitch.SEED_PREFIX + str(level_seed):
+	if run.level_source() != LevelSwitch.seed_source(level_seed, 1.0, 2):
 		return "after steady the run flies %s" % run.level_source()
 	var flown: LevelDef = LevelSwitch.load_level(run.level_source())
-	var plain: LevelDef = SeedLevel.load_level(level_seed)
+	var plain: LevelDef = SeedLevel.load_level(level_seed, LevelSwitch.DEFAULTS_FILE, "", {}, 1.0, 2)
 	if flown == null or plain == null or _robots(flown) != _robots(plain):
 		return "seed %d: the steady level is not the unscaled one" % level_seed
 	return ""

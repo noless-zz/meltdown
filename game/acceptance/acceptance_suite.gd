@@ -15,7 +15,8 @@ extends RefCounted
 ##              "required": false, "level": "g2",
 ##              "expected_outcome": "ESCAPED"}
 ##         ],
-##         "manual_only": false
+##         "manual_only": false,
+##         "by_name_only": false
 ##     }
 ##
 ## A run step may name scratch `profile` and `fitting` files (#1057): its run's
@@ -26,6 +27,11 @@ extends RefCounted
 ## `manual_only` (optional, default false) keeps a suite out of NIGHTLY: the
 ## 25-minute soak is too long for the nightly headset run and is dispatched by
 ## hand instead (#812).
+##
+## `by_name_only` (optional, default false) keeps a suite out of both ALL and
+## NIGHTLY: it runs only when asked for by name. The foveation sweep's suite
+## (#1524) repeats m1 steps under each foveation setting, so `all` must not fly
+## them a second time.
 ##
 ## Each step's fields are read and checked by `AcceptanceStepParser` (#817).
 ## Unknown keys, unknown checks and bad values are rejected with the field
@@ -48,12 +54,14 @@ const ALL: String = "all"
 ## to the workflow. It is not a file either.
 const NIGHTLY: String = "nightly"
 
-const SUITE_KEYS: Array[String] = ["name", "steps", "manual_only", AcceptanceSuiteParts.INCLUDE_KEY,
-	AcceptanceTimeLimit.SUITE_KEY]
+const SUITE_KEYS: Array[String] = ["name", "steps", "manual_only", "by_name_only",
+	AcceptanceSuiteParts.INCLUDE_KEY, AcceptanceTimeLimit.SUITE_KEY]
 
 var name: String = ""
 ## Left out of NIGHTLY; run only when asked for by name or by ALL.
 var manual_only: bool = false
+## Left out of ALL and NIGHTLY; run only when asked for by name (#1524).
+var by_name_only: bool = false
 ## Its own steps, then those of each part in `includes` order.
 var steps: Array[AcceptanceStep] = []
 ## The parts listed by `include`, such as "m6/perf".
@@ -65,8 +73,8 @@ var error: String = ""
 
 
 ## The suites asked for by `suite_name`: one suite, every suite in SUITES_DIR
-## in name order for ALL, or every suite but the `manual_only` ones for
-## NIGHTLY. A suite that could not be read is still returned, with `error`
+## in name order but the `by_name_only` ones for ALL, or every suite but the
+## `manual_only` and `by_name_only` ones for NIGHTLY. A suite that could not be read is still returned, with `error`
 ## set, so the caller can report it rather than skip it.
 static func load_named(suite_name: String, suites_dir: String = SUITES_DIR) -> Array[AcceptanceSuite]:
 	var found: Array[AcceptanceSuite] = []
@@ -83,7 +91,7 @@ static func load_named(suite_name: String, suites_dir: String = SUITES_DIR) -> A
 	for file: String in names:
 		var suite: AcceptanceSuite = load_file(suites_dir.path_join(file))
 		# An unreadable suite stays in, so a broken file still fails the night.
-		if suite_name == NIGHTLY and suite.error == "" and suite.manual_only:
+		if suite.error == "" and (suite.by_name_only or (suite_name == NIGHTLY and suite.manual_only)):
 			continue
 		found.append(suite)
 	return found
@@ -143,8 +151,9 @@ static func parse_json(text: String) -> AcceptanceSuite:
 	if typeof(data.get("steps")) != TYPE_ARRAY \
 			or ((data["steps"] as Array).is_empty() and (includes as Array).is_empty()):
 		return _failed("steps: must be a list of at least one step, or of none with an include")
-	if typeof(data.get("manual_only", false)) != TYPE_BOOL:
-		return _failed("manual_only: must be true or false")
+	for flag: String in ["manual_only", "by_name_only"]:
+		if typeof(data.get(flag, false)) != TYPE_BOOL:
+			return _failed("%s: must be true or false" % flag)
 	var limit_problem: Array[String] = []
 	var limit: float = AcceptanceTimeLimit.parse_suite(data, limit_problem)
 	if not limit_problem.is_empty():
@@ -153,6 +162,7 @@ static func parse_json(text: String) -> AcceptanceSuite:
 	suite.name = data["name"]
 	suite.default_time_limit_seconds = limit
 	suite.manual_only = data.get("manual_only", false)
+	suite.by_name_only = data.get("by_name_only", false)
 	for part: Variant in includes:
 		suite.includes.append(str(part))
 	problem = AcceptanceSuiteParts.add_steps(data["steps"], suite)

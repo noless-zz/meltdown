@@ -10,7 +10,7 @@ extends RefCounted
 ## it is pressed, never while it is held.
 ##
 ## `press` returns what was confirmed, or "" when nothing was:
-## `corner:<name>`, `controls:<scheme>` (#778), `hands:<left|right>` and
+## `controls:<scheme>` (#778), `hands:<left|right>` and
 ## `pitch:<normal|inverted>` (#790), `comfort:<1..4>` (#805) or `comfort:5`, the custom mode (#837),
 ## `break:<on|off>` (#821), `refresh:<90|120>` (#852), `swivel:<on|off>` (#853),
 ## `auto_level:<on|off>` (#1247),
@@ -37,7 +37,6 @@ const SEED_UP_FAR: String = "menu_seed_up_far"
 const ACTIONS: Array[String] = [UP, DOWN, LEFT, RIGHT, CONFIRM, SEED_DOWN, SEED_UP,
 	SEED_DOWN_FAR, SEED_UP_FAR]
 const SEED_STEPS: Dictionary = {SEED_DOWN: -1, SEED_UP: 1, SEED_DOWN_FAR: -10, SEED_UP_FAR: 10}
-const CORNER_PREFIX: String = "corner:"
 const CONTROLS_PREFIX: String = "controls:"
 const HANDS_PREFIX: String = "hands:"
 const PITCH_PREFIX: String = "pitch:"
@@ -143,18 +142,17 @@ func _init(p_spec: DevMenuSpec, level_paths: Array[String]) -> void:
 
 
 ## Shows what is in use when the menu opens: the top list, its first row highlighted,
-## `corner`, the level `source` (as `LevelStart.source` holds it), the
+## the level `source` (as `LevelStart.source` holds it), the
 ## control `scheme`, the hand and pitch settings, the comfort preset
 ## `comfort_number` (1..4, or the custom mode while `p_custom_base` > 0;
 ## another number shows the first preset) and whether the break reminder is
 ## on, all as in use. `p_custom_base` is the valid custom file's base, 0 for none.
-func open(corner: String, source: String, scheme: String = "", left_handed: bool = false,
+func open(source: String, scheme: String = "", left_handed: bool = false,
 		invert_pitch: bool = false, comfort_number: int = ComfortPresetFiles.START_NUMBER,
 		p_break_on: bool = true, p_custom_base: int = 0) -> void:
 	rows.to_top()
 	_held = {}
 	return_armed = false
-	values.corner.select(corner)
 	values.scheme.select(scheme)
 	values.hands.index = 1 if left_handed else 0
 	values.pitch.index = 1 if invert_pitch else 0
@@ -240,7 +238,6 @@ func update_text(label: String) -> String:
 
 
 # Each value by name, for the wiring and the tests: the choice in use, and the words shown.
-func corner() -> String: return values.corner.current()
 func scheme() -> String: return values.scheme.current()
 func hands() -> String: return values.hands.current()
 func pitch() -> String: return values.pitch.current()

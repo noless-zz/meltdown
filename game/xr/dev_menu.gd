@@ -2,7 +2,7 @@ class_name DevMenu
 extends Node3D
 
 ## The in-headset development menu (#753, part 2 of #748): a small panel of
-## text lines so the owner can choose the status panel's corner, the control
+## text lines so the owner can choose the control
 ## scheme (#778), the hand and pitch settings (#790), the comfort preset (#805),
 ## the break reminder (#821), the 120 Hz option (#852), the swivel chair (#853),
 ## what to fly, and restart, without adb, and the waiting update. `DevMenuWiring` (#763)
@@ -24,6 +24,9 @@ extends Node3D
 ## switch, marks or a bar (#1458, `DevMenuRow`); only the highlighted row adds
 ## the value's words and note. The rows stand on a plate in the base screens'
 ## colour (`DevMenuLook`). Neither ever touches the simulation (MP-2, ARC-3).
+## At the home base it opens at a place fixed to the seat, clear of the
+## station screens (`DevMenuBasePlace`, #1548), and outside the mine whatever
+## would draw over its plate from behind is hidden while it shows (`DevMenuCover`).
 
 const NODE_NAME: String = "DevMenu"
 const ENTRY_PREFIX: String = "Entry"
@@ -43,6 +46,11 @@ var model: DevMenuModel
 var icons: HubIcons
 ## Moves the highlight to the row the aiming hand points at (#1550).
 var pointing: DevMenuPointing = DevMenuPointing.new()
+## Where it opens at the home base, and what it hides behind its plate (#1548).
+var base_place: DevMenuBasePlace = DevMenuBasePlace.load_file()
+var cover: DevMenuCover = DevMenuCover.new()
+## The head pose the last `place` was given, for the cover without a rig camera.
+var _head: Transform3D = DEFAULT_HEAD
 var _lines: Array[Label3D] = []
 var _rows: Array[DevMenuRow] = []
 var _plate: MeshInstance3D
@@ -112,22 +120,28 @@ func _lay_out(spec: DevMenuSpec) -> void:
 	_words_x = _draw_x + DevMenuLook.DRAW_W_M + gap
 
 
-## Shows the menu with `corner`, the level `source`, the control `scheme`,
+## Shows the menu with the level `source`, the control `scheme`,
 ## the hand and pitch settings, the comfort preset and the break reminder's
 ## on/off in use selected; `custom_base` > 0 offers the custom comfort mode (#837).
-func open(corner: String, source: String, scheme: String = "", left_handed: bool = false,
+func open(source: String, scheme: String = "", left_handed: bool = false,
 		invert_pitch: bool = false, comfort_number: int = ComfortPresetFiles.START_NUMBER,
 		break_on: bool = true, custom_base: int = 0) -> void:
-	model.open(corner, source, scheme, left_handed, invert_pitch, comfort_number, break_on,
+	model.open(source, scheme, left_handed, invert_pitch, comfort_number, break_on,
 		custom_base)
 	pointing.reset()
 	visible = true
 	_refresh()
 
 
-## Puts the menu in front of `head`, a pose in the parent's (the rig's) space.
+## Puts the menu in front of `head`, a pose in the parent's (the rig's) space;
+## at the home base, at the base place in front of the seat instead (#1548).
 func place(head: Transform3D) -> void:
-	transform = placement(head, model.spec.distance_m, model.spec.offset_m)
+	_head = head
+	var seat: Variant = DevMenuBasePlace.seat_in(get_parent()) if model.place == DevMenuPlaces.BASE else null
+	if seat is Transform3D:
+		transform = base_place.placement(seat as Transform3D)
+	else:
+		transform = placement(head, model.spec.distance_m, model.spec.offset_m)
 
 
 ## The menu's transform for `head`: centred `distance_m` along the head's
@@ -146,6 +160,7 @@ static func placement(head: Transform3D, distance_m: float, offset_m: Vector2) -
 ## Hides the menu; it keeps its choices for the next `open`.
 func close() -> void:
 	visible = false
+	cover.uncover()  # What it hid behind the plate comes back (#1548).
 	model.close()  # Back to the top list; cancels the Return to base confirm step (#1246).
 
 
@@ -161,7 +176,20 @@ func update(held: Dictionary) -> String:
 	_refresh()
 	if visible and pointing.follow(self):
 		_refresh()  # The rows' places are the new list's only after the first refresh.
+	if visible:
+		cover.follow(self, _plate, eye(), model.place)
 	return result
+
+
+## The head's pose in the parent's space: the rig camera's, or the last `place`'s.
+func eye() -> Transform3D:
+	var camera: Node3D = get_parent().get_node_or_null("Camera") as Node3D if get_parent() != null else null
+	return camera.transform if camera != null else _head
+
+
+## The backing plate, for tests and the acceptance step.
+func plate() -> MeshInstance3D:
+	return _plate
 
 
 ## Names the waiting build on the update entry, or hides it with "" (#763).

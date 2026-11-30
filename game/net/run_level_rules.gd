@@ -17,6 +17,10 @@ extends RefCounted
 ## A level reached through a chosen shaft weighs its drops by the shaft's
 ## `reward.tier_weights` (#1000, CRF-7), with each kind's tier read from the
 ## kind files here. Rejected weights log one line and the drops stay unweighted.
+##
+## The pickup file's `reactor_grant` (#1540, `ReactorGrant`) is taken at the
+## level's run depth, so a deeper reactor grants more; a grant naming a kind
+## no file gives logs one line and is left out.
 
 const COMPONENTS_DIR: String = ComponentList.COMPONENTS_DIR
 const RESCUE_FILE: String = "res://data/miners/rescue.json"
@@ -38,13 +42,14 @@ var crew: CrewBonus = null
 ## rescue rules from `rescue_file`. `tier_weights`, when not empty, weighs the
 ## drops (`RunWiring.level_reward`). The alarm is read from `alarm_file` and
 ## rises by `p_alarm_risk`. `p_crew` is the crew's bonus (`RunWiring.crew_bonus`).
+## `depth` is the level's run depth (`RunState.current_depth`).
 static func load_files(components_dir: String = COMPONENTS_DIR,
 		rescue_file: String = RESCUE_FILE, tier_weights: Array = [],
 		alarm_file: String = ALARM_FILE, p_alarm_risk: float = 1.0,
-		p_crew: CrewBonus = null) -> RunLevelRules:
+		p_crew: CrewBonus = null, depth: int = 1) -> RunLevelRules:
 	var rules: RunLevelRules = RunLevelRules.new()
 	rules.crew = p_crew
-	rules.components = read_components(components_dir, tier_weights)
+	rules.components = read_components(components_dir, tier_weights, depth)
 	rules.rescue = read_rescue(rescue_file)
 	rules.alarm = read_alarm(alarm_file)
 	rules.alarm_risk = p_alarm_risk
@@ -53,7 +58,7 @@ static func load_files(components_dir: String = COMPONENTS_DIR,
 
 ## The pickup rules, or null after logging why. Every kind file must parse too,
 ## so a broken kind cannot drop under a name nothing knows.
-static func read_components(dir: String, tier_weights: Array = []) -> ComponentPickup:
+static func read_components(dir: String, tier_weights: Array = [], depth: int = 1) -> ComponentPickup:
 	var texts: Dictionary = {}
 	var files: PackedStringArray = DirAccess.get_files_at(dir) if DirAccess.dir_exists_absolute(dir) \
 		else PackedStringArray()
@@ -68,6 +73,13 @@ static func read_components(dir: String, tier_weights: Array = []) -> ComponentP
 	var rules: ComponentPickup = ComponentPickup.parse_json(texts[ComponentList.RULES_FILE])
 	if rules.error != "":
 		return _off("components", "%s: %s" % [dir.path_join(ComponentList.RULES_FILE), rules.error])
+	if rules.reactor_grant != null:
+		if kinds.has_kind(rules.reactor_grant.id):
+			rules.reactor_grant = rules.reactor_grant.at_depth(depth)
+		else:
+			print("%s: rejected the reactor grant of unknown component \"%s\"; the reactor grants nothing" % [
+					LOG_PREFIX, rules.reactor_grant.id])
+			rules.reactor_grant = null
 	if not tier_weights.is_empty():
 		var tiers: Dictionary = {}
 		for kind: ComponentDef in kinds.kinds:

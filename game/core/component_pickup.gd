@@ -20,6 +20,9 @@ extends RefCounted
 ## draws, so every robot's table still means what it says and a robot's stream
 ## is drawn exactly as before. Weights `[1, 1, 1]`, or none, roll exactly as an
 ## unweighted level does. A kind with no known tier keeps its chance.
+##
+## The optional key `reactor_grant` (#1540, `ReactorGrant`) names a kind the
+## reactor itself grants when destroyed, with a count that rises with depth.
 
 ## How far beyond its `radius` a ship's centre may pass from a component and
 ## still take it, metres, 0..`REACH_MAX`.
@@ -27,6 +30,7 @@ var pickup_reach: float = 2.5
 
 ## Every key of the data file; all are required and no others are allowed.
 const KEYS: Array[String] = ["pickup_reach"]
+const GRANT_KEY: String = "reactor_grant"
 const REACH_MAX: float = 20.0
 ## Mixed into every roll's seed so the component stream never repeats another
 ## stream drawn from the same run seed.
@@ -38,6 +42,8 @@ var error: String = ""
 var tier_weights: Array[int] = []
 ## Tier of each component kind by id, given with the weights.
 var kind_tiers: Dictionary[String, int] = {}
+## What destroying the reactor grants on this level; null for nothing.
+var reactor_grant: ReactorGrant = null
 
 const TIERS: int = 3
 
@@ -53,7 +59,7 @@ static func parse_json(text: String) -> ComponentPickup:
 		return _rejected("top level must be a JSON object")
 	var data: Dictionary = json.data
 	for key: Variant in data:
-		if typeof(key) != TYPE_STRING or not KEYS.has(key):
+		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or key == GRANT_KEY):
 			return _rejected("unknown key \"%s\"" % str(key))
 	if not data.has("pickup_reach"):
 		return _rejected("missing key \"pickup_reach\"")
@@ -65,12 +71,25 @@ static func parse_json(text: String) -> ComponentPickup:
 		return _rejected("key \"pickup_reach\" is %s, must be 0 to %s" % [float(value), REACH_MAX])
 	var rules: ComponentPickup = ComponentPickup.new()
 	rules.pickup_reach = float(value)
+	if data.has(GRANT_KEY):
+		var problem: Array[String] = []
+		rules.reactor_grant = ReactorGrant.read(data[GRANT_KEY], problem)
+		if not problem.is_empty():
+			return _rejected(problem[0])
 	return rules
 
 
 ## Without weights this is the hash every earlier replay was pinned with, so
-## the weights join the state hash only when set.
+## the weights join the state hash only when set, and the reactor's grant only
+## on a level where it grants something.
 func values_hash() -> int:
+	var plain: int = _weights_hash()
+	if reactor_grant == null or reactor_grant.amount() <= 0:
+		return plain
+	return hash([plain, reactor_grant.values_hash()])
+
+
+func _weights_hash() -> int:
 	if tier_weights.is_empty():
 		return hash(["pickup_reach", pickup_reach])
 	var kinds: Array[String] = []

@@ -55,7 +55,7 @@ static func begin(source: String, shaft: String, parent: Node) -> Dictionary:
 		drop(world)
 		return {"error": "%s was rejected" % source}
 	var session: LocalSession = LocalSession.for_level(level, 0, null, LocalSession.load_tuning(SHIP_TUNING_PATH))
-	var rules: RunLevelRules = rules_for(shaft)
+	var rules: RunLevelRules = rules_for(shaft, SeedSource.depth_of(source))
 	if rules != null:
 		rules.install(session, level)
 	SceneLights.place(LevelSwitch.show_level(world, level), StressScene.lights_for(source))
@@ -97,7 +97,7 @@ static func drop(world: Node) -> void:
 ## level is rejected. Matching `measure`'s hash shows the timing changed nothing.
 static func unmeasured_hash(source: String, shaft: String) -> int:
 	var world: Node3D = Node3D.new()
-	var session: LocalSession = LevelStart.level_session(world, source, null, rules_for(shaft),
+	var session: LocalSession = LevelStart.level_session(world, source, null, rules_for(shaft, SeedSource.depth_of(source)),
 		LocalSession.load_tuning(SHIP_TUNING_PATH))
 	world.free()
 	if session == null:
@@ -108,8 +108,9 @@ static func unmeasured_hash(source: String, shaft: String) -> int:
 
 ## The run rules of a level reached through `shaft`, as `LevelStart.run_rules`
 ## loads them for a run's level: that shaft's drop weights and alarm risk.
+## `depth` is the level's run depth, which sets what its reactor grants (#1540).
 ## Null for "" or a shaft the shafts file does not have.
-static func rules_for(shaft: String) -> RunLevelRules:
+static func rules_for(shaft: String, depth: int = 1) -> RunLevelRules:
 	if shaft == "":
 		return null
 	var shafts: ShaftOffer = ShaftOffer.build(SeedLevel.read_text(RunWiring.SHAFTS_FILE))
@@ -117,7 +118,7 @@ static func rules_for(shaft: String) -> RunLevelRules:
 		return null
 	var risk: Dictionary = shafts.risks[shaft]
 	return RunLevelRules.load_files(RunLevelRules.COMPONENTS_DIR, RunLevelRules.RESCUE_FILE,
-		shafts.rewards[shaft], RunLevelRules.ALARM_FILE, float(risk["alarm"]))
+		shafts.rewards[shaft], RunLevelRules.ALARM_FILE, float(risk["alarm"]), null, depth)
 
 
 static func seconds(usec: int) -> float:

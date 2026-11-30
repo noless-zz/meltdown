@@ -63,11 +63,14 @@ func generate(level_seed: int) -> MineGenerator:
 ## The level `generator` gives with these inputs, its robot count range scaled
 ## by `robot_scale` exactly as the game scales a run level after a shaft
 ## (`SeedLevel.level_of`, `RobotPlan.scaled`, #1011, #1173). A bad scale gives
-## a level whose `error` says so.
-func level_of(generator: MineGenerator, robot_scale: float = 1.0) -> LevelDef:
+## a level whose `error` says so. `depth` is the run depth, whose robot types
+## the level gets (`RobotPlan.for_depth`, #1540); 1 for a level flown alone.
+func level_of(generator: MineGenerator, robot_scale: float = 1.0, depth: int = 1) -> LevelDef:
 	var robots: RobotPlan = robot_plan
+	if robots != null and depth > 1:
+		robots = robots.for_depth(depth)
 	if robots != null and robot_scale != 1.0:
-		robots = robot_plan.scaled(robot_scale, generator.placements.size())
+		robots = robots.scaled(robot_scale, generator.placements.size())
 		if robots.error != "":
 			var rejected: LevelDef = LevelDef.new()
 			rejected.error = robots.error

@@ -78,11 +78,11 @@ func test_point_plays_only_when_the_highlight_moves() -> String:
 
 func test_a_value_change_and_a_confirm_have_their_sounds() -> String:
 	var table: MenuSoundTable = _shipped()
-	var before: Dictionary = _open(1, 4, "Panel corner: < bottom left >")
-	var after: Dictionary = _open(1, 4, "Panel corner: < bottom right >")
+	var before: Dictionary = _open(1, 2, "Pitch: < normal >")
+	var after: Dictionary = _open(1, 2, "Pitch: < inverted >")
 	if table.event(before, after, [DevMenuModel.RIGHT], "") != MenuSoundTable.CHANGE:
 		return "a value step was not change"
-	if table.event(before, before, [C], "corner:bottom_left") != MenuSoundTable.CONFIRM:
+	if table.event(before, before, [C], "pitch:normal") != MenuSoundTable.CONFIRM:
 		return "a confirmed setting was not confirm"
 	if table.event(_open(-1, -2, "Comfort"), _open(0, 2, "Comfort: < 1 >"), [C], "") != MenuSoundTable.CONFIRM:
 		return "opening a section was not confirm"

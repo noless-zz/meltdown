@@ -68,7 +68,7 @@ func test_the_shipped_menu_lists_hands_and_pitch_after_controls() -> String:
 
 func test_the_hands_entry_steps_and_returns_the_choice() -> String:
 	var menu: DevMenu = DevMenu.new(DevMenuSpec.load_file(), [])
-	menu.open("centre", "", ControlSchemeSwitch.THUMBSTICKS)
+	menu.open("", ControlSchemeSwitch.THUMBSTICKS)
 	var model: DevMenuModel = menu.model
 	DevMenuWalk.select(model, DevMenuSpec.KIND_HANDS, func(action: String) -> void:
 		menu.update({action: true})
@@ -87,7 +87,7 @@ func test_the_hands_entry_steps_and_returns_the_choice() -> String:
 		return "confirming returned \"%s\"" % result
 	# Left wraps back; opening left-handed shows it.
 	var plain: DevMenuModel = DevMenuModel.new(DevMenuSpec.fallback(), [])
-	plain.open("centre", "", "", true)
+	plain.open("", "", true)
 	_select(plain, DevMenuSpec.KIND_HANDS)
 	if plain.hands() != "left":
 		return "opened left-handed, the entry shows %s" % plain.hands()
@@ -98,7 +98,7 @@ func test_the_hands_entry_steps_and_returns_the_choice() -> String:
 
 func test_the_pitch_entry_steps_and_returns_the_choice() -> String:
 	var model: DevMenuModel = DevMenuModel.new(DevMenuSpec.load_file(), [])
-	model.open("centre", "")
+	model.open("")
 	_select(model, DevMenuSpec.KIND_PITCH)
 	if model.pitch_text() != "normal":
 		return "the entry opened on %s" % model.pitch_text()
@@ -109,7 +109,7 @@ func test_the_pitch_entry_steps_and_returns_the_choice() -> String:
 	if inverted != "pitch:inverted" or normal != "pitch:normal":
 		return "confirming returned \"%s\" then \"%s\"" % [inverted, normal]
 	var opened: DevMenuModel = DevMenuModel.new(DevMenuSpec.fallback(), [])
-	opened.open("centre", "", "", false, true)
+	opened.open("", "", false, true)
 	return "" if opened.pitch() == "inverted" else "opened inverted, shows %s" % opened.pitch()
 
 
@@ -151,7 +151,6 @@ func test_choosing_left_handed_swaps_the_labels_saves_and_prints_the_line() -> S
 	var wiring: DevMenuWiring = DevMenuWiring.new(chosen, mapping)
 	var path: String = _scratch("wiring.json")
 	wiring.controls_store = ControlsChoice.new(path)
-	wiring.corner_store = PanelCorner.new(_scratch("panel.json"))
 	wiring.attach(null, null, LevelStart.new(), Callable(), null, null,
 		DevMenu.new(DevMenuSpec.load_file(), []))
 	wiring.read(_values({ControllerSampler.MENU_BUTTON: true}), 1.0)
@@ -196,7 +195,6 @@ func test_a_hands_switch_with_the_menu_open_leaves_the_state_as_neutral_input() 
 		main.call("_ready")
 		var wiring: DevMenuWiring = main.get("dev_menu")
 		wiring.controls_store = ControlsChoice.new(_scratch("main.json"))
-		wiring.corner_store = PanelCorner.new(_scratch("main_panel.json"))
 		var mapping: ThumbstickMapping = main.get("mapping")
 		mapping.left_handed = false
 		mapping.invert_pitch = false

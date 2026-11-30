@@ -13,7 +13,7 @@ const MINE_ONLY: Array[String] = [DevMenuSpec.KIND_LEVEL, DevMenuSpec.KIND_RESTA
 const AWAY_KINDS: Array[String] = [DevMenuSpec.KIND_UPDATE, DevMenuSpec.KIND_COMFORT,
 	DevMenuSpec.KIND_BREAK, DevMenuSpec.KIND_REFRESH, DevMenuSpec.KIND_SWIVEL,
 	DevMenuSpec.KIND_AUTO_LEVEL, DevMenuSpec.KIND_FOVEATION, DevMenuSpec.KIND_MAP_PLACE,
-	DevMenuSpec.KIND_MAP_TURN, DevMenuSpec.KIND_CORNER, DevMenuSpec.KIND_CHECKLIST,
+	DevMenuSpec.KIND_MAP_TURN, DevMenuSpec.KIND_CHECKLIST,
 	DevMenuSpec.KIND_CLOSE]
 
 
@@ -56,21 +56,21 @@ func test_places_are_checked_when_read() -> String:
 		'"places": ["base", "base"]': "twice",
 	}
 	for places: String in cases:
-		var text: String = '{"entries": [{"kind": "close", "label": "Close", %s}], "corners": ["centre"]}' % places
+		var text: String = '{"entries": [{"kind": "close", "label": "Close", %s}]}' % places
 		var spec: DevMenuSpec = DevMenuSpec.parse(text)
 		if not spec.error.contains(cases[places]):
 			return "%s gave \"%s\"" % [places, spec.error]
-	var plain: DevMenuSpec = DevMenuSpec.parse('{"entries": [{"kind": "close", "label": "Close"}], "corners": ["centre"]}')
+	var plain: DevMenuSpec = DevMenuSpec.parse('{"entries": [{"kind": "close", "label": "Close"}]}')
 	if plain.error != "" or not DevMenuPlaces.shows(plain.entries[0], DevMenuPlaces.SHAFT):
 		return "an entry without places is not shown everywhere: %s" % plain.error
-	var extra: DevMenuSpec = DevMenuSpec.parse('{"entries": [{"kind": "close", "label": "Close", "x": 1}], "corners": ["centre"]}')
+	var extra: DevMenuSpec = DevMenuSpec.parse('{"entries": [{"kind": "close", "label": "Close", "x": 1}]}')
 	return "" if extra.error.contains("exactly") else "an unknown entry key was read: %s" % extra.error
 
 
 func test_at_the_base_the_mine_section_and_its_entries_are_left_out() -> String:
 	var model: DevMenuModel = DevMenuModel.new(DevMenuSpec.load_file(), [])
 	model.place = DevMenuPlaces.BASE
-	model.open("centre", "")
+	model.open("")
 	var shown: Array[String] = []
 	for row: int in model.rows.rows():
 		shown.append(DevMenu.row_text(model, row, false))
@@ -82,7 +82,7 @@ func test_at_the_base_the_mine_section_and_its_entries_are_left_out() -> String:
 		if MINE_ONLY.has(model.kind()):
 			return "the stick reached %s at the base" % model.kind()
 	model.place = DevMenuPlaces.MINE
-	model.open("centre", "")
+	model.open("")
 	shown.clear()
 	for row: int in model.rows.rows():
 		shown.append(DevMenu.row_text(model, row, false))
@@ -93,7 +93,7 @@ func test_a_section_opened_at_the_base_lists_only_base_entries() -> String:
 	var spec: DevMenuSpec = DevMenuSpec.load_file()
 	var model: DevMenuModel = DevMenuModel.new(spec, [])
 	model.place = DevMenuPlaces.BASE
-	model.open("centre", "")
+	model.open("")
 	for index: int in spec.sections.size():
 		model.rows.open_section(index)
 		for row: int in model.rows.rows():

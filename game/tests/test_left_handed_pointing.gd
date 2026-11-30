@@ -107,7 +107,6 @@ static func _menu(mapping: ThumbstickMapping, restarts: Array[String]) -> DevMen
 	var level_start: LevelStart = LevelStart.new()
 	level_start.source = "seed:5"
 	var wiring: DevMenuWiring = DevMenuWiring.new(null, mapping)
-	wiring.corner_store = PanelCorner.new(Menu.scratch("left_handed_panel.json"))
 	var restart: Callable = func() -> void: restarts.append(level_start.source)
 	var levels: Array[String] = ["res://data/levels/g2_level.json"]
 	wiring.attach(null, null, level_start, restart, null, null, DevMenu.new(DevMenuSpec.load_file(), levels))

@@ -87,7 +87,7 @@ func test_the_runner_passes_the_step() -> String:
 		var offered: Array[String] = run.escape_for_choice({})
 		var kind: String = offered[AcceptanceShaftChoiceCheck.PICK]
 		var want: String = LevelSwitch.seed_source(run.state.plan.level_seed_through(1, run.shafts, kind),
-			float(run.shafts.risks[kind]["robot_count"]))
+			float(run.shafts.risks[kind]["robot_count"]), 2)
 		if measured.get("chosen") != kind or measured.get("next_level_source") != want \
 				or measured.get("offered") != ",".join(offered):
 			problem = "measured %s" % measured

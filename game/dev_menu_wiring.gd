@@ -27,9 +27,8 @@ extends RefCounted
 ## level the menu was fading to (decision record 0009).
 ## The break prompt (#716) takes a tap first; a waiting build is a menu entry (`UpdateWiring`).
 ##
-## Each entry's choice goes to its helper (`DevMenuEntry`, #892): the Panel
-## corner to `DevMenuCorner`, Controls, Hands and Pitch to `DevMenuControls`,
-## Comfort to `DevMenuComfort`, Break reminder to `DevMenuBreak`, Refresh to
+## Each entry's choice goes to its helper (`DevMenuEntry`, #892): Controls,
+## Hands and Pitch to `DevMenuControls`, Comfort to `DevMenuComfort`, Break reminder to `DevMenuBreak`, Refresh to
 ## `DevMenuRefresh`, Swivel chair to `DevMenuSwivel`, Foveation to
 ## `DevMenuFoveation` (#871), the update to `DevMenuUpdate`, Level, Restart level and
 ## Flight test to `DevMenuRestart`, which owns the fade, and Return to base to
@@ -73,9 +72,6 @@ var sounds: MenuSounds = null
 
 ## The stores and settings below live in the helpers; these names stay for
 ## `main.gd` and the tests.
-var corner_store: PanelCorner:
-	get: return _corner.store
-	set(value): _corner.store = value
 var controls_store: ControlsChoice:
 	get: return _controls.store
 	set(value): _controls.store = value
@@ -89,7 +85,6 @@ var pick_seed: Callable:
 var alpha: float:
 	get: return maxf(_restarts.alpha, _return.alpha)
 
-var _corner: DevMenuCorner = DevMenuCorner.new()
 var _controls: DevMenuControls = null
 var _comfort_entry: DevMenuComfort = null
 var _break_entry: DevMenuBreak = null
@@ -115,7 +110,7 @@ func _init(p_scheme: ControlSchemeSwitch = null, p_mapping: ThumbstickMapping = 
 	swivel.start()
 	var no_refresh: DevMenuEntry = DevMenuEntry.new([DevMenuSpec.KIND_REFRESH], [DevMenuModel.REFRESH_PREFIX])
 	var close: DevMenuEntry = DevMenuEntry.new([DevMenuSpec.KIND_CLOSE], [DevMenuModel.CLOSE], true)
-	entries = [_update_entry, _corner, _comfort_entry, _break_entry,
+	entries = [_update_entry, _comfort_entry, _break_entry,
 		refresh if refresh != null else no_refresh, swivel, DevMenuAutoLevel.started(p_comfort), _controls,
 		DevMenuFoveation.new(p_foveation), DevMenuMap.new(), DevMenuRenderScale.new(), _restarts, _return, DevMenuChecklist.new(), close]
 
@@ -266,7 +261,7 @@ func _toggle() -> void:
 	for entry: DevMenuEntry in entries:
 		entry.show_on(menu.model)
 	menu.place(head())  # In front of the eyes as they are now, then world-locked (#1206).
-	menu.open(PanelCorner.current, _level_start.source if _level_start != null else "",
+	menu.open(_level_start.source if _level_start != null else "",
 		_controls.scheme_shown(), _controls.left_handed(), _controls.invert_pitch(),
 		_comfort_shown(), _break_shown(), _comfort_entry.custom_base())
 

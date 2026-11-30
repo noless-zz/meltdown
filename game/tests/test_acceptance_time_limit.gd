@@ -228,7 +228,8 @@ func test_the_default_leaves_room_for_the_replays_flight_at_72_hz() -> String:
 	if m4.is_empty() or m4[0].error != "":
 		return "m4 did not load: %s" % ("" if m4.is_empty() else m4[0].error)
 	# Each step's replay ticks, pinned low so a cut replay still passes but an uncounted one fails.
-	var least_ticks: Dictionary[String, int] = {"shaft_rewards": 16000, "crew_joins": 10000}
+	# shaft_rewards was 16000 until #1540 re-recorded its level 2, which the bot now escapes in 8,169 ticks.
+	var least_ticks: Dictionary[String, int] = {"shaft_rewards": 15000, "crew_joins": 10000}
 	var found: int = 0
 	for step: AcceptanceStep in m4[0].steps:
 		if not least_ticks.has(step.id):

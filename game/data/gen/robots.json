@@ -1,5 +1,6 @@
 {
-	"types": ["drone", "glider", "needler", "skimmer", "hauler"],
+	"types": ["drone", "glider", "needler", "skimmer", "hauler", "warden"],
+	"first_level": {"warden": 2},
 	"min_per_level": 4,
 	"max_per_level": 8,
 	"max_per_module": 2,

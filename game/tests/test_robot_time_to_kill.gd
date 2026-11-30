@@ -76,9 +76,7 @@ static func table() -> Dictionary:
 ## tunnel's nearest robot: the robots a pilot meets first.
 static func first_contact_ids() -> Array[String]:
 	var ids: Array[String] = []
-	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GEN_ROBOTS))
-	for id: Variant in plan["types"]:
-		ids.append(str(id))
+	ids.append_array(_level_one_types())
 	var tunnel: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TEST_TUNNEL))
 	var nearest: String = ""
 	var nearest_z: float = -INF
@@ -92,11 +90,21 @@ static func first_contact_ids() -> Array[String]:
 	return ids
 
 
-static func common_ids() -> Array[String]:
+## The types a run's first level places: a type that waits for depth
+## (`RobotPlan.FIRST_LEVEL_KEY`, #1540) is neither first contact nor common.
+static func _level_one_types() -> Array[String]:
 	var ids: Array[String] = []
 	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GEN_ROBOTS))
+	var first_levels: Dictionary = plan.get(RobotPlan.FIRST_LEVEL_KEY, {})
 	for id: Variant in plan["types"]:
-		ids.append(str(id))
+		if int(first_levels.get(id, 1)) <= 1:
+			ids.append(str(id))
+	return ids
+
+
+static func common_ids() -> Array[String]:
+	var ids: Array[String] = []
+	ids.append_array(_level_one_types())
 	return ids
 
 
