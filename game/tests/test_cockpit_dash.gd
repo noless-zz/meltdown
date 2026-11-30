@@ -35,7 +35,8 @@ func test_presets_with_a_ledge_ship_a_dash() -> String:
 				shapes.append(piece.shape)
 		if has_ledge and shapes.size() != CockpitDashPiece.SHAPES.size():
 			return "preset %d dash has only %s" % [number, shapes]
-		if not has_ledge and not spec.dash.is_empty():
+		# A file with a view budget hangs its dash in the window, on no ledge (#1546).
+		if not has_ledge and not spec.dash.is_empty() and spec.max_view_blocked == 0.0:
 			return "preset %d has a dash and no ledge to carry it" % number
 	return ""
 
@@ -57,14 +58,31 @@ func test_shipped_pieces_stay_below_the_window_and_on_the_ledge() -> String:
 	return ""
 
 
+## On the ledge the whole band of yaw is kept. A piece in the window (preset
+## 4's dash edge under the console, #1546) must only stay off the map's own
+## place, the square `map_mount` names.
 func test_the_dash_leaves_a_place_for_a_map() -> String:
 	for number: int in range(1, 5):
 		var spec: CockpitSpec = FrameTests.spec_for(number)
+		var mount: CockpitMapMount = spec.map_mount
+		var half: float = rad_to_deg(atan(mount.size_m * 0.5 / mount.distance_m))
 		for index: int in spec.dash.size():
-			for corner: Vector3 in CockpitGeometry.corners(spec.dash[index].placed(), true):
-				var yaw: float = CockpitGeometry.yaw_pitch(corner).x
-				if yaw > MAP_PLACE_YAW.x and yaw < MAP_PLACE_YAW.y:
-					return "preset %d dash[%d] takes yaw %.1f, kept for a cockpit map" % [number, index, yaw]
+			var corners: Array[Vector3] = CockpitGeometry.corners(spec.dash[index].placed(), true)
+			var low: Vector2 = Vector2(INF, INF)
+			var high: Vector2 = -low
+			for corner: Vector3 in corners:
+				var angles: Vector2 = CockpitGeometry.yaw_pitch(corner)
+				low = low.min(angles)
+				high = high.max(angles)
+			var in_window: bool = high.y > -spec.window_half_angle_v_deg and low.y < spec.window_half_angle_v_deg \
+				and high.x > -spec.window_half_angle_h_deg and low.x < spec.window_half_angle_h_deg
+			if in_window:
+				if high.x > mount.yaw_deg - half and low.x < mount.yaw_deg + half \
+						and high.y > mount.pitch_deg - half and low.y < mount.pitch_deg + half:
+					return "preset %d dash[%d] covers the map's place at yaw %.1f, pitch %.1f" % [
+						number, index, mount.yaw_deg, mount.pitch_deg]
+			elif high.x > MAP_PLACE_YAW.x and low.x < MAP_PLACE_YAW.y:
+				return "preset %d dash[%d] takes yaw %.1f..%.1f, kept for a cockpit map" % [number, index, low.x, high.x]
 	return ""
 
 
