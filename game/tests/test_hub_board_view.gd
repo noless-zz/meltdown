@@ -78,14 +78,20 @@ func test_every_board_word_is_inside_the_face_at_the_row_size() -> String:
 			var view: HubBoardView = stations.board_view(station)
 			var half: Vector2 = stations.screen(station).face_size() * 0.5
 			var picture: HubCrewPicture = HubCrewPicture.of(view)
+			var log: HubLogPicture = HubLogPicture.of(view)
+			var gauge_fonts: Array[int] = [int(HubLogLook.load_file()["figure_font_size"]),
+				int(HubLogLook.load_file()["caption_font_size"])]
 			for found: Node in view.find_children("*", "Label3D", true, false):
 				var label: Label3D = found
-				if picture != null and picture.card.is_ancestor_of(label):
-					continue  # The template card keeps to its own box (test_hub_crew_picture.gd).
+				if (picture != null and picture.card.is_ancestor_of(label)) or (log != null and log.card.is_ancestor_of(label)):
+					continue  # The template card keeps to its own box (test_hub_crew_picture.gd, test_hub_log_picture.gd).
+				var sizes: Array[int] = [int(screen["row_font_size"])]
+				if log != null and log.filled:
+					sizes = gauge_fonts  # The Logbook's gauges take their sizes from their look file (#1558).
 				var width: float = ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 					label.font_size).x * label.pixel_size
 				var at: Vector3 = HubScreenMeasure.in_space_of(label, view).origin
-				if result == "" and label.font_size != int(screen["row_font_size"]):
+				if result == "" and not sizes.has(label.font_size):
 					result = "\"%s\" is drawn at %d px" % [label.text, label.font_size]
 				var low: float = at.x - width * 0.5
 				if label.horizontal_alignment != HORIZONTAL_ALIGNMENT_CENTER:

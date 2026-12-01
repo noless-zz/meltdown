@@ -47,13 +47,13 @@ func test_a_small_font_fails_the_size_floor() -> String:
 	room.add_child(stations)
 	stations.open(STATIONS_TEST._hub(STATIONS_TEST._rich_profile()))
 	stations.update({})
-	# The Workbench's and the Crew Quarters' words are their cards' since #1647
-	# and #1557, sized by the station template (`test_hub_station_template.gd`);
-	# the Logbook writes rows.
-	STATIONS_TEST._use(stations, "logbook")
+	# The Workbench's, the Crew Quarters' and the Logbook's words are their
+	# cards' since #1647, #1557 and #1558, sized by the station template
+	# (`test_hub_station_template.gd`); the Launch station writes rows.
+	STATIONS_TEST._use(stations, "launch")
 	stations.advance(HubStations.SETTLE_SECONDS)
 	var worst: Dictionary = {"deg": INF, "px": INF, "contrast": INF, "text": "", "where": ""}
-	var problem: String = CHECK.judge_view(room, stations, look, "logbook", worst)
+	var problem: String = CHECK.judge_view(room, stations, look, "launch", worst)
 	room.free()
 	return "" if problem.contains("deg") else "16 px rows pass the size floor: \"%s\"" % problem
 

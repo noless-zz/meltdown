@@ -309,6 +309,68 @@
 				]
 			}
 		},
+		"logbook": {
+			"runs_started": {
+				"color": [0.4, 0.75, 1.0],
+				"parts": [
+					{"shape": "tri", "size": [0.5, 0.56], "at": [0.0, 0.14]},
+					{"shape": "rect", "size": [0.22, 0.24], "at": [0.0, -0.24]},
+					{"shape": "tri", "size": [0.22, 0.16], "at": [0.0, -0.42], "turn_deg": 180.0}
+				]
+			},
+			"runs_won": {
+				"color": [1.0, 0.85, 0.25],
+				"parts": [
+					{"shape": "ring", "size": [0.8, 0.36], "at": [0.0, 0.22]},
+					{"shape": "rect", "size": [0.5, 0.4], "at": [0.0, 0.2]},
+					{"shape": "rect", "size": [0.12, 0.2], "at": [0.0, -0.1]},
+					{"shape": "rect", "size": [0.46, 0.12], "at": [0.0, -0.26]}
+				]
+			},
+			"runs_lost": {
+				"color": [1.0, 0.35, 0.45],
+				"parts": [
+					{"shape": "rect", "size": [0.8, 0.16], "at": [0.0, 0.0], "turn_deg": 45.0},
+					{"shape": "rect", "size": [0.8, 0.16], "at": [0.0, 0.0], "turn_deg": -45.0}
+				]
+			},
+			"levels_escaped": {
+				"color": [0.45, 0.92, 0.55],
+				"parts": [
+					{"shape": "rect", "size": [0.6, 0.86], "at": [0.0, 0.0]},
+					{"shape": "rect", "size": [0.44, 0.72], "at": [0.0, -0.07], "color": [0.05, 0.06, 0.08]},
+					{"shape": "tri", "size": [0.32, 0.26], "at": [0.0, 0.1]},
+					{"shape": "rect", "size": [0.1, 0.26], "at": [0.0, -0.15]}
+				]
+			},
+			"deepest_level": {
+				"color": [0.75, 0.55, 1.0],
+				"parts": [
+					{"shape": "rect", "size": [0.8, 0.08], "at": [0.0, 0.38]},
+					{"shape": "rect", "size": [0.8, 0.08], "at": [0.0, 0.18]},
+					{"shape": "rect", "size": [0.12, 0.42], "at": [0.0, -0.02]},
+					{"shape": "tri", "size": [0.42, 0.3], "at": [0.0, -0.32], "turn_deg": 180.0}
+				]
+			},
+			"miners_rescued": {
+				"color": [1.0, 0.55, 0.2],
+				"parts": [
+					{"shape": "disc", "size": [0.26, 0.26], "at": [-0.16, 0.26]},
+					{"shape": "rect", "size": [0.4, 0.42], "at": [-0.16, -0.14]},
+					{"shape": "rect", "size": [0.34, 0.1], "at": [0.28, 0.0]},
+					{"shape": "rect", "size": [0.1, 0.34], "at": [0.28, 0.0]}
+				]
+			},
+			"components_banked": {
+				"color": [0.6, 0.95, 0.95],
+				"parts": [
+					{"shape": "rect", "size": [0.84, 0.6], "at": [0.0, -0.1]},
+					{"shape": "rect", "size": [0.84, 0.06], "at": [0.0, 0.06], "color": [0.05, 0.06, 0.08]},
+					{"shape": "rect", "size": [0.06, 0.6], "at": [0.0, -0.1], "color": [0.05, 0.06, 0.08]},
+					{"shape": "rect", "size": [0.34, 0.14], "at": [0.0, 0.3]}
+				]
+			}
+		},
 		"menu": {
 			"comfort_section": {
 				"color": [0.7, 0.78, 0.85],

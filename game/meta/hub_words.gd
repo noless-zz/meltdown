@@ -69,6 +69,7 @@ const PLACEHOLDERS: Dictionary[String, Array] = {
 	"stats_deepest_level": ["count"],
 	"stats_miners_rescued": ["count"],
 	"stats_components_banked": ["count"],
+	"stats_part": ["count", "amount"],
 	"face_locker_row": [],
 	"face_tree_row": [],
 	"locker_from": ["names"],

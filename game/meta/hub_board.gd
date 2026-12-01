@@ -7,8 +7,9 @@ extends RefCounted
 ## icon, count and what it gives as an attribute icon and a number, with the
 ## selected role's words on the template card) and, while a ship number's row
 ## is selected, the ship summary's attributes (#1357) as bars against stock.
-## The Logbook shows each counter as a figure with a short caption, and a
-## counter that is part of another (a won run of all runs) also as a bar.
+## The Logbook shows each counter as a gauge (`HubLogFigures`, #1558: its
+## icon, the number and a short caption, and for a part of another counter a
+## bar of that whole), with the selected counter's words on the template card.
 ##
 ## The stick still walks the station's rows; each row names the board item it
 ## stands for (`item`, or a summary row's `owns`), and the board marks that
@@ -21,7 +22,6 @@ const LOG_STATION: String = "logbook"
 const CREW_PREFIX: String = "crew:"
 const STATS_PREFIX: String = "stats:"
 const BAR: String = "bar"
-const TILE: String = "tile"
 
 
 ## Whether station `station` draws a board.
@@ -48,13 +48,14 @@ static func trim(model: HubModel, station: String, rows: Array[Dictionary]) -> A
 ## What station `station` draws for `rows` (its current rows) with `selected`
 ## the index of the selected one: {"kind": "board", "text_floor_m", "strip_height_m",
 ## "icon_size_m", "bar_length_m", "bar_height_m", "tile_height_m", "items": [..]}.
-## Each item has `type` ("figure", "bar" or "tile"), `id`, `selected` and `at`
-## (its middle on the face; a strip spans the face, a tile or figure has
+## Each item has `type` ("figure", "bar" or "gauge"), `id`, `selected` and `at`
+## (its middle on the face; a strip spans the face, a gauge or figure has
 ## `column` of `columns`), and:
 ## - a figure: as `HubCrewFigures.figures`; the drawing then also has
 ##   `caption`, the selected role's template card (`HubCrewFigures.card`);
 ## - a bar: `icon`, `figure`, `fill` and `mark` (current and stock, 0..1 of its length);
-## - a tile: `figure`, `caption`, and `fill` (0..1), or -1.0 for no bar.
+## - a gauge: as `HubLogFigures.figures`; the drawing then also has `caption`,
+##   the selected counter's template card (`HubLogFigures.card`).
 ## {} when the station draws no board.
 static func drawing(model: HubModel, station: String, rows: Array[Dictionary], selected: int) -> Dictionary:
 	if not shows(model, station):
@@ -64,7 +65,8 @@ static func drawing(model: HubModel, station: String, rows: Array[Dictionary], s
 	var items: Array[Dictionary] = []
 	var caption: Dictionary = {}
 	if station == LOG_STATION:
-		items = _tiles(model, chosen)
+		items = HubLogFigures.figures(model, chosen)
+		caption = HubLogFigures.card(model, chosen)
 	elif chosen.begins_with(HubSummaryRows.OWNS_PREFIX):
 		items = window(layout, bars(model, chosen))
 	else:
@@ -73,7 +75,7 @@ static func drawing(model: HubModel, station: String, rows: Array[Dictionary], s
 	var drawn: Dictionary = {"kind": "board", "text_floor_m": layout.text_floor_m, "strip_height_m": layout.strip_height_m,
 		"icon_size_m": layout.icon_size_m, "bar_length_m": layout.bar_length_m, "bar_height_m": layout.bar_height_m,
 		"tile_height_m": layout.tile_height_m, "items": items}
-	if station == CREW_STATION and not chosen.begins_with(HubSummaryRows.OWNS_PREFIX):
+	if station == LOG_STATION or not chosen.begins_with(HubSummaryRows.OWNS_PREFIX):
 		drawn["caption"] = caption
 	return drawn
 
@@ -95,26 +97,6 @@ static func bars(model: HubModel, chosen: String) -> Array[Dictionary]:
 		var id: String = HubSummaryRows.OWNS_PREFIX + str(entry["stat"])
 		out.append({"type": BAR, "id": id, "selected": id == chosen, "icon": attribute(model, entry["stat"]),
 			"figure": figure, "fill": clampf(current / full, 0.0, 1.0), "mark": clampf(stock / full, 0.0, 1.0)})
-	return out
-
-
-## One tile per Logbook counter, `tile_columns` to a line.
-static func _tiles(model: HubModel, chosen: String) -> Array[Dictionary]:
-	var layout: HubBoardLayout = model.config.boards
-	var counters: Dictionary = model.stats()
-	var out: Array[Dictionary] = []
-	for i: int in ProfileStats.KEYS.size():
-		var key: String = ProfileStats.KEYS[i]
-		var count: int = int(counters.get(key, 0))
-		var fill: float = -1.0
-		if layout.log_bars.has(key):
-			var whole: int = int(counters.get(layout.log_bars[key], 0))
-			fill = clampf(float(count) / float(whole), 0.0, 1.0) if whole > 0 else 0.0
-		var line: int = i / layout.tile_columns
-		out.append({"type": TILE, "id": STATS_PREFIX + key, "selected": STATS_PREFIX + key == chosen,
-			"figure": str(count), "caption": layout.log_captions[key], "fill": fill,
-			"column": i % layout.tile_columns, "columns": layout.tile_columns,
-			"at": Vector2(0.0, layout.top_y_m - layout.tile_height_m * (float(line) + 0.5))})
 	return out
 
 

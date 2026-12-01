@@ -173,6 +173,7 @@
 		"stats_deepest_level": "Deepest level {count}",
 		"stats_miners_rescued": "Rescued {count}",
 		"stats_components_banked": "Banked {count}",
+		"stats_part": "{count} of {amount} runs",
 		"face_locker_row": "Open Parts Locker",
 		"face_tree_row": "Back to tech tree",
 		"locker_from": "From {names}",
