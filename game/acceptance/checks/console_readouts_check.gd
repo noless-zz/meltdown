@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The `console_readouts` check (#1462, GFX-2, CMF-8, PLT-5, SLV-1, CMB-1,
-## ARC-4, DEV-6, decision record 0005), lane-b's file under
+## ARC-4, DEV-6, decision record 0005), lane-c's file under
 ## `acceptance/checks/`. In `suites/m6/look.json`:
 ##
 ##     {"id": "console_readouts", "replay": "res://acceptance/replays/slot_choice_replace.replay",
@@ -14,7 +14,9 @@ extends RefCounted
 ## scene's own `set_comfort_preset` builds that cockpit, this frame's values
 ## are shown on it, and every weapon slot, the held part and the carried count
 ## must read what the core holds, each read-out in the same place and span as
-## on preset 1. No node of the floating status panel may draw. One screenshot
+## on preset 1. No caption, value or bar may run off its own plate
+## (`ConsoleBoxes.spill_problem`, #1684). No node of the floating status
+## panel may draw. One screenshot
 ## per preset, `<step id>_preset<n>.png` under `m6/`. The preset in force
 ## before is put back; the simulation never notices (the step's `final_hash`).
 
@@ -72,6 +74,9 @@ static func judge_presets(frame: CockpitFrame, session: LocalSession, panel: Sta
 		var console: ConsoleReadouts = ConsoleReadouts.of_frame(frame)
 		ConsoleReadouts.feed(frame, values)
 		var found: String = _preset_problem(console, want, first, number, measurements)
+		if found == "" and console != null:
+			found = ConsoleBoxes.spill_problem(ConsoleBoxes.boxes(ConsoleGauges.of_frame(frame), console))
+			measurements["preset%d_spill" % number] = found
 		if problem == "" and found != "":
 			problem = "preset %d: %s" % [number, found]
 		shots.append(str(shoot.call(number)))
