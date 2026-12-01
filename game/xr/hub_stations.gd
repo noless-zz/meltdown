@@ -8,7 +8,9 @@ extends Node3D
 ## at one highlights it; A uses the highlighted station. Inside it the stick up
 ## and down moves the row and A presses it, as on the panel; stick left goes
 ## back to choosing a station. Every press is a dev menu named action (decision
-## record 0009), so the controls stay remappable (PLT-5).
+## record 0009), so the controls stay remappable (PLT-5). One push steps once;
+## a held stick repeats at the template's pace (`HubStickRepeat`, #1654), the
+## same on every station.
 ##
 ## The station in use shows the hub text's window of its rows and the selected
 ## row's note (#1300), from the hub text (`meta/hub_text.gd`, chosen with its
@@ -51,7 +53,8 @@ var last_acted: String = ""
 var _labels: Dictionary[String, String] = {}
 var _points: Dictionary[String, Vector3] = {}
 var _screens: Dictionary[String, HubStationScreen] = {}
-var _held: Dictionary = {}
+## Turns held actions into steps; time reaches it through `advance`.
+var stepper: HubStickRepeat
 var _reason: String = ""
 var _pointed: String = ""
 ## The slot the aim was last on inside a station, as `_pointed` for stations.
@@ -75,6 +78,7 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 	visible = false
 	_room = room
 	_screen_look = screen
+	stepper = HubStickRepeat.new(_template)
 	if room == null or not room.is_built():
 		return
 	_icons = HubIcons.load_file()
@@ -101,6 +105,7 @@ func _process(delta: float) -> void:
 ## Moves every screen `seconds` on towards where it is heading: the one in use
 ## forward, the others back.
 func advance(seconds: float) -> void:
+	stepper.advance(seconds)
 	for id: String in ids:
 		_screens[id].advance(seconds)
 	if keep != null:
@@ -128,9 +133,7 @@ func open(p_hub: Object) -> void:
 	highlighted = 0
 	_reason = ""
 	_pointed = ""
-	_held = {}
-	for action: String in HubPanel.ACTIONS:
-		_held[action] = true
+	stepper.hold_all()
 	if keep != null:
 		keep.prepare(self, _views.values(), _refresh)  # Under the arrival fade: nothing is made once the pilot looks.
 	visible = true
@@ -153,19 +156,15 @@ func highlighted_id() -> String:
 	return ids[highlighted] if has_stations() else ""
 
 
-## One frame of named actions, as `HubPanel.update`: each counts once, on the
-## frame it is pressed, and the first one pressed wins the frame. A press of A
+## One frame of named actions, as `HubPanel.update`, through the stepper: a
+## push counts on its frame, and a held step repeats (the rows inside a
+## station, the stations while choosing; never stick left's way back). A press of A
 ## inside a station returns {"pressed": <the hub text's selected()>, "reason":
 ## <its press() result>}; every other frame returns {}.
 func update(held: Dictionary) -> Dictionary:
 	if not visible or hub == null or not has_stations():
 		return {}
-	var acted: String = ""
-	for action: String in HubPanel.ACTIONS:
-		var down: bool = bool(held.get(action, false))
-		if down and not bool(_held.get(action, false)) and acted == "":
-			acted = action
-		_held[action] = down
+	var acted: String = stepper.read(held, HubPanel.ROW_STEPS.keys() if in_use != "" else HubPanel.PAGE_STEPS.keys())
 	last_acted = acted
 	if acted == "":
 		return {}

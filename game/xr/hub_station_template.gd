@@ -29,6 +29,10 @@ extends RefCounted
 ## - `min_target_deg`: the least angle anything selectable on the picture must
 ##   subtend from the seat with the station in use, so the aim ray finds it.
 ## - `min_card_icon_deg`: the least angle a card icon must subtend from the seat.
+## - `repeat_delay_s`, `repeat_interval_s`: a held stick steps once on the push,
+##   again after the delay, then once per interval (`HubStickRepeat`, #1654).
+## - `stick_press`, `stick_release`: how far the analog stick must go to push a
+##   direction, and how far back it must come before it counts as let go.
 ##
 ## `problem` holds the card's letters to the measured limits of #1359
 ## (`hub_screen.json`'s `min_text_deg` and `min_text_px`) at the distance the
@@ -50,6 +54,10 @@ const RANGES: Dictionary[String, Array] = {
 	"max_numbers": [0.0, 4.0],
 	"min_target_deg": [0.5, 20.0],
 	"min_card_icon_deg": [0.5, 20.0],
+	"repeat_delay_s": [0.1, 2.0],
+	"repeat_interval_s": [0.05, 2.0],
+	"stick_press": [0.2, 1.0],
+	"stick_release": [0.05, 1.0],
 }
 const WHOLE_KEYS: Array[String] = ["card_font_size", "max_numbers"]
 const TEXT_KEYS: Array[String] = ["number_join"]
@@ -70,7 +78,8 @@ static func fallback() -> Dictionary:
 	return {"picture_left_m": -0.168, "picture_right_m": 0.046, "card_left_m": 0.054, "card_right_m": 0.166,
 		"card_top_m": 0.066, "card_bottom_m": -0.106, "card_font_size": 32.0, "card_icon_m": 0.024,
 		"row_gap_m": 0.004, "item_gap_m": 0.004, "short_ring": 1.35, "max_numbers": 2.0, "number_join": "  ",
-		"min_target_deg": 2.5, "min_card_icon_deg": 1.8}
+		"min_target_deg": 2.5, "min_card_icon_deg": 1.8, "repeat_delay_s": 0.45, "repeat_interval_s": 0.2,
+		"stick_press": 0.6, "stick_release": 0.45}
 
 
 ## The template with numbers as floats, or a dictionary holding only
@@ -118,6 +127,8 @@ static func _check_places(template: Dictionary) -> Dictionary:
 		return {"error": "\"card_bottom_m\" leaves the card lower than two icons"}
 	if template["card_left_m"] < template["picture_right_m"] and template["card_right_m"] > template["picture_left_m"]:
 		return {"error": "\"card_left_m\" puts the card over the picture"}
+	if template["stick_release"] >= template["stick_press"]:
+		return {"error": "\"stick_release\" must be below \"stick_press\", or a resting stick steps again"}
 	return template
 
 
