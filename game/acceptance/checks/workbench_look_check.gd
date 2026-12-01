@@ -20,6 +20,10 @@ extends RefCounted
 ## and every node's pick target the template's `min_target_deg`. One
 ## screenshot is saved (skipped on a headless display). Whether the tree and
 ## card read at a glance stays a headset check.
+##
+## Then the confirm and back cues (#1663): in right- and left-handed mode both
+## stand in the template's one cue place, naming A and then X
+## (`AcceptanceStationCuesLook`).
 
 const CHECK: String = "workbench_look"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
@@ -93,6 +97,9 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 	if target < wanted:
 		return [AcceptanceReport.RESULT_FAIL, "a node's pick target is %.2f° from the seat, the template asks %.2f°" % [
 			target, wanted]]
+	var cues: String = AcceptanceStationCuesLook.problem(runner.main, hub.stations, STATION, measurements)  # #1663, both hands.
+	if cues != "":
+		return [AcceptanceReport.RESULT_FAIL, cues]
 	measurements["screenshot"] = _screenshot(runner, step_id)
 	return [AcceptanceReport.RESULT_PASS, "the tree paints %.2f of the picture side (at least %.2f asked), card %s" %
 		[picture.picture_share, picture.min_picture_share(), picture.card.words()]]

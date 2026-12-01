@@ -19,6 +19,10 @@ extends RefCounted
 ## nothing but counts and numbers on the figures; each role icon at least the
 ## look file's `min_icon_deg` from the seat. One screenshot is saved (skipped
 ## on a headless display). Whether the crew read at a glance stays a headset check.
+##
+## Then the confirm and back cues (#1663): in right- and left-handed mode both
+## stand in the template's one cue place, naming A and then X
+## (`AcceptanceStationCuesLook`).
 
 const CHECK: String = "crew_look"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
@@ -77,6 +81,9 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 			problem = "a role icon is %.2f° from the seat, the look file asks %.2f°" % [deg, picture.min_icon_deg()]
 	if problem != "":
 		return [AcceptanceReport.RESULT_FAIL, problem]
+	var cues: String = AcceptanceStationCuesLook.problem(runner.main, hub.stations, HubBoard.CREW_STATION, measurements)  # #1663, both hands.
+	if cues != "":
+		return [AcceptanceReport.RESULT_FAIL, cues]
 	measurements["screenshot"] = SHIP_CHECK._screenshot(runner, step_id, "crew")
 	return [AcceptanceReport.RESULT_PASS, "%d figures cover %.2f of the picture side (at least %.2f asked), card %s" %
 		[view.items.size(), picture.picture_share, picture.min_picture_share(), picture.card.words()]]

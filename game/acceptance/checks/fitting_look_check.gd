@@ -24,6 +24,10 @@ extends RefCounted
 ## saved (skipped on a headless display).
 ## Whether the picture reads well, and as one design with the Workbench, stays
 ## a headset check.
+##
+## Then the confirm and back cues (#1663): in right- and left-handed mode both
+## stand in the template's one cue place, naming A and then X
+## (`AcceptanceStationCuesLook`).
 
 const CHECK: String = "fitting_look"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
@@ -103,6 +107,9 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 			problem = "a slot's pick target is %.2f° from the seat, the template asks %.2f°" % [target, wanted]
 	if problem != "":
 		return [AcceptanceReport.RESULT_FAIL, problem]
+	var cues: String = AcceptanceStationCuesLook.problem(runner.main, hub.stations, HubFitBay.STATION, measurements)  # #1663, both hands.
+	if cues != "":
+		return [AcceptanceReport.RESULT_FAIL, cues]
 	measurements["screenshot"] = SHIP_CHECK._screenshot(runner, step_id, "picture")
 	return [AcceptanceReport.RESULT_PASS, "the ship covers %.2f of the picture side (at least %.2f asked), card %s" %
 		[picture.picture_share, picture.min_picture_share(), picture.card.words()]]
