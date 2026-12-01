@@ -118,6 +118,7 @@
 		"crew_row": "{role} ×{count}",
 		"crew_capped_row": "{role} ×{count} (max)",
 		"crew_note": "+{amount} {stat}",
+		"crew_count": "×{count}",
 		"store_row": "{name} x{count}",
 		"store_uses": "For {names}",
 		"store_uses_more": "For {names} +{count}",

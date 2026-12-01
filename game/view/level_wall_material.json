@@ -11,7 +11,16 @@
 			"normal_strength": 0.4,
 			"bevel_strength": 0.5,
 			"bevel_width_m": 0.06,
-			"triplanar_sharpness": 4.0
+			"triplanar_sharpness": 4.0,
+			"strata_strength": 0.5,
+			"strata_spacing_m": 0.45,
+			"vein_glow": 0.25,
+			"vein_scale_m": 1.4,
+			"dot_glow": 0.6,
+			"dot_share": 0.2,
+			"detail_red": 0.35,
+			"detail_green": 0.75,
+			"detail_blue": 0.85
 		}
 	}
 }
