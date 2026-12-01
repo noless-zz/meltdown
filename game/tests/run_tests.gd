@@ -11,10 +11,13 @@ extends SceneTree
 ## After the totals it prints `SLOW <ms> <file>` for the slowest files and the
 ## total time, so the CI log shows where the job's minutes go (issue #1138).
 ## `-- --only=<prefix>` runs only files whose name starts with the prefix, for
-## local runs; CI passes nothing and runs every file.
+## local runs. `-- --shard=<i>/<n>` (or `-- --shard <i>/<n>`) runs only the files
+## of part i of n, picked by file name (`shard_rule.gd`); CI runs the parts as
+## parallel jobs (issue #1636). Without it every file runs.
 
 const TESTS_DIR: String = "res://tests"
 const RunnerCore := preload("res://tests/runner_core.gd")
+const ShardRule := preload("res://tests/shard_rule.gd")
 const SLOW_FILES_SHOWN: int = 15
 const ONLY_FLAG: String = "--only="
 
@@ -25,6 +28,14 @@ func _init() -> void:
 	var times: Dictionary = {}
 	var started_usec: int = Time.get_ticks_usec()
 	var only: String = _only_prefix()
+	var shard: Dictionary = ShardRule.parse(OS.get_cmdline_user_args())
+	if shard["error"] != "":
+		printerr(shard["error"])
+		quit(1)
+		return
+	var shard_index: int = shard["index"]
+	var shard_count: int = shard["count"]
+	var shard_files: int = 0
 	var dir: DirAccess = DirAccess.open(TESTS_DIR)
 	if dir == null:
 		printerr("Cannot open ", TESTS_DIR)
@@ -37,6 +48,9 @@ func _init() -> void:
 			continue
 		if not file.begins_with(only):
 			continue
+		if not ShardRule.runs(file, shard_index, shard_count):
+			continue
+		shard_files += 1
 		var result: Dictionary = RunnerCore.run_file(TESTS_DIR + "/" + file, file)
 		count += result["count"]
 		failures += result["failures"]
@@ -46,6 +60,8 @@ func _init() -> void:
 				print(line)
 			else:
 				printerr(line)
+	if shard_count > 1:
+		print("Shard ", shard_index, "/", shard_count, ": ", shard_files, " files")
 	print(count, " tests, ", failures, " failed")
 	for line: String in RunnerCore.slow_lines(times, SLOW_FILES_SHOWN):
 		print(line)
