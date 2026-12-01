@@ -8,9 +8,9 @@ extends RefCounted
 ## `ShipLoadout.from_data` reads, so an empty fitting is exactly the ship file.
 ##
 ## What fits where, today:
-## - A `weapon` upgrade fits a primary slot. Secondary slots refuse every
-##   upgrade: the simulation has no secondary weapons yet (decision record 0004),
-##   so no weapon upgrade is of the secondary kind.
+## - A `weapon` upgrade fits a primary slot and a `secondary` upgrade a
+##   secondary slot (#1650); each refuses the other, since the primary trigger
+##   never spends ammunition and the secondary one does (#1553).
 ## - A `module` upgrade fits a utility slot, and only once core knows its module
 ##   (`ShipLoadout.UTILITY_MODULE_KINDS`), since the run would reject it otherwise.
 ## - A `shield`, `hull` or `engine` upgrade fits only the part slot of its own
@@ -241,8 +241,8 @@ static func _read_parts(value: Variant, into: Dictionary[String, String]) -> Str
 static func _slot_reason(kind: String, upgrade: UpgradeDef) -> String:
 	if PART_KEYS.has(upgrade.kind):
 		return "\"%s\" is kind %s, it fits only the %s slot" % [upgrade.id, upgrade.kind, upgrade.kind]
-	if kind == SECONDARY:
-		return "\"%s\" cannot go in a secondary slot: there are no secondary weapons yet" % upgrade.id
+	if kind == SECONDARY and upgrade.kind != "secondary":
+		return "\"%s\" is a %s, only a secondary weapon fits a secondary slot" % [upgrade.id, upgrade.kind]
 	if kind == PRIMARY and upgrade.kind != "weapon":
 		return "\"%s\" is a %s, only a weapon fits a primary slot" % [upgrade.id, upgrade.kind]
 	if kind == UTILITY and upgrade.kind != "module":

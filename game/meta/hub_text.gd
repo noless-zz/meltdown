@@ -32,7 +32,7 @@ const ACTION_STRIP: String = "strip"
 const ACTION_FACE: String = "face"
 ## Upgrade kind that fits each slot kind; a kind not listed offers no upgrade.
 ## A part slot (#1094) takes only upgrades of its own kind.
-const FITS: Dictionary[String, String] = {"primary": "weapon", "utility": "module",
+const FITS: Dictionary[String, String] = {"primary": "weapon", "secondary": "secondary", "utility": "module",
 	"shield": "shield", "hull": "hull", "engine": "engine"}
 
 var model: HubModel

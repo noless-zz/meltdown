@@ -76,6 +76,23 @@ func missing(id: String, crafted: Array[String], banked: Dictionary) -> String:
 	return ""
 
 
+## "" when every upgrade that grants a weapon names a weapon of its own slot
+## kind (`UpgradeDef.check_weapon`, #1650), otherwise the problem starting with
+## the upgrade's file name. `weapon_texts` maps weapon id to the text of its
+## file; a missing one is a problem too.
+func check_weapons(weapon_texts: Dictionary) -> String:
+	for upgrade: UpgradeDef in upgrades:
+		if not UpgradeDef.WEAPON_SLOT_KINDS.has(upgrade.kind):
+			continue
+		var weapon: WeaponDef = null
+		if typeof(weapon_texts.get(upgrade.grants)) == TYPE_STRING:
+			weapon = WeaponDef.parse_json(weapon_texts[upgrade.grants])
+		var message: String = upgrade.check_weapon(weapon)
+		if message != "":
+			return "%s: %s" % [_file_of[upgrade.id], message]
+	return ""
+
+
 ## Checks what single files cannot: every `requires` names an upgrade, the
 ## links form no cycle, and each tier is above the tiers it requires.
 func _check_links() -> String:

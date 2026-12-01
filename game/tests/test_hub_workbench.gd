@@ -106,7 +106,7 @@ func test_every_shipped_upgrade_has_named_numbers() -> String:
 func test_each_upgrade_shows_what_it_unlocks_by_name() -> String:
 	var model: HubModel = _model()
 	var slug: Array[String] = HubCraftRows.texts(HubCraftRows.unlocks_lines(model, "slug_thrower"))
-	if slug != ["Unlocks: Drift Mortar"]:
+	if slug != ["Unlocks: Breaker Charge", "Unlocks: Drift Mortar"]:  # Breaker Charge since #1650.
 		return "slug thrower unlocks %s" % [slug]
 	for upgrade: UpgradeDef in model.tree.upgrades:
 		var text: String = "\n".join(HubCraftRows.texts(HubCraftRows.unlocks_lines(model, upgrade.id)))

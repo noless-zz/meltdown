@@ -13,7 +13,8 @@ var id: String = ""
 var display_name: String = ""
 ## Branch of the tree, one of `BRANCHES` (CRF-6).
 var branch: String = ""
-## What the upgrade is, one of `KINDS`, as CRF-3 lists them.
+## What the upgrade is, one of `KINDS`, as CRF-3 lists them. A `weapon` is a
+## primary weapon and a `secondary` a secondary one (CMB-1, #1650).
 var kind: String = ""
 ## Depth of the upgrade in its branch, 1 or more. Must be above the tier of
 ## every upgrade it requires.
@@ -22,13 +23,17 @@ var tier: int = 1
 var requires: Array[String] = []
 ## Component kind id to whole count above 0, spent when crafting.
 var cost: Dictionary[String, int] = {}
-## Id of the part or module crafting makes available. For a weapon it names a
-## file in `res://data/weapons/`.
+## Id of the part or module crafting makes available. For a weapon or a
+## secondary it names a file in `res://data/weapons/`.
 var grants: String = ""
 
 const KEYS: Array[String] = ["id", "name", "branch", "kind", "tier", "requires", "cost", "grants"]
 const BRANCHES: Array[String] = ["weapons", "defence", "engines", "utility"]
-const KINDS: Array[String] = ["weapon", "shield", "hull", "engine", "module"]
+const KINDS: Array[String] = ["weapon", "secondary", "shield", "hull", "engine", "module"]
+## Kinds that grant a weapon file, each with the `WeaponDef.slot_kind` its
+## weapon must have, so a primary never crafts into a secondary slot (#1650).
+const WEAPON_SLOT_KINDS: Dictionary[String, String] = {"weapon": WeaponDef.SLOT_PRIMARY,
+	"secondary": WeaponDef.SLOT_SECONDARY}
 const NAME_MAX_LENGTH: int = 64
 
 ## Set by `parse_json` when the text was rejected; empty otherwise.
@@ -83,6 +88,23 @@ static func parse_json(text: String) -> UpgradeDef:
 		upgrade.cost[str(component)] = int(cost_data[component])
 	upgrade.grants = data["grants"]
 	return upgrade
+
+
+## "" when `weapon`, the parsed file `grants` names, is the kind of weapon this
+## upgrade's kind fits, otherwise the problem naming key "grants". An upgrade
+## that grants no weapon always passes. Core never opens the weapon file, so
+## the caller hands it over, as `UpgradeTree.check_weapons` does.
+func check_weapon(weapon: WeaponDef) -> String:
+	if not WEAPON_SLOT_KINDS.has(kind):
+		return ""
+	if weapon == null:
+		return "key \"grants\" names weapon \"%s\", which has no data" % grants
+	if weapon.error != "":
+		return "key \"grants\" names weapon \"%s\": %s" % [grants, weapon.error]
+	if weapon.slot_kind != WEAPON_SLOT_KINDS[kind]:
+		return "key \"grants\" names \"%s\", a %s weapon; a %s upgrade needs a %s weapon" % [grants,
+			weapon.slot_kind, kind, WEAPON_SLOT_KINDS[kind]]
+	return ""
 
 
 static func _check_name(value: Variant) -> String:
