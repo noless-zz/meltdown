@@ -141,7 +141,7 @@ func test_shipped_ids_match_files_and_weapons_exist() -> String:
 	for upgrade: UpgradeDef in _shipped().upgrades:
 		if not files.has(upgrade.id + ".json"):
 			return "upgrade %s is not in %s.json" % [upgrade.id, upgrade.id]
-		if upgrade.kind == "weapon" and not weapons.has(upgrade.grants + ".json"):
+		if UpgradeDef.WEAPON_SLOT_KINDS.has(upgrade.kind) and not weapons.has(upgrade.grants + ".json"):
 			return "weapon upgrade %s grants %s, not a file in %s" % [upgrade.id, upgrade.grants, WEAPONS_DIR]
 	return ""
 

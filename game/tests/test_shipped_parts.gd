@@ -47,7 +47,7 @@ func test_tree_and_parts_load() -> String:
 func test_every_non_weapon_grant_has_a_part_of_its_kind() -> String:
 	var parts: Dictionary[String, ShipPartDef] = _parts()
 	for upgrade: UpgradeDef in _tree().upgrades:
-		if upgrade.kind == "weapon":
+		if UpgradeDef.WEAPON_SLOT_KINDS.has(upgrade.kind):  # Weapons and secondaries grant weapon files.
 			continue
 		if not parts.has(upgrade.grants):
 			return "upgrade %s grants %s, which has no part file" % [upgrade.id, upgrade.grants]

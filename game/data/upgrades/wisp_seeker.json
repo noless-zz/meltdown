@@ -1,0 +1,15 @@
+{
+	"id": "wisp_seeker",
+	"name": "Wisp Seeker",
+	"branch": "weapons",
+	"kind": "secondary",
+	"tier": 2,
+	"requires": [
+		"needle_gun"
+	],
+	"cost": {
+		"cell_salts": 2,
+		"circuit_shards": 3
+	},
+	"grants": "wisp_seeker"
+}

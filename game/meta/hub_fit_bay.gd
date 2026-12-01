@@ -20,7 +20,7 @@ const STATION: String = "fit"
 ## Takes a slot into the choice of what goes in it.
 const ACTION_SLOT: String = "slot"
 ## `HubIcons` group of each upgrade kind; a ship part is drawn by its family.
-const ICON_GROUPS: Dictionary[String, String] = {"weapon": "weapon", "module": "utility",
+const ICON_GROUPS: Dictionary[String, String] = {"weapon": "weapon", "secondary": "weapon", "module": "utility",
 	"shield": "part_family", "hull": "part_family", "engine": "part_family"}
 
 

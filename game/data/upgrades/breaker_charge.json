@@ -1,0 +1,15 @@
+{
+	"id": "breaker_charge",
+	"name": "Breaker Charge",
+	"branch": "weapons",
+	"kind": "secondary",
+	"tier": 2,
+	"requires": [
+		"slug_thrower"
+	],
+	"cost": {
+		"circuit_shards": 3,
+		"scrap_alloy": 3
+	},
+	"grants": "breaker_charge"
+}

@@ -18,7 +18,7 @@ func test_every_weapon_grant_has_a_weapon_file_that_loads() -> String:
 		return tree.error
 	var checked: int = 0
 	for upgrade: UpgradeDef in tree.upgrades:
-		if upgrade.kind != "weapon":
+		if not UpgradeDef.WEAPON_SLOT_KINDS.has(upgrade.kind):  # Secondaries too (#1650).
 			continue
 		var path: String = WEAPONS_DIR.path_join(upgrade.grants + ".json")
 		if not FileAccess.file_exists(path):
@@ -26,6 +26,9 @@ func test_every_weapon_grant_has_a_weapon_file_that_loads() -> String:
 		var weapon: WeaponDef = WeaponDef.parse_json(FileAccess.get_file_as_string(path))
 		if weapon.error != "":
 			return "weapon %s does not load: %s" % [upgrade.grants, weapon.error]
+		var problem: String = upgrade.check_weapon(weapon)
+		if problem != "":
+			return "upgrade %s: %s" % [upgrade.id, problem]
 		checked += 1
 	if checked == 0:
 		return "no weapon upgrade shipped"

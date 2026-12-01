@@ -69,7 +69,7 @@ func effects(upgrade: UpgradeDef) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var id: String = upgrade.grants
 	match upgrade.kind:
-		"weapon":
+		"weapon", "secondary":
 			return weapon_effects(id)
 		"module":
 			for key: Variant in modules.get(id, {}):
