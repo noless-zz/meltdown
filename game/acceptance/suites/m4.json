@@ -96,6 +96,13 @@
 			"checks": ["no_script_errors", "craft_and_fit"]
 		},
 		{
+			"id": "secondary_fitted",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"profile": "res://acceptance/fittings/secondary_fitted_profile.json",
+			"checks": ["no_script_errors", "secondary_fitted"]
+		},
+		{
 			"id": "suspend_resume",
 			"run": 12345,
 			"replay": "res://acceptance/replays/run_advances.replay",

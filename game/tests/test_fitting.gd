@@ -154,7 +154,7 @@ func test_refused_for_a_weapon_in_a_utility_slot() -> String:
 
 func test_refused_for_a_weapon_in_a_secondary_slot() -> String:
 	return _refused(_fitting(["", ""], ["needle_gun", ""]), _all_crafted(_tree()),
-		"secondary[0]: \"needle_gun\" cannot go in a secondary slot: there are no secondary weapons yet")
+		"secondary[0]: \"needle_gun\" is a weapon, only a secondary weapon fits a secondary slot")
 
 
 func test_refused_for_a_slot_the_ship_does_not_have() -> String:

@@ -187,7 +187,7 @@ func test_non_weapon_upgrades_grant_a_part_of_their_kind() -> String:
 		return tree.error
 	var parts: Dictionary = _shipped()
 	for upgrade: UpgradeDef in tree.upgrades:
-		if upgrade.kind == "weapon":
+		if UpgradeDef.WEAPON_SLOT_KINDS.has(upgrade.kind):  # Weapons and secondaries grant weapon files.
 			continue
 		var file: String = upgrade.grants + ".json"
 		if not parts.has(file):
