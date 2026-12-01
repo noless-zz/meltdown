@@ -14,7 +14,11 @@ extends RefCounted
 ##        "roughness_noise": 0..0.5, "metallic": 0..1, "metal_share": 0..1,
 ##        "metal_roughness": 0.2..1, "normal_strength": 0..1.5,
 ##        "bevel_strength": 0..1.5, "bevel_width_m": 0.01..0.25,
-##        "triplanar_sharpness": 1..16}}}
+##        "triplanar_sharpness": 1..16,
+##        "strata_strength": 0..1, "strata_spacing_m": 0.1..4,
+##        "vein_glow": 0..0.5, "vein_scale_m": 0.5..10,
+##        "dot_glow": 0..2, "dot_share": 0..1,
+##        "detail_red": 0..1, "detail_green": 0..1, "detail_blue": 0..1}}}
 ##
 ## What each key does:
 ## - `noise_scale_m`: size of the largest blotch of wear; two finer octaves
@@ -29,6 +33,22 @@ extends RefCounted
 ##   the owner's note on thin-looking walls).
 ## - `triplanar_sharpness`: how hard the three projections blend on a slanted
 ##   face; boxes are axis-aligned, so only slanted faces see it.
+##
+## Wall centres (#1645): the owner found the middle of a wall face bare and
+## black, so a corridor only read once an edge strip came into view. These
+## keys put form and a faint glow on the faces themselves, with no new light,
+## no brighter ambient and no screen pass:
+## - `strata_strength` and `strata_spacing_m`: level rock strata on the side
+##   walls, bands about that far apart that dent the normal and shade the
+##   colour, so the headlight and the edge light show the wall's form.
+## - `vein_glow` and `vein_scale_m`: thin mineral veins, self-lit at that
+##   energy in patches about that size, on every face; seen before any light
+##   reaches the wall.
+## - `dot_glow` and `dot_share`: a dim indicator dot near the middle of that
+##   share of the wall plates, self-lit at that energy.
+## - `detail_red`, `detail_green` and `detail_blue`: the colour of the veins
+##   and dots. Three numbers rather than a list, so every key is one uniform.
+## Veins and dots fade out far away like the plating, so they do not shimmer.
 ##
 ## A missing key takes its value from `NEUTRAL`, which draws the walls exactly
 ## as before this file (no noise, no metal, flat normals). A missing or
@@ -48,6 +68,15 @@ const RANGES: Dictionary[String, Array] = {
 	"bevel_strength": [0.0, 1.5],
 	"bevel_width_m": [0.01, 0.25],
 	"triplanar_sharpness": [1.0, 16.0],
+	"strata_strength": [0.0, 1.0],
+	"strata_spacing_m": [0.1, 4.0],
+	"vein_glow": [0.0, 0.5],
+	"vein_scale_m": [0.5, 10.0],
+	"dot_glow": [0.0, 2.0],
+	"dot_share": [0.0, 1.0],
+	"detail_red": [0.0, 1.0],
+	"detail_green": [0.0, 1.0],
+	"detail_blue": [0.0, 1.0],
 }
 
 ## Values that draw the walls as they were before this file (the current look).
@@ -62,6 +91,15 @@ const NEUTRAL: Dictionary = {
 	"bevel_strength": 0.0,
 	"bevel_width_m": 0.05,
 	"triplanar_sharpness": 4.0,
+	"strata_strength": 0.0,
+	"strata_spacing_m": 0.6,
+	"vein_glow": 0.0,
+	"vein_scale_m": 3.0,
+	"dot_glow": 0.0,
+	"dot_share": 0.0,
+	"detail_red": 1.0,
+	"detail_green": 1.0,
+	"detail_blue": 1.0,
 }
 
 ## The shader uniform each key sets.
@@ -76,6 +114,15 @@ const UNIFORMS: Dictionary[String, String] = {
 	"bevel_strength": "bevel_strength",
 	"bevel_width_m": "bevel_width",
 	"triplanar_sharpness": "triplanar_sharpness",
+	"strata_strength": "strata_strength",
+	"strata_spacing_m": "strata_spacing",
+	"vein_glow": "vein_glow",
+	"vein_scale_m": "vein_scale",
+	"dot_glow": "dot_glow",
+	"dot_share": "dot_share",
+	"detail_red": "detail_red",
+	"detail_green": "detail_green",
+	"detail_blue": "detail_blue",
 }
 
 
