@@ -44,6 +44,12 @@ func fill() -> float:
 	return 0.0
 
 
+## Where a sweeping block stands on a bar, 0..1, or -1 for none: a
+## sign of life while the bar's share is unknown (#1652).
+func pulse() -> float:
+	return -1.0
+
+
 ## The words after the entry's label, the note included.
 func value_text() -> String:
 	var note: String = note_text()

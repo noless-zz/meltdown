@@ -36,6 +36,8 @@ var download: UpdateDownload = null
 ## Null off Android: then a checked download is only passed on.
 var install: UpdateInstall = null
 var tap: MenuTap = MenuTap.new()
+## How the download is going, drawn by the base's sign and the menu (#1652).
+var progress: UpdateProgress = UpdateProgress.load_file()
 ## Offered each tap first; returning true takes it. The break prompt (#716) sets it.
 var tap_taker: Callable = Callable()
 
@@ -118,10 +120,12 @@ func press_menu(held: bool, now: float = MenuTap.steady_seconds()) -> void:
 		request.check_on_request()
 
 
-## Once per frame: steps a running download.
-func step() -> void:
+## Once per frame: steps a running download and reads its progress at the
+## steady clock `now`.
+func step(now: float = MenuTap.steady_seconds()) -> void:
 	if request != null and download_busy():
 		download.step()
+	progress.observe(download if request != null else null, now)
 
 
 func download_busy() -> bool:

@@ -9,8 +9,12 @@ extends Node3D
 ## Where it stands and what it says are data (`UpdateSignLook`). It is hung
 ## under the home base room, whose origin is the seat's eye point, and turns its
 ## face to that point; it is drawn on the room's layer, which the camera shows
-## alone at the base. Text only, unshaded and still (CMF-3); it reads no
-## simulation state and writes none (MP-2, ARC-3).
+## alone at the base. Unshaded and still but for the progress bar's sweep
+## (CMF-3); it reads no simulation state and writes none (MP-2, ARC-3).
+##
+## While the build downloads, a progress bar under the two lines draws the
+## download's `UpdateProgress` (#1652), and after a failure the hint names
+## the retry.
 
 const NODE_NAME: String = "UpdateSign"
 const TEXT_COLOR: Color = Color(1.0, 0.85, 0.3)
@@ -18,6 +22,8 @@ const TEXT_COLOR: Color = Color(1.0, 0.85, 0.3)
 var look: UpdateSignLook
 ## The build the sign names; "" while hidden.
 var version: String = ""
+## Under the lines; hidden while nothing downloads (#1652).
+var progress_bar: UpdateProgressBar
 var _lines: Array[Label3D] = []
 
 
@@ -40,6 +46,10 @@ func _init(p_look: UpdateSignLook = UpdateSignLook.load_file()) -> void:
 		label.layers = DevMenu.LAYERS
 		add_child(label)
 		_lines.append(label)
+	progress_bar = UpdateProgressBar.new(look.pixel_size_m, int(look.font_size),
+		look.line_pitch_m * 0.75)
+	progress_bar.position = Vector3(0.0, -look.line_pitch_m * 1.75, 0.0)
+	add_child(progress_bar)
 	visible = false
 
 
@@ -64,9 +74,25 @@ func show_version(p_version: String) -> void:
 	visible = not shown.is_empty()
 
 
+## Draws `progress` under the lines while the sign shows; after a failure the
+## hint line offers the retry instead.
+func show_progress(progress: UpdateProgress) -> void:
+	progress_bar.show_progress(progress if visible else null)
+	if not visible:
+		return
+	var retry: bool = progress != null and progress.can_retry()
+	var hint: String = look.lines(version)[1]
+	var text: String = look.retry_text.replace("{version}", version) if retry else hint
+	if _lines[1].text != text:
+		_lines[1].text = text
+
+
+## The lines shown, then the progress bar's line while it shows.
 func texts() -> Array[String]:
 	var shown: Array[String] = []
 	for label: Label3D in _lines:
 		if visible and label.text != "":
 			shown.append(label.text)
+	if visible and progress_bar.visible and progress_bar.line.text != "":
+		shown.append(progress_bar.line.text)
 	return shown

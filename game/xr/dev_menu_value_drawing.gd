@@ -10,6 +10,8 @@ extends Node3D
 ## (ARC-3, MP-2).
 
 const NODE_NAME: String = "Value"
+## The sweeping block's share of a bar (#1652).
+const PULSE_SHARE: float = 0.25
 
 ## What is drawn now, as `DevMenuValueDrawing.key_of` gives it; "" for nothing.
 var shown_key: String = ""
@@ -34,7 +36,7 @@ func show_value(helper: DevMenuValue) -> void:
 		return
 	match helper.drawing():
 		DevMenuValue.DRAW_SWITCH: _switch(helper.is_on())
-		DevMenuValue.DRAW_BAR: _bar(helper.fill())
+		DevMenuValue.DRAW_BAR: _bar(helper.fill(), helper.pulse())
 		_: _marks(helper.mark_count(), helper.mark_index())
 
 
@@ -44,7 +46,7 @@ static func key_of(helper: DevMenuValue) -> String:
 		return ""
 	match helper.drawing():
 		DevMenuValue.DRAW_SWITCH: return "switch:%s" % helper.is_on()
-		DevMenuValue.DRAW_BAR: return "bar:%.2f" % helper.fill()
+		DevMenuValue.DRAW_BAR: return "bar:%.2f:%.2f" % [helper.fill(), helper.pulse()]
 		_: return "marks:%d:%d" % [helper.mark_count(), helper.mark_index()]
 
 
@@ -77,14 +79,19 @@ func _marks(count: int, lit: int) -> void:
 			DevMenuLook.LIT_COLOR if on else DevMenuLook.DIM_COLOR, 0, layers), "Mark%d" % i)
 
 
-## A dim track the column wide with its lit share from the left.
-func _bar(share: float) -> void:
+## A dim track the column wide with its lit share from the left, and a
+## short lit block at `pulse` along it when that is 0..1 (#1652).
+func _bar(share: float, pulse: float = -1.0) -> void:
 	var w: float = DevMenuLook.DRAW_W_M
 	var h: float = DevMenuLook.BAR_H_M
 	_add(DevMenuLook.rect(Vector2(w, h), Vector3(w * 0.5, 0.0, 0.0), DevMenuLook.DIM_COLOR, 0, layers), "Track")
 	if share > 0.0:
 		_add(DevMenuLook.rect(Vector2(w * share, h), Vector3(w * share * 0.5, 0.0, 0.0),
 			DevMenuLook.LIT_COLOR, 1, layers), "Fill")
+	if pulse >= 0.0:
+		var block: float = w * PULSE_SHARE
+		_add(DevMenuLook.rect(Vector2(block, h), Vector3(block * 0.5 + (w - block) * pulse, 0.0, 0.0),
+			DevMenuLook.LIT_COLOR, 1, layers), "Pulse")
 
 
 func _add(mesh: MeshInstance3D, part_name: String) -> void:

@@ -16,6 +16,12 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "menu_plate"]
+		},
+		{
+			"id": "update_progress",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "update_progress"]
 		}
 	]
 }
