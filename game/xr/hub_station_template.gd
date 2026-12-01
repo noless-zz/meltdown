@@ -33,6 +33,13 @@ extends RefCounted
 ##   again after the delay, then once per interval (`HubStickRepeat`, #1654).
 ## - `stick_press`, `stick_release`: how far the analog stick must go to push a
 ##   direction, and how far back it must come before it counts as let go.
+## - `cue_left_m`, `cue_right_m`, `cue_top_m`, `cue_bottom_m`: the one place
+##   every station shows its confirm and back cues (#1663): the top corner
+##   over the card, right of the title (the card keeps all its room);
+##   `cue_font_size` their letters. `cue_confirm_text` is the confirm cue, with
+##   `ConfirmPrompt.TAG` where the hand mode's button goes (A, or X
+##   left-handed, #1573); `cue_back_text` the back cue (stick left), on the
+##   line under it (`HubStationCues`).
 ##
 ## `problem` holds the card's letters to the measured limits of #1359
 ## (`hub_screen.json`'s `min_text_deg` and `min_text_px`) at the distance the
@@ -58,9 +65,14 @@ const RANGES: Dictionary[String, Array] = {
 	"repeat_interval_s": [0.05, 2.0],
 	"stick_press": [0.2, 1.0],
 	"stick_release": [0.05, 1.0],
+	"cue_left_m": [-0.2, 0.2],
+	"cue_right_m": [-0.2, 0.2],
+	"cue_top_m": [-0.12, 0.12],
+	"cue_bottom_m": [-0.12, 0.12],
+	"cue_font_size": [16.0, 128.0],
 }
-const WHOLE_KEYS: Array[String] = ["card_font_size", "max_numbers"]
-const TEXT_KEYS: Array[String] = ["number_join"]
+const WHOLE_KEYS: Array[String] = ["card_font_size", "max_numbers", "cue_font_size"]
+const TEXT_KEYS: Array[String] = ["number_join", "cue_confirm_text", "cue_back_text"]
 
 
 ## The template in `path`, or the built-in one with a warning naming the key.
@@ -79,7 +91,9 @@ static func fallback() -> Dictionary:
 		"card_top_m": 0.066, "card_bottom_m": -0.106, "card_font_size": 32.0, "card_icon_m": 0.024,
 		"row_gap_m": 0.004, "item_gap_m": 0.004, "short_ring": 1.35, "max_numbers": 2.0, "number_join": "  ",
 		"min_target_deg": 2.5, "min_card_icon_deg": 1.8, "repeat_delay_s": 0.45, "repeat_interval_s": 0.2,
-		"stick_press": 0.6, "stick_release": 0.45}
+		"stick_press": 0.6, "stick_release": 0.45, "cue_left_m": 0.096, "cue_right_m": 0.166,
+		"cue_top_m": 0.11, "cue_bottom_m": 0.07, "cue_font_size": 28.0,
+		"cue_confirm_text": "%s: select" % ConfirmPrompt.TAG, "cue_back_text": "< back"}
 
 
 ## The template with numbers as floats, or a dictionary holding only
@@ -129,6 +143,22 @@ static func _check_places(template: Dictionary) -> Dictionary:
 		return {"error": "\"card_left_m\" puts the card over the picture"}
 	if template["stick_release"] >= template["stick_press"]:
 		return {"error": "\"stick_release\" must be below \"stick_press\", or a resting stick steps again"}
+	return _check_cues(template)
+
+
+## The template, or an error naming the cue key that is wrong: the cues a box
+## of their own, off the card and the picture, the confirm cue naming the button.
+static func _check_cues(template: Dictionary) -> Dictionary:
+	if not str(template["cue_confirm_text"]).contains(ConfirmPrompt.TAG):
+		return {"error": "\"cue_confirm_text\" must say %s where the confirm button goes" % ConfirmPrompt.TAG}
+	if template["cue_right_m"] <= template["cue_left_m"]:
+		return {"error": "\"cue_right_m\" must be right of \"cue_left_m\""}
+	if template["cue_top_m"] <= template["cue_bottom_m"]:
+		return {"error": "\"cue_bottom_m\" must be below \"cue_top_m\""}
+	if cue_rect(template).intersects(card_rect(template)):
+		return {"error": "\"cue_bottom_m\" or \"cue_top_m\" puts the cues over the card"}
+	if template["cue_left_m"] < template["picture_right_m"] and template["cue_right_m"] > template["picture_left_m"]:
+		return {"error": "\"cue_left_m\" puts the cues over the picture"}
 	return template
 
 
@@ -136,6 +166,12 @@ static func _check_places(template: Dictionary) -> Dictionary:
 static func card_rect(template: Dictionary) -> Rect2:
 	return Rect2(Vector2(template["card_left_m"], template["card_bottom_m"]),
 		Vector2(template["card_right_m"] - template["card_left_m"], template["card_top_m"] - template["card_bottom_m"]))
+
+
+## The cues' box on the face (#1663).
+static func cue_rect(template: Dictionary) -> Rect2:
+	return Rect2(Vector2(template["cue_left_m"], template["cue_bottom_m"]),
+		Vector2(template["cue_right_m"] - template["cue_left_m"], template["cue_top_m"] - template["cue_bottom_m"]))
 
 
 ## Where the picture's middle sits across the face.
@@ -151,8 +187,12 @@ static func picture_size(template: Dictionary, face: Vector2) -> Vector2:
 ## What is wrong with `template` read on a screen of look `screen`
 ## (`HubScreenLook`) standing `distance_m` from the seat at `scale` times its
 ## size, or "": the card's letters under #1359's `min_text_deg` or
-## `min_text_px`, or its icons under `min_card_icon_deg`. Names the key.
+## `min_text_px`, or its icons under `min_card_icon_deg`; the cues' letters
+## likewise, or their two lines not fitting their box. Names the key.
 static func problem(template: Dictionary, screen: Dictionary, distance_m: float, scale: float) -> String:
+	var cue: String = _cue_problem(template, screen, distance_m, scale)
+	if cue != "":
+		return cue
 	var cap: float = HubScreenMeasure.cap_height_m(template["card_font_size"], screen["pixel_size"],
 		screen["cap_height_ratio"], scale)
 	var deg: float = HubScreenMeasure.angle_deg(cap, distance_m)
@@ -164,4 +204,24 @@ static func problem(template: Dictionary, screen: Dictionary, distance_m: float,
 	if icon < float(template["min_card_icon_deg"]):
 		return "\"card_icon_m\" reads %.2f° from the seat, under \"min_card_icon_deg\" %.2f°" % [
 			icon, template["min_card_icon_deg"]]
+	return ""
+
+
+## What is wrong with the cues' letters, as `problem`, or "".
+static func _cue_problem(template: Dictionary, screen: Dictionary, distance_m: float, scale: float) -> String:
+	var size: int = int(template["cue_font_size"])
+	var cap: float = HubScreenMeasure.cap_height_m(size, screen["pixel_size"], screen["cap_height_ratio"], scale)
+	var deg: float = HubScreenMeasure.angle_deg(cap, distance_m)
+	var px: float = HubScreenMeasure.pixels(cap, distance_m, screen["vertical_fov_deg"], screen["eye_height_px"])
+	if deg < float(screen["min_text_deg"]) or px < float(screen["min_text_px"]):
+		return "\"cue_font_size\" %d reads %.2f° and %.1f px from the seat; #1359 asks %.2f° and %d px" % [
+			size, deg, px, screen["min_text_deg"], int(screen["min_text_px"])]
+	var box: Rect2 = cue_rect(template)
+	if HubCardWords.line_m(screen, size) * 2.0 > box.size.y + 0.0001:
+		return "\"cue_font_size\" %d needs two lines, more than the cue box from \"cue_top_m\" to \"cue_bottom_m\"" % size
+	for key: String in ["cue_confirm_text", "cue_back_text"]:
+		for hand: String in [AimHand.RIGHT, AimHand.LEFT]:
+			var words: String = ConfirmPrompt.fill(str(template[key]), hand)
+			if HubCardWords.width(words, screen, size) > box.size.x:
+				return "\"%s\" \"%s\" is wider than the cue box at \"cue_font_size\" %d" % [key, words, size]
 	return ""
