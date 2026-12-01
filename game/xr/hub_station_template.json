@@ -13,5 +13,9 @@
 	"max_numbers": 2,
 	"number_join": "  ",
 	"min_target_deg": 2.5,
-	"min_card_icon_deg": 1.8
+	"min_card_icon_deg": 1.8,
+	"repeat_delay_s": 0.45,
+	"repeat_interval_s": 0.2,
+	"stick_press": 0.6,
+	"stick_release": 0.45
 }
