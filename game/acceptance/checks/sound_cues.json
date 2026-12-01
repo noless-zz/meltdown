@@ -8,6 +8,6 @@
 		"SALVAGE_COLLECTED",
 		"PART_SLOTTED",
 		"SHOT_FIRED:needle_gun",
-		"BOLT_IMPACT"
+		"BOLT_IMPACT:needle_gun"
 	]
 }

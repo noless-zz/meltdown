@@ -6,7 +6,7 @@ extends RefCounted
 ## identical. Plain data read from `res://data/audio/cues.json` (ARC-4).
 
 ## The cue's name in the table: a `SimEvent.Kind` name, `SHOT_FIRED`,
-## `SHOT_FIRED:<weapon id>` or `BOLT_IMPACT`.
+## `SHOT_FIRED:<weapon id>`, `BOLT_IMPACT` or `BOLT_IMPACT:<weapon id>`.
 var id: String = ""
 ## The sound file, a `res://` path.
 var sound: String = ""

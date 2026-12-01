@@ -81,6 +81,7 @@ static func fly(replay: Replay, view: ProjectileView) -> Dictionary:
 				copy = Projectile.new(projectile.position, projectile.velocity, projectile.owner_index,
 					projectile.ticks_left, projectile.damage)
 				copy.slot = projectile.slot
+				copy.secondary_slot = projectile.secondary_slot
 				weapons[ProjectileWeaponLooks.weapon_of(copy, sim.ships, before, view.weapon_rows())] = true
 			copy.position = projectile.position
 			copy.velocity = projectile.velocity

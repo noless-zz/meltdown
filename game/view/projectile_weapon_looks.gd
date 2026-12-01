@@ -7,7 +7,8 @@ extends RefCounted
 ## its row, keeps the file's value, so every weapon is one data row and no
 ## weapon is a code branch.
 ##
-## A ship's bolt is its slot's weapon; a robot's bolt is its robot's weapon,
+## A ship's bolt is its slot's weapon (`ShotWeapon`: a secondary slot's shot is
+## its secondary); a robot's bolt is its robot's weapon,
 ## then the `robot` row. View only: it reads the ships and robots it is given
 ## and keeps nothing of them (MP-2).
 
@@ -15,11 +16,14 @@ extends RefCounted
 const KEYS: Array[String] = [
 	"bolt_shape", "bolt_length_m", "bolt_radius_m", "emission_color",
 	"trail_length_m", "trail_color", "muzzle_flash_radius_m", "spark_color",
+	"impact_flash_radius_m",
 ]
 ## The row robot bolts fall back to before the file's own values.
 const ROBOT_ROW: String = "robot"
 ## The name of a bolt with no known weapon: the file's own values.
-const NO_WEAPON: String = ""
+const NO_WEAPON: String = ShotWeapon.UNKNOWN
+## Where the shipped weapon files are, to find the secondaries that need a row.
+const WEAPONS_DIR: String = "res://data/weapons"
 
 
 ## Checks the `weapons` value of a look file: an object of weapon id to an
@@ -70,7 +74,27 @@ static func weapon_of(projectile: Projectile, ships: Array[ShipState], robots: A
 				and rows.has(robots[robot].def.weapon):
 			return robots[robot].def.weapon
 		return ROBOT_ROW
-	var owner: int = projectile.owner_index
-	if owner < ships.size() and ships[owner] != null and projectile.slot < ships[owner].primary_ids.size():
-		return ships[owner].primary_ids[projectile.slot]
-	return NO_WEAPON
+	return ShotWeapon.of(projectile, ships)
+
+
+## The first of `secondary_ids` with no row in `rows`, as an error naming it;
+## empty when each has one. A secondary is drawn unlike any primary (#1683),
+## so a shipped secondary may not fall back to the file's own bolt.
+static func missing_secondary(rows: Dictionary, secondary_ids: Array[String]) -> String:
+	for id: String in secondary_ids:
+		if not rows.has(id):
+			return "weapons: no row for the secondary weapon \"%s\"" % id
+	return ""
+
+
+## The ids of the secondary weapon files in `dir`, in name order.
+static func shipped_secondaries(dir: String = WEAPONS_DIR) -> Array[String]:
+	var found: Array[String] = []
+	for file: String in ResourceLoader.list_directory(dir):
+		if not file.ends_with(".json"):
+			continue
+		var weapon: WeaponDef = WeaponDef.parse_json(FileAccess.get_file_as_string(dir.path_join(file)))
+		if weapon != null and weapon.error.is_empty() and weapon.is_secondary():
+			found.append(file.get_basename())
+	found.sort()
+	return found

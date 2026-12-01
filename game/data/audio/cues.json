@@ -80,6 +80,18 @@
 			"pitch_min": 0.85,
 			"pitch_max": 1.15
 		},
+		"BOLT_IMPACT:wisp_seeker": {
+			"sound": "res://data/audio/bolt_impact.wav",
+			"volume_db": -8.0,
+			"pitch_min": 1.35,
+			"pitch_max": 1.45
+		},
+		"BOLT_IMPACT:breaker_charge": {
+			"sound": "res://data/audio/robot_destroyed.wav",
+			"volume_db": -2.0,
+			"pitch_min": 0.6,
+			"pitch_max": 0.65
+		},
 		"WALL_IMPACT": {
 			"sound": "res://data/audio/wall_impact.wav",
 			"volume_db": -4.0,

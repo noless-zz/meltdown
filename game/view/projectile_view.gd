@@ -88,7 +88,7 @@ static func parse_look(text: String) -> Dictionary:
 func load_look(path: String = DEFAULT_LOOK_FILE) -> String:
 	var values: Dictionary = {"error": "file not found"}
 	if FileAccess.file_exists(path):
-		values = ProjectileLook.parse(FileAccess.get_file_as_string(path))
+		values = ProjectileLook.parse_shipped(FileAccess.get_file_as_string(path))
 	look_error = ""
 	var look: Dictionary = values
 	if values.has("error"):
@@ -281,12 +281,14 @@ func _new_bolt_offset(projectile: Projectile, ship_poses: Array[Transform3D]) ->
 
 ## A bolt shown last call is gone. With a tick of range left it ended on a
 ## robot, the reactor, debris, a wall or a ship, somewhere along that tick
-## (`BoltImpacts.classify`). Anything but a robot or ship gets the impact flash.
+## (`BoltImpacts.classify`). Anything but a robot or ship gets the impact flash,
+## and a blast shot gets it on anything, each at its weapon's flash size.
 func _on_bolt_gone(gone: Projectile, ship_poses: Array[Transform3D]) -> void:
 	if gone.ticks_left <= 1:
 		return  # Its range ran out in open space.
 	var end: Array = BoltImpacts.classify(gone, ship_poses, _robots, _walls)
-	if end[0] == BoltImpacts.Kind.WALL:
-		impact_flashes.flash(end[1])
 	var look: Dictionary = meshes.look(_weapons.get(gone, ProjectileWeaponLooks.NO_WEAPON))
+	# A blast bursts on whatever it struck, at its weapon's own size (#1683).
+	if end[0] == BoltImpacts.Kind.WALL or gone.blast_radius > 0.0:
+		impact_flashes.flash(end[1], -1, Vector3.ZERO, look["impact_flash_radius_m"])
 	impacts.strike(end[0], end[1], end[2], look["spark_color"])
