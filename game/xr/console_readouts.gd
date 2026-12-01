@@ -12,7 +12,9 @@ extends Node3D
 ## Each read-out is a dark plate with its label small at the top and its value
 ## below. Text sizes are angles, so every preset shows the same size at its
 ## own distance. A value too wide for its plate is drawn smaller, down to
-## `MIN_VALUE_DEG`. An empty slot or hold is dimmer than a filled one. The
+## `MIN_VALUE_DEG`, and one still too wide there is cut short with an ellipsis,
+## so it never runs over a neighbour (#1684). An empty slot or hold is dimmer
+## than a filled one. The
 ## countdown shows only while a meltdown runs, in the panel's warning red
 ## under its last 30 seconds. All unshaded: one draw call for the plates and
 ## one per text.
@@ -33,9 +35,14 @@ const LABEL_DEG: float = 1.4
 const VALUE_DEG: float = 1.7
 ## A long value shrinks to fit its plate, never below this.
 const MIN_VALUE_DEG: float = 1.0
-## Centres of the label and the value as shares of the plate's height.
-const LABEL_Y_SHARE: float = 0.24
-const VALUE_Y_SHARE: float = -0.17
+## Centres of the label and the value as shares of the plate's height, so
+## each one's line, descenders and all, stays on the plate (#1684).
+const LABEL_Y_SHARE: float = 0.22
+const VALUE_Y_SHARE: float = -0.16
+## Ends a value cut short to fit its plate; `CUT_MARK_PLAIN` where the font
+## has no ellipsis glyph.
+const CUT_MARK: String = "\u2026"
+const CUT_MARK_PLAIN: String = "..."
 ## Glyphs are rasterised at this size and scaled by `pixel_size`.
 const FONT_SIZE: int = 32
 ## An empty slot or hold draws its value at this share of its colour.
@@ -44,13 +51,16 @@ const IDLE_SHARE: float = 0.55
 var readouts: Array[CockpitReadout] = []
 ## Frames shown since built.
 var updates: int = 0
-## The text each read-out shows now, by id; "" for a hidden countdown.
+## The text each read-out shows now, by id; "" for a hidden countdown. A value
+## cut short on its plate is still its whole text here.
 var shown: Dictionary[String, String] = {}
 
 var _plates: MultiMeshInstance3D = null
 var _places: Array[Transform3D] = []
 var _labels: Array[Label3D] = []
 var _values: Array[Label3D] = []
+## The whole text each value label was last fitted for.
+var _fitted: Array[String] = []
 
 
 func _init(list: Array[CockpitReadout] = []) -> void:
@@ -80,9 +90,9 @@ func show_values(values: ConsoleReadoutValues) -> void:
 		_set_hidden(index, hidden)
 		shown[readout.id] = text
 		var value: Label3D = _values[index]
-		if value.text != text:
-			value.text = text
-			_fit(value, readout)
+		if _fitted[index] != text:
+			_fitted[index] = text
+			_fit(value, readout, text)
 		value.modulate = _value_color(readout, values)
 
 
@@ -113,6 +123,10 @@ func is_drawn(index: int) -> bool:
 
 func value_label(index: int) -> Label3D:
 	return _values[index]
+
+
+func caption_label(index: int) -> Label3D:
+	return _labels[index]
 
 
 ## Angular height, degrees, of `label`'s text seen from the eye at `distance_m`.
@@ -147,6 +161,7 @@ func _build() -> void:
 		_labels.append(_text("Label_%s" % readout.id, readout, LABEL_Y_SHARE, LABEL_DEG, LABEL_COLOR))
 		_labels[index].text = readout.label
 		_values.append(_text("Value_%s" % readout.id, readout, VALUE_Y_SHARE, VALUE_DEG, readout.color))
+		_fitted.append("")
 		shown[readout.id] = ""
 		_set_hidden(index, readout.shows == CockpitReadout.COUNTDOWN)
 	show_values(ConsoleReadoutValues.new())
@@ -163,15 +178,33 @@ func _set_hidden(index: int, hidden: bool) -> void:
 	_values[index].visible = not hidden
 
 
-## Draws `label`'s text at `VALUE_DEG`, or smaller down to `MIN_VALUE_DEG`
-## when that is too wide for the plate.
-static func _fit(label: Label3D, readout: CockpitReadout) -> void:
+## Draws `text` on `label` at `VALUE_DEG`, or smaller down to `MIN_VALUE_DEG`
+## when that is too wide for the plate, and cut short with an ellipsis when it
+## is too wide even there.
+static func _fit(label: Label3D, readout: CockpitReadout, text: String) -> void:
 	var full: float = pixel_size_for(VALUE_DEG, readout.distance_m)
 	var font: Font = label.font if label.font != null else ThemeDB.fallback_font
-	var width_px: float = font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x
+	var width_px: float = _width_px(font, text, label.font_size)
 	var room_m: float = maxf(readout.size_m.x - 2.0 * MARGIN_M, 0.001)
 	var fitted: float = full if width_px <= 0.0 else minf(full, room_m / width_px)
 	label.pixel_size = maxf(fitted, pixel_size_for(MIN_VALUE_DEG, readout.distance_m))
+	label.text = cut_to_fit(text, font, label.font_size, room_m / label.pixel_size)
+
+
+## `text`, or as much of it as fits `room_px` wide with an ellipsis after it.
+static func cut_to_fit(text: String, font: Font, font_size: int, room_px: float) -> String:
+	if _width_px(font, text, font_size) <= room_px:
+		return text
+	var mark: String = CUT_MARK if font.has_char(CUT_MARK.unicode_at(0)) else CUT_MARK_PLAIN
+	for keep: int in range(text.length() - 1, 0, -1):
+		var cut: String = text.left(keep).strip_edges(false, true).trim_suffix(",") + mark
+		if _width_px(font, cut, font_size) <= room_px:
+			return cut
+	return mark
+
+
+static func _width_px(font: Font, text: String, font_size: int) -> float:
+	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 
 
 static func _value_color(readout: CockpitReadout, values: ConsoleReadoutValues) -> Color:

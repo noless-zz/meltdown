@@ -88,7 +88,7 @@ func test_the_check_fails_a_console_never_fed_in_flight() -> String:
 	return ""
 
 
-func test_the_check_fails_a_drawn_panel_and_a_moved_read_out() -> String:
+func test_the_check_fails_a_drawn_panel_a_moved_read_out_and_a_spilling_caption() -> String:
 	var check: GDScript = load(CHECK_SCRIPT)
 	var session: LocalSession = LocalSession.new()
 	var weapon: WeaponDef = WeaponDef.new()
@@ -109,6 +109,13 @@ func test_the_check_fails_a_drawn_panel_and_a_moved_read_out() -> String:
 		frame.set_spec(spec)
 	var shifted: Array = check.judge_presets(frame, session, panel, {}, moved, 1, func(_n: int) -> String: return "")
 	ConsoleReadouts.of_frame(frame).show_values(ConsoleReadoutValues.new())
+	var wide: Callable = func(number: int) -> void:
+		var spec: CockpitSpec = CockpitSpec.for_preset(ComfortPresetFiles.load_number(number))
+		if number == 2:
+			spec.readouts[0].label = "PRIMARY GUNS"  # Wider than its plate (#1684).
+		frame.set_spec(spec)
+	var spilled: Array = check.judge_presets(frame, session, panel, {}, wide, 1, func(_n: int) -> String: return "")
+	ConsoleReadouts.of_frame(frame).show_values(ConsoleReadoutValues.new())
 	var passed: Array = check.judge_presets(frame, session, panel, {}, reset, 1, func(_n: int) -> String: return "")
 	panel.free()
 	frame.free()
@@ -116,6 +123,8 @@ func test_the_check_fails_a_drawn_panel_and_a_moved_read_out() -> String:
 		return "a drawn hull row gave %s" % [drawn]
 	if shifted[0] != AcceptanceReport.RESULT_FAIL or not str(shifted[1]).begins_with("preset 3: primary_1 sits at"):
 		return "a moved slot gave %s" % [shifted]
+	if spilled[0] != AcceptanceReport.RESULT_FAIL or str(spilled[1]) != "preset 2: primary_1 caption reaches outside its plate":
+		return "a caption wider than its plate gave %s" % [spilled]
 	if passed[0] != AcceptanceReport.RESULT_PASS:
 		return "a console in place with no panel drawn gave %s" % [passed]
 	return ""
