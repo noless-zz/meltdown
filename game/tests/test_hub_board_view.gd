@@ -16,7 +16,7 @@ static func _on(profile: Profile, station: String) -> Array:
 	return [hub, stations]
 
 
-func test_the_crew_quarters_draws_a_card_per_role_with_the_selection_framed() -> String:
+func test_the_crew_quarters_draws_a_figure_per_role_with_the_selection_framed() -> String:
 	var opened: Array = _on(Board._crewed(), HubBoard.CREW_STATION)
 	var stations: HubStations = opened[1]
 	var view: HubBoardView = stations.board_view(HubBoard.CREW_STATION)
@@ -29,8 +29,10 @@ func test_the_crew_quarters_draws_a_card_per_role_with_the_selection_framed() ->
 		result = "the selected card has no frame"
 	elif view.items["crew:surveyor"].get_node_or_null("Selected") != null:
 		result = "an unselected card is framed"
-	elif view.item_texts("crew:shield_tech") != ["Shield Technician ×2", "+10"]:
-		result = "the card reads %s" % [view.item_texts("crew:shield_tech")]
+	elif view.item_texts("crew:shield_tech") != ["×2", "+10"]:
+		result = "the figure reads %s" % [view.item_texts("crew:shield_tech")]
+	elif HubCrewPicture.of(view).card.words() != ["Shield Technician ×2", "+10 %s" % opened[0].model.config.words.stat_name("shield_max")]:
+		result = "the card reads %s" % [HubCrewPicture.of(view).card.words()]
 	Stations._free(stations)
 	return result
 
@@ -75,8 +77,11 @@ func test_every_board_word_is_inside_the_face_at_the_row_size() -> String:
 		for step: int in 30:
 			var view: HubBoardView = stations.board_view(station)
 			var half: Vector2 = stations.screen(station).face_size() * 0.5
+			var picture: HubCrewPicture = HubCrewPicture.of(view)
 			for found: Node in view.find_children("*", "Label3D", true, false):
 				var label: Label3D = found
+				if picture != null and picture.card.is_ancestor_of(label):
+					continue  # The template card keeps to its own box (test_hub_crew_picture.gd).
 				var width: float = ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 					label.font_size).x * label.pixel_size
 				var at: Vector3 = HubScreenMeasure.in_space_of(label, view).origin

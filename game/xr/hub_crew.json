@@ -1,0 +1,12 @@
+{
+	"min_picture_share": 0.6,
+	"side_margin_m": 0.006,
+	"top_margin_m": 0.046,
+	"bottom_margin_m": 0.012,
+	"columns": 2,
+	"gap_m": 0.004,
+	"role_icon_share": 0.55,
+	"figure_icon_m": 0.024,
+	"caption_font_size": 32,
+	"min_icon_deg": 3.0
+}

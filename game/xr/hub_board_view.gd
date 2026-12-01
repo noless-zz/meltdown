@@ -2,8 +2,7 @@ class_name HubBoardView
 extends Node3D
 
 ## The Crew Quarters' and Logbook's boards on their station screens (#1368,
-## CRW-1, CRW-2): crew cards (role icon, name, and what the role gives as an
-## attribute icon and a number), attribute bars (a fill for the current value,
+## CRW-1, CRW-2): crew figures (`HubCrewFigure`, #1557), attribute bars (a fill for the current value,
 ## a tick at stock, the number beside them) and Logbook figures with a short
 ## caption and, for a part of a whole, a small bar; on the Fitting Bay, a
 ## mount's before and after as two bars on one scale (#1385). The selected item gets a
@@ -20,7 +19,8 @@ extends Node3D
 
 const NODE_NAME: String = "BoardView"
 ## The item types the drawing names (the hub text's; `xr/` names no meta class).
-const CARD: String = "card"
+## A crew role's figure (#1557).
+const FIGURE: String = "figure"
 const BAR: String = "bar"
 const TILE: String = "tile"
 ## A mount's before and after on the Fitting Bay (#1385).
@@ -76,6 +76,7 @@ func show_drawing(drawing: Dictionary, _shown: Array[Dictionary], _first: int, f
 	var width: float = face.x - HubStationScreen.MARGIN_M * 2.0
 	var layout: Dictionary = drawing.duplicate()
 	layout.erase("items")
+	layout.erase("caption")  # The card changes with the selection; the figures do not.
 	var laid: String = "%s|%s" % [layout, width]
 	for item: Dictionary in drawing["items"]:
 		var at: Vector2 = item["at"]
@@ -100,8 +101,9 @@ func _make_item(item: Dictionary, drawing: Dictionary, width: float) -> Node3D:
 	var spot: Node3D = Node3D.new()
 	spot.name = "Item_%s" % str(item["id"]).replace(":", "_")
 	match str(item["type"]):
-		CARD:
-			_card(spot, item, drawing, width)
+		FIGURE:
+			HubCrewFigure.fill(spot, HubCrewFigure.sized(item, drawing, width, HubCrewLook.FALLBACK), _icons, _screen,
+				_layers)
 		BAR:
 			_bar(spot, item, drawing, width)
 		PAIR:
@@ -146,19 +148,6 @@ func item_texts(id: String) -> Array[String]:
 		for label: Node in items[id].find_children("*", "Label3D", true, false):
 			out.append((label as Label3D).text)
 	return out
-
-
-func _card(spot: Node3D, item: Dictionary, drawing: Dictionary, width: float) -> void:
-	var height: float = float(drawing["strip_height_m"])
-	var icon: float = drawing["icon_size_m"]
-	_back(spot, Vector2(width, height * BACK_FILL), item["selected"])
-	var left: float = -width * 0.5 + GAP_M
-	_put_icon(spot, item["icon"], icon, Vector2(left + icon * 0.5, 0.0))
-	_text(spot, item["name"], Vector2(left + icon + GAP_M, 0.0), HORIZONTAL_ALIGNMENT_LEFT, item["selected"])
-	var right: float = width * 0.5 - GAP_M
-	var figure: Label3D = _text(spot, item["figure"], Vector2(right, 0.0), HORIZONTAL_ALIGNMENT_RIGHT, item["selected"])
-	var figure_w: float = _width(figure)
-	_put_icon(spot, item["figure_icon"], icon * 0.85, Vector2(right - figure_w - GAP_M - icon * 0.425, 0.0))
 
 
 func _bar(spot: Node3D, item: Dictionary, drawing: Dictionary, width: float) -> void:
@@ -274,12 +263,6 @@ func _text(spot: Node3D, text: String, at: Vector2, align: HorizontalAlignment, 
 	label.position = Vector3(at.x, at.y, TEXT_Z_M)
 	spot.add_child(label)
 	return label
-
-
-## A label's width in metres.
-func _width(label: Label3D) -> float:
-	return ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x \
-		* label.pixel_size
 
 
 func _line_m() -> float:
