@@ -20,10 +20,10 @@ env:
   GODOT_VERSION: 4.7.2-stable
 
 jobs:
-  test:
-    name: Unit tests (headless)
+  scope:
+    name: Scope
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     outputs:
       devlog_only: ${{ steps.scope.outputs.devlog_only }}
     steps:
@@ -38,6 +38,16 @@ jobs:
         id: scope
         run: tools/ci_scope.sh "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
 
+  tool-tests:
+    # The shell checks and tools/test_*.sh run beside the Godot shards instead of
+    # before them, so their minutes no longer add to the wait (issue #1636).
+    name: Tool tests
+    runs-on: ubuntu-latest
+    needs: scope
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
       - name: Check shell scripts
         run: |
           for script in tools/*.sh; do bash -n "$script"; done
@@ -51,7 +61,7 @@ jobs:
       # and the step ends naming each script that failed. They need only bash,
       # jq, zip and, for test_device_acceptance.sh, pwsh: all on ubuntu-latest.
       - name: Run the tool tests
-        if: steps.scope.outputs.devlog_only != 'true'
+        if: needs.scope.outputs.devlog_only != 'true'
         run: |
           shopt -s nullglob
           export LC_ALL=C
@@ -77,25 +87,96 @@ jobs:
             exit 1
           fi
 
+  unit-shard:
+    # The unit tests in parallel parts, each file in one part by its name
+    # (tests/shard_rule.gd, issue #1636). One run took 13 to 23 minutes. The
+    # count here and SHARD_COUNT in the "Unit tests (headless)" job must match.
+    name: Unit tests shard ${{ matrix.shard }}/6
+    runs-on: ubuntu-latest
+    needs: scope
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+        if: needs.scope.outputs.devlog_only != 'true'
+
       - name: Download Godot
-        if: steps.scope.outputs.devlog_only != 'true'
+        if: needs.scope.outputs.devlog_only != 'true'
         run: |
           curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           unzip -q godot.zip
+          rm godot.zip
           sudo mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           godot --version
 
       - name: Import project
-        if: steps.scope.outputs.devlog_only != 'true'
+        if: needs.scope.outputs.devlog_only != 'true'
         run: godot --headless --path game --import
 
       - name: Check that the import left the clone clean
-        if: steps.scope.outputs.devlog_only != 'true'
+        if: needs.scope.outputs.devlog_only != 'true'
         run: tools/check_clean_import.sh
 
       - name: Run unit tests
-        if: steps.scope.outputs.devlog_only != 'true'
-        run: godot --headless --path game -s res://tests/run_tests.gd
+        if: needs.scope.outputs.devlog_only != 'true'
+        run: |
+          set -o pipefail
+          mkdir -p build
+          godot --headless --path game -s res://tests/run_tests.gd -- --shard=${{ matrix.shard }}/6 2>&1 | tee build/shard.log
+          # Only the totals and timings go on to the summary job.
+          grep -E '^(Shard |[0-9]+ tests, |SLOW |Total time )' build/shard.log > "build/shard-${{ matrix.shard }}.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && needs.scope.outputs.devlog_only != 'true'
+        with:
+          name: unit-shard-${{ matrix.shard }}
+          path: build/shard-${{ matrix.shard }}.txt
+          if-no-files-found: warn
+          retention-days: 3
+
+  test:
+    # Keeps the name of the required check: it passes only when the scope, the
+    # tool tests and every unit-test shard passed (issue #1636).
+    name: Unit tests (headless)
+    runs-on: ubuntu-latest
+    needs: [scope, tool-tests, unit-shard]
+    if: ${{ !cancelled() }}
+    timeout-minutes: 5
+    env:
+      SHARD_COUNT: 6
+    outputs:
+      devlog_only: ${{ needs.scope.outputs.devlog_only }}
+    steps:
+      - name: Check that every part passed
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          TOOLS: ${{ needs.tool-tests.result }}
+          SHARDS: ${{ needs.unit-shard.result }}
+        run: |
+          echo "scope: $SCOPE, tool tests: $TOOLS, unit-test shards: $SHARDS"
+          if [ "$SCOPE" != success ] || [ "$TOOLS" != success ] || [ "$SHARDS" != success ]; then
+            echo "::error::a part of the unit tests did not pass"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        if: needs.scope.outputs.devlog_only != 'true'
+
+      - uses: actions/download-artifact@v4
+        if: needs.scope.outputs.devlog_only != 'true'
+        with:
+          pattern: unit-shard-*
+          path: shards
+          merge-multiple: true
+
+      - name: Summarise the shards
+        if: needs.scope.outputs.devlog_only != 'true'
+        run: |
+          set -o pipefail
+          tools/shard_summary.sh "$SHARD_COUNT" shards | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
     name: Linux server and desktop

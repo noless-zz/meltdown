@@ -17,5 +17,12 @@
 	"repeat_delay_s": 0.45,
 	"repeat_interval_s": 0.2,
 	"stick_press": 0.6,
-	"stick_release": 0.45
+	"stick_release": 0.45,
+	"cue_left_m": 0.096,
+	"cue_right_m": 0.166,
+	"cue_top_m": 0.11,
+	"cue_bottom_m": 0.07,
+	"cue_font_size": 28,
+	"cue_confirm_text": "{confirm}: select",
+	"cue_back_text": "< back"
 }

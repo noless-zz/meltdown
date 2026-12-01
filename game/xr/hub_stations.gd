@@ -224,6 +224,17 @@ func reason_text() -> String:
 	return _reason
 
 
+## Draws every screen again from the hub text and the hand mode, as a press would.
+func redraw() -> void:
+	if visible and hub != null:
+		_refresh()
+
+
+## The confirm and back cues on station `id` (#1663), or null before it was first used.
+func cues(id: String) -> HubStationCues:
+	return HubStationCues.of(_screens.get(id, null))
+
+
 ## The Fitting Bay view on station `id`, or null when none was drawn there.
 func view(id: String) -> HubFittingView:
 	return _views.get(id, null) as HubFittingView
@@ -268,6 +279,8 @@ func _refresh() -> void:
 			_screens[id].show_title(_labels[id], in_use == "" and id == highlighted_id())
 			if _views.has(id):
 				_views[id].visible = false
+			if HubStationCues.of(_screens[id]) != null:
+				HubStationCues.of(_screens[id]).hide_cues()
 			continue
 		var lines: Array[String] = []
 		lines.assign(hub.call("lines"))
@@ -279,6 +292,8 @@ func _refresh() -> void:
 		var face: Vector2 = HubStationList.lay_rows(_screens[id], drawing, _template)  # A list keeps to the template (#1669).
 		_screens[id].show_rows(_labels[id], rows, chosen, HubStationList.note_for(drawing, str(hub.call("note"))), _reason)
 		_draw(id, first, drawing, face)
+		# The confirm and back cues, in the template's one place; the rig above holds the hand mode (#1663).
+		HubStationCues.on(_screens[id], _template, _screen_look, HubRoom.LAYER_BIT).show_for(AimHand.hand_on(get_parent()))
 
 
 ## Draws `drawing` (the hub text's) on station `id` on a face of `face`
