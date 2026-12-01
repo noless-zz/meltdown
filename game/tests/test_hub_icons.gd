@@ -36,7 +36,9 @@ static func _shipped_ids() -> Dictionary:
 		"attribute": ATTRIBUTES.duplicate()}
 	var components: Dictionary = _json_files(COMPONENTS_DIR)
 	for name: String in components:
-		if typeof(components[name]) == TYPE_DICTIONARY and (components[name] as Dictionary).has("map_colour"):
+		# A repair kind (#1601) is spent the moment it is taken, so the hub never shows one.
+		if typeof(components[name]) == TYPE_DICTIONARY and (components[name] as Dictionary).has("map_colour") \
+				and not (components[name] as Dictionary).has("repair_amount"):
 			ids["component"].append(name)
 	ids["weapon"].append_array(_json_files(WEAPONS_DIR).keys())
 	var parts: Dictionary = _json_files(PARTS_DIR)

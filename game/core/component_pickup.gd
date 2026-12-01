@@ -23,6 +23,12 @@ extends RefCounted
 ##
 ## The optional key `reactor_grant` (#1540, `ReactorGrant`) names a kind the
 ## reactor itself grants when destroyed, with a count that rises with depth.
+##
+## Repair kinds (#1601, CMB-2): the caller hands over each repair kind's hull
+## points (`set_repairs`, from `ComponentList.repairs`). A ship that takes a
+## heap of one regains that many hull points per item, never above its
+## maximum, and banks nothing; shields are left alone. Which robots drop one,
+## and how often, is their drop tables' business like any other kind (ARC-4).
 
 ## How far beyond its `radius` a ship's centre may pass from a component and
 ## still take it, metres, 0..`REACH_MAX`.
@@ -44,6 +50,8 @@ var tier_weights: Array[int] = []
 var kind_tiers: Dictionary[String, int] = {}
 ## What destroying the reactor grants on this level; null for nothing.
 var reactor_grant: ReactorGrant = null
+## Hull points per item of each repair kind, by id; empty for none.
+var repairs: Dictionary[String, float] = {}
 
 const TIERS: int = 3
 
@@ -82,11 +90,20 @@ static func parse_json(text: String) -> ComponentPickup:
 ## Without weights this is the hash every earlier replay was pinned with, so
 ## the weights join the state hash only when set, and the reactor's grant only
 ## on a level where it grants something.
+## Repairs join only when set, for the same reason.
 func values_hash() -> int:
 	var plain: int = _weights_hash()
-	if reactor_grant == null or reactor_grant.amount() <= 0:
+	if reactor_grant != null and reactor_grant.amount() > 0:
+		plain = hash([plain, reactor_grant.values_hash()])
+	if repairs.is_empty():
 		return plain
-	return hash([plain, reactor_grant.values_hash()])
+	var ids: Array[String] = []
+	ids.assign(repairs.keys())
+	ids.sort()
+	var pairs: Array = ["repairs"]
+	for id: String in ids:
+		pairs.append_array([id, repairs[id]])
+	return hash([plain, pairs])
 
 
 func _weights_hash() -> int:
@@ -127,6 +144,26 @@ func set_tier_weights(weights: Array, tiers: Dictionary) -> String:
 		checked_tiers[kind] = int(tier)
 	tier_weights = checked
 	kind_tiers = checked_tiers
+	return ""
+
+
+## Makes each id in `p_repairs` a repair kind worth its value in hull points:
+## an id written as `ComponentDef.check_id` asks, a number above 0 and at most
+## `ComponentDef.REPAIR_MAX`. Returns "" or the problem, naming the id, and
+## then leaves the repairs as they were.
+func set_repairs(p_repairs: Dictionary) -> String:
+	var checked: Dictionary[String, float] = {}
+	for id: Variant in p_repairs:
+		var problem: String = ComponentDef.check_id("repairs", id)
+		if problem != "":
+			return problem
+		var amount: Variant = p_repairs[id]
+		if typeof(amount) != TYPE_FLOAT and typeof(amount) != TYPE_INT \
+				or float(amount) <= 0.0 or float(amount) > ComponentDef.REPAIR_MAX:
+			return "the repair of \"%s\" is %s, must be above 0 and at most %s" % [id, str(amount),
+				ComponentDef.REPAIR_MAX]
+		checked[id] = float(amount)
+	repairs = checked
 	return ""
 
 
@@ -190,8 +227,9 @@ static func drop(sim: Sim) -> void:
 ## `radius + pickup_reach` of on its path this tick, from `from[i]` to where it
 ## is now, so a fast pass still takes them. Ships go in index order, so on a
 ## tie the lower index gets the item; each ship takes items in list order. A
-## taken item adds its count to `sim.collected`, leaves `sim.components`
-## (keeping the order of the rest) and adds one COMPONENT_COLLECTED event.
+## taken item adds its count to `sim.collected`, or for a repair kind mends
+## the ship's hull instead (`repair`), leaves `sim.components` (keeping the
+## order of the rest) and adds one COMPONENT_COLLECTED event.
 static func collect(sim: Sim, from: Array[Vector3]) -> void:
 	if sim.component_rules == null or sim.components.is_empty():
 		return
@@ -206,13 +244,23 @@ static func collect(sim: Sim, from: Array[Vector3]) -> void:
 			if Projectile.segment_entry(from[i], ship.position, item.position, reach) < 0.0:
 				left.append(item)
 				continue
-			sim.collected[item.kind_id] = sim.collected.get(item.kind_id, 0) + item.count
+			if sim.component_rules.repairs.has(item.kind_id):
+				repair(ship, sim.component_rules.repairs[item.kind_id] * item.count)
+			else:
+				sim.collected[item.kind_id] = sim.collected.get(item.kind_id, 0) + item.count
 			var event: SimEvent = SimEvent.new(SimEvent.Kind.COMPONENT_COLLECTED, i,
 				float(item.count), item.position)
 			event.component = item.kind_id
 			sim.last_events.append(event)
 		kept = left
 	sim.components = kept
+
+
+## Gives `ship` back `amount` hull points, never above its maximum and never
+## lowering it; a full hull takes the patch and stays as it is (CMB-2). The
+## shield is not touched: it recharges from energy on its own.
+static func repair(ship: ShipState, amount: float) -> void:
+	ship.hull = maxf(ship.hull, minf(ship.hull + amount, ship.max_hull))
 
 
 ## Hash of the component state, joined to the sim's only with rules set: the

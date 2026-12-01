@@ -24,7 +24,7 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/run_advances.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "components_bank"],
-			"expected_hash": 2999933621,
+			"expected_hash": 354466941,
 			"expected_outcome": "ESCAPED",
 			"expected_banked": {"cell_salts": 1}
 		},
@@ -35,7 +35,7 @@
 			"shaft": 0,
 			"next_replay": "res://acceptance/replays/shaft_rewards_deep.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "kinds_reachable", "collected"],
-			"expected_hash": 431703624,
+			"expected_hash": 4178437096,
 			"expected_outcome": "ESCAPED",
 			"expected_collected": {"cell_salts": 3, "circuit_shards": 2, "core_glass": 1, "scrap_alloy": 2}
 		},
@@ -46,7 +46,7 @@
 			"shaft": 2,
 			"next_replay": "res://acceptance/replays/shaft_rewards_steady.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "kinds_reachable", "collected"],
-			"expected_hash": 142186248,
+			"expected_hash": 404138739,
 			"expected_outcome": "ESCAPED",
 			"expected_collected": {"core_glass": 1}
 		},
@@ -84,7 +84,7 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/crew_joins.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "crew_joins"],
-			"expected_hash": 1292892320,
+			"expected_hash": 1965600427,
 			"expected_outcome": "ESCAPED",
 			"expected_crew": 1
 		},
@@ -108,7 +108,7 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/run_advances.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "abandon_run"],
-			"expected_hash": 2999933621,
+			"expected_hash": 354466941,
 			"expected_outcome": "ESCAPED",
 			"expected_banked": {"cell_salts": 1}
 		}

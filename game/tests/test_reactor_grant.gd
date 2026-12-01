@@ -215,7 +215,10 @@ func test_run_level_rules_take_the_shipped_grant_at_the_level_depth() -> String:
 	if first.reactor_grant.amount() != 0 or third.reactor_grant.amount() <= 0:
 		return "the shipped grant gives %d at depth 1 and %d at depth 3" % [
 				first.reactor_grant.amount(), third.reactor_grant.amount()]
-	if first.values_hash() != ComponentPickup.parse_json(PLAIN.replace("2.5", str(first.pickup_reach))).values_hash():
+	# The shipped repair kinds (#1601) join the hash either way.
+	var plain: ComponentPickup = ComponentPickup.parse_json(PLAIN.replace("2.5", str(first.pickup_reach)))
+	plain.set_repairs(first.repairs)
+	if first.values_hash() != plain.values_hash():
 		return "the first level's rules do not hash as rules without a grant"
 	return ""
 

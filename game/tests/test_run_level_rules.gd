@@ -104,8 +104,9 @@ func test_a_recorded_run_level_replays_to_the_same_hash() -> String:
 	var session: LocalSession = _flight()
 	var text: String = session.replay.to_text()
 	# Version 20 since the run level's alarm joined it (#1342), 25 since the
-	# catalogue holds secondaries (#1646).
-	if not text.begins_with("meltdown-replay %d\n" % ReplayPartLines.SECONDARY_PART_VERSION) or not text.contains("\ncomponents ") \
+	# catalogue holds secondaries (#1646), 26 since the rules carry the hull
+	# patch's repair (#1601).
+	if not text.begins_with("meltdown-replay %d\n" % ReplayRulesLine.REPAIRS_VERSION) or not text.contains("\ncomponents ") \
 			or not text.contains("\nrescue ") or not text.contains("\"components\":[{"):
 		return "the replay does not carry the rules and drop tables"
 	var replay: Replay = Replay.from_text(text)
@@ -157,6 +158,10 @@ func test_shipped_replays_have_no_rules_and_stay_version_17() -> String:
 		var replay: Replay = Replay.load_file(dir.path_join(file))
 		if replay.error != "":
 			return "%s: %s" % [file, replay.error]
+		# The hull patch step (#1601) flies the component rules on purpose: it
+		# is the patch's repair, which only those rules carry.
+		if file == "hull_patch.replay":
+			continue
 		if replay.component_rules != null or replay.rescue_rules != null:
 			return "%s carries rules" % file
 		# An alarm line alone (#1342) needs version 20; the shipped alarm replay has one.
