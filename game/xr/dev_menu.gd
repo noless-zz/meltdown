@@ -192,9 +192,10 @@ func plate() -> MeshInstance3D:
 	return _plate
 
 
-## Names the waiting build on the update entry, or hides it with "" (#763).
-func set_update(version: String, busy: bool) -> void:
-	model.set_update(version, busy)
+## Names the waiting build on the update entry, or hides it with "" (#763),
+## with its download's `progress` drawn on the entry (#1652).
+func set_update(version: String, busy: bool, progress: UpdateProgress = null) -> void:
+	model.set_update(version, busy, progress)
 	if visible:
 		_refresh()
 
@@ -266,7 +267,8 @@ func _fit_plate(count: int, right: float) -> void:
 func _value_of(row: int) -> DevMenuValue:
 	if row < 0:
 		return null
-	return model.value(str(model.spec.entries[row]["kind"]))
+	var kind: String = str(model.spec.entries[row]["kind"])
+	return DevMenuValueUpdate.of(model) if kind == DevMenuSpec.KIND_UPDATE else model.value(kind)
 
 
 ## The words `row` shows: its label, then its value's words after the drawing
@@ -286,7 +288,7 @@ static func row_parts(model: DevMenuModel, row: int, chosen: bool) -> Array[Stri
 		return [str(spec.sections[DevMenuRows.section_of(row)]["label"]), ""]
 	var text: String = str(spec.entries[row]["label"])
 	match str(spec.entries[row]["kind"]):
-		DevMenuSpec.KIND_UPDATE: return [model.update_text(text), ""]
+		DevMenuSpec.KIND_UPDATE: return [model.update_text(text), DevMenuValueUpdate.words(model)]
 		DevMenuSpec.KIND_RETURN: return [model.return_text(text), ""]
 	var helper: DevMenuValue = model.value(str(spec.entries[row]["kind"]))
 	if helper == null:

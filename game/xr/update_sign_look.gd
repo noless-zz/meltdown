@@ -5,22 +5,25 @@ extends RefCounted
 ## (#1450, DEV-8, CRW-2, ARC-4), from `res://xr/update_sign.json`:
 ##
 ##     {"position_m": [0.4, -0.4, -0.35], "title_text": "Update available: {version}",
-##      "hint_text": "Update: open the menu", "line_pitch_m": 0.045,
+##      "hint_text": "Update: open the menu", "retry_text": "Retry: open the menu",
+##      "line_pitch_m": 0.045,
 ##      "pixel_size_m": 0.0007, "font_size": 48}
 ##
 ## `position_m` is in the room's space, whose origin is the seated pilot's eye
-## point: right, up, forward is -z. `{version}` names the waiting build. Every
+## point: right, up, forward is -z. `{version}` names the waiting build.
+## `retry_text` replaces the hint after a failed download (#1652). Every
 ## key is optional; a missing or refused file gives the built-in values, with
 ## `error` naming the field. No nodes: `UpdateSign` draws it.
 
 const DEFAULT_FILE: String = "res://xr/update_sign.json"
-const TEXT_KEYS: Array[String] = ["title_text", "hint_text"]
+const TEXT_KEYS: Array[String] = ["title_text", "hint_text", "retry_text"]
 const NUMBER_KEYS: Array[String] = ["line_pitch_m", "pixel_size_m", "font_size"]
 
 ## Low and to the right of the seat, below the line of sight to the stations.
 var position_m: Vector3 = Vector3(0.4, -0.4, -0.35)
 var title_text: String = "Update available: {version}"
 var hint_text: String = "Update: open the menu"
+var retry_text: String = "Retry: open the menu"
 var line_pitch_m: float = 0.045
 var pixel_size_m: float = 0.0007
 var font_size: float = 48.0
