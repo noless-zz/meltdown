@@ -11,6 +11,7 @@
 	"salvage": "wisp_seeker",
 	"components": [
 		{"id": "scrap_alloy", "chance": 0.4, "count": [1, 1]},
-		{"id": "cell_salts", "chance": 0.4, "count": [1, 1]}
+		{"id": "cell_salts", "chance": 0.4, "count": [1, 1]},
+		{"id": "hull_patch", "chance": 0.15, "count": [1, 1]}
 	]
 }

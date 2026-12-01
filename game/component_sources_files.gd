@@ -7,6 +7,10 @@ extends RefCounted
 ## `data/components/pickup.json`. It sits beside `SeedLevel`, whose readers it
 ## uses, so the answer is drawn from exactly the files a run's levels are
 ## built from. Read only (MP-2).
+##
+## Repair kinds (#1601, `ComponentDef.repair_amount`) are left out: a hull
+## patch is spent when it is taken, never banked or crafted with, so it is no
+## component a pilot needs a source for.
 
 const PICKUP_FILE: String = "res://data/components/pickup.json"
 
@@ -29,9 +33,23 @@ static func load_shipped(overrides: Dictionary = {}) -> ComponentSourcesFiles:
 	if pickup.error != "":
 		loaded.error = "%s: %s" % [PICKUP_FILE.get_file(), pickup.error]
 		return loaded
+	var kinds: ComponentList = _kinds(overrides)
+	if kinds.error != "":
+		loaded.error = kinds.error
+		return loaded
 	var robots: Array[RobotDef] = []
 	for id: String in plan.all_types:
 		# `RobotPlan.parse_json` already refused a type whose file does not parse.
 		robots.append(RobotDef.parse_json(texts[id]))
-	loaded.sources = ComponentSources.build(robots, plan.first_level_by_id(), pickup.reactor_grant)
+	loaded.sources = ComponentSources.build(robots, plan.first_level_by_id(), pickup.reactor_grant,
+		kinds.repairs.keys())
 	return loaded
+
+
+## Every kind file in the components folder, with `overrides` applied.
+static func _kinds(overrides: Dictionary) -> ComponentList:
+	var texts: Dictionary = {}
+	for file: String in DirAccess.get_files_at(ComponentList.COMPONENTS_DIR):
+		if file.ends_with(".json"):
+			texts[file] = SeedLevel.read_text(ComponentList.COMPONENTS_DIR.path_join(file), overrides)
+	return ComponentList.parse(texts)

@@ -10,6 +10,7 @@
 	"weapon": "robot_needle",
 	"salvage": "needle_gun",
 	"components": [
-		{"id": "cell_salts", "chance": 0.5, "count": [1, 1]}
+		{"id": "cell_salts", "chance": 0.5, "count": [1, 1]},
+		{"id": "hull_patch", "chance": 0.1, "count": [1, 1]}
 	]
 }

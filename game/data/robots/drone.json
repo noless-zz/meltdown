@@ -10,6 +10,7 @@
 	"weapon": "robot_pulse",
 	"salvage": "pulse_cannon",
 	"components": [
-		{"id": "scrap_alloy", "chance": 0.5, "count": [1, 2]}
+		{"id": "scrap_alloy", "chance": 0.5, "count": [1, 2]},
+		{"id": "hull_patch", "chance": 0.1, "count": [1, 1]}
 	]
 }

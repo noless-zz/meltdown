@@ -11,9 +11,14 @@ const COMPONENTS_DIR: String = "res://data/components"
 ## `parse` skips a text of this name.
 const RULES_FILE: String = "pickup.json"
 
-## Every kind, sorted by id so the order never depends on how the caller
-## collected the files.
+## Every kind banked for crafting, sorted by id so the order never depends on
+## how the caller collected the files. Repair kinds (`ComponentDef.is_repair`,
+## #1601) are left out: they are spent the moment a ship takes them, so no
+## locker, tally or tier weight should count them. `has_kind` and `get_kind`
+## still know them, so a robot's drop table may name one.
 var kinds: Array[ComponentDef] = []
+## Hull points of each repair kind by id (#1601), for `ComponentPickup.set_repairs`.
+var repairs: Dictionary[String, float] = {}
 ## Set by `parse` when a text was rejected; empty otherwise.
 var error: String = ""
 var _by_id: Dictionary[String, ComponentDef] = {}
@@ -44,11 +49,15 @@ static func parse(texts: Dictionary) -> ComponentList:
 	ids.assign(list._by_id.keys())
 	ids.sort()
 	for id: String in ids:
-		list.kinds.append(list._by_id[id])
+		var kind: ComponentDef = list._by_id[id]
+		if kind.is_repair():
+			list.repairs[id] = kind.repair_amount
+		else:
+			list.kinds.append(kind)
 	return list
 
 
-## True when a kind with this id exists.
+## True when a kind with this id exists, repair kinds included.
 func has_kind(id: String) -> bool:
 	return _by_id.has(id)
 
@@ -58,7 +67,7 @@ func get_kind(id: String) -> ComponentDef:
 	return _by_id.get(id, null)
 
 
-## Ids of every kind, sorted.
+## Ids of every banked kind, sorted; repair kinds are in `repairs`.
 func ids() -> Array[String]:
 	var found: Array[String] = []
 	for kind: ComponentDef in kinds:

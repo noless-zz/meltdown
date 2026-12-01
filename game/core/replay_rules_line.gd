@@ -13,7 +13,8 @@ extends RefCounted
 ## through a shaft (#1000), "tier_weights" and "kind_tiers" (each component
 ## kind's tier by id) only when the rules are weighted, and (version 23, #1540)
 ## "reactor_grant" only on a level whose reactor grants something, written as
-## `ReactorGrant.resolved`. With it, every robot line
+## `ReactorGrant.resolved`, and (version 26, #1601) "repairs", each repair
+## kind's hull points by id, only when the rules have any. With it, every robot line
 ## carries its type's drop table under "components" too, so the replay drops
 ## exactly what the live run dropped. `rescue` is `MinerRescue`'s data file
 ## plus "miners", the trapped miners in whole millimetres, in level order.
@@ -32,6 +33,9 @@ const WEIGHTS_KEY: String = "tier_weights"
 const TIERS_KEY: String = "kind_tiers"
 ## First format version whose `components` line may carry a reactor grant.
 const GRANT_VERSION: int = 23
+const REPAIRS_KEY: String = "repairs"
+## First format version whose `components` line may carry repairs (#1601).
+const REPAIRS_VERSION: int = 26
 
 
 ## The format version `replay.to_text()` writes; an alarm line (#1342) or a crew line (#1386) needs a later one.
@@ -39,6 +43,8 @@ static func format_version(replay: Replay) -> int:
 	var version: int = VERSION if replay.component_rules != null or replay.rescue_rules != null else PLAIN_VERSION
 	if _grants(replay.component_rules):
 		version = GRANT_VERSION
+	if replay.component_rules != null and not replay.component_rules.repairs.is_empty():
+		version = REPAIRS_VERSION
 	return maxi(maxi(version, ReplayAlarmLine.format_version(replay)),
 		ReplayCrewLine.format_version(replay))
 
@@ -53,6 +59,8 @@ static func lines(replay: Replay) -> PackedStringArray:
 			data[TIERS_KEY] = rules.kind_tiers
 		if _grants(rules):
 			data[ComponentPickup.GRANT_KEY] = rules.reactor_grant.resolved()
+		if not rules.repairs.is_empty():
+			data[REPAIRS_KEY] = rules.repairs
 		out.append("components " + JSON.stringify(data, "", true, true))
 	if replay.rescue_rules != null:
 		var miners: Array = []
@@ -98,8 +106,12 @@ static func parse_components(replay: Replay, json_text: String,
 	var tiers: Variant = data.get(TIERS_KEY, null)
 	if (weights == null) != (tiers == null):
 		return "components: \"%s\" and \"%s\" come together" % [WEIGHTS_KEY, TIERS_KEY]
+	var repairs: Variant = data.get(REPAIRS_KEY, null)
+	if repairs != null and version < REPAIRS_VERSION:
+		return "components: \"%s\" needs format version %d or later" % [REPAIRS_KEY, REPAIRS_VERSION]
 	data.erase(WEIGHTS_KEY)
 	data.erase(TIERS_KEY)
+	data.erase(REPAIRS_KEY)
 	if data.has(ComponentPickup.GRANT_KEY) and version < GRANT_VERSION:
 		return "components: \"%s\" needs format version %d or later" % [
 				ComponentPickup.GRANT_KEY, GRANT_VERSION]
@@ -110,6 +122,12 @@ static func parse_components(replay: Replay, json_text: String,
 		if typeof(weights) != TYPE_ARRAY or typeof(tiers) != TYPE_DICTIONARY:
 			return "components: \"%s\" must be a list and \"%s\" an object" % [WEIGHTS_KEY, TIERS_KEY]
 		problem = rules.set_tier_weights(weights, tiers)
+		if problem != "":
+			return "components: " + problem
+	if repairs != null:
+		if typeof(repairs) != TYPE_DICTIONARY:
+			return "components: \"%s\" must be an object" % REPAIRS_KEY
+		problem = rules.set_repairs(repairs)
 		if problem != "":
 			return "components: " + problem
 	replay.component_rules = rules

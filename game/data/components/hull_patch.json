@@ -1,0 +1,7 @@
+{
+	"id": "hull_patch",
+	"display_name": "Hull Patch",
+	"tier": 1,
+	"map_colour": "#e8604c",
+	"repair_amount": 25.0
+}
