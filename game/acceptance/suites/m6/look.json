@@ -74,6 +74,12 @@
 			"expected_hash": 781431931,
 			"expected_outcome": "ESCAPED",
 			"expected_crew": 1
+		},
+		{
+			"id": "console_rounds",
+			"replay": "res://acceptance/replays/secondary_empty.replay",
+			"checks": ["final_hash", "console_rounds", "no_script_errors"],
+			"expected_hash": 2077032182
 		}
 	]
 }

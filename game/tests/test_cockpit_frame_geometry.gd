@@ -80,6 +80,11 @@ func test_frame_is_primitive_meshes_without_collision() -> String:
 		elif child is ConsoleReadouts or (child is Label3D and child.get_parent() is ConsoleReadouts):
 			# The console's read-outs and their texts (#1462); `test_console_readouts.gd`.
 			continue
+		elif _in_readout_face(child):
+			# The read-outs' icons and numbers (#1686): primitive meshes and texts only.
+			if child is MeshInstance3D and not (child as MeshInstance3D).mesh is PrimitiveMesh:
+				message = "%s is not a primitive mesh" % child.name
+			continue
 		elif not child is MultiMeshInstance3D:
 			message = "%s is a %s" % [child.name, child.get_class()]
 		else:
@@ -140,3 +145,13 @@ func test_switching_preset_swaps_the_frame_without_touching_a_sim() -> String:
 	if sim.state_hash() != hash_before:
 		return "switching the cockpit changed the simulation"
 	return ""
+
+
+## Whether `node` sits inside a console read-out's face of pictures (#1686).
+static func _in_readout_face(node: Node) -> bool:
+	var at: Node = node
+	while at != null:
+		if at is ConsoleFaceView:
+			return true
+		at = at.get_parent()
+	return false

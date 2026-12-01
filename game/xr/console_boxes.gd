@@ -4,7 +4,7 @@ extends RefCounted
 ## Where each drawn part of a console sits, seen from the eye, and whether any
 ## two share space (#1684, GFX-2, CMF-8). The owner saw text overlap on the
 ## `open` cockpit's console; this measures every plate, bezel, bar, icon, caption
-## and value as a yaw/pitch box in degrees, so a test can hold all four
+## and number as a yaw/pitch box in degrees, so a test can hold all four
 ## cockpits apart at their longest values.
 ##
 ## Text boxes come from the label's font at the size it is drawn, the full
@@ -52,7 +52,11 @@ static func boxes(gauges: ConsoleGauges, readouts: ConsoleReadouts) -> Array[Dic
 			var caption: Label3D = readouts.caption_label(index)
 			if caption.text != "":
 				found.append(_box(readout.id, CAPTION, text_rect(caption)))
-			found.append(_box(readout.id, VALUE, text_rect(readouts.value_label(index))))
+			var face: ConsoleFaceView = readouts.face_view(index)
+			for box: Rect2 in face.icon_boxes():
+				found.append(_box(readout.id, ICON, _rect_of(face.transform, box.size, box.position)))
+			for label: Label3D in face.count_labels():
+				found.append(_box(readout.id, VALUE, text_rect_at(label, face.transform * label.transform)))
 	return found
 
 
@@ -103,11 +107,17 @@ static func shared(a: Rect2, b: Rect2) -> bool:
 
 ## The yaw/pitch box, degrees, `label`'s text takes seen from the eye.
 static func text_rect(label: Label3D) -> Rect2:
+	return text_rect_at(label, label.transform)
+
+
+## As `text_rect`, for `label` placed at `at` in the console's space (a label
+## inside a read-out's face, #1686).
+static func text_rect_at(label: Label3D, at: Transform3D) -> Rect2:
 	var font: Font = label.font if label.font != null else ThemeDB.fallback_font
 	var size: Vector2 = Vector2(
 		font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x,
 		font.get_height(label.font_size)) * label.pixel_size
-	return _rect_of(label.transform, size, Vector2.ZERO)
+	return _rect_of(at, size, Vector2.ZERO)
 
 
 ## The yaw/pitch box of a flat rectangle `size` wide and high, `offset` from

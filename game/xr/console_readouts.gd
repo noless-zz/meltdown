@@ -9,15 +9,15 @@ extends Node3D
 ## part of the cockpit model: they move only with the frame, never with the
 ## head, and a preset change rebuilds them with the frame.
 ##
-## Each read-out is a dark plate with its label small at the top and its value
-## below. Text sizes are angles, so every preset shows the same size at its
-## own distance. A value too wide for its plate is drawn smaller, down to
-## `MIN_VALUE_DEG`, and one still too wide there is cut short with an ellipsis,
-## so it never runs over a neighbour (#1684). An empty slot or hold is dimmer
-## than a filled one. The
-## countdown shows only while a meltdown runs, in the panel's warning red
-## under its last 30 seconds. All unshaded: one draw call for the plates and
-## one per text.
+## Each read-out is a dark plate with pictures on it and its caption small
+## under them (#1686, playtest #1653): a weapon slot shows its weapon's icon
+## and a fire mark, a secondary its rounds left; the hold its part's icon;
+## carried each kind's icon with a count; miners an icon with a count
+## (`ConsoleFace`, `ConsoleFaceView`). The countdown is the only value drawn as
+## text, and only while a meltdown runs, in the panel's warning red under its
+## last 30 seconds. Text sizes are angles, so every preset shows the same size
+## at its own distance; no drawn line is longer than the look's `text_limit`.
+## A cue (#1597) draws the read-out's numbers and caption in the cue colour.
 ##
 ## View only: `show_values` takes this frame's `ConsoleReadoutValues` and
 ## nothing here reads or writes the simulation (ARC-3, MP-2).
@@ -33,39 +33,34 @@ const TEXT_LIFT_M: float = 0.002
 ## text (about 1.33 degrees, `test_console_readouts.gd`).
 const LABEL_DEG: float = 1.4
 const VALUE_DEG: float = 1.7
-## A long value shrinks to fit its plate, never below this.
-const MIN_VALUE_DEG: float = 1.0
-## Centres of the label and the value as shares of the plate's height, so
-## each one's line, descenders and all, stays on the plate (#1684).
-const LABEL_Y_SHARE: float = 0.22
-const VALUE_Y_SHARE: float = -0.16
-## Ends a value cut short to fit its plate; `CUT_MARK_PLAIN` where the font
-## has no ellipsis glyph.
-const CUT_MARK: String = "\u2026"
-const CUT_MARK_PLAIN: String = "..."
 ## Glyphs are rasterised at this size and scaled by `pixel_size`.
 const FONT_SIZE: int = 32
 ## An empty slot or hold draws its value at this share of its colour.
 const IDLE_SHARE: float = 0.55
+## The value's text height for the countdown and the numbers beside icons.
 
 var readouts: Array[CockpitReadout] = []
+## Sizes, icons and limits of the pictures (#1686).
+var look: ConsoleReadoutLook
 ## Frames shown since built.
 var updates: int = 0
-## The text each read-out shows now, by id; "" for a hidden countdown. A value
-## cut short on its plate is still its whole text here.
+## What each read-out stands for now, by id, in words: the weapon's or part's
+## name, the carried line, a cue's words; "" for a hidden countdown. The
+## plate draws it as pictures (`faces`); the words are for checks and tests.
 var shown: Dictionary[String, String] = {}
+## What each read-out draws now, by id.
+var faces: Dictionary[String, ConsoleFace] = {}
 
 var _plates: MultiMeshInstance3D = null
 var _places: Array[Transform3D] = []
 var _labels: Array[Label3D] = []
-var _values: Array[Label3D] = []
-## The whole text each value label was last fitted for.
-var _fitted: Array[String] = []
+var _faces: Array[ConsoleFaceView] = []
 
 
-func _init(list: Array[CockpitReadout] = []) -> void:
+func _init(list: Array[CockpitReadout] = [], p_look: ConsoleReadoutLook = null) -> void:
 	name = NODE_NAME
 	readouts = list
+	look = p_look if p_look != null else ConsoleReadoutLook.shared()
 	_build()
 
 
@@ -89,11 +84,13 @@ func show_values(values: ConsoleReadoutValues) -> void:
 		var hidden: bool = readout.shows == CockpitReadout.COUNTDOWN and text == ""
 		_set_hidden(index, hidden)
 		shown[readout.id] = text
-		var value: Label3D = _values[index]
-		if _fitted[index] != text:
-			_fitted[index] = text
-			_fit(value, readout, text)
-		value.modulate = _value_color(readout, values)
+		var face: ConsoleFace = ConsoleFace.of(readout, values, look)
+		faces[readout.id] = face
+		var colors: Array[Color] = []
+		for item: Dictionary in face.items:
+			colors.append(_count_color(readout, values, item))
+		_faces[index].show_face(face, colors, look, maxf(readout.size_m.x - 2.0 * MARGIN_M, 0.001))
+		_labels[index].modulate = values.cue_color if values.is_cued(readout) else LABEL_COLOR
 
 
 ## The read-out with `id`, or null.
@@ -118,11 +115,12 @@ func place(index: int) -> Transform3D:
 
 
 func is_drawn(index: int) -> bool:
-	return _values[index].visible
+	return _faces[index].visible
 
 
-func value_label(index: int) -> Label3D:
-	return _values[index]
+## The pictures of read-out `index`.
+func face_view(index: int) -> ConsoleFaceView:
+	return _faces[index]
 
 
 func caption_label(index: int) -> Label3D:
@@ -158,10 +156,14 @@ func _build() -> void:
 		var readout: CockpitReadout = readouts[index]
 		_places.append(Transform3D(CockpitGeometry.facing_basis(readout.yaw_deg, readout.pitch_deg),
 			CockpitGeometry.direction(readout.yaw_deg, readout.pitch_deg) * readout.distance_m))
-		_labels.append(_text("Label_%s" % readout.id, readout, LABEL_Y_SHARE, LABEL_DEG, LABEL_COLOR))
+		_labels.append(_text("Label_%s" % readout.id, readout, look.numbers["caption_y_share"], LABEL_DEG, LABEL_COLOR))
 		_labels[index].text = readout.label
-		_values.append(_text("Value_%s" % readout.id, readout, VALUE_Y_SHARE, VALUE_DEG, readout.color))
-		_fitted.append("")
+		var face: ConsoleFaceView = ConsoleFaceView.new(readout.distance_m)
+		face.name = "Face_%s" % readout.id
+		face.transform = _places[index] * Transform3D(Basis.IDENTITY,
+			Vector3(0.0, readout.size_m.y * look.numbers["row_y_share"], TEXT_LIFT_M))
+		add_child(face)
+		_faces.append(face)
 		shown[readout.id] = ""
 		_set_hidden(index, readout.shows == CockpitReadout.COUNTDOWN)
 	show_values(ConsoleReadoutValues.new())
@@ -175,45 +177,21 @@ func _set_hidden(index: int, hidden: bool) -> void:
 	_plates.multimesh.set_instance_transform(index,
 		_places[index] * Transform3D(Basis.from_scale(size), Vector3(0.0, 0.0, -PLATE_DEPTH_M * 0.5)))
 	_labels[index].visible = not hidden
-	_values[index].visible = not hidden
+	_faces[index].visible = not hidden
 
 
-## Draws `text` on `label` at `VALUE_DEG`, or smaller down to `MIN_VALUE_DEG`
-## when that is too wide for the plate, and cut short with an ellipsis when it
-## is too wide even there.
-static func _fit(label: Label3D, readout: CockpitReadout, text: String) -> void:
-	var full: float = pixel_size_for(VALUE_DEG, readout.distance_m)
-	var font: Font = label.font if label.font != null else ThemeDB.fallback_font
-	var width_px: float = _width_px(font, text, label.font_size)
-	var room_m: float = maxf(readout.size_m.x - 2.0 * MARGIN_M, 0.001)
-	var fitted: float = full if width_px <= 0.0 else minf(full, room_m / width_px)
-	label.pixel_size = maxf(fitted, pixel_size_for(MIN_VALUE_DEG, readout.distance_m))
-	label.text = cut_to_fit(text, font, label.font_size, room_m / label.pixel_size)
-
-
-## `text`, or as much of it as fits `room_px` wide with an ellipsis after it.
-static func cut_to_fit(text: String, font: Font, font_size: int, room_px: float) -> String:
-	if _width_px(font, text, font_size) <= room_px:
-		return text
-	var mark: String = CUT_MARK if font.has_char(CUT_MARK.unicode_at(0)) else CUT_MARK_PLAIN
-	for keep: int in range(text.length() - 1, 0, -1):
-		var cut: String = text.left(keep).strip_edges(false, true).trim_suffix(",") + mark
-		if _width_px(font, cut, font_size) <= room_px:
-			return cut
-	return mark
-
-
-static func _width_px(font: Font, text: String, font_size: int) -> float:
-	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-
-
-static func _value_color(readout: CockpitReadout, values: ConsoleReadoutValues) -> Color:
+## The colour of `item`'s number on `readout`: the cue's while a cue is up,
+## the warning red late in a meltdown, the empty colour for a secondary out
+## of rounds, dimmer for an empty one, else the read-out's own.
+func _count_color(readout: CockpitReadout, values: ConsoleReadoutValues, item: Dictionary) -> Color:
 	if values.is_cued(readout):
 		return values.cue_color
 	if readout.shows == CockpitReadout.COUNTDOWN and values.countdown >= 0.0 \
 			and values.countdown < StatusPanel.MELTDOWN_WARNING_SECONDS:
 		return StatusPanel.HULL_WARNING_COLOR
-	if values.is_idle(readout):
+	if item["empty"]:
+		return look.empty_rounds_color
+	if item["dim"]:
 		return Color(readout.color.r * IDLE_SHARE, readout.color.g * IDLE_SHARE, readout.color.b * IDLE_SHARE)
 	return readout.color
 

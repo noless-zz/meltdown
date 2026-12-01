@@ -139,8 +139,11 @@ func test_the_frame_builds_the_read_outs_and_rebuilds_them_with_the_preset() -> 
 		for child: Node in console.get_children():
 			if child is GeometryInstance3D:
 				draws += 1
-		if problem == "" and draws != 1 + 2 * console.readouts.size():
-			problem = "the read-outs draw %d nodes, not one plate set and two texts each" % draws
+		if problem == "" and draws != 1 + console.readouts.size():
+			problem = "the read-outs draw %d nodes, not one plate set and a caption each" % draws
+		for index: int in console.readouts.size():
+			if problem == "" and console.face_view(index).get_parent() != console:
+				problem = "%s has no face of pictures" % console.readouts[index].id
 	if problem == "":
 		console.show_values(ConsoleReadoutValues.new())
 		frame.set_spec(specs[1])
@@ -171,10 +174,13 @@ func test_shown_values_follow_the_frame_and_empty_ones_are_dimmer() -> String:
 			problem = "%s shows %s, expected %s" % [key, console.shown.get(readout.id if readout != null else "", "?"), want[key]]
 	var full: CockpitReadout = console.readout_showing(CockpitReadout.PRIMARY, 1)
 	var empty: CockpitReadout = console.readout_showing(CockpitReadout.PRIMARY, 2)
-	var full_color: Color = console.value_label(console.readouts.find(full)).modulate
-	var empty_color: Color = console.value_label(console.readouts.find(empty)).modulate
-	if problem == "" and (full_color != full.color or empty_color.get_luminance() >= full_color.get_luminance()):
-		problem = "a filled slot draws %s, an empty one %s" % [full_color, empty_color]
+	var full_icon: Color = console.face_view(console.readouts.find(full)).icon_nodes()[0].part_colors()[0]
+	var empty_icon: Color = console.face_view(console.readouts.find(empty)).icon_nodes()[0].part_colors()[0]
+	if problem == "" and (console.faces[empty.id].icon_keys() != [ConsoleReadoutLook.EMPTY_SLOT]
+			or empty_icon.get_luminance() >= console.look.icon(ConsoleReadoutLook.EMPTY_SLOT)["color"].get_luminance()):
+		problem = "an empty slot draws %s in %s, not the dimmed empty icon" % [console.faces[empty.id].icon_keys(), empty_icon]
+	if problem == "" and full_icon.get_luminance() <= empty_icon.get_luminance():
+		problem = "a filled slot's icon %s is no brighter than an empty one's %s" % [full_icon, empty_icon]
 	if problem == "" and console.updates != 1:
 		problem = "%d updates counted" % console.updates
 	frame.free()
@@ -194,40 +200,52 @@ func test_the_countdown_shows_only_in_a_meltdown_and_turns_red_late() -> String:
 	values.countdown = 83.4
 	console.show_values(values)
 	if problem == "" and (not console.is_drawn(index) or console.shown[readout.id] != "1:23"
-			or console.value_label(index).modulate != readout.color):
+			or console.faces[readout.id].counts() != ["1:23"] or _count_color(console, index) != readout.color):
 		problem = "83.4 s shows %s, drawn %s" % [console.shown[readout.id], console.is_drawn(index)]
 	values.countdown = 9.0
 	console.show_values(values)
 	if problem == "" and (console.shown[readout.id] != "0:09"
-			or console.value_label(index).modulate != StatusPanel.HULL_WARNING_COLOR):
-		problem = "9 s shows %s in %s" % [console.shown[readout.id], console.value_label(index).modulate]
+			or _count_color(console, index) != StatusPanel.HULL_WARNING_COLOR):
+		problem = "9 s shows %s in %s" % [console.shown[readout.id], _count_color(console, index)]
 	frame.free()
 	return problem
 
 
-func test_a_long_value_shrinks_to_fit_but_never_below_the_floor() -> String:
+func test_a_row_too_wide_for_its_plate_is_drawn_smaller_but_never_below_the_floor() -> String:
 	var frame: CockpitFrame = CockpitFrame.new(_specs()[0])
 	var console: ConsoleReadouts = ConsoleReadouts.of_frame(frame)
 	var readout: CockpitReadout = console.readout_showing(CockpitReadout.CARRIED)
 	var index: int = console.readouts.find(readout)
 	var values: ConsoleReadoutValues = ConsoleReadoutValues.new()
-	values.carried = "1 Cell Salt"
+	values.carried_counts = {"cell_salts": 1}
 	console.show_values(values)
-	var short_deg: float = ConsoleReadouts.text_angle_deg(console.value_label(index), readout.distance_m)
-	values.carried = "3 Cell Salts, 2 Core Glass, 1 Shard Ring"
+	var short: float = console.face_view(index).fit_scale
+	values.carried_counts = {"cell_salts": 999, "core_glass": 999, "scrap_alloy": 999}
 	console.show_values(values)
-	var long_deg: float = ConsoleReadouts.text_angle_deg(console.value_label(index), readout.distance_m)
-	values.carried = "A".repeat(200)
-	console.show_values(values)
-	var floor_deg: float = ConsoleReadouts.text_angle_deg(console.value_label(index), readout.distance_m)
+	var long: float = console.face_view(index).fit_scale
+	var room: float = readout.size_m.x - 2.0 * ConsoleReadouts.MARGIN_M
+	var face: ConsoleFaceView = ConsoleFaceView.new(readout.distance_m)
+	var many: ConsoleFace = ConsoleFace.new()
+	for n: int in 12:
+		many.items.append({"icon": "component/cell_salts", "count": "999", "dim": false, "empty": false})
+	var white: Array[Color] = []
+	face.show_face(many, white, console.look, room)
+	var floor_scale: float = face.fit_scale
+	var min_scale: float = console.look.numbers["min_scale"]
+	face.free()
 	frame.free()
-	if absf(short_deg - ConsoleReadouts.VALUE_DEG) > 0.01:
-		return "a short value is %.2f degrees, not %.2f" % [short_deg, ConsoleReadouts.VALUE_DEG]
-	if long_deg >= short_deg:
-		return "a long value did not shrink (%.2f degrees)" % long_deg
-	if absf(floor_deg - ConsoleReadouts.MIN_VALUE_DEG) > 0.01:
-		return "a far too long value is %.2f degrees, not the floor" % floor_deg
+	if short != 1.0:
+		return "one kind is drawn at %.2f of full size" % short
+	if long >= 1.0:
+		return "three kinds at 999 were not drawn smaller (%.2f)" % long
+	if absf(floor_scale - min_scale) > 0.001:
+		return "a far too wide row is drawn at %.2f, not the floor" % floor_scale
 	return ""
+
+
+static func _count_color(console: ConsoleReadouts, index: int) -> Color:
+	var labels: Array[Label3D] = console.face_view(index).count_labels()
+	return labels[0].modulate if not labels.is_empty() else Color.TRANSPARENT
 
 
 func test_feeding_reads_a_ship_and_writes_nothing_back() -> String:
