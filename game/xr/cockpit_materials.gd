@@ -54,7 +54,7 @@ static func surface(part_name: String, base: Color, look: CockpitLook, overlap: 
 	for key: String in CockpitFinish.SURFACE_NEUTRAL:
 		material.set_shader_parameter(key, used.value(part_name, key))
 	material.set_shader_parameter("wear_scale_m", used.wear_scale_m)
-	Skins.dress(material, Skins.COCKPIT_TARGET)  # SKN-1, #1648: textures only, the values above stay.
+	Skins.dress(material, Skins.COCKPIT_TARGET)  # SKN-1, #1648: last, so the values above are its own.
 	return material
 
 

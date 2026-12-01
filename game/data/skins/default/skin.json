@@ -44,6 +44,10 @@
 			"detail_red": 0.35,
 			"detail_green": 0.75,
 			"detail_blue": 0.85
-		}
+		},
+		"cockpit": {},
+		"ship_hull": {},
+		"base_walls": {},
+		"base_floor": {}
 	}
 }

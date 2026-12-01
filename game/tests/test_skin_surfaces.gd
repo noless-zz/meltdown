@@ -5,7 +5,8 @@ extends RefCounted
 ## and the home base walls and floor. Under `default` each surface holds its
 ## own data file's values and no texture, so it draws as before; the test pack
 ## `swap` puts its textures on every one, live, and `apply("default")` takes
-## them off again. Every test that applies a pack puts `default` back.
+## them off again. Every test that applies a pack puts `default` back. The
+## value overrides of these targets are tested in `test_skin_values.gd`.
 
 const FIXTURES: String = "res://tests/fixtures/skins"
 const FrameTests := preload("res://tests/test_cockpit_frame.gd")
@@ -98,7 +99,7 @@ func test_cockpit_takes_the_test_pack_live_and_gives_it_back() -> String:
 		if problem == "":
 			problem = _swapped_shader(_surface(frame, part_name), Skins.COCKPIT_TARGET, "cockpit %s" % part_name)
 	if problem == "" and _surface(frame, "Ledge").get_shader_parameter("base_color") != spec.structure_color:
-		problem = "the pack changed the cockpit's own colour; it takes textures only"
+		problem = "the pack gives no cockpit values, yet the cockpit's own colour changed"
 	Skins.apply(Skins.DEFAULT_ID)
 	for part_name: String in _parts(frame):
 		if problem == "":
@@ -236,8 +237,8 @@ func test_a_plain_base_surface_takes_the_pack_and_gives_it_back() -> String:
 	return problem
 
 
-## SKN-3 per new slot: an unknown texture key, a missing file and values for a
-## textures-only target each refuse the pack with the reason, and default stays.
+## SKN-3 per new slot: an unknown texture key, a missing file and an unknown
+## value key each refuse the pack with the reason, and default stays.
 func test_refusals_name_the_reason_for_every_new_slot() -> String:
 	var root: String = "user://skin_surface_tests"
 	for target: String in NEW_TARGETS:
@@ -245,7 +246,7 @@ func test_refusals_name_the_reason_for_every_new_slot() -> String:
 			"unknown slot \"%s.sparkle\"" % target: {"slots": {"%s.sparkle" % target: ""}},
 			"file \"gone.png\" is missing": {"slots": {"%s.albedo" % target: {"file": "gone.png",
 					"source": "test", "generator": "none", "licence": "CC0-1.0"}}},
-			"target \"%s\" takes textures only" % target: {"slots": {}, "values": {target: {"metallic": 0.1}}},
+			"unknown key \"gloss\"": {"slots": {}, "values": {target: {"gloss": 0.1}}},
 		}
 		for expected: String in cases:
 			var id: String = "bad_%s" % target
@@ -265,12 +266,14 @@ func test_refusals_name_the_reason_for_every_new_slot() -> String:
 	return ""
 
 
+## The budget fits the test pack's four mine wall textures exactly, so only the
+## new slots' textures can push it over.
 func test_an_over_budget_pack_for_a_new_slot_is_refused() -> String:
 	var list: Dictionary = Skins.slot_list().duplicate()
-	list["max_pack_bytes"] = SkinPack.texture_bytes(4) * 3
+	list["max_pack_bytes"] = SkinPack.texture_bytes(4) * 4
 	var pack: Dictionary = SkinPack.load_dir(FIXTURES.path_join("swap"), list)
 	if not String(pack.get("error", "")).contains("over the budget"):
-		return "the test pack passed a budget of three 4x4 textures: %s" % pack.get("error", "loaded")
+		return "the test pack passed a budget of four 4x4 textures: %s" % pack.get("error", "loaded")
 	return ""
 
 

@@ -193,7 +193,7 @@ func test_core_and_gen_never_touch_skins() -> String:
 				continue
 			scanned += 1
 			var text: String = FileAccess.get_file_as_string(folder.path_join(file))
-			for name: String in ["Skins", "SkinPack", "SkinSlots", "SkinStandard"]:
+			for name: String in ["Skins", "SkinPack", "SkinSlots", "SkinStandard", "SkinValues"]:
 				if text.contains(name):
 					return "%s uses %s" % [folder.path_join(file), name]
 	return "" if scanned > 0 else "no script found under core/ or gen/"

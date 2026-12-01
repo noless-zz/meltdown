@@ -10,8 +10,9 @@ extends RefCounted
 ##        "tile_m": float, "textures": ["albedo" | "normal" | "roughness" | "emission", ...]}}}
 ##
 ## `theme` is only for `mine_wall` targets, the theme of `level_wall_material.json`
-## their values stand for. Only `mine_wall` targets take values from a pack;
-## the others take textures only, and keep their own data files' values.
+## their values stand for. `mine_wall` targets take a whole wall theme from a
+## pack; the others take value overrides on their own data files' values
+## (`SkinValues`).
 ##
 ## A slot is "<target>.<texture>", for example `mine_wall_rock.albedo`. Hazards,
 ## pickups and robots are never a target, so no pack can make them harder to
@@ -29,7 +30,7 @@ const TEXTURE_KINDS: Array[String] = ["albedo", "normal", "roughness", "emission
 ## frame and console surfaces, the own ship's hull, and the home base room's
 ## walls and floor (#1648).
 const MATERIALS: Array[String] = ["mine_wall", "cockpit", "ship_hull", "base_room"]
-## The material whose targets take values from a pack.
+## The material whose targets take a whole wall theme as their values.
 const VALUES_MATERIAL: String = "mine_wall"
 
 const LIMIT_KEYS: Array[String] = ["max_pack_bytes", "min_texture_px", "max_texture_px"]

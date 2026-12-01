@@ -8,11 +8,13 @@ extends RefCounted
 ##     {"id": "<folder name>", "name": "<shown name>",
 ##      "slots": {"<target>.<texture>": "" | {"file": "<name>.png",
 ##        "source": "...", "generator": "...", "licence": "..."}},
-##      "values": {"<mine wall target>": {<a LevelWallMaterial theme>}}}
+##      "values": {"<mine wall target>": {<a LevelWallMaterial theme>},
+##        "<other target>": {<SkinValues overrides>}}}
 ##
 ## An empty slot ("" or left out) keeps the shader's own pattern. `values` per
-## target are optional; a target left out takes `default`'s, and a key left out
-## of a target takes `LevelWallMaterial.NEUTRAL`, as in the theme file. Textures are PNG,
+## target are optional; a target left out takes `default`'s. A key left out of a
+## mine wall target takes `LevelWallMaterial.NEUTRAL`, as in the theme file; a
+## key left out of another target keeps that surface's own value (`SkinValues`). Textures are PNG,
 ## square, a power of two in pixels, within the list's `min_texture_px` to
 ## `max_texture_px`. Their memory, counted as RGBA8 with a full mip chain, must
 ## stay within the list's `max_pack_bytes` (PRF-6). The files are read as bytes,
@@ -117,7 +119,11 @@ static func _values(raw: Variant, slots_list: Dictionary) -> Variant:
 		if not (slots_list["targets"] as Dictionary).has(target):
 			return "values for unknown target \"%s\"" % str(target)
 		if (slots_list["targets"] as Dictionary)[target]["material"] != SkinSlots.VALUES_MATERIAL:
-			return "target \"%s\" takes textures only, no values" % str(target)
+			var overrides: Variant = SkinValues.check(raw[target], str(target))
+			if typeof(overrides) == TYPE_STRING:
+				return overrides
+			values[target] = overrides
+			continue
 		if typeof(raw[target]) != TYPE_DICTIONARY:
 			return "values of \"%s\" must be an object" % target
 		var checked: Variant = LevelWallMaterial.check_theme(raw[target], str(target))
