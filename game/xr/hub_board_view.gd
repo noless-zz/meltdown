@@ -164,24 +164,31 @@ func _bar(spot: Node3D, item: Dictionary, drawing: Dictionary, width: float) -> 
 
 
 ## Two bars on one scale, the before over the after, one stock tick across
-## both, so the change is seen as a difference in length (#1385).
+## both, so the change is seen as a difference in length (#1385). The words
+## ("Speed 20 to 22") stand on their own line above the bars: since the list
+## keeps to the station template's picture side (#1669) there is no room for
+## them beside the bars, which are as long as the data asks or the strip
+## allows.
 func _pair(spot: Node3D, item: Dictionary, drawing: Dictionary, width: float) -> void:
-	var height: float = float(drawing["strip_height_m"])
+	var strip: float = float(drawing["strip_height_m"])
+	var back: float = strip * BACK_FILL
 	var icon: float = drawing["icon_size_m"]
-	var length: float = drawing["pair_bar_length_m"]
 	var thick: float = drawing["pair_bar_height_m"]
-	_back(spot, Vector2(width, height * BACK_FILL), false)
+	_back(spot, Vector2(width, back), false)
 	var left: float = -width * 0.5 + GAP_M
 	_put_icon(spot, item["icon"], icon, Vector2(left + icon * 0.5, 0.0))
 	var start: float = left + icon + GAP_M
+	var length: float = minf(float(drawing["pair_bar_length_m"]), width * 0.5 - GAP_M - start)
 	var half: float = thick * 0.5 + FRAME_M * 0.5
-	_draw_bar(spot, start, half, length, thick, float(item["before"]), -1.0, drawing["before_color"])
-	_draw_bar(spot, start, -half, length, thick, float(item["after"]), -1.0, drawing["after_color"])
+	var bars: float = -back * 0.5 + FRAME_M + half + thick * 0.5  # The middle of the two bars, at the strip's foot.
+	_draw_bar(spot, start, bars + half, length, thick, float(item["before"]), -1.0, drawing["before_color"])
+	_draw_bar(spot, start, bars - half, length, thick, float(item["after"]), -1.0, drawing["after_color"])
 	var mark: float = float(item["mark"])
 	if mark >= 0.0:
-		spot.add_child(HubFlat.box(Vector3(start + length * mark, 0.0, BAR_Z_M + 0.0004),
+		spot.add_child(HubFlat.box(Vector3(start + length * mark, bars, BAR_Z_M + 0.0004),
 			Vector3(FRAME_M, half * 2.0 + thick, HubIcon.THICK_M), _screen["frame_color"], _layers, "Stock"))
-	_text(spot, item["figure"], Vector2(start + length + GAP_M, 0.0), HORIZONTAL_ALIGNMENT_LEFT, false)
+	# The words' line takes the strip's top; its letters stand on the back, its ascent above.
+	_text(spot, item["figure"], Vector2(start, strip * 0.5 - _line_m() * 0.5), HORIZONTAL_ALIGNMENT_LEFT, false)
 
 
 func _tile(spot: Node3D, item: Dictionary, drawing: Dictionary, tile: float) -> void:

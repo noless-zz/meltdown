@@ -6,14 +6,16 @@ extends RefCounted
 ## `data/hub/hub.json`, so sizes and colours change without code. Lengths are
 ## metres on the station screen's face, centred on its middle, +y up:
 ##
-##     "fit_bars": {"compare_rows_visible": 2, "text_floor_m": 0.0, "top_y_m": -0.002,
-##         "strip_height_m": 0.02, "strips_visible": 5, "pair_bar_length_m": 0.11,
-##         "pair_bar_height_m": 0.0055, "before_color": [r, g, b], "after_color": [r, g, b]}
+##     "fit_bars": {"compare_rows_visible": 2, "text_floor_m": 0.003, "top_y_m": 0.003,
+##         "strip_height_m": 0.038, "strips_visible": 3, "pair_bar_length_m": 0.15,
+##         "pair_bar_height_m": 0.005, "before_color": [r, g, b], "after_color": [r, g, b]}
 ##
 ## While a slot is chosen the screen shows `compare_rows_visible` rows above
 ## `text_floor_m`, and under them, from `top_y_m`, one strip per attribute the
-## selected item would change: two bars on one scale, the before over the
-## after, with the stock mark across both. The ship summary's own bars, shown
+## selected item would change: its words over two bars on one scale, the
+## before over the after, with the stock mark across both. The list keeps to
+## the station template's picture side (#1669), so a strip is two lines high
+## rather than wide: the words no longer fit beside the bars. The ship summary's own bars, shown
 ## while a summary row is selected, take the `boards` section's sizes
 ## (`HubBoardLayout`), so the bay and the Crew Quarters draw them alike.
 

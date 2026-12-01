@@ -116,7 +116,9 @@ static func uses(model: HubModel, id: String) -> Array[Dictionary]:
 ## "row_icons": one icon ({} for none) per row, "board": a `HubBoard.drawing`-
 ## shaped board of "part" tiles}. A tile has `id`, `selected`, `icon`, `figure`
 ## (the count), `column` of `columns` and `at`; only the line of tiles holding
-## the selected one (else the first) is drawn. {} without the Locker face.
+## the selected one (else the first) is drawn. The rows and tiles keep to the
+## station template's picture side ("on_template"), and "card" is the selected
+## component's (`card`, #1669). {} without the Locker face.
 static func drawing(model: HubModel, rows: Array[Dictionary], selected: int) -> Dictionary:
 	var layout: HubLockerLayout = model.config.locker
 	if not layout.has_locker():
@@ -137,9 +139,41 @@ static func drawing(model: HubModel, rows: Array[Dictionary], selected: int) -> 
 	var icons: Array[Dictionary] = []
 	for row: Dictionary in rows:
 		icons.append(row.get("icon", {}))
-	return {"kind": LOCKER, "text_floor_m": layout.text_floor_m, "row_icons": icons,
+	return {"kind": LOCKER, "text_floor_m": layout.text_floor_m, "row_icons": icons, "on_template": true,
+		"card": card(model, chosen.trim_prefix(ITEM_PREFIX)) if chosen.begins_with(ITEM_PREFIX) else {},
 		"board": {"kind": "board", "tile_height_m": layout.tile_height_m, "icon_size_m": layout.icon_size_m,
 			"items": items}}
+
+
+## Component `id`'s card on the station template (#1669), in the form the
+## Workbench's takes (`HubTreeCaption.of`): its name and count as the Locker's
+## row says them, then in the needs and have rows where it comes from
+## (`from_line`) and what spends it (the upgrades of `spenders`, as the store's
+## note says them). It costs nothing and has no status. {} for a kind the bank
+## does not hold.
+static func card(model: HubModel, id: String) -> Dictionary:
+	for kind: Dictionary in kinds(model):
+		if str(kind["id"]) == id:
+			var words: HubWords = model.config.words
+			return {"id": ITEM_PREFIX + id, "name": words.row("store_row", {"name": kind["name"], "count": kind["count"]}),
+				"numbers": [] as Array[String], "costs": [], "needs_text": from_line(model, id),
+				"have_text": spent_line(model, id), "state": "", "status": "", "can_craft": false}
+	return {}
+
+
+## What spends component `id`: the first of `spenders` by name and a count of
+## the rest, in the store's words ("For Needle Gun +2"), or "Not used yet".
+static func spent_line(model: HubModel, id: String) -> String:
+	var words: HubWords = model.config.words
+	var names: Array[String] = []
+	for upgrade: String in spenders(model, id):
+		names.append(HubCraftRows.upgrade_name(model, upgrade))
+	if names.is_empty():
+		return words.row("store_unused")
+	var listed: String = words.row("list_join").join(names.slice(0, ComponentUses.SHOWN))
+	if names.size() <= ComponentUses.SHOWN:
+		return words.row("store_uses", {"names": listed})
+	return words.row("store_uses_more", {"names": listed, "count": names.size() - ComponentUses.SHOWN})
 
 
 static func _detail(text: String, item: String) -> Dictionary:
