@@ -28,9 +28,11 @@ const TRACK_SHARE: float = 0.15
 const BEZEL_DEPTH_M: float = 0.008
 ## Gap round the bar inside the bezel, metres.
 const MARGIN_M: float = 0.006
-## The bar's height and centre as shares of the face's height.
+## The bar's height and centre as shares of the face's height. Low enough
+## that the label's line clears it on the nearest cockpit, whose labels look
+## largest (#1684).
 const BAR_HEIGHT_SHARE: float = 0.3
-const BAR_Y_SHARE: float = -0.22
+const BAR_Y_SHARE: float = -0.27
 ## The label's centre as a share of the face's height.
 const LABEL_Y_SHARE: float = 0.2
 ## Label text in the status panel's own size (`StatusPanel.SMALL_FONT`).
