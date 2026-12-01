@@ -15,7 +15,8 @@ extends RefCounted
 ## `kind` is one of `KINDS`, each at most once. A missing or rejected file
 ## gives `fallback()`: the built-in entries. The `update` entry (#763) shows
 ## only while a newer build waits; `{version}` in its label, and in
-## `cancel_update_text` while that build downloads, names it. `schemes` is
+## `cancel_update_text` while that build downloads, and in `retry_update_text`
+## after its download failed (#1652), names it. `schemes` is
 ## optional and defaults to every `ControlSchemeSwitch.SCHEMES`; each must be
 ## one of them, at most once. The `hands` and `pitch` entries (#790) show
 ## `right_handed_text` / `left_handed_text` and `normal_pitch_text` /
@@ -78,6 +79,7 @@ const KINDS: Array[String] = [KIND_LEVEL, KIND_RESTART, KIND_CLOSE, KIND_UPDATE,
 	KIND_REFRESH, KIND_SWIVEL, KIND_FOVEATION, KIND_AUTO_LEVEL, KIND_RETURN, KIND_MAP_PLACE,
 	KIND_MAP_TURN, KIND_CHECKLIST, KIND_RENDER_SCALE]
 const TEXT_KEYS: Array[String] = ["tunnel_text", "seed_text", "random_text", "cancel_update_text",
+	"retry_update_text",
 	"right_handed_text", "left_handed_text", "normal_pitch_text", "inverted_pitch_text",
 	"break_on_text", "break_off_text", "custom_text", "refresh_90_text", "refresh_120_text",
 	"refresh_note_text", "swivel_on_text", "swivel_off_text", "swivel_custom_text",
@@ -115,6 +117,7 @@ var tunnel_text: String = "Test tunnel"
 var seed_text: String = "Seed {seed}"
 var random_text: String = "Random seed"
 var cancel_update_text: String = "Cancel update to {version}"
+var retry_update_text: String = "Retry update to {version}"
 var right_handed_text: String = "right-handed"
 var left_handed_text: String = "left-handed"
 var normal_pitch_text: String = "normal"

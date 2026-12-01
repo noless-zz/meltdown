@@ -91,6 +91,8 @@ var levels: DevMenuLevels
 var update_version: String = ""
 ## True while that build downloads: the entry then cancels it.
 var update_busy: bool = false
+## How the download goes, drawn on the entry (#1652); null for none.
+var update_progress: UpdateProgress = null
 ## Whether the Return to base row shows (a run flies) and is armed: its first
 ## press arms it, the second returns `RETURN`, moving or reopening disarms (#1246).
 var run_shown: bool = false
@@ -225,15 +227,17 @@ func return_text(label: String) -> String:
 
 ## Names the waiting build, or hides the update entry with "". A hidden
 ## entry cannot stay highlighted, so the highlight moves on to the next one.
-func set_update(version: String, busy: bool) -> void:
+func set_update(version: String, busy: bool, progress: UpdateProgress = null) -> void:
 	update_version = version
 	update_busy = busy
+	update_progress = progress
 	rows.leave_hidden()
 
 
 ## The words the update entry shows for the waiting build.
 func update_text(label: String) -> String:
-	var text: String = spec.cancel_update_text if update_busy else label
+	var retry: bool = update_progress != null and update_progress.can_retry() and not update_busy
+	var text: String = spec.cancel_update_text if update_busy else (spec.retry_update_text if retry else label)
 	return text.replace("{version}", update_version)
 
 

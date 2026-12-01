@@ -45,7 +45,7 @@ func test_the_sign_faces_the_eye_point_on_the_room_layer() -> String:
 	var problem: String = ""
 	if face.dot(flat) < 0.99 or absf(sign.transform.basis.y.dot(Vector3.UP) - 1.0) > 0.001:
 		problem = "the sign faces %s, not the eye point %s, or is not upright" % [face, flat]
-	for child: Node in sign.get_children():
+	for child: Node in sign.find_children("*", "VisualInstance3D", true, false):
 		if problem == "" and ((child as VisualInstance3D).layers & HubRoom.LAYER_BIT) == 0:
 			problem = "%s is not on the room's layer" % child.name
 	sign.show_version("abc")

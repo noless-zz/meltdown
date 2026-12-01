@@ -184,9 +184,10 @@ func read(values: Dictionary, now: float = MenuTap.steady_seconds()) -> Dictiona
 	ignored_tap = tapped and blocked()
 	if menu == null:
 		return values
+	var progress: UpdateProgress = _update.progress if _update != null else null
 	menu.set_update(_update.waiting_version() if _update != null else "",
-		_update != null and _update.download_busy())
-	where.show_sign(menu.model.update_version)
+		_update != null and _update.download_busy(), progress)
+	where.show_sign(menu.model.update_version, progress)
 	var was_open: bool = is_open()
 	var before: Dictionary = MenuSoundTable.state(menu)
 	var held: Dictionary = actions(values, AimHand.hand_for(mapping))  # The hand as the frame began.

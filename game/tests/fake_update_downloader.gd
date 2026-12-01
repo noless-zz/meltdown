@@ -50,6 +50,12 @@ func answer() -> void:
 	done.call(result, code)
 
 
+## The held download's first `size` bytes have arrived, the answer still
+## waits: progress, or a stall cleared (#1652).
+func arrive(size: int) -> void:
+	_write((bodies.get(_url, PackedByteArray()) as PackedByteArray).slice(0, size))
+
+
 func downloaded_bytes() -> int:
 	return _written
 

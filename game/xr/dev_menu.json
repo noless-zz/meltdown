@@ -61,6 +61,7 @@
 	"seed_text": "#{seed}",
 	"random_text": "Random seed",
 	"cancel_update_text": "Cancel update to {version}",
+	"retry_update_text": "Retry update to {version}",
 	"right_handed_text": "right-handed",
 	"left_handed_text": "left-handed",
 	"normal_pitch_text": "normal",
