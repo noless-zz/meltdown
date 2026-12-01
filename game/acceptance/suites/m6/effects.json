@@ -14,6 +14,13 @@
 			"screenshot_at_end": true
 		},
 		{
+			"id": "secondary_effects",
+			"replay": "res://acceptance/replays/secondary_fire.replay",
+			"checks": ["final_hash", "secondary_effects", "no_script_errors"],
+			"expected_hash": 1809909612,
+			"screenshot_at_ticks": [10, 40]
+		},
+		{
 			"id": "control_labels_clear",
 			"checks": ["no_script_errors", "control_labels_clear"]
 		},

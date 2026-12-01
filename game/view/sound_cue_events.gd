@@ -8,10 +8,11 @@ extends RefCounted
 ##
 ## Most cues come straight from `SimEvent`s. Two are read from the bolts,
 ## because the core reports neither as an event: a bolt seen for the first
-## time is a shot (`SHOT_FIRED:<weapon id>` from the slot that fired it), and a
-## bolt gone with range left ended on something. That end places the hit on
-## the robot or ship whose ROBOT_HIT or SHIP_HIT it matches; an end matching
-## no hit struck a wall, debris or the reactor and plays `BOLT_IMPACT`.
+## time is a shot (`SHOT_FIRED:<weapon id>` from the slot that fired it, a
+## secondary slot's shot named as its secondary, `ShotWeapon`), and a bolt gone
+## with range left ended on something. That end places the hit on the robot or
+## ship whose ROBOT_HIT or SHIP_HIT it matches; an end matching no hit struck a
+## wall, debris or the reactor and plays `BOLT_IMPACT:<weapon id>` (#1683).
 
 ## A bolt matches a hit when their directions agree this closely (cosine).
 const HIT_DIRECTION_DOT: float = 0.999
@@ -31,8 +32,8 @@ const AT_VECTOR: Array[SimEvent.Kind] = [
 	SimEvent.Kind.COMPONENT_COLLECTED, SimEvent.Kind.MINER_RESCUED,
 ]
 
-## Each bolt seen on the last feed: [owner_index, position, velocity, ticks_left]
-## as it was then, since the simulation may change or drop the object after.
+## Each bolt seen on the last feed: [owner_index, position, velocity, ticks_left,
+## weapon id] as it was then, since the simulation may change or drop the object after.
 var _seen: Dictionary[Projectile, Array] = {}
 
 
@@ -53,7 +54,7 @@ func feed(events: Array[SimEvent], projectiles: Array[Projectile],
 		if projectile == null:
 			continue
 		current[projectile] = [projectile.owner_index, projectile.position, projectile.velocity,
-			projectile.ticks_left]
+			projectile.ticks_left, ShotWeapon.of(projectile, ships)]
 		if not _seen.has(projectile):
 			hits.append(SoundCueHit.new(_shot_cue(projectile, ships), projectile.position))
 	var ended: Array[Array] = []
@@ -62,14 +63,14 @@ func feed(events: Array[SimEvent], projectiles: Array[Projectile],
 		if not current.has(gone) and int(record[3]) > 1:
 			var velocity: Vector3 = record[2]
 			ended.append([int(record[0]), (record[1] as Vector3) + velocity * ShipState.TICK_DT * 0.5,
-				velocity.normalized()])
+				velocity.normalized(), record[4]])
 	_seen = current
 	var robot_hit_at: Dictionary[int, Vector3] = {}
 	for event: SimEvent in events:
 		var at: Vector3 = _place(event, ships, ended, robot_hit_at)
 		hits.append(SoundCueHit.new(SoundCueTable.kind_cue(event.kind), at, event.magnitude))
 	for end: Array in ended:
-		hits.append(SoundCueHit.new(SoundCueTable.BOLT_IMPACT, end[1]))
+		hits.append(SoundCueHit.new(SoundCueTable.impact_cue(end[3]), end[1]))
 	return hits
 
 
@@ -115,9 +116,5 @@ static func _take_end(ended: Array[Array], by_ship: bool, owner: int, direction:
 static func _shot_cue(projectile: Projectile, ships: Array[ShipState]) -> String:
 	if projectile.is_robot_owned():
 		return SoundCueTable.shot_cue(SoundCueTable.ROBOT_WEAPON)
-	var owner: int = projectile.owner_index
-	if owner < ships.size() and ships[owner] != null and projectile.slot < ships[owner].primary_ids.size():
-		var weapon: String = ships[owner].primary_ids[projectile.slot]
-		if not weapon.is_empty():
-			return SoundCueTable.shot_cue(weapon)
-	return SoundCueTable.SHOT_FIRED
+	var weapon: String = ShotWeapon.of(projectile, ships)
+	return SoundCueTable.SHOT_FIRED if weapon.is_empty() else SoundCueTable.shot_cue(weapon)

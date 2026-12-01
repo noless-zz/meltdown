@@ -70,6 +70,16 @@
 			"emission_color": [1.0, 0.4, 0.8], "trail_length_m": 1.0, "trail_color": [0.45, 0.12, 0.35],
 			"muzzle_flash_radius_m": 0.12, "spark_color": [1.0, 0.6, 0.9]
 		},
+		"wisp_seeker": {
+			"bolt_shape": "ellipsoid", "bolt_length_m": 0.28, "bolt_radius_m": 0.11,
+			"emission_color": [0.55, 1.0, 0.85], "trail_length_m": 3.5, "trail_color": [0.2, 0.6, 0.5],
+			"muzzle_flash_radius_m": 0.1, "spark_color": [0.7, 1.0, 0.9], "impact_flash_radius_m": 0.5
+		},
+		"breaker_charge": {
+			"bolt_shape": "capsule", "bolt_length_m": 0.5, "bolt_radius_m": 0.18,
+			"emission_color": [1.0, 0.7, 0.3], "trail_length_m": 0.8, "trail_color": [0.55, 0.3, 0.08],
+			"muzzle_flash_radius_m": 0.2, "spark_color": [1.0, 0.65, 0.25], "impact_flash_radius_m": 3.0
+		},
 		"robot": {
 			"bolt_shape": "ellipsoid", "bolt_length_m": 0.4, "bolt_radius_m": 0.06,
 			"emission_color": [1.0, 0.2, 0.15], "trail_length_m": 0.7, "trail_color": [0.45, 0.06, 0.04],

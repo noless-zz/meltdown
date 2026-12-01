@@ -54,7 +54,7 @@ func test_bolt_ending_with_range_left_knocks_where_it_ended() -> String:
 	var bolt: Projectile = _bolt(0, Vector3(0, 0, -10), Vector3(0, 0, -60), 20)
 	cues.feed([], [bolt], ships)
 	var hits: Array[SoundCueHit] = cues.feed([], [], ships)
-	if _cues(hits) != ["BOLT_IMPACT"]:
+	if _cues(hits) != ["BOLT_IMPACT:pulse_cannon"]:
 		return "gave %s" % [_cues(hits)]
 	var expected: Vector3 = Vector3(0, 0, -10) + Vector3(0, 0, -60) * ShipState.TICK_DT * 0.5
 	return "" if hits[0].position.is_equal_approx(expected) else "at %s, expected %s" % [hits[0].position, expected]

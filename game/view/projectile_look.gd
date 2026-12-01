@@ -66,7 +66,8 @@ const RANGES: Dictionary[String, Array] = {
 	"muzzle_flash_radius_m": [0.01, 0.5],
 	"muzzle_flash_s": [0.0, 0.5],
 	"impact_color": [0.0, 1.0],
-	"impact_flash_radius_m": [0.01, 2.0],
+	# Up to 4 m, so a blast weapon's flash can show its whole blast radius (#1683).
+	"impact_flash_radius_m": [0.01, 4.0],
 	"impact_flash_s": [0.0, 1.0],
 	"trail_length_m": [0.0, 8.0],
 	"trail_color": [0.0, 1.0],
@@ -150,6 +151,18 @@ static func parse(text: String) -> Dictionary:
 		return weapons
 	values[WEAPONS_KEY] = weapons
 	return values
+
+
+## `parse` of a look file the game ships with: it also needs a `weapons` row
+## for each secondary in `secondary_ids` (#1683), so no secondary is drawn as
+## the file's plain bolt. The error names the first secondary without one.
+static func parse_shipped(text: String,
+		secondary_ids: Array[String] = ProjectileWeaponLooks.shipped_secondaries()) -> Dictionary:
+	var values: Dictionary = parse(text)
+	if values.has("error"):
+		return values
+	var missing: String = ProjectileWeaponLooks.missing_secondary(values[WEAPONS_KEY], secondary_ids)
+	return values if missing.is_empty() else _rejected(missing)
 
 
 ## `value` for `key` turned into its type (a `Color` for a colour), or a
