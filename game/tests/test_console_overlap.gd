@@ -217,7 +217,7 @@ func test_the_measure_reads_a_built_console_and_leaves_a_hidden_countdown_out() 
 	var found: Array[Dictionary] = ConsoleBoxes.boxes(gauges, readouts)
 	gauges.free()
 	readouts.free()
-	var want: int = spec.instruments.size() * 3 + (spec.readouts.size() - 1) * 3
+	var want: int = spec.instruments.size() * 4 + (spec.readouts.size() - 1) * 3
 	if found.size() != want:
 		return "%d boxes measured, want %d" % [found.size(), want]
 	for box: Dictionary in found:
