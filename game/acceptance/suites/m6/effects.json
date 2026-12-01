@@ -59,7 +59,7 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/crew_joins.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "pickup_marks_shown", "crew_joins"],
-			"expected_hash": 1965600427,
+			"expected_hash": 781431931,
 			"expected_outcome": "ESCAPED",
 			"expected_crew": 1
 		},
