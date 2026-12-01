@@ -14,6 +14,7 @@ const PLACEHOLDERS: Dictionary[String, Array] = {
 	"crew_row": ["role", "count"],
 	"crew_capped_row": ["role", "count"],
 	"crew_note": ["amount", "stat"],
+	"crew_count": ["count"],
 	"store_row": ["name", "count"],
 	"store_uses": ["names"],
 	"store_uses_more": ["names", "count"],

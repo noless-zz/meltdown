@@ -3,8 +3,9 @@ extends RefCounted
 
 ## The Crew Quarters and the Logbook as drawn boards (#1368, CRW-1, CRW-2,
 ## ARC-4): pictures and figures first, words second (#1359). The Crew
-## Quarters shows each crew role as a card (its icon, name and count, and what
-## it gives as an attribute icon and a number) and, while a ship number's row
+## Quarters shows each crew role as a figure (`HubCrewFigures`, #1557: its
+## icon, count and what it gives as an attribute icon and a number, with the
+## selected role's words on the template card) and, while a ship number's row
 ## is selected, the ship summary's attributes (#1357) as bars against stock.
 ## The Logbook shows each counter as a figure with a short caption, and a
 ## counter that is part of another (a won run of all runs) also as a bar.
@@ -19,7 +20,6 @@ const CREW_STATION: String = "crew"
 const LOG_STATION: String = "logbook"
 const CREW_PREFIX: String = "crew:"
 const STATS_PREFIX: String = "stats:"
-const CARD: String = "card"
 const BAR: String = "bar"
 const TILE: String = "tile"
 
@@ -48,10 +48,11 @@ static func trim(model: HubModel, station: String, rows: Array[Dictionary]) -> A
 ## What station `station` draws for `rows` (its current rows) with `selected`
 ## the index of the selected one: {"kind": "board", "text_floor_m", "strip_height_m",
 ## "icon_size_m", "bar_length_m", "bar_height_m", "tile_height_m", "items": [..]}.
-## Each item has `type` ("card", "bar" or "tile"), `id`, `selected` and `at`
-## (its middle on the face; a strip spans the face, a tile has `column` of
-## `columns`), and:
-## - a card: `icon`, `name`, `figure_icon`, `figure`;
+## Each item has `type` ("figure", "bar" or "tile"), `id`, `selected` and `at`
+## (its middle on the face; a strip spans the face, a tile or figure has
+## `column` of `columns`), and:
+## - a figure: as `HubCrewFigures.figures`; the drawing then also has
+##   `caption`, the selected role's template card (`HubCrewFigures.card`);
 ## - a bar: `icon`, `figure`, `fill` and `mark` (current and stock, 0..1 of its length);
 ## - a tile: `figure`, `caption`, and `fill` (0..1), or -1.0 for no bar.
 ## {} when the station draws no board.
@@ -61,30 +62,20 @@ static func drawing(model: HubModel, station: String, rows: Array[Dictionary], s
 	var layout: HubBoardLayout = model.config.boards
 	var chosen: String = item_of(rows[selected]) if selected >= 0 and selected < rows.size() else ""
 	var items: Array[Dictionary] = []
+	var caption: Dictionary = {}
 	if station == LOG_STATION:
 		items = _tiles(model, chosen)
 	elif chosen.begins_with(HubSummaryRows.OWNS_PREFIX):
 		items = window(layout, bars(model, chosen))
 	else:
-		items = window(layout, _cards(model, chosen))
-	return {"kind": "board", "text_floor_m": layout.text_floor_m, "strip_height_m": layout.strip_height_m,
+		items = HubCrewFigures.figures(model, chosen)
+		caption = HubCrewFigures.card(model, chosen)
+	var drawn: Dictionary = {"kind": "board", "text_floor_m": layout.text_floor_m, "strip_height_m": layout.strip_height_m,
 		"icon_size_m": layout.icon_size_m, "bar_length_m": layout.bar_length_m, "bar_height_m": layout.bar_height_m,
 		"tile_height_m": layout.tile_height_m, "items": items}
-
-
-## One card per crew role the profile holds.
-static func _cards(model: HubModel, chosen: String) -> Array[Dictionary]:
-	var words: HubWords = model.config.words
-	var out: Array[Dictionary] = []
-	for group: Dictionary in model.crew_groups():
-		var role: String = group["role"]
-		var name: String = group["role_name"] if group["role_name"] != "" else role
-		var stat: String = ShipSummary.CREW_SHIP_KEYS.get(group["stat"], group["stat"])
-		var id: String = CREW_PREFIX + role
-		out.append({"type": CARD, "id": id, "selected": id == chosen, "icon": {"group": "crew", "id": role},
-			"name": words.row("crew_capped_row" if group["capped"] else "crew_row", {"role": name, "count": group["count"]}),
-			"figure_icon": attribute(model, stat), "figure": HubSummaryRows.signed(float(group["total"]))})
-	return out
+	if station == CREW_STATION and not chosen.begins_with(HubSummaryRows.OWNS_PREFIX):
+		drawn["caption"] = caption
+	return drawn
 
 
 ## One bar per summary attribute the hub file names (as its rows do).
