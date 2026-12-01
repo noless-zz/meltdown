@@ -1,0 +1,7 @@
+{
+	"kinds": ["room", "junction", "tunnel"],
+	"distance_m": 4.0,
+	"middle_share": 0.3333,
+	"headlight": {"min_spread": 0.05, "max_mean": 0.3},
+	"edge_lights": {"min_spread": 0.012, "max_mean": 0.1}
+}

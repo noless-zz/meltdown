@@ -39,6 +39,13 @@
 // face on the same two axes as the plating. Each is read only while its
 // `skin_use_` flag is set; with none set, as under the pack `default`, the
 // walls draw exactly as before.
+// Wall centres (#1645, GFX-2): the middle of a large face was bare and black,
+// so the shape of a corridor only read at its edge strips. Level strata on
+// the side walls dent the normal and shade the colour, so whatever light there
+// is shows form; thin veins on every face and a dim dot on some wall plates
+// are self-lit, faintly, so a face reads as a surface before its edge does.
+// All of it is worked out on the same two axes as the plating, costs no light
+// and no screen pass, and is off at the neutral values.
 shader_type spatial;
 render_mode ambient_light_disabled;
 
@@ -71,6 +78,16 @@ uniform float normal_strength = 0.0;
 uniform float bevel_strength = 0.0;
 uniform float bevel_width = 0.05;
 uniform float triplanar_sharpness = 4.0;
+// Wall centres (#1645, `LevelWallMaterial`); these defaults are its NEUTRAL values.
+uniform float strata_strength = 0.0;
+uniform float strata_spacing = 0.6;
+uniform float vein_glow = 0.0;
+uniform float vein_scale = 3.0;
+uniform float dot_glow = 0.0;
+uniform float dot_share = 0.0;
+uniform float detail_red = 1.0;
+uniform float detail_green = 1.0;
+uniform float detail_blue = 1.0;
 // Only the bevels along box edges glow (`LevelLookMaterials.bevel_material`, #1323);
 // on the walls this stays black.
 uniform vec3 glow : source_color = vec3(0.0);
@@ -238,6 +255,49 @@ void fragment() {
 		vec2 bevel = side * ramp * bevel_strength * detail;
 		slope += bevel.x * axis_u + bevel.y * axis_v;
 	}
+	// Strata (#1645): bands level with the floor on the side walls, wavering a
+	// little along the wall so they read as rock rather than ruled lines.
+	// Worked out on every face so the screen derivatives stay defined; only
+	// walls take them.
+	float strata_tone = 1.0;
+	if (strata_strength > 0.0) {
+		float waver = value_noise(vec2(along.x / (strata_spacing * 5.0), 3.7)).x - 0.5;
+		float height = world_position.y / strata_spacing + waver * 1.2;
+		float keep = (1.0 - smoothstep(0.15, 0.35, fwidth(height))) * kind.y;
+		float phase = 6.2831853 * height;
+		strata_tone = 1.0 + 0.45 * strata_strength * sin(phase) * keep;
+		slope += axis_v * (strata_strength * cos(phase) * keep);
+	}
+	// Veins and dots (#1645), self-lit, faint: they need no light to be seen.
+	vec3 detail_glow = vec3(0.0);
+	vec3 detail_color = vec3(detail_red, detail_green, detail_blue);
+	if (vein_glow > 0.0) {
+		vec2 q = along / vein_scale;
+		// A vein follows where the noise crosses its middle value; dividing by
+		// the noise's slope gives the distance to it in metres, so a vein is
+		// a thin line of one width wherever the noise is flat or steep.
+		vec3 coarse = value_noise(q);
+		vec3 fine = value_noise(q * 2.7 + vec2(5.2, 1.3));
+		float n = coarse.x * 0.7 + fine.x * 0.3;
+		vec2 rise = (coarse.yz * 0.7 + fine.yz * 0.81) / vein_scale;
+		float off_vein = abs(n - 0.5) / max(length(rise), 1e-3);
+		float pixel = max(length(fwidth(along)), 1e-4);
+		float on_vein = 1.0 - smoothstep(0.015, 0.015 + pixel, off_vein);
+		// Veins fade out in places, so they break into runs rather than
+		// closing into loops like the lines of a map.
+		float cluster = smoothstep(0.35, 0.6, value_noise(q * 0.8 + vec2(19.1, 7.7)).x);
+		float keep = 1.0 - smoothstep(0.15, 0.35, length(fwidth(q)) * 2.7);
+		detail_glow += detail_color * vein_glow * on_vein * cluster * keep;
+	}
+	if (dot_glow > 0.0) {
+		// One dot, a little above a chosen plate's middle, on walls only.
+		vec2 from_dot = (fract(cell) - vec2(0.5, 0.65)) * plate;
+		float reach = length(from_dot);
+		float dot_blur = max(fwidth(reach), 1e-4);
+		float on_dot = 1.0 - smoothstep(0.05 - dot_blur, 0.05 + dot_blur, reach);
+		float chosen = step(plate_hash(floor(cell) + vec2(41.0, 7.0)), dot_share - 1e-4);
+		detail_glow += detail_color * dot_glow * on_dot * chosen * detail * kind.y;
+	}
 	vec2 skin_uv = along / skin_tile;
 	if (skin_use_normal) {
 		// A tangent-space normal leans the face towards +u by x and +v by y.
@@ -250,7 +310,7 @@ void fragment() {
 	if (skin_use_albedo) {
 		face_tint = texture(skin_albedo, skin_uv).rgb;
 	}
-	vec3 base = face_tint * plate_tone * seam_tone * (1.0 + albedo_noise * 2.0 * grain);
+	vec3 base = face_tint * plate_tone * seam_tone * strata_tone * (1.0 + albedo_noise * 2.0 * grain);
 	vec3 albedo = clamp(base * mix(1.0, line_factor, on_line), vec3(0.0), vec3(1.0));
 	ALBEDO = albedo;
 	float rough = metal ? metal_roughness : roughness_value;
@@ -263,7 +323,7 @@ void fragment() {
 	vec3 bent = normalize(unit_normal - (slope - dot(slope, unit_normal) * unit_normal));
 	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
 	// VERTEX is the view-space position here, so its length is the distance.
-	EMISSION = glow + strip_glow + albedo * (1.0 - metallic) * ambient + meltdown_glow * meltdown.y;
+	EMISSION = glow + strip_glow + albedo * (1.0 - metallic) * ambient + meltdown_glow * meltdown.y + detail_glow;
 	if (skin_use_emission) {
 		EMISSION += texture(skin_emission, skin_uv).rgb;
 	}
