@@ -3,7 +3,8 @@ extends RefCounted
 ## The m6 `console_gauges` step (#1461, GFX-2, CMF-8, PLT-5, DEV-6, decision
 ## record 0005): it flies the low-hull replay through the scene's own frames,
 ## then on each of the four presets the console's hull, shield and energy read
-## the core's values in the same place, and the hull shows its low state. Run
+## the core's values in the same place, and the hull shows its low state; each
+## preset is then drawn and photographed full and low (#1685). Run
 ## through the acceptance runner in the main scene, as the suite runs it.
 
 const PART_PATH: String = "res://acceptance/suites/m6/look.json"
@@ -66,6 +67,10 @@ func test_the_runner_passes_the_step_on_every_preset() -> String:
 			var hull: Array = measured.get("preset%d_hull" % number, [])
 			if problem == "" and (hull.size() < 2 or hull[1] != "low"):
 				problem = "preset %d's hull reads %s at the end of the replay" % [number, hull]
+			for shot: String in ["full", "low"]:
+				var file: String = "%s_preset%d_%s.png" % [STEP_ID, number, shot]
+				if problem == "" and not str(measured.get("screenshots", "")).contains(file):
+					problem = "no %s among the screenshots %s" % [file, measured.get("screenshots", "")]
 	for path: String in runner.report_paths:
 		DirAccess.remove_absolute(path)
 	main.free()
@@ -79,7 +84,7 @@ func test_the_check_fails_a_console_never_fed_in_flight() -> String:
 	var session: LocalSession = LocalSession.new()
 	var verdict: Array = check.judge_presets(frame, session, {},
 		func(number: int) -> void: frame.set_spec(CockpitSpec.for_preset(ComfortPresetFiles.load_number(number))),
-		1, func(_n: int) -> String: return "")
+		1, func(_file: String) -> String: return "")
 	frame.free()
 	if verdict[0] != AcceptanceReport.RESULT_FAIL or not str(verdict[1]).contains("never fed"):
 		return "an unfed console gave %s" % [verdict]
@@ -97,8 +102,23 @@ func test_the_check_fails_an_instrument_out_of_place_on_one_preset() -> String:
 		if number == 3:
 			spec.instruments[1].yaw_deg += 5.0
 		frame.set_spec(spec)
-	var verdict: Array = check.judge_presets(frame, session, {}, set_preset, 1, func(_n: int) -> String: return "")
+	var verdict: Array = check.judge_presets(frame, session, {}, set_preset, 1, func(_file: String) -> String: return "")
 	frame.free()
 	if verdict[0] != AcceptanceReport.RESULT_FAIL or not str(verdict[1]).begins_with("preset 3: shield sits at"):
 		return "a moved shield gave %s" % [verdict]
+	return ""
+
+
+func test_the_check_fails_a_console_that_does_not_draw_its_shapes() -> String:
+	var check: GDScript = load(CHECK_SCRIPT)
+	var frame: CockpitFrame = CockpitFrame.new(CockpitSpec.for_preset(ComfortPresetFiles.load_number(1)))
+	var console: ConsoleGauges = ConsoleGauges.of_frame(frame)
+	console.show_gauges(ShipGauges.of(1.0, 1.0, 1.0), 0.0)
+	var drawn_full: String = check._drawn_problem(console, check.FULL)
+	var drawn_wrong: String = check._drawn_problem(console, check.LOW)
+	frame.free()
+	if drawn_full != "":
+		return "a full console drawn full gave \"%s\"" % drawn_full
+	if not drawn_wrong.contains("does not draw its"):
+		return "a full console judged as low gave \"%s\"" % drawn_wrong
 	return ""

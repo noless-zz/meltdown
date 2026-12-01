@@ -1,10 +1,11 @@
 extends RefCounted
 
-## Hull, shield and energy as lit instruments on the console (#1461, GFX-2,
-## CMF-8, PLT-5, ARC-3, ARC-4): the bar values and the low state, the slow
-## pulse, the nodes the frame builds, the same place on all four presets, the
-## contrast from the materials' colours, the text size against the status
-## panel's, and room for the dash, the panel and the map.
+## Hull, shield and energy as lit instruments on the console (#1461, #1685,
+## GFX-2, CMF-8, PLT-5, ARC-3, ARC-4): the values and the low state, the nodes
+## the frame builds, the same place on all four presets, the contrast from the
+## look data's colours, the text size against the status panel's, and room
+## for the dash, the panel and the map. The shapes themselves are held in
+## `test_console_gauge_shapes.gd`.
 
 const DIR: String = "res://xr/cockpits/"
 const GAUGES: Array[String] = [ShipGauges.HULL, ShipGauges.SHIELD, ShipGauges.ENERGY]
@@ -43,38 +44,6 @@ func test_fill_clamps_and_reads_a_bad_value_as_empty() -> String:
 	return ""
 
 
-func test_the_low_state_starts_below_the_files_threshold() -> String:
-	var instrument: CockpitInstrument = CockpitInstrument.new()
-	instrument.low_below = 0.3
-	if instrument.is_low(0.3) or not instrument.is_low(0.29) or not instrument.is_low(0.0):
-		return "low at 0.3 / 0.29 / 0: %s %s %s" % [instrument.is_low(0.3), instrument.is_low(0.29), instrument.is_low(0.0)]
-	if instrument.bar_color(0.5, 0.0) != instrument.color:
-		return "a normal bar is drawn %s" % instrument.bar_color(0.5, 0.0)
-	if instrument.bar_color(0.1, 0.0) != instrument.low_color:
-		return "a low bar starts at %s, not the low colour" % instrument.bar_color(0.1, 0.0)
-	return ""
-
-
-func test_the_low_pulse_is_slow_and_never_dark() -> String:
-	for spec: CockpitSpec in _specs():
-		for instrument: CockpitInstrument in spec.instruments:
-			if instrument.low_pulse_s < 1.0:
-				return "%s pulses every %s s, faster than once a second" % [instrument.id, instrument.low_pulse_s]
-			var dimmest: float = 1.0
-			var steps: int = 120
-			for step: int in steps:
-				dimmest = minf(dimmest, instrument.brightness(instrument.low_pulse_s * step / steps, true))
-			if not is_equal_approx(dimmest, instrument.low_pulse_min) or dimmest < 0.5:
-				return "%s dims to %s over a pulse" % [instrument.id, dimmest]
-			var half: float = instrument.brightness(instrument.low_pulse_s * 0.5, true)
-			if not is_equal_approx(half, instrument.low_pulse_min) \
-					or not is_equal_approx(instrument.brightness(instrument.low_pulse_s, true), 1.0):
-				return "%s's pulse is not one slow wave per %s s" % [instrument.id, instrument.low_pulse_s]
-			if instrument.brightness(0.37, false) != 1.0:
-				return "%s pulses while not low" % instrument.id
-	return ""
-
-
 func test_every_preset_has_hull_shield_and_energy_in_the_same_place() -> String:
 	var specs: Array[CockpitSpec] = _specs()
 	for gauge: String in GAUGES:
@@ -91,9 +60,8 @@ func test_every_preset_has_hull_shield_and_energy_in_the_same_place() -> String:
 			var b: Rect2 = _seen(instrument)
 			if a.position.distance_to(b.position) > 0.1 or a.size.distance_to(b.size) > 0.1:
 				return "preset %d's %s covers %s, preset 1's %s" % [index + 1, gauge, b, a]
-			if instrument.low_below != first.low_below or instrument.label != first.label \
-					or instrument.color != first.color or instrument.low_color != first.low_color:
-				return "preset %d's %s looks unlike preset 1's" % [index + 1, gauge]
+			if instrument.label != first.label:
+				return "preset %d's %s is captioned unlike preset 1's" % [index + 1, gauge]
 	return ""
 
 
@@ -114,17 +82,19 @@ func test_the_contrast_against_the_dash_holds_from_the_colours() -> String:
 		var label: float = ConsoleGauges.contrast(ConsoleGauges.LABEL_COLOR, ConsoleGauges.BEZEL_COLOR)
 		if label < TEXT_CONTRAST:
 			return "the labels against the bezel are %.2f:1" % label
-		for instrument: CockpitInstrument in spec.instruments:
-			for low: bool in [false, true]:
-				var base: Color = instrument.low_color if low else instrument.color
-				var dim: float = instrument.low_pulse_min if low else 1.0
-				var bar: Color = Color(base.r * dim, base.g * dim, base.b * dim)
-				var track: Color = base * ConsoleGauges.TRACK_SHARE
-				var on_bezel: float = ConsoleGauges.contrast(bar, ConsoleGauges.BEZEL_COLOR)
-				var on_track: float = ConsoleGauges.contrast(bar, Color(track.r, track.g, track.b))
-				if on_bezel < GRAPHIC_CONTRAST or on_track < GRAPHIC_CONTRAST:
-					return "%s's %s bar at its dimmest is %.2f:1 on the bezel, %.2f:1 on its track" % [
-						instrument.id, "low" if low else "normal", on_bezel, on_track]
+	var look: ConsoleGaugeLook = ConsoleGaugeLook.load_file()
+	for gauge: String in GAUGES:
+		var style: ConsoleGaugeStyle = look.style_for(gauge)
+		for state: String in [ConsoleGaugeStyle.NORMAL, ConsoleGaugeStyle.LOW]:
+			var bar: Color = ConsoleGaugeShapes.block_color(style, state, true)
+			var track: Color = ConsoleGaugeShapes.block_color(style, state, false)
+			var on_bezel: float = ConsoleGauges.contrast(bar, ConsoleGauges.BEZEL_COLOR)
+			var on_track: float = ConsoleGauges.contrast(bar, track)
+			if on_bezel < GRAPHIC_CONTRAST or on_track < GRAPHIC_CONTRAST:
+				return "%s's %s blocks are %.2f:1 on the bezel, %.2f:1 on the unlit ones" % [
+					gauge, state, on_bezel, on_track]
+		if ConsoleGauges.contrast(style.color, ConsoleGauges.BEZEL_COLOR) < GRAPHIC_CONTRAST:
+			return "%s's icon is %.2f:1 on the bezel" % [gauge, ConsoleGauges.contrast(style.color, ConsoleGauges.BEZEL_COLOR)]
 	return ""
 
 
@@ -192,8 +162,8 @@ func test_the_frame_builds_the_console_and_rebuilds_it_with_the_preset() -> Stri
 		for child: Node in console.get_children():
 			if child is GeometryInstance3D:
 				draws += 1
-		if draws != 5:
-			problem = "the console draws %d nodes, not 5" % draws
+		if draws != 6:
+			problem = "the console draws %d nodes, not 6" % draws
 		for index: int in console.instruments.size():
 			var seen: Vector2 = CockpitGeometry.yaw_pitch(console.place(index).origin)
 			var want: CockpitInstrument = console.instruments[index]
@@ -221,13 +191,12 @@ func test_shown_values_follow_the_gauges_and_count_low_frames() -> String:
 		problem = "low hull %s, low energy %s" % [console.is_low_shown(hull.id), console.is_low_shown(energy.id)]
 	elif console.low_frames[hull.id] != 1 or console.updates != 2:
 		problem = "%d low frames of %d" % [console.low_frames[hull.id], console.updates]
-	elif not is_equal_approx(console.time_s, 0.032):
-		problem = "the pulse clock reads %s" % console.time_s
 	else:
 		var index: int = console.instruments.find(hull)
-		var low: Color = console.bar_color(index)
-		if not low.is_equal_approx(hull.bar_color(0.1, console.time_s)):
-			problem = "the hull bar is drawn %s" % low
+		var want: Array[Dictionary] = ConsoleGaugeShapes.pieces(console.style_of(index),
+			ConsoleGauges.shape_area(hull), 0.1)
+		if console.drawn(index) != want or console.state_shown(hull.id) != ConsoleGaugeStyle.LOW:
+			problem = "the hull is drawn %s, state %s" % [console.drawn(index), console.state_shown(hull.id)]
 	console.free()
 	return problem
 

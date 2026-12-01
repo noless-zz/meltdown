@@ -15,10 +15,12 @@ extends RefCounted
 ##    "low_below": 0.25, "low_pulse_s": 1.6, "low_pulse_min": 0.7}
 ## `yaw_deg` is degrees right of straight ahead (negative is left), and
 ## `pitch_deg` degrees above it (negative is below), seen from the eye point.
-## The first four keys are required; the rest have the defaults below. Below
-## `low_below` of its gauge the bar takes `low_color` and pulses slowly between
-## `low_pulse_min` and full brightness once every `low_pulse_s` seconds: at
-## least a second and never dark, so it is a pulse and not a flash (CMF-8).
+## The first four keys are required; the rest have the defaults below. Since
+## #1685 how an instrument looks (shape, icon, colours, thresholds) comes from
+## the console look data (`ConsoleGaugeLook`), so `color`, `low_color`,
+## `low_below` and the two `low_pulse_` keys are still read and checked but no
+## longer drawn: the low state no longer pulses (CMF-3). They stay allowed
+## until the cockpit files drop them (they wait on lane-a's #1648).
 
 ## The file's key holding the list.
 const LIST_KEY: String = "instruments"
@@ -126,22 +128,6 @@ func is_low(value: float) -> bool:
 ## a finite number (as the status panel's bars draw it).
 func fill(value: float) -> float:
 	return clampf(value, 0.0, 1.0) if is_finite(value) else 0.0
-
-
-## Brightness of the bar `time_s` seconds into a showing, 0..1: full when not
-## `low`, else a smooth pulse from full down to `low_pulse_min` and back.
-func brightness(time_s: float, low: bool) -> float:
-	if not low:
-		return 1.0
-	return lerpf(low_pulse_min, 1.0, 0.5 + 0.5 * cos(TAU * time_s / low_pulse_s))
-
-
-## The bar's colour for `value` at `time_s`.
-func bar_color(value: float, time_s: float) -> Color:
-	var low: bool = is_low(value)
-	var base: Color = low_color if low else color
-	var shade: float = brightness(time_s, low)
-	return Color(base.r * shade, base.g * shade, base.b * shade)
 
 
 ## Sets the optional keys of `data` on `instrument`; the key at fault and why,

@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Where each drawn part of a console sits, seen from the eye, and whether any
 ## two share space (#1684, GFX-2, CMF-8). The owner saw text overlap on the
-## `open` cockpit's console; this measures every plate, bezel, bar, caption
+## `open` cockpit's console; this measures every plate, bezel, bar, icon, caption
 ## and value as a yaw/pitch box in degrees, so a test can hold all four
 ## cockpits apart at their longest values.
 ##
@@ -18,6 +18,7 @@ const PLATE: String = "plate"
 const BAR: String = "bar"
 const CAPTION: String = "caption"
 const VALUE: String = "value"
+const ICON: String = "icon"
 ## Boxes nearer than this, degrees, still count as apart: a shared edge is not
 ## shared space.
 const TOUCH_DEG: float = 0.01
@@ -35,10 +36,10 @@ static func boxes(gauges: ConsoleGauges, readouts: ConsoleReadouts) -> Array[Dic
 			var instrument: CockpitInstrument = gauges.instruments[index]
 			var at: Transform3D = gauges.place(index)
 			found.append(_box(instrument.id, PLATE, _rect_of(at, instrument.size_m, Vector2.ZERO)))
-			var bar: Vector2 = Vector2(maxf(instrument.size_m.x - 2.0 * ConsoleGauges.MARGIN_M, 0.001),
-				instrument.size_m.y * ConsoleGauges.BAR_HEIGHT_SHARE)
-			found.append(_box(instrument.id, BAR,
-				_rect_of(at, bar, Vector2(0.0, instrument.size_m.y * ConsoleGauges.BAR_Y_SHARE))))
+			var shape: Rect2 = ConsoleGauges.shape_area(instrument)
+			found.append(_box(instrument.id, BAR, _rect_of(at, shape.size, shape.get_center())))
+			var icon: Rect2 = gauges.icon_area(index)
+			found.append(_box(instrument.id, ICON, _rect_of(at, icon.size, icon.position)))
 			var label: Label3D = gauges.get_node_or_null("Label_%s" % instrument.id) as Label3D
 			if label != null:
 				found.append(_box(instrument.id, CAPTION, text_rect(label)))

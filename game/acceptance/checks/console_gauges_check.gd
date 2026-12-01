@@ -18,9 +18,11 @@ extends RefCounted
 ## hull, shield and energy must read the core's fraction, sit at the same
 ## yaw and pitch and span the same angle as on preset 1 (fixed to the
 ## cockpit, the same place everywhere), and show the low state exactly when
-## its value is under the file's threshold. At the end of the replay the hull
-## is gone, so every preset's screenshot, `<step id>_preset<n>.png` under
-## `m6/`, shows the low state. The preset in force before is put back; the
+## its value is under the console look data's threshold (#1685). Then each
+## preset is shown full and then low (`FULL`, `LOW`), each must draw what its
+## shape draws for that value, and each is photographed:
+## `<step id>_preset<n>_full.png` and `_low.png` under `m6/`. The core's frame
+## is shown again after. The preset in force before is put back; the
 ## simulation never notices (ARC-3; the step's `final_hash`).
 
 const CHECK: String = "console_gauges"
@@ -30,6 +32,9 @@ const GAUGES: Array[String] = [ShipGauges.HULL, ShipGauges.SHIELD, ShipGauges.EN
 const VALUE_TOLERANCE: float = 0.001
 ## How far an instrument's place or span may differ from preset 1's, degrees.
 const ANGLE_TOLERANCE_DEG: float = 0.2
+## The values each preset is photographed at: all full, and all low.
+const FULL: Vector3 = Vector3(1.0, 1.0, 1.0)
+const LOW: Vector3 = Vector3(0.15, 0.15, 0.15)
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -46,13 +51,13 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 		return [AcceptanceReport.RESULT_FAIL, "the scene has no cockpit frame or no session"]
 	return judge_presets(comfort.cockpit_frame, session, measurements,
 		func(number: int) -> void: main.call("set_comfort_preset", number), comfort.number,
-		func(number: int) -> String: return _shot(runner, "%s_preset%d.png" % [step.id, number]))
+		func(file: String) -> String: return _shot(runner, "%s_%s.png" % [step.id, file]))
 
 
 ## The verdict for the console of `frame` after a flight of `session`:
 ## `set_preset` builds preset n on `frame`, `before` is put back at the end,
-## and `shoot` takes the preset number and returns the screenshot's path or
-## why none was taken.
+## and `shoot` takes a file name ("preset3_low") and returns the screenshot's
+## path or why none was taken.
 static func judge_presets(frame: CockpitFrame, session: LocalSession, measurements: Dictionary,
 		set_preset: Callable, before: int, shoot: Callable) -> Array:
 	var flown: ConsoleGauges = ConsoleGauges.of_frame(frame)
@@ -85,7 +90,14 @@ static func judge_presets(frame: CockpitFrame, session: LocalSession, measuremen
 		var found: String = _preset_problem(console, core, first, number, measurements)
 		if problem == "" and found != "":
 			problem = "preset %d: %s" % [number, found]
-		shots.append(str(shoot.call(number)))
+		for shown: Vector3 in [FULL, LOW]:
+			var name: String = "preset%d_%s" % [number, "full" if shown == FULL else "low"]
+			ConsoleGauges.feed(frame, ShipGauges.of(shown.x, shown.y, shown.z), 0.0)
+			found = _drawn_problem(console, shown)
+			if problem == "" and found != "":
+				problem = "%s: %s" % [name, found]
+			shots.append(str(shoot.call(name)))
+		ConsoleGauges.feed(frame, gauges, 0.0)
 	set_preset.call(before)
 	measurements["screenshots"] = ", ".join(PackedStringArray(shots))
 	if problem != "":
@@ -110,14 +122,34 @@ static func _preset_problem(console: ConsoleGauges, core: Dictionary[String, flo
 			snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]
 		if absf(value - core[gauge]) > VALUE_TOLERANCE:
 			return "%s reads %.3f, the core has %.3f" % [gauge, value, core[gauge]]
-		if low != (core[gauge] < instrument.low_below):
+		var style: ConsoleGaugeStyle = console.look.style_for(gauge)
+		if low != (style.state_of(core[gauge]) != ConsoleGaugeStyle.NORMAL):
 			return "%s at %.3f shows %s against its threshold %.2f" % [
-				gauge, value, "low" if low else "normal", instrument.low_below]
+				gauge, value, "low" if low else "normal", style.low_below]
 		if not first.has(gauge):
 			first[gauge] = at
 		elif (first[gauge] as Vector3).distance_to(at) > ANGLE_TOLERANCE_DEG:
 			return "%s sits at yaw %.1f, pitch %.1f, %.1f degrees wide; on preset 1 at %s" % [
 				gauge, at.x, at.y, at.z, first[gauge]]
+	return ""
+
+
+## Whether each instrument of `console` draws what its shape gives for the
+## gauges `shown` (hull, shield, energy); "" when it does.
+static func _drawn_problem(console: ConsoleGauges, shown: Vector3) -> String:
+	if console == null:
+		return "no console"
+	var values: Dictionary[String, float] = {ShipGauges.HULL: shown.x, ShipGauges.SHIELD: shown.y,
+		ShipGauges.ENERGY: shown.z}
+	for index: int in console.instruments.size():
+		var instrument: CockpitInstrument = console.instruments[index]
+		if not values.has(instrument.gauge):
+			continue
+		var want: Array[Dictionary] = ConsoleGaugeShapes.pieces(console.style_of(index),
+			ConsoleGauges.shape_area(instrument), values[instrument.gauge])
+		if console.drawn(index) != want:
+			return "%s does not draw its %s shape at %.2f" % [instrument.id, console.style_of(index).shape,
+				values[instrument.gauge]]
 	return ""
 
 
