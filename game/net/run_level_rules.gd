@@ -80,6 +80,8 @@ static func read_components(dir: String, tier_weights: Array = [], depth: int = 
 			print("%s: rejected the reactor grant of unknown component \"%s\"; the reactor grants nothing" % [
 					LOG_PREFIX, rules.reactor_grant.id])
 			rules.reactor_grant = null
+	# Every kind file parsed, so a repair kind's value can be trusted (#1601).
+	rules.set_repairs(kinds.repairs)
 	if not tier_weights.is_empty():
 		var tiers: Dictionary = {}
 		for kind: ComponentDef in kinds.kinds:

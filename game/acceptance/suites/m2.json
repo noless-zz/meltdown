@@ -63,6 +63,12 @@
 			"replay": "res://acceptance/replays/secondary_empty.replay",
 			"checks": ["final_hash", "secondary_empty"],
 			"expected_hash": 2077032182
+		},
+		{
+			"id": "hull_patch",
+			"replay": "res://acceptance/replays/hull_patch.replay",
+			"checks": ["final_hash", "hull_patch"],
+			"expected_hash": 1122283972
 		}
 	]
 }

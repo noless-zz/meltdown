@@ -7,6 +7,7 @@
 		"cell_salts": [0.37, 0.83, 0.77],
 		"circuit_shards": [0.88, 0.69, 0.29],
 		"core_glass": [0.77, 0.42, 1.0],
+		"hull_patch": [0.91, 0.38, 0.3],
 		"scrap_alloy": [0.6, 0.64, 0.68]
 	},
 	"models": {
@@ -35,6 +36,16 @@
 				{"shape": "cone", "size": [0.25, 0.85, 0.25], "offset": [0.0, 0.05, 0.0], "glow": true},
 				{"shape": "cone", "size": [0.16, 0.55, 0.16], "offset": [0.3, -0.2, 0.1], "turn": [0.0, 0.0, -30.0], "glow": true},
 				{"shape": "cone", "size": [0.14, 0.45, 0.14], "offset": [-0.25, -0.3, -0.15], "turn": [20.0, 0.0, 35.0], "glow": true}
+			]
+		},
+		"hull_patch": {
+			"body": {"albedo": [0.55, 0.56, 0.58], "roughness": 0.45, "metallic": 0.8},
+			"pieces": [
+				{"shape": "box", "size": [0.75, 0.1, 0.75], "offset": [0.0, 0.0, 0.0], "turn": [0.0, 15.0, 0.0]},
+				{"shape": "cylinder", "size": [0.08, 0.14, 0.08], "offset": [0.28, 0.02, 0.28]},
+				{"shape": "cylinder", "size": [0.08, 0.14, 0.08], "offset": [-0.28, 0.02, -0.28]},
+				{"shape": "box", "size": [0.5, 0.06, 0.14], "offset": [0.0, 0.07, 0.0], "turn": [0.0, 15.0, 0.0], "glow": true},
+				{"shape": "box", "size": [0.14, 0.06, 0.5], "offset": [0.0, 0.07, 0.0], "turn": [0.0, 15.0, 0.0], "glow": true}
 			]
 		},
 		"scrap_alloy": {

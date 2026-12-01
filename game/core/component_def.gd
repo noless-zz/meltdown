@@ -18,9 +18,16 @@ var tier: int = 1
 ## Colour of the kind on the map and pickup, "#rrggbb". Kept as text because
 ## core never touches rendering; the view converts it.
 var map_colour: String = "#ffffff"
+## Hull points a ship regains on taking a heap of this kind (CMB-2, #1601);
+## 0 for an ordinary component. A kind with a repair is spent on the spot,
+## never banked for crafting, so `ComponentList` keeps it out of `kinds`.
+var repair_amount: float = 0.0
 
-## Every key of the data file; all are required and no others are allowed.
+## Every required key of the data file; no others are allowed but `OPTIONAL_KEYS`.
 const KEYS: Array[String] = ["id", "display_name", "tier", "map_colour"]
+const OPTIONAL_KEYS: Array[String] = ["repair_amount"]
+## Above the 100 a shipped hull holds, so the owner can tune a full repair.
+const REPAIR_MAX: float = 1000.0
 const TIER_MIN: int = 1
 const TIER_MAX: int = 3
 const ID_MAX_LENGTH: int = 64
@@ -41,7 +48,7 @@ static func parse_json(text: String) -> ComponentDef:
 		return _failed("top level must be a JSON object")
 	var data: Dictionary = json.data
 	for key: Variant in data:
-		if typeof(key) != TYPE_STRING or not KEYS.has(key):
+		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or OPTIONAL_KEYS.has(key)):
 			return _failed("unknown key \"%s\"" % str(key))
 	for key: String in KEYS:
 		if not data.has(key):
@@ -53,6 +60,8 @@ static func parse_json(text: String) -> ComponentDef:
 		message = _check_tier(data["tier"])
 	if message == "":
 		message = _check_colour(data["map_colour"])
+	if message == "" and data.has("repair_amount"):
+		message = _check_repair(data["repair_amount"])
 	if message != "":
 		return _failed(message)
 	var kind: ComponentDef = ComponentDef.new()
@@ -60,7 +69,13 @@ static func parse_json(text: String) -> ComponentDef:
 	kind.display_name = data["display_name"]
 	kind.tier = int(data["tier"])
 	kind.map_colour = data["map_colour"]
+	kind.repair_amount = float(data.get("repair_amount", 0.0))
 	return kind
+
+
+## Whether taking this kind repairs the hull instead of banking it.
+func is_repair() -> bool:
+	return repair_amount > 0.0
 
 
 ## Checks an id string the way every component reference must be written.
@@ -97,6 +112,14 @@ static func _check_tier(value: Variant) -> String:
 		return "key \"tier\" is %s, must be a whole number" % number
 	if number < TIER_MIN or number > TIER_MAX:
 		return "key \"tier\" is %s, must be %d to %d" % [number, TIER_MIN, TIER_MAX]
+	return ""
+
+
+static func _check_repair(value: Variant) -> String:
+	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
+		return "key \"repair_amount\" must be a number"
+	if float(value) <= 0.0 or float(value) > REPAIR_MAX:
+		return "key \"repair_amount\" is %s, must be above 0 and at most %s" % [float(value), REPAIR_MAX]
 	return ""
 
 
