@@ -83,6 +83,13 @@
 			"checks": ["no_script_errors", "hub_boards"]
 		},
 		{
+			"id": "crew_look",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"profile": "res://acceptance/fittings/hub_boards_profile.json",
+			"checks": ["no_script_errors", "crew_look"]
+		},
+		{
 			"id": "base_station_frames",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

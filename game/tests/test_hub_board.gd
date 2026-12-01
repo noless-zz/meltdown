@@ -67,20 +67,20 @@ func test_the_shipped_file_draws_boards_on_crew_and_logbook_only() -> String:
 	return ""
 
 
-func test_each_crew_role_is_a_card_with_its_icon_name_and_effect() -> String:
+func test_each_crew_role_is_a_figure_with_its_icon_count_and_effect() -> String:
 	var hub: HubText = _at(_crewed(), HubBoard.CREW_STATION)
 	var items: Array = hub.drawing()["items"]
 	if items.size() != 4:
-		return "expected 4 cards, one per role, got %d" % items.size()
+		return "expected 4 figures, one per role, got %d" % items.size()
 	var shield: Dictionary = _item(hub, "crew:shield_tech")
-	if shield.is_empty() or shield["type"] != HubBoard.CARD:
-		return "no card for the shield technicians: %s" % [items]
+	if shield.is_empty() or shield["type"] != HubCrewFigures.FIGURE or shield["empty"]:
+		return "no figure for the shield technicians: %s" % [items]
 	if shield["icon"] != {"group": "crew", "id": "shield_tech"}:
-		return "the card's icon is %s" % shield["icon"]
-	if shield["name"] != "Shield Technician ×2":
-		return "the card's name is \"%s\"" % shield["name"]
+		return "the figure's icon is %s" % shield["icon"]
+	if shield["count"] != "×2" or shield.has("name"):
+		return "the figure says \"%s\" and has a name: %s" % [shield["count"], shield.has("name")]
 	if shield["figure"] != "+10" or shield["figure_icon"] != {"group": "attribute", "id": "shield"}:
-		return "the card gives %s %s, expected the shield icon and +10" % [shield["figure_icon"], shield["figure"]]
+		return "the figure gives %s %s, expected the shield icon and +10" % [shield["figure_icon"], shield["figure"]]
 	var surveyor: Dictionary = _item(hub, "crew:surveyor")
 	if surveyor["figure_icon"] != {"group": "attribute", "id": "map_reveal"}:
 		return "the surveyor's effect icon is %s" % surveyor["figure_icon"]
@@ -186,14 +186,16 @@ func test_few_words_and_no_ids_on_the_boards() -> String:
 			var named: int = 0
 			for item: Dictionary in hub.drawing()["items"]:
 				var texts: Array[String] = []
-				for key: String in ["name", "figure", "caption"]:
-					if item.has(key):
+				for key: String in ["name", "figure", "caption", "count"]:
+					if item.has(key) and typeof(item[key]) == TYPE_STRING:
 						texts.append(str(item[key]))
 				named += 1 if item.has("name") else 0
 				for text: String in texts:
 					for id: String in ids:
 						if text.contains(id):
 							return "board text \"%s\" shows the id %s" % [text, id]
+			var card: Dictionary = hub.drawing().get("caption", {})
+			named += 0 if card.is_empty() else 1 + (card["numbers"] as Array).size()
 			var lines: int = hub.rows_shown() + (1 if hub.note() != "" else 0) + named
 			if station == HubBoard.LOG_STATION:
 				lines += ceili(float(ProfileStats.KEYS.size()) / float(hub.model.config.boards.tile_columns))
