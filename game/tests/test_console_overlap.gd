@@ -1,10 +1,11 @@
 extends RefCounted
 
-## Nothing written on the console runs off its own plate (#1684, GFX-2,
+## Nothing drawn on the console runs off its own plate (#1684, #1686, GFX-2,
 ## CMF-8, ARC-4): on all four cockpits, with every read-out at each value and
-## cue the shipped data can give it, every caption, value and bar stays on its
-## own plate, and each gauge's caption clears its bar. The measuring itself
-## (`ConsoleBoxes`) is checked on made-up consoles too, including plates that
+## cue the shipped data can give it, every caption, icon, number and bar stays
+## on its own plate, no line is longer than the look's text limit, and each
+## gauge's caption clears its bar. The measuring itself (`ConsoleBoxes`) is
+## checked on made-up consoles too, including plates that
 ## overlap, which the shipped cockpit files still do (#1684's follow-up).
 
 const COCKPITS: Array[String] = ["anchored", "guided", "open", "glass"]
@@ -16,85 +17,67 @@ static func _spec(cockpit: String) -> CockpitSpec:
 	return CockpitSpec.load_file("res://xr/cockpits/%s.json" % cockpit)
 
 
-## The weapon names and the readable part ids the shipped data can put on the
-## console.
-static func _weapon_names() -> Array[String]:
-	var names: Array[String] = []
+## Each shipped weapon's id, name and most rounds (-1 when it uses none).
+static func _weapons() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
 	for file: String in DirAccess.get_files_at("res://data/weapons"):
 		if file.ends_with(".json"):
 			var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/weapons".path_join(file)))
-			if data is Dictionary and (data as Dictionary).has("name"):
-				names.append(str(data["name"]))
-	return names
-
-
-static func _part_names() -> Array[String]:
-	var names: Array[String] = []
-	for dir: String in ["res://data/weapons", "res://data/ship_parts"]:
-		for file: String in DirAccess.get_files_at(dir):
-			if file.ends_with(".json"):
-				names.append(file.get_basename().capitalize())
-	return names
-
-
-## Every text the read-out showing `shows` can be given: its values and its cues.
-static func _candidates(shows: String) -> Array[String]:
-	var cues: ConsoleCueLook = ConsoleCueLook.load_file()
-	var names: Dictionary[String, String] = StatusPanelTally.shipped_names()
-	var found: Array[String] = []
-	match shows:
-		CockpitReadout.PRIMARY, CockpitReadout.SECONDARY:
-			found.assign(_weapon_names())
-			found.append(ConsoleReadoutValues.EMPTY)
-		CockpitReadout.HELD:
-			var parts: Array[String] = _part_names()
-			found.assign(parts)
-			for key: String in ["picked_up_text", "slotted_text", "dumped_text", "replaced_text"]:
-				for part: String in parts:
-					found.append(cues.texts[key].replace("{part}", part).replace("{old}", _longest(parts)))
-		CockpitReadout.CARRIED:
-			var tally: StatusPanelTally = StatusPanelTally.new(StatusPanelLook.shared(), names)
-			var all: Dictionary[String, int] = {}
-			for kind: String in names:
-				all[kind] = BIG_COUNT
-				found.append(cues.texts["carried_text"].replace("{rise}", str(BIG_COUNT))
-					.replace("{name}", names[kind]).replace("{count}", str(BIG_COUNT)))
-			found.append(tally.items_text(all))
-		CockpitReadout.MINERS:
-			found.append(str(BIG_COUNT))
-			found.append(cues.texts["miners_text"].replace("{count}", str(BIG_COUNT)))
-		CockpitReadout.COUNTDOWN:
-			found.append(ConsoleReadoutValues.countdown_text(59.0 * 60.0 + 59.0))
+			if data is Dictionary:
+				var most: int = int((data as Dictionary).get("ammo_max", 0))
+				found.append({"id": file.get_basename(), "name": str((data as Dictionary).get("name", "Weapon")),
+					"rounds": most if most > 0 else -1})
 	return found
 
 
-static func _longest(texts: Array[String]) -> String:
-	var longest: String = ""
-	for text: String in texts:
-		if text.length() > longest.length():
-			longest = text
-	return longest
+## Every part id the hold can carry.
+static func _part_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for dir: String in ["res://data/weapons", "res://data/ship_parts"]:
+		for file: String in DirAccess.get_files_at(dir):
+			if file.ends_with(".json"):
+				ids.append(file.get_basename())
+	return ids
 
 
-## Values that put `pick`'s choice of each read-out's candidates on every one.
-static func _values(readouts: ConsoleReadouts, pick: Callable) -> ConsoleReadoutValues:
+## Values for case `turn`: each slot and the hold take the turn's weapon or
+## part, secondaries at their most rounds and, every other turn, at none;
+## carried takes every kind at `BIG_COUNT` or only the turn's; a cue is up on
+## the turn's line. The countdown is at its widest.
+static func _values(turn: int) -> ConsoleReadoutValues:
+	var weapons: Array[Dictionary] = _weapons()
+	var parts: Array[String] = _part_ids()
+	var kinds: Array[String] = []
+	kinds.assign(StatusPanelTally.shipped_names().keys())
+	kinds.sort()
 	var values: ConsoleReadoutValues = ConsoleReadoutValues.new()
-	values.primary = ["", "", "", ""]
-	values.secondary = ["", "", "", ""]
+	var weapon: Dictionary = weapons[turn % weapons.size()]
+	for slot: int in CockpitReadout.MAX_SLOT:
+		var filled: bool = (turn + slot) % 5 != 4
+		values.primary.append(weapon["name"] if filled else "")
+		values.primary_ids.append(weapon["id"] if filled else "")
+		values.secondary.append(weapon["name"] if filled else "")
+		values.secondary_ids.append(weapon["id"] if filled else "")
+		values.rounds.append(-1 if not filled else (0 if turn % 2 == 1 and weapon["rounds"] > 0 else weapon["rounds"]))
+	values.held_id = parts[turn % parts.size()]
+	values.held = values.held_id.capitalize()
+	if turn % 3 == 0:
+		for kind: String in kinds:
+			values.carried_counts[kind] = BIG_COUNT
+	else:
+		values.carried_counts[kinds[turn % kinds.size()]] = BIG_COUNT
+	values.miners = BIG_COUNT
 	values.countdown = 59.0 * 60.0 + 59.0
-	for readout: CockpitReadout in readouts.readouts:
-		var text: String = str(pick.call(_candidates(readout.shows)))
-		match readout.shows:
-			CockpitReadout.PRIMARY:
-				values.primary[readout.slot - 1] = text
-			CockpitReadout.SECONDARY:
-				values.secondary[readout.slot - 1] = text
-			CockpitReadout.HELD, CockpitReadout.CARRIED, CockpitReadout.MINERS:
-				values.cued[readout.shows] = text
+	var lines: Array[String] = [CockpitReadout.HELD, CockpitReadout.CARRIED, CockpitReadout.MINERS]
+	values.cued[lines[turn % lines.size()]] = "cue"
 	return values
 
 
-func test_no_text_runs_off_its_plate_on_any_cockpit_at_any_shipped_value() -> String:
+static func _turns() -> int:
+	return maxi(_weapons().size(), _part_ids().size()) * 2
+
+
+func test_no_picture_or_text_runs_off_its_plate_on_any_cockpit_at_any_shipped_value() -> String:
 	for cockpit: String in COCKPITS:
 		var spec: CockpitSpec = _spec(cockpit)
 		if spec.error != "":
@@ -102,23 +85,35 @@ func test_no_text_runs_off_its_plate_on_any_cockpit_at_any_shipped_value() -> St
 		var gauges: ConsoleGauges = ConsoleGauges.new(spec.instruments)
 		var readouts: ConsoleReadouts = ConsoleReadouts.new(spec.readouts)
 		var problem: String = ""
-		# Every candidate in turn on every read-out at once, then the longest.
-		var turns: int = 0
-		for readout: CockpitReadout in readouts.readouts:
-			turns = maxi(turns, _candidates(readout.shows).size())
-		var picks: Array[Callable] = [func(texts: Array[String]) -> String: return _longest(texts)]
-		for turn: int in turns:
-			picks.append(func(texts: Array[String]) -> String: return texts[turn % texts.size()])
-		for pick: Callable in picks:
-			readouts.show_values(_values(readouts, pick))
+		for turn: int in _turns():
+			readouts.show_values(_values(turn))
 			problem = ConsoleBoxes.spill_problem(ConsoleBoxes.boxes(gauges, readouts))
 			if problem != "":
+				problem = "turn %d: %s" % [turn, problem]
 				break
 		gauges.free()
 		readouts.free()
 		if problem != "":
 			return "%s cockpit: %s" % [cockpit, problem]
 	return ""
+
+
+func test_no_read_out_draws_a_word_line_longer_than_the_text_limit() -> String:
+	var spec: CockpitSpec = _spec("open")
+	var readouts: ConsoleReadouts = ConsoleReadouts.new(spec.readouts)
+	var limit: int = readouts.look.text_limit()
+	var problem: String = ""
+	for turn: int in _turns():
+		readouts.show_values(_values(turn))
+		for index: int in readouts.readouts.size():
+			var lines: Array[String] = [readouts.caption_label(index).text]
+			for label: Label3D in readouts.face_view(index).count_labels():
+				lines.append(label.text)
+			for line: String in lines:
+				if problem == "" and line.length() > limit:
+					problem = "%s draws \"%s\", over %d characters" % [readouts.readouts[index].id, line, limit]
+	readouts.free()
+	return problem
 
 
 func test_each_gauge_caption_clears_its_bar_on_every_cockpit() -> String:
@@ -132,47 +127,6 @@ func test_each_gauge_caption_clears_its_bar_on_every_cockpit() -> String:
 			var bar: Rect2 = ConsoleBoxes.rect_of(found, box["owner"], ConsoleBoxes.BAR)
 			if ConsoleBoxes.shared(box["rect"], bar):
 				return "%s cockpit: %s's caption %s meets its bar %s" % [cockpit, box["owner"], box["rect"], bar]
-	return ""
-
-
-func test_a_value_too_long_for_its_plate_is_cut_with_an_ellipsis_but_shown_whole() -> String:
-	var readouts: ConsoleReadouts = ConsoleReadouts.new(_spec("open").readouts)
-	var index: int = readouts.readouts.find(readouts.readout_showing(CockpitReadout.HELD))
-	var values: ConsoleReadoutValues = ConsoleReadoutValues.new()
-	var long: String = "Vectored Thrusters replaced Glass Core Shield"
-	values.held = long
-	readouts.show_values(values)
-	var drawn: String = readouts.value_label(index).text
-	var shown: String = readouts.shown["held"]
-	var deg: float = ConsoleReadouts.text_angle_deg(readouts.value_label(index), readouts.readouts[index].distance_m)
-	values.held = "Needle Gun"
-	readouts.show_values(values)
-	var short: String = readouts.value_label(index).text
-	readouts.free()
-	if shown != long:
-		return "the read-out keeps \"%s\", not the whole value" % shown
-	if drawn == long or not (drawn.ends_with(ConsoleReadouts.CUT_MARK) or drawn.ends_with(ConsoleReadouts.CUT_MARK_PLAIN)):
-		return "a far too long value is drawn as \"%s\"" % drawn
-	if not long.begins_with(drawn.trim_suffix(ConsoleReadouts.CUT_MARK).trim_suffix(ConsoleReadouts.CUT_MARK_PLAIN)):
-		return "the cut value \"%s\" is not the start of the whole" % drawn
-	if absf(deg - ConsoleReadouts.MIN_VALUE_DEG) > 0.01:
-		return "a cut value is drawn at %.2f degrees, not the floor" % deg
-	if short != "Needle Gun":
-		return "a value that fits is drawn as \"%s\"" % short
-	return ""
-
-
-func test_cutting_keeps_a_fitting_text_and_never_returns_more_than_the_room() -> String:
-	var font: Font = ThemeDB.fallback_font
-	var text: String = "Breaker Charge"
-	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ConsoleReadouts.FONT_SIZE).x
-	if ConsoleReadouts.cut_to_fit(text, font, ConsoleReadouts.FONT_SIZE, width + 1.0) != text:
-		return "a text that fits was cut"
-	for room: float in [width * 0.7, width * 0.3, 1.0]:
-		var cut: String = ConsoleReadouts.cut_to_fit(text, font, ConsoleReadouts.FONT_SIZE, room)
-		var cut_width: float = font.get_string_size(cut, HORIZONTAL_ALIGNMENT_LEFT, -1, ConsoleReadouts.FONT_SIZE).x
-		if cut == text or (cut_width > room and cut.length() > ConsoleReadouts.CUT_MARK_PLAIN.length()):
-			return "cut to %.0f px gave \"%s\", %.0f px" % [room, cut, cut_width]
 	return ""
 
 
@@ -217,7 +171,9 @@ func test_the_measure_reads_a_built_console_and_leaves_a_hidden_countdown_out() 
 	var found: Array[Dictionary] = ConsoleBoxes.boxes(gauges, readouts)
 	gauges.free()
 	readouts.free()
-	var want: int = spec.instruments.size() * 4 + (spec.readouts.size() - 1) * 3
+	# An empty console: each read-out but the countdown is a plate, a caption
+	# and the empty icon, and the miners' "0" beside its icon.
+	var want: int = spec.instruments.size() * 4 + (spec.readouts.size() - 1) * 3 + 1
 	if found.size() != want:
 		return "%d boxes measured, want %d" % [found.size(), want]
 	for box: Dictionary in found:

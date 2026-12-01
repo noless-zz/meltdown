@@ -117,12 +117,17 @@ func test_a_cued_line_draws_in_the_cue_colour() -> String:
 	var console: ConsoleReadouts = ConsoleReadouts.of_frame(frame)
 	ConsoleReadouts.feed(frame, ConsoleReadoutValues.take(null, null, null, cues))
 	var readout: CockpitReadout = console.readout_showing(CockpitReadout.MINERS)
-	var cued: Color = console.value_label(console.readouts.find(readout)).modulate
+	var index: int = console.readouts.find(readout)
+	var cued: Color = console.face_view(index).count_labels()[0].modulate
+	var cued_caption: Color = console.caption_label(index).modulate
 	ConsoleReadouts.feed(frame, ConsoleReadoutValues.take(null, null, null, null))
-	var plain: Color = console.value_label(console.readouts.find(readout)).modulate
+	var plain: Color = console.face_view(index).count_labels()[0].modulate
+	var plain_caption: Color = console.caption_label(index).modulate
 	frame.free()
 	if cued != cues.look.cue_color or plain == cues.look.cue_color:
-		return "the Miners value is %s during the cue and %s after" % [cued, plain]
+		return "the Miners count is %s during the cue and %s after" % [cued, plain]
+	if cued_caption != cues.look.cue_color or plain_caption == cues.look.cue_color:
+		return "the Miners caption is %s during the cue and %s after" % [cued_caption, plain_caption]
 	return ""
 
 

@@ -17,6 +17,17 @@ var primary: Array[String] = []
 var secondary: Array[String] = []
 ## The part in the hold, "" when empty.
 var held: String = ""
+## Each primary and secondary slot's part id, "" for an empty slot or a weapon
+## with no id; the console draws the weapon's icon by it (#1686).
+var primary_ids: Array[String] = []
+var secondary_ids: Array[String] = []
+## Rounds left in each secondary slot, -1 for a slot whose weapon uses none
+## or is empty (#1686, #1553).
+var rounds: Array[int] = []
+## The held part's id, "" when the hold is empty.
+var held_id: String = ""
+## Components this level carries, by kind id, none at zero (#1686).
+var carried_counts: Dictionary[String, int] = {}
 ## What this level's flight carries, worded as the tally words it.
 var carried: String = ""
 ## Miners aboard from this level.
@@ -40,9 +51,14 @@ static func take(ship: ShipState, panel: StatusPanel, gauges: ShipGauges,
 		values.primary = CombatWiring.weapon_names(ship)
 		values.secondary = slot_names(ship.secondary_slots)
 		values.held = CombatWiring.held_part(ship).capitalize()  # "needle_gun" reads "Needle Gun".
+		values.held_id = CombatWiring.held_part(ship)
+		values.primary_ids = ship.primary_ids.duplicate()
+		values.secondary_ids = ship.secondary.ids.duplicate()
+		values.rounds = rounds_of(ship)
 	if panel != null:
 		var tally: StatusPanelTally = panel.tally_row.tally
 		values.carried = tally.items_text(tally.carried)
+		values.carried_counts = tally.carried.duplicate()
 		values.miners = tally.miners
 	if gauges != null:
 		values.countdown = gauges.countdown
@@ -61,6 +77,17 @@ static func slot_names(slots: Array[WeaponDef]) -> Array[String]:
 	for weapon: WeaponDef in slots:
 		names.append("" if weapon == null else (weapon.name if not weapon.name.is_empty() else "Weapon"))
 	return names
+
+
+## Rounds left in each of `ship`'s secondary slots, -1 where the slot is
+## empty or its weapon uses no rounds.
+static func rounds_of(ship: ShipState) -> Array[int]:
+	var found: Array[int] = []
+	for slot: int in ship.secondary_slots.size():
+		var weapon: WeaponDef = ship.secondary_slots[slot]
+		var uses: bool = weapon != null and weapon.uses_ammo() and slot < ship.secondary.ammo.size()
+		found.append(ship.secondary.ammo[slot] if uses else -1)
+	return found
 
 
 ## What `readout` reads now; "" only for a countdown that is not running.
