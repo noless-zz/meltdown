@@ -107,19 +107,32 @@ static func part(part_name: String, shape: String, size: Vector3, at: Transform3
 	return instance
 
 
+## The materials of the room's shell, keyed by `HubRoomSpec.SURFACES`: the
+## walls and floor are materials of their own, dressed in the skin pack in use
+## (`Skins`, SKN-1, #1648), so a pack never reaches a prop that shares their
+## look; the ceiling is its look from `looks`.
+static func shell_looks(spec: HubRoomSpec, looks: Dictionary) -> Dictionary:
+	var walls: Material = material(spec.materials[spec.surfaces["walls"]])
+	var floor_look: Material = material(spec.materials[spec.surfaces["floor"]])
+	Skins.dress(walls, Skins.BASE_WALLS_TARGET)
+	Skins.dress(floor_look, Skins.BASE_FLOOR_TARGET)
+	return {"walls": walls, "floor": floor_look, "ceiling": looks[spec.surfaces["ceiling"]]}
+
+
 ## The floor, ceiling and four walls as thin boxes around the room's inside.
-static func shell(spec: HubRoomSpec, looks: Dictionary, layers: int) -> Array[MeshInstance3D]:
+## `surfaces` is `shell_looks`.
+static func shell(spec: HubRoomSpec, surfaces: Dictionary, layers: int) -> Array[MeshInstance3D]:
 	var floor_y: float = -spec.eye_height
 	var mid: Vector3 = Vector3(spec.centre.x, floor_y + spec.size.y * 0.5, spec.centre.y)
 	var half: Vector3 = spec.size * 0.5 + Vector3.ONE * WALL_THICKNESS_M * 0.5
 	var t: float = WALL_THICKNESS_M
 	var w: Vector3 = spec.size + Vector3.ONE * t * 2.0
-	var walls: Material = looks[spec.surfaces["walls"]]
+	var walls: Material = surfaces["walls"]
 	return [
 		part("Floor", "box", Vector3(w.x, t, w.z), Transform3D(Basis(), mid - Vector3(0, half.y, 0)),
-			looks[spec.surfaces["floor"]], layers),
+			surfaces["floor"], layers),
 		part("Ceiling", "box", Vector3(w.x, t, w.z), Transform3D(Basis(), mid + Vector3(0, half.y, 0)),
-			looks[spec.surfaces["ceiling"]], layers),
+			surfaces["ceiling"], layers),
 		part("WallLeft", "box", Vector3(t, w.y, w.z), Transform3D(Basis(), mid - Vector3(half.x, 0, 0)), walls, layers),
 		part("WallRight", "box", Vector3(t, w.y, w.z), Transform3D(Basis(), mid + Vector3(half.x, 0, 0)), walls, layers),
 		part("WallFront", "box", Vector3(w.x, w.y, t), Transform3D(Basis(), mid - Vector3(0, 0, half.z)), walls, layers),

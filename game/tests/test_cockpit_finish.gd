@@ -211,6 +211,10 @@ func test_the_surface_shader_keeps_todays_look_when_neutral() -> String:
 			"if (wear > 0.0)", "if (seam_depth_m > 0.0 || bolt_height_m > 0.0)", "uniform bool instance_tint = false;"]:
 		if not shader.contains(needed):
 			return "the surface shader lost \"%s\"" % needed
-	if shader.contains("texture(") or shader.contains("sampler2D"):
-		return "the surface shader samples a texture; it must stay procedural (ARC-5)"
+	# Its only samplers are a skin pack's slots (#1648), empty under `default`.
+	var samplers: RegEx = RegEx.create_from_string("sampler2D (\\w+)|texture\\((\\w+)")
+	for found: RegExMatch in samplers.search_all(shader):
+		var name: String = found.get_string(1) + found.get_string(2)
+		if not name.begins_with("skin_"):
+			return "the surface shader samples %s, not a skin slot; it must stay procedural (ARC-5)" % name
 	return ""

@@ -52,7 +52,7 @@ func _init(p_spec: HubRoomSpec = HubRoomSpec.load_shipped()) -> void:
 	var looks: Dictionary = {}
 	for material_name: String in spec.materials:
 		looks[material_name] = HubRoomParts.material(spec.materials[material_name])
-	for wall: MeshInstance3D in HubRoomParts.shell(spec, looks, LAYER_BIT):
+	for wall: MeshInstance3D in HubRoomParts.shell(spec, HubRoomParts.shell_looks(spec, looks), LAYER_BIT):
 		add_child(wall)
 	for prop: Dictionary in spec.props:
 		var rotation_rad: Vector3 = (prop["rotation"] as Vector3) * (PI / 180.0)

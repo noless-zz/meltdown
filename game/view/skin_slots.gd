@@ -2,12 +2,16 @@ class_name SkinSlots
 extends RefCounted
 
 ## Parses `res://data/skins/slots.json`, the list of surfaces a skin pack may
-## fill (SKN-1, ARC-4, #1561). The list is data, so later parts add the
-## cockpit, the ship hull and the home base here without changing the loader.
+## fill (SKN-1, ARC-4, #1561): the mine walls, the cockpit, the own ship's
+## hull and the home base walls and floor (#1648).
 ##
 ##     {"max_pack_bytes": int, "min_texture_px": int, "max_texture_px": int,
-##      "targets": {"<target>": {"material": "mine_wall", "theme": "<name>",
+##      "targets": {"<target>": {"material": <one of MATERIALS>, "theme": "<name>",
 ##        "tile_m": float, "textures": ["albedo" | "normal" | "roughness" | "emission", ...]}}}
+##
+## `theme` is only for `mine_wall` targets, the theme of `level_wall_material.json`
+## their values stand for. Only `mine_wall` targets take values from a pack;
+## the others take textures only, and keep their own data files' values.
 ##
 ## A slot is "<target>.<texture>", for example `mine_wall_rock.albedo`. Hazards,
 ## pickups and robots are never a target, so no pack can make them harder to
@@ -15,12 +19,18 @@ extends RefCounted
 
 const DEFAULT_FILE: String = "res://data/skins/slots.json"
 
-## The texture kinds the wall shader can take, each with a `skin_<kind>`
-## sampler and a `skin_use_<kind>` flag in `level_wall.gdshader`.
+## The texture kinds a skinned surface can take, each with a `skin_<kind>`
+## sampler and a `skin_use_<kind>` flag in its shader (`level_wall`,
+## `cockpit_surface`, `hub_room_wear`), or a texture of a plain material
+## (`SkinStandard`).
 const TEXTURE_KINDS: Array[String] = ["albedo", "normal", "roughness", "emission"]
 
-## The materials a target may dress. Only the mine walls exist so far.
-const MATERIALS: Array[String] = ["mine_wall"]
+## The materials a target may dress: the mine walls (#1561), the cockpit
+## frame and console surfaces, the own ship's hull, and the home base room's
+## walls and floor (#1648).
+const MATERIALS: Array[String] = ["mine_wall", "cockpit", "ship_hull", "base_room"]
+## The material whose targets take values from a pack.
+const VALUES_MATERIAL: String = "mine_wall"
 
 const LIMIT_KEYS: Array[String] = ["max_pack_bytes", "min_texture_px", "max_texture_px"]
 
@@ -70,7 +80,7 @@ static func _target_problem(target: String, spec: Variant) -> String:
 		return "target \"%s\" must be an object" % target
 	if not MATERIALS.has(spec.get("material")):
 		return "target \"%s\": \"material\" must be one of %s" % [target, MATERIALS]
-	if typeof(spec.get("theme")) != TYPE_STRING:
+	if spec["material"] == VALUES_MATERIAL and typeof(spec.get("theme")) != TYPE_STRING:
 		return "target \"%s\": \"theme\" must be a string" % target
 	var tile: Variant = spec.get("tile_m")
 	if typeof(tile) != TYPE_FLOAT and typeof(tile) != TYPE_INT or float(tile) <= 0.0:

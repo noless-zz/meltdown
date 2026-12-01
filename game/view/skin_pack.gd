@@ -8,7 +8,7 @@ extends RefCounted
 ##     {"id": "<folder name>", "name": "<shown name>",
 ##      "slots": {"<target>.<texture>": "" | {"file": "<name>.png",
 ##        "source": "...", "generator": "...", "licence": "..."}},
-##      "values": {"<target>": {<a LevelWallMaterial theme>}}}
+##      "values": {"<mine wall target>": {<a LevelWallMaterial theme>}}}
 ##
 ## An empty slot ("" or left out) keeps the shader's own pattern. `values` per
 ## target are optional; a target left out takes `default`'s, and a key left out
@@ -116,6 +116,8 @@ static func _values(raw: Variant, slots_list: Dictionary) -> Variant:
 	for target: Variant in raw:
 		if not (slots_list["targets"] as Dictionary).has(target):
 			return "values for unknown target \"%s\"" % str(target)
+		if (slots_list["targets"] as Dictionary)[target]["material"] != SkinSlots.VALUES_MATERIAL:
+			return "target \"%s\" takes textures only, no values" % str(target)
 		if typeof(raw[target]) != TYPE_DICTIONARY:
 			return "values of \"%s\" must be an object" % target
 		var checked: Variant = LevelWallMaterial.check_theme(raw[target], str(target))

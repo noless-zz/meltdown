@@ -33,7 +33,8 @@ static func shader() -> Shader:
 
 
 ## The material for part `part_name` (a key of `EDGE_AXES`) in colour `base`
-## with the finish of its surface (#1306). `overlap` is how much larger than
+## with the finish of its surface (#1306), dressed in the skin pack in use
+## (#1648). `overlap` is how much larger than
 ## its cell each piece is drawn.
 static func surface(part_name: String, base: Color, look: CockpitLook, overlap: float,
 		finish: CockpitFinish = null) -> ShaderMaterial:
@@ -53,6 +54,7 @@ static func surface(part_name: String, base: Color, look: CockpitLook, overlap: 
 	for key: String in CockpitFinish.SURFACE_NEUTRAL:
 		material.set_shader_parameter(key, used.value(part_name, key))
 	material.set_shader_parameter("wear_scale_m", used.wear_scale_m)
+	Skins.dress(material, Skins.COCKPIT_TARGET)  # SKN-1, #1648: textures only, the values above stay.
 	return material
 
 
