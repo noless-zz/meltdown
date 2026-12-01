@@ -44,7 +44,8 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int, look: Dictionary = 
 
 ## Whether `drawing` (a hub text's) is the Crew Quarters' figures.
 static func fills(drawing: Dictionary) -> bool:
-	return drawing.has("caption") and not (drawing.get("items", []) as Array).is_empty()
+	var items: Array = drawing.get("items", [])
+	return drawing.has("caption") and not items.is_empty() and str((items[0] as Dictionary)["type"]) == HubBoardView.FIGURE
 
 
 ## Has board `view` draw `drawing`, its figures laid on the template's

@@ -198,7 +198,9 @@ func test_few_words_and_no_ids_on_the_boards() -> String:
 			named += 0 if card.is_empty() else 1 + (card["numbers"] as Array).size()
 			var lines: int = hub.rows_shown() + (1 if hub.note() != "" else 0) + named
 			if station == HubBoard.LOG_STATION:
-				lines += ceili(float(ProfileStats.KEYS.size()) / float(hub.model.config.boards.tile_columns))
+				# The rows give way to the gauges and the card (#1558); a gauge's one short
+				# caption stands on the picture, as a crew figure's count does.
+				lines = named
 			if lines > 5:
 				return "the %s station shows %d lines of words" % [station, lines]
 			hub.move(1)

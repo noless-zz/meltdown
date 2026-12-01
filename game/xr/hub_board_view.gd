@@ -3,8 +3,8 @@ extends Node3D
 
 ## The Crew Quarters' and Logbook's boards on their station screens (#1368,
 ## CRW-1, CRW-2): crew figures (`HubCrewFigure`, #1557), attribute bars (a fill for the current value,
-## a tick at stock, the number beside them) and Logbook figures with a short
-## caption and, for a part of a whole, a small bar; on the Fitting Bay, a
+## a tick at stock, the number beside them) and Logbook gauges
+## (`HubLogFigure`, #1558); on the Fitting Bay, a
 ## mount's before and after as two bars on one scale (#1385). The selected item gets a
 ## frame in the selected colour, so the choice is a shape, not only a colour.
 ##
@@ -22,7 +22,8 @@ const NODE_NAME: String = "BoardView"
 ## A crew role's figure (#1557).
 const FIGURE: String = "figure"
 const BAR: String = "bar"
-const TILE: String = "tile"
+## A Logbook counter's gauge (#1558).
+const GAUGE: String = "gauge"
 ## A mount's before and after on the Fitting Bay (#1385).
 const PAIR: String = "pair"
 ## A Parts Locker component: its icon and count (#1413).
@@ -39,10 +40,6 @@ const FRAME_M: float = 0.0015
 const BACK_FILL: float = 0.88
 ## The stock tick stands this much taller than the bar.
 const TICK_HEIGHT: float = 1.8
-## A tile's bar spans this much of the tile's width, right of its figure.
-const TILE_BAR: float = 0.5
-## A tile's figure and caption sit this many lines above and below its middle.
-const TILE_LINE: float = 0.45
 
 ## Item id to the node drawn for it.
 var items: Dictionary[String, Node3D] = {}
@@ -80,7 +77,7 @@ func show_drawing(drawing: Dictionary, _shown: Array[Dictionary], _first: int, f
 	var laid: String = "%s|%s" % [layout, width]
 	for item: Dictionary in drawing["items"]:
 		var at: Vector2 = item["at"]
-		if str(item["type"]) in [TILE, PART]:
+		if str(item["type"]) == PART or (str(item["type"]) == GAUGE and not item.has("tile_m")):
 			at.x = -width * 0.5 + width / float(item["columns"]) * (float(item["column"]) + 0.5)
 		var content: Dictionary = item.duplicate()
 		content.erase("at")  # A kept item is placed again; everything else it was built from.
@@ -108,8 +105,9 @@ func _make_item(item: Dictionary, drawing: Dictionary, width: float) -> Node3D:
 			_bar(spot, item, drawing, width)
 		PAIR:
 			_pair(spot, item, drawing, width)
-		TILE:
-			_tile(spot, item, drawing, width / float(item["columns"]))
+		GAUGE:
+			HubLogFigure.fill(spot, HubLogFigure.sized(item, drawing, width, HubLogLook.FALLBACK), _icons, _screen,
+				_layers)
 		PART:
 			_part(spot, item, drawing, width / float(item["columns"]))
 	return spot
@@ -127,7 +125,7 @@ func _note(item: Dictionary) -> void:
 			fills[id] = float(item["after"])
 			if float(item["mark"]) >= 0.0:
 				marks[id] = float(item["mark"])
-		TILE:
+		GAUGE:
 			if float(item["fill"]) >= 0.0:
 				fills[id] = float(item["fill"])
 
@@ -189,21 +187,6 @@ func _pair(spot: Node3D, item: Dictionary, drawing: Dictionary, width: float) ->
 			Vector3(FRAME_M, half * 2.0 + thick, HubIcon.THICK_M), _screen["frame_color"], _layers, "Stock"))
 	# The words' line takes the strip's top; its letters stand on the back, its ascent above.
 	_text(spot, item["figure"], Vector2(start, strip * 0.5 - _line_m() * 0.5), HORIZONTAL_ALIGNMENT_LEFT, false)
-
-
-func _tile(spot: Node3D, item: Dictionary, drawing: Dictionary, tile: float) -> void:
-	var height: float = float(drawing["tile_height_m"])
-	_back(spot, Vector2(tile - GAP_M, height * BACK_FILL), item["selected"])
-	var line: float = _line_m() * TILE_LINE
-	var barred: bool = float(item["fill"]) >= 0.0
-	# A part of a whole has its bar beside its figure, so the tile keeps two lines.
-	_text(spot, item["figure"], Vector2(-tile * TILE_BAR * 0.5 if barred else 0.0, line), HORIZONTAL_ALIGNMENT_CENTER,
-		item["selected"])
-	_text(spot, item["caption"], Vector2(0.0, -line), HORIZONTAL_ALIGNMENT_CENTER, false)
-	if barred:
-		var length: float = tile * TILE_BAR
-		_draw_bar(spot, tile * (0.5 - TILE_BAR) + GAP_M, line, length - GAP_M * 2.0,
-			float(drawing["bar_height_m"]), float(item["fill"]), -1.0)
 
 
 ## A component's icon with its count beside it, framed when selected.
