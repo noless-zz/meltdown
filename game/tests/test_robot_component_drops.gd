@@ -11,8 +11,9 @@ const TABLE: String = ", \"components\": [{\"id\": \"scrap_alloy\", \"chance\": 
 ## Tier-2 drops may appear only on these robots. They were capped at 0.2
 ## until the owner's playtest found Circuit Shards "almost never drop" (#1540);
 ## now a tier-2 line must only stay below the robot's likeliest tier-1 line,
-## so the higher tier is still the scarcer one (CRF-7).
-const TIER_2_ROBOTS: Array[String] = ["hauler", "warden"]
+## so the higher tier is still the scarcer one (CRF-7). Needlers and skimmers
+## joined when a won run still banked none (#1655).
+const TIER_2_ROBOTS: Array[String] = ["hauler", "warden", "needler", "skimmer"]
 
 
 func test_no_table_means_no_components() -> String:

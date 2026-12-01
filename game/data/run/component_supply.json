@@ -1,0 +1,8 @@
+{
+	"runs": 60,
+	"first_seed": 1,
+	"taken_share": 0.4,
+	"zero_share_max": {"circuit_shards": 0.02},
+	"cheapest_within_runs": {"circuit_shards": 2},
+	"every_kind_within_runs": 3
+}
