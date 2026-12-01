@@ -69,6 +69,13 @@
 			"checks": ["no_script_errors", "workbench_look"]
 		},
 		{
+			"id": "locker_look",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"profile": "res://acceptance/fittings/hub_boards_profile.json",
+			"checks": ["no_script_errors", "locker_look"]
+		},
+		{
 			"id": "craft_moment",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

@@ -86,7 +86,9 @@ static func upgrade_icon(model: HubModel, id: String) -> Dictionary:
 ## the summary's or a mount's bars (`HubFitBoard.drawing`, #1385) or {}}; with
 ## a board, "text_floor_m" too, so the words stay above it. While the pilot
 ## picks a slot, "caption" is the selected slot's card (`HubFitCaption.card`,
-## #1555, #1649), {} when the stick is on no slot.
+## #1555, #1649), {} when the stick is on no slot. While it chooses an item,
+## the list keeps to the station template's picture side ("on_template") and
+## "card" is the highlighted item's (`HubFitCaption.item_card`, #1669).
 static func drawing(model: HubModel, chosen: String, rows: Array[Dictionary], selected: int) -> Dictionary:
 	var layout: HubFitLayout = model.config.fit_layout
 	if not layout.has_ship():
@@ -111,6 +113,10 @@ static func drawing(model: HubModel, chosen: String, rows: Array[Dictionary], se
 		"board": board, "caption": HubFitCaption.card(model, picked) if chosen == "" else {}}
 	if not board.is_empty():
 		out["text_floor_m"] = board["text_floor_m"]
+	if chosen != "":
+		var row: Dictionary = rows[selected] if selected >= 0 and selected < rows.size() else {}
+		out["on_template"] = true
+		out["card"] = HubFitCaption.item_card(model, chosen, row.get("action", {}), str(row.get("text", "")))
 	return out
 
 
