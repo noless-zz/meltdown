@@ -229,3 +229,14 @@ func test_a_replay_with_patches_flies_to_the_same_hash() -> String:
 	if not Replay.from_text(old).error.contains("repairs"):
 		return "a version 25 replay was allowed repairs"
 	return ""
+
+
+## A patch is no crafting source: the Workbench's "drops from" lines and the
+## kinds-reachable check list only banked kinds, and those keep their robots.
+func test_component_sources_leave_the_patch_out() -> String:
+	var loaded: ComponentSourcesFiles = ComponentSourcesFiles.load_shipped()
+	if loaded.error != "":
+		return loaded.error
+	if loaded.sources.kinds().has("hull_patch") or loaded.sources.of("scrap_alloy").is_empty():
+		return "sources list %s" % str(loaded.sources.kinds())
+	return ""

@@ -10,8 +10,9 @@ extends RefCounted
 ## Built from parsed data, never from files (ARC-1): the robot types, the
 ## first run depth the generator places each type at (`RobotPlan.first_level_by_id`;
 ## a type missing from it is never placed and so is no source), and the
-## reactor's grant (`ComponentPickup.reactor_grant`, null for none). Nothing
-## here names a robot or a kind (ARC-4).
+## reactor's grant (`ComponentPickup.reactor_grant`, null for none), and the
+## ids to `skip`: repair kinds (#1601), which are spent when taken and never
+## banked. Nothing here names a robot or a kind (ARC-4).
 
 ## Every source by component id, each list sorted by first level, then robots
 ## by id, then the reactor.
@@ -19,7 +20,7 @@ var _by_kind: Dictionary[String, Array] = {}
 
 
 static func build(robots: Array[RobotDef], first_levels: Dictionary[String, int],
-		grant: ReactorGrant = null) -> ComponentSources:
+		grant: ReactorGrant = null, skip: Array = []) -> ComponentSources:
 	var sources: ComponentSources = ComponentSources.new()
 	var ordered: Array[RobotDef] = robots.duplicate()
 	ordered.sort_custom(func(a: RobotDef, b: RobotDef) -> bool: return a.id < b.id)
@@ -27,6 +28,8 @@ static func build(robots: Array[RobotDef], first_levels: Dictionary[String, int]
 		if not first_levels.has(robot.id):
 			continue
 		for drop: ComponentDrop in robot.components:
+			if skip.has(drop.id):
+				continue
 			var source: ComponentSource = ComponentSource.new()
 			source.robot_id = robot.id
 			source.robot_name = robot.display_name
