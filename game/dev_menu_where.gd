@@ -86,7 +86,9 @@ func hub_object() -> HubWiring:
 	return hub_open.get_object() as HubWiring if hub_open.is_valid() else null
 
 
-## Once a frame: the sign names `version` at the base, and hides elsewhere or for "".
-func show_sign(version: String) -> void:
+## Once a frame: the sign names `version` at the base, and hides elsewhere or
+## for "", with the download's `progress` under it (#1652; null for none).
+func show_sign(version: String, progress: UpdateProgress = null) -> void:
 	if sign != null:
 		sign.show_version(version if place() == DevMenuPlaces.BASE else "")
+		sign.show_progress(progress)

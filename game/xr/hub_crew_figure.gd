@@ -47,12 +47,12 @@ static func fill(spot: Node3D, item: Dictionary, icons: HubIcons, screen: Dictio
 	var gap: float = item["gap_m"]
 	var plate: Vector2 = tile - Vector2(gap, gap)
 	if item["empty"]:
-		_frame(spot, OUTLINE, plate, (screen["text_color"] as Color).darkened(OUTLINE_DARKEN), layers)
+		frame(spot, OUTLINE, plate, (screen["text_color"] as Color).darkened(OUTLINE_DARKEN), layers)
 		return
 	spot.add_child(HubFlat.box(Vector3(0.0, 0.0, BACK_Z_M), Vector3(plate.x, plate.y, HubIcon.THICK_M),
 		(screen["screen_color"] as Color).lightened(0.08), layers, "Back"))
 	if item["selected"]:
-		_frame(spot, SELECTED, plate, screen["selected_color"], layers)
+		frame(spot, SELECTED, plate, screen["selected_color"], layers)
 	var role: float = item["icon_m"]
 	var small: float = item["figure_icon_m"]
 	var top: float = (role + gap + small) * 0.5
@@ -109,7 +109,7 @@ static func _icon(spot: Node3D, part: String, icons: HubIcons, icon: Dictionary,
 
 
 ## Four bars round a box of `size`, named `part`.
-static func _frame(spot: Node3D, part: String, size: Vector2, color: Color, layers: int) -> void:
+static func frame(spot: Node3D, part: String, size: Vector2, color: Color, layers: int) -> void:
 	var frame: Node3D = Node3D.new()
 	frame.name = part
 	frame.set_meta("size", size)
