@@ -17,7 +17,11 @@ extends RefCounted
 ## the template's card box with the weapon's name first, no row of words on
 ## the screen and no other words on the picture, each slot's icon at least
 ## `min_icon_deg` and each slot's pick target the template's `min_target_deg`
-## from the seat. One screenshot is saved (skipped on a headless display).
+## from the seat. Before the mount, with the slot chosen and the weapon's row
+## highlighted, the item list must keep to the template's picture side with
+## the weapon's card in the card box and every row and strip at least
+## `min_target_deg` from the seat (#1669, `HubListMeasure`). One screenshot is
+## saved (skipped on a headless display).
 ## Whether the picture reads well, and as one design with the Workbench, stays
 ## a headset check.
 
@@ -65,8 +69,13 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 		return [AcceptanceReport.RESULT_FAIL, "no Workbench row builds a weapon from the profile's bank"]
 	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, HubFitBay.STATION):
 		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the Fitting Bay into use"]
-	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubFitBay.ACTION_SLOT, "slot": SLOT}) \
-			or not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}):
+	var fit: Dictionary = {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}
+	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubFitBay.ACTION_SLOT, "slot": SLOT}):
+		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not choose %s" % SLOT]
+	var listed: String = _list(main, hub, fit, model.tree.get_upgrade(weapon).display_name, measurements)
+	if listed != "":
+		return [AcceptanceReport.RESULT_FAIL, listed]
+	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, fit):
 		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not mount %s in %s" % [weapon, SLOT]]
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
 	var view: HubFittingView = hub.stations.view(HubFitBay.STATION)
@@ -97,6 +106,32 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 	measurements["screenshot"] = SHIP_CHECK._screenshot(runner, step_id, "picture")
 	return [AcceptanceReport.RESULT_PASS, "the ship covers %.2f of the picture side (at least %.2f asked), card %s" %
 		[picture.picture_share, picture.min_picture_share(), picture.card.words()]]
+
+
+## What is wrong with the item list once the stick is on row `want`, or "":
+## the list off the template's picture side, a card not naming `named`, or a
+## row or strip under the template's `min_target_deg` with the bay settled forward.
+static func _list(main: Node, hub: HubWiring, want: Dictionary, named: String, measurements: Dictionary) -> String:
+	for i: int in AcceptanceCraftAndFitCheck.MAX_MOVES:
+		if hub.text.selected() == want:
+			break
+		AcceptanceCraftAndFitCheck._tap(main, {}, AcceptanceCraftAndFitCheck.STICK_DOWN)
+	if hub.text.selected() != want:
+		return "the item list has no row doing %s" % want
+	hub.stations.advance(HubStations.SETTLE_SECONDS)
+	var screen: HubStationScreen = hub.stations.screen(HubFitBay.STATION)
+	var view: HubFittingView = hub.stations.view(HubFitBay.STATION)
+	var template: Dictionary = HubStationTemplate.load_file()
+	var problem: String = HubListMeasure.problem(screen, view, template)
+	var card: HubItemCardView = HubStationList.card_of(view)
+	if problem == "" and card.words()[0] != named:
+		problem = "the item list's card reads %s, the row offers %s" % [card.words(), named]
+	var target: float = HubListMeasure.least_target_deg(screen, view, hub.room)
+	measurements["list_card"] = card.words() if card != null else []
+	measurements["list_target_deg"] = snappedf(target, 0.01)
+	if problem == "" and target < float(template["min_target_deg"]):
+		problem = "a row of the item list is %.2f° from the seat, the template asks %.2f°" % [target, template["min_target_deg"]]
+	return "item list: " + problem if problem != "" else ""
 
 
 ## What is wrong with the bay's filled screen, or "": the picture's own

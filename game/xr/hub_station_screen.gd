@@ -40,6 +40,10 @@ var _focus_target: float = 0.0
 var _shown: Array[Dictionary] = []
 ## No row goes below this, so a drawing under the rows keeps its part of the face (#1367).
 var text_floor_m: float = -INF
+## Where the rows and the reason stand across the face, left and right edges
+## in metres: the whole face inside its margins, or a station template's
+## picture side (`keep_rows_to`, #1669).
+var _row_span: Vector2 = Vector2.ZERO
 
 
 func _init(look: Dictionary, layers: int, screen: Dictionary = HubScreenLook.load_file()) -> void:
@@ -47,9 +51,10 @@ func _init(look: Dictionary, layers: int, screen: Dictionary = HubScreenLook.loa
 	_look = look
 	_screen = screen
 	_layers = layers
+	_row_span = _face_span()
 	position = _rest
-	add_child(_face(layers))
-	_frame = _make_frame(layers)
+	add_child(HubScreenFace.face(face_size(), screen["screen_color"], layers))
+	_frame = HubScreenFace.frame(screen["frame_color"], float(screen["frame_width_m"]), TEXT_LIFT_M * 0.5, layers)
 	add_child(_frame)
 	_title = _label("Title", int(screen["title_font_size"]), layers)
 	_make_lines(LINES_MADE)
@@ -122,11 +127,11 @@ func show_rows(title: String, rows: Array[String], selected: int, note: String, 
 		if not _rows[i].visible:
 			continue
 		_put(_rows[i], texts[index], colors[index])
-		_rows[i].position = Vector3(0.0, top, TEXT_LIFT_M)
+		_rows[i].position = Vector3(_row_middle(), top, TEXT_LIFT_M)
 		if origin[index] >= 0:
 			_shown.append({"row": origin[index], "y": top - _line_m() * 0.5})
 		top -= _height(_rows[i]) + float(_screen["row_step_m"]) - _line_m()
-	_reason.position = Vector3(0.0, top, TEXT_LIFT_M)
+	_reason.position = Vector3(_row_middle(), top, TEXT_LIFT_M)
 	_frame.visible = true
 	_focus_target = 1.0
 
@@ -142,6 +147,41 @@ func _fits(texts: Array[String], start: int, end: int, bottom: float) -> int:
 		top -= height + float(_screen["row_step_m"]) - _line_m()
 		count += 1
 	return count
+
+
+## Rows and the reason from now on wrap between `left` and `right` (metres
+## across the face, inside its margins), centred there: a list on the station
+## template keeps to its picture side, clear of the card (#1669).
+func keep_rows_to(left: float, right: float) -> void:
+	var face: Vector2 = _face_span()
+	var span: Vector2 = Vector2(maxf(left, face.x), minf(right, face.y))
+	if span == _row_span:
+		return
+	_row_span = span
+	for label: Label3D in _rows + [_reason]:
+		_wrapping(label)
+
+
+## Rows from now on use the whole face again.
+func keep_rows_to_face() -> void:
+	var face: Vector2 = _face_span()
+	keep_rows_to(face.x, face.y)
+
+
+## The rows' left and right edges on the face, metres.
+func row_span() -> Vector2:
+	return _row_span
+
+
+## From one row's top to the next's, metres on the face.
+func row_step_m() -> float:
+	return float(_screen["row_step_m"])
+
+
+## The whole face's span inside its margins.
+func _face_span() -> Vector2:
+	var half: float = face_size().x * 0.5 - MARGIN_M
+	return Vector2(-half, half)
 
 
 ## No rows, for a picture that says them (#1556); a refusal takes the title's line.
@@ -225,56 +265,16 @@ func _font() -> Font:
 	return ThemeDB.fallback_font
 
 
-## A row label that wraps at the face's width and hangs from its top.
+func _row_middle() -> float:
+	return (_row_span.x + _row_span.y) * 0.5
+
+
+## A row label that wraps at the rows' width and hangs from its top.
 func _wrapping(label: Label3D) -> Label3D:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.width = (face_size().x - MARGIN_M * 2.0) / float(_screen["pixel_size"])
+	label.width = (_row_span.y - _row_span.x) / float(_screen["pixel_size"])
 	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	return label
-
-
-func _face(layers: int) -> MeshInstance3D:
-	var quad: QuadMesh = QuadMesh.new()
-	quad.size = face_size()
-	return _flat("Face", quad, _screen["screen_color"], layers)
-
-
-## Four bars round the screen box, just outside its edge.
-func _make_frame(layers: int) -> Node3D:
-	var frame: Node3D = Node3D.new()
-	frame.name = "Frame"
-	frame.visible = false
-	var box: Vector3 = HubRoomParts.SCREEN_SIZE_M
-	var width: float = float(_screen["frame_width_m"])
-	var half: Vector2 = Vector2(box.x + width, box.y + width) * 0.5
-	var bars: Array[Array] = [
-		[Vector2(box.x + width * 2.0, width), Vector2(0.0, half.y)],
-		[Vector2(box.x + width * 2.0, width), Vector2(0.0, -half.y)],
-		[Vector2(width, box.y), Vector2(-half.x, 0.0)],
-		[Vector2(width, box.y), Vector2(half.x, 0.0)],
-	]
-	for i: int in bars.size():
-		var quad: QuadMesh = QuadMesh.new()
-		quad.size = bars[i][0]
-		var bar: MeshInstance3D = _flat("Bar%d" % i, quad, _screen["frame_color"], layers)
-		var at: Vector2 = bars[i][1]
-		bar.position = Vector3(at.x, at.y, TEXT_LIFT_M * 0.5)
-		frame.add_child(bar)
-	return frame
-
-
-## Unshaded, so the colour the pilot sees is the colour in the look file.
-func _flat(part_name: String, mesh: Mesh, color: Color, layers: int) -> MeshInstance3D:
-	var made: StandardMaterial3D = StandardMaterial3D.new()
-	made.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	made.albedo_color = color
-	var instance: MeshInstance3D = MeshInstance3D.new()
-	instance.name = part_name
-	instance.mesh = mesh
-	instance.material_override = made
-	instance.layers = layers
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return instance
 
 
 func _put(label: Label3D, text: String, color: Color) -> void:

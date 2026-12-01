@@ -3,7 +3,9 @@ extends RefCounted
 ## The m6 `fitting_look` step (#1555, CRW-2, GFX-2, DEV-1, decision record
 ## 0005): run through the acceptance runner on the real scene, the Fitting
 ## Bay's ship fills the station template's picture side and the mounted
-## weapon's card stands in the template's card box (#1649). The pilot's own files are never touched.
+## weapon's card stands in the template's card box (#1649); before the mount the
+## item list keeps to the picture side with the weapon's card (#1669). The
+## pilot's own files are never touched.
 
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
 const CHECK: GDScript = preload("res://acceptance/checks/fitting_look_check.gd")
@@ -80,7 +82,8 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		if float(measured.get("picture_share", 0.0)) < float(measured.get("min_picture_share", 1.0)) \
-				or (measured.get("card", []) as Array).is_empty() or float(measured.get("icon_deg", 0.0)) <= 0.0:
+				or (measured.get("card", []) as Array).is_empty() or float(measured.get("icon_deg", 0.0)) <= 0.0 \
+				or (measured.get("list_card", []) as Array).is_empty() or float(measured.get("list_target_deg", 0.0)) <= 0.0:
 			problem = "the step measured %s" % measured
 	for path: String in [CHECK.PROFILE_FILE, CHECK.FITTING_FILE]:
 		if FileAccess.file_exists(path):

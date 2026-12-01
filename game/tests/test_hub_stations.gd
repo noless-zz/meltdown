@@ -133,15 +133,17 @@ func test_a_uses_the_station_and_stick_left_goes_back() -> String:
 
 
 ## The hub text's rows the screen shows: its window (#1300), the selected row
-## marked as the screen marks it and its note under it.
+## marked as the screen marks it and its note under it, unless a list on the
+## station template says the note on its card (#1669).
 static func _window(hub: HubText) -> Array[String]:
 	var first: int = hub.first_shown()
 	var rows: Array[String] = hub.lines().slice(1 + first, 1 + first + hub.rows_shown())
 	var chosen: int = hub.selected_line() - 1 - first
+	var note: String = HubStationList.note_for(hub.drawing(), hub.note())
 	if chosen >= 0:
 		rows[chosen] = str(HubPanelLook.load_file()["mark_text"]) + rows[chosen]
-		if hub.note() != "":
-			rows.insert(chosen + 1, hub.note())
+		if note != "":
+			rows.insert(chosen + 1, note)
 	return rows
 
 

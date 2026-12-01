@@ -28,12 +28,18 @@ static func of(model: HubModel, slot: String) -> Dictionary:
 	elif row["part"] != "":
 		name = model.parts.weapon_name(row["part"])
 		effects = model.parts.weapon_effects(row["part"])
+	return {"slot": slot, "slot_name": words.slot_name(row["kind"], row["index"]), "name": name,
+		"numbers": numbers_of(words, effects)}
+
+
+## `effects` (a part file's, in its order) as the numbers the hub file names.
+static func numbers_of(words: HubWords, effects: Array[Dictionary]) -> Array[String]:
 	var numbers: Array[String] = []
 	for entry: Dictionary in effects:
 		var shown: String = words.effect(entry["key"], number(entry["value"], entry["multiplier"]))
 		if shown != "":
 			numbers.append(shown)
-	return {"slot": slot, "slot_name": words.slot_name(row["kind"], row["index"]), "name": name, "numbers": numbers}
+	return numbers
 
 
 ## The selected slot's card on the home base's station template (#1649, CRW-2,
@@ -55,6 +61,27 @@ static func card(model: HubModel, slot: String) -> Dictionary:
 		"costs": [], "needs_text": said.row("card_slot", {"slot": words["slot_name"]}),
 		"have_text": "" if empty else said.row("card_fitted", {"fitted": HubFitRows.fitted(model, row)}),
 		"state": "", "status": "", "can_craft": false}
+
+
+## The highlighted item's card while the pilot chooses what goes in slot
+## `slot` (#1669): what row `action` (a fit, move or empty row's) puts there
+## does (its name and numbers; the row's own `text` for the row that empties
+## the slot), the slot it takes and what is fitted there now, in the slot
+## card's form (`card`). {} for a slot the ship does not have or a row that
+## puts nothing anywhere.
+static func item_card(model: HubModel, slot: String, action: Dictionary, text: String) -> Dictionary:
+	var out: Dictionary = card(model, slot)
+	if out.is_empty() or not str(action.get("action", "")) in [HubText.ACTION_FIT, HubText.ACTION_MOVE]:
+		return {}
+	var id: String = str(action.get("id", ""))
+	out["id"] = id
+	out["name"] = text
+	out["numbers"] = [] as Array[String]
+	if id != "" and model.tree.has_upgrade(id):
+		var upgrade: UpgradeDef = model.tree.get_upgrade(id)
+		out["name"] = upgrade.display_name
+		out["numbers"] = numbers_of(model.config.words, model.parts.effects(upgrade))
+	return out
 
 
 ## A multiplier as a signed whole percent ("+40%", "-15%"); any other number

@@ -94,12 +94,12 @@
 	},
 	"fit_bars": {
 		"compare_rows_visible": 2,
-		"text_floor_m": 0.0,
-		"top_y_m": 0.0,
-		"strip_height_m": 0.02,
-		"strips_visible": 5,
-		"pair_bar_length_m": 0.11,
-		"pair_bar_height_m": 0.0055,
+		"text_floor_m": 0.003,
+		"top_y_m": 0.003,
+		"strip_height_m": 0.038,
+		"strips_visible": 3,
+		"pair_bar_length_m": 0.15,
+		"pair_bar_height_m": 0.005,
 		"before_color": [0.42, 0.48, 0.55],
 		"after_color": [0.8, 0.87, 0.93]
 	},

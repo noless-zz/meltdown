@@ -64,6 +64,8 @@ var _icons: HubIcons
 var _views: Dictionary[String, Node3D] = {}
 ## Draws every station once as the base opens (#1537); null without stations.
 var keep: HubStationKeep = null
+## The station template a list keeps to (`HubStationList`, #1669).
+var _template: Dictionary = HubStationTemplate.load_file()
 
 
 ## Puts a screen on each station of `room`; a room that was not built gives none.
@@ -275,13 +277,15 @@ func _refresh() -> void:
 		var rows: Array[String] = HubFittingPicture.rows_for(drawing, lines.slice(1 + first, 1 + first + int(hub.call("rows_shown"))))
 		var chosen: int = int(hub.call("selected_line")) - 1 - first
 		_screens[id].text_floor_m = float(drawing.get("text_floor_m", -INF))
-		_screens[id].show_rows(_labels[id], rows, chosen, str(hub.call("note")), _reason)
-		_draw(id, first, drawing)
+		var face: Vector2 = HubStationList.lay_rows(_screens[id], drawing, _template)  # A list keeps to the template (#1669).
+		_screens[id].show_rows(_labels[id], rows, chosen, HubStationList.note_for(drawing, str(hub.call("note"))), _reason)
+		_draw(id, first, drawing, face)
 
 
-## Draws `drawing` (the hub text's) on station `id`, or hides what was drawn.
-## A station draws one kind of thing, so its view is made once.
-func _draw(id: String, first: int, drawing: Dictionary) -> void:
+## Draws `drawing` (the hub text's) on station `id` on a face of `face`
+## metres, or hides what was drawn. A station draws one kind of thing, so its
+## view is made once.
+func _draw(id: String, first: int, drawing: Dictionary, face: Vector2) -> void:
 	if drawing.is_empty():
 		if _views.has(id):
 			_views[id].visible = false
@@ -291,5 +295,5 @@ func _draw(id: String, first: int, drawing: Dictionary) -> void:
 		var made: GDScript = kinds.get(str(drawing.get("kind", "")), HubFittingView)
 		_views[id] = made.new(_icons, _screen_look, HubRoom.LAYER_BIT)
 		_screens[id].add_child(_views[id])
-	HubFittingPicture.draw(_views[id], drawing, _screens[id].shown_rows(), first, _screens[id].face_size(), _screen_look,
-		_icons)
+	HubStationList.place(_views[id], drawing, _template, _icons, _screen_look, HubRoom.LAYER_BIT)
+	HubFittingPicture.draw(_views[id], drawing, _screens[id].shown_rows(), first, face, _screen_look, _icons)
