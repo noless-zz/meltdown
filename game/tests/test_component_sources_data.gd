@@ -79,14 +79,15 @@ func test_the_check_catches_core_glass_without_the_reactor_grant() -> String:
 ## A robot the generator never places is no source, whatever its file drops.
 func test_a_robot_outside_the_spawn_list_is_no_source() -> String:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SeedLevel.ROBOTS_FILE))
-	data["types"] = ["drone", "glider", "needler", "skimmer"]
+	# Only the two robots whose tables carry no Circuit Shards (#1655).
+	data["types"] = ["drone", "glider"]
 	data.erase(RobotPlan.FIRST_LEVEL_KEY)
 	var loaded: ComponentSourcesFiles = ComponentSourcesFiles.load_shipped(
 			{SeedLevel.ROBOTS_FILE: JSON.stringify(data)})
 	if loaded.error != "":
 		return loaded.error
 	if loaded.sources.first_level_of("circuit_shards") != 0:
-		return "circuit_shards still has a source with no hauler and no warden placed"
+		return "circuit_shards still has a source with no shard carrier placed"
 	return ""
 
 
