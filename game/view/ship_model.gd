@@ -11,6 +11,9 @@ extends Node3D
 ## change the simulation. It adds no light of its own (GFX-4); the glow is
 ## emission only.
 
+## The look's material that a skin pack's ship hull slot dresses (#1648).
+const HULL: String = "hull"
+
 ## One mesh per shape, shared by every ship model.
 static var _meshes: Dictionary[String, PrimitiveMesh] = {}
 
@@ -76,6 +79,15 @@ func engine_energy() -> float:
 
 func engine_material() -> StandardMaterial3D:
 	return _engine
+
+
+## The material of the look's hull, the surface a skin pack dresses on the
+## own ship (#1648), or null when the look has none. It is this model's own:
+## each model is built from its own `ShipLook`, unless one is handed in.
+func hull_material() -> StandardMaterial3D:
+	if _look == null or not (_look.look["materials"] as Dictionary).has(HULL):
+		return null
+	return _look.material(HULL)
 
 
 func pieces() -> Array[MeshInstance3D]:

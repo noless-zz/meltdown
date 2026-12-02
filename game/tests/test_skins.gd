@@ -143,20 +143,23 @@ func test_a_wall_with_its_own_theme_keeps_its_values_under_a_pack() -> String:
 	return "" if not flags.has(false) else "textures did not follow the pack: %s" % [flags]
 
 
-## SKN-2, GFX-5: a pack can only reach mine walls; hazards, pickups and robots
-## have no slot, and a pack naming one is refused.
-func test_only_mine_wall_slots_are_reachable() -> String:
+## SKN-2, GFX-5: a pack can only reach the listed surfaces (mine walls, the
+## cockpit, the own ship's hull, the base walls and floor, #1648); hazards,
+## pickups, robots and icons have no slot, and a pack naming one is refused.
+func test_only_the_listed_surfaces_are_reachable() -> String:
 	var expected: Array[String] = []
-	for kind: String in SkinSlots.TEXTURE_KINDS:
-		expected.append("%s.%s" % [WALL, kind])
+	for target: String in [WALL, Skins.COCKPIT_TARGET, Skins.SHIP_TARGET, Skins.BASE_WALLS_TARGET,
+			Skins.BASE_FLOOR_TARGET]:
+		for kind: String in SkinSlots.TEXTURE_KINDS:
+			expected.append("%s.%s" % [target, kind])
 	var slots: Array = Skins.slot_list()["slots"]
 	if slots != expected:
 		return "slots are %s, expected %s" % [slots, expected]
 	for target: String in Skins.slot_list()["targets"]:
-		if Skins.slot_list()["targets"][target]["material"] != "mine_wall":
+		if not SkinSlots.MATERIALS.has(Skins.slot_list()["targets"][target]["material"]):
 			return "target %s dresses %s" % [target, Skins.slot_list()["targets"][target]["material"]]
 	for slot: String in slots:
-		for word: String in ["hazard", "pickup", "robot"]:
+		for word: String in ["hazard", "pickup", "robot", "icon"]:
 			if slot.contains(word):
 				return "slot %s reaches a %s" % [slot, word]
 	return ""
@@ -176,13 +179,21 @@ func test_a_pack_naming_a_robot_slot_is_refused() -> String:
 	return "" if active == Skins.DEFAULT_ID else "active pack is %s" % active
 
 
-## ARC-3: skins are view only; the simulation layers never name them.
+## ARC-3: skins are view only; the simulation layers never name them, in any
+## subfolder either (#1633's review, #1648).
 func test_core_and_gen_never_touch_skins() -> String:
-	for folder: String in ["res://core", "res://gen"]:
+	var folders: Array[String] = ["res://core", "res://gen"]
+	var scanned: int = 0
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for sub: String in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(sub))
 		for file: String in DirAccess.get_files_at(folder):
 			if not file.ends_with(".gd"):
 				continue
+			scanned += 1
 			var text: String = FileAccess.get_file_as_string(folder.path_join(file))
-			if text.contains("Skins.") or text.contains("SkinPack") or text.contains("SkinSlots"):
-				return "%s/%s uses skins" % [folder, file]
-	return ""
+			for name: String in ["Skins", "SkinPack", "SkinSlots", "SkinStandard", "SkinValues"]:
+				if text.contains(name):
+					return "%s uses %s" % [folder.path_join(file), name]
+	return "" if scanned > 0 else "no script found under core/ or gen/"

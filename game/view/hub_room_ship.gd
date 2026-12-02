@@ -52,10 +52,13 @@ static func pose(data: Dictionary) -> Transform3D:
 
 
 ## The ship model for `data`, every piece drawn on `layers` only, its engine
-## at idle. Named `NODE_NAME`.
+## at idle, its hull dressed in the skin pack in use (#1648). Named `NODE_NAME`.
 static func build(data: Dictionary, layers: int) -> ShipModel:
 	var model: ShipModel = ShipModel.create()
 	model.name = NODE_NAME
+	var hull: StandardMaterial3D = model.hull_material()
+	if hull != null:
+		Skins.dress(hull, Skins.SHIP_TARGET)
 	model.show_at(pose(data), 0.0)
 	for piece: MeshInstance3D in model.pieces():
 		piece.layers = layers
