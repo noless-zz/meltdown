@@ -48,6 +48,7 @@ static func model_for(run: RunWiring, config: HubConfig, components_dir: String)
 	var model: HubModel = HubModel.create(config, run.profile, roles,
 		ComponentList.parse(RunShip.upgrade_texts(components_dir)), tree, fitting, ship_data)
 	model.parts = HubPartInfo.load_shipped()
+	model.parts.sources = ComponentSourcesFiles.load_shipped().sources
 	model.set_waiting(waiting_save(run.saves))
 	return model
 

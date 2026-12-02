@@ -70,7 +70,12 @@ func test_sizes_under_the_measured_limits_are_refused_naming_the_key() -> String
 	small_text["card_font_size"] = 16.0
 	var small_icon: Dictionary = shipped.duplicate()
 	small_icon["card_icon_m"] = 0.01
-	for each: Array in [[small_text, "card_font_size"], [small_icon, "card_icon_m"]]:
+	var small_source: Dictionary = shipped.duplicate()  # #1559: the from row's captions.
+	small_source["source_font_size"] = 16.0
+	var small_source_icon: Dictionary = shipped.duplicate()
+	small_source_icon["source_icon_m"] = 0.006
+	for each: Array in [[small_text, "card_font_size"], [small_icon, "card_icon_m"], [small_source, "source_font_size"],
+			[small_source_icon, "source_icon_m"]]:
 		problem = HubStationTemplate.problem(each[0], screen, distance, scale)
 		if not problem.contains(each[1]):
 			return _done(stations, "a small %s at %.3f m gave \"%s\"" % [each[1], distance, problem])

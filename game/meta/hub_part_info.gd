@@ -26,6 +26,10 @@ var modules: Dictionary[String, Dictionary] = {}
 ## Which robots drop each component, for the Parts Locker (#1413); empty until
 ## `load_shipped` reads the robot files.
 var drops: RobotDrops = RobotDrops.new()
+## Where each component comes from in a run and from which level, for the
+## Workbench's card (#1559); empty until the hub's opening sets it from
+## `ComponentSourcesFiles`, which reads the generator's files.
+var sources: ComponentSources = ComponentSources.new()
 
 
 ## Reads the shipped files. A file that does not parse is left out, so its
