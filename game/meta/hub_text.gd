@@ -52,10 +52,8 @@ var top: int = 0
 var fit_slot: String = ""
 ## The Workbench's face (`HubLocker.TREE` or `LOCKER`); view state, never saved.
 var face: String = HubLocker.TREE
-## The station's rows as last read and what they were read for (#1537): a stick
-## step asks for them a dozen times and the model has not changed in between.
-var _kept_rows: Array[Dictionary] = []
-var _kept_for: String = ""
+## The station's rows and the tree's layout between steps (#1537, #1568).
+var _keep: HubTextKeep = HubTextKeep.new()
 ## The node the Workbench tree's window stays on while the aim selects (#1710),
 ## or null to follow the selection: a window that scrolled to each node the aim
 ## reached slid the next node under the ray, and the selection with it.
@@ -75,7 +73,7 @@ func page_id() -> String:
 ## Uses station `id`'s rows from now on and selects its first row; an unknown id
 ## goes back to the pages.
 func choose_station(id: String) -> void:
-	_kept_for = ""
+	_keep.forget()
 	station = id if HubStationPages.STATIONS.has(id) else ""
 	fit_slot = ""
 	face = HubLocker.TREE
@@ -110,7 +108,7 @@ func selected_line() -> int:
 ## `move(0)` reads the rows afresh, for a model changed from outside.
 func move(delta: int) -> void:
 	if delta == 0:
-		_kept_for = ""
+		_keep.forget()
 	else:
 		_window_on = null  # The stick scrolls the tree to what it selects again.
 	var count: int = _selectable().size()
@@ -185,7 +183,7 @@ func press() -> String:
 				resumed = result
 			else:
 				reason = str(result)
-	_kept_for = ""  # The press may have changed the model.
+	_keep.forget()  # The press may have changed the model.
 	if reason == "" and fit_slot != "" and action.get("action", "") in [ACTION_FIT, ACTION_MOVE]:
 		_select_slot("", fit_slot)  # Fitted: back on the ship, on the slot just filled.
 	move(0)  # The rows may have changed; keep the selection on one.
@@ -204,7 +202,8 @@ func back() -> bool:
 ## the Workbench tree's node there (#1367), or "".
 func slot_at(at: Vector2) -> String:
 	if _tree():
-		return HubCraftTree.node_at(model, str(_window_on) if _window_on != null else HubCraftTree.selected_node(_rows(), selected_line() - 1), at)
+		return HubCraftTree.node_at(model, str(_window_on) if _window_on != null else HubCraftTree.selected_node(_rows(), selected_line() - 1),
+			at, _keep.tree_layout(model))
 	return HubFitBay.slot_at(model, at) if station == HubFitBay.STATION and fit_slot == "" else ""
 
 
@@ -227,7 +226,7 @@ func drawing() -> Dictionary:
 	if _locker():
 		return HubLocker.drawing(model, _rows(), selected_line() - 1)
 	if _tree():
-		return HubCraftTree.drawing(model, _rows(), selected_line() - 1, _window_on)
+		return HubCraftTree.drawing(model, _rows(), selected_line() - 1, _window_on, _keep.tree_layout(model))
 	if HubBoard.shows(model, station):
 		return HubBoard.drawing(model, station, _rows(), selected_line() - 1)
 	if station != HubFitBay.STATION:
@@ -263,14 +262,7 @@ func _rows() -> Array[Dictionary]:
 
 
 func _station_rows() -> Array[Dictionary]:
-	var wanted: String = "%s|%s|%s" % [station, fit_slot, face]
-	if _kept_for != wanted:
-		if station == HubFitBay.STATION:
-			_kept_rows = HubFitBay.rows(model, fit_slot)
-		else:
-			_kept_rows = HubLocker.rows(model) if _locker() else HubStationPages.rows(model, station)
-		_kept_for = wanted
-	return _kept_rows
+	return _keep.rows(model, station, fit_slot, _locker())
 
 
 ## Whether the Workbench shows its tree (or its Parts Locker) now.

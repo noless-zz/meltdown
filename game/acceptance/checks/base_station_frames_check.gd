@@ -10,11 +10,14 @@ extends RefCounted
 ##
 ## Its frame work (`BaseStationFrames`) opens the home base, waits out the
 ## arrival fade, then opens, steps through and closes every station in turn,
-## twice, timing every frame.
+## twice, timing every frame. In the first round it also builds one upgrade
+## at the Workbench (#1568) and times that moment until the crafting moment has
+## played out (`build`); a round with nothing to build fails.
 ##
 ## Everywhere it fails when the home base made a node, mesh, material or
 ## texture in those rounds (`HubCensus`): the stations' pictures are built
-## once, as the base opens, and only shown, hidden and placed after.
+## once, as the base opens, and only shown, hidden and placed after; the
+## craft's too (the tree's node states, the moment's plate, glows and icons).
 ##
 ## On the headset it also fails when more frames than `frames_over_allowed`
 ## took longer than the refresh rate's frame time plus `budget_slack_ms`
@@ -54,6 +57,9 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	var hz: float = rate.in_use_hz if rate != null and rate.in_use_hz > 0.0 else FALLBACK_HZ
 	var here: bool = AcceptanceFrameBudgetCheck.measures_here(runner.xr_available(), runner.on_headset) and work.drawn
 	measurements["stations"] = work.stations_used
+	measurements["built"] = work.built
+	if work.built == "":
+		return [AcceptanceReport.RESULT_FAIL, "no upgrade could be built at the Workbench: the profile banks too little"]
 	return judge(work.frames, work.made, work.data, hz, here, measurements)
 
 
@@ -83,7 +89,7 @@ static func judge(frames: Array[Dictionary], made: Dictionary[String, int], data
 	measurements["times_judged"] = on_headset
 	var worst_line: String = "worst frame %.2f ms at %s" % [worst[worst_where], worst_where]
 	if HubCensus.total(made) > 0:
-		return [AcceptanceReport.RESULT_FAIL, "opening, stepping through and closing the stations made %s after the base was built; %s"
+		return [AcceptanceReport.RESULT_FAIL, "opening, stepping through, building at and closing the stations made %s after the base was built; %s"
 			% [made, worst_line]]
 	var kept: String = "nothing was made in %d timed frames of the stations" % frames.size()
 	if not on_headset:

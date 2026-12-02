@@ -14,6 +14,10 @@ extends Node3D
 ## drawn on the station's face, so nothing moves outside the screen and the
 ## view never moves (CMF-8). Times, sizes and colours are the look file's
 ## (`HubScreenLook`, ARC-4).
+##
+## Its plate, glows and flying icons are made before the first craft and
+## kept, hidden between moments (#1568, PRF-1): the craft's frame is the one
+## the moment starts on, and a hitch there would be seen.
 
 const NODE_NAME: String = "CraftMoment"
 ## Behind the node's frame and icon; the glow behind its edges too.
@@ -39,7 +43,15 @@ var _node_size: float = 0.0
 ## Each flying component: {"icon": HubIcon, "from": Vector3}.
 var _flying: Array[Dictionary] = []
 var _plate: MeshInstance3D
+## Node id to the glow over it, taken from `_glow_pool` for this moment.
 var _glows: Dictionary[String, MeshInstance3D] = {}
+var _glow_pool: Array[MeshInstance3D] = []
+## One disc and one material for every glow: they share colour and opacity.
+var _glow_mesh: Mesh
+var _glow_material: StandardMaterial3D
+## Flying icons by kind and size, kept hidden between moments.
+var _spare_flying: Dictionary[String, Array] = {}
+var _layers: int = 1
 var _locked_scale: float = 1.0
 
 
@@ -49,11 +61,44 @@ func _init(look: Dictionary, locked_scale: float) -> void:
 	_locked_scale = locked_scale
 
 
+## Makes the plate and the glows' disc for drawing on `layers` (#1568).
+func prepare(layers: int) -> void:
+	if _plate != null:
+		return
+	_layers = layers
+	_plate = _flat_mesh("Fill", _square_mesh(1.0), _flat_material(_value("frame_color")))
+	_glow_mesh = _disc_mesh(1.0)
+	_glow_material = _flat_material(_value("unlock_glow_color"))
+
+
+## Holds at least `count` glows, so a craft unlocking that many makes none.
+func reserve_glows(count: int) -> void:
+	prepare(_layers)
+	while _glow_pool.size() < count:
+		_glow_pool.append(_flat_mesh("Glow%d" % _glow_pool.size(), _glow_mesh, _glow_material))
+
+
+## The `index`th kept flying icon under `key`, made with `make` (a HubIcon)
+## when there are not that many yet; hidden until a moment flies it.
+func flying_icon(key: String, index: int, make: Callable) -> HubIcon:
+	if not _spare_flying.has(key):
+		_spare_flying[key] = []
+	var held: Array = _spare_flying[key]
+	while held.size() <= index:
+		var icon: HubIcon = make.call()
+		icon.visible = false
+		add_child(icon)
+		held.append(icon)
+	return held[index]
+
+
 ## Starts the moment for node `id`, built just now, with `opened` the nodes it
-## unlocked and `spent` the component icons to fly in, each {"icon": HubIcon
-## made for it, "at": where its row showed it}. Ends one already playing.
+## unlocked and `spent` the component icons to fly in, each {"icon": a HubIcon
+## (`flying_icon`'s, or one made for it), "at": where its row showed it}. Ends
+## one already playing.
 func start(id: String, opened: Array[String], spent: Array[Dictionary], node_size: float, layers: int) -> void:
 	finish()
+	prepare(layers)
 	crafted = id
 	unlocked = opened.duplicate()
 	elapsed = 0.0
@@ -61,12 +106,13 @@ func start(id: String, opened: Array[String], spent: Array[Dictionary], node_siz
 	for each: Dictionary in spent:
 		var icon: HubIcon = each["icon"]
 		icon.position = each["at"]
-		add_child(icon)
+		icon.scale = Vector3.ONE
+		if icon.get_parent() != self:
+			add_child(icon)
 		_flying.append({"icon": icon, "from": each["at"]})
-	_plate = _flat_mesh("Fill", _square_mesh(node_size * HubTreeView.SQUARE), _value("frame_color"), layers)
-	for opened_id: String in unlocked:
-		var across: float = node_size * float(_value("unlock_glow_scale"))
-		_glows[opened_id] = _flat_mesh("Glow_%s" % opened_id, _disc_mesh(across), _value("unlock_glow_color"), layers)
+	reserve_glows(unlocked.size())
+	for index: int in unlocked.size():
+		_glows[unlocked[index]] = _glow_pool[index]
 
 
 func running() -> bool:
@@ -149,23 +195,23 @@ func apply(nodes: Dictionary[String, Node3D]) -> void:
 	if spot != null:
 		_set_scale(spot.get_node_or_null("Icon") as Node3D, item_scale())
 		_set_scale(spot.get_node_or_null("Frame") as Node3D, fill())
-	_place(_plate, spot, PLATE_Z_M, fill(), float(_value("craft_fill_alpha")) * (1.0 - _item_share()))
+	_place(_plate, spot, PLATE_Z_M, fill() * _node_size * HubTreeView.SQUARE, fill(),
+		float(_value("craft_fill_alpha")) * (1.0 - _item_share()))
+	var across: float = _node_size * float(_value("unlock_glow_scale"))
 	for id: String in _glows:
 		var opened: Node3D = nodes.get(id, null)
-		_place(_glows[id], opened, GLOW_Z_M, 1.0, glow_alpha())
+		_place(_glows[id], opened, GLOW_Z_M, across, 1.0, glow_alpha())
 		if opened != null:
 			_set_scale(opened.get_node_or_null("Frame") as Node3D, unlocking())
 			_set_scale(opened.get_node_or_null("Icon") as Node3D, lerpf(_locked_scale, 1.0, unlocking()))
 
 
-## Ends the moment where it would end: its own pieces gone.
+## Ends the moment where it would end: its own pieces hidden, kept for the next.
 func finish() -> void:
 	for child: Node in get_children():
-		remove_child(child)
-		child.free()
+		(child as Node3D).visible = false
 	_flying.clear()
 	_glows.clear()
-	_plate = null
 	crafted = ""
 	unlocked.clear()
 	elapsed = 0.0
@@ -181,12 +227,14 @@ func _item_share() -> float:
 	return clampf((elapsed - _value("craft_fly_seconds")) / _value("craft_item_seconds"), 0.0, 1.0)
 
 
-func _place(mesh: MeshInstance3D, spot: Node3D, z: float, size: float, alpha: float) -> void:
-	mesh.visible = spot != null and size > TINY and alpha > TINY
+## Shows `mesh` over `spot` `across` metres wide while `share` (how far it
+## has grown) and `alpha` are above nothing.
+func _place(mesh: MeshInstance3D, spot: Node3D, z: float, across: float, share: float, alpha: float) -> void:
+	mesh.visible = spot != null and share > TINY and alpha > TINY
 	if not mesh.visible:
 		return
 	mesh.position = Vector3(spot.position.x, spot.position.y, z)
-	mesh.scale = Vector3.ONE * size
+	mesh.scale = Vector3.ONE * across
 	var material: StandardMaterial3D = mesh.material_override
 	material.albedo_color.a = alpha
 
@@ -223,18 +271,23 @@ static func _disc_mesh(across: float) -> Mesh:
 	return disc
 
 
-## A see-through unshaded sheet of its own, so its opacity can change alone.
-func _flat_mesh(part_name: String, mesh: Mesh, color: Color, layers: int) -> MeshInstance3D:
+## A see-through unshaded material, so a sheet's opacity can change alone.
+static func _flat_material(color: Color) -> StandardMaterial3D:
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.albedo_color = Color(color, 0.0)
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return material
+
+
+## A hidden sheet of `mesh` (one metre across, scaled to size) in `material`.
+func _flat_mesh(part_name: String, mesh: Mesh, material: StandardMaterial3D) -> MeshInstance3D:
 	var instance: MeshInstance3D = MeshInstance3D.new()
 	instance.name = part_name
 	instance.mesh = mesh
 	instance.material_override = material
-	instance.layers = layers
+	instance.layers = _layers
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	instance.visible = false
 	if mesh is CylinderMesh:

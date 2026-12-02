@@ -67,8 +67,8 @@ func test_a_craft_fills_the_node_flies_the_components_and_grows_the_item() -> St
 			problem = "half way the node is %.2f filled, after %.2f s %.2f" % [half, fill_s, whole]
 		elif absf(peak_seen - float(look["craft_item_peak"])) > 0.02:
 			problem = "the item grew to %.2f, the look asks %.2f" % [peak_seen, look["craft_item_peak"]]
-		elif view.moment.get_child_count() != 0 or view.moment.flying_count() != 0:
-			problem = "the moment left %d pieces" % view.moment.get_child_count()
+		elif _shown_pieces(view.moment) != 0 or view.moment.flying_count() != 0:
+			problem = "the moment left %d pieces shown" % _shown_pieces(view.moment)
 		elif view.states[weapon] != HubTreeView.BUILT or _part_scale(view, weapon, "Icon") != 1.0 \
 				or _part_scale(view, weapon, "Frame") != 1.0:
 			problem = "after the moment %s is not drawn built at rest" % weapon
@@ -179,3 +179,11 @@ func test_a_glow_that_comes_up_in_a_second_or_more_is_refused() -> String:
 		if not str(HubScreenLook.parse(JSON.stringify(data)).get("error", "")).contains(each[0]):
 			return "%s = %s is not refused" % each
 	return ""
+
+
+## The moment's own pieces shown; it keeps them hidden between moments (#1568).
+static func _shown_pieces(moment: HubCraftMoment) -> int:
+	var shown: int = 0
+	for child: Node in moment.get_children():
+		shown += 1 if (child as Node3D).visible else 0
+	return shown

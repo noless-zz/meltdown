@@ -9,6 +9,9 @@ extends RefCounted
 ## frame drawn after the press (`AcceptanceFrameHook`), and filed under its
 ## station and moment: `choose` (the highlight moving on to it), `open`
 ## (until its screen has come forward), `step`, and `close` (until it is back).
+## At the Workbench, in the first round, the first step that lands on an
+## upgrade that can be built is followed by a `build` moment (#1568): A builds
+## it, and the moment lasts until the crafting moment has played out.
 ##
 ## `HubCensus` is taken once the fade is clear and again at the end: what the
 ## home base made in between, which must be nothing, is `made`.
@@ -27,6 +30,8 @@ const OPEN: String = "open"
 const STEP: String = "step"
 const CLOSE: String = "close"
 const MOMENTS: Array[String] = [CHOOSE, OPEN, STEP, CLOSE]
+## One craft at the Workbench, timed like the others (#1568); not one of every station's moments.
+const BUILD: String = "build"
 const FRAME: float = 1.0 / 72.0
 ## A press needs a frame with nothing held before the next one counts.
 const MIN_MOMENT_FRAMES: int = 2
@@ -42,6 +47,8 @@ var frames: Array[Dictionary] = []
 var made: Dictionary[String, int] = {}
 var data: Dictionary = {}
 var stations_used: int = 0
+## The upgrade the `build` moment built, or "" before it.
+var built: String = ""
 
 var _main: Node
 var _hub: HubWiring
@@ -173,6 +180,9 @@ func _settled() -> bool:
 			return screen.focus() >= 1.0
 		CLOSE:
 			return screen.focus() <= 0.0
+		BUILD:
+			var view: HubTreeView = _hub.stations.tree_view(_hub.stations.ids[_station])
+			return view == null or not view.moment.running()
 	return true
 
 
@@ -188,7 +198,15 @@ func _next_moment() -> bool:
 		STEP:
 			_rows += 1
 			var stopped: bool = _hub.text == null or _hub.text.selected_line() == _line
+			if not stopped and _buildable() != "":
+				_begin(BUILD)
+				return true
 			_begin(CLOSE if stopped or _rows >= int(data["max_rows"]) else STEP)
+		BUILD:
+			if not _hub.text.model.profile.crafted.has(built):
+				_fail("A on %s at the Workbench built nothing" % built)
+				return false
+			_begin(STEP)
 		CLOSE:
 			if stations.in_use != "":
 				_begin(CLOSE)  # A station with depth steps back before it lets go.
@@ -222,9 +240,24 @@ func _act() -> void:
 		STEP:
 			_line = _hub.text.selected_line()
 			stick = AcceptanceCraftAndFitCheck.STICK_DOWN
+		BUILD:
+			built = _buildable()
+			buttons = AcceptanceCraftAndFitCheck.A
 		CLOSE:
 			stick = AcceptanceCraftAndFitCheck.STICK_LEFT
 	_fly(buttons, stick)
+
+
+## The upgrade the selected Workbench row builds when it can be built now,
+## in the first round and while nothing was built yet; "" otherwise.
+func _buildable() -> String:
+	if built != "" or _cycle != 0 or _hub.stations.ids[_station] != HubCraftTree.STATION:
+		return ""
+	var action: Dictionary = _hub.text.selected()
+	if str(action.get("action", "")) != HubText.ACTION_CRAFT:
+		return ""
+	var id: String = action["id"]
+	return id if HubCraftTree.state(_hub.text.model, id) == HubCraftTree.READY else ""
 
 
 ## One frame of the scene with `buttons` and `stick` held. In the scene tree
