@@ -139,11 +139,41 @@ func test_the_check_samples_render_numbers_only_for_counted_frames() -> String:
 	var measured: AcceptanceFrameBudgetCheck = AcceptanceFrameBudgetCheck.new(step)
 	for index: int in 300:
 		measured.add(FRAME_90)
-	# Headless, the engine reads nothing: the samples are empty, not zeros.
-	for metric: String in RenderBudget.METRICS:
+	# Headless, nothing is drawn: those samples are empty, not zeros.
+	for metric: String in ["draw_calls", "triangles"]:
 		if measured.render.count(metric) != 0:
 			return "%s sampled headless: %d" % [metric, measured.render.count(metric)]
-	var not_read: Array[float] = [RenderStats.NOT_READ, RenderStats.NOT_READ, RenderStats.NOT_READ]
-	if RenderStats.read_frame() != not_read:
-		return "headless read: %s" % [RenderStats.read_frame()]
+	var read: Array[float] = RenderStats.read_frame()
+	if read[0] != RenderStats.NOT_READ or read[1] != RenderStats.NOT_READ:
+		return "headless drawn read: %s" % [read]
+	# Memory is the process's, read headless too wherever /proc is (#1617).
+	if FileAccess.file_exists(ProcessMemory.STATUS_PATH):
+		if read[2] <= 0.0 or measured.render.count("memory_mb") != measured.frames.size() \
+				or measured.render.memory_sources != PackedStringArray([ProcessMemory.SOURCE_PROC]):
+			return "memory not sampled from /proc: %s, %d of %d, %s" % [read, measured.render.count("memory_mb"),
+				measured.frames.size(), measured.render.memory_sources]
+	return ""
+
+
+func test_memory_is_judged_at_the_limit_and_names_its_source() -> String:
+	var at_limit: RenderStats = RenderStats.new()
+	var over_limit: RenderStats = RenderStats.new()
+	for index: int in 20:
+		at_limit.add(100.0, 1000.0, 3584.0, ProcessMemory.SOURCE_PROC)
+		over_limit.add(100.0, 1000.0, 3585.0, ProcessMemory.SOURCE_PROC)
+	var measurements: Dictionary = {}
+	var passed: Array = at_limit.judge(_budget(), measurements)
+	if passed[0] != AcceptanceReport.RESULT_PASS or measurements["memory_mb_source"] != ProcessMemory.SOURCE_PROC \
+			or not str(passed[1]).contains("memory_mb p95 3584 (budget 3584, proc_vmrss)"):
+		return "3584 MB: %s %s" % [passed, measurements]
+	var failed: Array = over_limit.judge(_budget(), {})
+	if failed[0] != AcceptanceReport.RESULT_FAIL or not str(failed[1]).begins_with("over budget: memory_mb;"):
+		return "3585 MB must fail: %s" % [failed]
+	var unread: RenderStats = RenderStats.new()
+	unread.add(100.0, 1000.0, RenderStats.NOT_READ, ProcessMemory.SOURCE_NONE)
+	var skipped: Dictionary = {}
+	unread.judge(_budget(), skipped)
+	if skipped["memory_mb_result"] != AcceptanceReport.RESULT_SKIPPED or skipped.has("memory_mb_source") \
+			or not unread.memory_sources.is_empty():
+		return "nothing read: %s %s" % [skipped, unread.memory_sources]
 	return ""
