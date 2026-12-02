@@ -12,11 +12,13 @@ extends RefCounted
 ## is reported as skipped, never as passed.
 
 const NOT_READ: float = -1.0
-const MIB: float = 1048576.0
 const PERCENTILE: float = 0.95
 
 ## Samples per metric, by `RenderBudget.METRICS` name.
 var samples: Dictionary[String, Array] = {}
+## Where the memory samples came from (`ProcessMemory` sources), in the order
+## first seen; reported so a judged limit says what it was judged on (#1617).
+var memory_sources: PackedStringArray = PackedStringArray()
 
 
 func _init() -> void:
@@ -24,18 +26,24 @@ func _init() -> void:
 		samples[metric] = [] as Array[float]
 
 
-## Records one frame's values, in `RenderBudget.METRICS` order.
-func add(draw_calls: float, triangles: float, memory_mb: float) -> void:
+## Records one frame's values, in `RenderBudget.METRICS` order, and where a
+## read memory value came from.
+func add(draw_calls: float, triangles: float, memory_mb: float,
+		memory_source: String = ProcessMemory.SOURCE_NONE) -> void:
 	var values: Array[float] = [draw_calls, triangles, memory_mb]
 	for index: int in values.size():
 		if values[index] >= 0.0 and is_finite(values[index]):
 			(samples[RenderBudget.METRICS[index]] as Array).append(values[index])
+	var memory_read: bool = memory_mb >= 0.0 and is_finite(memory_mb)
+	if memory_read and memory_source != ProcessMemory.SOURCE_NONE and not memory_sources.has(memory_source):
+		memory_sources.append(memory_source)
 
 
-## Records the frame just rendered, as `read_frame` reads it.
+## Records the frame just rendered, as `read_frame` and `ProcessMemory` read it.
 func add_frame() -> void:
-	var values: Array[float] = read_frame()
-	add(values[0], values[1], values[2])
+	var drawn: Array[float] = _read_drawn()
+	var memory: Array = ProcessMemory.read()
+	add(drawn[0], drawn[1], memory[0], memory[1])
 
 
 func count(metric: String) -> int:
@@ -81,7 +89,11 @@ func judge(budget: RenderBudget, measurements: Dictionary) -> Array:
 		measurements["%s_max" % metric] = snappedf(max_value(metric), 0.1)
 		var fails: bool = p95 > limit
 		measurements["%s_result" % metric] = AcceptanceReport.RESULT_FAIL if fails else AcceptanceReport.RESULT_PASS
-		parts.append("%s p95 %s (budget %s)" % [metric, _number(p95), _number(limit)])
+		var note: String = ""
+		if metric == "memory_mb" and not memory_sources.is_empty():
+			measurements["memory_mb_source"] = ", ".join(memory_sources)
+			note = ", %s" % measurements["memory_mb_source"]
+		parts.append("%s p95 %s (budget %s%s)" % [metric, _number(p95), _number(limit), note])
 		if fails:
 			over.append(metric)
 	var summary: String = ", ".join(parts)
@@ -93,25 +105,29 @@ func judge(budget: RenderBudget, measurements: Dictionary) -> Array:
 	return [AcceptanceReport.RESULT_PASS, summary]
 
 
-## The frame just rendered: draw calls, triangles for both eyes, and memory in
-## use (CPU static plus video) in MiB, each NOT_READ where the engine has no
-## number. View layer only (ARC-1): nothing here is simulation state.
+## The frame just rendered: draw calls, triangles for both eyes, and the
+## process's memory in MiB (`ProcessMemory`), each NOT_READ where there is no
+## number. Headless, nothing is drawn, so draw calls and triangles are not
+## read; memory still is. View layer only (ARC-1): nothing here is simulation
+## state.
 ##
 ## The mobile renderer draws both eyes in one multiview pass and counts each
 ## draw's primitives once, so the triangle count is multiplied by the views.
 static func read_frame() -> Array[float]:
+	var drawn: Array[float] = _read_drawn()
+	return [drawn[0], drawn[1], ProcessMemory.read()[0]] as Array[float]
+
+
+## [draw calls, triangles for both eyes] of the frame just rendered; NOT_READ
+## headless, where nothing is drawn.
+static func _read_drawn() -> Array[float]:
 	if DisplayServer.get_name() == "headless":
-		return [NOT_READ, NOT_READ, NOT_READ] as Array[float]
+		return [NOT_READ, NOT_READ] as Array[float]
 	var draw_calls: float = float(RenderingServer.get_rendering_info(
 		RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	var triangles: float = float(RenderingServer.get_rendering_info(
 		RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)) * view_count()
-	var static_bytes: float = Performance.get_monitor(Performance.MEMORY_STATIC)
-	var video_bytes: float = float(RenderingServer.get_rendering_info(
-		RenderingServer.RENDERING_INFO_VIDEO_MEM_USED))
-	# Static memory is only tracked in debug builds; without it the total would understate.
-	var memory_mb: float = (static_bytes + video_bytes) / MIB if static_bytes > 0.0 else NOT_READ
-	return [draw_calls, triangles, memory_mb] as Array[float]
+	return [draw_calls, triangles] as Array[float]
 
 
 ## Views drawn per frame: 2 on a headset with an active OpenXR session, else 1.
