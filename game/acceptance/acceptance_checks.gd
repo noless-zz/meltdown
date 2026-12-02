@@ -67,6 +67,8 @@ func begin_scene(step: AcceptanceStep, main: Node) -> void:
 
 ## After the step's checks ran: the scene gets back what the step changed.
 func end_step(main: Node) -> void:
+	if frames != null:
+		frames.times.end(main.get_tree() if main != null and main.is_inside_tree() else null)
 	if drawn != null:
 		drawn.end()
 	if refresh_120 != null:
