@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Hash of a whole `Sim`, compared by replay tests and network desync checks
 ## (ARC-2, MP-2). Split out of `Sim` to keep that file under its size limit.
-## Projectiles, robots, salvage, the part catalogue, the reactor, with the
+## Projectiles, flares, robots, salvage, the part catalogue, the reactor, with the
 ## run's outcome, debris and components join only while there are any (for
 ## components, miner rescue and the alarm: while their rules are set; the crew bonus: while above zero), so runs recorded before them keep
 ## their hashes.
@@ -17,6 +17,10 @@ static func of(sim: Sim) -> int:
 		parts.append(hash("projectiles"))
 		for projectile: Projectile in sim.projectiles:
 			parts.append(projectile.state_hash())
+	if not sim.flares.is_empty():
+		parts.append(hash("flares"))
+		for flare: Flare in sim.flares:
+			parts.append(flare.state_hash())
 	if not sim.robots.is_empty():
 		parts.append(hash("robots"))
 		for robot: RobotState in sim.robots:

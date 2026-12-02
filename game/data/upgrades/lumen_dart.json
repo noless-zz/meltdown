@@ -1,0 +1,13 @@
+{
+	"id": "lumen_dart",
+	"name": "Lumen Dart",
+	"branch": "weapons",
+	"kind": "secondary",
+	"tier": 1,
+	"requires": [],
+	"cost": {
+		"cell_salts": 2,
+		"scrap_alloy": 2
+	},
+	"grants": "lumen_dart"
+}

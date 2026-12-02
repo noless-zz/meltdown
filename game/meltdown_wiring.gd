@@ -16,7 +16,7 @@ extends RefCounted
 ## `escape` adds the escape cues (#617): the large countdown and the arrow to
 ## the exit in the cockpit, and the sign at the exit. It hangs here so that
 ## `main.gd` need not change; `attach` takes the map's route search for the
-## arrow (#695).
+## arrow (#695). `flares` draws the burning flares (#1603) for the same reason.
 ##
 ## It also hands the level's walls the seconds since the reactor died, for
 ## their emergency look (`MeltdownWalls`, #1454, GFX-6). The seconds count
@@ -34,6 +34,8 @@ var reactor_view: ReactorView = null
 var debris_view: DebrisView = null
 ## The countdown and arrow in the cockpit and the exit sign (#617).
 var escape: EscapeCueWiring = EscapeCueWiring.new()
+## The burning flares and their lights (#1603).
+var flares: FlareWiring = FlareWiring.new()
 
 ## The node whose space is the simulation's; set by `attach`.
 var _world: Node3D = null
@@ -53,6 +55,7 @@ func attach(world: Node3D, session: LocalSession, route: MapRouteWiring = null) 
 	if route != null:
 		escape.route_wiring = route
 	escape.attach(world, session)
+	flares.attach(world)
 	update(session, null)
 
 
@@ -71,6 +74,7 @@ func update(session: LocalSession, panel: StatusPanel) -> void:
 	if panel != null:
 		panel.show_outcome(session.sim.outcome())
 	escape.update(session, panel)
+	flares.update(session)
 
 
 ## Seconds of meltdown left on `reactor`, a session copy: its ticks at 60 a second.
