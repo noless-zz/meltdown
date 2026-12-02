@@ -44,12 +44,12 @@ static func _enter(stations: HubStations, hub: HubText, place: Array) -> void:
 	stations.advance(HubStations.SETTLE_SECONDS)
 
 
-## Each visible thing on `screen` but its face, frame and cues, as a box on the face.
+## Each visible thing on `screen` but its face (and the sheet behind it), frame and cues, as a box on the face.
 static func _others(screen: HubStationScreen, cues: Node) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for found: Node in screen.find_children("*", "VisualInstance3D", true, false):
 		var each: VisualInstance3D = found as VisualInstance3D
-		if not _shown(each, screen) or cues.is_ancestor_of(each) or each.name in ["Face", "Frame"] \
+		if not _shown(each, screen) or cues.is_ancestor_of(each) or each.name in ["Face", HubScreenFace.BACK_NAME, "Frame"] \
 				or (screen.get_node("Frame") as Node).is_ancestor_of(each):
 			continue
 		var at: Transform3D = HubScreenMeasure.in_space_of(each, screen)

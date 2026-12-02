@@ -31,6 +31,7 @@ var _title: Label3D
 var _rows: Array[Label3D] = []
 var _reason: Label3D
 var _frame: Node3D
+var _back: Node3D
 var _rest: Vector3 = Vector3(0.0, 0.0, FACE_M)
 var _towards_eye: Vector3 = Vector3.BACK
 ## 0 at rest, 1 fully forward; `_focus_target` is where it is heading.
@@ -54,6 +55,8 @@ func _init(look: Dictionary, layers: int, screen: Dictionary = HubScreenLook.loa
 	_row_span = _face_span()
 	position = _rest
 	add_child(HubScreenFace.face(face_size(), screen["screen_color"], layers))
+	_back = HubScreenFace.back(screen["screen_color"], layers)  # Closes the face's inset once forward (#1713).
+	add_child(_back)
 	_frame = HubScreenFace.frame(screen["frame_color"], float(screen["frame_width_m"]), TEXT_LIFT_M * 0.5, layers)
 	add_child(_frame)
 	_title = _label("Title", int(screen["title_font_size"]), layers)
@@ -196,6 +199,7 @@ func advance(seconds: float) -> void:
 	if _focus == _focus_target:
 		return
 	_focus = move_toward(_focus, _focus_target, seconds / float(_screen["focus_seconds"]))
+	_back.visible = _focus > 0.0
 	var eased: float = smoothstep(0.0, 1.0, _focus)
 	position = _rest + _towards_eye * float(_screen["focus_forward_m"]) * eased
 	scale = Vector3.ONE * lerpf(1.0, float(_screen["focus_scale"]), eased)

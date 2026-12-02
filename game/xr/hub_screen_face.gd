@@ -6,12 +6,31 @@ extends RefCounted
 ## would choose or is using. Split from `HubStationScreen` (#1669) so that file
 ## keeps to the words. Presentation only (ARC-3, MP-2).
 
+## How far the back sheet stands behind the face.
+const BACK_M: float = 0.0005
+## The back sheet's node name, apart from the boards' and cues' own "Back".
+const BACK_NAME: String = "FaceBack"
+
 
 ## The face, `size` metres, in the look file's screen colour.
 static func face(size: Vector2, color: Color, layers: int) -> MeshInstance3D:
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = size
 	return flat("Face", quad, color, layers)
+
+
+## A sheet of the face's colour the size of the whole screen box, just behind
+## the face, hidden until the screen leaves its box (#1713). The face is
+## inset from the box's edge; at rest the box fills that strip, but a screen
+## come forward leaves its box behind, and the stations behind showed their
+## words through the strip between the face and the frame.
+static func back(color: Color, layers: int) -> MeshInstance3D:
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2(HubRoomParts.SCREEN_SIZE_M.x, HubRoomParts.SCREEN_SIZE_M.y)
+	var made: MeshInstance3D = flat(BACK_NAME, quad, color, layers)
+	made.position = Vector3(0.0, 0.0, -BACK_M)
+	made.visible = false
+	return made
 
 
 ## Four bars `width` wide round the screen box, just outside its edge, `lift`
