@@ -4,7 +4,8 @@ extends RefCounted
 ## The home base's icon set (#1365, CRW-2, CRF-1, CRF-3, GFX-2, ARC-4, NAM-3,
 ## decision record 0012): one small drawn picture for every component kind,
 ## weapon, ship part family, utility module, crew role, ship attribute and
-## Logbook counter (#1558), so the stations can show things instead of listing names (#1359). Parsed from
+## Logbook counter (#1558) and component source (#1559: each robot type and the
+## reactor), so the stations can show things instead of listing names (#1359). Parsed from
 ## `res://data/hub/icons.json`:
 ##
 ##     {"size_m": .., "count_font_size": .., "pixel_size": .., "count_gap_m": ..,
@@ -25,7 +26,8 @@ extends RefCounted
 ## are left out of the colour-distance rule (`SHAPE_ONLY_GROUPS`).
 
 const DEFAULT_FILE: String = "res://data/hub/icons.json"
-const GROUPS: Array[String] = ["component", "weapon", "part_family", "utility", "crew", "attribute", "logbook", "menu"]
+const GROUPS: Array[String] = ["component", "weapon", "part_family", "utility", "crew", "attribute", "logbook", "menu",
+	"source"]
 const SHAPE_ONLY_GROUPS: Array[String] = ["menu"]
 const RANGES: Dictionary[String, Array] = {
 	"size_m": [0.01, 0.2],
