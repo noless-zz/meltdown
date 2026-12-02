@@ -26,6 +26,10 @@ extends RefCounted
 ## They also sample the render scale dynamic resolution scaling drew them at
 ## (`AcceptanceRenderScaleStats`, #1417, GFX-7): reported beside the frame
 ## times, never judged.
+##
+## And each frame's CPU and GPU time (`AcceptanceCpuGpuTimes`, #1615, PRF-2),
+## each judged against the same limit as the whole frame; one the platform
+## does not report is skipped, never passed.
 
 ## PRF-1: the rate the headset must hold.
 const REQUIRED_HZ: float = 90.0
@@ -46,6 +50,8 @@ var frames: Array[float] = []
 var render: RenderStats = RenderStats.new()
 ## The render scale of the frames counted (#1417).
 var scales: AcceptanceRenderScaleStats = AcceptanceRenderScaleStats.new()
+## The CPU and GPU time of the frames counted (#1615).
+var times: AcceptanceCpuGpuTimes = AcceptanceCpuGpuTimes.new()
 
 var _seen_seconds: float = 0.0
 
@@ -65,6 +71,15 @@ func add(frame_seconds: float) -> void:
 		frames.append(frame_seconds)
 		render.add_frame()
 		scales.add(RenderScaler.in_use)
+		times.add_frame(_headset_viewport())
+	else:
+		times.start(_headset_viewport())  # The render times read back start a frame later.
+
+
+## The viewport the headset is drawn from: `main.gd` sets `use_xr` on the root's.
+static func _headset_viewport() -> Viewport:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	return tree.root if tree != null else null
 
 
 ## Whether the measured period is over, so the step may be judged.
@@ -130,18 +145,27 @@ static func run(main: Node, xr_available: bool, on_headset: bool, step: Acceptan
 	if reason != "":
 		return [AcceptanceReport.RESULT_FAIL if step.required else AcceptanceReport.RESULT_SKIPPED, reason]
 	return judge(measured.frames, rate.in_use_hz, step, measurements, FrameStats.BUDGET_PATH, measured.render,
-		RenderBudget.BUDGET_PATH, measured.scales)
+		RenderBudget.BUDGET_PATH, measured.scales, measured.times)
 
 
 ## [result, message] for `frames` (seconds each) flown at `in_use_hz`, and for
 ## `render`'s samples when given (#1289): the frame times and the render
 ## numbers are both in the message and `measurements`, and either over its
 ## budget fails the step. `scales`, when given (#1417), adds the render
-## scale to both and never changes the result.
+## scale to both and never changes the result. `times`, when given (#1615),
+## judges the CPU and the GPU time each against the whole frame's limit:
+## either over fails the step, one not reported is skipped in the message.
 static func judge(frames: Array[float], in_use_hz: float, step: AcceptanceStep, measurements: Dictionary,
 		budget_path: String = FrameStats.BUDGET_PATH, render: RenderStats = null,
-		render_budget_path: String = RenderBudget.BUDGET_PATH, scales: AcceptanceRenderScaleStats = null) -> Array:
+		render_budget_path: String = RenderBudget.BUDGET_PATH, scales: AcceptanceRenderScaleStats = null,
+		times: AcceptanceCpuGpuTimes = null) -> Array:
 	var verdict: Array = _judge_times(frames, in_use_hz, step, measurements, budget_path)
+	if times != null and measurements.has("budget_ms"):  # Only once the rate and the budget were read.
+		var limit_ms: float = float(measurements["budget_ms"]) + step.budget_slack_ms
+		var sides: Array = times.judge(limit_ms, step.max_over_budget_share, measurements)
+		var failed_sides: bool = verdict[0] == AcceptanceReport.RESULT_FAIL or sides[0] == AcceptanceReport.RESULT_FAIL
+		verdict = [AcceptanceReport.RESULT_FAIL if failed_sides else verdict[0], "%s; %s" % [verdict[1], sides[1]]]
+		measurements["summary"] = verdict[1]
 	if render != null:
 		var drawn: Array = render.judge(RenderBudget.load_file(render_budget_path), measurements)
 		var failed: bool = verdict[0] == AcceptanceReport.RESULT_FAIL or drawn[0] == AcceptanceReport.RESULT_FAIL
