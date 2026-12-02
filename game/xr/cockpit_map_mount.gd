@@ -4,7 +4,7 @@ extends RefCounted
 ## Where a cockpit mounts the map hologram when the pilot chooses the cockpit
 ## place (#1321, MAP-1, ARC-4): the cockpit file's optional `map_mount` object,
 ##
-##     "map_mount": {"yaw_deg": 27, "pitch_deg": -10, "distance_m": 0.4, "size_m": 0.075}
+##     "map_mount": {"yaw_deg": 27, "pitch_deg": -10, "distance_m": 0.4, "size_m": 0.1}
 ##
 ## seen from the eye point like `CockpitInstrument` (yaw right of straight
 ## ahead, pitch above it). The spot is on the right, away from the status
@@ -24,7 +24,7 @@ const RANGES: Dictionary[String, Array] = {
 	"size_m": [0.03, 0.3],
 }
 ## Used without a `map_mount` object: the spot the shipped files name.
-const FALLBACK: Dictionary = {"yaw_deg": 27.0, "pitch_deg": -10.0, "distance_m": 0.4, "size_m": 0.075}
+const FALLBACK: Dictionary = {"yaw_deg": 27.0, "pitch_deg": -10.0, "distance_m": 0.4, "size_m": 0.1}
 
 var yaw_deg: float = FALLBACK["yaw_deg"]
 var pitch_deg: float = FALLBACK["pitch_deg"]
