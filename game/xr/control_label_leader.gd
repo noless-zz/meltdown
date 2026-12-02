@@ -38,3 +38,14 @@ func draw(p_start: Vector3, p_end: Vector3, p_width: float, facing: Vector3) -> 
 			p_start - across, p_end + across, p_end - across]:
 		_mesh.surface_add_vertex(corner)
 	_mesh.surface_end()
+
+
+## The leaders' shared material, drawn through the hand as the text is.
+static func make_material(colour: Color) -> StandardMaterial3D:
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.no_depth_test = true
+	material.albedo_color = colour
+	return material
