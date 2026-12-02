@@ -146,6 +146,38 @@ func test_the_measure_names_a_line_past_the_card_box() -> String:
 	return result
 
 
+## The from row's captions (#1559) are wrapped words too: a card with
+## sources keeps them inside the box, and the measure reaches them, so a
+## caption moved a box across is caught by its words.
+func test_a_card_with_sources_keeps_them_inside_the_card_box() -> String:
+	var card: HubItemCardView = HubItemCardView.new(HubIcons.load_file(), HubScreenLook.load_file(), 1)
+	var template: Dictionary = HubStationTemplate.load_file()
+	var source: Callable = func(id: String, caption: String) -> Dictionary:
+		return {"icon": {"group": "source", "id": id}, "caption": caption, "missing": false}
+	card.show_card({"name": "Ribbed Frame", "numbers": ["Shield +10%"], "needs_text": "x", "have_text": "y",
+		"status": "1 more Cell Salts", "costs": [
+			{"icon": {"group": "component", "id": "cell_salts"}, "have": 2, "need": 3, "short": true,
+				"sources": [source.call("glider", "Glider, lv 1+"), source.call("hauler", "Hauler, lv 1+")]},
+			{"icon": {"group": "component", "id": "core_glass"}, "have": 0, "need": 1, "short": true,
+				"sources": [{"icon": {}, "caption": "No source", "missing": true}]}]})
+	var labels: Array[Label3D] = card.sources.labels()
+	var result: String = ""
+	if labels.is_empty():
+		result = "the card shows no source line to measure"
+	if result == "":
+		result = HubListMeasure.card_text_problem(card, template)
+		if result != "":
+			result = "a card with sources that fits was refused: %s" % result
+	if result == "":
+		var last: Label3D = labels[labels.size() - 1]
+		last.position.x += HubStationTemplate.card_rect(template).size.x
+		var moved: String = HubListMeasure.card_text_problem(card, template)
+		if not moved.contains("\"%s\" reaches" % last.text):
+			result = "a source caption moved past the card box was not caught: \"%s\"" % moved
+	card.free()
+	return result
+
+
 ## Wrapping, not shrinking: a long line takes more lines at the card's font.
 func test_a_long_line_wraps_at_the_card_font() -> String:
 	var card: HubItemCardView = HubItemCardView.new(HubIcons.load_file(), HubScreenLook.load_file(), 1)
