@@ -63,6 +63,26 @@ static func card_problem(card: HubItemCardView, template: Dictionary) -> String:
 	return ""
 
 
+## What word on `card` reaches past the template's card box across, or "":
+## each shown line, measured as its label draws it (#1713), named with the
+## card's item. A hidden card has nothing to measure.
+static func card_text_problem(card: HubItemCardView, template: Dictionary) -> String:
+	if card == null or not card.is_visible_in_tree():
+		return ""
+	var box: Rect2 = HubStationTemplate.card_rect(template)
+	var words: Array[String] = card.words()
+	var item: String = words[0] if not words.is_empty() else "?"
+	for found: Node in card.find_children("*", "Label3D", true, false):
+		var label: Label3D = found as Label3D
+		if not label.is_visible_in_tree() or label.text.strip_edges() == "":
+			continue
+		var reach: Vector2 = _reach(label, card)
+		if reach.x < box.position.x - EDGE_M or reach.y > box.end.x + EDGE_M:
+			return "on the card of \"%s\", \"%s\" reaches %.3f..%.3f, the card box %.3f..%.3f" % [item,
+				label.text, reach.x, reach.y, box.position.x, box.end.x]
+	return ""
+
+
 ## The least angle, from `seat`'s origin, of anything the pilot selects on
 ## the list: a row's band (the screen's row step, from one row to the next,
 ## or its line where that is taller) and each tile or strip of the drawing
@@ -90,13 +110,17 @@ static func rows(screen: HubStationScreen) -> Array[Label3D]:
 	return out
 
 
-## Where `label`'s widest line starts and ends across `screen`'s face.
-static func _reach(label: Label3D, screen: HubStationScreen) -> Vector2:
+## Where `label`'s widest line starts and ends across `space` (the screen,
+## or a card), as the label draws it: wrapped by its autowrap's rules at its
+## width, and hung from its origin by its alignment.
+static func _reach(label: Label3D, space: Node) -> Vector2:
 	var font: Font = ThemeDB.fallback_font
 	var wrap: float = label.width if label.autowrap_mode != TextServer.AUTOWRAP_OFF else -1.0
+	var flags: int = HubCardWords.WRAP_FLAGS if label.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART \
+		else TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
 	var width: float = font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, wrap, label.font_size, -1,
-		TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND).x * label.pixel_size
-	var at: Transform3D = HubScreenMeasure.in_space_of(label, screen)
+		flags).x * label.pixel_size
+	var at: Transform3D = HubScreenMeasure.in_space_of(label, space)
 	width *= at.basis.get_scale().x
 	match label.horizontal_alignment:
 		HORIZONTAL_ALIGNMENT_LEFT:

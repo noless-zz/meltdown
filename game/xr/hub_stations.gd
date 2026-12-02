@@ -69,6 +69,8 @@ var _views: Dictionary[String, Node3D] = {}
 var keep: HubStationKeep = null
 ## The station template a list keeps to (`HubStationList`, #1669).
 var _template: Dictionary = HubStationTemplate.load_file()
+## The room's name signs, hidden while a station is in use (#1713).
+var signs: HubStationSigns = HubStationSigns.new(null, [])
 
 
 ## Puts a screen on each station of `room`; a room that was not built gives none.
@@ -94,6 +96,7 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 		_screens[id] = HubStationScreen.new(look, HubRoom.LAYER_BIT, screen)
 		_screens[id].set_eye(HubScreenMeasure.in_space_of(mesh, room).affine_inverse() * Vector3.ZERO)
 		mesh.add_child(_screens[id])
+	signs = HubStationSigns.new(room, ids)
 	if has_stations():
 		keep = HubStationKeep.new(_screens[ids[0]], look, screen, _icons, HubRoom.LAYER_BIT)
 
@@ -149,6 +152,7 @@ func close() -> void:
 		_screens[id].show_title(_labels[id], false)
 	for drawn: Node3D in _views.values():
 		drawn.visible = false
+	signs.show_for("")
 	advance(SETTLE_SECONDS)  # Reopened, every screen starts at rest.
 
 
@@ -274,6 +278,7 @@ func _choose(acted: String) -> void:
 
 
 func _refresh() -> void:
+	signs.show_for(in_use)
 	for id: String in ids:
 		if id != in_use:
 			_screens[id].show_title(_labels[id], in_use == "" and id == highlighted_id())
