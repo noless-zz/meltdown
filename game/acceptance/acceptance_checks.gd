@@ -28,6 +28,7 @@ var escape_cue: AcceptanceEscapeCueCheck = null  # The cockpit's meltdown cue (#
 var map_markers: AcceptanceMapMarkersCheck = null  # The held map's exit and reactor (#913), or null.
 var vignette: AcceptanceVignetteCheck = null  # The comfort vignette shown (#850), or null.
 var lights: AcceptanceLightsSampler = null  # The lights in view on each frame (#1525), or null.
+var map_place: AcceptanceMapPlace = null  # The map's place for the step (#1712), or null.
 ## Script errors logged before the step started, set by the runner once the
 ## samplers above exist; no_script_errors counts the rest.
 var errors_at_start: int = 0
@@ -63,6 +64,7 @@ func begin_scene(step: AcceptanceStep, main: Node) -> void:
 	vignette = AcceptanceVignetteCheck.for_step(step)
 	refresh_120 = AcceptanceRefresh120.apply(main, step)  # After the preset, so its rate is asked again.
 	AcceptanceRunStep.begin(main, step)  # A run step's run, or none (#989).
+	map_place = AcceptanceMapPlace.apply(main, step)
 
 
 ## After the step's checks ran: the scene gets back what the step changed.
@@ -74,6 +76,9 @@ func end_step(main: Node) -> void:
 	if refresh_120 != null:
 		refresh_120.restore(main)
 		refresh_120 = null
+	if map_place != null:
+		map_place.restore(main)
+		map_place = null
 
 
 ## One rendered frame. The frame the step starts on is not a frame budget sample.
@@ -95,6 +100,8 @@ func before_tick(main: Node, tick: int) -> void:
 		changes.apply(main, tick, comfort)
 	if pause != null:
 		pause.before_frame(main, tick)
+	if map_place != null:
+		map_place.before_tick(main)
 
 
 ## After a replay frame: the view's rotation for comfort_motion, its hit
