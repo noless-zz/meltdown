@@ -102,7 +102,7 @@ Four presets; every setting individually adjustable; the game is completable at 
 | CMF-5 | No level, robot or boss requires manual roll or fast rotation to beat. | M |
 | CMF-6 | Presets change how motion is shown, not balance: speed, damage and timers are identical for everyone. Look-aim without a module on presets 1 and 2 (CMB-8) keeps that parity: those presets limit how the ship turns, so without it the pilot could not aim, and it has the same cone and gimbal rate as the crafted module. | M |
 | CMF-7 | Swivel-chair mode: turning the body in a real chair turns the ship. | S |
-| CMF-8 | The view is never moved by anything other than the ship's simulated motion; menus, deaths and level changes use fades. | M |
+| CMF-8 | In the mine the view is never moved by anything other than the ship's simulated motion; menus, deaths and level changes use fades. At the home base the pilot may also move between the stations with the controllers: on preset 1 by fixed hops from station to station with a fade and no smooth motion (CMF-3); on presets 2 to 4 freely across the floor, upright and without flying, under the preset's own turn and vignette settings. Nothing else moves the view at the base. | M |
 | CMF-9 | In co-op, comfort settings apply only to the player's own view. | M |
 | CMF-10 | A "take a break" prompt after 30 minutes on presets 1-3, which can be switched off. | C |
 | CMF-11 | Seated play is the default; standing play works with the same settings. | S |
