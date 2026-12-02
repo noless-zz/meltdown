@@ -6,8 +6,10 @@ extends RefCounted
 
 const ROLE_A: String = "{\"id\": \"alpha\", \"name\": \"Alpha\", \"weight\": 3, \"benefit\": {\"stat\": \"shield_max\", \"amount\": 5}}"
 const ROLE_B: String = "{\"id\": \"beta\", \"name\": \"Beta\", \"weight\": 1, \"benefit\": {\"stat\": \"map_reveal\", \"amount\": 1}}"
-## Words from the original games that must never name a role (NAM-3).
-const BANNED: Array[String] = ["descent", "pyro", "ptmc", "vertigo", "guide", "thief", "dravis", "samindhi", "defender", "phoenix"]
+## Words from the original games that must never name a role (NAM-3), kept
+## in the shared name check (#1619).
+const NameCheck := preload("res://tests/name_check.gd")
+const BANNED: Array[String] = NameCheck.BANNED
 
 
 const CAPS: String = "{\"map_reveal\": 1, \"meltdown_seconds\": 20, \"salvage_slots\": 2, \"shield_max\": 25}"

@@ -1,0 +1,7 @@
+{
+	"parts": [
+		{"id": "spark", "label": "Spark cannon"},
+		{"id": "flare", "label": "Phoenix flare"}
+	],
+	"note": "Guided preset"
+}
