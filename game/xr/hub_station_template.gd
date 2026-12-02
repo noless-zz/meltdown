@@ -16,9 +16,15 @@ extends RefCounted
 ## - `picture_left_m`, `picture_right_m`: the side the list or picture fills;
 ##   its share of paint (#1556) is measured over this part of the face.
 ## - `card_left_m`, `card_right_m`, `card_top_m`, `card_bottom_m`: the card's
-##   box. Its rows, top first, are what it does, what it needs, what is held,
+##   box, which may lie off the face. Since #1709 it sits on an add-on panel
+##   under the screen, so the picture has the face's whole width and the card
+##   is wide enough that nothing is squeezed (the owner: "the text is very
+##   awkwardly on the right, taking one-third of the screen"). Its rows, top first, are what it does, what it needs, what is held,
 ##   where a short one comes from, and whether it can be made now
 ##   (`HubItemCardView.ROWS`).
+## - `panel_margin_m`: the add-on panel (`HubCardPanel`) is the card's and
+##   the cues' boxes together, this much larger on every side; it must keep
+##   off the screen box, which the picture fills (`picture_rect`).
 ## - `card_font_size`: the card's letters, in the screen's `pixel_size`; no
 ##   card line may be taller than `card_icon_m`, so the icons lead (#1539).
 ## - `card_icon_m`: a needed component's icon on the card.
@@ -28,6 +34,10 @@ extends RefCounted
 ## - `source_font_size`, `source_icon_m`: the letters and icon of a line
 ##   saying where a short component comes from (#1559); `most_sources`: how
 ##   many such lines one component gets at most, shallowest first.
+## - `need_word`, `have_word`: the words that start the needs and have rows,
+##   so the two amounts under a component's icon say which is which (#1709);
+##   `short_text` is what the have row says of a component the pilot is short
+##   of, with `{have}` the amount held and `{more}` how many more are needed.
 ## - `max_numbers`: how many of the item's numbers the first row gives;
 ##   `number_join` stands between two of them.
 ## - `min_target_deg`: the least angle anything selectable on the picture must
@@ -39,8 +49,8 @@ extends RefCounted
 ## - `stick_press`, `stick_release`: how far the analog stick must go to push a
 ##   direction, and how far back it must come before it counts as let go.
 ## - `cue_left_m`, `cue_right_m`, `cue_top_m`, `cue_bottom_m`: the one place
-##   every station shows its confirm and back cues (#1663): the top corner
-##   over the card, right of the title (the card keeps all its room);
+##   every station shows its confirm and back cues (#1663): on the add-on
+##   panel beside the card's top (#1709), off the picture;
 ##   `cue_font_size` their letters. `cue_confirm_text` is the confirm cue, with
 ##   `ConfirmPrompt.TAG` where the hand mode's button goes (A, or X
 ##   left-handed, #1573); `cue_back_text` the back cue (stick left), on the
@@ -56,8 +66,9 @@ const RANGES: Dictionary[String, Array] = {
 	"picture_right_m": [-0.2, 0.2],
 	"card_left_m": [-0.2, 0.2],
 	"card_right_m": [-0.2, 0.2],
-	"card_top_m": [-0.12, 0.12],
-	"card_bottom_m": [-0.12, 0.12],
+	"card_top_m": [-0.4, 0.12],
+	"card_bottom_m": [-0.4, 0.12],
+	"panel_margin_m": [0.0, 0.03],
 	"card_font_size": [16.0, 128.0],
 	"card_icon_m": [0.01, 0.1],
 	"row_gap_m": [0.0, 0.05],
@@ -75,12 +86,13 @@ const RANGES: Dictionary[String, Array] = {
 	"stick_release": [0.05, 1.0],
 	"cue_left_m": [-0.2, 0.2],
 	"cue_right_m": [-0.2, 0.2],
-	"cue_top_m": [-0.12, 0.12],
-	"cue_bottom_m": [-0.12, 0.12],
+	"cue_top_m": [-0.4, 0.12],
+	"cue_bottom_m": [-0.4, 0.12],
 	"cue_font_size": [16.0, 128.0],
 }
 const WHOLE_KEYS: Array[String] = ["card_font_size", "max_numbers", "cue_font_size", "source_font_size", "most_sources"]
-const TEXT_KEYS: Array[String] = ["number_join", "cue_confirm_text", "cue_back_text"]
+const TEXT_KEYS: Array[String] = ["number_join", "cue_confirm_text", "cue_back_text", "need_word", "have_word",
+	"short_text"]
 
 
 ## The template in `path`, or the built-in one with a warning naming the key.
@@ -95,13 +107,14 @@ static func load_file(path: String = DEFAULT_FILE) -> Dictionary:
 
 ## The template this file ships, should the file be missing or refused.
 static func fallback() -> Dictionary:
-	return {"picture_left_m": -0.168, "picture_right_m": 0.046, "card_left_m": 0.054, "card_right_m": 0.166,
-		"card_top_m": 0.066, "card_bottom_m": -0.106, "card_font_size": 32.0, "card_icon_m": 0.024,
+	return {"picture_left_m": -0.168, "picture_right_m": 0.168, "card_left_m": -0.168, "card_right_m": 0.086,
+		"card_top_m": -0.148, "card_bottom_m": -0.298, "panel_margin_m": 0.008, "card_font_size": 32.0, "card_icon_m": 0.024,
 		"row_gap_m": 0.004, "item_gap_m": 0.004, "short_ring": 1.35, "source_font_size": 26.0,
 		"source_icon_m": 0.018, "most_sources": 2.0, "max_numbers": 2.0, "number_join": "  ",
+		"need_word": "Need", "have_word": "Have", "short_text": "%s, %s more" % [HubCardCosts.HAVE_TAG, HubCardCosts.MORE_TAG],
 		"min_target_deg": 2.5, "min_card_icon_deg": 1.8, "repeat_delay_s": 0.45, "repeat_interval_s": 0.2,
-		"stick_press": 0.6, "stick_release": 0.45, "cue_left_m": 0.096, "cue_right_m": 0.166,
-		"cue_top_m": 0.11, "cue_bottom_m": 0.07, "cue_font_size": 28.0,
+		"stick_press": 0.6, "stick_release": 0.45, "cue_left_m": 0.096, "cue_right_m": 0.168,
+		"cue_top_m": -0.148, "cue_bottom_m": -0.188, "cue_font_size": 28.0,
 		"cue_confirm_text": "%s: select" % ConfirmPrompt.TAG, "cue_back_text": "< back"}
 
 
@@ -140,7 +153,7 @@ static func parse(text: String) -> Dictionary:
 
 
 ## The template, or an error naming the key whose place is wrong: the picture
-## and the card each a box with room in it, the card beside the picture.
+## and the card each a box with room in it, the card off the picture.
 static func _check_places(template: Dictionary) -> Dictionary:
 	if template["picture_right_m"] <= template["picture_left_m"]:
 		return {"error": "\"picture_right_m\" must be right of \"picture_left_m\""}
@@ -148,8 +161,14 @@ static func _check_places(template: Dictionary) -> Dictionary:
 		return {"error": "\"card_right_m\" leaves the card narrower than two icons"}
 	if template["card_top_m"] - template["card_bottom_m"] < template["card_icon_m"] * 2.0:
 		return {"error": "\"card_bottom_m\" leaves the card lower than two icons"}
-	if template["card_left_m"] < template["picture_right_m"] and template["card_right_m"] > template["picture_left_m"]:
-		return {"error": "\"card_left_m\" puts the card over the picture"}
+	if card_rect(template).intersects(picture_rect(template)):
+		return {"error": "\"card_top_m\" or \"card_left_m\" puts the card over the picture"}
+	if panel_rect(template).intersects(picture_rect(template)):
+		return {"error": "\"panel_margin_m\" puts the card's panel over the picture"}
+	if not str(template["short_text"]).contains(HubCardCosts.MORE_TAG):
+		return {"error": "\"short_text\" must say %s, how many more are needed" % HubCardCosts.MORE_TAG}
+	if str(template["need_word"]).strip_edges() == "" or str(template["have_word"]).strip_edges() == "":
+		return {"error": "\"need_word\" and \"have_word\" must say something"}
 	if template["stick_release"] >= template["stick_press"]:
 		return {"error": "\"stick_release\" must be below \"stick_press\", or a resting stick steps again"}
 	return _check_cues(template)
@@ -165,9 +184,9 @@ static func _check_cues(template: Dictionary) -> Dictionary:
 	if template["cue_top_m"] <= template["cue_bottom_m"]:
 		return {"error": "\"cue_bottom_m\" must be below \"cue_top_m\""}
 	if cue_rect(template).intersects(card_rect(template)):
-		return {"error": "\"cue_bottom_m\" or \"cue_top_m\" puts the cues over the card"}
-	if template["cue_left_m"] < template["picture_right_m"] and template["cue_right_m"] > template["picture_left_m"]:
-		return {"error": "\"cue_left_m\" puts the cues over the picture"}
+		return {"error": "\"cue_left_m\" or \"cue_bottom_m\" puts the cues over the card"}
+	if cue_rect(template).intersects(picture_rect(template)):
+		return {"error": "\"cue_left_m\" or \"cue_top_m\" puts the cues over the picture"}
 	return template
 
 
@@ -181,6 +200,19 @@ static func card_rect(template: Dictionary) -> Rect2:
 static func cue_rect(template: Dictionary) -> Rect2:
 	return Rect2(Vector2(template["cue_left_m"], template["cue_bottom_m"]),
 		Vector2(template["cue_right_m"] - template["cue_left_m"], template["cue_top_m"] - template["cue_bottom_m"]))
+
+
+## The picture's box: its side of the face across, the whole screen box up
+## and down (#1709: the card and the cues keep off it).
+static func picture_rect(template: Dictionary) -> Rect2:
+	var half: float = HubRoomParts.SCREEN_SIZE_M.y * 0.5
+	return Rect2(Vector2(template["picture_left_m"], -half),
+		Vector2(template["picture_right_m"] - template["picture_left_m"], half * 2.0))
+
+
+## The add-on panel's box (#1709): the card and the cues, `panel_margin_m` round.
+static func panel_rect(template: Dictionary) -> Rect2:
+	return card_rect(template).merge(cue_rect(template)).grow(float(template["panel_margin_m"]))
 
 
 ## Where the picture's middle sits across the face.

@@ -22,6 +22,10 @@ extends RefCounted
 ## - `band_colors`, `stripe_colors`: each branch's band and stripe
 ##   (`UpgradeDef.BRANCHES`), so branches are told apart by colour as well as
 ##   by place.
+## - `legend_names`: each branch's name, written on its band's foot so the
+##   colours have a legend (#1709: blue, brown, green and red columns said
+##   nothing of hull, shield, weapons or utility); `legend_font_size` its
+##   letters, held to the measured limits of #1359 like the card's.
 ## - `min_icon_deg`: the least angle any node's icon must subtend from the
 ##   seat with the station in use, so an upgrade can be told by its icon. It
 ##   is measured on a locked node, drawn smallest; a full node is about half
@@ -39,9 +43,10 @@ const RANGES: Dictionary[String, Array] = {
 	"band_bottom_m": [-0.12, 0.12],
 	"band_stripe_m": [0.0, 0.02],
 	"min_icon_deg": [0.0, 20.0],
+	"legend_font_size": [16.0, 128.0],
 }
 const COLOR_KEYS: Array[String] = ["band_colors", "stripe_colors"]
-const WHOLE_KEYS: Array[String] = []
+const WHOLE_KEYS: Array[String] = ["legend_font_size"]
 const TEXT_KEYS: Array[String] = []
 const FALLBACK_COLOR: Color = Color(0.1, 0.1, 0.12)
 
@@ -62,7 +67,9 @@ static func fallback() -> Dictionary:
 	for branch: String in UpgradeDef.BRANCHES:
 		colors[branch] = FALLBACK_COLOR
 	return {"min_picture_share": 0.6, "min_node_share": 0.06, "min_band_contrast": 1.7, "band_top_m": 0.072, "band_bottom_m": -0.108, "band_stripe_m": 0.003,
-		"band_colors": colors, "stripe_colors": colors.duplicate(), "min_icon_deg": 1.8}
+		"band_colors": colors, "stripe_colors": colors.duplicate(), "min_icon_deg": 1.8,
+		"legend_names": {"weapons": "Weapons", "defence": "Defence", "engines": "Engines", "utility": "Utility"},
+		"legend_font_size": 26.0}
 
 
 ## The look with numbers as floats and colours as `Color`, or a dictionary
@@ -103,7 +110,27 @@ static func parse(text: String) -> Dictionary:
 		if colors is String:
 			return {"error": "\"%s\" %s" % [key, colors]}
 		look[key] = colors
+	var names: Variant = _names(data["legend_names"])
+	if names is String:
+		return {"error": "\"legend_names\" %s" % names}
+	look["legend_names"] = names
 	return look
+
+
+## A name per branch from `value`, or why it cannot be read.
+static func _names(value: Variant) -> Variant:
+	if typeof(value) != TYPE_DICTIONARY:
+		return "must be an object of branches"
+	for branch: Variant in value:
+		if not UpgradeDef.BRANCHES.has(branch):
+			return "names \"%s\", which is no branch" % str(branch)
+	var names: Dictionary[String, String] = {}
+	for branch: String in UpgradeDef.BRANCHES:
+		var said: Variant = (value as Dictionary).get(branch)
+		if typeof(said) != TYPE_STRING or str(said).strip_edges() == "":
+			return "needs \"%s\" as a name" % branch
+		names[branch] = said
+	return names
 
 
 ## A colour per branch from `value`, or why it cannot be read.

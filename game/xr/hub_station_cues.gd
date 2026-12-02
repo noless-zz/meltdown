@@ -10,6 +10,10 @@ extends Node3D
 ## is on the line under it.
 ## The words are the template's (ARC-4); nothing here names a station.
 ##
+## Since #1709 the cues sit on the add-on panel under the screen, beside the
+## card's top, and carry that panel (`HubCardPanel`): both show exactly while
+## the station is in use.
+##
 ## Hung on each station's screen, so it comes forward and grows with it. Each
 ## word stands on a plate of the screen's colour (`HubCardWords`, #1556).
 ## Presentation only: it reads the hand mode it is given, writes no simulation
@@ -38,6 +42,7 @@ func _init(template: Dictionary, screen: Dictionary, layers: int) -> void:
 	_back = HubCardWords.label(BACK_NAME, screen["text_color"], false, screen, size, layers)
 	add_child(_confirm)
 	add_child(_back)
+	add_child(HubCardPanel.new(template, screen, layers))  # The card's add-on panel shows while the cues do (#1709).
 
 
 ## The cues hung on `screen`, made the first time.
