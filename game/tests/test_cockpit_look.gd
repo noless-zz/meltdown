@@ -178,8 +178,9 @@ func test_the_surface_shader_compiles() -> String:
 			"pattern_scale_m", "pattern_contrast", "rivet_size", "overlap_margin"]:
 		if not names.has(wanted):
 			return "shader did not compile or lacks %s: %s" % [wanted, names]
-	if shader.code.contains("sampler2D"):
-		return "the pattern must be computed, not read from an imported texture"
+	for uniform: Dictionary in shader.get_shader_uniform_list():
+		if int(uniform["type"]) == TYPE_OBJECT and not str(uniform["name"]).begins_with("skin_"):
+			return "the pattern must be computed, not read from an imported texture: %s" % uniform["name"]
 	if not shader.code.contains("fwidth"):
 		return "the pattern has no fade for small panels, so it would shimmer"
 	return ""

@@ -5,7 +5,23 @@
 		"mine_wall_rock.albedo": "",
 		"mine_wall_rock.normal": "",
 		"mine_wall_rock.roughness": "",
-		"mine_wall_rock.emission": ""
+		"mine_wall_rock.emission": "",
+		"cockpit.albedo": "",
+		"cockpit.normal": "",
+		"cockpit.roughness": "",
+		"cockpit.emission": "",
+		"ship_hull.albedo": "",
+		"ship_hull.normal": "",
+		"ship_hull.roughness": "",
+		"ship_hull.emission": "",
+		"base_walls.albedo": "",
+		"base_walls.normal": "",
+		"base_walls.roughness": "",
+		"base_walls.emission": "",
+		"base_floor.albedo": "",
+		"base_floor.normal": "",
+		"base_floor.roughness": "",
+		"base_floor.emission": ""
 	},
 	"values": {
 		"mine_wall_rock": {
@@ -28,6 +44,10 @@
 			"detail_red": 0.35,
 			"detail_green": 0.75,
 			"detail_blue": 0.85
-		}
+		},
+		"cockpit": {},
+		"ship_hull": {},
+		"base_walls": {},
+		"base_floor": {}
 	}
 }

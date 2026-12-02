@@ -5,7 +5,23 @@
 		"mine_wall_rock.albedo": {"file": "albedo.png", "source": "flat 4x4 colour written for the skin tests (#1561)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
 		"mine_wall_rock.normal": {"file": "normal.png", "source": "flat 4x4 colour written for the skin tests (#1561)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
 		"mine_wall_rock.roughness": {"file": "roughness.png", "source": "flat 4x4 colour written for the skin tests (#1561)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
-		"mine_wall_rock.emission": {"file": "emission.png", "source": "flat 4x4 colour written for the skin tests (#1561)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"}
+		"mine_wall_rock.emission": {"file": "emission.png", "source": "flat 4x4 colour written for the skin tests (#1561)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"cockpit.albedo": {"file": "albedo.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"cockpit.normal": {"file": "normal.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"cockpit.roughness": {"file": "roughness.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"cockpit.emission": {"file": "emission.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"ship_hull.albedo": {"file": "albedo.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"ship_hull.normal": {"file": "normal.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"ship_hull.roughness": {"file": "roughness.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"ship_hull.emission": {"file": "emission.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"base_walls.albedo": {"file": "albedo.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"base_walls.normal": {"file": "normal.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"base_walls.roughness": {"file": "roughness.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"base_walls.emission": {"file": "emission.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"base_floor.albedo": {"file": "albedo.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"base_floor.normal": {"file": "normal.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"base_floor.roughness": {"file": "roughness.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"},
+		"base_floor.emission": {"file": "emission.png", "source": "flat 4x4 colour written for the skin tests (#1561, reused for #1648)", "generator": "Godot Image.save_png, no image model", "licence": "CC0-1.0"}
 	},
 	"values": {
 		"mine_wall_rock": {

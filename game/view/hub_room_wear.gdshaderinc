@@ -16,6 +16,22 @@ uniform float wear = 0.0;
 uniform float edge = 0.0;
 // Panel size in metres; 0 draws no seams.
 uniform float panel_m = 0.0;
+// A skin pack (`Skins`, SKN-1, #1648) may give a surface a colour, normal,
+// roughness and emission texture, laid out in metres across each face and
+// repeating every `skin_tile` metres. The colour texture stands in for
+// `albedo` (wear, seams and bare edges still apply), the roughness texture's
+// green channel for `roughness`, and the emission texture adds to the glow.
+// Each is read only when its `skin_use_` flag is set; with none set, as under
+// the pack `default` and on every merged detail, the surface draws as before.
+uniform bool skin_use_albedo = false;
+uniform bool skin_use_normal = false;
+uniform bool skin_use_roughness = false;
+uniform bool skin_use_emission = false;
+uniform sampler2D skin_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D skin_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D skin_roughness : filter_linear_mipmap, repeat_enable;
+uniform sampler2D skin_emission : source_color, filter_linear_mipmap, repeat_enable;
+uniform float skin_tile = 2.0;
 // Width of the worn band along an edge, and of a seam, in metres.
 const float EDGE_M = 0.025;
 const float SEAM_M = 0.008;
@@ -74,9 +90,21 @@ void fragment() {
 		seams = max(seam(q.x, width) * across.x, max(seam(q.y, width) * across.y, seam(q.z, width) * across.z));
 	}
 
-	vec3 base = albedo * mix(1.0, 0.8, worn) * (1.0 - 0.5 * seams);
-	ALBEDO = mix(base, max(albedo * 1.7, vec3(0.55)), bare);
+	// The face's own two axes, so a skin lies flat on it in metres.
+	vec3 facing = abs(normalize(local_normal));
+	vec2 face_p = facing.x > 0.5 ? p.zy : (facing.y > 0.5 ? p.xz : p.xy);
+	vec2 skin_uv = face_p / skin_tile;
+	vec3 colour = skin_use_albedo ? texture(skin_albedo, skin_uv).rgb : albedo;
+	float rough = skin_use_roughness ? texture(skin_roughness, skin_uv).g : roughness;
+	vec3 base = colour * mix(1.0, 0.8, worn) * (1.0 - 0.5 * seams);
+	ALBEDO = mix(base, max(colour * 1.7, vec3(0.55)), bare);
 	METALLIC = mix(metallic, 0.85, bare);
-	ROUGHNESS = clamp(mix(roughness + 0.18 * worn, 0.3, bare), 0.05, 1.0);
+	ROUGHNESS = clamp(mix(rough + 0.18 * worn, 0.3, bare), 0.05, 1.0);
 	EMISSION = emission_color * emission_energy;
+	if (skin_use_normal) {
+		NORMAL_MAP = texture(skin_normal, skin_uv).rgb;
+	}
+	if (skin_use_emission) {
+		EMISSION += texture(skin_emission, skin_uv).rgb;
+	}
 }

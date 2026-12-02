@@ -21,6 +21,14 @@
 // a computed height, so there is no normal map either. With every finish
 // value neutral the surface draws exactly as before.
 //
+// A skin pack (`Skins`, SKN-1, #1648) may give the surfaces a colour, normal,
+// roughness and emission texture, laid out in metres across each face and
+// repeating every `skin_tile` metres. The colour texture stands in for the base
+// colour (the dash's tint and the panel pattern still apply), the roughness
+// texture's green channel for the roughness, and the emission texture adds to
+// the glow. Each is read only when its `skin_use_` flag is set; with none set,
+// as under the pack `default`, the surface draws exactly as before.
+//
 // Not fogged: the cockpit is inside the ship, like the status panel.
 shader_type spatial;
 render_mode blend_mix, cull_disabled, fog_disabled, shadows_disabled;
@@ -54,6 +62,15 @@ uniform float wear_scale_m = 0.05;
 // The dash: each instance's colour scales the base colour, and its custom
 // data is the colour of the lamp it carries (`CockpitDash`).
 uniform bool instance_tint = false;
+uniform bool skin_use_albedo = false;
+uniform bool skin_use_normal = false;
+uniform bool skin_use_roughness = false;
+uniform bool skin_use_emission = false;
+uniform sampler2D skin_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D skin_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D skin_roughness : filter_linear_mipmap, repeat_enable;
+uniform sampler2D skin_emission : source_color, filter_linear_mipmap, repeat_enable;
+uniform float skin_tile = 0.5;
 
 // How bright a dash lamp glows; it lights nothing else (GFX-4).
 const float LAMP_ENERGY = 1.5;
@@ -142,8 +159,10 @@ void fragment() {
 	}
 	float tone = 1.0 - contrast * line + contrast * rivet * (1.0 - line);
 
-	vec3 color = base_color * tint * tone;
-	float rough = roughness;
+	vec2 skin_uv = metres / skin_tile;
+	vec3 base = skin_use_albedo ? texture(skin_albedo, skin_uv).rgb : base_color;
+	vec3 color = base * tint * tone;
+	float rough = skin_use_roughness ? texture(skin_roughness, skin_uv).g : roughness;
 	float metal = metallic;
 	if (wear > 0.0) {
 		float n = value_noise(metres / wear_scale_m + wear_offset) * 0.65
@@ -184,9 +203,15 @@ void fragment() {
 		float edge = 1.0 - smoothstep(edge_width_m, edge_width_m + pixel_m, nearest);
 		color = mix(color, edge_color, edge);
 	}
+	if (skin_use_normal) {
+		NORMAL_MAP = texture(skin_normal, skin_uv).rgb;
+	}
 	ALBEDO = color;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = 0.3;
 	EMISSION = color * glow + lamp * LAMP_ENERGY;
+	if (skin_use_emission) {
+		EMISSION += texture(skin_emission, skin_uv).rgb;
+	}
 }

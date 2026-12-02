@@ -1,0 +1,10 @@
+{
+	"id": "tint",
+	"name": "Test values",
+	"values": {
+		"cockpit": {"albedo": [0.1, 0.2, 0.9], "roughness": 0.33, "metallic": 0.6},
+		"ship_hull": {"albedo": [0.9, 0.1, 0.1], "roughness": 0.21, "metallic": 0.12},
+		"base_walls": {"albedo": [0.2, 0.7, 0.3], "roughness": 0.44, "metallic": 0.55},
+		"base_floor": {"roughness": 0.15}
+	}
+}

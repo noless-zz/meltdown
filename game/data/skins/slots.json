@@ -8,6 +8,26 @@
 			"theme": "rock",
 			"tile_m": 2.0,
 			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"cockpit": {
+			"material": "cockpit",
+			"tile_m": 0.5,
+			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"ship_hull": {
+			"material": "ship_hull",
+			"tile_m": 1.0,
+			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"base_walls": {
+			"material": "base_room",
+			"tile_m": 2.0,
+			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"base_floor": {
+			"material": "base_room",
+			"tile_m": 2.0,
+			"textures": ["albedo", "normal", "roughness", "emission"]
 		}
 	}
 }
