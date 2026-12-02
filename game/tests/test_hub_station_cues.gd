@@ -99,11 +99,11 @@ func test_the_template_has_one_cue_place_off_the_card_and_picture() -> String:
 	var cue: Rect2 = HubStationTemplate.cue_rect(template)
 	if cue.intersects(HubStationTemplate.card_rect(template)):
 		return "the cue box %s lies over the card %s" % [cue, HubStationTemplate.card_rect(template)]
-	var screen: HubStationScreen = HubStationScreen.new(HubPanelLook.load_file(), 1)
-	var face: Vector2 = screen.face_size()
-	screen.free()
-	if not Rect2(-face * 0.5, face).encloses(cue):
-		return "the cue box %s leaves the face %s" % [cue, face]
+	# Since #1709 the cues stand on the card's add-on panel, off the picture's whole screen.
+	if cue.intersects(HubStationTemplate.picture_rect(template)):
+		return "the cue box %s lies over the picture %s" % [cue, HubStationTemplate.picture_rect(template)]
+	if not HubStationTemplate.panel_rect(template).encloses(cue):
+		return "the cue box %s leaves the card's panel %s" % [cue, HubStationTemplate.panel_rect(template)]
 	return ""
 
 

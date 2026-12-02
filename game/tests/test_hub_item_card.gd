@@ -95,9 +95,14 @@ func test_short_and_enough_are_told_apart_by_a_ring_and_colour() -> String:
 		return _done(stations, "short ringed %s, enough ringed %s" % [marks[0]["ringed"], marks[1]["ringed"]])
 	if marks[0]["color"] == marks[1]["color"] or marks[0]["color"] != view._screen["reason_color"]:
 		return _done(stations, "short drawn %s, enough %s" % [marks[0]["color"], marks[1]["color"]])
-	for word: String in ["×3", "×4", "2", "9"]:
+	# #1709: each row says which number is which, and the short one how many more.
+	for word: String in ["Need", "×3", "×4", "Have", "2, 1 more", "9"]:
 		if not card.words().has(word):
 			return _done(stations, "the card's words %s lack \"%s\"" % [card.words(), word])
+	if card.words().find("Need") > card.words().find("×3") or card.words().find("Have") > card.words().find("9"):
+		return _done(stations, "the row words do not lead their rows: %s" % [card.words()])
+	if marks[0]["text"] != "2, 1 more" or marks[1]["text"] != "9":
+		return _done(stations, "short says \"%s\", enough \"%s\"" % [marks[0]["text"], marks[1]["text"]])
 	# What is held stands under what is needed: same left edge, a row lower.
 	for i: int in 2:
 		var icon: HubIcon = card.cost_icons[i]
@@ -167,7 +172,7 @@ func test_only_the_selected_node_is_described_in_words() -> String:
 	for found: Node in view.find_children("*", "Label3D", true, false):
 		var label: Label3D = found as Label3D
 		if problem == "" and HubScreenMeasure.shown_under(label, view) and label.text.strip_edges() != "" \
-				and not card.is_ancestor_of(label):
+				and not card.is_ancestor_of(label) and not view.picture.legends.values().has(label):  # #1709's legend.
 			problem = "\"%s\" is written on the tree outside the card" % label.text
 	return _done(stations, problem)
 
