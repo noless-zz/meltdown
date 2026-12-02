@@ -23,7 +23,9 @@ extends Node3D
 ## with no nodes and a `board` of component tiles for its `HubBoardView`.
 ##
 ## Nodes, edges and row icons are made once and kept (`HubKept`, #1537): a
-## stick step only shows, hides and places them, so it costs no frame.
+## stick step only shows, hides and places them, so it costs no frame. Since
+## #1568 a node holds all three of its states (`HubTreeNode`) and the moment
+## keeps its pieces, so a craft makes nothing either.
 ##
 ## With nodes to draw, the tree fills the face (`HubTreePicture`, #1556): branch
 ## bands behind it and the screen's rows of words quiet. Since #1647 it fills
@@ -87,6 +89,7 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int = 1) -> void:
 	add_child(picture)
 	moment = HubCraftMoment.new(screen, LOCKED_SCALE)
 	add_child(moment)
+	moment.prepare(layers)
 	board = HubBoardView.new(icons, screen, layers)
 	board.visible = false
 	add_child(board)
@@ -116,6 +119,7 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 		_edge(edge["from"], edge["to"], drawing["edge_width_m"], edge["lit"])
 	for node: Dictionary in drawing.get("nodes", []):
 		_node(node, size)
+	moment.reserve_glows(nodes.size())  # Every node a craft could unlock in view.
 	var tiles: Dictionary = drawing.get("board", {})
 	board.visible = not tiles.is_empty()
 	if board.visible:
@@ -142,6 +146,7 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 				add_child(drawn)
 			drawn.position = Vector3(-face.x * 0.5 + HubStationScreen.MARGIN_M + row_size * 0.5, line["y"], ICON_Z_M)
 			row_icons.append(drawn)
+	_reserve_flying()
 	_kept.end()
 	_start_moment(before, spent, size)
 	moment.apply(nodes)
@@ -160,9 +165,27 @@ func _start_moment(before: Dictionary[String, String], spent: Array[Dictionary],
 	if built == "" or not moments_enabled:
 		return
 	var flying: Array[Dictionary] = []
+	var used: Dictionary[String, int] = {}
 	for each: Dictionary in spent:  # The moment stands where the nodes do.
-		flying.append({"icon": _icon(each["icon"], each["size"]), "at": each["at"] - moment.position})
+		var key: String = _flying_key(each["icon"], each["size"])
+		var icon: HubIcon = moment.flying_icon(key, used.get(key, 0), _icon.bind(each["icon"], each["size"]))
+		used[key] = used.get(key, 0) + 1
+		flying.append({"icon": icon, "at": each["at"] - moment.position})
 	moment.start(built, opened, flying, size, _layers)
+
+
+## Has the moment hold a flying icon for each component icon shown now, so a
+## craft from this selection flies icons made before it (#1568).
+func _reserve_flying() -> void:
+	var wanted: Dictionary[String, int] = {}
+	for each: Dictionary in _component_icons():
+		var key: String = _flying_key(each["icon"], each["size"])
+		wanted[key] = wanted.get(key, 0) + 1
+		moment.flying_icon(key, wanted[key] - 1, _icon.bind(each["icon"], each["size"]))
+
+
+static func _flying_key(icon: Dictionary, size: float) -> String:
+	return "fly|%s|%s" % [icon, size]
 
 
 ## The component icons beside the rows shown now, where they are: what a
@@ -197,57 +220,23 @@ func point_on(origin: Vector3, direction: Vector3, ancestor: Node) -> Variant:
 	return Vector2(hit.x, hit.y)
 
 
-## Places node `node`: the piece kept for its id, state, icon and selection, or a new one.
+## Places node `node`: the piece kept for its id and icon, or a new one,
+## shown in its state and selection (#1568).
 func _node(node: Dictionary, size: float) -> void:
 	var id: String = node["id"]
-	var key: String = "node|%s|%s|%s|%s|%s" % [id, node["state"], node["selected"], node["icon"], size]
+	var key: String = "node|%s|%s|%s" % [id, node["icon"], size]
 	var spot: Node3D = _kept.take(key)
 	if spot == null:
-		spot = _kept.keep(key, _make_node(node, size))
+		var icon: Dictionary = node["icon"]
+		spot = _kept.keep(key, HubTreeNode.build(id, size, _screen, _layers, func(across: float) -> HubIcon:
+			return _icon(icon, across)))
 		_drawn.add_child(spot)
-	else:  # A crafting moment may have left it part grown.
-		for part: String in ["Icon", "Frame"]:
-			HubCraftMoment._set_scale(spot.get_node_or_null(part) as Node3D, 1.0)
+	HubTreeNode.show_as(spot, node["state"], node["selected"])
 	spot.position = Vector3((node["at"] as Vector2).x, (node["at"] as Vector2).y, 0.0)
 	if node["selected"]:
 		selected_node = id
 	nodes[id] = spot
 	states[id] = node["state"]
-
-
-func _make_node(node: Dictionary, size: float) -> Node3D:
-	var spot: Node3D = Node3D.new()
-	spot.name = "Node_%s" % node["id"]
-	var drawn_state: String = node["state"]
-	match drawn_state:
-		BUILT:
-			spot.add_child(_square(size * SQUARE, _screen["text_color"]))
-		READY:
-			var ring: HubIcon = HubIcon.new(_ring(_screen["frame_color"], 1.0), size * ROUND, _layers)
-			ring.name = "Frame"
-			ring.position.z = FRAME_Z_M
-			spot.add_child(ring)
-	var icon: HubIcon = _icon(node["icon"], size * (LOCKED_SCALE if drawn_state == LOCKED else 1.0))
-	icon.position.z = ICON_Z_M
-	spot.add_child(icon)
-	if node["selected"]:
-		var chosen: HubIcon = HubIcon.new(_ring(_screen["selected_color"], 1.0), size * SELECTED_RING, _layers)
-		chosen.name = "Selected"
-		chosen.position.z = FRAME_Z_M * 0.5
-		spot.add_child(chosen)
-	return spot
-
-
-## A square frame `side` across: four bars, so it reads as a shape.
-func _square(side: float, color: Color) -> Node3D:
-	var frame: Node3D = Node3D.new()
-	frame.name = "Frame"
-	var bar: float = side * SQUARE_BAR
-	var half: float = (side - bar) * 0.5
-	for at: Vector2 in [Vector2(0.0, half), Vector2(0.0, -half), Vector2(half, 0.0), Vector2(-half, 0.0)]:
-		var long: Vector2 = Vector2(side, bar) if at.y != 0.0 else Vector2(bar, side)
-		frame.add_child(HubFlat.box(Vector3(at.x, at.y, FRAME_Z_M), Vector3(long.x, long.y, HubIcon.THICK_M), color, _layers))
-	return frame
 
 
 func _edge(from: Vector2, to: Vector2, width: float, lit: bool) -> void:
