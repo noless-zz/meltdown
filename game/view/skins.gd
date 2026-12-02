@@ -1,21 +1,28 @@
 class_name Skins
 extends RefCounted
 
-## The skin pack in use and the materials it dresses (SKN-1, SKN-3, #1561).
-## Wall materials register here when built (`LevelLookMaterials.wall_material`),
-## so `apply` changes the walls already drawn as well as the ones built later.
-## Presentation only: nothing here reads or writes simulation state (ARC-3,
-## SKN-2), and only targets in the slot list are reachable, which are mine
-## walls, never hazards, pickups or robots.
+## The skin pack in use and the materials it dresses (SKN-1, SKN-3, #1561,
+## #1648). Materials register here when built: the mine walls
+## (`LevelLookMaterials.wall_material`), the cockpit's surfaces
+## (`CockpitMaterials`), the ship on its cradle (`HubRoomShip`) and the home
+## base walls and floor (`HubRoom`). So `apply` changes the ones already drawn
+## as well as the ones built later. Presentation only: nothing here reads or
+## writes simulation state (ARC-3, SKN-2), and only targets in the slot list
+## are reachable, never hazards, pickups or robots.
 ##
 ## `default` is the look shipped before skins (no textures, the walls' values
-## as in `level_wall_material.json`), so with it the walls draw as before.
+## as in `level_wall_material.json`, no value overrides on the other surfaces),
+## so with it every surface draws as before.
 
 const ROOT: String = "res://data/skins"
 const DEFAULT_ID: String = "default"
 ## The one mine theme so far; walls do not yet say which theme they belong to.
 const WALL_TARGET: String = "mine_wall_rock"
-## The wall shader's tile size when the slot list gives none.
+const COCKPIT_TARGET: String = "cockpit"
+const SHIP_TARGET: String = "ship_hull"
+const BASE_WALLS_TARGET: String = "base_walls"
+const BASE_FLOOR_TARGET: String = "base_floor"
+## The tile size when the slot list gives none.
 const FALLBACK_TILE_M: float = 2.0
 
 static var _slots: Dictionary = {}
@@ -23,8 +30,10 @@ static var _default: Dictionary = {}
 static var _active: Dictionary = {}
 ## Slot name to the `ImageTexture` made from the active pack's image.
 static var _textures: Dictionary = {}
-## {"ref": WeakRef to a ShaderMaterial, "values": bool, "target": String}.
-static var _walls: Array[Dictionary] = []
+## {"ref": WeakRef to the material, "target": String, "values": bool (walls
+## only), "plain": its own values (`SkinStandard`, plain materials only),
+## "own": its own values (`SkinValues`, shader materials past the walls only)}.
+static var _dressed: Array[Dictionary] = []
 
 
 ## The slot list (`SkinSlots`), read once.
@@ -64,6 +73,15 @@ static func wall_values(target: String = WALL_TARGET) -> Dictionary:
 	return fallback[target] if fallback.has(target) else LevelWallMaterial.load_theme()
 
 
+## The value overrides (`SkinValues`) of surface `target` in the pack in use,
+## or `default`'s when the pack gives none: {} under `default`.
+static func surface_values(target: String) -> Dictionary:
+	var values: Dictionary = _pack()["values"]
+	if values.has(target):
+		return values[target]
+	return (_default_pack()["values"] as Dictionary).get(target, {})
+
+
 ## The texture the pack in use puts in `slot`, or null for the shader's own pattern.
 static func texture(slot: String) -> Texture2D:
 	_pack()
@@ -74,20 +92,68 @@ static func texture(slot: String) -> Texture2D:
 ## `apply` calls. With `take_values` the pack's wall values are set as well;
 ## without, the caller's own values stay and only the textures follow the pack.
 static func dress_wall(material: ShaderMaterial, take_values: bool, target: String = WALL_TARGET) -> void:
-	_walls = _walls.filter(func(entry: Dictionary) -> bool: return (entry["ref"] as WeakRef).get_ref() != null)
-	_walls.append({"ref": weakref(material), "values": take_values, "target": target})
-	_dress(material, take_values, target)
+	_register({"ref": weakref(material), "values": take_values, "target": target})
 
 
-static func _dress(material: ShaderMaterial, take_values: bool, target: String) -> void:
-	if take_values:
-		LevelWallMaterial.apply(material, wall_values(target))
+## Dresses `material` of `target` in the pack's textures and value overrides
+## (`SkinValues`), and keeps it dressed after later `apply` calls (#1648). Call
+## it once the material holds its own values: they are what a key the pack
+## leaves out, and `default`, put back. A `ShaderMaterial` takes the textures
+## through its `skin_*` uniforms, as the walls do; a `StandardMaterial3D`
+## through `SkinStandard`.
+static func dress(material: Material, target: String) -> void:
+	var entry: Dictionary = {"ref": weakref(material), "values": false, "target": target}
+	if material is StandardMaterial3D:
+		entry["plain"] = SkinStandard.plain(material as StandardMaterial3D)
+	elif material is ShaderMaterial:
+		entry["own"] = SkinValues.own_shader(material as ShaderMaterial, _material_kind(target))
+	_register(entry)
+
+
+## How many registered materials are still alive; for tests.
+static func dressed_count() -> int:
+	_prune()
+	return _dressed.size()
+
+
+static func _register(entry: Dictionary) -> void:
+	_prune()
+	_dressed.append(entry)
+	_dress(entry)
+
+
+static func _prune() -> void:
+	_dressed = _dressed.filter(func(entry: Dictionary) -> bool: return (entry["ref"] as WeakRef).get_ref() != null)
+
+
+static func _dress(entry: Dictionary) -> void:
+	var material: Material = (entry["ref"] as WeakRef).get_ref() as Material
+	if material == null:
+		return
+	var target: String = String(entry["target"])
+	if bool(entry["values"]):
+		LevelWallMaterial.apply(material as ShaderMaterial, wall_values(target))
 	var spec: Dictionary = (slot_list()["targets"] as Dictionary).get(target, {})
-	material.set_shader_parameter("skin_tile", float(spec.get("tile_m", FALLBACK_TILE_M)))
+	var tile: float = float(spec.get("tile_m", FALLBACK_TILE_M))
+	var textures: Dictionary = {}
 	for kind: String in SkinSlots.TEXTURE_KINDS:
-		var image: Texture2D = texture("%s.%s" % [target, kind])
-		material.set_shader_parameter("skin_use_%s" % kind, image != null)
-		material.set_shader_parameter("skin_%s" % kind, image)
+		textures[kind] = texture("%s.%s" % [target, kind])
+	if material is StandardMaterial3D:
+		var own: Dictionary = SkinValues.over_standard(entry["plain"], surface_values(target))
+		SkinStandard.dress(material as StandardMaterial3D, textures, tile, own)
+		return
+	var shaded: ShaderMaterial = material as ShaderMaterial
+	if entry.has("own"):
+		SkinValues.apply_shader(shaded, _material_kind(target), surface_values(target), entry["own"])
+	shaded.set_shader_parameter("skin_tile", tile)
+	for kind: String in SkinSlots.TEXTURE_KINDS:
+		shaded.set_shader_parameter("skin_use_%s" % kind, textures[kind] != null)
+		shaded.set_shader_parameter("skin_%s" % kind, textures[kind])
+
+
+## The slot list's `material` of `target`, or "" for a target it lacks.
+static func _material_kind(target: String) -> String:
+	return String(((slot_list()["targets"] as Dictionary).get(target, {}) as Dictionary).get("material", ""))
 
 
 static func _pack() -> Dictionary:
@@ -104,10 +170,8 @@ static func _use(pack: Dictionary) -> void:
 		var image: Image = (images[slot] as Image).duplicate() as Image
 		image.generate_mipmaps()
 		_textures[slot] = ImageTexture.create_from_image(image)
-	for entry: Dictionary in _walls:
-		var material: ShaderMaterial = (entry["ref"] as WeakRef).get_ref() as ShaderMaterial
-		if material != null:
-			_dress(material, bool(entry["values"]), String(entry["target"]))
+	for entry: Dictionary in _dressed:
+		_dress(entry)
 
 
 ## `default`, read once. If its files are broken, the look before skins.
