@@ -26,8 +26,10 @@ A run that was given no lane behaves as `lane-a`.
    (merge that branch, or `main` once it has merged) as part of the same fix.
 4. Otherwise pick the issue to work on: open, labelled `ready` and your lane, not labelled
    `needs-human` or `in-progress`, with no open pull request, in the earliest open
-   milestone that has one, lowest issue number first. If there is
-   none, write a devlog entry saying so and stop.
+   milestone that has one. Among those, take an issue labelled `playtest` before any
+   other: the owner's headset feedback outranks other work (DEV-7, issue #1742). Lowest
+   issue number decides within the `playtest` issues, and within the rest once no
+   `playtest` issue is left. If there is none, write a devlog entry saying so and stop.
 5. Add the `in-progress` label and comment "Builder run started".
 6. Create branch `issue-<number>-<short-slug>` from the latest `main`.
    - **Stacking (issue #1642).** If the issue says `May stack on #<n>` and #<n>'s pull
