@@ -13,13 +13,12 @@ extends Node3D
 ## 3. **have**: under each need, the amount held. Short of a component, the
 ##    amount is in the screens' refusal colour and a ring stands round the
 ##    component's icon, so short and enough differ by a shape, not colour alone;
-## 4. **status**: "Can craft now", "Built", or the one fact that stops it.
+## 4. **from**: where each short component comes from (#1559, `HubCardSources`);
+## 5. **status**: "Can craft now", "Built", or the one fact that stops it.
 ##
 ## A station whose item costs nothing gives its needs and have rows as words
-## instead (`needs_text`, `have_text`): the Fitting Bay says there what slot a
-## part takes and what is fitted now (#1649). The rows, their order and the box
-## stay the template's, so every station's card is one design; what differs is
-## the data.
+## instead (`needs_text`, `have_text`): the Fitting Bay's slot and what is
+## fitted (#1649). Rows, order and box stay the template's: one design.
 ##
 ## Text is a caption, not the big thing (#1539): no line is taller than a card
 ## icon, and each word stands on a plate of the screen's colour (#1556). It
@@ -27,14 +26,18 @@ extends Node3D
 ## no comfort setting (ARC-3). Labels and icons are made once and kept (#1537).
 
 const NODE_NAME: String = "Card"
-const ROWS: Array[String] = ["does", "needs", "have", "status"]
+const ROWS: Array[String] = ["does", "needs", "have", "from", "status"]
 const ICON_Z_M: float = 0.009
 const MOST_COSTS: int = 4
 
 ## The need icons shown now, in the card's order (the crafting moment flies them in).
 var cost_icons: Array[HubIcon] = []
-## How many of the item's numbers the first row gives.
+## How many of the item's numbers the first row gives, and how many sources
+## each short component gets on the from row.
 var numbers_shown: int = 0
+var sources_shown: int = 0
+## The from row's lines (#1559).
+var sources: HubCardSources
 
 var _icons: HubIcons
 var _screen: Dictionary
@@ -68,6 +71,8 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int, template: Dictionar
 	for i: int in MOST_COSTS:
 		_needs.append(_label("Need%d" % i, screen["text_color"], false))
 		_haves.append(_label("Have%d" % i, screen["text_color"], false))
+	sources = HubCardSources.new(icons, screen, layers, template)
+	add_child(sources)
 
 
 ## Shows `card` (`HubTreeCaption.of`: "name", "numbers", "costs" of {"icon",
@@ -82,15 +87,20 @@ func show_card(card: Dictionary) -> void:
 		each.visible = false
 	for label: Label3D in _all_labels():
 		label.visible = false
+	sources.clear()
 	_costs = (card.get("costs", []) as Array).slice(0, MOST_COSTS) if visible else []
 	if not visible:
 		return
-	# A long name or status leaves fewer numbers, never a row off the card.
-	numbers_shown = mini((card.get("numbers", []) as Array).size(), int(_template["max_numbers"])) + 1
-	var bottom: float = -INF
+	# A long name or status leaves fewer sources (one at least), then fewer numbers.
+	numbers_shown = mini((card.get("numbers", []) as Array).size(), int(_template["max_numbers"]))
+	sources_shown = int(_template["most_sources"])
 	var floor_m: float = HubStationTemplate.card_rect(_template).position.y
-	while numbers_shown > 0 and bottom < floor_m - 0.0001:
-		numbers_shown -= 1
+	var bottom: float = _lay(card)
+	while bottom < floor_m - 0.0001 and (sources_shown > 1 or numbers_shown > 0):
+		if sources_shown > 1:
+			sources_shown -= 1
+		else:
+			numbers_shown -= 1
 		bottom = _lay(card)
 
 
@@ -118,6 +128,7 @@ func _lay(card: Dictionary) -> float:
 	var have: float = _have_row(top) if not _costs.is_empty() \
 		else _text_row(_have_text, str(card.get("have_text", "")), box, top)
 	top = _row("have", top, have, gap)
+	top = _row("from", top, sources.lay(_costs, box, top, sources_shown), gap)
 	var status: String = str(card.get("status", ""))
 	var color: Color = _screen["selected_color"] if card.get("can_craft", false) else \
 		(_screen["reason_color"] if str(card.get("state", "")) == HubTreeView.LOCKED else _screen["text_color"])

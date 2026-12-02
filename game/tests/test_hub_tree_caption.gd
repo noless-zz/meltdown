@@ -32,8 +32,14 @@ func test_a_caption_gives_the_name_the_cost_and_the_numbers() -> String:
 		var have: int = int(model.profile.banked.get(component, 0))
 		var want: Dictionary = {"icon": {"group": "component", "id": component}, "have": have,
 			"need": upgrade.cost[component], "short": have < int(upgrade.cost[component])}
-		if costs[i] != want:
-			return "cost %d is %s, expected %s" % [i, costs[i], want]
+		var got: Dictionary = (costs[i] as Dictionary).duplicate()
+		# Where a short one comes from is `test_hub_source_list`'s (#1559); enough held, there is none.
+		var sources: Array = got.get("sources", [])
+		got.erase("sources")
+		if want["short"] == sources.is_empty():
+			return "cost %d (short %s) has %d sources" % [i, want["short"], sources.size()]
+		if got != want:
+			return "cost %d is %s, expected %s" % [i, got, want]
 		i += 1
 	if not costs.any(func(cost: Dictionary) -> bool: return cost["short"]) or costs.all(func(cost: Dictionary) -> bool: return cost["short"]):
 		return "with one Scrap Alloy and nine Cell Salts the shorts are %s" % [costs]

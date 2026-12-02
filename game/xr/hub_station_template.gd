@@ -17,18 +17,23 @@ extends RefCounted
 ##   its share of paint (#1556) is measured over this part of the face.
 ## - `card_left_m`, `card_right_m`, `card_top_m`, `card_bottom_m`: the card's
 ##   box. Its rows, top first, are what it does, what it needs, what is held,
-##   and whether it can be made now (`HubItemCardView.ROWS`).
+##   where a short one comes from, and whether it can be made now
+##   (`HubItemCardView.ROWS`).
 ## - `card_font_size`: the card's letters, in the screen's `pixel_size`; no
 ##   card line may be taller than `card_icon_m`, so the icons lead (#1539).
 ## - `card_icon_m`: a needed component's icon on the card.
 ## - `row_gap_m`: the room between two of the card's rows; `item_gap_m`
 ##   between two items on one row.
 ## - `short_ring`: the ring round a component the pilot is short of, in icon sizes.
+## - `source_font_size`, `source_icon_m`: the letters and icon of a line
+##   saying where a short component comes from (#1559); `most_sources`: how
+##   many such lines one component gets at most, shallowest first.
 ## - `max_numbers`: how many of the item's numbers the first row gives;
 ##   `number_join` stands between two of them.
 ## - `min_target_deg`: the least angle anything selectable on the picture must
 ##   subtend from the seat with the station in use, so the aim ray finds it.
-## - `min_card_icon_deg`: the least angle a card icon must subtend from the seat.
+## - `min_card_icon_deg`: the least angle a card icon (a need's or a source's)
+##   must subtend from the seat.
 ## - `repeat_delay_s`, `repeat_interval_s`: a held stick steps once on the push,
 ##   again after the delay, then once per interval (`HubStickRepeat`, #1654).
 ## - `stick_press`, `stick_release`: how far the analog stick must go to push a
@@ -58,6 +63,9 @@ const RANGES: Dictionary[String, Array] = {
 	"row_gap_m": [0.0, 0.05],
 	"item_gap_m": [0.0, 0.05],
 	"short_ring": [1.0, 2.0],
+	"source_font_size": [16.0, 128.0],
+	"source_icon_m": [0.005, 0.1],
+	"most_sources": [1.0, 4.0],
 	"max_numbers": [0.0, 4.0],
 	"min_target_deg": [0.5, 20.0],
 	"min_card_icon_deg": [0.5, 20.0],
@@ -71,7 +79,7 @@ const RANGES: Dictionary[String, Array] = {
 	"cue_bottom_m": [-0.12, 0.12],
 	"cue_font_size": [16.0, 128.0],
 }
-const WHOLE_KEYS: Array[String] = ["card_font_size", "max_numbers", "cue_font_size"]
+const WHOLE_KEYS: Array[String] = ["card_font_size", "max_numbers", "cue_font_size", "source_font_size", "most_sources"]
 const TEXT_KEYS: Array[String] = ["number_join", "cue_confirm_text", "cue_back_text"]
 
 
@@ -89,7 +97,8 @@ static func load_file(path: String = DEFAULT_FILE) -> Dictionary:
 static func fallback() -> Dictionary:
 	return {"picture_left_m": -0.168, "picture_right_m": 0.046, "card_left_m": 0.054, "card_right_m": 0.166,
 		"card_top_m": 0.066, "card_bottom_m": -0.106, "card_font_size": 32.0, "card_icon_m": 0.024,
-		"row_gap_m": 0.004, "item_gap_m": 0.004, "short_ring": 1.35, "max_numbers": 2.0, "number_join": "  ",
+		"row_gap_m": 0.004, "item_gap_m": 0.004, "short_ring": 1.35, "source_font_size": 26.0,
+		"source_icon_m": 0.018, "most_sources": 2.0, "max_numbers": 2.0, "number_join": "  ",
 		"min_target_deg": 2.5, "min_card_icon_deg": 1.8, "repeat_delay_s": 0.45, "repeat_interval_s": 0.2,
 		"stick_press": 0.6, "stick_release": 0.45, "cue_left_m": 0.096, "cue_right_m": 0.166,
 		"cue_top_m": 0.11, "cue_bottom_m": 0.07, "cue_font_size": 28.0,
@@ -193,29 +202,24 @@ static func problem(template: Dictionary, screen: Dictionary, distance_m: float,
 	var cue: String = _cue_problem(template, screen, distance_m, scale)
 	if cue != "":
 		return cue
-	var cap: float = HubScreenMeasure.cap_height_m(template["card_font_size"], screen["pixel_size"],
-		screen["cap_height_ratio"], scale)
-	var deg: float = HubScreenMeasure.angle_deg(cap, distance_m)
-	var px: float = HubScreenMeasure.pixels(cap, distance_m, screen["vertical_fov_deg"], screen["eye_height_px"])
-	if deg < float(screen["min_text_deg"]) or px < float(screen["min_text_px"]):
-		return "\"card_font_size\" %d reads %.2f° and %.1f px from the seat; #1359 asks %.2f° and %d px" % [
-			int(template["card_font_size"]), deg, px, screen["min_text_deg"], int(screen["min_text_px"])]
-	var icon: float = HubScreenMeasure.angle_deg(float(template["card_icon_m"]) * scale, distance_m)
-	if icon < float(template["min_card_icon_deg"]):
-		return "\"card_icon_m\" reads %.2f° from the seat, under \"min_card_icon_deg\" %.2f°" % [
-			icon, template["min_card_icon_deg"]]
+	for key: String in ["card_font_size", "source_font_size"]:
+		var letters: String = _font_problem(template, key, screen, distance_m, scale)
+		if letters != "":
+			return letters
+	for key: String in ["card_icon_m", "source_icon_m"]:
+		var icon: float = HubScreenMeasure.angle_deg(float(template[key]) * scale, distance_m)
+		if icon < float(template["min_card_icon_deg"]):
+			return "\"%s\" reads %.2f° from the seat, under \"min_card_icon_deg\" %.2f°" % [
+				key, icon, template["min_card_icon_deg"]]
 	return ""
 
 
 ## What is wrong with the cues' letters, as `problem`, or "".
 static func _cue_problem(template: Dictionary, screen: Dictionary, distance_m: float, scale: float) -> String:
 	var size: int = int(template["cue_font_size"])
-	var cap: float = HubScreenMeasure.cap_height_m(size, screen["pixel_size"], screen["cap_height_ratio"], scale)
-	var deg: float = HubScreenMeasure.angle_deg(cap, distance_m)
-	var px: float = HubScreenMeasure.pixels(cap, distance_m, screen["vertical_fov_deg"], screen["eye_height_px"])
-	if deg < float(screen["min_text_deg"]) or px < float(screen["min_text_px"]):
-		return "\"cue_font_size\" %d reads %.2f° and %.1f px from the seat; #1359 asks %.2f° and %d px" % [
-			size, deg, px, screen["min_text_deg"], int(screen["min_text_px"])]
+	var letters: String = _font_problem(template, "cue_font_size", screen, distance_m, scale)
+	if letters != "":
+		return letters
 	var box: Rect2 = cue_rect(template)
 	if HubCardWords.line_m(screen, size) * 2.0 > box.size.y + 0.0001:
 		return "\"cue_font_size\" %d needs two lines, more than the cue box from \"cue_top_m\" to \"cue_bottom_m\"" % size
@@ -224,4 +228,17 @@ static func _cue_problem(template: Dictionary, screen: Dictionary, distance_m: f
 			var words: String = ConfirmPrompt.fill(str(template[key]), hand)
 			if HubCardWords.width(words, screen, size) > box.size.x:
 				return "\"%s\" \"%s\" is wider than the cue box at \"cue_font_size\" %d" % [key, words, size]
+	return ""
+
+
+## The letters of font key `key` under #1359's `min_text_deg` or
+## `min_text_px` from the seat, named; or "".
+static func _font_problem(template: Dictionary, key: String, screen: Dictionary, distance_m: float, scale: float) -> String:
+	var size: int = int(template[key])
+	var cap: float = HubScreenMeasure.cap_height_m(size, screen["pixel_size"], screen["cap_height_ratio"], scale)
+	var deg: float = HubScreenMeasure.angle_deg(cap, distance_m)
+	var px: float = HubScreenMeasure.pixels(cap, distance_m, screen["vertical_fov_deg"], screen["eye_height_px"])
+	if deg < float(screen["min_text_deg"]) or px < float(screen["min_text_px"]):
+		return "\"%s\" %d reads %.2f° and %.1f px from the seat; #1359 asks %.2f° and %d px" % [
+			key, size, deg, px, screen["min_text_deg"], int(screen["min_text_px"])]
 	return ""
