@@ -8,6 +8,8 @@ extends RefCounted
 ## Breaker Charge bursts at its blast radius on whatever it strikes.
 
 const SECONDARIES: Array[String] = ["breaker_charge", "wisp_seeker"]
+## Every shipped secondary, the flare (#1603) included, by file name.
+const SHIPPED: Array[String] = ["breaker_charge", "lumen_dart", "wisp_seeker"]
 
 
 static func _ship(primaries: Array[String]) -> ShipState:
@@ -89,7 +91,7 @@ func test_each_secondary_has_its_own_fire_and_impact_cue() -> String:
 
 
 func test_the_shipped_look_has_a_row_for_every_shipped_secondary() -> String:
-	if ProjectileWeaponLooks.shipped_secondaries() != SECONDARIES:
+	if ProjectileWeaponLooks.shipped_secondaries() != SHIPPED:
 		return "shipped secondaries are %s" % [ProjectileWeaponLooks.shipped_secondaries()]
 	var look: Dictionary = ProjectileLook.parse_shipped(_shipped_text())
 	if look.has("error"):

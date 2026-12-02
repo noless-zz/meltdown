@@ -79,9 +79,9 @@ static func overlap_problem(found: Array[Dictionary]) -> String:
 
 
 ## Only whether every caption, value and bar stays inside its own plate:
-## "<owner> <part> reaches outside its plate", or "". What `overlap_problem`
-## adds, plates against plates and a caption against its own value, depends
-## on the plates' sizes and places in the cockpit files (#1684's follow-up).
+## "<owner> <part> reaches outside its plate", or "". `overlap_problem` adds
+## plates against plates and a caption against its own value, which depend on
+## the plates' sizes and places in the cockpit files (#1689).
 static func spill_problem(found: Array[Dictionary]) -> String:
 	for box: Dictionary in found:
 		if box["part"] == PLATE:
@@ -103,6 +103,16 @@ static func rect_of(found: Array[Dictionary], owner: String, part: String) -> Re
 ## Whether two boxes share space; touching edges do not.
 static func shared(a: Rect2, b: Rect2) -> bool:
 	return _shared(a, b)
+
+
+## The yaw/pitch box, degrees, of a plate `size_m` wide and high facing the
+## eye from `yaw_deg`, `pitch_deg` and `distance_m`, as the console places
+## its plates. Below eye level a degree of yaw spans less of the view, so the
+## box is wider in yaw than `size_m` at eye level would be (#1689).
+static func plate_rect(yaw_deg: float, pitch_deg: float, distance_m: float, size_m: Vector2) -> Rect2:
+	var at: Transform3D = Transform3D(CockpitGeometry.facing_basis(yaw_deg, pitch_deg),
+		CockpitGeometry.direction(yaw_deg, pitch_deg) * distance_m)
+	return _rect_of(at, size_m, Vector2.ZERO)
 
 
 ## The yaw/pitch box, degrees, `label`'s text takes seen from the eye.

@@ -30,9 +30,7 @@ static func _for_gauge(spec: CockpitSpec, gauge: String) -> CockpitInstrument:
 
 ## The yaw/pitch box an instrument's face covers, degrees.
 static func _seen(instrument: CockpitInstrument) -> Rect2:
-	var half: Vector2 = Vector2(rad_to_deg(atan(instrument.size_m.x * 0.5 / instrument.distance_m)),
-		rad_to_deg(atan(instrument.size_m.y * 0.5 / instrument.distance_m)))
-	return Rect2(Vector2(instrument.yaw_deg, instrument.pitch_deg) - half, half * 2.0)
+	return instrument.seen_rect()
 
 
 func test_fill_clamps_and_reads_a_bad_value_as_empty() -> String:

@@ -14,7 +14,7 @@ extends RefCounted
 ## template's picture side (bands count only where they stand out by
 ## `min_band_contrast`), its nodes at least `min_node_share`, no card line may
 ## be taller than the node or the card icon it describes, the card (#1647)
-## must stand in the template's box with its four rows in order, name the
+## must stand in the template's box with its rows in order (`HubItemCardView.ROWS`), name the
 ## selected node and carry its need icons, no row of words may show beside the
 ## title, every node's icon must subtend at least `min_icon_deg` from the seat
 ## and every node's pick target the template's `min_target_deg`. One
@@ -24,6 +24,10 @@ extends RefCounted
 ## Then the confirm and back cues (#1663): in right- and left-handed mode both
 ## stand in the template's one cue place, naming A and then X
 ## (`AcceptanceStationCuesLook`).
+##
+## Last, the stick steps down to a node short of a component, whose card must
+## show at least one source for it (#1559, `AcceptanceWorkbenchSources`); the
+## screenshot is taken there.
 
 const CHECK: String = "workbench_look"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
@@ -100,13 +104,16 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 	var cues: String = AcceptanceStationCuesLook.problem(runner.main, hub.stations, STATION, measurements)  # #1663, both hands.
 	if cues != "":
 		return [AcceptanceReport.RESULT_FAIL, cues]
+	var sources: String = AcceptanceWorkbenchSources.problem(runner.main, hub, view, measurements)  # #1559.
+	if sources != "":
+		return [AcceptanceReport.RESULT_FAIL, sources]
 	measurements["screenshot"] = _screenshot(runner, step_id)
 	return [AcceptanceReport.RESULT_PASS, "the tree paints %.2f of the picture side (at least %.2f asked), card %s" %
 		[picture.picture_share, picture.min_picture_share(), picture.card.words()]]
 
 
 ## What is wrong with the Workbench's filled screen, or "": the picture's own
-## measures (`HubTreePicture.problem`), the card's four rows in order inside
+## measures (`HubTreePicture.problem`), the card's rows in order inside
 ## the template's box, `named` first on the card with its need icons, no row
 ## of words beside the title and no word on the tree outside the card.
 static func screen_problem(stations: HubStations, view: HubTreeView, named: String, size: float) -> String:

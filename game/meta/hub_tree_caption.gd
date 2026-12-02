@@ -14,8 +14,9 @@ extends RefCounted
 
 ## The caption of upgrade `id`: {"id", "name", "state" (`HubCraftTree.state`),
 ## "costs": [{"icon": a component icon, "have", "need", "short": fewer held
-## than needed}] in the upgrade file's order, none once it is built, "numbers":
-## its effects as the hub file words them, "status": whether it can be built
+## than needed, "sources": where a short one comes from (`HubSourceList.of`),
+## empty when enough is held}] in the upgrade file's order, none once it is
+## built, "numbers": its effects as the hub file words them, "status": whether it can be built
 ## now in words (#1647: the card's last row), "can_craft": true when it can};
 ## {} for an id the tree lacks.
 static func of(model: HubModel, id: String) -> Dictionary:
@@ -28,8 +29,11 @@ static func of(model: HubModel, id: String) -> Dictionary:
 		for component: String in upgrade.cost:
 			var have: int = int(model.profile.banked.get(component, 0))
 			var need: int = int(upgrade.cost[component])
+			var sources: Array[Dictionary] = []
+			if have < need:
+				sources = HubSourceList.of(model.parts.sources, model.config.words, component)
 			costs.append({"icon": {"group": "component", "id": component}, "have": have, "need": need,
-				"short": have < need})
+				"short": have < need, "sources": sources})
 	var numbers: Array[String] = []
 	for entry: Dictionary in model.parts.effects(upgrade):
 		var shown: String = model.config.words.effect(entry["key"], HubCraftRows.number(entry["value"], entry["multiplier"]))

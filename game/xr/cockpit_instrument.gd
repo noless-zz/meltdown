@@ -10,33 +10,29 @@ extends RefCounted
 ##
 ## Each entry of a cockpit file's optional `instruments` list:
 ##   {"id": "hull_bar", "gauge": "hull", "yaw_deg": -13.5, "pitch_deg": -34,
-##    "distance_m": 0.35, "size_m": [0.075, 0.034], "label": "HULL",
-##    "color": [0.55, 0.95, 1.0], "low_color": [1.0, 0.45, 0.25],
-##    "low_below": 0.25, "low_pulse_s": 1.6, "low_pulse_min": 0.7}
+##    "distance_m": 0.35, "size_m": [0.075, 0.034], "label": "HULL"}
 ## `yaw_deg` is degrees right of straight ahead (negative is left), and
 ## `pitch_deg` degrees above it (negative is below), seen from the eye point.
 ## The first four keys are required; the rest have the defaults below. Since
 ## #1685 how an instrument looks (shape, icon, colours, thresholds) comes from
-## the console look data (`ConsoleGaugeLook`), so `color`, `low_color`,
-## `low_below` and the two `low_pulse_` keys are still read and checked but no
-## longer drawn: the low state no longer pulses (CMF-3). They stay allowed
-## until the cockpit files drop them (they wait on lane-a's #1648).
+## the console look data (`ConsoleGaugeLook`), and the low state no longer
+## pulses (CMF-3). The keys that used to set those (`MOVED_KEYS`) are refused
+## by name, so a cockpit file cannot seem to set what is no longer read (#1689).
 
 ## The file's key holding the list.
 const LIST_KEY: String = "instruments"
 ## Every key an entry must have.
 const KEYS: Array[String] = ["id", "gauge", "yaw_deg", "pitch_deg"]
 ## Keys an entry may have.
-const OPTIONAL_KEYS: Array[String] = ["distance_m", "size_m", "label", "color", "low_color",
-	"low_below", "low_pulse_s", "low_pulse_min"]
+const OPTIONAL_KEYS: Array[String] = ["distance_m", "size_m", "label"]
+## Keys that moved to `xr/console_gauge_look.json` in #1685.
+const MOVED_KEYS: Array[String] = ["color", "low_color", "low_below", "low_pulse_s", "low_pulse_min"]
+const LOOK_FILE: String = "xr/console_gauge_look.json"
 ## Both angles must lie within this many degrees of straight ahead.
 const MAX_ANGLE_DEG: float = 90.0
 ## The allowed range of each optional number key.
 const RANGES: Dictionary[String, Vector2] = {
 	"distance_m": Vector2(0.3, 0.8),
-	"low_below": Vector2(0.0, 1.0),
-	"low_pulse_s": Vector2(1.0, 10.0),
-	"low_pulse_min": Vector2(0.5, 1.0),
 }
 ## Width and height of the instrument's face, metres, each within this range.
 const SIZE_RANGE_M: Vector2 = Vector2(0.01, 0.2)
@@ -55,12 +51,6 @@ var distance_m: float = 0.35
 var size_m: Vector2 = Vector2(0.075, 0.034)
 ## Text above the bar; empty draws none.
 var label: String = ""
-var color: Color = Color(0.55, 0.95, 1.0)
-var low_color: Color = Color(1.0, 0.45, 0.25)
-## The low state shows while the gauge is below this fraction.
-var low_below: float = 0.25
-var low_pulse_s: float = 1.6
-var low_pulse_min: float = 0.7
 
 
 ## Parses the `instruments` value of a cockpit file whose shell is
@@ -94,6 +84,8 @@ static func parse_entry(entry: Variant, field: String) -> Variant:
 		return "%s must be an object" % field
 	var data: Dictionary = entry
 	for key: Variant in data:
+		if typeof(key) == TYPE_STRING and MOVED_KEYS.has(key):
+			return "%s.%s is no longer read here; the gauge's look is in %s" % [field, key, LOOK_FILE]
 		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or OPTIONAL_KEYS.has(key)):
 			return "%s has unknown key \"%s\"" % [field, str(key)]
 	for key: String in KEYS:
@@ -119,9 +111,10 @@ static func parse_entry(entry: Variant, field: String) -> Variant:
 	return instrument
 
 
-## Whether `value` of the gauge shows the low state.
-func is_low(value: float) -> bool:
-	return fill(value) < low_below
+## The yaw/pitch box the face covers seen from the eye, degrees, as drawn
+## (`ConsoleBoxes.plate_rect`).
+func seen_rect() -> Rect2:
+	return ConsoleBoxes.plate_rect(yaw_deg, pitch_deg, distance_m, size_m)
 
 
 ## How full the bar is drawn for `value`: 0..1, empty for a value that is not
@@ -155,12 +148,4 @@ static func _parse_look(data: Dictionary, instrument: CockpitInstrument) -> Stri
 		if typeof(data["label"]) != TYPE_STRING or String(data["label"]).length() > MAX_LABEL_LENGTH:
 			return "label must be a text of at most %d characters" % MAX_LABEL_LENGTH
 		instrument.label = String(data["label"])
-	for key: String in ["color", "low_color"]:
-		if not data.has(key):
-			continue
-		var color_error: String = CockpitSpec._color_error(data[key])
-		if color_error != "":
-			return "%s %s" % [key, color_error]
-		var parts: Array = data[key]
-		instrument.set(key, Color(float(parts[0]), float(parts[1]), float(parts[2])))
 	return ""

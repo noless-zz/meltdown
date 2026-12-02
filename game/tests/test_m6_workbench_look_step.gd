@@ -86,7 +86,8 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		if float(measured.get("picture_share", 0.0)) < float(measured.get("min_picture_share", 1.0)) \
 				or (measured.get("card", []) as Array).is_empty() or float(measured.get("icon_deg", 0.0)) <= 0.0 \
-				or measured.get("card_rows", []) != ["does", "needs", "have", "status"] \
+				or measured.get("card_rows", []) != Array(HubItemCardView.ROWS) \
+				or (measured.get("sources", []) as Array).is_empty() \
 				or float(measured.get("target_deg", 0.0)) <= 0.0:
 			problem = "the step measured %s" % measured
 	for path: String in [CHECK.PROFILE_FILE, CHECK.FITTING_FILE]:
