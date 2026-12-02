@@ -39,6 +39,13 @@ static func advance(sim: Sim, hit_events: Array[SimEvent], killers: Dictionary) 
 			stopped = exit
 		if stopped >= 0.0:
 			projectile.position = from.lerp(projectile.position, stopped)
+		# A flare hits nothing; it sticks where it stopped and burns (#1603).
+		if projectile.light_ticks > 0 and not projectile.is_robot_owned():
+			if stopped >= 0.0:
+				sim.flares.append(Flare.stuck(projectile))
+			elif alive:
+				kept.append(projectile)
+			continue
 		var hit: bool = false
 		if projectile.is_robot_owned():
 			hit = _hit_ship(sim, projectile, from, hit_events)

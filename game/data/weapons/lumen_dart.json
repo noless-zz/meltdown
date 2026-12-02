@@ -1,0 +1,13 @@
+{
+	"name": "Lumen Dart",
+	"slot_kind": "secondary",
+	"fire_interval_ticks": 45,
+	"projectile_speed": 40.0,
+	"lifetime": 3.0,
+	"damage": 0.0,
+	"energy_cost": 0.0,
+	"ammo_max": 6,
+	"ammo_start": 6,
+	"light_seconds": 30.0,
+	"crafted_only": true
+}

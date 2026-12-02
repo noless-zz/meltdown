@@ -33,6 +33,8 @@ var start_orientations: Array[Basis]:
 	get: return _reset.orientations
 ## Every live projectile, oldest first (CMB-1). Part of the hash.
 var projectiles: Array[Projectile] = []
+## Flares stuck to walls and burning, in the order they stuck (#1603). Hashed while any.
+var flares: Array[Flare] = []
 ## Every robot, in spawn order (CMB-3). Part of the hash while there are any.
 var robots: Array[RobotState] = []
 ## Parts dropped by destroyed robots, in drop order (SLV-1), until a ship
@@ -100,6 +102,7 @@ func step(inputs: Array[ShipInput]) -> bool:
 	ExitRule.count_down(self)
 	if debris != null:
 		DebrisRouteGuard.advance(self, last_events)
+	Flare.burn(self)
 	# Projectiles already in flight move before any new shot, so a shot
 	# spawns where its ship is at the end of the tick it was fired on.
 	ProjectileHits.advance(self, _hit_events, _killers)
