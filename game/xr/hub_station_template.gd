@@ -48,6 +48,14 @@ extends RefCounted
 ##   again after the delay, then once per interval (`HubStickRepeat`, #1654).
 ## - `stick_press`, `stick_release`: how far the analog stick must go to push a
 ##   direction, and how far back it must come before it counts as let go.
+## - `point_smooth_s`: the time constant over which the aim's direction is
+##   smoothed for picking a slot or node on the picture (`HubPointHold`,
+##   #1710); the drawn ray is not smoothed. `point_margin_deg`: how much nearer
+##   the aim another slot or node must be before it takes the selection, or
+##   it must stay the nearest for `point_dwell_s`. `point_follow_deg`: a hand
+##   move wider than this is deliberate and is followed at once, unsmoothed.
+##   `point_wobble_deg`: the hand's wobble round a node that must never change
+##   the selection (the tests hold the stations to it); below `point_follow_deg`.
 ## - `cue_left_m`, `cue_right_m`, `cue_top_m`, `cue_bottom_m`: the one place
 ##   every station shows its confirm and back cues (#1663): on the add-on
 ##   panel beside the card's top (#1709), off the picture;
@@ -84,6 +92,11 @@ const RANGES: Dictionary[String, Array] = {
 	"repeat_interval_s": [0.05, 2.0],
 	"stick_press": [0.2, 1.0],
 	"stick_release": [0.05, 1.0],
+	"point_smooth_s": [0.0, 0.5],
+	"point_margin_deg": [0.0, 5.0],
+	"point_dwell_s": [0.0, 2.0],
+	"point_wobble_deg": [0.0, 5.0],
+	"point_follow_deg": [0.5, 20.0],
 	"cue_left_m": [-0.2, 0.2],
 	"cue_right_m": [-0.2, 0.2],
 	"cue_top_m": [-0.4, 0.12],
@@ -113,7 +126,9 @@ static func fallback() -> Dictionary:
 		"source_icon_m": 0.018, "most_sources": 2.0, "max_numbers": 2.0, "number_join": "  ",
 		"need_word": "Need", "have_word": "Have", "short_text": "%s, %s more" % [HubCardCosts.HAVE_TAG, HubCardCosts.MORE_TAG],
 		"min_target_deg": 2.5, "min_card_icon_deg": 1.8, "repeat_delay_s": 0.45, "repeat_interval_s": 0.2,
-		"stick_press": 0.6, "stick_release": 0.45, "cue_left_m": 0.096, "cue_right_m": 0.168,
+		"stick_press": 0.6, "stick_release": 0.45, "point_smooth_s": 0.08, "point_margin_deg": 1.0,
+		"point_dwell_s": 0.3, "point_wobble_deg": 1.5, "point_follow_deg": 3.0,
+		"cue_left_m": 0.096, "cue_right_m": 0.168,
 		"cue_top_m": -0.148, "cue_bottom_m": -0.188, "cue_font_size": 28.0,
 		"cue_confirm_text": "%s: select" % ConfirmPrompt.TAG, "cue_back_text": "< back"}
 
@@ -171,6 +186,8 @@ static func _check_places(template: Dictionary) -> Dictionary:
 		return {"error": "\"need_word\" and \"have_word\" must say something"}
 	if template["stick_release"] >= template["stick_press"]:
 		return {"error": "\"stick_release\" must be below \"stick_press\", or a resting stick steps again"}
+	if template["point_wobble_deg"] >= template["point_follow_deg"]:
+		return {"error": "\"point_wobble_deg\" must be below \"point_follow_deg\", or a wobble is followed unsmoothed"}
 	return _check_cues(template)
 
 

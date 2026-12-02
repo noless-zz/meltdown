@@ -96,8 +96,10 @@ static func slot_hit(stations: HubStations, room: HubRoom, origin: Vector3, dire
 	var at: Variant = drawn.call("point_on", origin, direction, room)
 	if not at is Vector2:
 		return null
-	var slot: String = stations.hub.call("slot_at", at)
-	var spots: Dictionary[String, Node3D] = fitting.slot_nodes if fitting != null else tree.nodes
+	# On the slot the stations hold (#1710), so the dot does not flick to a neighbour the selection ignores.
+	var slot: String = stations.aim_point.hold.choice(str(stations.hub.call("slot_at", at)),
+		HubStationPoint.miss_of(drawn, room, origin, direction))
+	var spots: Dictionary[String, Node3D] = HubStationPoint.spots(drawn)
 	if slot == "" or not spots.has(slot):
 		return null
 	return on_ray(origin, direction, HubScreenMeasure.in_space_of(spots[slot], room).origin)
