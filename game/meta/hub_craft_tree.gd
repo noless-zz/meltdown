@@ -24,6 +24,9 @@ const LOCKED: String = "locked"
 ## Room the window keeps beyond the outer nodes' centres, in node sizes.
 const EDGE_ROOM: float = 0.5
 
+## How many times `layout_of` has worked the tree out, for the tests (#1568).
+static var layouts_made: int = 0
+
 
 ## Whether station `station` draws the tree.
 static func shows(model: HubModel, station: String) -> bool:
@@ -96,17 +99,45 @@ static func rows(model: HubModel) -> Array[Dictionary]:
 	return out
 
 
-## Where the window's middle sits in tree metres, with node `selected` in view.
-static func window_middle(model: HubModel, selected: String) -> float:
-	var layout: HubTreeLayout = model.config.craft_tree
+## Everything about the tree that only a profile change can change (#1568):
+## {"order", "placed" (`positions`), "states", "icons" and "branches" by node,
+## "needs": [need, id] per edge, "low" and "high": the outer nodes' x}. A stick
+## step reuses it (`HubText` keeps it until a press or a new opening), so the
+## step only moves the selection, the lit edges and the window.
+static func layout_of(model: HubModel) -> Dictionary:
+	layouts_made += 1
+	var ids: Array[String] = order(model)
 	var placed: Dictionary[String, Vector2] = positions(model)
-	if placed.is_empty():
-		return 0.0
+	var states: Dictionary[String, String] = {}
+	var icons: Dictionary[String, Dictionary] = {}
+	var branches: Dictionary[String, String] = {}
 	var low: float = INF
 	var high: float = -INF
-	for at: Vector2 in placed.values():
-		low = minf(low, at.x)
-		high = maxf(high, at.x)
+	for id: String in ids:
+		states[id] = state(model, id)
+		icons[id] = HubFitBay.upgrade_icon(model, id)
+		branches[id] = model.tree.get_upgrade(id).branch
+		low = minf(low, placed[id].x)
+		high = maxf(high, placed[id].x)
+	var needs: Array[Array] = []
+	for upgrade: UpgradeDef in model.tree.upgrades:
+		for need: String in upgrade.requires:
+			needs.append([need, upgrade.id])
+	return {"order": ids, "placed": placed, "states": states, "icons": icons, "branches": branches,
+		"needs": needs, "low": low, "high": high}
+
+
+## Where the window's middle sits in tree metres, with node `selected` in view;
+## `laid` is the tree's `layout_of`, worked out here when not given.
+static func window_middle(model: HubModel, selected: String, laid: Dictionary = {}) -> float:
+	var layout: HubTreeLayout = model.config.craft_tree
+	if laid.is_empty():
+		laid = layout_of(model)
+	var placed: Dictionary[String, Vector2] = laid["placed"]
+	if placed.is_empty():
+		return 0.0
+	var low: float = laid["low"]
+	var high: float = laid["high"]
 	var room: float = layout.node_size_m * EDGE_ROOM
 	var half: float = layout.window_m * 0.5
 	if high - low + room * 2.0 <= layout.window_m:
@@ -125,25 +156,29 @@ static func window_middle(model: HubModel, selected: String) -> float:
 ## selected node's (`HubTreeCaption.of`) or row's (`of_row`), #1556}. `at` is metres
 ## on the screen's face. {} when the hub file draws no tree. The window is
 ## scrolled to the selected node, or to node `window_on` when one is given
-## (`HubText` holds it still while the aim selects, #1710).
-static func drawing(model: HubModel, rows: Array[Dictionary], selected: int, window_on: Variant = null) -> Dictionary:
+## (`HubText` holds it still while the aim selects, #1710). `laid` is the
+## tree's `layout_of` as kept since the last profile change; without one it is
+## worked out afresh, and either gives the same drawing (#1568).
+static func drawing(model: HubModel, rows: Array[Dictionary], selected: int, window_on: Variant = null,
+		laid: Dictionary = {}) -> Dictionary:
 	var layout: HubTreeLayout = model.config.craft_tree
 	if not layout.has_tree():
 		return {}
+	if laid.is_empty():
+		laid = layout_of(model)
 	var chosen: String = selected_node(rows, selected)
-	var placed: Dictionary[String, Vector2] = on_face(model, chosen if window_on == null else str(window_on))
+	var placed: Dictionary[String, Vector2] = on_face(model, chosen if window_on == null else str(window_on), laid)
 	var half: float = layout.window_m * 0.5
 	var nodes: Array[Dictionary] = []
-	for id: String in order(model):
+	for id: String in laid["order"]:
 		if absf(placed[id].x) <= half + 0.0001:
-			nodes.append({"id": id, "at": placed[id], "icon": HubFitBay.upgrade_icon(model, id),
-				"state": state(model, id), "selected": id == chosen, "branch": model.tree.get_upgrade(id).branch})
+			nodes.append({"id": id, "at": placed[id], "icon": laid["icons"][id], "state": laid["states"][id],
+				"selected": id == chosen, "branch": laid["branches"][id]})
 	var edges: Array[Dictionary] = []
-	for upgrade: UpgradeDef in model.tree.upgrades:
-		for need: String in upgrade.requires:
-			var cut: Array = _clip(placed[need], placed[upgrade.id], half)
-			if not cut.is_empty():
-				edges.append({"from": cut[0], "to": cut[1], "lit": chosen in [need, upgrade.id]})
+	for pair: Array in laid["needs"]:
+		var cut: Array = _clip(placed[pair[0]], placed[pair[1]], half)
+		if not cut.is_empty():
+			edges.append({"from": cut[0], "to": cut[1], "lit": chosen in pair})
 	var icons: Array[Dictionary] = []
 	for row: Dictionary in rows:
 		icons.append(row.get("icon", {}))
@@ -152,12 +187,15 @@ static func drawing(model: HubModel, rows: Array[Dictionary], selected: int, win
 		"bands": HubTreeCaption.bands(model, placed, half), "caption": HubTreeCaption.of(model, chosen) if chosen != "" else HubTreeCaption.of_row(rows, selected)}
 
 
-## Every node's place on the face with the window scrolled to `selected`.
-static func on_face(model: HubModel, selected: String) -> Dictionary[String, Vector2]:
-	var middle: float = window_middle(model, selected)
-	var placed: Dictionary[String, Vector2] = positions(model)
-	for id: String in placed:
-		placed[id] = Vector2(placed[id].x - middle, placed[id].y)
+## Every node's place on the face with the window scrolled to `selected`
+## (`laid` as for `drawing`).
+static func on_face(model: HubModel, selected: String, laid: Dictionary = {}) -> Dictionary[String, Vector2]:
+	if laid.is_empty():
+		laid = layout_of(model)
+	var middle: float = window_middle(model, selected, laid)
+	var placed: Dictionary[String, Vector2] = {}
+	for id: String in (laid["placed"] as Dictionary):
+		placed[id] = Vector2(laid["placed"][id].x - middle, laid["placed"][id].y)
 	return placed
 
 
@@ -169,12 +207,12 @@ static func selected_node(rows: Array[Dictionary], selected: int) -> String:
 
 
 ## The node drawn nearest `at` (metres on the face) within the pick radius,
-## with the window scrolled to `selected`; "".
-static func node_at(model: HubModel, selected: String, at: Vector2) -> String:
+## with the window scrolled to `selected` (`laid` as for `drawing`); "".
+static func node_at(model: HubModel, selected: String, at: Vector2, laid: Dictionary = {}) -> String:
 	var layout: HubTreeLayout = model.config.craft_tree
 	var best: String = ""
 	var best_miss: float = layout.pick_radius_m
-	var placed: Dictionary[String, Vector2] = on_face(model, selected)
+	var placed: Dictionary[String, Vector2] = on_face(model, selected, laid)
 	for id: String in placed:
 		var miss: float = placed[id].distance_to(at)
 		if absf(placed[id].x) <= layout.window_m * 0.5 + 0.0001 and miss <= best_miss:

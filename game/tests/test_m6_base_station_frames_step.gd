@@ -2,7 +2,8 @@ extends RefCounted
 
 ## The m6 `base_station_frames` step (#1537, PRF-1, CRW-2, DEV-6, decision
 ## record 0005): it is in the base suite, the runner flies it headless and it
-## passes on what was made alone, leaving no scratch files; and its judge
+## passes on what was made alone, with one build at the Workbench (#1568),
+## leaving no scratch files; and its judge
 ## fails a round that made something anywhere, and a frame over budget only
 ## where frame times count.
 
@@ -102,9 +103,10 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 		var stations: int = int(measured.get("stations", 0))
 		if stations != 6 or measured.get("made") != NOTHING or bool(measured.get("times_judged", true)):
 			problem = "the step measured %s" % measured
-		elif worst.size() != stations * BaseStationFrames.MOMENTS.size():
-			problem = "worst frames for %d station moments, not %d: %s" % [worst.size(),
-				stations * BaseStationFrames.MOMENTS.size(), worst.keys()]
+		elif worst.size() != stations * BaseStationFrames.MOMENTS.size() + 1 or not worst.has("craft/build") \
+				or str(measured.get("built", "")) == "":
+			problem = "worst frames for %d station moments, not %d with the Workbench's build (built \"%s\"): %s" % [
+				worst.size(), stations * BaseStationFrames.MOMENTS.size() + 1, measured.get("built", ""), worst.keys()]
 		elif (main.get("hub") as HubWiring).is_open():
 			problem = "the step left the hub open"
 	for path: String in [BaseStationFrames.PROFILE_FILE, BaseStationFrames.FITTING_FILE]:
