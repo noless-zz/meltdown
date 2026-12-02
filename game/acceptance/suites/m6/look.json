@@ -48,6 +48,19 @@
 			"expected_hash": 3379699272
 		},
 		{
+			"id": "wall_calm",
+			"replay": "res://acceptance/replays/frame_budget_flight.replay",
+			"checks": ["final_hash", "wall_calm", "no_script_errors"],
+			"expected_hash": 1960961122
+		},
+		{
+			"id": "wall_calm_g2",
+			"level": "g2",
+			"replay": "res://acceptance/replays/bot_g2_level.replay",
+			"checks": ["final_hash", "wall_calm", "no_script_errors"],
+			"expected_hash": 3379699272
+		},
+		{
 			"id": "glass_clear",
 			"replay": "res://acceptance/replays/frame_budget_flight.replay",
 			"checks": ["final_hash", "glass_clear", "no_script_errors"],

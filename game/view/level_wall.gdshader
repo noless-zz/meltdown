@@ -46,6 +46,13 @@
 // are self-lit, faintly, so a face reads as a surface before its edge does.
 // All of it is worked out on the same two axes as the plating, costs no light
 // and no screen pass, and is off at the neutral values.
+// Calmer detail (#1715, CMF-1): the owner found the veins and dots close to
+// motion sickness after minutes of fast flight, many small bright marks
+// streaming past in the edge of view. Veins can be wider, dimmer, sparser and
+// stretched along the walls (level, the way a tunnel runs), the wall itself
+// can glow faintly so it reads without them, and `fine_detail`, set each
+// frame by `WallDetailFade` from how fast the view moves, dims veins and dots
+// in fast flight. View only: nothing here reaches the simulation (ARC-3).
 shader_type spatial;
 render_mode ambient_light_disabled;
 
@@ -88,6 +95,19 @@ uniform float dot_share = 0.0;
 uniform float detail_red = 1.0;
 uniform float detail_green = 1.0;
 uniform float detail_blue = 1.0;
+// Calmer detail (#1715, `LevelWallMaterial`); these defaults are its NEUTRAL values.
+uniform float vein_width = 0.03;
+uniform float vein_stretch = 1.0;
+uniform float vein_share = 0.5;
+uniform float surface_glow = 0.0;
+// The speed fade's values: `WallDetailFade` reads them here, so a skin pack
+// carries them with the rest; the shader itself only sees `fine_detail`.
+uniform float fine_fade_start = 10.0;
+uniform float fine_fade_span = 10.0;
+uniform float fine_fade_floor = 1.0;
+uniform float fine_fade_smooth = 0.5;
+// How much of the veins and dots shows now, 1 at rest (`WallDetailFade`).
+uniform float fine_detail = 1.0;
 // Only the bevels along box edges glow (`LevelLookMaterials.bevel_material`, #1323);
 // on the walls this stays black.
 uniform vec3 glow : source_color = vec3(0.0);
@@ -139,44 +159,7 @@ float plate_hash(vec2 cell) {
 	return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
-// A value in 0..1 per lattice point; sin-free, so it holds up at the large
-// world coordinates of a mine on a phone GPU.
-float lattice_hash(vec2 p) {
-	p = 50.0 * fract(p * 0.3183099 + vec2(0.71, 0.113));
-	return fract(p.x * p.y * (p.x + p.y));
-}
-
-// Value noise and its two derivatives: (value, d/dx, d/dy).
-vec3 value_noise(vec2 x) {
-	vec2 i = floor(x);
-	vec2 f = fract(x);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	vec2 du = 6.0 * f * (1.0 - f);
-	float a = lattice_hash(i);
-	float b = lattice_hash(i + vec2(1.0, 0.0));
-	float c = lattice_hash(i + vec2(0.0, 1.0));
-	float d = lattice_hash(i + vec2(1.0, 1.0));
-	float k = a - b - c + d;
-	return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y,
-			du * vec2(b - a + k * u.y, c - a + k * u.x));
-}
-
-// Three octaves of value noise, centred on 0, with derivatives per noise unit.
-// `footprint` is how many noise units a pixel covers: an octave fades out
-// before its blotches shrink under about three pixels.
-vec3 wear(vec2 x, float footprint) {
-	vec3 sum = vec3(0.0);
-	float amplitude = 0.5;
-	float frequency = 1.0;
-	for (int octave = 0; octave < 3; octave++) {
-		float keep = 1.0 - smoothstep(0.15, 0.35, footprint * frequency);
-		vec3 n = value_noise(x * frequency);
-		sum += amplitude * keep * vec3(n.x - 0.5, n.yz * frequency);
-		amplitude *= 0.5;
-		frequency *= 2.0;
-	}
-	return sum / 0.875;
-}
+#include "res://view/level_wall_noise.gdshaderinc"
 
 void fragment() {
 	vec3 facing = abs(world_normal);
@@ -272,22 +255,27 @@ void fragment() {
 	vec3 detail_glow = vec3(0.0);
 	vec3 detail_color = vec3(detail_red, detail_green, detail_blue);
 	if (vein_glow > 0.0) {
-		vec2 q = along / vein_scale;
+		// On the side walls veins stretch level, along the way a tunnel runs,
+		// so less of them sweeps across the view in flight (#1715).
+		vec2 vein_cell = vec2(vein_scale * mix(1.0, vein_stretch, kind.y), vein_scale);
+		vec2 q = along / vein_cell;
 		// A vein follows where the noise crosses its middle value; dividing by
 		// the noise's slope gives the distance to it in metres, so a vein is
 		// a thin line of one width wherever the noise is flat or steep.
 		vec3 coarse = value_noise(q);
 		vec3 fine = value_noise(q * 2.7 + vec2(5.2, 1.3));
 		float n = coarse.x * 0.7 + fine.x * 0.3;
-		vec2 rise = (coarse.yz * 0.7 + fine.yz * 0.81) / vein_scale;
+		vec2 rise = (coarse.yz * 0.7 + fine.yz * 0.81) / vein_cell;
 		float off_vein = abs(n - 0.5) / max(length(rise), 1e-3);
 		float pixel = max(length(fwidth(along)), 1e-4);
-		float on_vein = 1.0 - smoothstep(0.015, 0.015 + pixel, off_vein);
+		float half_width = vein_width * 0.5;
+		float on_vein = 1.0 - smoothstep(half_width, half_width + pixel, off_vein);
 		// Veins fade out in places, so they break into runs rather than
 		// closing into loops like the lines of a map.
-		float cluster = smoothstep(0.35, 0.6, value_noise(q * 0.8 + vec2(19.1, 7.7)).x);
+		// `vein_share` is about the share of the wall the runs cover.
+		float cluster = smoothstep(0.85 - vein_share, 1.1 - vein_share, value_noise(q * 0.8 + vec2(19.1, 7.7)).x);
 		float keep = 1.0 - smoothstep(0.15, 0.35, length(fwidth(q)) * 2.7);
-		detail_glow += detail_color * vein_glow * on_vein * cluster * keep;
+		detail_glow += detail_color * vein_glow * on_vein * cluster * keep * fine_detail;
 	}
 	if (dot_glow > 0.0) {
 		// One dot, a little above a chosen plate's middle, on walls only.
@@ -296,7 +284,7 @@ void fragment() {
 		float dot_blur = max(fwidth(reach), 1e-4);
 		float on_dot = 1.0 - smoothstep(0.05 - dot_blur, 0.05 + dot_blur, reach);
 		float chosen = step(plate_hash(floor(cell) + vec2(41.0, 7.0)), dot_share - 1e-4);
-		detail_glow += detail_color * dot_glow * on_dot * chosen * detail * kind.y;
+		detail_glow += detail_color * dot_glow * on_dot * chosen * detail * kind.y * fine_detail;
 	}
 	vec2 skin_uv = along / skin_tile;
 	if (skin_use_normal) {
@@ -323,7 +311,10 @@ void fragment() {
 	vec3 bent = normalize(unit_normal - (slope - dot(slope, unit_normal) * unit_normal));
 	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
 	// VERTEX is the view-space position here, so its length is the distance.
-	EMISSION = glow + strip_glow + albedo * (1.0 - metallic) * ambient + meltdown_glow * meltdown.y + detail_glow;
+	// The wall's own faint glow (#1715) shows its plates, strata and wear, so
+	// the surface reads without depending on bright lines on black.
+	vec3 surface = clamp(base, vec3(0.0), vec3(1.0)) * surface_glow;
+	EMISSION = glow + strip_glow + albedo * (1.0 - metallic) * ambient + meltdown_glow * meltdown.y + detail_glow + surface;
 	if (skin_use_emission) {
 		EMISSION += texture(skin_emission, skin_uv).rgb;
 	}

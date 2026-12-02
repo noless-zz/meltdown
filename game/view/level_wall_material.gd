@@ -18,7 +18,11 @@ extends RefCounted
 ##        "strata_strength": 0..1, "strata_spacing_m": 0.1..4,
 ##        "vein_glow": 0..0.5, "vein_scale_m": 0.5..10,
 ##        "dot_glow": 0..2, "dot_share": 0..1,
-##        "detail_red": 0..1, "detail_green": 0..1, "detail_blue": 0..1}}}
+##        "detail_red": 0..1, "detail_green": 0..1, "detail_blue": 0..1,
+##        "vein_width_m": 0.01..0.2, "vein_stretch": 1..8, "vein_share": 0..1,
+##        "surface_glow": 0..0.5, "fine_fade_start_mps": 0..60,
+##        "fine_fade_span_mps": 1..60, "fine_fade_floor": 0..1,
+##        "fine_fade_smooth_s": 0..3}}}
 ##
 ## What each key does:
 ## - `noise_scale_m`: size of the largest blotch of wear; two finer octaves
@@ -50,6 +54,22 @@ extends RefCounted
 ##   and dots. Three numbers rather than a list, so every key is one uniform.
 ## Veins and dots fade out far away like the plating, so they do not shimmer.
 ##
+## Calmer detail (#1715): after minutes of fast flight the owner felt close to
+## motion sick, with thin bright veins streaming past at the edge of view. So:
+## - `vein_width_m`: how wide a vein is; wider and dimmer reads calmer than
+##   thin and bright.
+## - `vein_stretch`: on the side walls the veins' pattern is this many times
+##   longer level than high, so they run along a tunnel rather than across it.
+## - `vein_share`: about the share of the wall the vein runs cover; lower is
+##   sparser.
+## - `surface_glow`: the wall's own faint self-lit glow, its colour, plates,
+##   strata and wear, so the surface reads without bright lines on black.
+## - `fine_fade_start_mps`, `fine_fade_span_mps` and `fine_fade_floor`: above
+##   the start speed the veins and dots dim, reaching `fine_fade_floor` of
+##   their glow that many metres a second faster (`WallDetailFade`). A floor of
+##   1 switches the fade off.
+## - `fine_fade_smooth_s`: how long the fade takes to follow the speed, so a
+##   jolt does not make the walls flicker.##
 ## A missing key takes its value from `NEUTRAL`, which draws the walls exactly
 ## as before this file (no noise, no metal, flat normals). A missing or
 ## rejected file, or an unknown theme, gives `NEUTRAL` for every key.
@@ -77,6 +97,14 @@ const RANGES: Dictionary[String, Array] = {
 	"detail_red": [0.0, 1.0],
 	"detail_green": [0.0, 1.0],
 	"detail_blue": [0.0, 1.0],
+	"vein_width_m": [0.01, 0.2],
+	"vein_stretch": [1.0, 8.0],
+	"vein_share": [0.0, 1.0],
+	"surface_glow": [0.0, 0.5],
+	"fine_fade_start_mps": [0.0, 60.0],
+	"fine_fade_span_mps": [1.0, 60.0],
+	"fine_fade_floor": [0.0, 1.0],
+	"fine_fade_smooth_s": [0.0, 3.0],
 }
 
 ## Values that draw the walls as they were before this file (the current look).
@@ -100,6 +128,14 @@ const NEUTRAL: Dictionary = {
 	"detail_red": 1.0,
 	"detail_green": 1.0,
 	"detail_blue": 1.0,
+	"vein_width_m": 0.03,
+	"vein_stretch": 1.0,
+	"vein_share": 0.5,
+	"surface_glow": 0.0,
+	"fine_fade_start_mps": 10.0,
+	"fine_fade_span_mps": 10.0,
+	"fine_fade_floor": 1.0,
+	"fine_fade_smooth_s": 0.5,
 }
 
 ## The shader uniform each key sets.
@@ -123,6 +159,14 @@ const UNIFORMS: Dictionary[String, String] = {
 	"detail_red": "detail_red",
 	"detail_green": "detail_green",
 	"detail_blue": "detail_blue",
+	"vein_width_m": "vein_width",
+	"vein_stretch": "vein_stretch",
+	"vein_share": "vein_share",
+	"surface_glow": "surface_glow",
+	"fine_fade_start_mps": "fine_fade_start",
+	"fine_fade_span_mps": "fine_fade_span",
+	"fine_fade_floor": "fine_fade_floor",
+	"fine_fade_smooth_s": "fine_fade_smooth",
 }
 
 

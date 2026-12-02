@@ -50,6 +50,11 @@ func _ready() -> void:
 	build()
 
 
+## The walls' fine detail follows the view's speed (#1715), as in a level.
+func _process(delta: float) -> void:
+	WallDetailFade.follow_camera(self, delta)
+
+
 ## Creates the tunnel once. Public so tests can build it outside the tree.
 func build() -> void:
 	if _built:
