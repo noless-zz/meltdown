@@ -10,6 +10,10 @@ extends RefCounted
 const TEXT_Z_M: float = 0.010
 const PLATE_Z_M: float = 0.0075
 const PLATE_PAD_M: float = 0.001
+## How `Label3D.AUTOWRAP_WORD_SMART` breaks lines: at words, and inside a word
+## only when it is wider than the line. Measuring with the same rules keeps
+## the plates and heights to what the label draws.
+const WRAP_FLAGS: int = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 
 
 ## A label of `font_size` in `color` named `part`, hidden, with its plate; a
@@ -45,11 +49,15 @@ static func wrapped(label: Label3D, text: String, left: float, top: float, width
 	var pixel: float = screen["pixel_size"]
 	label.width = width / pixel
 	var font: Font = ThemeDB.fallback_font
-	var height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, label.width, label.font_size).y * pixel
+	var height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, label.width, label.font_size, -1,
+		WRAP_FLAGS).y * pixel
 	height = maxf(height, line_m(screen, label.font_size))
-	label.position = Vector3(left + width * 0.5, top, TEXT_Z_M)
+	# A left-aligned Label3D starts its lines at its own origin, whatever its
+	# width (#1713): placed at the box's middle, the words ran half a box past
+	# its right edge and out of the screen.
+	label.position = Vector3(left, top, TEXT_Z_M)
 	var plate: Node3D = label.get_node("Plate") as Node3D
-	plate.position = Vector3(0.0, -height * 0.5, PLATE_Z_M - TEXT_Z_M)
+	plate.position = Vector3(width * 0.5, -height * 0.5, PLATE_Z_M - TEXT_Z_M)
 	plate.scale = Vector3(width + PLATE_PAD_M * 2.0, height + PLATE_PAD_M * 2.0, HubIcon.THICK_M)
 	return height
 

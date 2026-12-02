@@ -58,8 +58,11 @@ func test_each_short_component_shows_its_sources_under_what_is_held() -> String:
 	var box: Rect2 = HubStationTemplate.card_rect(card._template).grow(0.0001)
 	for label: Label3D in card.sources.labels():
 		var plate: Node3D = label.get_node("Plate") as Node3D
-		var left: float = label.position.x - plate.scale.x * 0.5
-		var right: float = label.position.x + plate.scale.x * 0.5
+		# A wrapped caption hangs from its left edge with its plate under it
+		# (#1713), so the plate's middle, not the label's origin, is the line's.
+		var middle: float = label.position.x + plate.position.x
+		var left: float = middle - plate.scale.x * 0.5
+		var right: float = middle + plate.scale.x * 0.5
 		if left < box.position.x - HubCardWords.PLATE_PAD_M or right > box.end.x + HubCardWords.PLATE_PAD_M \
 				or label.position.y > float(from["top"]) + 0.0001 or label.position.y < float(from["bottom"]):
 			return _done(stations, "\"%s\" stands outside the from row in the card box" % label.text)
