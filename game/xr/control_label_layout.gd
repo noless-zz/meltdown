@@ -9,11 +9,14 @@ extends RefCounted
 ## hand is tilted, so rows that were apart on the hand fell on top of each other
 ## and inside the controller in the eye's view (#1316). Now every label of a
 ## hand sits in one column in a plane square to the eye's view, as the
-## billboarded text is, beside a sphere that holds the whole controller: rows stack top to bottom in the order of
-## `CONTROLS`, each as tall as its text (at least `row_height_m`) and
-## `row_gap_m` apart, the column `gap_m` outside the sphere's outline on
-## `column_side`. All rows share one depth, so however the hand turns rows
-## that are apart stay apart in the view and none covers the controller.
+## billboarded text is, beside a sphere that holds the whole controller, each
+## row as tall as its text (at least `row_height_m`) and `row_gap_m` apart, the
+## column `gap_m` outside the sphere's outline on `column_side`. All rows share
+## one depth, so however the hand turns rows that are apart stay apart in the
+## view and none covers the controller. Given where the buttons are seen, rows
+## go in the order of their buttons' angle and near their height
+## (`ControlLabelOrder`, #1711), so no two leaders cross; otherwise in the
+## order of `CONTROLS`.
 ##
 ## Keys, right hand, hand-local metres (-z ahead, +y up, +x right):
 ## - `controller_centre_m`, `controller_radius_m`: the sphere round the model;
@@ -25,7 +28,15 @@ extends RefCounted
 ## - `max_leader_m`, `held_hand_m`, `held_pitch_deg`, `close_apart_m`: the
 ##   longest leader and the two poses the overlap check holds the hands in, the
 ##   resting grip (right hand from the eye, nose up by the pitch, the left
-##   mirrored) and the same grip with the hands that far apart.
+##   mirrored) and the same grip with the hands that far apart;
+## - `view_cone_deg`: in the resting grip every label lies within this angle of
+##   the line from the eye to its controller, so a glance at the hand shows
+##   them all (#1711);
+## - `text_color`, `backing_color`, `backing_alpha`, `mine_color`,
+##   `min_contrast`: the text, the plate behind it and how opaque it is, the
+##   darkest mine it is seen against, and the least contrast ratio (WCAG) the
+##   text must have against the plate over that mine. A file that falls short
+##   is rejected (#1711).
 
 const DEFAULT_FILE: String = "res://xr/control_label_layout.json"
 ## Rows from the top of the column down, roughly as the parts sit on the hand.
@@ -43,9 +54,14 @@ const RANGES: Dictionary = {
 	"max_leader_m": [0.02, 0.3],
 	"held_pitch_deg": [-90.0, 90.0],
 	"close_apart_m": [0.05, 0.6],
+	"view_cone_deg": [5.0, 60.0],
+	"backing_alpha": [0.0, 1.0],
+	"min_contrast": [1.0, 21.0],
 }
 ## Three-number keys and how far each number may be from zero.
 const VECTORS: Dictionary = {"controller_centre_m": 0.1, "held_hand_m": 0.6}
+## Colour keys: red, green and blue, each 0 to 1.
+const COLOURS: Array[String] = ["text_color", "backing_color", "mine_color"]
 const SIDE_KEY: String = "column_side"
 
 ## Used when the file is missing or rejected; matches the shipped file.
@@ -56,7 +72,7 @@ const FALLBACK: Dictionary = {
 	"row_height_m": 0.012,
 	"row_gap_m": 0.003,
 	"column_side": "outer",
-	"column_rise_m": 0.04,
+	"column_rise_m": 0.0,
 	"leader_width_m": 0.0012,
 	"text_deg": 0.9,
 	"arm_length_m": 0.6,
@@ -64,6 +80,12 @@ const FALLBACK: Dictionary = {
 	"held_hand_m": Vector3(0.18, -0.32, -0.34),
 	"held_pitch_deg": 20.0,
 	"close_apart_m": 0.2,
+	"view_cone_deg": 30.0,
+	"text_color": Color(1.0, 1.0, 1.0),
+	"backing_color": Color(0.03, 0.035, 0.05),
+	"backing_alpha": 0.85,
+	"mine_color": Color(0.05, 0.05, 0.06),
+	"min_contrast": 7.0,
 }
 
 
@@ -113,7 +135,25 @@ static func parse(text: String) -> Dictionary:
 	if not SIDES.has(str(data[SIDE_KEY])) or typeof(data[SIDE_KEY]) != TYPE_STRING:
 		return _rejected("\"%s\" must be one of %s" % [SIDE_KEY, SIDES])
 	layout[SIDE_KEY] = str(data[SIDE_KEY])
+	for key: String in COLOURS:
+		var value: Variant = data[key]
+		if typeof(value) != TYPE_ARRAY or (value as Array).size() != 3:
+			return _rejected("\"%s\" must be three numbers" % key)
+		for channel: Variant in value:
+			var problem: String = _number_problem(key, channel, [0.0, 1.0])
+			if problem != "":
+				return _rejected(problem)
+		layout[key] = Color(float(value[0]), float(value[1]), float(value[2]))
+	var ratio: float = text_contrast(layout)
+	if ratio < float(layout["min_contrast"]):
+		return _rejected("text contrast is %.1f, under \"min_contrast\" %.1f" % [ratio, layout["min_contrast"]])
 	return layout
+
+
+## The contrast ratio (WCAG) of the text against its plate laid over the mine.
+static func text_contrast(layout: Dictionary) -> float:
+	var behind: Color = (layout["mine_color"] as Color).lerp(layout["backing_color"], float(layout["backing_alpha"]))
+	return ConsoleGauges.contrast(layout["text_color"], behind)
 
 
 ## +1 when `hand`'s column runs to the eye's right of its controller, -1 to
@@ -134,25 +174,50 @@ static func pixel_size(layout: Dictionary, font_size: int) -> float:
 ## centre: `x` the row's inner edge, `y` the middle of its row. `sizes` gives
 ## each control's text size (width, height) in metres; `side` is `side_sign`;
 ## `extent` how far the sphere's outline reaches on that side in this plane
-## (`outline_extent`), the radius when not given.
-static func place(layout: Dictionary, sizes: Dictionary, side: float, extent: float = -1.0) -> Dictionary:
+## (`outline_extent`), the radius when not given. `seen` gives where each
+## button is seen in the same plane (`ControlLabelOrder.seen_points`); with it
+## the rows follow their buttons, each wanting its button's height plus
+## `column_rise_m`. Without it they stand in `CONTROLS` order, the column's
+## middle `column_rise_m` above the centre. `leader_gap` is how far short of
+## the rows the leaders stop, for judging whether they cross.
+static func place(layout: Dictionary, sizes: Dictionary, side: float, extent: float = -1.0,
+		seen: Dictionary = {}, leader_gap: float = 0.0) -> Dictionary:
 	var order: Array[String] = []
-	var total: float = 0.0
 	for control: String in CONTROLS:
 		if sizes.has(control):
 			order.append(control)
-			total += row_pitch(layout, sizes[control])
-	total += float(layout["row_gap_m"]) * maxf(order.size() - 1, 0)
-	var top: float = float(layout["column_rise_m"]) + 0.5 * total
+	var gap: float = float(layout["row_gap_m"])
+	var rise: float = float(layout["column_rise_m"])
 	if extent < 0.0:
 		extent = float(layout["controller_radius_m"])
 	var x: float = side * (extent + float(layout["gap_m"]))
-	var placed: Dictionary = {}
+	var pitches: Dictionary = {}
+	var stacked: Array[float] = []
 	for control: String in order:
-		var pitch: float = row_pitch(layout, sizes[control])
-		placed[control] = Vector2(x, top - 0.5 * pitch)
-		top -= pitch + float(layout["row_gap_m"])
+		pitches[control] = row_pitch(layout, sizes[control])
+		stacked.append(pitches[control])
+	var heights: Array[float] = _packed(stacked, gap, rise)
+	if not seen.is_empty():
+		var arranged: Array = ControlLabelOrder.arrange(order, seen, side, x - side * leader_gap, pitches, gap, rise)
+		order = arranged[0]
+		heights = arranged[1]
+	var placed: Dictionary = {}
+	for i: int in order.size():
+		placed[order[i]] = Vector2(x, heights[i])
 	return placed
+
+
+## Row middles packed tight, top first, the block's middle at `middle`.
+static func _packed(pitches: Array[float], gap: float, middle: float) -> Array[float]:
+	var total: float = gap * maxf(pitches.size() - 1, 0)
+	for pitch: float in pitches:
+		total += pitch
+	var top: float = middle + 0.5 * total
+	var heights: Array[float] = []
+	for pitch: float in pitches:
+		heights.append(top - 0.5 * pitch)
+		top -= pitch + gap
+	return heights
 
 
 ## How far, in metres sideways in the plane through `centre` facing the eye,
