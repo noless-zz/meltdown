@@ -249,8 +249,10 @@ func cull_camera() -> void:
 	cull(to_level.origin, to_level.basis)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	cull_camera()
+	# Veins and dots dim with the view's own speed (#1715, ARC-3).
+	WallDetailFade.follow_camera(self, delta)
 
 
 ## The wall quads of the last `build`, in `LevelFaces` layout.

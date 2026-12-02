@@ -36,6 +36,8 @@ static func wall_material(look: Dictionary, tint: Color, surface: Dictionary = {
 	if not surface.is_empty():
 		LevelWallMaterial.apply(material, surface)
 	Skins.dress_wall(material, surface.is_empty())
+	# Veins and dots dim in fast flight (#1715).
+	WallDetailFade.track(material)
 	return material
 
 
