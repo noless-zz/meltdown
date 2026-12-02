@@ -6,7 +6,7 @@
 	"tier": 1,
 	"requires": [],
 	"cost": {
-		"cell_salts": 2,
+		"cell_salts": 1,
 		"scrap_alloy": 2
 	},
 	"grants": "lumen_dart"
