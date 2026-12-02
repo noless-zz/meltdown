@@ -30,12 +30,21 @@ extends RefCounted
 ## And each frame's CPU and GPU time (`AcceptanceCpuGpuTimes`, #1615, PRF-2),
 ## each judged against the same limit as the whole frame; one the platform
 ## does not report is skipped, never passed.
+##
+## Every step also fails when the dropped-frame fraction is over the budget
+## file's `max_dropped_fraction` (PRF-3, #1616): a dropped frame is one longer
+## than `FrameStats`'s threshold, a missed display refresh, so a frame that is
+## only a little slow counts as over budget but never as dropped. A step with
+## `judge_by_dropped_frames` (the 25-minute soak) is judged on the whole frame
+## by that fraction alone; its over-budget share and p99 are still reported.
 
 ## PRF-1: the rate the headset must hold.
 const REQUIRED_HZ: float = 90.0
 ## The suite keys only a frame_budget step may list, and must list all of.
 const STEP_KEYS: Array[String] = ["settle_seconds", "measure_seconds", "max_over_budget_share",
 	"budget_slack_ms"]
+## Optional: true judges the whole frame by dropped frames alone (#1616).
+const KEY_JUDGE_BY_DROPPED: String = "judge_by_dropped_frames"
 ## Longer than this is a mistyped suite, not a benchmark. Room for the
 ## 25-minute soak PRF-3 names (#788) and its settling.
 const MAX_SECONDS: float = 1800.0
@@ -114,6 +123,12 @@ static func parse_step(data: Dictionary, field: String, step: AcceptanceStep) ->
 		# A bool must not pass as 0 or 1.
 		if (typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT) or not is_finite(float(value)):
 			return "%s.%s: must be a number" % [field, key]
+	if data.has(KEY_JUDGE_BY_DROPPED):
+		if not wanted:
+			return "%s.%s: only used by the frame_budget check, which the step does not list" % [field, KEY_JUDGE_BY_DROPPED]
+		if typeof(data[KEY_JUDGE_BY_DROPPED]) != TYPE_BOOL:
+			return "%s.%s: must be true or false" % [field, KEY_JUDGE_BY_DROPPED]
+		step.judge_by_dropped_frames = data[KEY_JUDGE_BY_DROPPED]
 	if not wanted:
 		return ""
 	step.settle_seconds = float(data["settle_seconds"])
@@ -201,16 +216,25 @@ static func _judge_times(frames: Array[float], in_use_hz: float, step: Acceptanc
 	measurements["over_budget"] = over
 	measurements["over_budget_share"] = snappedf(share, 0.0001)
 	measurements["max_over_budget_share"] = step.max_over_budget_share
-	var summary: String = "%s Hz, %d frames: mean %.2f, p95 %.2f, p99 %.2f ms (budget %.2f + %.2f); over budget %d (%s, allowed %s); dropped %d" % [
+	measurements["max_dropped_fraction"] = stats.max_dropped_fraction
+	measurements["judged_by"] = "dropped_frames" if step.judge_by_dropped_frames else "over_budget"
+	var over_allowed: String = "not judged" if step.judge_by_dropped_frames \
+		else "allowed %s" % _percent(step.max_over_budget_share)
+	var summary: String = "%s Hz, %d frames: mean %.2f, p95 %.2f, p99 %.2f ms (budget %.2f + %.2f); over budget %d (%s, %s); dropped %d (%s, allowed %s)" % [
 		in_use_hz, stats.count(), stats.mean_ms(), stats.p95_ms(), stats.p99_ms(), stats.budget_ms(),
-		step.budget_slack_ms, over, _percent(share), _percent(step.max_over_budget_share), stats.dropped()]
+		step.budget_slack_ms, over, _percent(share), over_allowed,
+		stats.dropped(), _percent(stats.dropped_fraction()), _percent(stats.max_dropped_fraction)]
 	measurements["summary"] = summary
-	if stats.p99_ms() > limit_ms:
-		return [AcceptanceReport.RESULT_FAIL, "p99 %.2f ms over the %.2f ms limit; %s" % [
-			stats.p99_ms(), limit_ms, summary]]
-	if share > step.max_over_budget_share:
-		return [AcceptanceReport.RESULT_FAIL, "%s of frames over budget, allowed %s; %s" % [
-			_percent(share), _percent(step.max_over_budget_share), summary]]
+	if not step.judge_by_dropped_frames:
+		if stats.p99_ms() > limit_ms:
+			return [AcceptanceReport.RESULT_FAIL, "p99 %.2f ms over the %.2f ms limit; %s" % [
+				stats.p99_ms(), limit_ms, summary]]
+		if share > step.max_over_budget_share:
+			return [AcceptanceReport.RESULT_FAIL, "%s of frames over budget, allowed %s; %s" % [
+				_percent(share), _percent(step.max_over_budget_share), summary]]
+	var dropped_problem: String = stats.check()  # PRF-3, the budget file's fraction.
+	if dropped_problem != "":
+		return [AcceptanceReport.RESULT_FAIL, "%s; %s" % [dropped_problem, summary]]
 	return [AcceptanceReport.RESULT_PASS, summary]
 
 

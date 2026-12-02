@@ -13,7 +13,8 @@ extends RefCounted
 ## `expected_level_hash` goes with the `level_hash` check, as `expected_hash`
 ## goes with `final_hash`, and pins the level a seed builds. The
 ## `frame_budget` check needs `settle_seconds`, `measure_seconds`,
-## `max_over_budget_share` and `budget_slack_ms` (`AcceptanceFrameBudgetCheck`).
+## `max_over_budget_share` and `budget_slack_ms`, and may set
+## `judge_by_dropped_frames` (#1616) (`AcceptanceFrameBudgetCheck`).
 ## `screenshot_at_ticks` and `screenshot_at_end` save screenshots while the
 ## replay flies (`AcceptanceScreenshots`). `view_not_flat` needs `view_seconds`.
 ## `preset_changes` (#777) lists `{"tick": <n>, "preset": <1..4>}` in rising
@@ -48,7 +49,8 @@ extends RefCounted
 
 const STEP_KEYS: Array[String] = ["id", "replay", "preset", "checks", "expected_hash", "required",
 	"level", "expected_outcome", "seed", "expected_level_hash", AcceptanceLoopReplay.KEY, "settle_seconds",
-	"measure_seconds", "max_over_budget_share", "budget_slack_ms", AcceptanceScreenshots.KEY_TICKS,
+	"measure_seconds", "max_over_budget_share", "budget_slack_ms", AcceptanceFrameBudgetCheck.KEY_JUDGE_BY_DROPPED,
+	AcceptanceScreenshots.KEY_TICKS,
 	AcceptanceScreenshots.KEY_END,
 	AcceptanceViewFlatCheck.KEY_SECONDS, "flight_test_answers", "expected_preset",
 	AcceptancePresetChanges.KEY, AcceptancePauseCheck.KEY_TICK, AcceptancePauseCheck.KEY_SECONDS,
