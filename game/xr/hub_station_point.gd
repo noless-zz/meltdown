@@ -1,0 +1,75 @@
+class_name HubStationPoint
+extends RefCounted
+
+## The aim inside the station in use (#1366, #1367, #1710; CRW-2, PLT-5): the
+## drawing's `point_on` turns the ray into a point on its face, the hub text's
+## `slot_at` names the slot or node nearest it (the closest winning), and a
+## `HubPointHold` keeps the one selected until the aim is clearly on another.
+## Only a slot the aim newly reaches is selected, so a still hand does not
+## undo a stick step. Split from `HubStations` to keep that file short.
+
+var hold: HubPointHold
+## The slot the aim was last on, or "".
+var pointed: String = ""
+var _station: String = ""
+
+
+func _init(template: Dictionary) -> void:
+	hold = HubPointHold.new(template)
+
+
+func advance(seconds: float) -> void:
+	hold.advance(seconds)
+
+
+## One frame of the aim from `origin` along `direction` (in the space of
+## `room`) on `drawn`, the drawing of `hub`'s station `station`. Selects
+## through the hub text's `point_slot` a slot the aim newly reaches and
+## returns whether it did; `pointed` names the slot the aim is on.
+func point(hub: Object, station: String, drawn: Node3D, room: Node, origin: Vector3, direction: Vector3) -> bool:
+	if station != _station:
+		hold.reset()
+		pointed = ""
+		_station = station
+	if drawn == null or not drawn.call("can_point") or not hub.has_method("point_slot"):
+		pointed = ""
+		return false
+	var along: Vector3 = hold.look(direction)
+	var slot: String = hold.keep(nearest(hub, drawn, room, origin, along), miss_of(drawn, room, origin, along))
+	var selects: bool = slot != pointed and slot != ""
+	if selects:
+		# Aimed straight at the slot kept, so the hub text's own pick lands on it.
+		var at: Variant = drawn.call("point_on", origin, place(drawn, room, slot) - origin, room)
+		if at != null:
+			hub.call("point_slot", at)
+	pointed = slot
+	return selects
+
+
+## The slot or node `hub`'s pick finds nearest the ray on `drawn`, or "".
+static func nearest(hub: Object, drawn: Node3D, room: Node, origin: Vector3, direction: Vector3) -> String:
+	var at: Variant = drawn.call("point_on", origin, direction, room)
+	return str(hub.call("slot_at", at)) if at is Vector2 else ""
+
+
+## The drawn slots or tree nodes of `drawn`, by id.
+static func spots(drawn: Node3D) -> Dictionary[String, Node3D]:
+	if drawn is HubFittingView:
+		return (drawn as HubFittingView).slot_nodes
+	if drawn is HubTreeView:
+		return (drawn as HubTreeView).nodes
+	return {}
+
+
+## Where slot `id` of `drawn` is, in the space of `room`.
+static func place(drawn: Node3D, room: Node, id: String) -> Vector3:
+	return HubScreenMeasure.in_space_of(spots(drawn)[id], room).origin
+
+
+## A slot's angle in degrees off the ray from `origin` along `direction`;
+## INF for one not drawn on `drawn`.
+static func miss_of(drawn: Node3D, room: Node, origin: Vector3, direction: Vector3) -> Callable:
+	return func(id: String) -> float:
+		if not spots(drawn).has(id):
+			return INF
+		return rad_to_deg(direction.angle_to(place(drawn, room, id) - origin))

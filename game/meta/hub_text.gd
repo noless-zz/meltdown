@@ -56,6 +56,10 @@ var face: String = HubLocker.TREE
 ## step asks for them a dozen times and the model has not changed in between.
 var _kept_rows: Array[Dictionary] = []
 var _kept_for: String = ""
+## The node the Workbench tree's window stays on while the aim selects (#1710),
+## or null to follow the selection: a window that scrolled to each node the aim
+## reached slid the next node under the ray, and the selection with it.
+var _window_on: Variant = null
 
 
 func _init(p_model: HubModel) -> void:
@@ -107,6 +111,8 @@ func selected_line() -> int:
 func move(delta: int) -> void:
 	if delta == 0:
 		_kept_for = ""
+	else:
+		_window_on = null  # The stick scrolls the tree to what it selects again.
 	var count: int = _selectable().size()
 	row = clampi(row + delta, 0, count - 1) if count > 0 else -1
 	_scroll()
@@ -198,7 +204,7 @@ func back() -> bool:
 ## the Workbench tree's node there (#1367), or "".
 func slot_at(at: Vector2) -> String:
 	if _tree():
-		return HubCraftTree.node_at(model, HubCraftTree.selected_node(_rows(), selected_line() - 1), at)
+		return HubCraftTree.node_at(model, str(_window_on) if _window_on != null else HubCraftTree.selected_node(_rows(), selected_line() - 1), at)
 	return HubFitBay.slot_at(model, at) if station == HubFitBay.STATION and fit_slot == "" else ""
 
 
@@ -206,6 +212,8 @@ func slot_at(at: Vector2) -> String:
 func point_slot(at: Vector2) -> String:
 	var slot: String = slot_at(at)
 	if slot != "" and _tree():
+		if _window_on == null:
+			_window_on = HubCraftTree.selected_node(_rows(), selected_line() - 1)
 		row = HubCraftTree.selectable_index(_rows(), slot)
 		_scroll()
 	elif slot != "":
@@ -219,7 +227,7 @@ func drawing() -> Dictionary:
 	if _locker():
 		return HubLocker.drawing(model, _rows(), selected_line() - 1)
 	if _tree():
-		return HubCraftTree.drawing(model, _rows(), selected_line() - 1)
+		return HubCraftTree.drawing(model, _rows(), selected_line() - 1, _window_on)
 	if HubBoard.shows(model, station):
 		return HubBoard.drawing(model, station, _rows(), selected_line() - 1)
 	if station != HubFitBay.STATION:
@@ -290,6 +298,7 @@ func _selectable() -> Array[int]:
 
 ## Selects the first selectable row and shows the top of the rows.
 func _first_row() -> void:
+	_window_on = null
 	row = 0 if not _selectable().is_empty() else -1
 	top = 0
 	_scroll()

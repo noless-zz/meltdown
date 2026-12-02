@@ -123,13 +123,15 @@ static func window_middle(model: HubModel, selected: String) -> float:
 ## "edge_width_m", "text_floor_m", "row_icons": one icon ({} for none) per row,
 ## "bands": the branches' places (`HubTreeCaption.bands`), "caption": the
 ## selected node's (`HubTreeCaption.of`) or row's (`of_row`), #1556}. `at` is metres
-## on the screen's face. {} when the hub file draws no tree.
-static func drawing(model: HubModel, rows: Array[Dictionary], selected: int) -> Dictionary:
+## on the screen's face. {} when the hub file draws no tree. The window is
+## scrolled to the selected node, or to node `window_on` when one is given
+## (`HubText` holds it still while the aim selects, #1710).
+static func drawing(model: HubModel, rows: Array[Dictionary], selected: int, window_on: Variant = null) -> Dictionary:
 	var layout: HubTreeLayout = model.config.craft_tree
 	if not layout.has_tree():
 		return {}
 	var chosen: String = selected_node(rows, selected)
-	var placed: Dictionary[String, Vector2] = on_face(model, chosen)
+	var placed: Dictionary[String, Vector2] = on_face(model, chosen if window_on == null else str(window_on))
 	var half: float = layout.window_m * 0.5
 	var nodes: Array[Dictionary] = []
 	for id: String in order(model):

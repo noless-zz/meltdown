@@ -57,8 +57,8 @@ var _screens: Dictionary[String, HubStationScreen] = {}
 var stepper: HubStickRepeat
 var _reason: String = ""
 var _pointed: String = ""
-## The slot the aim was last on inside a station, as `_pointed` for stations.
-var _pointed_slot: String = ""
+## The aim inside the station in use, held steady (#1710).
+var aim_point: HubStationPoint
 var _room: HubRoom
 var _screen_look: Dictionary = {}
 var _icons: HubIcons
@@ -81,6 +81,7 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 	_room = room
 	_screen_look = screen
 	stepper = HubStickRepeat.new(_template)
+	aim_point = HubStationPoint.new(_template)
 	if room == null or not room.is_built():
 		return
 	_icons = HubIcons.load_file()
@@ -109,6 +110,7 @@ func _process(delta: float) -> void:
 ## forward, the others back.
 func advance(seconds: float) -> void:
 	stepper.advance(seconds)
+	aim_point.advance(seconds)
 	for id: String in ids:
 		_screens[id].advance(seconds)
 	if keep != null:
@@ -254,19 +256,11 @@ func board_view(id: String) -> HubBoardView:
 	return _views.get(id, null) as HubBoardView
 
 
-## Only a slot the aim newly reaches is selected, so a still hand does not
-## undo a stick step.
+## `HubStationPoint` picks, holds and selects; a new selection is drawn.
 func _point_in_station(origin: Vector3, direction: Vector3) -> String:
-	var drawn: Node3D = _views.get(in_use, null)
-	var at: Variant = null
-	if drawn != null and drawn.call("can_point") and hub.has_method("point_slot"):
-		at = drawn.call("point_on", origin, direction, _room)
-	var slot: String = hub.call("slot_at", at) if at != null else ""
-	if slot != _pointed_slot and slot != "":
-		hub.call("point_slot", at)
+	if aim_point.point(hub, in_use, _views.get(in_use, null), _room, origin, direction):
 		_refresh()
-	_pointed_slot = slot
-	return slot
+	return aim_point.pointed
 
 
 func _choose(acted: String) -> void:
