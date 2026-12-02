@@ -88,7 +88,7 @@ func test_the_check_fails_a_console_never_fed_in_flight() -> String:
 	return ""
 
 
-func test_the_check_fails_a_drawn_panel_a_moved_read_out_and_a_spilling_caption() -> String:
+func test_the_check_fails_a_drawn_panel_a_moved_read_out_a_spilling_caption_and_crowded_plates() -> String:
 	var check: GDScript = load(CHECK_SCRIPT)
 	var session: LocalSession = LocalSession.new()
 	var weapon: WeaponDef = WeaponDef.new()
@@ -116,6 +116,15 @@ func test_the_check_fails_a_drawn_panel_a_moved_read_out_and_a_spilling_caption(
 		frame.set_spec(spec)
 	var spilled: Array = check.judge_presets(frame, session, panel, {}, wide, 1, func(_n: int) -> String: return "")
 	ConsoleReadouts.of_frame(frame).show_values(ConsoleReadoutValues.new())
+	var crowded: Callable = func(number: int) -> void:
+		var spec: CockpitSpec = CockpitSpec.for_preset(ComfortPresetFiles.load_number(number))
+		if number == 4:
+			for readout: CockpitReadout in spec.readouts:
+				if readout.id == "miners":
+					readout.yaw_deg -= 3.0  # Onto the carried plate (#1689).
+		frame.set_spec(spec)
+	var crowd: Array = check.judge_presets(frame, session, panel, {}, crowded, 1, func(_n: int) -> String: return "")
+	ConsoleReadouts.of_frame(frame).show_values(ConsoleReadoutValues.new())
 	var passed: Array = check.judge_presets(frame, session, panel, {}, reset, 1, func(_n: int) -> String: return "")
 	panel.free()
 	frame.free()
@@ -125,6 +134,8 @@ func test_the_check_fails_a_drawn_panel_a_moved_read_out_and_a_spilling_caption(
 		return "a moved slot gave %s" % [shifted]
 	if spilled[0] != AcceptanceReport.RESULT_FAIL or str(spilled[1]) != "preset 2: primary_1 caption reaches outside its plate":
 		return "a caption wider than its plate gave %s" % [spilled]
+	if crowd[0] != AcceptanceReport.RESULT_FAIL or str(crowd[1]) != "preset 4: carried plate and miners plate overlap":
+		return "plates moved onto each other gave %s" % [crowd]
 	if passed[0] != AcceptanceReport.RESULT_PASS:
 		return "a console in place with no panel drawn gave %s" % [passed]
 	return ""
