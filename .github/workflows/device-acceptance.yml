@@ -86,9 +86,12 @@ jobs:
     env:
       GODOT_PATH: ${{ vars.GODOT_PATH }}
     steps:
+      # The simulator runs the game from source, and its media are Git LFS files
+      # (ARC-5, #1621). The runner keeps .git/lfs between runs, so no cache.
       - uses: actions/checkout@v4
         with:
           ref: main
+          lfs: true
 
       - name: Check the suite name
         run: |

@@ -56,6 +56,11 @@ jobs:
       - name: Check the device acceptance workflow
         run: tools/check_device_workflow.sh
 
+      # Files over 1 MB go through Git LFS (ARC-5, #1621). Reads the committed
+      # blobs, so this job needs no LFS download.
+      - name: Check for large files outside Git LFS
+        run: tools/check_large_files.sh
+
       # Every tools/test_*.sh, found by name, so a new tool test runs without
       # another workflow change (#619). All of them run even after a failure,
       # and the step ends naming each script that failed. They need only bash,
@@ -101,6 +106,10 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
+        if: needs.scope.outputs.devlog_only != 'true'
+
+      # The media are Git LFS files (ARC-5, #1621): without them Godot imports pointers.
+      - uses: ./.github/actions/lfs-pull
         if: needs.scope.outputs.devlog_only != 'true'
 
       - name: Download Godot
@@ -188,6 +197,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      # The media are Git LFS files (ARC-5, #1621): without them Godot exports pointers.
+      - uses: ./.github/actions/lfs-pull
 
       - name: Download Godot and export templates
         run: |
@@ -318,6 +330,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The media are Git LFS files (ARC-5, #1621): without them Godot exports pointers.
+      - uses: ./.github/actions/lfs-pull
+
       - name: Download Godot and export templates
         run: |
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
@@ -407,6 +422,10 @@ jobs:
       - name: See whether only devlog entries changed
         id: scope
         run: tools/ci_scope.sh "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      # The media are Git LFS files (ARC-5, #1621): without them Godot imports pointers.
+      - uses: ./.github/actions/lfs-pull
+        if: steps.scope.outputs.devlog_only != 'true'
 
       - name: Install Monado, software Vulkan and a virtual display
         if: steps.scope.outputs.devlog_only != 'true'
