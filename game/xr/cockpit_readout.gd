@@ -150,8 +150,7 @@ static func _parse_look(data: Dictionary, readout: CockpitReadout) -> String:
 	return ""
 
 
-## The yaw/pitch box the plate covers seen from the eye, degrees.
+## The yaw/pitch box the plate covers seen from the eye, degrees, as drawn
+## (`ConsoleBoxes.plate_rect`).
 func seen_rect() -> Rect2:
-	var half: Vector2 = Vector2(rad_to_deg(atan(size_m.x * 0.5 / distance_m)),
-		rad_to_deg(atan(size_m.y * 0.5 / distance_m)))
-	return Rect2(Vector2(yaw_deg, pitch_deg) - half, half * 2.0)
+	return ConsoleBoxes.plate_rect(yaw_deg, pitch_deg, distance_m, size_m)

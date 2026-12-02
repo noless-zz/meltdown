@@ -16,12 +16,6 @@ static func _specs() -> Array[CockpitSpec]:
 	return specs
 
 
-static func _instrument_rect(instrument: CockpitInstrument) -> Rect2:
-	var half: Vector2 = Vector2(rad_to_deg(atan(instrument.size_m.x * 0.5 / instrument.distance_m)),
-		rad_to_deg(atan(instrument.size_m.y * 0.5 / instrument.distance_m)))
-	return Rect2(Vector2(instrument.yaw_deg, instrument.pitch_deg) - half, half * 2.0)
-
-
 static func _panel_text_deg() -> float:
 	var height: float = float(StatusPanel.SMALL_FONT) * StatusPanel.PIXEL_SIZE
 	var placed: Transform3D = StatusPanelLook.placement(StatusPanelLook.shared())
@@ -62,7 +56,7 @@ func test_the_read_outs_clear_each_other_the_gauges_the_dash_the_panel_and_the_m
 	for spec: CockpitSpec in _specs():
 		var taken: Array[Rect2] = []
 		for instrument: CockpitInstrument in spec.instruments:
-			taken.append(_instrument_rect(instrument))
+			taken.append(instrument.seen_rect())
 		for readout: CockpitReadout in spec.readouts:
 			var rect: Rect2 = readout.seen_rect()
 			for other: Rect2 in taken:

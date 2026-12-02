@@ -3,7 +3,8 @@ extends RefCounted
 ## Cockpit files may declare instruments that read `ShipGauges` (#1216,
 ## ARC-4): a valid list parses, every kind of bad entry is rejected naming the
 ## file and the field, and since #1461 every shipped file declares hull,
-## shield and energy with their looks.
+## shield and energy with their places; how they look is the console look
+## data's (#1685), and the keys that set it here are refused (#1689).
 
 const DIR: String = "res://xr/cockpits/"
 const ENTRY: String = '{"id": "hull_dial", "gauge": "hull", "yaw_deg": -20, "pitch_deg": -30}'
@@ -88,12 +89,6 @@ func test_each_bad_look_key_is_rejected_naming_the_field() -> String:
 		'"size_m": [0.05, 0.5]}': "instruments[0].size_m has 0.5",
 		'"label": 7}': "instruments[0].label must be a text",
 		'"label": "HULL INTEGRITY NOW"}': "instruments[0].label must be a text of at most",
-		'"color": [1, 0]}': "instruments[0].color must be an array of three numbers",
-		'"low_color": [1, 2, 0]}': "instruments[0].low_color has 2",
-		'"low_below": 1.5}': "instruments[0].low_below is 1.5",
-		'"low_pulse_s": 0.5}': "instruments[0].low_pulse_s is 0.5",
-		'"low_pulse_min": 0.2}': "instruments[0].low_pulse_min is 0.2",
-		'"low_pulse_min": false}': "instruments[0].low_pulse_min must be a number",
 	}
 	for tail: String in bad:
 		var spec: CockpitSpec = CockpitSpec.parse_json(_with("[%s%s]" % [start, tail]))
@@ -113,20 +108,49 @@ func test_an_instrument_behind_the_shell_is_rejected() -> String:
 
 func test_the_look_keys_parse_with_defaults_for_the_rest() -> String:
 	var spec: CockpitSpec = CockpitSpec.parse_json(_with('[%s, %s]' % [ENTRY,
-		'{"id": "e", "gauge": "energy", "yaw_deg": 20, "pitch_deg": -30, "distance_m": 0.4, "size_m": [0.07, 0.03], "label": "ENERGY", "color": [0, 1, 0], "low_color": [1, 0, 0], "low_below": 0.2, "low_pulse_s": 2, "low_pulse_min": 0.8}']))
+		'{"id": "e", "gauge": "energy", "yaw_deg": 20, "pitch_deg": -30, "distance_m": 0.4, "size_m": [0.07, 0.03], "label": "ENERGY"}']))
 	if spec.error != "":
 		return spec.error
 	var plain: CockpitInstrument = spec.instruments[0]
 	var full: CockpitInstrument = spec.instruments[1]
 	var defaults: CockpitInstrument = CockpitInstrument.new()
-	if plain.distance_m != defaults.distance_m or plain.size_m != defaults.size_m or plain.label != "" \
-			or plain.low_below != defaults.low_below or plain.color != defaults.color:
+	if plain.distance_m != defaults.distance_m or plain.size_m != defaults.size_m or plain.label != "":
 		return "an entry without look keys did not take the defaults"
 	if not is_equal_approx(full.distance_m, 0.4) or not full.size_m.is_equal_approx(Vector2(0.07, 0.03)) \
-			or full.label != "ENERGY" or full.color != Color(0, 1, 0) or full.low_color != Color(1, 0, 0) \
-			or not is_equal_approx(full.low_below, 0.2) or not is_equal_approx(full.low_pulse_s, 2.0) \
-			or not is_equal_approx(full.low_pulse_min, 0.8):
+			or full.label != "ENERGY":
 		return "the look keys read %s %s %s" % [full.distance_m, full.size_m, full.label]
+	return ""
+
+
+# #1689: the colour, threshold and pulse keys moved to the console look data
+# in #1685. A cockpit file that still sets one is refused naming the key and
+# where the look now lives, so it cannot seem to change what is not read.
+func test_a_key_that_moved_to_the_gauge_look_is_refused_naming_where_it_went() -> String:
+	var start: String = '[{"id": "a", "gauge": "hull", "yaw_deg": 0, "pitch_deg": -34, '
+	var values: Dictionary = {"color": "[0.55, 0.95, 1.0]", "low_color": "[1.0, 0.45, 0.25]",
+		"low_below": "0.25", "low_pulse_s": "1.6", "low_pulse_min": "0.7"}
+	if values.keys() != CockpitInstrument.MOVED_KEYS:
+		return "the case list %s is not the moved keys %s" % [values.keys(), CockpitInstrument.MOVED_KEYS]
+	for key: String in values:
+		var spec: CockpitSpec = CockpitSpec.parse_json(_with('%s"%s": %s}]' % [start, key, values[key]]))
+		var want: String = "instruments[0].%s is no longer read here; the gauge's look is in %s" % [
+			key, CockpitInstrument.LOOK_FILE]
+		if not spec.error.contains(want):
+			return "%s gives '%s'" % [key, spec.error]
+	return ""
+
+
+func test_a_shipped_cockpit_file_with_a_moved_key_put_back_is_refused() -> String:
+	for file: String in DirAccess.get_files_at(DIR):
+		if not file.ends_with(".json"):
+			continue
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + file))
+		if CockpitSpec.parse_json(JSON.stringify(data)).error != "":
+			return "%s does not parse as shipped" % file
+		(data[CockpitInstrument.LIST_KEY][1] as Dictionary)["low_pulse_s"] = 1.6
+		var error: String = CockpitSpec.parse_json(JSON.stringify(data)).error
+		if not error.contains("instruments[1].low_pulse_s is no longer read here"):
+			return "%s with low_pulse_s put back gives '%s'" % [file, error]
 	return ""
 
 

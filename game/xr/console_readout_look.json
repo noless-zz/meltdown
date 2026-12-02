@@ -1,7 +1,7 @@
 {
 	"icon_deg": 1.7,
-	"row_y_share": 0.16,
-	"caption_y_share": -0.22,
+	"row_y_share": 0.22,
+	"caption_y_share": -0.28,
 	"count_gap_share": 0.15,
 	"item_gap_share": 0.45,
 	"mark_share": 0.5,

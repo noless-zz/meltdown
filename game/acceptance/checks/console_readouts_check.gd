@@ -14,8 +14,9 @@ extends RefCounted
 ## scene's own `set_comfort_preset` builds that cockpit, this frame's values
 ## are shown on it, and every weapon slot, the held part and the carried count
 ## must read what the core holds, each read-out in the same place and span as
-## on preset 1. No caption, value or bar may run off its own plate
-## (`ConsoleBoxes.spill_problem`, #1684). No node of the floating status
+## on preset 1. No plate may meet another, and no caption, value or bar may
+## run off its own plate or meet another part (`ConsoleBoxes.overlap_problem`,
+## #1684, #1689). No node of the floating status
 ## panel may draw. One screenshot
 ## per preset, `<step id>_preset<n>.png` under `m6/`. The preset in force
 ## before is put back; the simulation never notices (the step's `final_hash`).
@@ -75,8 +76,8 @@ static func judge_presets(frame: CockpitFrame, session: LocalSession, panel: Sta
 		ConsoleReadouts.feed(frame, values)
 		var found: String = _preset_problem(console, want, first, number, measurements)
 		if found == "" and console != null:
-			found = ConsoleBoxes.spill_problem(ConsoleBoxes.boxes(ConsoleGauges.of_frame(frame), console))
-			measurements["preset%d_spill" % number] = found
+			found = ConsoleBoxes.overlap_problem(ConsoleBoxes.boxes(ConsoleGauges.of_frame(frame), console))
+			measurements["preset%d_overlap" % number] = found
 		if problem == "" and found != "":
 			problem = "preset %d: %s" % [number, found]
 		shots.append(str(shoot.call(number)))

@@ -57,21 +57,18 @@
 	],
 	"map_mount": {"yaw_deg": 27, "pitch_deg": -10, "distance_m": 0.4, "size_m": 0.075},
 	"instruments": [
-		{"id": "hull_bar", "gauge": "hull", "yaw_deg": 0, "pitch_deg": -34, "distance_m": 0.38, "size_m": [0.0693, 0.0358], "label": "HULL",
-			"color": [0.55, 0.95, 1.0], "low_color": [1.0, 0.45, 0.25], "low_below": 0.25, "low_pulse_s": 1.6, "low_pulse_min": 0.7},
-		{"id": "shield_bar", "gauge": "shield", "yaw_deg": 11.5, "pitch_deg": -34, "distance_m": 0.38, "size_m": [0.0693, 0.0358], "label": "SHIELD",
-			"color": [0.55, 0.95, 1.0], "low_color": [1.0, 0.45, 0.25], "low_below": 0.25, "low_pulse_s": 1.6, "low_pulse_min": 0.7},
-		{"id": "energy_bar", "gauge": "energy", "yaw_deg": 23, "pitch_deg": -34, "distance_m": 0.38, "size_m": [0.0693, 0.0358], "label": "ENERGY",
-			"color": [0.55, 0.95, 1.0], "low_color": [1.0, 0.45, 0.25], "low_below": 0.25, "low_pulse_s": 1.6, "low_pulse_min": 0.7}
+		{"id": "hull_bar", "gauge": "hull", "yaw_deg": 1.5, "pitch_deg": -34, "distance_m": 0.38, "size_m": [0.0693, 0.0357], "label": "HULL"},
+		{"id": "shield_bar", "gauge": "shield", "yaw_deg": 14.95, "pitch_deg": -34, "distance_m": 0.38, "size_m": [0.0693, 0.0357], "label": "SHIELD"},
+		{"id": "energy_bar", "gauge": "energy", "yaw_deg": 28.4, "pitch_deg": -34, "distance_m": 0.38, "size_m": [0.0693, 0.0357], "label": "ENERGY"}
 	],
 	"readouts": [
-		{"id": "primary_1", "shows": "primary", "slot": 1, "yaw_deg": -1.1, "pitch_deg": -29.0, "distance_m": 0.38, "size_m": [0.0545, 0.0239], "label": "PRI 1"},
-		{"id": "primary_2", "shows": "primary", "slot": 2, "yaw_deg": 7.7, "pitch_deg": -29.0, "distance_m": 0.38, "size_m": [0.0545, 0.0239], "label": "PRI 2"},
-		{"id": "secondary_1", "shows": "secondary", "slot": 1, "yaw_deg": 16.5, "pitch_deg": -29.0, "distance_m": 0.38, "size_m": [0.0545, 0.0239], "label": "SEC 1"},
-		{"id": "secondary_2", "shows": "secondary", "slot": 2, "yaw_deg": 25.3, "pitch_deg": -29.0, "distance_m": 0.38, "size_m": [0.0545, 0.0239], "label": "SEC 2"},
-		{"id": "held", "shows": "held", "yaw_deg": -1.1, "pitch_deg": -38.8, "distance_m": 0.38, "size_m": [0.0545, 0.0239], "label": "HELD"},
-		{"id": "carried", "shows": "carried", "yaw_deg": 10.1, "pitch_deg": -38.8, "distance_m": 0.38, "size_m": [0.0866, 0.0239], "label": "CARRIED"},
-		{"id": "miners", "shows": "miners", "yaw_deg": 21.0, "pitch_deg": -38.8, "distance_m": 0.38, "size_m": [0.0465, 0.0239], "label": "MINERS"},
-		{"id": "countdown", "shows": "countdown", "yaw_deg": 29.5, "pitch_deg": -38.8, "distance_m": 0.38, "size_m": [0.0598, 0.0239], "label": "MELTDOWN"}
+		{"id": "primary_1", "shows": "primary", "slot": 1, "yaw_deg": -0.45, "pitch_deg": -28, "distance_m": 0.38, "size_m": [0.0544, 0.0328], "label": "PRI 1"},
+		{"id": "primary_2", "shows": "primary", "slot": 2, "yaw_deg": 9.5, "pitch_deg": -28, "distance_m": 0.38, "size_m": [0.0544, 0.0328], "label": "PRI 2"},
+		{"id": "secondary_1", "shows": "secondary", "slot": 1, "yaw_deg": 19.45, "pitch_deg": -28, "distance_m": 0.38, "size_m": [0.0544, 0.0328], "label": "SEC 1"},
+		{"id": "secondary_2", "shows": "secondary", "slot": 2, "yaw_deg": 29.4, "pitch_deg": -28, "distance_m": 0.38, "size_m": [0.0544, 0.0328], "label": "SEC 2"},
+		{"id": "held", "shows": "held", "yaw_deg": -10.4, "pitch_deg": -42, "distance_m": 0.38, "size_m": [0.0399, 0.0328], "label": "HELD"},
+		{"id": "carried", "shows": "carried", "yaw_deg": 3.35, "pitch_deg": -42, "distance_m": 0.38, "size_m": [0.0865, 0.0328], "label": "CARRIED"},
+		{"id": "miners", "shows": "miners", "yaw_deg": 17.95, "pitch_deg": -42, "distance_m": 0.38, "size_m": [0.0465, 0.0328], "label": "MINERS"},
+		{"id": "countdown", "shows": "countdown", "yaw_deg": 29.6, "pitch_deg": -42, "distance_m": 0.38, "size_m": [0.0599, 0.0328], "label": "MELTDOWN"}
 	]
 }

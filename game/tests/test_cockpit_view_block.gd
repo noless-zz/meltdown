@@ -108,11 +108,7 @@ func test_the_console_rests_on_preset_4s_dash_edge() -> String:
 	items.append_array(spec.instruments)
 	items.append_array(spec.readouts)
 	for item: Variant in items:
-		var distance: float = item.get("distance_m")
-		var size: Vector2 = item.get("size_m")
-		var half: Vector2 = Vector2(rad_to_deg(atan(size.x * 0.5 / distance)), rad_to_deg(atan(size.y * 0.5 / distance)))
-		var centre: Vector2 = Vector2(item.get("yaw_deg"), item.get("pitch_deg"))
-		var rect: Rect2 = Rect2(centre - half, half * 2.0)
+		var rect: Rect2 = item.call("seen_rect")
 		console = rect if first else console.merge(rect)
 		first = false
 	if first:

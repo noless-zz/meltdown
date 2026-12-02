@@ -1,12 +1,12 @@
 extends RefCounted
 
-## Nothing drawn on the console runs off its own plate (#1684, #1686, GFX-2,
+## Nothing drawn on the console shares space (#1684, #1686, #1689, GFX-2,
 ## CMF-8, ARC-4): on all four cockpits, with every read-out at each value and
-## cue the shipped data can give it, every caption, icon, number and bar stays
-## on its own plate, no line is longer than the look's text limit, and each
-## gauge's caption clears its bar. The measuring itself (`ConsoleBoxes`) is
-## checked on made-up consoles too, including plates that
-## overlap, which the shipped cockpit files still do (#1684's follow-up).
+## cue the shipped data can give it, no plate meets another, every caption,
+## icon, number and bar stays on its own plate and clear of its neighbours, no
+## line is longer than the look's text limit, and each gauge's caption clears
+## its bar. The measuring itself (`ConsoleBoxes`) is checked on made-up
+## consoles too, including plates that overlap.
 
 const COCKPITS: Array[String] = ["anchored", "guided", "open", "glass"]
 ## Far more than a level holds, so a count never reads wider in flight.
@@ -77,7 +77,7 @@ static func _turns() -> int:
 	return maxi(_weapons().size(), _part_ids().size()) * 2
 
 
-func test_no_picture_or_text_runs_off_its_plate_on_any_cockpit_at_any_shipped_value() -> String:
+func test_nothing_on_the_console_overlaps_on_any_cockpit_at_any_shipped_value() -> String:
 	for cockpit: String in COCKPITS:
 		var spec: CockpitSpec = _spec(cockpit)
 		if spec.error != "":
@@ -87,7 +87,7 @@ func test_no_picture_or_text_runs_off_its_plate_on_any_cockpit_at_any_shipped_va
 		var problem: String = ""
 		for turn: int in _turns():
 			readouts.show_values(_values(turn))
-			problem = ConsoleBoxes.spill_problem(ConsoleBoxes.boxes(gauges, readouts))
+			problem = ConsoleBoxes.overlap_problem(ConsoleBoxes.boxes(gauges, readouts))
 			if problem != "":
 				problem = "turn %d: %s" % [turn, problem]
 				break
