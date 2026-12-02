@@ -51,4 +51,5 @@ static func shot(ship: ShipState, index: int, slot: int, weapon: WeaponDef) -> P
 	projectile.seek_turn_rate = weapon.seek_turn_rate
 	projectile.seek_cone_degrees = weapon.seek_cone_degrees
 	projectile.blast_radius = weapon.blast_radius
+	projectile.light_ticks = weapon.light_ticks()
 	return projectile
