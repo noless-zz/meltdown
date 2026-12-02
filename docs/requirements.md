@@ -64,7 +64,7 @@ A run lasts 20-30 minutes and ends in escape or loss of the ship.
 | CRF-6 | Upgrades form a tech tree with separate branches (weapons, defence, engines, utility). An upgrade needs the one before it and a component cost. The tree is data. | S |
 | CRF-7 | Higher tiers need components that only deeper levels and riskier shafts drop, so progress in the tree follows progress in depth. | S |
 | CRW-1 | Rescued miners join the hub ship as crew with a role that unlocks a permanent benefit. | M |
-| CRW-2 | The hub is a small room where the player views crew, unlocks and statistics, crafts and fits upgrades (CRF-3, CRF-4) and launches runs. | S |
+| CRW-2 | The hub is a small base, a main room with at most a side room or two off it (such as a tavern for the crew), where the player views crew, unlocks and statistics, crafts and fits upgrades (CRF-3, CRF-4) and launches runs. | S |
 | CRW-3 | Permanent progression widens options and never trivialises early levels. | S |
 | GEN-1 | Levels are assembled from hand-authored room and tunnel modules joined at standard connectors, from one seed. | M |
 | GEN-2 | The same seed always produces the same level on every device. | M |
