@@ -235,6 +235,9 @@ var settle_seconds: float = 0.0
 var measure_seconds: float = 0.0
 var max_over_budget_share: float = 0.0
 var budget_slack_ms: float = 0.0
+## The whole frame is judged by dropped frames alone (PRF-3, #1616): the
+## over-budget share and p99 are reported, not judged. For the 25-minute soak.
+var judge_by_dropped_frames: bool = false
 ## The replay starts again from its first tick each time it ends, until the
 ## frame_budget check's seconds have passed (#788, `AcceptanceLoopReplay`).
 var loop_replay: bool = false
