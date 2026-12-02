@@ -15,6 +15,10 @@ extends Node3D
 ## stands in the template's card box beside it. The picture's share of paint
 ## is measured over the picture side.
 ##
+## Since #1709 the picture has the face's whole width and the card stands on
+## an add-on panel under the screen; each band carries its branch's name at
+## its foot (`legends`), so the colours have a legend.
+##
 ## It hangs on the tree view and draws the hub text's tree drawing: it
 ## reads no profile, writes no simulation state (MP-2) and reads no comfort
 ## setting (ARC-3). The stick, the press and the aim go through the same hub
@@ -41,6 +45,8 @@ var node_share: float = 0.0
 ## Branch to its band and stripe, made once.
 var bands: Dictionary[String, MeshInstance3D] = {}
 var stripes: Dictionary[String, MeshInstance3D] = {}
+## Branch to the name written on its band's foot (#1709), made once.
+var legends: Dictionary[String, Label3D] = {}
 var card: HubItemCardView
 ## How far right of the face's middle the tree's middle is drawn (the
 ## template's picture side); the tree view moves its nodes by as much.
@@ -49,6 +55,7 @@ var offset_x: float = 0.0
 var _look: Dictionary
 var _template: Dictionary
 var _screen_color: Color
+var _screen: Dictionary
 var _band_rects: Array[Rect2] = []
 var _face: Vector2 = Vector2.ONE
 var _planned: Dictionary = {}
@@ -66,6 +73,10 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int, look: Dictionary = 
 		stripes[branch] = HubFlat.box(Vector3.ZERO, Vector3.ONE, (look["stripe_colors"] as Dictionary)[branch], layers, "Stripe_%s" % branch)
 		add_child(bands[branch])
 		add_child(stripes[branch])
+		legends[branch] = HubCardWords.label("Legend_%s" % branch, screen["text_color"], false, screen,
+			int(look["legend_font_size"]), layers)
+		add_child(legends[branch])
+	_screen = screen
 	card = HubItemCardView.new(icons, screen, layers, template)
 	add_child(card)
 
@@ -93,6 +104,7 @@ func fit(drawing: Dictionary, face: Vector2) -> void:
 	for branch: String in bands:
 		bands[branch].visible = false
 		stripes[branch].visible = false
+		legends[branch].visible = false
 	var colors: Array[Color] = []
 	var stripe_rects: Array[Rect2] = []
 	for band: Dictionary in drawing.get("bands", []):
@@ -105,6 +117,7 @@ func fit(drawing: Dictionary, face: Vector2) -> void:
 		stripes[branch].visible = stripe > 0.0
 		stripes[branch].position = Vector3(middle + offset_x, top - stripe * 0.5, STRIPE_Z_M)
 		stripes[branch].scale = Vector3(width, maxf(stripe, 0.0001), HubIcon.THICK_M)
+		_legend(branch, middle + offset_x, width, bottom)
 		_band_rects.append(Rect2(Vector2(float(band["left"]), bottom), Vector2(width, top - bottom)))
 		colors.append((_look["band_colors"] as Dictionary)[branch])
 		if stripe > 0.0:
@@ -119,6 +132,33 @@ func fit(drawing: Dictionary, face: Vector2) -> void:
 	_planned = HubTreePaint.plan(drawing, _face, _band_rects, stripe_rects, colors, none, no_rings, none,
 		_look, _screen_color)
 	node_share = node_area / (_face.x * _face.y)
+
+
+## Writes `branch`'s name centred at `middle` across its band, `width` wide
+## with its foot at `bottom`; a band scrolled narrower than the name shows none,
+## as its neighbour's would be overwritten.
+func _legend(branch: String, middle: float, width: float, bottom: float) -> void:
+	var label: Label3D = legends[branch]
+	var words: String = (_look["legend_names"] as Dictionary)[branch]
+	var line: float = HubCardWords.line_m(_screen, label.font_size)
+	var across: float = HubCardWords.width(words, _screen, label.font_size)
+	if across + HubCardWords.PLATE_PAD_M * 2.0 > width:
+		return
+	HubCardWords.put(label, words, middle - across * 0.5, bottom + line * 0.5 + HubCardWords.PLATE_PAD_M * 2.0, _screen)
+
+
+## The legend shown now: branch to {"text", "rect" (its box on the face, the
+## picture's middle at `offset_x`)}.
+func legend() -> Dictionary[String, Dictionary]:
+	var out: Dictionary[String, Dictionary] = {}
+	for branch: String in legends:
+		var label: Label3D = legends[branch]
+		if visible and label.visible:
+			var across: float = HubCardWords.width(label.text, _screen, label.font_size)
+			var line: float = HubCardWords.line_m(_screen, label.font_size)
+			out[branch] = {"text": label.text, "rect": Rect2(Vector2(label.position.x - across * 0.5,
+				label.position.y - line * 0.5), Vector2(across, line))}
+	return out
 
 
 ## A node's frame or icon area: square frame built, round frame ready, the

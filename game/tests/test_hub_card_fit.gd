@@ -128,7 +128,8 @@ func test_every_card_line_keeps_inside_the_card_box_on_a_new_profile() -> String
 
 
 ## The measure names the item and the line, and catches a word hung from its
-## box's middle, as the card's words were before #1713.
+## box's right edge (a word hung from its middle, as before #1713, still fits
+## the wide card of #1709).
 func test_the_measure_names_a_line_past_the_card_box() -> String:
 	var card: HubItemCardView = HubItemCardView.new(HubIcons.load_file(), HubScreenLook.load_file(), 1)
 	var template: Dictionary = HubStationTemplate.load_file()
@@ -138,10 +139,10 @@ func test_the_measure_names_a_line_past_the_card_box() -> String:
 	if result != "":
 		result = "a card that fits was refused: %s" % result
 	var name_label: Label3D = card.get_node("Name") as Label3D
-	name_label.position.x += HubStationTemplate.card_rect(template).size.x * 0.5
+	name_label.position.x += HubStationTemplate.card_rect(template).size.x
 	var moved: String = HubListMeasure.card_text_problem(card, template)
 	if result == "" and not (moved.contains("Ribbed Frame") and moved.contains("reaches")):
-		result = "a name hung from the box's middle was not caught: \"%s\"" % moved
+		result = "a name hung from the box's right edge was not caught: \"%s\"" % moved
 	card.free()
 	return result
 

@@ -10,7 +10,8 @@ const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 const TreeView: GDScript = preload("res://tests/test_hub_tree_view.gd")
 const View: GDScript = preload("res://tests/test_hub_fitting_view.gd")
 const TEMPLATE_FILES: Array[String] = ["res://xr/hub_station_template.gd", "res://xr/hub_item_card_view.gd",
-	"res://xr/hub_card_words.gd", "res://xr/hub_station_list.gd", "res://xr/hub_list_measure.gd"]
+	"res://xr/hub_card_words.gd", "res://xr/hub_station_list.gd", "res://xr/hub_list_measure.gd",
+	"res://xr/hub_card_costs.gd", "res://xr/hub_card_panel.gd"]
 
 
 static func _kinds(card: HubItemCardView) -> Array[String]:

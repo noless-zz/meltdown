@@ -28,10 +28,11 @@ func test_a_bad_template_is_refused_naming_its_key() -> String:
 		"min_target_deg": 0.1,
 		"number_join": 3,
 		"max_numbers": true,
-		"card_left_m": -0.1,
+		"card_top_m": 0.0,  # Over the picture, which has the whole screen since #1709.
+		"panel_margin_m": 0.03,
 		"picture_right_m": -0.17,
 		"card_bottom_m": 0.06,
-		"card_right_m": 0.07,
+		"card_right_m": -0.15,
 	}
 	for key: String in cases:
 		var bad: Dictionary = good.duplicate(true)

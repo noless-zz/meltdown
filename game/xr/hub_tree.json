@@ -49,5 +49,12 @@
 			0.45
 		]
 	},
-	"min_icon_deg": 1.8
+	"min_icon_deg": 1.8,
+	"legend_font_size": 26,
+	"legend_names": {
+		"weapons": "Weapons",
+		"defence": "Defence",
+		"engines": "Engines",
+		"utility": "Utility"
+	}
 }

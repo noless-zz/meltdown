@@ -21,6 +21,9 @@ extends RefCounted
 ## screenshot is saved (skipped on a headless display). Whether the tree and
 ## card read at a glance stays a headset check.
 ##
+## Each branch band wide enough for its name carries it at its foot (#1709's
+## legend); the names read go into the measurements.
+##
 ## Then the confirm and back cues (#1663): in right- and left-handed mode both
 ## stand in the template's one cue place, naming A and then X
 ## (`AcceptanceStationCuesLook`).
@@ -90,6 +93,10 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 	measurements["card_rows"] = picture.card.rows().map(func(row: Dictionary) -> String: return row["kind"])
 	measurements["card_line_m"] = snappedf(picture.card.line_m(), 0.0001)
 	measurements["cost_icons"] = picture.card.cost_icons.size()
+	var legend: Dictionary[String, Dictionary] = picture.legend()
+	measurements["legend"] = legend.keys().map(func(branch: String) -> String: return legend[branch]["text"])
+	if legend.is_empty():
+		return [AcceptanceReport.RESULT_FAIL, "no branch band on the Workbench carries its name"]
 	var least: float = icon_deg(view, hub.room)
 	measurements["icon_deg"] = snappedf(least, 0.01)
 	if least < picture.min_icon_deg():
@@ -140,7 +147,8 @@ static func screen_problem(stations: HubStations, view: HubTreeView, named: Stri
 		return "the screen still shows rows of words: %s" % [stations.texts()]
 	for found: Node in view.find_children("*", "Label3D", true, false):
 		var label: Label3D = found as Label3D
-		if HubScreenMeasure.shown_under(label, view) and label.text.strip_edges() != "" and not card.is_ancestor_of(label):
+		if HubScreenMeasure.shown_under(label, view) and label.text.strip_edges() != "" and not card.is_ancestor_of(label) \
+				and not view.picture.legends.values().has(label):  # The branches' names (#1709).
 			return "\"%s\" is written on the tree outside the card" % label.text
 	return ""
 
