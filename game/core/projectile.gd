@@ -33,6 +33,9 @@ var secondary_slot: int = -1
 var seek_turn_rate: float = 0.0
 var seek_cone_degrees: float = 0.0
 var blast_radius: float = 0.0
+## A flare in flight (#1603): ticks it burns once it sticks; 0 for any other
+## shot. Joins the hash only when set, as above.
+var light_ticks: int = 0
 
 
 func _init(p_position: Vector3 = Vector3.ZERO, p_velocity: Vector3 = Vector3.ZERO,
@@ -94,4 +97,6 @@ func state_hash() -> int:
 		parts.append(["seek", seek_turn_rate, seek_cone_degrees])
 	if blast_radius > 0.0:
 		parts.append(["blast", blast_radius])
+	if light_ticks > 0:
+		parts.append(["flare", light_ticks])
 	return hash(parts)

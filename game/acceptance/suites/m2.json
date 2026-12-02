@@ -65,6 +65,12 @@
 			"expected_hash": 2077032182
 		},
 		{
+			"id": "flare_lights",
+			"replay": "res://acceptance/replays/flare_lights.replay",
+			"checks": ["final_hash", "flare_lights"],
+			"expected_hash": 2051803586
+		},
+		{
 			"id": "hull_patch",
 			"replay": "res://acceptance/replays/hull_patch.replay",
 			"checks": ["final_hash", "hull_patch"],

@@ -68,6 +68,10 @@ var seek_cone_degrees: float = 0.0
 ## Robots within this many metres of where the shot bursts take its damage
 ## too, metres, 0..20. 0 means no blast.
 var blast_radius: float = 0.0
+## A flare (#1603, CMB-5, LGT-1): seconds it burns once it has stuck to the
+## wall it first meets, 0..600. 0 means not a flare. A flare damages nothing,
+## so it neither seeks nor bursts.
+var light_seconds: float = 0.0
 
 const SLOT_PRIMARY: String = "primary"
 const SLOT_SECONDARY: String = "secondary"
@@ -77,6 +81,9 @@ const SLOT_KIND_KEY: String = "slot_kind"
 const SECONDARY_KEYS: Array[String] = [
 	"ammo_max", "ammo_start", "seek_turn_rate", "seek_cone_degrees", "blast_radius",
 ]
+## Kept out of `SECONDARY_KEYS`, so replay lines of the other secondaries read
+## exactly as before; it too needs `slot_kind` `secondary`.
+const FLARE_KEY: String = "light_seconds"
 
 ## Every key of the data file, in the order the file lists them.
 const KEYS: Array[String] = [
@@ -116,6 +123,7 @@ const RANGES: Dictionary = {
 	"seek_turn_rate": [0.0, 720.0],
 	"seek_cone_degrees": [0.0, 90.0],
 	"blast_radius": [0.0, 20.0],
+	"light_seconds": [0.0, 600.0],
 }
 
 ## Set by `parse_json` when the text was rejected; empty otherwise.
@@ -138,7 +146,7 @@ static func parse_json(text: String) -> WeaponDef:
 	for key: Variant in data:
 		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or OPTIONAL_KEYS.has(key)
 				or FLAG_KEYS.has(key) or TEXT_KEYS.has(key) or SECONDARY_KEYS.has(key)
-				or key == SLOT_KIND_KEY):
+				or key == SLOT_KIND_KEY or key == FLARE_KEY):
 			return _failed("unknown key \"%s\"" % str(key))
 	var weapon: WeaponDef = WeaponDef.new()
 	for key: String in FLAG_KEYS:
@@ -173,7 +181,7 @@ static func _read_secondary(weapon: WeaponDef, data: Dictionary) -> String:
 		if typeof(data[SLOT_KIND_KEY]) != TYPE_STRING or not SLOT_KINDS.has(data[SLOT_KIND_KEY]):
 			return "key \"%s\" must be one of %s" % [SLOT_KIND_KEY, SLOT_KINDS]
 		weapon.slot_kind = data[SLOT_KIND_KEY]
-	for key: String in SECONDARY_KEYS:
+	for key: String in SECONDARY_KEYS + [FLARE_KEY]:
 		if not data.has(key):
 			continue
 		if not weapon.is_secondary():
@@ -185,6 +193,8 @@ static func _read_secondary(weapon: WeaponDef, data: Dictionary) -> String:
 		return "key \"ammo_start\" is %d, more than \"ammo_max\" %d" % [weapon.ammo_start, weapon.ammo_max]
 	if (weapon.seek_turn_rate > 0.0) != (weapon.seek_cone_degrees > 0.0):
 		return "key \"seek_turn_rate\" and key \"seek_cone_degrees\" must both be above 0 or both 0"
+	if weapon.is_flare() and (weapon.is_guided() or weapon.blast_radius > 0.0):
+		return "key \"%s\": a flare neither seeks nor bursts" % FLARE_KEY
 	return ""
 
 
@@ -196,6 +206,17 @@ func is_secondary() -> bool:
 ## True when each shot takes a round of ammunition.
 func uses_ammo() -> bool:
 	return ammo_max > 0
+
+
+## True for a flare (#1603): its shot sticks to a wall and burns.
+func is_flare() -> bool:
+	return light_seconds > 0.0
+
+
+## Ticks a flare of this weapon burns once stuck, never fewer than one; 0 for
+## any other weapon.
+func light_ticks() -> int:
+	return maxi(roundi(light_seconds * ShipState.TICK_RATE), 1) if is_flare() else 0
 
 
 ## True for a guided shot.
@@ -229,6 +250,9 @@ func values_hash() -> int:
 	if is_secondary():
 		values.append_array(["secondary", ammo_max, ammo_start, seek_turn_rate, seek_cone_degrees,
 			blast_radius])
+	# Only for a flare, so every other secondary keeps its hash (#1603).
+	if is_flare():
+		values.append_array(["flare", light_seconds])
 	return hash(values)
 
 

@@ -187,6 +187,9 @@ static func weapon_data(weapon: WeaponDef) -> Dictionary:
 		data[WeaponDef.SLOT_KIND_KEY] = weapon.slot_kind
 		for key: String in WeaponDef.SECONDARY_KEYS:
 			data[key] = weapon.get(key)
+	# Only for a flare, so the other secondaries' lines read as before (#1603).
+	if weapon.is_flare():
+		data[WeaponDef.FLARE_KEY] = weapon.light_seconds
 	return data
 
 
