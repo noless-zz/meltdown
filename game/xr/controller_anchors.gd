@@ -19,6 +19,9 @@ extends RefCounted
 ## throttle models rest beside each hand before it grips them: an offset from
 ## the controller's origin, right hand, each axis within `GRIPPED_REST_RANGE_M`
 ## so a typo cannot put a model out of reach. The left hand mirrors it.
+## `min_part_apart_m` (#1711, optional): a measured part this close to another
+## component's is not trusted, as when a model keeps every part at its origin
+## and every leader ends at one point; the table gives that component instead.
 
 const DEFAULT_FILE: String = "res://xr/controller_anchors.json"
 ## Every component a profile's table must give, and the node names searched for.
@@ -28,6 +31,8 @@ const COMPONENTS: Array[String] = ["stick_click", "button_upper", "button_lower"
 const SHARED_POINTS: Dictionary = {"stick_x": "stick_click", "stick_y": "stick_click"}
 const TOP_KEYS: Array[String] = ["runtime_default_profile", "node_names", "profiles"]
 const GRIPPED_REST_KEY: String = "gripped_rest"
+const MIN_APART_KEY: String = "min_part_apart_m"
+const MIN_APART_RANGE_M: Array[float] = [0.0, 0.02]
 ## The controls `gripped_rest` places, as `GrippedControlsModel.KINDS` names them.
 const GRIPPED_REST_CONTROLS: Array[String] = ["stick", "throttle"]
 const GRIPPED_REST_RANGE_M: float = 0.25
@@ -51,6 +56,7 @@ var node_names: Dictionary = {}
 var profiles: Dictionary = {}
 ## Control -> its rest offset from the right hand's origin (#789).
 var gripped_rest: Dictionary = GRIPPED_REST_DEFAULT.duplicate()
+var min_part_apart_m: float = 0.0
 ## Hand -> the anchor line last printed.
 var _logged: Dictionary = {}
 
@@ -68,7 +74,7 @@ static func parse_json(text: String) -> ControllerAnchors:
 
 static func parse_data(data: Dictionary) -> ControllerAnchors:
 	for key: Variant in data:
-		if not TOP_KEYS.has(str(key)) and str(key) != GRIPPED_REST_KEY:
+		if not TOP_KEYS.has(str(key)) and str(key) != GRIPPED_REST_KEY and str(key) != MIN_APART_KEY:
 			return _rejected("unknown key \"%s\"" % str(key))
 	for key: String in TOP_KEYS:
 		if not data.has(key):
@@ -104,6 +110,12 @@ static func parse_data(data: Dictionary) -> ControllerAnchors:
 		anchors.profiles[str(profile)] = points
 	if not anchors.profiles.has(anchors.runtime_default_profile):
 		return _rejected("runtime_default_profile \"%s\" has no table" % anchors.runtime_default_profile)
+	if data.has(MIN_APART_KEY):
+		var apart: Variant = data[MIN_APART_KEY]
+		if (typeof(apart) != TYPE_FLOAT and typeof(apart) != TYPE_INT) or float(apart) < MIN_APART_RANGE_M[0] \
+				or float(apart) > MIN_APART_RANGE_M[1]:
+			return _rejected("\"%s\" must be a number within %s" % [MIN_APART_KEY, MIN_APART_RANGE_M])
+		anchors.min_part_apart_m = float(apart)
 	if data.has(GRIPPED_REST_KEY):
 		var problem: String = anchors._read_gripped_rest(data[GRIPPED_REST_KEY])
 		if problem != "":
@@ -146,7 +158,7 @@ func resolve(root: Node, relative_to: Node3D, hand: String, profile: String, gen
 	var source: String = SOURCE_TABLE if not table.is_empty() else SOURCE_GENERIC
 	if root == null:
 		return {"points": fallback, "source": source}
-	var found: Dictionary = find_parts(root, relative_to)
+	var found: Dictionary = apart_parts(find_parts(root, relative_to), min_part_apart_m)
 	if not found.is_empty():
 		source = SOURCE_NODES
 	var line: String = "MELTDOWN_LABEL_ANCHORS hand=%s source=%s parts=%s" % [
@@ -171,6 +183,17 @@ func find_parts(model_root: Node, relative_to: Node) -> Dictionary:
 		if not part.is_empty():
 			found[component] = part[1]
 	return found
+
+
+## `parts` without any part closer than `apart` to another component's part.
+static func apart_parts(parts: Dictionary, apart: float) -> Dictionary:
+	var kept: Dictionary = {}
+	for component: Variant in parts:
+		kept[component] = parts[component]
+		for other: Variant in parts:
+			if other != component and (parts[component] as Vector3).distance_to(parts[other]) < apart:
+				kept.erase(component)
+	return kept
 
 
 ## Label points for one hand's runtime model from its measured `parts`

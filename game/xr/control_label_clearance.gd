@@ -3,8 +3,10 @@ extends RefCounted
 
 ## Whether the control labels can be read at a glance (PLT-5, #1316): seen
 ## from the eye, no label box overlaps another, either hand's, or the sphere
-## round either controller (`ControlLabelLayout`), and no leader is longer than
-## `max_leader_m`. Measured with the hands in the layout's resting grip and in
+## round either controller (`ControlLabelLayout`), no two leaders cross (#1711),
+## and no leader is longer than `max_leader_m`; in the resting grip every label
+## also lies within `view_cone_deg` of the line to its controller, so it is not
+## cut off at the edge of view (#1711). Measured with the hands in the layout's resting grip and in
 ## the same grip `close_apart_m` apart, so the check the owner asked for runs in
 ## the unit tests and in the m6 acceptance step `control_labels_clear`.
 ##
@@ -31,6 +33,8 @@ static func check(rig: Node, layout: Dictionary = ControlLabelLayout.load_file()
 		place_hands(rig, layout, pose)
 		face_all(rig, Transform3D.IDENTITY)
 		message = first_problem(rig, Transform3D.IDENTITY, layout)
+		if message == "" and pose == POSE_HELD:
+			message = first_outside_cone(rig, Transform3D.IDENTITY, layout)
 		if message != "":
 			message = "%s: %s" % [pose, message]
 			break
@@ -94,6 +98,9 @@ static func first_problem(rig: Node, eye: Transform3D, layout: Dictionary) -> St
 		for key: Variant in rects:
 			if box_meets_sphere(rects[key], centre, radius):
 				return "'%s' %s covers the %s controller" % [key, rects[key], hand]
+	message = first_crossing(view_leaders(rig, eye))
+	if message != "":
+		return message
 	var longest: float = float(layout["max_leader_m"])
 	for hand: String in HANDS:
 		var leaders: Dictionary = _labels(rig, hand).leaders()
@@ -101,6 +108,56 @@ static func first_problem(rig: Node, eye: Transform3D, layout: Dictionary) -> St
 			var length: float = ((leaders[control] as Array)[0] as Vector3).distance_to((leaders[control] as Array)[1])
 			if length > longest:
 				return "%s %s leader is %.0f mm, over %.0f" % [hand, control, length * 1000.0, longest * 1000.0]
+	return ""
+
+
+## "<hand> <control>" -> [label end, button end] of each leader as the eye at
+## `eye` sees it, in tangent units; leaders with an end behind the eye are left out.
+static func view_leaders(rig: Node, eye: Transform3D) -> Dictionary:
+	var seen: Dictionary = {}
+	for hand: String in HANDS:
+		var to_eye: Transform3D = eye.affine_inverse() * _to_rig(rig, hand)
+		var leaders: Dictionary = _labels(rig, hand).leaders()
+		for control: Variant in leaders:
+			var ends: Array[Vector2] = []
+			for point: Variant in leaders[control]:
+				var at: Vector3 = to_eye * (point as Vector3)
+				if -at.z > MIN_DEPTH_M:
+					ends.append(Vector2(at.x, at.y) / -at.z)
+			if ends.size() == 2:
+				seen["%s %s" % [hand, control]] = ends
+	return seen
+
+
+## The first two leaders that cross, by name; "" when none do. Leaders that
+## only share an end (two labels on one button) do not cross.
+static func first_crossing(leaders: Dictionary) -> String:
+	var names: Array = leaders.keys()
+	names.sort()
+	for i: int in names.size():
+		for j: int in range(i + 1, names.size()):
+			var a: Array = leaders[names[i]]
+			var b: Array = leaders[names[j]]
+			if ControlLabelOrder.segments_cross(a[0], a[1], b[0], b[1]):
+				return "the '%s' and '%s' leaders cross" % [names[i], names[j]]
+	return ""
+
+
+## The first label further than `view_cone_deg` from the line from the eye to
+## its controller's centre; "" when every label is within.
+static func first_outside_cone(rig: Node, eye: Transform3D, layout: Dictionary) -> String:
+	var cone: float = float(layout["view_cone_deg"])
+	var rects: Dictionary = view_rects(rig, eye)
+	var names: Array = rects.keys()
+	names.sort()
+	for key: Variant in names:
+		var hand: String = str(key).get_slice(" ", 0)
+		var centre: Vector3 = eye.affine_inverse() * _to_rig(rig, hand) * _labels(rig, hand).controller_centre()
+		var box: Rect2 = rects[key]
+		for corner: Vector2 in [box.position, box.end, Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y)]:
+			var off: float = rad_to_deg(Vector3(corner.x, corner.y, -1.0).angle_to(centre))
+			if off > cone:
+				return "'%s' is %.0f degrees from the %s controller, over %.0f" % [key, off, hand, cone]
 	return ""
 
 

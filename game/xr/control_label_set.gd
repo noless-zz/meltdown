@@ -11,9 +11,10 @@ extends Node3D
 ## eye, square to its view as the text is, beside the outline of the sphere
 ## round the controller (`ControlLabelLayout`, a data file), on the hand's
 ## outer side so two hands held close never share space. The column turns
-## with the eye every frame (`face`), so it reads the same
-## however the hand is held; each leader runs from its row's inner edge to its
-## part, which still moves with the hand.
+## with the eye every frame (`face`), and its rows follow their buttons as the
+## eye sees them (`ControlLabelOrder`, #1711), so no two leaders cross however
+## the hand is held; each leader runs from its row's inner edge to its own
+## part. Each label sits on a dark plate (`ControlLabelBacking`).
 ##
 ## Where pointing selects (the home base and the shaft choice, #1469) the set
 ## is put `at_base`: its labels and leaders also go on the hands layer, which
@@ -45,12 +46,12 @@ const CENTRED: Array[String] = ["stick"]
 const LABEL_FONT_SIZE: int = 32
 ## A thin dark outline keeps the white text readable over a bright tunnel.
 const LABEL_OUTLINE_SIZE: int = 4
-const LABEL_COLOR: Color = Color(1.0, 1.0, 1.0)
 const LABEL_OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0)
 const LEADER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.8)
 ## The leader stops this short of the text so it never runs into a letter.
 const LEADER_GAP: float = 0.003
 const LEADER_PREFIX: String = ControlLabelLeader.PREFIX
+const BACKING_PREFIX: String = ControlLabelBacking.PREFIX
 ## Where the eye is assumed before `face` is first called: straight behind the
 ## hand, upright, as in a neutral pose.
 const DEFAULT_EYE_LOCAL: Transform3D = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 0.5))
@@ -73,6 +74,7 @@ var _sizes: Dictionary = {}
 var _eye_local: Transform3D = DEFAULT_EYE_LOCAL
 var _alpha: float = 1.0
 var _leader_material: StandardMaterial3D = null
+var _backing_material: StandardMaterial3D = null
 var _at_base: bool = false
 
 
@@ -96,7 +98,8 @@ func set_labels(labels: Dictionary, control_points: Dictionary) -> void:
 		child.free()
 	_points.clear()
 	_sizes.clear()
-	_leader_material = _make_leader_material()
+	_leader_material = ControlLabelLeader.make_material(LEADER_COLOR)
+	_backing_material = ControlLabelBacking.make_material(layout)
 	var pixel: float = pixel_size()
 	var controls: Array = labels.keys()
 	controls.sort()
@@ -111,12 +114,13 @@ func set_labels(labels: Dictionary, control_points: Dictionary) -> void:
 		label.pixel_size = pixel
 		label.outline_size = LABEL_OUTLINE_SIZE
 		label.outline_modulate = LABEL_OUTLINE_COLOR
-		label.modulate = LABEL_COLOR
+		label.modulate = layout["text_color"]
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if CENTRED.has(str(control)) \
 			else text_alignment()
 		# Labels must stay readable when a hand or the cockpit is in front.
 		label.no_depth_test = true
 		add_child(label)
+		add_child(ControlLabelBacking.new(str(control), _backing_material))
 		_sizes[control] = text_size(label.text, pixel)
 		var point_name: String = str(POINT_OF.get(control, control))
 		if control_points.has(point_name):
@@ -138,10 +142,12 @@ func set_at_base(on: bool) -> void:
 			label.layers = layers
 			label.render_priority = BASE_RENDER_PRIORITY if on else 0
 			label.outline_render_priority = BASE_RENDER_PRIORITY - 1 if on else -1
-		elif child is ControlLabelLeader:
-			(child as ControlLabelLeader).layers = layers
+		elif child is VisualInstance3D:
+			(child as VisualInstance3D).layers = layers
 	if _leader_material != null:
 		_leader_material.render_priority = BASE_RENDER_PRIORITY if on else 0
+		_backing_material.render_priority = (BASE_RENDER_PRIORITY if on else 0) \
+			- ControlLabelBacking.PRIORITY_BELOW_TEXT
 
 
 func at_base() -> bool:
@@ -189,6 +195,11 @@ func label_for(control: String) -> Label3D:
 	return get_node_or_null(NodePath(control)) as Label3D
 
 
+## The plate behind `control`'s label, or null.
+func backing_for(control: String) -> ControlLabelBacking:
+	return get_node_or_null(NodePath(BACKING_PREFIX + control)) as ControlLabelBacking
+
+
 ## The leader of `control`, or null.
 func leader_for(control: String) -> ControlLabelLeader:
 	return get_node_or_null(NodePath(LEADER_PREFIX + control)) as ControlLabelLeader
@@ -210,10 +221,11 @@ func set_alpha(value: float) -> void:
 	for child: Node in get_children():
 		var label: Label3D = child as Label3D
 		if label != null:
-			label.modulate.a = LABEL_COLOR.a * _alpha
+			label.modulate.a = _alpha
 			label.outline_modulate.a = LABEL_OUTLINE_COLOR.a * _alpha
 	if _leader_material != null:
 		_leader_material.albedo_color.a = LEADER_COLOR.a * _alpha
+		_backing_material.albedo_color.a = float(layout["backing_alpha"]) * _alpha
 
 
 func alpha() -> float:
@@ -258,25 +270,21 @@ func _arrange() -> void:
 	var side: float = ControlLabelLayout.side_sign(layout, hand)
 	var extent: float = ControlLabelLayout.outline_extent(_eye_local.affine_inverse() * centre,
 		float(layout["controller_radius_m"]), side)
-	var spots: Dictionary = ControlLabelLayout.place(layout, _sizes, side, extent)
+	var seen: Dictionary = ControlLabelOrder.seen_points(_points, centre, basis, _eye_local.origin)
+	var spots: Dictionary = ControlLabelLayout.place(layout, _sizes, side, extent, seen, LEADER_GAP)
+	var outline: float = LABEL_OUTLINE_SIZE * pixel_size()
 	for control: Variant in spots:
 		var spot: Vector2 = spots[control]
 		var inner: Vector3 = centre + basis.x * spot.x + basis.y * spot.y
 		var label: Label3D = label_for(str(control))
+		var size: Vector2 = _sizes[control]
 		label.position = inner
+		var middle: Vector3 = inner + basis.x * side * (0.5 * size.x - outline)
 		if CENTRED.has(str(control)):
-			label.position += basis.x * side * 0.5 * (_sizes[control] as Vector2).x
+			label.position += basis.x * side * 0.5 * size.x
+			middle = label.position
+		backing_for(str(control)).fit(middle, size)
 		var leader: ControlLabelLeader = leader_for(str(control))
 		if leader != null:
 			leader.draw(inner - basis.x * side * LEADER_GAP, _points[control],
 				float(layout["leader_width_m"]), basis.z)
-
-
-static func _make_leader_material() -> StandardMaterial3D:
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.no_depth_test = true
-	material.albedo_color = LEADER_COLOR
-	return material

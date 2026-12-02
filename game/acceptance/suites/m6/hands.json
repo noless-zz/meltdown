@@ -13,6 +13,10 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "trigger_selects"]
+		},
+		{
+			"id": "controller_labels",
+			"checks": ["no_script_errors", "control_labels_clear"]
 		}
 	]
 }
