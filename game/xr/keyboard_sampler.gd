@@ -17,6 +17,7 @@ extends RefCounted
 ## - Space: primary fire (right trigger)
 ## - C (`SECONDARY_FIRE_KEY`): secondary fire (left trigger, #1562)
 ## - G (`SLOT_PART_KEY`): slot the held part (right stick click, #312)
+## - L (`HEADLIGHT_KEY`): headlight on / off (Y, #1602)
 ## - Enter (`CONFIRM_KEY`): confirm on every screen, in both hand modes (#1569)
 ## - Minus (`SEED_DOWN_KEY`): seed -1 in the open dev menu, as Y does (#1569)
 ##
@@ -31,6 +32,9 @@ const SLOT_PART_KEY: Key = KEY_G
 ## Fires the secondaries through the left trigger, as the controllers do. C is
 ## under the left hand next to Space's primary fire and no other key uses it.
 const SECONDARY_FIRE_KEY: Key = KEY_C
+## Switches the headlight through Y, the button the default layout gives it
+## (#1602). L for "light"; no other key uses it.
+const HEADLIGHT_KEY: Key = KEY_L
 ## Confirms in the dev menu, at the base, at the shaft choice and on the end
 ## screens; the end screens already named Enter (`DestroyedWiring.KEYBOARD_KEY`).
 const CONFIRM_KEY: Key = KEY_ENTER
@@ -64,6 +68,7 @@ static func default_bindings() -> Dictionary[int, Array]:
 		KEY_E: ["right_grip", 1.0],
 		KEY_SHIFT: ["left_button_lower", 1.0],
 		SLOT_PART_KEY: ["right_stick_click", 1.0],
+		HEADLIGHT_KEY: ["left_button_upper", 1.0],
 		CONFIRM_KEY: [AimHand.KEYBOARD_CONFIRM, 1.0],
 		KEY_KP_ENTER: [AimHand.KEYBOARD_CONFIRM, 1.0],
 		SEED_DOWN_KEY: [SEED_DOWN_BUTTON, 1.0],

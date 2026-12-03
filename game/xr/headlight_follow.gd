@@ -24,7 +24,8 @@ static func in_ship_axes(orientation: Basis, velocity: Vector3) -> Vector3:
 
 
 ## Hands the headlight under `rig`, if any, this frame's switch from `preset`
-## and travel from `ship`. A missing rig, lamp or ship changes nothing.
+## and travel from `ship`, and shows whether the ship's headlight is on
+## (#1602). A missing rig, lamp or ship changes nothing.
 static func feed(rig: Node, preset: ComfortPreset, ship: ShipState) -> void:
 	if rig == null or ship == null:
 		return
@@ -33,3 +34,4 @@ static func feed(rig: Node, preset: ComfortPreset, ship: ShipState) -> void:
 		return
 	lamp.follow_travel = allowed(preset)
 	lamp.travel = in_ship_axes(ship.orientation, ship.velocity)
+	lamp.show_switch(ship.headlight_on)

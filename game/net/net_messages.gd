@@ -10,22 +10,25 @@ extends RefCounted
 ##
 ## Layout, all little-endian, byte 0 is the message type:
 ## - hello: type, protocol u16, build length u16, build UTF-8 bytes.
-## - input: type, tick u32, ship u8, thrust 3 x s32, turn 3 x s32, flags u8
-##   (31 bytes; 60 a second is about 15 kbps, far under MP-7's 128 kbps), then,
-##   only when the aim is off the nose and the flags byte says so, aim 3 x s32
-##   (43 bytes; CMB-6). A nose aim adds nothing, so most packets stay 31 bytes.
-##   Flags: bits 0 to 3 the `BOOL_FIELDS`, bit 4 the aim follows, bits 5 and 6
-##   the slot popup's choice (decision record 0011), bit 7 secondary fire.
+## - input: type, tick u32, ship u8, thrust 3 x s32, turn 3 x s32, flags u8,
+##   more flags u8 (32 bytes; 60 a second is about 15 kbps, far under MP-7's
+##   128 kbps), then, only when the aim is off the nose and the flags byte says
+##   so, aim 3 x s32 (44 bytes; CMB-6). A nose aim adds nothing, so most packets
+##   stay 32 bytes. Flags: bits 0 to 3 the `BOOL_FIELDS`, bit 4 the aim follows,
+##   bits 5 and 6 the slot popup's choice (decision record 0011), bit 7
+##   secondary fire. More flags: bit 0 the headlight switch; the other bits must
+##   be 0.
 ## - state_hash: type, tick u32, hash s64.
 ##
 ## `decode` returns either `{"error": String}` or a complete message with a
 ## `"type"` key; a malformed packet never yields a half-filled message.
 ## Protocol 3 added the aim (CMB-6), protocol 4 the slot choice, protocol 5
-## secondary fire (CMB-1).
+## secondary fire (CMB-1), protocol 6 the second flags byte and the headlight
+## switch (CMB-5, #1602).
 
 ## Raised whenever any packet layout changes, so mismatched builds refuse each
 ## other at hello instead of misreading inputs (MP-11).
-const PROTOCOL_VERSION: int = 5
+const PROTOCOL_VERSION: int = 6
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
@@ -33,7 +36,10 @@ const TYPE_STATE_HASH: int = 3
 
 const HELLO_HEADER_SIZE: int = 5
 const MAX_BUILD_BYTES: int = 255
-const INPUT_SIZE: int = 31
+const INPUT_SIZE: int = 32
+## Where the two flags bytes sit in an input packet.
+const FLAGS_OFFSET: int = 30
+const MORE_FLAGS_OFFSET: int = 31
 ## An input packet that carries an aim.
 const INPUT_AIM_SIZE: int = INPUT_SIZE + 12
 const STATE_HASH_SIZE: int = 13
@@ -58,6 +64,12 @@ const SLOT_CHOICE_MASK: int = 3 << SLOT_CHOICE_SHIFT
 ## `BOOL_FIELDS` were taken before it existed, and the packet stays 31 bytes.
 const FIRE_SECONDARY_FIELD: String = "fire_secondary"
 const FIRE_SECONDARY_FLAG: int = 1 << 7
+## `ShipInput.headlight_toggle`, bit 0 of the second flags byte: the first was full.
+const HEADLIGHT_FIELD: String = "headlight_toggle"
+const HEADLIGHT_FLAG: int = 1
+## The bits of the second flags byte that have a meaning; decode refuses the rest,
+## so one input still has one packet (MP-2).
+const MORE_FLAGS_USED: int = HEADLIGHT_FLAG
 
 
 ## Empty array if `build` is longer than `MAX_BUILD_BYTES` in UTF-8.
@@ -106,7 +118,8 @@ static func encode_input(tick: int, ship: int, input: ShipInput) -> PackedByteAr
 		flags |= AIM_FLAG
 		for axis: int in 3:
 			bytes.encode_s32(INPUT_SIZE + axis * 4, input.aim_q[axis])
-	bytes.encode_u8(offset, flags)
+	bytes.encode_u8(FLAGS_OFFSET, flags)
+	bytes.encode_u8(MORE_FLAGS_OFFSET, HEADLIGHT_FLAG if input.headlight_toggle else 0)
 	return bytes
 
 
@@ -157,7 +170,7 @@ static func _decode_hello(bytes: PackedByteArray) -> Dictionary:
 static func _decode_input(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() < INPUT_SIZE:
 		return _error(_size_error("input", bytes.size(), INPUT_SIZE))
-	var aimed: bool = bytes.decode_u8(INPUT_SIZE - 1) & AIM_FLAG != 0
+	var aimed: bool = bytes.decode_u8(FLAGS_OFFSET) & AIM_FLAG != 0
 	var size_error: String = _size_error("input", bytes.size(),
 		INPUT_AIM_SIZE if aimed else INPUT_SIZE)
 	if not size_error.is_empty():
@@ -171,13 +184,17 @@ static func _decode_input(bytes: PackedByteArray) -> Dictionary:
 		offset += 12
 	if not _thrust_in_range(input.thrust_q):
 		return _error("input thrust %s outside -%d..%d" % [input.thrust_q, ShipInput.SCALE, ShipInput.SCALE])
-	var flags: int = bytes.decode_u8(offset)
-	# Every bit of the flags byte has a meaning since protocol 5, so there is
-	# no unknown bit left to refuse; a test holds the eight bits to that.
+	var flags: int = bytes.decode_u8(FLAGS_OFFSET)
+	# Every bit of the first flags byte has a meaning since protocol 5, so there
+	# is no unknown bit left to refuse there; a test holds the eight bits to that.
+	var more_flags: int = bytes.decode_u8(MORE_FLAGS_OFFSET)
+	if more_flags & ~MORE_FLAGS_USED != 0:
+		return _error("input flags byte 2 has unknown bits 0x%02x" % (more_flags & ~MORE_FLAGS_USED))
 	for bit: int in BOOL_FIELDS.size():
 		input.set(BOOL_FIELDS[bit], flags & (1 << bit) != 0)
 	input.slot_choice = (flags & SLOT_CHOICE_MASK) >> SLOT_CHOICE_SHIFT
 	input.fire_secondary = flags & FIRE_SECONDARY_FLAG != 0
+	input.headlight_toggle = more_flags & HEADLIGHT_FLAG != 0
 	if aimed:
 		var aim: Vector3i = Vector3i(bytes.decode_s32(INPUT_SIZE),
 			bytes.decode_s32(INPUT_SIZE + 4), bytes.decode_s32(INPUT_SIZE + 8))

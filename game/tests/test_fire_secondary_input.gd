@@ -206,7 +206,7 @@ func test_the_packet_round_trips_the_flag() -> String:
 				or read.slot_choice != sent.slot_choice or read.aim_q != sent.aim_q \
 				or read.afterburner != sent.afterburner or read.reset_to_start != sent.reset_to_start:
 			return "the flag disturbed another field"
-	var flags: int = NetMessages.encode_input(1, 0, alone)[NetMessages.INPUT_SIZE - 1]
+	var flags: int = NetMessages.encode_input(1, 0, alone)[NetMessages.FLAGS_OFFSET]
 	if flags != NetMessages.FIRE_SECONDARY_FLAG:
 		return "secondary fire alone sets flags 0x%02x" % flags
 	return ""

@@ -59,6 +59,7 @@ func test_default_layout_is_unchanged() -> String:
 		"fire_primary": {"right_trigger": 1.0},
 		"fire_secondary": {"left_trigger": 1.0},
 		"slot_part": {"right_stick_click": 1.0},
+		"headlight": {"left_button_upper": 1.0},
 		"show_map": {"left_stick_click": 1.0},
 	}
 	return _layout_diff(ThumbstickMapping.default_layout(), want)
@@ -76,6 +77,8 @@ func test_paired_file_follows_decision_record() -> String:
 		"fire_primary": {"right_trigger": 1.0},
 		"fire_secondary": {"left_trigger": 1.0},
 		"slot_part": {"right_stick_click": 1.0},
+		# A, the paired layout's free button (decision record 0013, #1602).
+		"headlight": {"right_button_lower": 1.0},
 		"show_map": {"left_stick_click": 1.0},
 	}
 	return _layout_diff(_paired().layout, want)

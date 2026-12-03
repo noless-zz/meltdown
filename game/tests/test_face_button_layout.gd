@@ -1,9 +1,9 @@
 extends RefCounted
 
 ## The face buttons after the owner's 2026-11-28 change (#1542, decision record
-## 0013, PLT-5, FLT-1, FLT-2): up on B, down on A, boost on X and Y free;
-## left-handed mode swaps each with its twin (up on Y, down on X, boost on A,
-## B free). The paired layout keeps its own lift and roll pairs and boosts on
+## 0013, PLT-5, FLT-1, FLT-2): up on B, down on A, boost on X and Y free of
+## flight, since #1602 the headlight switch; left-handed mode swaps each with
+## its twin (up on Y, down on X, boost on A, the switch on B). The paired layout keeps its own lift and roll pairs and boosts on
 ## the same button. Read from each layout file, so a remap in data cannot
 ## drift from the record.
 
@@ -157,23 +157,23 @@ func test_paired_lift_and_roll_pairs_stay() -> String:
 	return ""
 
 
-func test_labels_name_three_buttons_and_leave_the_free_one_bare() -> String:
+## The four face buttons are labelled: up, down and boost as record 0013 puts
+## them, and the button it left free names the headlight switch (#1602).
+func test_labels_name_the_four_face_buttons() -> String:
+	var light: String = ControlLabels.WORDS["headlight"][1]
 	for left_handed: bool in [false, true]:
 		var labels: Dictionary = ControlLabels.for_layout(ThumbstickMapping.default_layout(), left_handed)
 		var want: Dictionary = {
-			"right_button_upper": "" if left_handed else "up",
+			"right_button_upper": light if left_handed else "up",
 			"right_button_lower": "boost" if left_handed else "down",
 			"left_button_lower": "down" if left_handed else "boost",
-			"left_button_upper": "up" if left_handed else "",
+			"left_button_upper": "up" if left_handed else light,
 		}
 		for control: String in want:
 			if str(labels.get(control, "")) != want[control]:
 				return "%s: %s reads '%s', want '%s'" % [
 					"left-handed" if left_handed else "right-handed", control,
 					labels.get(control, ""), want[control]]
-		var free_button: String = _for_hand("left_button_upper", left_handed)
-		if labels.has(free_button):
-			return "the free button %s is still labelled" % free_button
 	return ""
 
 

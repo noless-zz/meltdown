@@ -126,6 +126,7 @@ func step(inputs: Array[ShipInput]) -> bool:
 			last_events.append(SimEvent.new(SimEvent.Kind.AFTERBURNER_STOPPED, i))
 		if ship.afterburner_locked and not was_locked:
 			last_events.append(SimEvent.new(SimEvent.Kind.ENERGY_DEPLETED, i))
+		HeadlightSwitch.apply(ship, inputs[i].headlight_toggle)
 		ShipContact.apply(self, i, last_events)
 		PartSlotting.apply(self, i, inputs[i], slot_drops)
 		look_aim.turn_gun(ship, inputs[i].aim())
