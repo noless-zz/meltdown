@@ -3,7 +3,8 @@ extends SpotLight3D
 
 ## The ship's headlight (CMB-5, GFX-4, #609): a spot light fixed to the ship,
 ## shining along the nose (the light's own -Z), and the one light in the game
-## that casts shadows. On by default; switching it off is CMB-5's later work.
+## that casts shadows. Whether it is on is the ship's `headlight_on`, which the
+## pilot switches (#1602); the light only shows it (`show_switch`).
 ##
 ## The look lives in `res://view/headlight_look.json` (ARC-4):
 ##
@@ -76,6 +77,11 @@ var tilt_deg: float = 0.0
 ## Highest and lowest tilt reached since built, degrees; read by the
 ## `steep_headlight` acceptance check.
 var tilt_seen: Vector2 = Vector2.ZERO
+## The ship's switch as last shown; the light is visible only while it is true.
+var switched_on: bool = true
+## How many times the shown switch changed since built; read by the
+## `headlight_switch` acceptance check.
+var switch_changes: int = 0
 
 var _look: Dictionary = FALLBACK
 
@@ -147,6 +153,15 @@ func look() -> Dictionary:
 	return _look
 
 
+## Shows the ship's headlight switch, `on` being its `ShipState.headlight_on`.
+## Reads only: the switch itself belongs to the simulation (MP-2).
+func show_switch(on: bool) -> void:
+	if on != switched_on:
+		switch_changes += 1
+	switched_on = on
+	visible = on
+
+
 ## Puts the lamp on the ship whose centre and axes, in the parent's space,
 ## are `ship_frame`: at the look's offset, shining along the ship's nose
 ## tilted by `tilt_deg` about the ship's right axis.
@@ -181,7 +196,7 @@ func _apply() -> void:
 	spot_angle = float(_look["angle_deg"])
 	spot_attenuation = float(_look["attenuation"])
 	shadow_enabled = true
-	visible = true
+	visible = switched_on
 
 
 ## `data[key]` as a Vector3 when it is three numbers within `low..high`, or a

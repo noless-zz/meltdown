@@ -227,9 +227,10 @@ func test_lines_follow_left_handed_and_paired_layouts() -> String:
 	return ""
 
 
-func test_y_is_bare_and_boost_is_on_x_in_both_hand_modes() -> String:
-	# Decision record 0013 (#1542): Y (left upper) carries no label any more, and
-	# boost sits on X (left lower); left-handed mode moves both to B and A.
+func test_y_names_the_headlight_and_boost_is_on_x_in_both_hand_modes() -> String:
+	# Decision record 0013 (#1542): boost sits on X (left lower), and Y (left
+	# upper), left free there, now names the headlight switch (#1602), its leader
+	# ending on the upper button; left-handed mode moves both to B and A.
 	var table: Dictionary = _anchors().table_points(QUEST3)
 	for left_handed: bool in [false, true]:
 		var labels: Dictionary = ControlLabels.for_layout(ThumbstickMapping.default_layout(), left_handed)
@@ -240,8 +241,11 @@ func test_y_is_bare_and_boost_is_on_x_in_both_hand_modes() -> String:
 		model.set_labels(ControlLabels.for_hand(labels, hand))
 		var leaders: Dictionary = model.label_set().leaders()
 		var message: String = ""
-		if model.label_texts().has("button_upper") or leaders.has("button_upper"):
-			message = "%s button_upper is still labelled: %s" % [hand, model.label_texts()]
+		if str(model.label_texts().get("button_upper", "")) != "light on/off" or not leaders.has("button_upper"):
+			message = "%s button_upper does not name the headlight: %s" % [hand, model.label_texts()]
+		elif not ((leaders["button_upper"] as Array)[1] as Vector3).is_equal_approx(
+				model.label_set().mirror(table["button_upper"])):
+			message = "%s headlight leader does not end on the upper button" % hand
 		elif str(model.label_texts().get("button_lower", "")) != "boost":
 			message = "%s button_lower reads \"%s\", want boost" % [hand, model.label_texts().get("button_lower", "")]
 		elif not ((leaders["button_lower"] as Array)[1] as Vector3).is_equal_approx(

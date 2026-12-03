@@ -38,6 +38,11 @@ var fire_primary: bool = false
 ## every input built before it, and every replay and packet without it, reads
 ## as false.
 var fire_secondary: bool = false
+## Headlight switch held (CMB-5, #1602). The core flips `ShipState.headlight_on`
+## once per press, on the tick it goes down, so a press held across several
+## ticks or frames is still one switch. Not a constructor argument, so every
+## input, replay and packet without it reads as false: the light stays on.
+var headlight_toggle: bool = false
 ## Slot the part in the hold into a primary weapon slot on this tick (SLV-1).
 ## Set by the cockpit's hand gesture; `PartSlotting` decides what it does.
 var slot_held: bool = false

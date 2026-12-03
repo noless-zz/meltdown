@@ -18,8 +18,9 @@ extends RefCounted
 ##   forward thrust unless the stick is pulled back
 ## - the right stick click slots the part in the hold into a primary slot
 ##   (SLV-1, #312), a stand-in until a hand gesture is designed
-## - X (left lower) is bound to nothing and free for future use; the comfort
-##   preset is chosen in the menu (decision record 0011, #1260)
+## - Y (left upper) switches the headlight on and off (`headlight`, CMB-5,
+##   #1602), the button decision record 0013 left free; the comfort preset is
+##   chosen in the menu (decision record 0011, #1260)
 ## - the left stick hold shows and hides the labels, read outside the
 ##   mapping (#181, #914)
 ## - a click of the left stick opens or closes the map hologram (`show_map`,
@@ -33,7 +34,8 @@ extends RefCounted
 
 const AXES: Array[String] = ["strafe", "lift", "forward", "pitch", "yaw", "roll"]
 ## On/off actions held while their controls are pressed.
-const BUTTON_ACTIONS: Array[String] = ["afterburner", "fire_primary", "fire_secondary", "slot_part"]
+const BUTTON_ACTIONS: Array[String] = ["afterburner", "fire_primary", "fire_secondary", "slot_part",
+	"headlight"]
 ## Actions bound in the layout that only the view reads; never in `ShipInput`.
 const VIEW_ACTIONS: Array[String] = ["show_map"]
 ## Physical controls a layout may bind. Buttons are named by position rather
@@ -79,6 +81,8 @@ static func default_layout() -> Dictionary:
 		"fire_secondary": {"left_trigger": 1.0},
 		# The one control decision record 0004 left free (#312).
 		"slot_part": {"right_stick_click": 1.0},
+		# Y, the face button record 0013 left free (#1602).
+		"headlight": {"left_button_upper": 1.0},
 		# Shares the label toggle's click; a hold tells them apart (#314).
 		"show_map": {"left_stick_click": 1.0},
 	}

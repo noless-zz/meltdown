@@ -6,7 +6,7 @@ extends RefCounted
 
 func _same_input(a: ShipInput, b: ShipInput) -> String:
 	for field: String in NetMessages.VECTOR_FIELDS + NetMessages.BOOL_FIELDS + [NetMessages.AIM_FIELD,
-			NetMessages.SLOT_CHOICE_FIELD, NetMessages.FIRE_SECONDARY_FIELD]:
+			NetMessages.SLOT_CHOICE_FIELD, NetMessages.FIRE_SECONDARY_FIELD, NetMessages.HEADLIGHT_FIELD]:
 		if a.get(field) != b.get(field):
 			return "%s: sent %s, received %s" % [field, a.get(field), b.get(field)]
 	return ""
@@ -120,6 +120,7 @@ func test_net_messages_carries_every_ship_input_property() -> String:
 	carried.append(NetMessages.AIM_FIELD)
 	carried.append(NetMessages.SLOT_CHOICE_FIELD)
 	carried.append(NetMessages.FIRE_SECONDARY_FIELD)
+	carried.append(NetMessages.HEADLIGHT_FIELD)
 	var declared: Array[String] = []
 	for property: Dictionary in ShipInput.new().get_property_list():
 		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
@@ -230,7 +231,7 @@ func test_every_flags_byte_is_one_input() -> String:
 	for flags: int in 256:
 		var source: ShipInput = aimed if flags & NetMessages.AIM_FLAG != 0 else ShipInput.new()
 		var bytes: PackedByteArray = NetMessages.encode_input(1, 0, source)
-		bytes.encode_u8(NetMessages.INPUT_SIZE - 1, flags)
+		bytes.encode_u8(NetMessages.FLAGS_OFFSET, flags)
 		var message: Dictionary = NetMessages.decode(bytes)
 		if message.has("error"):
 			return "flags 0x%02x: %s" % [flags, message["error"]]
@@ -256,4 +257,27 @@ func test_encode_input_refuses_an_unknown_slot_choice() -> String:
 	input.slot_choice = ShipInput.SLOT_CHOICE_DUMP + 1
 	if not NetMessages.encode_input(1, 0, input).is_empty():
 		return "encoded slot choice %d" % input.slot_choice
+	return ""
+
+
+## The headlight switch rides in the second flags byte (#1602, CMB-5): it
+## travels alone and beside an aim, and a second byte with any other bit set
+## is refused whole, so one input still has exactly one packet (MP-2).
+func test_the_headlight_switch_travels_in_the_second_flags_byte() -> String:
+	for aim: Vector3i in [ShipInput.NOSE_AIM_Q, Vector3i(0, 200, -980)]:
+		var input: ShipInput = ShipInput.new()
+		input.headlight_toggle = true
+		input.aim_q = aim
+		var result: String = _round_trip_input(3, 0, input)
+		if not result.is_empty():
+			return "aim %s: %s" % [aim, result]
+		var bytes: PackedByteArray = NetMessages.encode_input(3, 0, input)
+		if bytes[NetMessages.MORE_FLAGS_OFFSET] != NetMessages.HEADLIGHT_FLAG or bytes[NetMessages.FLAGS_OFFSET] & 0x0F != 0:
+			return "aim %s: flags 0x%02x 0x%02x" % [aim, bytes[NetMessages.FLAGS_OFFSET], bytes[NetMessages.MORE_FLAGS_OFFSET]]
+	for more: int in range(2, 256):
+		var bytes: PackedByteArray = NetMessages.encode_input(1, 0, ShipInput.new())
+		bytes.encode_u8(NetMessages.MORE_FLAGS_OFFSET, more)
+		var result: String = _expect_error(bytes, "unknown bits")
+		if not result.is_empty():
+			return "second flags byte 0x%02x: %s" % [more, result]
 	return ""
