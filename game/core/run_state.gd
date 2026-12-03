@@ -64,6 +64,11 @@ func current_level_seed() -> int:
 	return plan.level_seed(level_index)
 
 
+## Drop stream of the current level (`RunPlan.drop_seed`, #1697).
+func current_drop_seed() -> int:
+	return plan.drop_seed(level_index)
+
+
 ## The shaft chosen into the current level; "" for none.
 func current_shaft() -> String:
 	if level_index >= chosen.size():

@@ -40,6 +40,7 @@ extends RefCounted
 ##   of, with `{have}` the amount held and `{more}` how many more are needed.
 ## - `max_numbers`: how many of the item's numbers the first row gives;
 ##   `number_join` stands between two of them.
+## - `give_up`: the order the card gives up `sources`, `numbers`, `compare` when short of room (#1744).
 ## - `min_target_deg`: the least angle anything selectable on the picture must
 ##   subtend from the seat with the station in use, so the aim ray finds it.
 ## - `min_card_icon_deg`: the least angle a card icon (a need's or a source's)
@@ -106,6 +107,7 @@ const RANGES: Dictionary[String, Array] = {
 const WHOLE_KEYS: Array[String] = ["card_font_size", "max_numbers", "cue_font_size", "source_font_size", "most_sources"]
 const TEXT_KEYS: Array[String] = ["number_join", "cue_confirm_text", "cue_back_text", "need_word", "have_word",
 	"short_text"]
+const GIVE_UP: Array[String] = ["sources", "numbers", "compare"]
 
 
 ## The template in `path`, or the built-in one with a warning naming the key.
@@ -121,9 +123,9 @@ static func load_file(path: String = DEFAULT_FILE) -> Dictionary:
 ## The template this file ships, should the file be missing or refused.
 static func fallback() -> Dictionary:
 	return {"picture_left_m": -0.168, "picture_right_m": 0.168, "card_left_m": -0.168, "card_right_m": 0.086,
-		"card_top_m": -0.148, "card_bottom_m": -0.298, "panel_margin_m": 0.008, "card_font_size": 32.0, "card_icon_m": 0.024,
+		"card_top_m": -0.148, "card_bottom_m": -0.348, "panel_margin_m": 0.008, "card_font_size": 32.0, "card_icon_m": 0.024,
 		"row_gap_m": 0.004, "item_gap_m": 0.004, "short_ring": 1.35, "source_font_size": 26.0,
-		"source_icon_m": 0.018, "most_sources": 2.0, "max_numbers": 2.0, "number_join": "  ",
+		"source_icon_m": 0.018, "most_sources": 2.0, "max_numbers": 2.0, "number_join": "  ", "give_up": GIVE_UP.duplicate(),
 		"need_word": "Need", "have_word": "Have", "short_text": "%s, %s more" % [HubCardCosts.HAVE_TAG, HubCardCosts.MORE_TAG],
 		"min_target_deg": 2.5, "min_card_icon_deg": 1.8, "repeat_delay_s": 0.45, "repeat_interval_s": 0.2,
 		"stick_press": 0.6, "stick_release": 0.45, "point_smooth_s": 0.08, "point_margin_deg": 1.0,
@@ -154,6 +156,10 @@ static func parse(text: String) -> Dictionary:
 		if typeof(data[key]) != TYPE_STRING:
 			return {"error": "\"%s\" must be a text" % key}
 		template[key] = data[key]
+	var order: Array = data["give_up"] if typeof(data["give_up"]) == TYPE_ARRAY else []
+	if order.size() != GIVE_UP.size() or not GIVE_UP.all(func(each: String) -> bool: return order.count(each) == 1):
+		return {"error": "\"give_up\" must name each of %s once" % [GIVE_UP]}
+	template["give_up"] = Array(order, TYPE_STRING, &"", null)
 	for key: String in RANGES:
 		var value: Variant = data[key]
 		if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:  # A bool must not pass as 0 or 1.

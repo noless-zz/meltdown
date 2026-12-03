@@ -70,7 +70,8 @@ func test_the_card_has_four_rows_in_order_for_craftable_short_and_crafted() -> S
 				problem = "%s's %s row (%s) leaves the card box %s" % [each[1], row["kind"], row, box]
 			if problem == "" and i > 0 and float(row["top"]) > float(rows[i - 1]["bottom"]) + 0.0001:
 				problem = "%s's %s row is over the row before it" % [each[1], row["kind"]]
-		var needs: float = float(rows[1]["top"]) - float(rows[1]["bottom"]) if rows.size() > 1 else 0.0
+		var at: int = HubItemCardView.ROWS.find("needs")
+		var needs: float = float(rows[at]["top"]) - float(rows[at]["bottom"]) if rows.size() > at else 0.0
 		if problem == "" and ((caption["costs"] as Array).is_empty() != (needs == 0.0)):
 			problem = "%s has %d costs and a needs row %.4f m tall" % [each[1], (caption["costs"] as Array).size(), needs]
 		if problem != "":
@@ -167,8 +168,10 @@ func test_only_the_selected_node_is_described_in_words() -> String:
 		problem = "the screen still shows rows of words: %s" % [stations.texts()]
 	elif card.words().is_empty() or card.words()[0] != upgrade.display_name:
 		problem = "the card reads %s, the selected node is %s" % [card.words(), upgrade.display_name]
-	elif HubTreeCaption.of(hub.model, upgrade.id)["numbers"].size() > 0 and card.numbers_shown == 0:
-		problem = "the card gives none of %s's numbers" % upgrade.display_name
+	# Short of room the plain numbers go before the comparison, which carries them as its "after" (#1744).
+	elif HubTreeCaption.of(hub.model, upgrade.id)["numbers"].size() > 0 and card.numbers_shown == 0 \
+			and card.compared().is_empty():
+		problem = "the card gives none of %s's numbers, alone or compared" % upgrade.display_name
 	for found: Node in view.find_children("*", "Label3D", true, false):
 		var label: Label3D = found as Label3D
 		if problem == "" and HubScreenMeasure.shown_under(label, view) and label.text.strip_edges() != "" \
@@ -198,8 +201,9 @@ func test_a_cost_reads_back_as_the_cost_rows_and_short_is_marked() -> String:
 				return _done(stations, "%s: cost %s is not drawn as its icon" % [view.selected_node, costs[j]])
 		if card.short_marks() != short:
 			return _done(stations, "%s is short of %d components and %d are ringed" % [view.selected_node, short, card.short_marks()])
+		var compared: String = "\n".join(PackedStringArray(card.compared()))  # #1744's labels are no cost.
 		for line: String in card.words():
-			if line.begins_with("Cost") or line.contains(":"):
+			if line != compared and (line.begins_with("Cost") or line.contains(":")):
 				return _done(stations, "the card still writes a sentence: %s" % line)
 		var read_back: Array[String] = AcceptanceWorkbenchCosts.caption_lines(hub.model, card)
 		if read_back != HubCraftRows.texts(HubCraftRows.cost_lines(hub.model, view.selected_node)):

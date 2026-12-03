@@ -69,6 +69,13 @@
 			"checks": ["no_script_errors", "workbench_look"]
 		},
 		{
+			"id": "workbench_compare",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
+			"checks": ["no_script_errors", "workbench_compare"]
+		},
+		{
 			"id": "locker_look",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
