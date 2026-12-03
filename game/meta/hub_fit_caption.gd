@@ -60,7 +60,7 @@ static func card(model: HubModel, slot: String) -> Dictionary:
 		"name": words["name"] if words["name"] != "" else words["slot_name"], "numbers": words["numbers"],
 		"costs": [], "needs_text": said.row("card_slot", {"slot": words["slot_name"]}),
 		"have_text": "" if empty else said.row("card_fitted", {"fitted": HubFitRows.fitted(model, row)}),
-		"state": "", "status": "", "can_craft": false}
+		"state": "", "status": "", "can_craft": false, "compare": [] as Array[String]}
 
 
 ## The highlighted item's card while the pilot chooses what goes in slot
