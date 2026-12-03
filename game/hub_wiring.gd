@@ -125,7 +125,7 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 	fitting = model.fitting
 	text = HubText.new(model)
 	if stations != null:
-		stations.open(text)
+		stations.open(text, true)  # Built over the arrival fade's frames (#1567).
 		sounds.opened()
 	else:
 		if panel == null:
@@ -158,7 +158,9 @@ func read(values: Dictionary) -> Dictionary:
 ## launch whose fade out is dark, passes: saved, closed, and the caller flies the
 ## run's level. The panel and the fades hold still while the session is paused.
 func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool:
-	var due: bool = launching.advance(0.0 if paused else seconds)
+	if stations != null and is_open():
+		stations.build_on()  # The stations' pictures, over the arrival fade's frames (#1567).
+	var due: bool = launching.advance(0.0 if paused else seconds, stations != null and stations.opening())
 	if not is_open():
 		return false
 	if due:
