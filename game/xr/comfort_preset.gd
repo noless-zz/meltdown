@@ -109,6 +109,12 @@ enum CockpitKind { SOLID_SMALL_WINDOWS, SOLID_WIDE_CANOPY, OPEN_CANOPY, MINIMAL_
 ## the others, where the custom file may switch it on. View only: it reads the
 ## lift the ship flies and never changes it (ARC-3, CMF-6).
 @export var climb_view: bool = false
+## The headlight tilts towards the direction of travel while the ship rises or
+## sinks (#1778, #1717, CMB-5, CMF-1): on preset 1, whose nose cannot point
+## along a steep shaft, so the lamp would light the wall; off on the others,
+## where the custom file may switch it on. View only: `HeadlightFollow` reads
+## the ship's velocity and writes nothing to it (ARC-3, CMF-6).
+@export var headlight_follow: bool = false
 
 @export_group("Swivel chair")
 ## Swivel-chair mode (CMF-7): turning the body in a real chair turns the ship.

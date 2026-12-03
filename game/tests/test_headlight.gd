@@ -9,7 +9,8 @@ const RIG_SCENE: String = "res://xr/xr_rig.tscn"
 
 func _valid() -> Dictionary:
 	return {"color": [1.0, 0.9, 0.8], "energy": 3.0, "range_m": 40.0, "angle_deg": 30.0,
-		"attenuation": 1.0, "offset_m": [0.0, -0.2, -0.3]}
+		"attenuation": 1.0, "offset_m": [0.0, -0.2, -0.3],
+		"follow_max_deg": 50.0, "follow_rate_deg_per_s": 120.0}
 
 
 func _rig() -> Node3D:
@@ -45,6 +46,7 @@ func test_every_key_is_required_and_bad_ones_are_named() -> String:
 	var cases: Dictionary[String, Variant] = {
 		"energy": 20.0, "range_m": 1.0, "angle_deg": 90.0, "attenuation": true,
 		"color": [1.0, 1.0], "offset_m": [0.0, 0.0, -0.8],
+		"follow_max_deg": 95.0, "follow_rate_deg_per_s": 0.0,
 	}
 	for key: String in cases:
 		var data: Dictionary = _valid()

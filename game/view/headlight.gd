@@ -9,7 +9,8 @@ extends SpotLight3D
 ##
 ##     {"color": [r, g, b], "energy": 0..16, "range_m": 5..100,
 ##      "angle_deg": 10..80, "attenuation": 0..2,
-##      "offset_m": [right, up, back]}
+##      "offset_m": [right, up, back],
+##      "follow_max_deg": 0..90, "follow_rate_deg_per_s": 1..360}
 ##
 ## `offset_m` is where the lamp sits from the ship's centre, in the ship's own
 ## axes. A lamp exactly at the eye throws every shadow straight behind what
@@ -17,13 +18,23 @@ extends SpotLight3D
 ## show and give the shapes depth. Each part stays within half a metre, inside
 ## the ship's 1 m radius, so the lamp is never outside a wall the ship touches.
 ##
+## Where the comfort preset asks for it (preset 1, #1778, part 2 of #1717), the
+## beam tilts from the nose towards the ship's direction of travel while it
+## rises or sinks: a nose held within 60 degrees cannot point along a vertical
+## shaft, and the pilot should see what he flies into. The tilt is about the
+## ship's right axis only, never beyond `follow_max_deg`, and turns at
+## `follow_rate_deg_per_s`, so it eases back to the nose when the climb stops.
+## Whoever owns the preset sets `follow_travel` and `travel`; the light
+## cannot see comfort settings itself (view never depends on xr).
+##
 ## The view only reads the ship's pose through where its node is placed; it
 ## never writes simulation state (MP-2).
 
 const NODE_NAME: String = "Headlight"
 const DEFAULT_FILE: String = "res://view/headlight_look.json"
 
-const KEYS: Array[String] = ["color", "energy", "range_m", "angle_deg", "attenuation", "offset_m"]
+const KEYS: Array[String] = ["color", "energy", "range_m", "angle_deg", "attenuation", "offset_m",
+	"follow_max_deg", "follow_rate_deg_per_s"]
 ## Inclusive ranges of the number keys.
 const RANGES: Dictionary[String, Array] = {
 	"energy": [0.0, 16.0],
@@ -31,7 +42,14 @@ const RANGES: Dictionary[String, Array] = {
 	# Narrower than 10 degrees is a laser; wider than 80 lights the cockpit glass.
 	"angle_deg": [10.0, 80.0],
 	"attenuation": [0.0, 2.0],
+	# 90 points the beam straight along the ship's up or down.
+	"follow_max_deg": [0.0, 90.0],
+	"follow_rate_deg_per_s": [1.0, 360.0],
 }
+## Vertical speed, metres per second, below which the beam rests on the nose:
+## drifting is not climbing, and a beam that wandered with every nudge of the
+## stick would read as a fault.
+const FOLLOW_MIN_SPEED_M_S: float = 0.5
 const OFFSET_LIMIT_M: float = 0.5
 
 ## Look used when the file is missing or rejected; matches the shipped file.
@@ -42,10 +60,22 @@ const FALLBACK: Dictionary = {
 	"angle_deg": 32.0,
 	"attenuation": 0.8,
 	"offset_m": Vector3(0.0, -0.25, -0.3),
+	"follow_max_deg": 60.0,
+	"follow_rate_deg_per_s": 90.0,
 }
 
 ## Set when the last look file was rejected; empty otherwise.
 var look_error: String = ""
+## True while the beam may follow the direction of travel; off, it eases back
+## to the nose.
+var follow_travel: bool = false
+## The ship's velocity in its own axes (x right, y up, -z ahead), m/s.
+var travel: Vector3 = Vector3.ZERO
+## Present tilt above (+) or below (-) the nose, degrees.
+var tilt_deg: float = 0.0
+## Highest and lowest tilt reached since built, degrees; read by the
+## `steep_headlight` acceptance check.
+var tilt_seen: Vector2 = Vector2.ZERO
 
 var _look: Dictionary = FALLBACK
 
@@ -118,9 +148,30 @@ func look() -> Dictionary:
 
 
 ## Puts the lamp on the ship whose centre and axes, in the parent's space,
-## are `ship_frame`: at the look's offset, shining along the ship's nose.
+## are `ship_frame`: at the look's offset, shining along the ship's nose
+## tilted by `tilt_deg` about the ship's right axis.
 func place(ship_frame: Transform3D) -> void:
-	transform = ship_frame * Transform3D(Basis.IDENTITY, _look["offset_m"])
+	var tilt: Basis = Basis(Vector3.RIGHT, deg_to_rad(tilt_deg))
+	transform = ship_frame * Transform3D(tilt, _look["offset_m"])
+
+
+## Turns the tilt towards where it should be for `travel`, by at most the
+## look's rate over `delta` seconds.
+func ease_tilt(delta: float) -> void:
+	var wanted: float = target_tilt_deg(travel, float(_look["follow_max_deg"])) if follow_travel else 0.0
+	tilt_deg = move_toward(tilt_deg, wanted, float(_look["follow_rate_deg_per_s"]) * maxf(delta, 0.0))
+	tilt_seen = Vector2(minf(tilt_seen.x, tilt_deg), maxf(tilt_seen.y, tilt_deg))
+
+
+## The tilt, degrees above (+) or below (-) the nose, that points the beam as
+## near the ship-space `velocity` as `max_deg` allows: zero while the vertical
+## speed is under `FOLLOW_MIN_SPEED_M_S`. Moving backwards counts as no
+## forward speed, so a climb while backing up still lights the shaft.
+static func target_tilt_deg(velocity: Vector3, max_deg: float) -> float:
+	if absf(velocity.y) < FOLLOW_MIN_SPEED_M_S:
+		return 0.0
+	var angle: float = rad_to_deg(atan2(velocity.y, maxf(-velocity.z, 0.0)))
+	return clampf(angle, -max_deg, max_deg)
 
 
 func _apply() -> void:
