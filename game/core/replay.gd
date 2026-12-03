@@ -58,7 +58,7 @@ extends RefCounted
 ##                              afterburner, reset to start, fire primary,
 ##                              slot held part (0 off, 1 on; from version 19
 ##                              plus twice the slot popup's choice: 1 slot 1,
-##                              2 slot 2, 3 dump), fire secondary (version 22);
+##                              2 slot 2, 3 dump), fire secondary (22), headlight (27);
 ##                              from version 17 then aim x y z only when it is
 ##                              off the nose (`ReplayTickLine`)
 ##     0 0 -1000 0 0 0 0 0 0 0 0 | ...
@@ -71,7 +71,7 @@ extends RefCounted
 ## Blank lines and lines starting with `#` are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 26
+const FORMAT_VERSION: int = 27
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1

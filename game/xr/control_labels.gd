@@ -29,6 +29,7 @@ const WORDS: Dictionary = {
 	"fire_primary": ["fire both", "fire both"],
 	"fire_secondary": ["secondary", "secondary"],
 	"slot_part": ["click: slot held part", "click: slot held part"],
+	"headlight": ["light on/off", "light on/off"],
 	"show_map": ["click: map", "click: map"],
 }
 ## Controls labelled in every layout, because what they do is not part of a

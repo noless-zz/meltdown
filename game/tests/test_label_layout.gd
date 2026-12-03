@@ -100,8 +100,9 @@ func test_default_labels_do_not_overlap_in_the_neutral_pose() -> String:
 	var rig: Node = _rig_in_neutral_pose()
 	var rects: Dictionary = _view_rects(rig)
 	var message: String = _first_overlap(rects)
-	if message == "" and rects.size() != 12:  # 11 since X lost its preset label (#1260), 12 with the secondary (#1562).
-		message = "want the 12 default labels, measured %d" % rects.size()
+	# 11 since X lost its preset label (#1260), 12 with the secondary (#1562), 13 with the headlight (#1602).
+	if message == "" and rects.size() != 13:
+		message = "want the 13 default labels, measured %d" % rects.size()
 	rig.free()
 	return message
 

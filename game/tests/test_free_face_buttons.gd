@@ -1,13 +1,15 @@
 extends RefCounted
 
 ## The free face buttons (decision record 0013, #1542, PLT-5, CMF-1, CMF-4).
-## X, free since record 0011 (#1260), boosts again; the buttons no scheme binds
-## are now Y in the default layout, A in the paired layout (its lift pair is B
-## and the right grip) and both Y and A in the gripped scheme. Pressing one in
-## flight changes neither the comfort preset nor the `ShipInput` produced, in
-## either hand setting; left-handed mode frees each one's twin. The preset
-## still changes through the menu's Comfort entry; `test_dev_menu_comfort.gd`
-## covers that path.
+## X, free since record 0011 (#1260), boosts again; the buttons 0013 left free
+## are Y in the default layout, A in the paired layout (its lift pair is B and
+## the right grip) and both Y and A in the gripped scheme. Since #1602 the
+## headlight switch sits on each layout's free button and on Y in the gripped
+## scheme, and on nothing else. Pressing one in flight changes neither the
+## comfort preset nor any `ShipInput` field but the headlight switch, in either
+## hand setting; left-handed mode frees each one's twin. The preset still
+## changes through the menu's Comfort entry; `test_dev_menu_comfort.gd` covers
+## that path.
 
 const THUMBSTICK_FILES: Array[String] = [
 	ThumbstickMapping.DEFAULT_LAYOUT_FILE, ThumbstickMapping.PAIRED_LAYOUT_FILE,
@@ -19,6 +21,8 @@ const FREE_BUTTONS: Dictionary = {
 }
 const GRIPPED_FREE_BUTTONS: Array[String] = ["left_button_upper", "right_button_lower"]
 const GRIP: float = 1.0
+## The one action a free button may carry (#1602).
+const HEADLIGHT: String = "headlight"
 
 
 ## `control`, or its twin on the other hand when left-handed.
@@ -26,7 +30,8 @@ static func _for_hand(control: String, left_handed: bool) -> String:
 	return ControlLabels.other_hand(control) if left_handed else control
 
 
-## Every field the simulation reads from one tick's input, for comparison.
+## Every field the simulation reads from one tick's input but the headlight
+## switch, for comparison.
 static func _fields(input: ShipInput) -> String:
 	return str([input.thrust_q, input.turn_q, input.afterburner, input.reset_to_start,
 		input.fire_primary, input.slot_held, input.aim_q])
@@ -51,24 +56,29 @@ static func _mode(name: String, left_handed: bool) -> String:
 	return "%s%s" % [name, " left-handed" if left_handed else ""]
 
 
-func test_no_shipped_thumbstick_layout_binds_its_free_button() -> String:
+func test_shipped_layouts_bind_their_free_button_only_to_the_headlight() -> String:
 	for path: String in THUMBSTICK_FILES:
 		var mapping: ThumbstickMapping = ThumbstickMapping.from_file(path)
 		if mapping.error != "":
 			return "%s rejected: %s" % [path, mapping.error]
 		for free_button: String in FREE_BUTTONS[path]:
 			for action: Variant in mapping.layout:
+				if action == HEADLIGHT:
+					if mapping.layout[action].keys() != [free_button]:
+						return "%s binds the headlight to %s" % [path.get_file(), mapping.layout[action].keys()]
+					continue
 				var bindings: Dictionary = mapping.layout[action]
 				if bindings.has(free_button) and not is_zero_approx(float(bindings[free_button])):
 					return "%s binds %s to %s" % [path.get_file(), free_button, action]
 	return ""
 
 
-## Y carries nothing in the default layout: its file does not name it at all.
-func test_the_default_layout_file_does_not_name_y() -> String:
+## Y carries only the headlight switch in the default layout: its file names
+## it once, under `headlight`.
+func test_the_default_layout_file_names_y_only_for_the_headlight() -> String:
 	var text: String = FileAccess.get_file_as_string(ThumbstickMapping.DEFAULT_LAYOUT_FILE)
-	if text.contains("left_button_upper"):
-		return "thumbsticks_default.json still names left_button_upper"
+	if text.count("left_button_upper") != 1 or not text.contains('"headlight": {"left_button_upper": 1.0}'):
+		return "thumbsticks_default.json names left_button_upper other than for the headlight"
 	return ""
 
 

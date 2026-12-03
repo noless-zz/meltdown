@@ -19,8 +19,9 @@ extends RefCounted
 ##
 ## Buttons, right-handed (left-handed mode swaps each with its twin):
 ## - afterburner on the throttle hand's lower face button, X, the button that
-##   boosts in every thumbstick layout too (decision record 0013, #1542). Y
-##   does nothing.
+##   boosts in every thumbstick layout too (decision record 0013, #1542).
+## - the headlight switch on the throttle hand's upper face button, Y, as in
+##   the default thumbstick layout (CMB-5, #1602). A does nothing.
 ## - fire on the stick hand's trigger, as in the thumbsticks scheme.
 ## - secondary fire on the throttle hand's trigger (#1562), the trigger the
 ##   thumbstick layouts give it too.
@@ -30,6 +31,9 @@ extends RefCounted
 ## The afterburner, right-handed. The one place this scheme names it.
 const AFTERBURNER_BUTTON: String = "left_button_lower"
 const AFTERBURNER_BUTTON_LEFT_HANDED: String = "right_button_lower"
+## The headlight switch, right-handed. The one place this scheme names it.
+const HEADLIGHT_BUTTON: String = "left_button_upper"
+const HEADLIGHT_BUTTON_LEFT_HANDED: String = "right_button_upper"
 
 var mapping: GrippedStickMapping = GrippedStickMapping.new()
 ## Hand name -> the pose where that hand grabbed its control.
@@ -72,6 +76,11 @@ func afterburner_button() -> String:
 	return AFTERBURNER_BUTTON_LEFT_HANDED if mapping.left_handed else AFTERBURNER_BUTTON
 
 
+## The physical headlight switch for the current hand setting.
+func headlight_button() -> String:
+	return HEADLIGHT_BUTTON_LEFT_HANDED if mapping.left_handed else HEADLIGHT_BUTTON
+
+
 ## Records or forgets each hand's grab point from this frame's values.
 func update_grabs(values: Dictionary) -> void:
 	var poses: Dictionary = values.get(ControllerSampler.POSES, {})
@@ -104,6 +113,7 @@ func map_values(values: Dictionary, thumbsticks: ThumbstickMapping) -> ShipInput
 		>= ThumbstickMapping.BUTTON_THRESHOLD
 	input.fire_secondary = float(values.get(throttle_hand() + "_trigger", 0.0)) \
 		>= ThumbstickMapping.BUTTON_THRESHOLD
+	input.headlight_toggle = bool(buttons.get(headlight_button(), false))
 	return input
 
 

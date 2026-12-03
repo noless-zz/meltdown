@@ -109,6 +109,10 @@ var escaped: bool = false
 ## follows `ShipInput.aim_q` inside the look-aim cone at the gimbal rate
 ## (`LookAim.turn_gun`); primary shots leave along it. Rests on the nose.
 var gun_direction: Vector3 = LookAim.NOSE
+## The headlight (CMB-5), on at the start; `HeadlightSwitch` flips it. Hashed only
+## while off; the last tick's press is not hashed, like `slot_was_held`.
+var headlight_on: bool = true
+var headlight_was_held: bool = false
 
 const MIN_WALL_RESTITUTION: float = 0.05
 
@@ -290,6 +294,8 @@ func state_hash() -> int:
 	# Joins only off the nose, so runs that never aimed keep their hashes.
 	if gun_direction != LookAim.NOSE:
 		parts.append(["gun", gun_direction])
+	if not headlight_on:
+		parts.append(["headlight", false])
 	# Joins only once a module is fitted, so empty utility slots keep every
 	# replay's hash (#929).
 	var modules: Array[String] = utility_slots.filter(func(id: String) -> bool: return id != "")

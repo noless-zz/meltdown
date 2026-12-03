@@ -12,10 +12,10 @@ extends RefCounted
 
 
 ## One tick: ten integers per ship, eleven when `version` has the secondary
-## fire column, and three more for a ship aiming off the nose; ships joined by
-## `Replay.SHIP_SEPARATOR`. `version` is the version the replay is written as:
-## below `ReplayLines.SECONDARY_VERSION` the secondary fire column is left
-## out, which is only right when `frames_version` says no tick needs it.
+## fire column, twelve when it has the headlight column, and three more for a
+## ship aiming off the nose; ships joined by `Replay.SHIP_SEPARATOR`. `version`
+## is the version the replay is written as: a column newer than it is left out,
+## which is only right when `frames_version` says no tick needs it.
 static func text(frame: Array, version: int = 0) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for input: ShipInput in frame:
@@ -27,6 +27,8 @@ static func text(frame: Array, version: int = 0) -> String:
 			slot_column(input)]
 		if version >= ReplayLines.SECONDARY_VERSION:
 			part += " %d" % (1 if input.fire_secondary else 0)
+		if version >= ReplayLines.HEADLIGHT_VERSION:
+			part += " %d" % (1 if input.headlight_toggle else 0)
 		# Only an aim off the nose is written, so ticks that never aimed read
 		# exactly as before (CMB-6).
 		if input.aims_off_nose():
@@ -74,12 +76,16 @@ static func parse(replay: Replay, line: String, version: int) -> String:
 		var secondary: int = values[10] if expected >= 11 else 0
 		if secondary != 0 and secondary != 1:
 			return "fire secondary must be 0 or 1, found %d" % secondary
+		var headlight: int = values[11] if expected >= 12 else 0
+		if headlight != 0 and headlight != 1:
+			return "headlight must be 0 or 1, found %d" % headlight
 		var input: ShipInput = ShipInput.new(
 			Vector3i(values[0], values[1], values[2]),
 			Vector3i(values[3], values[4], values[5]),
 			afterburner == 1, reset == 1, fire == 1, slot % 2 == 1)
 		input.slot_choice = slot / 2
 		input.fire_secondary = secondary == 1
+		input.headlight_toggle = headlight == 1
 		if aimed:
 			var aim: Vector3i = Vector3i(values[expected], values[expected + 1], values[expected + 2])
 			if not ShipInput.aim_q_valid(aim) or aim == ShipInput.NOSE_AIM_Q:
@@ -96,18 +102,20 @@ static func slot_column(input: ShipInput) -> int:
 	return (1 if input.slot_held else 0) + 2 * input.slot_choice
 
 
-## The version a replay with `frames` needs at least: SECONDARY_VERSION when
-## any input fires the secondaries, else CHOICE_VERSION when any carries a
-## slot choice, else 0, so every replay without them is written exactly as
-## before.
+## The version a replay with `frames` needs at least: HEADLIGHT_VERSION when
+## any input presses the headlight switch, else SECONDARY_VERSION when any
+## fires the secondaries, else CHOICE_VERSION when any carries a slot choice,
+## else 0, so every replay without them is written exactly as before.
 static func frames_version(frames: Array) -> int:
 	var version: int = 0
 	for frame: Array in frames:
 		for input: ShipInput in frame:
+			if input.headlight_toggle:
+				return ReplayLines.HEADLIGHT_VERSION
 			if input.fire_secondary:
-				return ReplayLines.SECONDARY_VERSION
-			if input.slot_choice != ShipInput.SLOT_CHOICE_NONE:
-				version = ReplayLines.CHOICE_VERSION
+				version = maxi(version, ReplayLines.SECONDARY_VERSION)
+			elif input.slot_choice != ShipInput.SLOT_CHOICE_NONE:
+				version = maxi(version, ReplayLines.CHOICE_VERSION)
 	return version
 
 
@@ -123,4 +131,6 @@ static func numbers_per_ship(version: int) -> int:
 		return 9
 	if version < ReplayLines.SECONDARY_VERSION:
 		return 10
-	return 11
+	if version < ReplayLines.HEADLIGHT_VERSION:
+		return 11
+	return 12

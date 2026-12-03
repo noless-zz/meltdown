@@ -13,10 +13,12 @@ const DEFAULT_LABELS: Dictionary = {
 	"right_stick": "nose up\nleft  <  yaw  >  right\nnose down",
 	"left_grip": "roll left",
 	"right_grip": "roll right",
-	# Up on B, down on A, boost on X; Y is free and unlabelled (decision record 0013, #1542).
+	# Up on B, down on A, boost on X (decision record 0013, #1542); Y, which
+	# 0013 left free, switches the headlight (#1602).
 	"right_button_upper": "up",
 	"right_button_lower": "down",
 	"left_button_lower": "boost",
+	"left_button_upper": "light on/off",
 	"right_trigger": "fire both",  # Both primaries fire together (decision record 0011).
 	"left_trigger": "secondary",  # The secondaries (#1562).
 	"right_stick_click": "click: slot held part",
@@ -74,9 +76,9 @@ func test_left_handed_moves_labels_to_the_other_hand() -> String:
 		return message
 	if got.get("right_button_lower", "") != "boost" or got.get("left_trigger", "") != "fire both":
 		return "left-handed boost should be on A and fire on the left trigger: %s" % got
-	if got.has("right_button_upper") or got.get("left_button_upper", "") != "up" \
+	if got.get("right_button_upper", "") != "light on/off" or got.get("left_button_upper", "") != "up" \
 			or got.get("left_button_lower", "") != "down":
-		return "left-handed: Y up, X down, B unlabelled, got %s" % got
+		return "left-handed: Y up, X down, B the headlight (#1602), got %s" % got
 	return ""
 
 
@@ -127,7 +129,7 @@ func test_labels_split_by_hand() -> String:
 	if left.size() + right.size() != labels.size():
 		return "hands should share all %d labels, got %d + %d" % [labels.size(), left.size(), right.size()]
 	if right.get("button_lower", "") != "down" or right.get("button_upper", "") != "up" \
-			or left.get("button_lower", "") != "boost" or left.has("button_upper") \
+			or left.get("button_lower", "") != "boost" or left.get("button_upper", "") != "light on/off" \
 			or right.get("trigger", "") != "fire both" or left.get("trigger", "") != "secondary":
 		return "labels per hand wrong: %s / %s" % [left, right]
 	return ""

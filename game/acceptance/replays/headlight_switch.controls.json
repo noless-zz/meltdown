@@ -1,0 +1,9 @@
+{
+	"segments": [
+		{"ticks": 30, "left_stick": [0, 0.5]},
+		{"ticks": 10, "left_stick": [0, 0.5], "buttons": ["left_button_upper"]},
+		{"ticks": 40, "left_stick": [0, 0.5]},
+		{"ticks": 10, "left_stick": [0, 0.5], "buttons": ["left_button_upper"]},
+		{"ticks": 30, "left_stick": [0, 0.5]}
+	]
+}

@@ -22,6 +22,8 @@ const SECONDARY_VERSION: int = 22
 ## First format version whose weapon lines may carry a secondary weapon's keys
 ## (#1553): `slot_kind`, ammunition, guidance and blast.
 const SECONDARY_WEAPON_VERSION: int = 24
+## First format version whose tick lines have a headlight switch column (CMB-5, #1602).
+const HEADLIGHT_VERSION: int = 27
 ## The two keys of a version 9 robot line's JSON object.
 const ROBOT_LINE_KEYS: Array[String] = ["robot", "weapon"]
 

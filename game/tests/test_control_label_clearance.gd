@@ -219,11 +219,11 @@ func test_each_layout_key_changes_the_layout() -> String:
 
 
 ## Decision record 0011's rows, with the face buttons of record 0013 (#1542):
-## Y carries no label and X reads boost.
+## X reads boost, and Y, free in 0013, now names the headlight switch (#1602).
 func test_the_shipped_scheme_rows_follow_decisions_0011_and_0013() -> String:
 	var labels: Dictionary = ControlLabels.for_mapping(ThumbstickMapping.from_file(ThumbstickMapping.DEFAULT_LAYOUT_FILE))
-	if labels.has("left_button_upper"):
-		return "Y still has a label: %s" % labels["left_button_upper"]
+	if labels.get("left_button_upper", "") != ControlLabels.WORDS["headlight"][1]:
+		return "Y reads '%s', not the headlight switch" % labels.get("left_button_upper", "")
 	if labels.get("left_button_lower", "") != "boost" or labels.get("right_button_lower", "") != "down":
 		return "X reads '%s' and A '%s', want boost and down" % [
 			labels.get("left_button_lower", ""), labels.get("right_button_lower", "")]
