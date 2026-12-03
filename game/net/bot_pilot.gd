@@ -64,6 +64,8 @@ var _fallback: BotFallback = null
 var _stall: BotStall = null
 ## A miner to hold at before the reactor (#1084); null unless a recording sets one.
 var _rescue: BotRescue = null
+## Preset-1 mode (#1609, CMF-5): no roll and slow turns, `BotComfort.limit`.
+var preset_one: bool = false
 
 
 ## With a `level`, the bot routes through its boxes rather than flying into
@@ -94,8 +96,14 @@ func set_rescue_goal(miner: Vector3i) -> void:
 	_rescue = BotRescue.new(_sim, _route, miner) if _route != null else null
 
 
-## Reads the sim as it stands before tick `tick` and returns the input to fly.
-func next_input(_tick: int) -> ShipInput:
+## Reads the sim as it stands before tick `tick` and returns the input to fly,
+## limited to what a preset-1 pilot could send when `preset_one` is on.
+func next_input(tick: int) -> ShipInput:
+	var input: ShipInput = _free_input(tick)
+	return BotComfort.limit(input) if preset_one else input
+
+
+func _free_input(_tick: int) -> ShipInput:
 	if _sim == null or _ship_index < 0 or _ship_index >= _sim.ships.size():
 		return ShipInput.new()
 	var ship: ShipState = _sim.ships[_ship_index]
