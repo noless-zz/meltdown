@@ -4,7 +4,7 @@ Copies a skin pack folder onto the Quest, into the game's storage, so it can be
 tried without a new build (#1725, SKN-4, decision record 0014).
 
 .DESCRIPTION
-The pack lands in `user://skins/<id>`, where the game lists it beside the packs
+The pack lands in `user://meltdown_skins/<id>`, where the game lists it beside the packs
 in the build (`SkinRoots`). `<id>` is the folder's name, which must also be the
 manifest's "id". The script checks that `skin.json` is there first, removes an
 earlier copy of the same pack on the headset (so a texture dropped from the
@@ -38,7 +38,7 @@ $ErrorActionPreference = 'Stop'
 $package = 'io.github.nolesszz.meltdown'
 # Godot's `user://` on Android is the app's `files` folder; run-as paths are
 # relative to the app's data folder, as in pull_checklist.ps1.
-$storageFolder = 'files/skins'
+$storageFolder = 'files/meltdown_skins'
 $manifestName = 'skin.json'
 # The packs in the build, never shadowed from storage (SkinRoots).
 $buildFolder = [IO.Path]::Combine($PSScriptRoot, '..', 'game', 'data', 'skins')
@@ -158,6 +158,6 @@ foreach ($file in $files) {
 	}
 }
 
-Write-Host "Pushed pack $id ($($files.Count) file(s)) to $script:device`: user://skins/$id (/data/data/$package/$target)"
+Write-Host "Pushed pack $id ($($files.Count) file(s)) to $script:device`: user://meltdown_skins/$id (/data/data/$package/$target)"
 Write-Host 'The game now lists it beside the packs in the build; a broken pack is listed with the reason it is refused.'
 exit 0

@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Skin packs from the game's storage as well as from the build (SKN-4, SKN-3,
-## SKN-2, ARC-3, #1725): a pack pushed to `user://skins` is listed and applied
+## SKN-2, ARC-3, #1725): a pack pushed to `user://meltdown_skins` is listed and applied
 ## through the same `SkinPack` checks as a built-in one; a broken or
 ## over-budget one is refused with the reason and `default` stays; a storage
 ## copy of a built-in id is refused, never used in its place; the list is in a
@@ -215,7 +215,7 @@ func test_no_player_menu_reaches_the_storage_packs() -> String:
 				continue
 			scanned += 1
 			var text: String = FileAccess.get_file_as_string(path)
-			for name: String in ["SkinRoots", "Skins.available", "user://skins"]:
+			for name: String in ["SkinRoots", "Skins.available", "user://meltdown_skins"]:
 				if text.contains(name):
 					return "%s uses %s" % [path, name]
 	return "" if scanned > 0 else "no script scanned"

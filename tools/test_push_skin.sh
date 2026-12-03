@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks tools/push_skin.ps1 (#1725, SKN-4) against a stub adb and a folder
 # standing in for the headset's storage, so no headset or Windows is needed:
-# the paths it builds (`files/skins/<id>/<file>` under the app's data folder,
-# Godot's `user://skins/<id>`), a byte-for-byte copy, an earlier copy cleared,
+# the paths it builds (`files/meltdown_skins/<id>/<file>` under the app's data folder,
+# Godot's `user://meltdown_skins/<id>`), a byte-for-byte copy, an earlier copy cleared,
 # the manifest checked before adb is called, and the same device selection as
 # pull_checklist.ps1. Needs pwsh, which GitHub's Ubuntu runners have.
 # Usage: tools/test_push_skin.sh
@@ -53,35 +53,35 @@ run_push() {
 
 pack="$(make_pack rust)"
 run_push plain "SERIAL1\tdevice\n" "$pack"
-landed="$game/files/skins/rust"
+landed="$game/files/meltdown_skins/rust"
 if [ "$status" -eq 0 ] && cmp -s "$pack/skin.json" "$landed/skin.json" && cmp -s "$pack/albedo.png" "$landed/albedo.png" \
 	&& [ "$(find "$landed" -type f | wc -l)" -eq 2 ]; then
-	pass "push: every file of the pack lands in files/skins/<id> byte for byte"
+	pass "push: every file of the pack lands in files/meltdown_skins/<id> byte for byte"
 else
-	fail "push: every file of the pack lands in files/skins/<id> byte for byte"
+	fail "push: every file of the pack lands in files/meltdown_skins/<id> byte for byte"
 fi
 
-if grep -qxF -- "-s SERIAL1 shell run-as io.github.nolesszz.meltdown rm -rf files/skins/rust" "$log" \
-	&& grep -qxF -- "-s SERIAL1 shell run-as io.github.nolesszz.meltdown mkdir -p files/skins/rust" "$log" \
-	&& grep -qxF -- "-s SERIAL1 exec-in run-as io.github.nolesszz.meltdown sh -c cat > 'files/skins/rust/albedo.png'" "$log" \
-	&& grep -qxF -- "-s SERIAL1 exec-in run-as io.github.nolesszz.meltdown sh -c cat > 'files/skins/rust/skin.json'" "$log"; then
-	pass "paths: the earlier copy is cleared and each file goes to files/skins/rust/<file>"
+if grep -qxF -- "-s SERIAL1 shell run-as io.github.nolesszz.meltdown rm -rf files/meltdown_skins/rust" "$log" \
+	&& grep -qxF -- "-s SERIAL1 shell run-as io.github.nolesszz.meltdown mkdir -p files/meltdown_skins/rust" "$log" \
+	&& grep -qxF -- "-s SERIAL1 exec-in run-as io.github.nolesszz.meltdown sh -c cat > 'files/meltdown_skins/rust/albedo.png'" "$log" \
+	&& grep -qxF -- "-s SERIAL1 exec-in run-as io.github.nolesszz.meltdown sh -c cat > 'files/meltdown_skins/rust/skin.json'" "$log"; then
+	pass "paths: the earlier copy is cleared and each file goes to files/meltdown_skins/rust/<file>"
 else
 	output="$output"$'\n'"$(cat "$log")"
-	fail "paths: the earlier copy is cleared and each file goes to files/skins/rust/<file>"
+	fail "paths: the earlier copy is cleared and each file goes to files/meltdown_skins/rust/<file>"
 fi
 
-if grep -qF 'user://skins/rust (/data/data/io.github.nolesszz.meltdown/files/skins/rust)' <<< "$output" \
+if grep -qF 'user://meltdown_skins/rust (/data/data/io.github.nolesszz.meltdown/files/meltdown_skins/rust)' <<< "$output" \
 	&& grep -qF 'SERIAL1' <<< "$output"; then
 	pass "output: says where the pack went, as user:// and on the device"
 else
 	fail "output: says where the pack went, as user:// and on the device"
 fi
 
-mkdir -p "$work/game-again/files/skins/rust"
-echo "old" > "$work/game-again/files/skins/rust/stale.png"
+mkdir -p "$work/game-again/files/meltdown_skins/rust"
+echo "old" > "$work/game-again/files/meltdown_skins/rust/stale.png"
 run_push again "SERIAL1\tdevice\n" "$pack"
-if [ "$status" -eq 0 ] && [ ! -e "$game/files/skins/rust/stale.png" ] && [ -f "$game/files/skins/rust/albedo.png" ]; then
+if [ "$status" -eq 0 ] && [ ! -e "$game/files/meltdown_skins/rust/stale.png" ] && [ -f "$game/files/meltdown_skins/rust/albedo.png" ]; then
 	pass "again: a file dropped from the pack does not linger on the headset"
 else
 	fail "again: a file dropped from the pack does not linger on the headset"
@@ -126,14 +126,14 @@ else
 fi
 
 run_push serial "SERIAL1\tdevice\nSERIAL2\tdevice\n" "$pack" -Serial SERIAL2
-if [ "$status" -eq 0 ] && grep -qF -- "-s SERIAL2 exec-in run-as io.github.nolesszz.meltdown sh -c cat > 'files/skins/rust/albedo.png'" "$log"; then
+if [ "$status" -eq 0 ] && grep -qF -- "-s SERIAL2 exec-in run-as io.github.nolesszz.meltdown sh -c cat > 'files/meltdown_skins/rust/albedo.png'" "$log"; then
 	pass "two headsets: -Serial picks one"
 else
 	fail "two headsets: -Serial picks one"
 fi
 
 STUB_RUNAS_FAILS=1 run_push release "SERIAL1\tdevice\n" "$pack"
-if [ "$status" -ne 0 ] && grep -q 'is a debug build installed' <<< "$output" && [ ! -e "$game/files/skins" ]; then
+if [ "$status" -ne 0 ] && grep -q 'is a debug build installed' <<< "$output" && [ ! -e "$game/files/meltdown_skins" ]; then
 	pass "release build: run-as failing stops the push with the reason"
 else
 	fail "release build: run-as failing stops the push with the reason"

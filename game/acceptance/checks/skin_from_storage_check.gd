@@ -8,7 +8,7 @@ extends RefCounted
 ##      "checks": ["final_hash", "skin_from_storage", "no_script_errors"], "expected_hash": ...}
 ##
 ## After the replay a small pack is written into the game's storage
-## (`user://skins/<PACK_ID>`), as `tools/push_skin.ps1` would leave it: a
+## (`user://meltdown_skins/<PACK_ID>`), as `tools/push_skin.ps1` would leave it: a
 ## manifest and one generated PNG, made here because the build carries no test
 ## files and imported PNGs are not readable as plain files. It must be listed
 ## by `Skins.available()` without a reason, applied by id alone and dress the

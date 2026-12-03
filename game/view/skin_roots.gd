@@ -2,14 +2,14 @@ class_name SkinRoots
 extends RefCounted
 
 ## Where skin packs are found (SKN-4, #1725): the build's `res://data/skins`
-## and the game's own storage, `user://skins`, where `tools/push_skin.ps1`
+## and the game's own storage, `user://meltdown_skins`, where `tools/push_skin.ps1`
 ## copies a pack over adb so it can be tried on the headset without a new
 ## build. A pack id found in both is taken from the build and the storage copy
 ## is refused with the reason, so nothing pushed can silently stand in for
 ## `default` or another built-in pack. Developer feature only (decision record
 ## 0014): no player menu reads this; the dev menu's list (#1726) will.
 
-const STORAGE_ROOT: String = "user://skins"
+const STORAGE_ROOT: String = "user://meltdown_skins"
 const SOURCE_BUILD: String = "build"
 const SOURCE_STORAGE: String = "storage"
 
