@@ -1,0 +1,5 @@
+{
+	"robots": [
+		{"id": "fixture_crawler", "position": [0.0, 0.0, -12.0], "facing": [0.0, 0.0, 1.0], "wake_range": 8.0}
+	]
+}
