@@ -139,10 +139,17 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 
 ## Once per frame, after the dev menu and the shaft panel, with the sampled
 ## `values`. Returns them unchanged while closed, idle but for the menu button while open.
+## The stations also get the aiming hand's analog stick (#1699): the named
+## directions are already pressed at `DevMenuWiring.STICK_STEP` with no release
+## point, so a stick resting near it would step again at every crossing;
+## `HubStickRepeat` holds a direction until the stick falls under its release
+## point. The flat build's arrow keys move the same stick. The panel ignores the key.
 func read(values: Dictionary) -> Dictionary:
 	if not is_open():
 		return values
-	_actions = DevMenuWiring.actions(values, aiming.hand())
+	var hand: String = aiming.hand()
+	_actions = DevMenuWiring.actions(values, hand)
+	_actions[HubStickRepeat.STICK_KEY] = AimHand.stick_in(values, hand)
 	return DevMenuWiring.neutral(values)
 
 
