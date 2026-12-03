@@ -29,6 +29,8 @@ extends XROrigin3D
 ## Where pointing selects (the home base's stations and the shaft choice) the
 ## labels name what acts there instead (`BaseLabels`, #1469), drawn on the hands
 ## layer and above the shaft choice's fade; in flight the flight labels return.
+##
+## The head camera carries the current audio listener (`HeadListener`, #1623).
 
 const LEFT_COLOR: Color = Color(0.2, 0.6, 1.0)
 const RIGHT_COLOR: Color = Color(1.0, 0.5, 0.2)
@@ -117,6 +119,7 @@ func build() -> void:
 		add_child(AimRay.new())  # Shown only where pointing selects (#1451).
 	if get_node_or_null(RenderScaler.NODE_NAME) == null:
 		add_child(RenderScaler.new())  # Dynamic resolution, headset only (#1417).
+	HeadListener.attach_to(get_node_or_null(CAMERA_NAME) as Node3D)  # Sound follows the head (AUD-1, #1623).
 	place_headlight()
 	refresh_labels()
 
