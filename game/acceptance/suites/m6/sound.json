@@ -76,6 +76,15 @@
 			],
 			"expected_outcome": "LOST",
 			"expected_hash": 16303287
+		},
+		{
+			"id": "head_listener",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": [
+				"no_script_errors",
+				"head_listener"
+			]
 		}
 	]
 }
