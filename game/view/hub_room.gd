@@ -7,6 +7,7 @@ extends Node3D
 ## (#1397, `HubRoomDetails`), the side rooms off it and their doorways
 ## (#1767, `HubRoomShell`), up to 8 lights (`HubRoomLights`) and a
 ## station for each task the hub pages do, all built from `HubRoomSpec`
+## (and the rescued miners in the tavern, #1769, `HubTavernCrowd`)
 ## (`data/hub/room.json`, ARC-4, ARC-5). The node's origin is the seated eye
 ## point, so the hub wiring places it where it places the hub panel and the
 ## pilot sits at one spot; nothing in the room moves (CMF-1, CMF-3, CMF-8).
@@ -34,6 +35,8 @@ const SHOWN_MASK: int = LAYER_BIT | HANDS_LAYER_BIT
 const MAX_DRAW_CALLS: int = 60
 
 var spec: HubRoomSpec = null
+## The rescued miners in the tavern (#1769); null when the room has none.
+var crowd: HubTavernCrowd = null
 
 var _environment: Environment = null
 var _camera: Camera3D = null
@@ -63,6 +66,9 @@ func _init(p_spec: HubRoomSpec = HubRoomSpec.load_shipped()) -> void:
 			looks[prop["material"]], LAYER_BIT))
 	for detail: MeshInstance3D in HubRoomDetails.build(spec, LAYER_BIT):
 		add_child(detail)
+	crowd = HubTavernCrowd.build(spec, LAYER_BIT)
+	if crowd != null:
+		add_child(crowd)
 	if not spec.ship.is_empty():
 		add_child(HubRoomShip.build(spec.ship, LAYER_BIT))
 	for i: int in spec.lights.size():
@@ -116,6 +122,12 @@ func shows_hands() -> bool:
 	return hides_mine() and (_camera.cull_mask & HANDS_LAYER_BIT) != 0
 
 
+## Shows a figure in the tavern for each of the crew's `roles`, in crew order
+## (#1769); how many are shown, 0 when the room has no tavern crowd.
+func seat_crew(roles: Array[String]) -> int:
+	return crowd.seat(roles) if crowd != null else 0
+
+
 ## Each station's screen centre in the room's space (from the eye point), by id.
 func station_points() -> Dictionary[String, Vector3]:
 	var points: Dictionary[String, Vector3] = {}
@@ -138,8 +150,9 @@ func ship() -> ShipModel:
 	return get_node_or_null(HubRoomShip.NODE_NAME) as ShipModel
 
 
-## What the room costs to draw: one draw call per mesh and per label (each
-## has one surface and one material), the distinct materials, and the lights.
+## What the room costs to draw: one draw call per mesh, per label and per
+## multimesh (each has one surface and one material; the tavern's crowd is
+## one, however many miners it shows), the distinct materials, and the lights.
 func cost() -> Dictionary:
 	var draw_calls: int = 0
 	var materials: Array[Material] = []
@@ -147,8 +160,8 @@ func cost() -> Dictionary:
 	while not pending.is_empty():
 		var node: Node = pending.pop_back()
 		pending.append_array(node.get_children())
-		if node is MeshInstance3D or node is Label3D:
+		if node is MeshInstance3D or node is Label3D or node is MultiMeshInstance3D:
 			draw_calls += 1
-		if node is MeshInstance3D and not materials.has((node as MeshInstance3D).material_override):
-			materials.append((node as MeshInstance3D).material_override)
+		if (node is MeshInstance3D or node is MultiMeshInstance3D) and not materials.has((node as GeometryInstance3D).material_override):
+			materials.append((node as GeometryInstance3D).material_override)
 	return {"draw_calls": draw_calls, "materials": materials.size(), "lights": light_count()}
