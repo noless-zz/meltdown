@@ -137,12 +137,14 @@ func validate(level: LevelDef, generator: MineGenerator) -> Array[String]:
 	return validator.validate(level, tuning.radius, true, robot_radii, start_module_boxes(generator))
 
 
-## Every module file in `MODULES_DIR`, in file name order, so the generator
-## sees the same list on every device (GEN-2).
-static func load_modules(overrides: Dictionary = {}) -> Array[ModuleDef]:
+## Every module file in `dir`, in file name order, so the generator sees the
+## same list on every device (GEN-2). `dir` is `MODULES_DIR` in the game; a
+## test points it at a fixture folder to show a new module file is placed with
+## no code change (ARC-4, #1620).
+static func load_modules(overrides: Dictionary = {}, dir: String = MODULES_DIR) -> Array[ModuleDef]:
 	var list: Array[ModuleDef] = []
-	for file: String in _json_files(MODULES_DIR):
-		list.append(ModuleDef.parse_json(read_text(MODULES_DIR + file, overrides)))
+	for file: String in _json_files(dir):
+		list.append(ModuleDef.parse_json(read_text(dir.path_join(file), overrides)))
 	return list
 
 
