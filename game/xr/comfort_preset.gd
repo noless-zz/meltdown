@@ -101,6 +101,15 @@ enum CockpitKind { SOLID_SMALL_WINDOWS, SOLID_WIDE_CANOPY, OPEN_CANOPY, MINIMAL_
 ## the gimbal rate or the damage (CMF-6). The custom file cannot set it.
 @export var look_aim: bool = false
 
+@export_group("Climb view")
+## The view up or down while the pilot rises or sinks (#1777, #1717, CMF-1):
+## a picture on the console of what is above or below the ship, open only
+## while the up or down control is held (`ClimbView`). On at preset 1, whose
+## nose is limited to 60 degrees and cannot point along a steep shaft; off on
+## the others, where the custom file may switch it on. View only: it reads the
+## lift the ship flies and never changes it (ARC-3, CMF-6).
+@export var climb_view: bool = false
+
 @export_group("Swivel chair")
 ## Swivel-chair mode (CMF-7): turning the body in a real chair turns the ship.
 ## Off on every shipped preset; the custom file can switch it on. Read by

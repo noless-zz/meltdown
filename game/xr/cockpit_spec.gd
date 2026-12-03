@@ -158,7 +158,7 @@ static func parse_json(text: String) -> CockpitSpec:
 		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or COLOR_KEYS.has(key) or key == GLASS_TINT_KEY
 				or key == LOOK_KEY
 				or key == CockpitInstrument.LIST_KEY or key == CockpitReadout.LIST_KEY or key == FINISH_KEY or key == CockpitDashPiece.LIST_KEY
-				or key == CockpitMapMount.KEY or key == CockpitViewBlock.KEY):
+				or key == CockpitMapMount.KEY or key == CockpitViewBlock.KEY or key == ClimbViewMount.KEY):
 			return _rejected("unknown key \"%s\"" % str(key))
 	var spec: CockpitSpec = CockpitSpec.new()
 	for key: String in KEYS:

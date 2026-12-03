@@ -1,0 +1,25 @@
+{
+	"steps": [
+		{
+			"id": "steep_view",
+			"seed": 57,
+			"preset": 1,
+			"replay": "res://acceptance/replays/steep_rise_and_sink.replay",
+			"checks": ["final_hash", "no_script_errors", "steep_view"],
+			"expected_hash": 965301579,
+			"screenshot_at_ticks": [40, 75, 120, 155]
+		},
+		{
+			"id": "steep_view_frames",
+			"seed": 57,
+			"preset": 1,
+			"replay": "res://acceptance/replays/steep_rise_and_sink.replay",
+			"checks": ["frame_budget", "no_script_errors"],
+			"loop_replay": true,
+			"settle_seconds": 2.0,
+			"measure_seconds": 60.0,
+			"max_over_budget_share": 0.01,
+			"budget_slack_ms": 1.0
+		}
+	]
+}

@@ -18,6 +18,7 @@ const ROWS: Dictionary = {
 	"hits": {"hit_shake": 0.9, "hit_spin": true},
 	"refresh rate": {"refresh_rate_hz": 72, "allow_120_hz": true},
 	"breaks": {"break_reminder_minutes": 45.0},
+	"climb view": {"climb_view": true},
 	"swivel chair": {"swivel_enabled": true, "swivel_dead_zone_deg": 20.0, "swivel_gain_per_deg": 0.05,
 		"swivel_max_input": 0.7, "swivel_follow_deg_per_s": 10.0},
 }
