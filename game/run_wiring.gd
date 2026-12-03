@@ -143,6 +143,14 @@ func level_alarm_scale() -> float:
 	return float(state.current_risk()["alarm"]) if active() else 1.0
 
 
+## The sim `run_seed` the current level's session is built with (#1697,
+## CRF-1, ARC-2): the level's own drop stream (`RunPlan.drop_seed`), so the
+## same spawn number rolls different drops on different levels. Without a run,
+## `LevelStart.SINGLE_LEVEL_SEED`.
+func level_drop_seed() -> int:
+	return state.current_drop_seed() if active() else LevelStart.SINGLE_LEVEL_SEED
+
+
 ## The crew's salvage slots and seconds before meltdown for the run's levels
 ## (#1386, CRW-1, CRW-3): `profile`'s crew summed and capped by `roles`. A crew
 ## that cannot be read adds nothing; `RunShip` already notes why.

@@ -130,14 +130,15 @@ static func pick(results: Array[Flown], first: int = SEARCH_FIRST, last: int = S
 
 ## The bot's flight on `level_seed` as the step builds it (`SeedLevel`, the
 ## shipped data files, robots and debris), keeping the session for recording.
-static func fly(level_seed: int) -> Flown:
+## `run_seed` is the sim's: a run level's drop stream (#1697), else 0.
+static func fly(level_seed: int, run_seed: int = 0) -> Flown:
 	var flown: Flown = Flown.of(level_seed, false, 0)
 	var level: LevelDef = SeedLevel.load_level(level_seed)
 	if level == null:
 		flown.reason = "the level was rejected"
 		return flown
 	var source: BotSweep.BotSource = BotSweep.BotSource.new()
-	var session: LocalSession = LocalSession.for_level(level, 0, source,
+	var session: LocalSession = LocalSession.for_level(level, run_seed, source,
 		LocalSession.load_tuning(AcceptanceStepLevel.SHIP_FILE))
 	source.bot = BotPilot.new(session.sim, 0, level)
 	var sim: Sim = session.sim

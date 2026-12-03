@@ -15,6 +15,11 @@ const TUNNEL_OFFSET: Vector3 = Vector3(0.0, -1.0, 0.0)
 ## The ship's feel values, tuned after headset sessions without code changes.
 const SHIP_TUNING_PATH: String = "res://data/ships/default_ship.json"
 const ROBOT_SPAWNS_PATH: String = "res://data/levels/test_tunnel_robots.json"  # (#228)
+## The sim `run_seed` of every session outside a run: the test tunnel, a level
+## file or seed flown alone (dev menu, `--level`, `--seed`) and suite steps
+## that fly one level. Fixed, so those replays and pinned hashes never move. A
+## run's levels use their own drop stream instead (`RunWiring.level_drop_seed`, #1697).
+const SINGLE_LEVEL_SEED: int = 0
 
 ## What this launch flies, from `LevelSwitch.requested_path`: a level file
 ## path, `seed:<n>`, or "" for the test tunnel. Kept so a restart flies the
@@ -41,7 +46,7 @@ func _init(p_comfort: ComfortWiring = null) -> void:
 ## slotted from (#320), picked up and pulled as the salvage file says (#600).
 ## Both session builders take the aim data files' values (`AimData`, #1137).
 static func tunnel_session(input: ShipInputSource) -> LocalSession:
-	return AimData.apply(LocalSession.new(0, input, TestTunnel.interior_box(TUNNEL_OFFSET),
+	return AimData.apply(LocalSession.new(SINGLE_LEVEL_SEED, input, TestTunnel.interior_box(TUNNEL_OFFSET),
 		LocalSession.load_tuning(SHIP_TUNING_PATH), LocalSession.load_spawns(ROBOT_SPAWNS_PATH),
 		null, LocalSession.load_parts()).use_salvage_rules(SpawnLoader.load_salvage_rules()))
 
@@ -52,12 +57,14 @@ static func tunnel_session(input: ShipInputSource) -> LocalSession:
 ## `rules`, when given, turns component drops and miner rescue on (#1028).
 ## `tuning`, when given, is the ship flown in place of the ship file's (#1057).
 ## The stress level gets its scene file's eight lights in its drawing (#1288).
+## `run_seed` is the sim's: a run level's drop stream, else `SINGLE_LEVEL_SEED` (#1697).
 static func level_session(world: Node3D, path: String, input: ShipInputSource,
-		rules: RunLevelRules = null, tuning: ShipTuning = null) -> LocalSession:
+		rules: RunLevelRules = null, tuning: ShipTuning = null,
+		run_seed: int = SINGLE_LEVEL_SEED) -> LocalSession:
 	var level: LevelDef = LevelSwitch.load_level(path) if path != "" else null
 	if level == null:
 		return null
-	var session: LocalSession = LocalSession.for_level(level, 0, input,
+	var session: LocalSession = LocalSession.for_level(level, run_seed, input,
 		tuning if tuning != null else LocalSession.load_tuning(SHIP_TUNING_PATH))
 	if rules != null:
 		rules.install(session, level)
@@ -68,9 +75,11 @@ static func level_session(world: Node3D, path: String, input: ShipInputSource,
 ## `level_session` for `path`, with drops and rescue on when `path` is the
 ## level the run flies now (#1028): a level flown alone keeps them off. The
 ## run's level flies the fitted ship too (`run_tuning`, #1057), and its loadout
-## is the one handed to the comfort wiring.
+## is the one handed to the comfort wiring. It rolls drops from the level's own
+## stream (`run_drop_seed`, #1697).
 func session_for(world: Node3D, path: String, input: ShipInputSource) -> LocalSession:
-	var session: LocalSession = hand_loadout(level_session(world, path, input, run_rules(path), run_tuning(path)))
+	var session: LocalSession = hand_loadout(level_session(world, path, input, run_rules(path),
+		run_tuning(path), run_drop_seed(path)))
 	_crew_session = session
 	_crew_totals = run_crew(path)
 	return session
@@ -79,7 +88,7 @@ func session_for(world: Node3D, path: String, input: ShipInputSource) -> LocalSe
 ## The run's crew totals (`CrewBenefits.totals`, CRW-1) when the run flies
 ## `path` now, otherwise `{}`, as `run_tuning` decides (#1393).
 func run_crew(path: String) -> Dictionary:
-	if run == null or not run.active() or path != run.level_source():
+	if not flies_run_level(path):
 		return {}
 	return CrewBenefits.totals(run.profile, run.roles)
 
@@ -96,9 +105,24 @@ func crew_totals_for(session: LocalSession) -> Dictionary:
 ## ship (`RunShip`) when the run flies `path` now, otherwise null, which flies
 ## the plain ship file, so `--level`, `--seed` and the tunnel never move.
 func run_tuning(path: String) -> ShipTuning:
-	if run == null or not run.active() or path != run.level_source():
+	if not flies_run_level(path):
 		return null
 	return run.ship.tuning_for(run.profile, run.roles)
+
+
+## Whether the run flies `path` now: its current level, so a level flown
+## alone or switched to from the dev menu is not the run's.
+func flies_run_level(path: String) -> bool:
+	return run != null and run.active() and path == run.level_source()
+
+
+## The sim `run_seed` of a session for `path` (#1697): the run's level drop
+## stream when the run flies `path` now, as `run_tuning` decides, otherwise
+## `SINGLE_LEVEL_SEED`.
+func run_drop_seed(path: String) -> int:
+	if not flies_run_level(path):
+		return SINGLE_LEVEL_SEED
+	return run.level_drop_seed()
 
 
 ## The launch's start (#1050): `session_for(path)`, or, for "" or a rejected

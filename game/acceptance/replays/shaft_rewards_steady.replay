@@ -3,9 +3,9 @@
 # Re-record from the repository root; the recorder writes the hash and counts into m4.json:
 #     MELTDOWN_RECORD_M4=shaft_rewards_steady godot --headless --path game -s res://tests/run_tests.gd
 meltdown-replay 17
-seed 0
+seed 1283915051
 ships 1
-hash 3547586247
+hash 898923258
 inputs
 0 0 -1000 0 0 0 0 0 0 0
 0 0 161 0 0 0 0 0 0 0
