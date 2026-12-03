@@ -5,9 +5,15 @@ extends RefCounted
 ## keeps the file's distances in a module box the start reaches, the same seed
 ## gives the same miners, the miners change neither the reactor, the robots
 ## nor the debris, and a plan that cannot fit its miners places fewer with a
-## note instead of failing.
+## note instead of failing. Over 1,000 seeds more than half of the levels have
+## a miner, SLV-3's "most levels" (#1606).
 
 const SEEDS: int = 200
+const SPREAD_SEEDS: int = 1000
+## SLV-3 promises a miner to rescue on "most" levels; "most" is read as more
+## than half, so this is the smallest share of levels with a miner that still
+## keeps the promise.
+const MOST_LEVELS_SHARE: float = 0.5
 const PINNED_SEEDS: Array[int] = [0, 17, 512]
 const VALID: Dictionary = {"count": [1, 3], "min_start_distance": 10,
 		"min_reactor_distance": 5, "min_robot_distance": 3}
@@ -146,6 +152,25 @@ func test_miners_keep_their_distances_and_spread_is_printed() -> String:
 				return "seed %d miner %d: %s" % [level_seed, index, problem]
 	print("  miners over seeds 0..%d: 0 miners %d levels, 1 miner %d, 2 miners %d; %d notes"
 			% [SEEDS - 1, spread[0], spread[1], spread[2], noted])
+	return ""
+
+
+## SLV-3 over seeds 0..999 with the shipped files: more than half of the levels
+## have at least one miner. The spread is printed so a change to the miner
+## plan's data shows how far it moved the share.
+func test_most_levels_have_a_miner() -> String:
+	var spread: Array[int] = [0, 0, 0]
+	for level_seed: int in SPREAD_SEEDS:
+		var level: LevelDef = _inputs.level_of(_inputs.generate(level_seed))
+		if level.error != "":
+			return "seed %d: %s" % [level_seed, level.error]
+		spread[mini(level.miners.size(), 2)] += 1
+	var with_miner: int = SPREAD_SEEDS - spread[0]
+	print("  miners over seeds 0..%d: 0 miners %d levels, 1 miner %d, 2 or more %d"
+			% [SPREAD_SEEDS - 1, spread[0], spread[1], spread[2]])
+	if float(with_miner) <= MOST_LEVELS_SHARE * SPREAD_SEEDS:
+		return "%d of %d levels have a miner, not more than %d%%" % [with_miner, SPREAD_SEEDS,
+				roundi(MOST_LEVELS_SHARE * 100.0)]
 	return ""
 
 
