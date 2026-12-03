@@ -12,7 +12,7 @@ static func _aimed(aim_q: Vector3i) -> ShipInput:
 
 func test_a_replay_with_aim_round_trips_through_text_exactly() -> String:
 	var replay: Replay = Replay.new(3, 2)
-	replay.look_aim = LookAim.parse_json("{\"cone_degrees\": 40.5, \"gimbal_degrees_per_second\": 200}")
+	replay.look_aim = LookAim.parse_json("{\"cone_degrees\": 40.5, \"cone_vertical_degrees\": 64, \"gimbal_degrees_per_second\": 200}")
 	var off: Vector3i = ShipInput.aim_q_from(Vector3(0.17, -0.05, -1.0))
 	var frame: Array[ShipInput] = [_aimed(off), ShipInput.new()]
 	replay.add_tick(frame)

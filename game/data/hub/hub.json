@@ -215,6 +215,7 @@
 			"reveal_radius_m": "Map reveal {value} m",
 			"scan_radius_m": "Scan range {value} m",
 			"cone_degrees": "Aim cone {value}°",
+			"cone_vertical_degrees": "Aim up/down {value}°",
 			"range_m": "Range {value} m",
 			"gimbal_degrees_per_second": "Turn {value}°/s"
 		}

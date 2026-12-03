@@ -28,7 +28,7 @@ func test_a_scratch_aim_assist_file_reaches_the_sim() -> String:
 
 func test_a_scratch_look_aim_file_reaches_the_sim() -> String:
 	var path: String = _write("wide_look.json",
-		"{\"cone_degrees\": 40, \"gimbal_degrees_per_second\": 200}")
+		"{\"cone_degrees\": 40, \"cone_vertical_degrees\": 64, \"gimbal_degrees_per_second\": 200}")
 	var session: LocalSession = AimData.apply(LocalSession.new(), path, AimData.AIM_ASSIST_PATH)
 	if session.sim.look_aim.cone_degrees != 40.0:
 		return "look-aim cone is %s, want 40" % session.sim.look_aim.cone_degrees

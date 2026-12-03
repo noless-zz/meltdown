@@ -54,13 +54,13 @@ func test_bad_files_are_rejected_naming_the_key() -> String:
 	var cases: Dictionary = {
 		"[]": "top level must be a JSON object",
 		"{": "invalid JSON",
-		"{\"cone_degrees\": 35}": "missing key \"gimbal_degrees_per_second\"",
-		"{\"cone_degrees\": 35, \"gimbal_degrees_per_second\": 180, \"cone\": 1}":
+		"{\"cone_degrees\": 35, \"cone_vertical_degrees\": 64}": "missing key \"gimbal_degrees_per_second\"",
+		"{\"cone_degrees\": 35, \"cone_vertical_degrees\": 64, \"gimbal_degrees_per_second\": 180, \"cone\": 1}":
 			"unknown key \"cone\"",
-		"{\"cone_degrees\": true, \"gimbal_degrees_per_second\": 180}":
+		"{\"cone_degrees\": true, \"cone_vertical_degrees\": 64, \"gimbal_degrees_per_second\": 180}":
 			"key \"cone_degrees\" must be a number",
-		"{\"cone_degrees\": 200, \"gimbal_degrees_per_second\": 180}": "key \"cone_degrees\" is 200",
-		"{\"cone_degrees\": 35, \"gimbal_degrees_per_second\": 0}":
+		"{\"cone_degrees\": 200, \"cone_vertical_degrees\": 64, \"gimbal_degrees_per_second\": 180}": "key \"cone_degrees\" is 200",
+		"{\"cone_degrees\": 35, \"cone_vertical_degrees\": 64, \"gimbal_degrees_per_second\": 0}":
 			"key \"gimbal_degrees_per_second\" is 0",
 	}
 	for text: String in cases:
@@ -142,7 +142,7 @@ func test_same_seed_and_inputs_give_the_same_hash_twice() -> String:
 
 func test_look_aim_is_set_before_the_first_tick_only() -> String:
 	var sim: Sim = Sim.new(1, 1)
-	var wide: LookAim = LookAim.parse_json("{\"cone_degrees\": 90, \"gimbal_degrees_per_second\": 360}")
+	var wide: LookAim = LookAim.parse_json("{\"cone_degrees\": 90, \"cone_vertical_degrees\": 64, \"gimbal_degrees_per_second\": 360}")
 	if sim.set_look_aim(wide) != "" or sim.look_aim != wide:
 		return "a valid look-aim was refused before the first tick"
 	if sim.set_look_aim(LookAim.parse_json("[]")) == "":
