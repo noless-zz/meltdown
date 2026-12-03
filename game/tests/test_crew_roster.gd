@@ -144,3 +144,19 @@ func test_crew_survives_a_save_and_reload() -> String:
 	if read.crew != profile.crew or CrewRoster.check(read, _roles()) != "":
 		return "read back %s" % [read.crew]
 	return ""
+
+
+func test_roles_of_lists_the_crew_in_order_without_touching_it() -> String:
+	var profile: Profile = Profile.new()
+	if not CrewRoster.roles_of(profile).is_empty() or not CrewRoster.roles_of(null).is_empty():
+		return "an empty or missing profile has roles"
+	CrewRoster.add_rescued(profile, _roles(), 12345, 0, 3)
+	var before: String = profile.to_json()
+	var roles: Array[String] = CrewRoster.roles_of(profile)
+	if roles.size() != 3:
+		return "3 crew gave %d roles" % roles.size()
+	for i: int in 3:
+		if roles[i] != String(profile.crew[i][Profile.CREW_ROLE]):
+			return "role %d is %s, the crew's is %s" % [i, roles[i], profile.crew[i][Profile.CREW_ROLE]]
+	roles.clear()
+	return "" if profile.to_json() == before else "changing the list changed the profile"

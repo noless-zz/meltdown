@@ -50,6 +50,18 @@ static func add_rescued(profile: Profile, roles: CrewRoles, run_seed: int, level
 	return ""
 
 
+## Each crew member's role, in crew order (oldest rescue first), for whatever
+## shows the crew (the tavern's figures, #1769). A copy: changing it changes
+## nothing on the profile.
+static func roles_of(profile: Profile) -> Array[String]:
+	var roles: Array[String] = []
+	if profile == null:
+		return roles
+	for member: Dictionary in profile.crew:
+		roles.append(String(member.get(Profile.CREW_ROLE, "")))
+	return roles
+
+
 ## Seed for miner `miner` (counted from 0) rescued on level `level_index` of the
 ## run seeded `run_seed`.
 static func miner_seed(run_seed: int, level_index: int, miner: int) -> int:
