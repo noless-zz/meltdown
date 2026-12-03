@@ -63,14 +63,17 @@ func test_a_card_without_costs_says_its_needs_and_have_rows_in_words() -> String
 	elif not card.cost_icons.is_empty() or card.short_marks() != 0:
 		result = "a card without costs draws %d need icons" % card.cost_icons.size()
 	else:
-		for i: int in 3:  # does, needs and have each take room, top down; status has none.
-			if float(rows[i]["bottom"]) >= float(rows[i]["top"]) or float(rows[i + 1]["top"]) > float(rows[i]["bottom"]) + 0.0001:
-				result = "the %s row is %s, the next %s" % [rows[i]["kind"], rows[i], rows[i + 1]]
+		# does, needs and have each take room, top down; compare (nothing to compare) and status have none.
+		var tall: Array = rows.filter(func(row: Dictionary) -> bool: return row["kind"] in ["does", "needs", "have"])
+		for i: int in 3:
+			var next: Dictionary = tall[i + 1] if i < 2 else rows[rows.size() - 1]
+			if float(tall[i]["bottom"]) >= float(tall[i]["top"]) or float(next["top"]) > float(tall[i]["bottom"]) + 0.0001:
+				result = "the %s row is %s, the next %s" % [tall[i]["kind"], tall[i], next]
 				break
 	if result == "":
 		card.show_card({"name": "Primary 2", "numbers": [], "costs": [], "needs_text": "Slot: Primary 2",
 			"have_text": "", "status": "", "can_craft": false})
-		var have: Dictionary = card.rows()[2]
+		var have: Dictionary = card.rows()[HubItemCardView.ROWS.find("have")]
 		if card.words() != ["Primary 2", "Slot: Primary 2"] or float(have["top"]) != float(have["bottom"]):
 			result = "an empty slot's card reads %s with have row %s" % [card.words(), have]
 	card.free()

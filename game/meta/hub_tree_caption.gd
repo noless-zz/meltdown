@@ -17,8 +17,9 @@ extends RefCounted
 ## than needed, "sources": where a short one comes from (`HubSourceList.of`),
 ## empty when enough is held}] in the upgrade file's order, none once it is
 ## built, "numbers": its effects as the hub file words them, "status": whether it can be built
-## now in words (#1647: the card's last row), "can_craft": true when it can};
-## {} for an id the tree lacks.
+## now in words (#1647: the card's last row), "can_craft": true when it can,
+## "compare": its change against what is fitted and the default ship in words
+## (`HubCardCompare.lines`, #1744)}; {} for an id the tree lacks.
 static func of(model: HubModel, id: String) -> Dictionary:
 	if not model.tree.has_upgrade(id):
 		return {}
@@ -40,7 +41,8 @@ static func of(model: HubModel, id: String) -> Dictionary:
 		if shown != "":
 			numbers.append(shown)
 	return {"id": id, "name": upgrade.display_name, "state": state, "costs": costs, "numbers": numbers,
-		"status": status(model, id, state), "can_craft": state == HubCraftTree.READY}
+		"status": status(model, id, state), "can_craft": state == HubCraftTree.READY,
+		"compare": HubCardCompare.lines(model, id)}
 
 
 ## The card's last row for upgrade `id` in `state` (#1647): "Built", that it
@@ -61,7 +63,7 @@ static func of_row(rows: Array[Dictionary], selected: int) -> Dictionary:
 	if selected < 0 or selected >= rows.size():
 		return {}
 	return {"id": "", "name": str(rows[selected]["text"]), "state": "", "costs": [], "numbers": [], "status": "",
-		"can_craft": false}
+		"can_craft": false, "compare": [] as Array[String]}
 
 
 ## One band per branch with a node on the face (`UpgradeDef.BRANCHES` order):
