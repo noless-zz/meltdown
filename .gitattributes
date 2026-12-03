@@ -3,7 +3,20 @@
 *.tscn text
 *.tres text
 *.godot text
-*.png binary
-*.ogg binary
-*.wav binary
-*.glb binary
+
+# Media goes through Git LFS (ARC-5, issue #1621; docs/contributing.md). The
+# owner's rule is LFS for files over 1 MB, which tools/check_large_files.sh
+# enforces in CI; tracking the whole type keeps that true when a file grows.
+# Clone with git-lfs installed, or these files arrive as small pointer files.
+*.wav filter=lfs diff=lfs merge=lfs -text
+*.ogg filter=lfs diff=lfs merge=lfs -text
+*.mp3 filter=lfs diff=lfs merge=lfs -text
+*.png filter=lfs diff=lfs merge=lfs -text
+*.jpg filter=lfs diff=lfs merge=lfs -text
+*.jpeg filter=lfs diff=lfs merge=lfs -text
+*.webp filter=lfs diff=lfs merge=lfs -text
+*.exr filter=lfs diff=lfs merge=lfs -text
+*.hdr filter=lfs diff=lfs merge=lfs -text
+*.glb filter=lfs diff=lfs merge=lfs -text
+*.ttf filter=lfs diff=lfs merge=lfs -text
+*.otf filter=lfs diff=lfs merge=lfs -text

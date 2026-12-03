@@ -55,6 +55,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The media are Git LFS files (ARC-5, #1621): without them Godot imports pointers.
+      - uses: ./.github/actions/lfs-pull
+
       - name: Download Godot
         run: |
           curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
@@ -125,6 +128,9 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
+
+      # The media are Git LFS files (ARC-5, #1621): without them Godot imports pointers.
+      - uses: ./.github/actions/lfs-pull
 
       - name: Check the rate script
         run: tools/test_bot_escape_rate.sh
@@ -241,6 +247,9 @@ jobs:
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
+
+      # The media are Git LFS files (ARC-5, #1621): without them Godot imports pointers.
+      - uses: ./.github/actions/lfs-pull
 
       - name: Check the rate script
         run: tools/test_bot_run_rate.sh
