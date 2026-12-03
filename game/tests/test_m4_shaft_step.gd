@@ -33,7 +33,7 @@ static func next_level_hash(run_seed: int) -> int:
 	var run: RunWiring = RunWiring.new(run_seed)
 	var kind: String = run.escape_for_choice({})[AcceptanceShaftChoiceCheck.PICK]
 	run.choose(kind)
-	var next: LocalSession = LocalSession.for_level(LevelSwitch.load_level(run.level_source()), 0, null,
+	var next: LocalSession = LocalSession.for_level(LevelSwitch.load_level(run.level_source()), run.level_drop_seed(), null,
 		LocalSession.load_tuning(LevelStart.SHIP_TUNING_PATH))
 	return AcceptanceStepLevel.level_hash(next.replay)
 

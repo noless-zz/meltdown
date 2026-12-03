@@ -15,15 +15,24 @@ extends RefCounted
 ## - The level count is `min_levels + fmix32(base) % (max_levels - min_levels + 1)`.
 ## - Level `i` (0-based) has seed `fmix32((base + (i + 1) * seed_salt) mod 2^32)`.
 ##
+## - Level `i` drops components from stream `fmix32(plan_seed_i XOR DROP_SALT)`,
+##   where `plan_seed_i` is level `i`'s seed above (#1697).
+##
 ## `fmix32` is the MurmurHash3 finaliser, a bijection on 32-bit values, and the
 ## salt must be odd, so the inputs of one run's levels differ and no two levels
-## of a run share a seed.
+## of a run share a seed, nor a drop stream.
 
 ## Every key of the data file, in the order the file lists them.
 const KEYS: Array[String] = ["min_levels", "max_levels", "seed_salt"]
 ## Most levels a run may have; keeps every `(i + 1) * seed_salt` far below 2^63.
 const MOST_LEVELS: int = 16
 const MASK_32: int = 0xFFFFFFFF
+## Mixed into a level's plan seed for its drop stream, so the stream is not the
+## generator seed itself (#1697). Any fixed 32-bit value works; changing it
+## moves every run level's drops and pinned run hashes. This one was picked
+## from a few candidates because the m4 suite's `run_advances` flight still
+## picks up exactly one cell salt with it, so `components_bank` keeps its point.
+const DROP_SALT: int = 0x0EA977B0
 
 ## Fewest levels in a run, 1..`max_levels`.
 var min_levels: int = 3
@@ -63,6 +72,14 @@ func level_seed(index: int) -> int:
 ## 1-based depth of the level at `index`: the first level is depth 1.
 func depth(index: int) -> int:
 	return index + 1
+
+
+## The stream the level at `index` (0-based) rolls robot drops from (#1697,
+## CRF-1): the sim's `run_seed` on that level. From the run seed and the index
+## only, so the shaft chosen into a level does not move it, and two levels of
+## one run never share it, so a spawn number rolls differently on each level.
+func drop_seed(index: int) -> int:
+	return fmix32(level_seed(index) ^ DROP_SALT)
 
 
 ## Shafts offered after the level at `index` (RUN-1, #927): 2 or 3 kinds of
