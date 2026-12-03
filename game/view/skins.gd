@@ -48,12 +48,14 @@ static func active_id() -> String:
 	return String(_pack()["id"])
 
 
-## Puts pack `id` from folder `root` in use and redresses every live wall
-## material. Returns "" or the reason the pack was refused; a refused pack
-## leaves `default` in use (SKN-3). `default` always comes from `ROOT`.
-static func apply(id: String, root: String = ROOT) -> String:
-	var pack: Dictionary = _default_pack() if id == DEFAULT_ID \
-			else SkinPack.load_dir(root.path_join(id), slot_list())
+## Puts pack `id` in use and redresses every live material. Without `root`
+## the pack is looked for in the build, then in the game's storage
+## (`SkinRoots`, SKN-4); with it, in folder `root` only, except that a storage
+## copy of a built-in pack is refused. Returns "" or the reason the pack was
+## refused; a refused pack leaves `default` in use (SKN-3). `default` always
+## comes from `ROOT`.
+static func apply(id: String, root: String = "") -> String:
+	var pack: Dictionary = _default_pack() if id == DEFAULT_ID else _load(id, root)
 	var reason: String = ""
 	if pack.has("error"):
 		reason = String(pack["error"])
@@ -61,6 +63,13 @@ static func apply(id: String, root: String = ROOT) -> String:
 		pack = _default_pack()
 	_use(pack)
 	return reason
+
+
+## Every pack in the build and in storage, for the dev menu's list (#1726):
+## [{"id", "name", "source": "build" | "storage", "reason"}], `default` first,
+## then by id; `reason` is "" for a pack `apply` would take (`SkinRoots`).
+static func available() -> Array[Dictionary]:
+	return SkinRoots.available(ROOT, slot_list(), DEFAULT_ID)
 
 
 ## The wall values (a `LevelWallMaterial` theme) of `target` in the pack in
@@ -154,6 +163,19 @@ static func _dress(entry: Dictionary) -> void:
 ## The slot list's `material` of `target`, or "" for a target it lacks.
 static func _material_kind(target: String) -> String:
 	return String(((slot_list()["targets"] as Dictionary).get(target, {}) as Dictionary).get("material", ""))
+
+
+## Pack `id`, checked, from `root` or, without one, from where `SkinRoots`
+## finds it; or {"error"} with the reason.
+static func _load(id: String, root: String) -> Dictionary:
+	if root == "":
+		var found: Dictionary = SkinRoots.find(id, ROOT)
+		if found.has("error"):
+			return found
+		root = String(found["dir"]).get_base_dir()
+	elif root == SkinRoots.storage and SkinRoots.ids_in(ROOT).has(id):
+		return {"error": SkinRoots.shadow_reason(id, ROOT)}
+	return SkinPack.load_dir(root.path_join(id), slot_list())
 
 
 static func _pack() -> Dictionary:
