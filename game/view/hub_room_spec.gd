@@ -24,10 +24,16 @@ extends RefCounted
 ## has exactly one station, and each must sit in front of the seat within
 ## `max_station_distance_m` and `max_station_yaw_deg` of straight ahead, so
 ## nothing needs the body turned (CMF-11). Only primitives, no image files.
+## A prop may also be a "frame" (#1767): two posts and a head, a doorway.
+## `side_rooms` are `HubRoomSide`'s (the tavern), `floor_areas` `HubRoomFloor`'s
+## (where the pilot may walk), and the ids other parts find props by are
+## checked by `HubRoomPlaces`.
 
 const DEFAULT_FILE: String = "res://data/hub/room.json"
 const STATION_IDS: Array[String] = ["craft", "fit", "crew", "logbook", "resume", "launch"]
 const SHAPES: Array[String] = ["box", "cylinder", "sphere", "capsule", "prism"]
+## Props may also be frames; details are merged as primitives, so they may not.
+const PROP_SHAPES: Array[String] = ["box", "cylinder", "sphere", "capsule", "prism", "frame"]
 const SURFACES: Array[String] = ["walls", "floor", "ceiling"]
 ## GFX-4: at most 8 dynamic lights in view.
 const MAX_LIGHTS: int = 8
@@ -47,6 +53,8 @@ const DEFAULTS: Dictionary = {
 	"props": [],
 	"details": [],
 	"ship": {},
+	"side_rooms": [],
+	"floor_areas": [],
 }
 const MATERIAL_DEFAULTS: Dictionary = {"metallic": 0.0, "roughness": 0.8, "emission": [0.0, 0.0, 0.0],
 	"emission_energy": 0.0, "wear": 0.0, "edge": 0.0, "panel_m": 0.0}
@@ -80,6 +88,10 @@ var lights: Array[Dictionary] = []
 var ship: Dictionary = {}
 ## Each {"id", "label", "position": Vector3, "screen": material name, "console": material name}.
 var stations: Array[Dictionary] = []
+## `HubRoomSide.parse`'s rooms off the main room.
+var side_rooms: Array[Dictionary] = []
+## `HubRoomFloor.parse`'s walkable areas.
+var floor_areas: Array[Dictionary] = []
 
 
 static func load_shipped(path: String = DEFAULT_FILE) -> HubRoomSpec:
@@ -132,6 +144,8 @@ func _read(data: Dictionary) -> String:
 	if problem == "" and details.size() > MAX_DETAILS:
 		problem = "\"details\" has %d pieces, over %d" % [details.size(), MAX_DETAILS]
 	if problem == "":
+		problem = HubRoomPlaces.problem(props, details)
+	if problem == "":
 		problem = _read_lights(merged["lights"])
 	if problem == "":
 		var read_ship: Variant = HubRoomShip.parse(merged["ship"])
@@ -145,7 +159,21 @@ func _read(data: Dictionary) -> String:
 		problem = HubRoomSight.problem("props", props, stations)
 	if problem == "":
 		problem = HubRoomSight.problem("details", details, stations)
+	if problem == "":
+		problem = _read_layout(merged["side_rooms"], merged["floor_areas"])
 	return problem
+
+
+func _read_layout(raw_rooms: Variant, raw_areas: Variant) -> String:
+	var rooms: Variant = HubRoomSide.parse(raw_rooms, self)
+	if typeof(rooms) == TYPE_STRING:
+		return rooms
+	side_rooms.assign(rooms)
+	var areas: Variant = HubRoomFloor.parse(raw_areas, self, side_rooms)
+	if typeof(areas) == TYPE_STRING:
+		return areas
+	floor_areas.assign(areas)
+	return ""
 
 
 func _read_numbers(data: Dictionary) -> String:
@@ -195,8 +223,9 @@ func _read_pieces(key: String, raw: Variant, into: Array[Dictionary]) -> String:
 	for i: int in (raw as Array).size():
 		var prop: Variant = raw[i]
 		var field: String = "%s[%d]" % [key, i]
-		if typeof(prop) != TYPE_DICTIONARY or not SHAPES.has(str((prop as Dictionary).get("shape", ""))):
-			return "%s: \"shape\" must be one of %s" % [field, ", ".join(SHAPES)]
+		var shapes: Array[String] = PROP_SHAPES if key == "props" else SHAPES
+		if typeof(prop) != TYPE_DICTIONARY or not shapes.has(str((prop as Dictionary).get("shape", ""))):
+			return "%s: \"shape\" must be one of %s" % [field, ", ".join(shapes)]
 		if not HubRoomValues.is_vector(prop.get("size_m"), 3, 0.01, 30.0):
 			return "%s: \"size_m\" must be [x, y, z], each 0.01..30" % field
 		if not HubRoomValues.is_vector(prop.get("position_m"), 3, -30.0, 30.0):
@@ -209,7 +238,7 @@ func _read_pieces(key: String, raw: Variant, into: Array[Dictionary]) -> String:
 			return problem
 		into.append({"id": str(prop.get("id", field)), "shape": str(prop["shape"]),
 			"size": HubRoomValues.vector3(prop["size_m"]), "position": HubRoomValues.vector3(prop["position_m"]),
-			"rotation": HubRoomValues.vector3(rotation), "material": str(prop["material"])})
+			"rotation": HubRoomValues.vector3(rotation), "material": str(prop["material"]), "named": prop.has("id")})
 	return ""
 
 

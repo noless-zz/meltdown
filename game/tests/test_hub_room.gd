@@ -88,7 +88,9 @@ func test_every_part_is_drawn_on_the_room_layer_only() -> String:
 
 func test_a_missing_optional_key_falls_back_to_its_default() -> String:
 	var data: Dictionary = _shipped()
-	for key: String in ["eye_height_m", "max_station_distance_m", "max_station_yaw_deg", "props", "ambient_energy"]:
+	# The side rooms' doorways are props, so the layout goes with them (#1767).
+	for key: String in ["eye_height_m", "max_station_distance_m", "max_station_yaw_deg", "props", "ambient_energy",
+			"side_rooms", "floor_areas"]:
 		data.erase(key)
 	(data["stations"][0] as Dictionary).erase("label")
 	(data["materials"]["wall"] as Dictionary).erase("roughness")

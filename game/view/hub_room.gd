@@ -4,7 +4,8 @@ extends Node3D
 ## The home base as a modelled room around the seated pilot (#1298, CRW-2,
 ## decision record 0012): walls, floor, ceiling, props, the pilot's ship on its
 ## cradle (#1369, `HubRoomShip`), the hangar details merged by material
-## (#1397, `HubRoomDetails`), up to 8 lights (`HubRoomLights`) and a
+## (#1397, `HubRoomDetails`), the side rooms off it and their doorways
+## (#1767, `HubRoomShell`), up to 8 lights (`HubRoomLights`) and a
 ## station for each task the hub pages do, all built from `HubRoomSpec`
 ## (`data/hub/room.json`, ARC-4, ARC-5). The node's origin is the seated eye
 ## point, so the hub wiring places it where it places the hub panel and the
@@ -52,12 +53,13 @@ func _init(p_spec: HubRoomSpec = HubRoomSpec.load_shipped()) -> void:
 	var looks: Dictionary = {}
 	for material_name: String in spec.materials:
 		looks[material_name] = HubRoomParts.material(spec.materials[material_name])
-	for wall: MeshInstance3D in HubRoomParts.shell(spec, HubRoomParts.shell_looks(spec, looks), LAYER_BIT):
+	for wall: MeshInstance3D in HubRoomShell.build(spec, looks, LAYER_BIT):
 		add_child(wall)
 	for prop: Dictionary in spec.props:
-		var rotation_rad: Vector3 = (prop["rotation"] as Vector3) * (PI / 180.0)
-		var at: Transform3D = Transform3D(Basis.from_euler(rotation_rad), prop["position"])
-		add_child(HubRoomParts.part("Prop_%s" % prop["id"], prop["shape"], prop["size"], at,
+		if prop["shape"] == "frame":
+			add_child(HubRoomShell.frame(prop, HubRoomParts.material(spec.materials[prop["material"]], true), LAYER_BIT))
+			continue
+		add_child(HubRoomParts.part("Prop_%s" % prop["id"], prop["shape"], prop["size"], HubRoomDetails.placed(prop),
 			looks[prop["material"]], LAYER_BIT))
 	for detail: MeshInstance3D in HubRoomDetails.build(spec, LAYER_BIT):
 		add_child(detail)

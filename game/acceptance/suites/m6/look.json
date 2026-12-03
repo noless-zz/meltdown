@@ -1,6 +1,12 @@
 {
 	"steps": [
 		{
+			"id": "base_layout",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "base_layout"]
+		},
+		{
 			"id": "wall_material",
 			"replay": "res://acceptance/replays/frame_budget_flight.replay",
 			"checks": ["final_hash", "no_script_errors"],

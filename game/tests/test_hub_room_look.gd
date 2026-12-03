@@ -26,7 +26,7 @@ func test_the_room_file_parses_with_worn_materials() -> String:
 		return "the shipped room is rejected: %s" % spec.error
 	var room: HubRoom = HubRoom.new(spec)
 	var problem: String = ""
-	for name: String in ["WallLeft", "Floor", "Prop_rack_left", "Prop_cradle_left", "Prop_crate_a"]:
+	for name: String in ["WallRight", "Floor", "Prop_rack_left_far", "Prop_cradle_pad", "Prop_workbench_base"]:
 		var part: MeshInstance3D = room.get_node_or_null(name) as MeshInstance3D
 		if part == null or not part.material_override is ShaderMaterial:
 			problem = "%s has no worn surface" % name

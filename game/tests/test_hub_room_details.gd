@@ -8,8 +8,8 @@ extends RefCounted
 ## station's screen, in the shipped file or in a file that tries.
 
 const ROOM_FILE: String = "res://data/hub/room.json"
-## #1369's lights; the details add none (GFX-4).
-const LIGHTS_BEFORE: int = 7
+## #1369's lights and the tavern's (#1767); the details add none (GFX-4).
+const LIGHTS_BEFORE: int = 8
 ## Each kind of hangar piece the issue asks for, by the id prefix it uses.
 const KINDS: Dictionary[String, String] = {
 	"rib_": "ribbed wall panels", "mark_": "floor markings", "cable_": "cable runs",
@@ -63,7 +63,7 @@ func test_details_sharing_a_material_are_one_mesh() -> String:
 	if meshes != used.size():
 		problem = "%d detail meshes for %d materials" % [meshes, used.size()]
 	if room.light_count() > LIGHTS_BEFORE:
-		problem = "%d lights, more than #1369's %d" % [room.light_count(), LIGHTS_BEFORE]
+		problem = "%d lights, more than the room file's %d" % [room.light_count(), LIGHTS_BEFORE]
 	room.free()
 	return problem
 
