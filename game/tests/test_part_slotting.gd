@@ -233,8 +233,8 @@ func test_net_messages_carry_slot_held_in_the_fourth_bit() -> String:
 		return "slot_held is bit %d" % NetMessages.BOOL_FIELDS.find("slot_held")
 	var bytes: PackedByteArray = NetMessages.encode_input(1, 0,
 		ShipInput.new(Vector3i.ZERO, Vector3i.ZERO, false, false, false, true))
-	if bytes[NetMessages.INPUT_SIZE - 1] != 8:
-		return "flags byte is %d, expected 8" % bytes[NetMessages.INPUT_SIZE - 1]
+	if bytes[NetMessages.FLAGS_OFFSET] != 8:
+		return "flags byte is %d, expected 8" % bytes[NetMessages.FLAGS_OFFSET]
 	var message: Dictionary = NetMessages.decode(bytes)
 	if message.has("error") or not (message["input"] as ShipInput).slot_held:
 		return "decoded %s" % message
