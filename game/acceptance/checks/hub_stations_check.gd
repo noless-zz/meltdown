@@ -13,9 +13,12 @@ extends RefCounted
 ## controller values then go through the scene's own `apply_controls` and
 ## `advance_frame`: the stick steps to the craft station and A takes it into
 ## use, which must show its rows while the others show only their titles; its
-## screen must show the selected upgrade's cost with what is held, and the
-## stick walked over its rows must show every buildable and locked upgrade's
-## cost while it is selected (#1317, #1394); its first ready weapon is built; the fit station mounts it in Primary 1; the
+## screen must show the selected upgrade's cost with what is held, and every
+## buildable and locked upgrade, selected by flipping the Workbench's pages
+## with the stick and pointing the aim at it (#1771), must show its cost
+## while selected (#1317, #1394), and the stick's up and down must not move
+## the selection; its first ready weapon is built by pointing at it and
+## pressing A; the fit station mounts it in Primary 1; the
 ## launch station's launch row leaves the hub. The new run must fly the weapon
 ## first. The flat panel must stay hidden throughout. It moves the run on, so
 ## it is the step's last check. Pointing at a station is covered by unit tests;
@@ -106,8 +109,9 @@ static func _only_in_use_shows_rows(hub: HubWiring) -> String:
 
 
 ## "" when the craft station's screen shows its selected upgrade's cost, and
-## walking the stick over its rows shows each upgrade's cost in turn (#1394):
-## since #1351 a cost shows only under the selected upgrade.
+## selecting each upgrade in turn shows its cost (#1394): since #1351 a cost
+## shows only under the selected upgrade. Since #1771 the stick flips the
+## Workbench's pages and the aim selects; its up and down must move nothing.
 static func _workbench_shows_costs(main: Node, hub: HubWiring, measurements: Dictionary) -> String:
 	var model: HubModel = hub.text.model
 	var id: String = str(hub.text.selected().get("id", ""))
@@ -118,10 +122,29 @@ static func _workbench_shows_costs(main: Node, hub: HubWiring, measurements: Dic
 	var screen: Callable = func() -> Array: return hub.stations.texts() + _caption(hub)
 	if not screen.call().has(cost):
 		return "the craft station's screen does not show \"%s\": %s" % [cost, screen.call()]
-	var seen: Dictionary[String, Array] = AcceptanceWorkbenchCosts.walk(hub.text, screen,
-		func(delta: int) -> void: _stick(main, delta))
+	var seen: Dictionary[String, Array] = {}
+	for node: String in HubCraftTree.order(model):
+		if not AcceptanceBenchPick.point_at(main, hub, node):
+			return "the stick's pages and the aim could not select %s at the craft station" % node
+		seen[node] = (screen.call() as Array).duplicate()
+		if seen.size() == 1:
+			var held: String = _stick_holds(main, hub)
+			if held != "":
+				return held
 	measurements["costs_seen"] = seen.size()
 	return AcceptanceWorkbenchCosts.judge(model, seen)
+
+
+## "" when the stick's up and down leave the item the aim selected as it is
+## (#1771: a push between pointing and pressing moves nothing under the ray).
+static func _stick_holds(main: Node, hub: HubWiring) -> String:
+	var chosen: String = AcceptanceBenchPick.selected(hub)
+	for delta: int in [1, -1]:
+		_stick(main, delta)
+		if AcceptanceBenchPick.selected(hub) != chosen:
+			return "stick %s moved the Workbench's selection from %s to %s" % [
+				"down" if delta > 0 else "up", chosen, AcceptanceBenchPick.selected(hub)]
+	return ""
 
 
 ## What the Workbench's filled tree says in place of rows (#1556): its

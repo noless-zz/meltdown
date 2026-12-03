@@ -40,6 +40,12 @@ static func _bare_hub() -> HubText:
 ## the cards shown on each; adds each problem to `problems`. How many cards
 ## were measured.
 static func _walk(stations: HubStations, hub: HubText, where: String, problems: Array[String]) -> int:
+	if hub.flips_pages():  # The Workbench: the aim selects each node or tile (#1771).
+		var on_bench: int = 0
+		for id: String in Stations._bench_items(hub):
+			if HubStationSelect.point_at(stations, id):
+				on_bench += _measure(stations, where, problems)
+		return on_bench
 	hub.move(-1000)
 	stations.redraw()
 	var measured: int = _measure(stations, where, problems)

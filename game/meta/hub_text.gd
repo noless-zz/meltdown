@@ -78,7 +78,9 @@ func choose_station(id: String) -> void:
 	fit_slot = ""
 	face = HubLocker.TREE
 	_first_row()
-	if HubLocker.shows(model, station):
+	if _tree() and not HubBenchPages.pages(model).is_empty():
+		HubBenchPages.turn_to(self, HubBenchPages.pages(model)[0])  # The first branch's page (#1771).
+	elif HubLocker.shows(model, station):
 		move(1)  # On the first upgrade; the face switch is one row up.
 
 
@@ -151,50 +153,62 @@ func selected() -> Dictionary:
 	return (_rows()[line - 1]["action"] as Dictionary).duplicate()
 
 
-## Performs the selected row's action through the model. Returns the model's
-## reason, or "" on success (and for an information row); a refused build gives
-## the locked row's words instead of the tree's ids (#1317).
+## Performs the selected row's action (`HubPress`); the model's reason, or "".
 func press() -> String:
 	var action: Dictionary = selected()
-	var reason: String = ""
-	match action.get("action", ""):
-		HubFitBay.ACTION_SLOT:
-			_select_slot(action["slot"], "")
-		ACTION_CRAFT:
-			reason = model.craft(action["id"])
-			if reason != "" and HubCraftRows.reason(model, action["id"]) != "":
-				reason = HubCraftRows.reason(model, action["id"])  # Words, not the tree's ids.
-		ACTION_FIT:
-			reason = model.fit(action["slot"], action["id"])
-		ACTION_MOVE:
-			reason = model.move(action["slot"], action["id"])
-		ACTION_STRIP:
-			reason = model.strip()
-		ACTION_FACE:
-			face = str(action["face"])
-			_first_row()  # On the switch, so A switches back.
-		ACTION_LAUNCH:
-			reason = model.launch_check()
-			if reason == "":
-				launched = model.launch()
-		ACTION_RESUME:
-			var result: Variant = model.resume()
-			if typeof(result) == TYPE_DICTIONARY:
-				resumed = result
-			else:
-				reason = str(result)
+	var reason: String = HubPress.act(self, action)
 	_keep.forget()  # The press may have changed the model.
 	if reason == "" and fit_slot != "" and action.get("action", "") in [ACTION_FIT, ACTION_MOVE]:
-		_select_slot("", fit_slot)  # Fitted: back on the ship, on the slot just filled.
+		select_slot("", fit_slot)  # Fitted: back on the ship, on the slot just filled.
 	move(0)  # The rows may have changed; keep the selection on one.
 	return reason
+
+
+## Whether the stick flips pages here and only the aim selects (#1771): the
+## Workbench's tree and Locker (`HubBenchPages`).
+func flips_pages() -> bool:
+	return _tree() or _locker()
+
+
+## Flips `delta` Workbench pages (`HubBenchPages.flip`); false before the first.
+func flip(delta: int) -> bool:
+	return HubBenchPages.flip(self, delta)
+
+
+## Index of the Workbench page shown (`HubBenchPages`); -1 where the stick does not flip pages.
+func page_shown() -> int:
+	return HubBenchPages.shown(self) if flips_pages() else -1
+
+
+## Shows Workbench face `p_face` with node or Locker item `id` selected (else
+## the first row), the tree's window on `window` (`HubCraftTree.drawing`) or following it.
+func show_on(p_face: String, id: String, window: Variant = null) -> void:
+	face = p_face
+	_first_row()
+	row = maxi(row, HubBenchPages.selectable_index(_rows(), id))
+	_window_on = window
+	_scroll()
+
+
+## Pointing at Locker item `id` (a tile) selects its row (#1771); "" elsewhere.
+func point_item(id: String) -> String:
+	if not _locker() or HubBenchPages.selectable_index(_rows(), id) < 0:
+		return ""
+	show_on(HubLocker.LOCKER, id)
+	return id
+
+
+## The selected row, or {}.
+func selected_row() -> Dictionary:
+	var line: int = selected_line()
+	return _rows()[line - 1] if line > 0 else {}
 
 
 ## Stick left with a bay slot chosen: back to the ship, on that slot; false otherwise.
 func back() -> bool:
 	if fit_slot == "":
 		return false
-	_select_slot("", fit_slot)
+	select_slot("", fit_slot)
 	return true
 
 
@@ -216,7 +230,7 @@ func point_slot(at: Vector2) -> String:
 		row = HubCraftTree.selectable_index(_rows(), slot)
 		_scroll()
 	elif slot != "":
-		_select_slot("", slot)
+		select_slot("", slot)
 	return slot
 
 
@@ -235,7 +249,7 @@ func drawing() -> Dictionary:
 
 
 ## Chooses bay slot `chosen` ("" for none) and selects slot `slot`'s row, or the first.
-func _select_slot(chosen: String, slot: String) -> void:
+func select_slot(chosen: String, slot: String) -> void:
 	fit_slot = chosen
 	_first_row()
 	var index: int = HubFitBay.selectable_index(_rows(), slot)

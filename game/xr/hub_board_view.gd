@@ -51,6 +51,8 @@ var fills: Dictionary[String, float] = {}
 var marks: Dictionary[String, float] = {}
 ## Pair item id to its before bar's fill.
 var befores: Dictionary[String, float] = {}
+## A Parts Locker tile's size in metres, for the aim (#1771); zero without tiles.
+var tile_size_m: Vector2 = Vector2.ZERO
 
 var _icons: HubIcons
 var _screen: Dictionary
@@ -77,6 +79,8 @@ func show_drawing(drawing: Dictionary, _shown: Array[Dictionary], _first: int, f
 	var laid: String = "%s|%s" % [layout, width]
 	for item: Dictionary in drawing["items"]:
 		var at: Vector2 = item["at"]
+		if str(item["type"]) == PART:
+			tile_size_m = Vector2(width / float(item["columns"]), float(drawing["tile_height_m"]))
 		if str(item["type"]) == PART or (str(item["type"]) == GAUGE and not item.has("tile_m")):
 			at.x = -width * 0.5 + width / float(item["columns"]) * (float(item["column"]) + 0.5)
 		var content: Dictionary = item.duplicate()
@@ -275,4 +279,5 @@ func _begin() -> void:
 	fills.clear()
 	marks.clear()
 	befores.clear()
+	tile_size_m = Vector2.ZERO
 	selected_item = ""

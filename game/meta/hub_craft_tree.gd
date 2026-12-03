@@ -23,6 +23,8 @@ const READY: String = "ready"
 const LOCKED: String = "locked"
 ## Room the window keeps beyond the outer nodes' centres, in node sizes.
 const EDGE_ROOM: float = 0.5
+## A window "node" naming a whole branch: a Workbench page (`HubBenchPages`, #1771).
+const BRANCH_PREFIX: String = "branch:"
 
 ## How many times `layout_of` has worked the tree out, for the tests (#1568).
 static var layouts_made: int = 0
@@ -127,7 +129,8 @@ static func layout_of(model: HubModel) -> Dictionary:
 		"needs": needs, "low": low, "high": high}
 
 
-## Where the window's middle sits in tree metres, with node `selected` in view;
+## Where the window's middle sits in tree metres, with node `selected` in view,
+## or branch `BRANCH_PREFIX` + branch as a whole as far as the tree allows;
 ## `laid` is the tree's `layout_of`, worked out here when not given.
 static func window_middle(model: HubModel, selected: String, laid: Dictionary = {}) -> float:
 	var layout: HubTreeLayout = model.config.craft_tree
@@ -142,6 +145,13 @@ static func window_middle(model: HubModel, selected: String, laid: Dictionary = 
 	var half: float = layout.window_m * 0.5
 	if high - low + room * 2.0 <= layout.window_m:
 		return (low + high) * 0.5
+	if selected.begins_with(BRANCH_PREFIX):  # A Workbench page: the whole branch (#1771).
+		var ends: Vector2 = Vector2(INF, -INF)
+		for id: String in placed:
+			if str(laid["branches"][id]) == selected.trim_prefix(BRANCH_PREFIX):
+				ends = Vector2(minf(ends.x, placed[id].x), maxf(ends.y, placed[id].x))
+		if ends.x <= ends.y:
+			return clampf((ends.x + ends.y) * 0.5, low - room + half, high + room - half)
 	if not placed.has(selected):
 		return low - room + half
 	return clampf(placed[selected].x, low - room + half, high + room - half)

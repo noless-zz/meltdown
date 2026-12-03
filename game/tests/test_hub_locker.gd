@@ -193,17 +193,22 @@ func test_the_station_draws_the_locker_tiles_and_back_the_tree() -> String:
 	stations.update({})
 	while stations.highlighted_id() != HubLocker.STATION:
 		_tap(stations, DevMenuModel.RIGHT)
-	for action: String in [DevMenuModel.CONFIRM, DevMenuModel.UP, DevMenuModel.CONFIRM, DevMenuModel.DOWN]:
-		_tap(stations, action)
+	_tap(stations, DevMenuModel.CONFIRM)
+	for i: int in 8:  # The Locker is the page after the tree's last branch (#1771).
+		if hub.face == HubLocker.LOCKER:
+			break
+		_tap(stations, DevMenuModel.RIGHT)
 	var view: HubTreeView = stations.tree_view(HubLocker.STATION)
 	var problem: String = ""
 	if view == null or not view.board.visible or view.board.items.size() != 2 \
-			or view.board.selected_item != "part:cell_salts" or not view.nodes.is_empty() or view.can_point():
-		problem = "the station drew %s" % ([view.board.items.keys(), view.nodes.size()] if view != null else "nothing")
+			or view.board.selected_item != "part:cell_salts" or not view.nodes.is_empty() or not view.can_point():
+		problem = "the station drew %s" % [[view.board.items.keys(), view.nodes.size()] if view != null else "nothing"]
+	if problem == "" and (not HubStationSelect.point_at(stations, "part:scrap_alloy")
+			or view.board.selected_item != "part:scrap_alloy"):
+		problem = "pointing at the scrap alloy tile selected %s" % view.board.selected_item
 	if problem == "":
-		for action: String in [DevMenuModel.UP, DevMenuModel.CONFIRM]:
-			_tap(stations, action)
-		if view.board.visible or view.nodes.is_empty():
+		_tap(stations, DevMenuModel.LEFT)
+		if view.board.visible or view.nodes.is_empty() or hub.face != HubLocker.TREE:
 			problem = "back on the tree the station drew %d nodes, tiles shown %s" % [view.nodes.size(), view.board.visible]
 	room.free()
 	return problem

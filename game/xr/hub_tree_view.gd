@@ -199,9 +199,35 @@ func _component_icons() -> Array[Dictionary]:
 	return out
 
 
-## Whether the aim can pick a node here now.
+## Whether the aim can pick here now: a node, or a Parts Locker tile (#1771).
 func can_point() -> bool:
-	return visible and not nodes.is_empty()
+	return visible and (not nodes.is_empty() or not tiles().is_empty())
+
+
+## The Parts Locker's tiles drawn now, by item id; none on the tree.
+func tiles() -> Dictionary[String, Node3D]:
+	var none: Dictionary[String, Node3D] = {}
+	return board.items if board.visible and board.tile_size_m != Vector2.ZERO else none
+
+
+## The Parts Locker tile a ray from `origin` along `direction` (in the space
+## of `ancestor`) falls on, or "": only the pointer picks a tile (#1771).
+func tile_at(origin: Vector3, direction: Vector3, ancestor: Node) -> String:
+	var shown: Dictionary[String, Node3D] = tiles()
+	if shown.is_empty():
+		return ""
+	var to_board: Transform3D = HubScreenMeasure.in_space_of(board, ancestor).affine_inverse()
+	var from: Vector3 = to_board * origin
+	var along: Vector3 = to_board.basis * direction
+	if absf(along.z) < 0.000001 or -from.z / along.z <= 0.0:
+		return ""
+	var hit: Vector3 = from + along * (-from.z / along.z)
+	var half: Vector2 = board.tile_size_m * 0.5
+	for id: String in shown:
+		var at: Vector3 = shown[id].position
+		if absf(hit.x - at.x) <= half.x and absf(hit.y - at.y) <= half.y:
+			return id
+	return ""
 
 
 ## Where a ray from `origin` along `direction` (both in the space of
