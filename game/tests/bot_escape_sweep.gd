@@ -13,7 +13,8 @@ extends SceneTree
 ## Options: `--seeds=N` (default 1000), `--first=S` (first seed, default 1),
 ## `--robots` (place robots from `robots.json` too; the bot must fight through
 ## them to the reactor), `--debris` (meltdown debris from `debris.json` too,
-## #443; the bot must route round it on the way out). Prints one line per
+## #443; the bot must route round it on the way out), `--preset-1` (the bot
+## flies without roll and with slow turns, CMF-5, #1609). Prints one line per
 ## failing seed, then the summary line
 ## `MELTDOWN_BOT_ESCAPE {"seeds":N,"cleared":C,"escaped":E,"looped":L,"rate":r}`,
 ## with `,"robots_destroyed":D,"lost_before_reactor":B,"timed_out":T,"robots":true`
@@ -124,8 +125,10 @@ static func load_debris_plan() -> DebrisPlan:
 
 
 ## The bot flies `level` until the run ends, its ship is destroyed, or
-## TICK_LIMIT.
-static func fly(level_seed: int, level: LevelDef, tuning: ShipTuning) -> SeedResult:
+## TICK_LIMIT. With `preset_one` the bot flies without roll and with slow
+## turns (`BotComfort`, CMF-5, #1609).
+static func fly(level_seed: int, level: LevelDef, tuning: ShipTuning,
+		preset_one: bool = false) -> SeedResult:
 	var result: SeedResult = SeedResult.new()
 	result.level_seed = level_seed
 	if level.error != "":
@@ -139,6 +142,7 @@ static func fly(level_seed: int, level: LevelDef, tuning: ShipTuning) -> SeedRes
 	var source: BotSource = BotSource.new()
 	var session: LocalSession = LocalSession.for_level(level, 0, source, tuning)
 	source.bot = BotPilot.new(session.sim, 0, level)
+	source.bot.preset_one = preset_one
 	var sim: Sim = session.sim
 	var spawned: int = sim.robots.size()
 	while sim.outcome() == ExitRule.Outcome.RUNNING and sim.ships[0].hull > 0.0 \
@@ -181,12 +185,15 @@ static func fly(level_seed: int, level: LevelDef, tuning: ShipTuning) -> SeedRes
 ## every seed that did not escape, in seed order, "lost": one
 ## `{"seed", "tick", "awake"}` per seed lost before the reactor, in seed order,
 ## and "flights": every seed's `SeedResult.describe()`, in seed order (#1483).
+## With `preset_one` the bot flies in preset-1 mode; those flights are not kept
+## for `flown_once`, which reads ordinary flights only.
 static func run(first_seed: int, count: int, with_robots: bool = false,
-		with_debris: bool = false) -> Dictionary:
+		with_debris: bool = false, preset_one: bool = false) -> Dictionary:
 	var started: int = Time.get_ticks_msec()
 	var levels: Levels = Levels.new(with_robots, with_debris)
 	var result: Dictionary = {"seeds": count, "cleared": 0, "escaped": 0, "looped": 0,
 			"no_reactor": 0, "lost_before_reactor": 0, "timed_out": 0, "robots": with_robots, "debris": with_debris, "robots_destroyed": 0,
+			"preset_1": preset_one,
 			"rate": 0.0,
 			"failures": [] as Array[String], "lost": [] as Array[Dictionary],
 			"flights": [] as Array[String]}
@@ -199,8 +206,10 @@ static func run(first_seed: int, count: int, with_robots: bool = false,
 		var generator: MineGenerator = levels.generate(level_seed)
 		if generator.loops > 0:
 			result["looped"] += 1
-		var flown: SeedResult = fly(level_seed, levels.level_of(generator), levels.tuning)
-		_flown[_key(level_seed, with_robots, with_debris)] = flown
+		var flown: SeedResult = fly(level_seed, levels.level_of(generator), levels.tuning,
+				preset_one)
+		if not preset_one:
+			_flown[_key(level_seed, with_robots, with_debris)] = flown
 		result["flights"].append(flown.describe())
 		result["robots_destroyed"] += flown.robots_destroyed
 		if flown.outcome == "NO_REACTOR":
@@ -228,7 +237,7 @@ static func run(first_seed: int, count: int, with_robots: bool = false,
 ## follows the rate, so a robot run's line can never be read as the G3 number
 ## and says how the uncleared seeds ended, then when the lost ones died and the
 ## median of robots awake then (#534); `,"debris":true` follows when debris was
-## placed.
+## placed, and `,"preset_1":true` last when the bot flew in preset-1 mode (#1609).
 static func summary(result: Dictionary) -> String:
 	var line: String = '%s {"seeds":%d,"cleared":%d,"escaped":%d,"looped":%d,"rate":%.4f' % [
 			SUMMARY_TAG, result["seeds"], result["cleared"], result["escaped"],
@@ -240,6 +249,8 @@ static func summary(result: Dictionary) -> String:
 		line += Losses.summary_fields(result.get("lost", [] as Array[Dictionary]))
 	if result.get("debris", false):
 		line += ',"debris":true'
+	if result.get("preset_1", false):
+		line += ',"preset_1":true'
 	return line + "}"
 
 
@@ -253,6 +264,7 @@ func _init() -> void:
 	var options: Dictionary[String, int] = {"seeds": 1000, "first": 1}
 	var with_robots: bool = false
 	var with_debris: bool = false
+	var preset_one: bool = false
 	for argument: String in OS.get_cmdline_user_args():
 		if argument == "--robots":
 			with_robots = true
@@ -260,9 +272,12 @@ func _init() -> void:
 		if argument == "--debris":
 			with_debris = true
 			continue
+		if argument == "--preset-1":
+			preset_one = true
+			continue
 		var parts: PackedStringArray = argument.trim_prefix("--").split("=")
 		if parts.size() != 2 or not options.has(parts[0]) or not parts[1].is_valid_int():
-			printerr("unknown option ", argument, "; expected --seeds=N, --first=S, --robots or --debris")
+			printerr("unknown option ", argument, "; expected --seeds=N, --first=S, --robots, --debris or --preset-1")
 			quit(2)
 			return
 		options[parts[0]] = parts[1].to_int()
@@ -271,7 +286,7 @@ func _init() -> void:
 		quit(2)
 		return
 	var result: Dictionary = run(options["first"], options["seeds"], with_robots,
-			with_debris)
+			with_debris, preset_one)
 	for line: String in result["failures"]:
 		print(line)
 	if with_robots:
