@@ -87,7 +87,7 @@ static func _fly(level_start: LevelStart, roster: Array[String], inputs: Replay)
 	var path: String = run.level_source()
 	var world: Node3D = Node3D.new()
 	var session: LocalSession = LevelStart.level_session(world, path, ReplayInputSource.new(inputs),
-		level_start.run_rules(path), level_start.run_tuning(path))
+		level_start.run_rules(path), level_start.run_tuning(path), level_start.run_drop_seed(path))
 	world.free()
 	run.profile = kept_profile
 	run.level_rules = kept_rules

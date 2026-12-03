@@ -34,7 +34,10 @@ static func fly_seed(main: Node, level_seed: int, replay: Replay, source: Replay
 	var level_start: LevelStart = main.get("level_start") as LevelStart
 	var path: String = LevelSwitch.SEED_PREFIX + str(level_seed)
 	var tuning: ShipTuning = level_start.run_tuning(path) if level_start != null else null
-	var session: LocalSession = LocalSession.for_level(level, replay.run_seed, source,
+	# The run's level rolls drops from its own stream, not the inputs file's seed (#1697).
+	var run_seed: int = level_start.run_drop_seed(path) if level_start != null \
+		and level_start.flies_run_level(path) else replay.run_seed
+	var session: LocalSession = LocalSession.for_level(level, run_seed, source,
 		tuning if tuning != null else LocalSession.load_tuning(SHIP_FILE))
 	var rules: RunLevelRules = level_start.run_rules(path) if level_start != null else null
 	if rules != null:

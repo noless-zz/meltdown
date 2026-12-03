@@ -120,7 +120,7 @@ func test_lost_runs_are_left_out_of_the_report() -> String:
 
 func test_a_flown_run_banks_only_what_its_escapes_carried() -> String:
 	var fly: Callable = func(_level_seed: int, depth: int, _scale: float, _reward: Array[float],
-			_alarm: float) -> Flight.LevelSupply:
+			_alarm: float, _drop_seed: int) -> Flight.LevelSupply:
 		var level: Flight.LevelSupply = Flight.LevelSupply.new()
 		level.escaped = depth < 3
 		level.collected = {SHARDS: depth}

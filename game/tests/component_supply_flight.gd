@@ -5,7 +5,8 @@ extends RefCounted
 ## CRF-7). `bot_run_sweep.gd` flies runs with no run rules, so its robots drop
 ## nothing; here each level gets `RunLevelRules` exactly as `level_start.gd`
 ## gives them (the chosen shaft's tier weights and alarm, the level's run depth,
-## no crew), and the session is built with run seed 0 as the game builds it.
+## no crew), and the session is built with the level's drop stream as its run
+## seed (`RunPlan.drop_seed`, #1697), as the game builds it.
 ## The bot chases the reactor, not the drops, so it takes only what lies on its
 ## path: what it banks is a floor for a player who goes after them, and
 ## `dropped` says how much more lay on the floor of the robots it destroyed.
@@ -41,17 +42,18 @@ class RunSupply extends RefCounted:
 
 
 ## The bot flies `level` (run depth `depth`) with the run rules of a level
-## reached with `reward` tier weights and `alarm_risk`, in `tuning`.
+## reached with `reward` tier weights and `alarm_risk`, in `tuning`, rolling
+## drops from stream `drop_seed`.
 static func fly_level(level: LevelDef, depth: int, reward: Array[float], alarm_risk: float,
-		tuning: ShipTuning) -> LevelSupply:
+		tuning: ShipTuning, drop_seed: int = 0) -> LevelSupply:
 	var result: LevelSupply = LevelSupply.new()
 	if level.error != "" or level.reactor == null:
 		return result
 	var rules: RunLevelRules = RunLevelRules.load_files(RunLevelRules.COMPONENTS_DIR,
 			RunLevelRules.RESCUE_FILE, reward, RunLevelRules.ALARM_FILE, alarm_risk, null, depth)
 	var source: EscapeSweep.BotSource = EscapeSweep.BotSource.new()
-	# Run seed 0, as `level_start.gd` builds every level's session.
-	var session: LocalSession = LocalSession.for_level(level, 0, source, tuning)
+	# The level's drop stream, as `level_start.gd` builds a run level's session.
+	var session: LocalSession = LocalSession.for_level(level, drop_seed, source, tuning)
 	rules.install(session, level)
 	source.bot = BotPilot.new(session.sim, 0, level)
 	var sim: Sim = session.sim
@@ -86,7 +88,7 @@ static func _note_drops(before: Array[RobotState], sim: Sim, into: Dictionary[St
 
 
 ## Flies run `run_seed` through `fly(level_seed, depth, robot_scale, reward,
-## alarm_risk) -> LevelSupply`, taking the first shaft offered each time as
+## alarm_risk, drop_seed) -> LevelSupply`, taking the first shaft offered each time as
 ## the run sweep does.
 static func fly_run(run_seed: int, run_text: String, shafts: ShaftOffer,
 		fly: Callable) -> RunSupply:
@@ -102,7 +104,7 @@ static func fly_run(run_seed: int, run_text: String, shafts: ShaftOffer,
 			state.choose(state.offer()[0])
 		var flown: LevelSupply = fly.call(state.current_level_seed(), state.current_depth(),
 				float(state.current_risk()["robot_count"]), state.current_reward(),
-				float(state.current_risk()["alarm"]))
+				float(state.current_risk()["alarm"]), state.current_drop_seed())
 		result.levels += 1
 		result.spawned += flown.spawned
 		result.destroyed += flown.destroyed
@@ -121,9 +123,9 @@ static func fly_run(run_seed: int, run_text: String, shafts: ShaftOffer,
 ## The sweep's `fly`: the bot flies each level built as the run sweep builds it.
 static func bot_flies(levels: Levels) -> Callable:
 	return func(level_seed: int, depth: int, robot_scale: float, reward: Array[float],
-			alarm_risk: float) -> LevelSupply:
+			alarm_risk: float, drop_seed: int) -> LevelSupply:
 		var level: LevelDef = levels.level_of(levels.generate(level_seed), robot_scale, depth)
-		return fly_level(level, depth, reward, alarm_risk, levels.tuning)
+		return fly_level(level, depth, reward, alarm_risk, levels.tuning, drop_seed)
 
 
 ## Run seeds `first_seed` to `first_seed + count - 1`, flown by `fly`, or by

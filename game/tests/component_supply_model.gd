@@ -7,8 +7,9 @@ extends RefCounted
 ## builds it (`bot_sweep_levels.gd`: its depth's robot types, scaled by the
 ## shaft); every robot it spawns is rolled with the core's own
 ## `ComponentPickup.roll`, under the level's run rules (the shaft's tier
-## weights), with run seed 0 and its spawn number, as the game rolls it when the
-## robot is destroyed; and the reactor grants its depth's amount.
+## weights), with the level's drop stream (`RunPlan.drop_seed`, #1697) and its
+## spawn number, as the game rolls it when the robot is destroyed; and the
+## reactor grants its depth's amount.
 ##
 ## A won run then banks `taken_share` of what dropped, rounded down, plus every
 ## reactor grant. The share is data (`component_supply.json`), measured by
@@ -31,9 +32,11 @@ static func robot_texts(dir: String = ROBOTS_DIR) -> Dictionary:
 
 
 ## Every robot of `level` rolled as the game rolls it once destroyed, with its
-## type from `texts` and `rules`; repair kinds left out, since they are never
-## banked. Returns the counts by kind, or {"error": ...}.
-static func level_drops(level: LevelDef, texts: Dictionary, rules: ComponentPickup) -> Dictionary:
+## type from `texts` and `rules`, from drop stream `drop_seed` (the sim's
+## `run_seed`); repair kinds left out, since they are never banked. Returns the
+## counts by kind, or {"error": ...}.
+static func level_drops(level: LevelDef, texts: Dictionary, rules: ComponentPickup,
+		drop_seed: int = 0) -> Dictionary:
 	var defs: Dictionary[String, RobotDef] = {}
 	var dropped: Dictionary = {}
 	var spawns: Array[RobotSpawn] = level.robots.spawns
@@ -45,7 +48,7 @@ static func level_drops(level: LevelDef, texts: Dictionary, rules: ComponentPick
 			defs[id] = RobotDef.parse_json(texts[id])
 			if defs[id].error != "":
 				return {"error": "robot \"%s\": %s" % [id, defs[id].error]}
-		for item: ComponentItem in ComponentPickup.roll(defs[id], 0, serial, Vector3.ZERO, rules):
+		for item: ComponentItem in ComponentPickup.roll(defs[id], drop_seed, serial, Vector3.ZERO, rules):
 			if not rules.repairs.has(item.kind_id):
 				dropped[item.kind_id] = int(dropped.get(item.kind_id, 0)) + item.count
 	return dropped
@@ -79,7 +82,7 @@ static func run(run_seed: int, run_text: String, shafts: ShaftOffer, levels: Lev
 		if level.error != "":
 			result.error = "level seed %d: %s" % [state.current_level_seed(), level.error]
 			return result
-		var dropped: Dictionary = level_drops(level, texts, rules)
+		var dropped: Dictionary = level_drops(level, texts, rules, state.current_drop_seed())
 		if dropped.has("error"):
 			result.error = dropped["error"]
 			return result

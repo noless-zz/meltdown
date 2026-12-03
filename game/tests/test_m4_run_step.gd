@@ -45,15 +45,18 @@ func test_record_when_asked() -> String:
 	if found == null:
 		return "m4 has no step %s" % STEP_ID
 	var plan: RunPlan = AcceptanceRunStep.plan_for(found.run_seed)
-	var flown: SeedPick.Flown = SeedPick.fly(plan.level_seed(0))
+	var flown: SeedPick.Flown = SeedPick.fly(plan.level_seed(0), plan.drop_seed(0))
 	if not flown.escaped:
 		return "the bot does not escape level 1 of run %d: %s; nothing recorded" % [found.run_seed, flown.reason]
 	var inputs: Replay = Replay.new(flown.session.replay.run_seed, 1)
 	inputs.frames = flown.session.replay.frames
 	inputs.expected_hash = flown.session.sim.state_hash()
 	var level_hash: int = AcceptanceStepLevel.level_hash(flown.session.replay)
-	var next: LocalSession = LocalSession.for_level(SeedLevel.load_level(plan.level_seed(1)), 0, null,
-		LocalSession.load_tuning(LevelStart.SHIP_TUNING_PATH))
+	# Level 2 as the run builds it: its depth (#1540) and its drop stream (#1697).
+	var world: Node3D = Node3D.new()
+	var next: LocalSession = LevelStart.level_session(world,
+		LevelSwitch.seed_source(plan.level_seed(1), 1.0, plan.depth(1)), null, null, null, plan.drop_seed(1))
+	world.free()
 	var text: String = SeedLevel.read_text(SUITE_PATH)
 	for pair: Array in [["expected_hash", inputs.expected_hash], ["expected_level_hash", level_hash],
 			["expected_next_level_hash", AcceptanceStepLevel.level_hash(next.replay)]]:
