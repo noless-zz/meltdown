@@ -11,8 +11,12 @@ const VALID: String = """{
 	"ship_hit": {"amplitude": 0.8, "duration_s": 0.1, "frequency_hz": 0},
 	"salvage_pickup": {"amplitude": 0.35, "duration_s": 0.04, "frequency_hz": 250},
 	"wall_impact": {"amplitude": 0.5, "duration_s": 0.06, "frequency_hz": 0},
+	"primary_fire": {"amplitude": 0.25, "duration_s": 0.03, "frequency_hz": 0},
+	"secondary_fire": {"amplitude": 0.55, "duration_s": 0.07, "frequency_hz": 0},
+	"meltdown_alarm": {"amplitude": 0.45, "duration_s": 0.15, "frequency_hz": 120},
 	"wall_impact_min_speed": 2,
-	"wall_impact_full_speed": 10
+	"wall_impact_full_speed": 10,
+	"meltdown_alarm_period_s": 2.5
 }"""
 
 

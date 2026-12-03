@@ -35,7 +35,7 @@ var head_recentre: HeadRecentre = HeadRecentre.new()  # Eye point at the ship's 
 var _resume_frame: bool = false  # Set when focus returns; the next frame may run one tick.
 var status_panel: StatusPanel = null  # Under the rig, added by `attach_status_panel` (#146).
 var build_info: BuildInfo = BuildInfo.load_from(BuildInfo.DEFAULT_PATH)  # On the panel; unknown in an editor.
-var boost_haptics: BoostHaptics = BoostHaptics.new()  # Logs the afterburner, pulses the hand (#170).
+var boost_haptics: HandHaptics = HandHaptics.new()  # Afterburner (#170), shots and meltdown alarm (#1611).
 var combat: CombatWiring = CombatWiring.new()  # Bolts, robots, shield, hull from session copies (#189, #228, MP-2).
 var map: MapWiring = MapWiring.new()  # Hologram map in the hand, filled in as the ship explores (#339).
 var meltdown: MeltdownWiring = MeltdownWiring.new()  # Reactor, countdown and outcome row (#359, RUN-2).
@@ -169,7 +169,7 @@ func advance_frame(delta_seconds: float) -> void:
 			and not hub.open_after(level_start, session):
 		restart_level()
 	if fade_overlay != null: fade_overlay.set_alpha(maxf(maxf(reset_hold.alpha, destroyed.fade_alpha()), maxf(dev_menu.alpha, hub.alpha())))
-	boost_haptics.update(session.current_ship().afterburner_active, mapping, _xr_running)  # #146, #170.
+	boost_haptics.follow(session, mapping, _xr_running, ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # #170, #1611.
 	place_rig()
 	vignette.update(comfort, session, delta_seconds, get_node_or_null("XRRig"))  # View only (ARC-3).
 	ClimbViewPanel.update_on(comfort.cockpit_frame, comfort.preset, ClimbView.flown_lift(session.replay), ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # View only (#1777).
