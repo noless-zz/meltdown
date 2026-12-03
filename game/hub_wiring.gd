@@ -25,6 +25,8 @@ extends RefCounted
 ##
 ## Around the seated pilot it shows the home base room (#1298, `HubRoom`,
 ## decision record 0012) at the head point; the head camera then draws only it.
+## Opening seats one figure per rescued miner in its tavern (#1769), the roles
+## read from the profile through `CrewRoster`.
 ## `HubLaunch` shows arriving and leaving (#1396, CMF-8): opening, after the end
 ## screen's fade to black, fades the room in; the launch row glows the cradle
 ## ship and fades out, then runs the unchanged `launch`, and the mine fades in.
@@ -124,6 +126,8 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 	var model: HubModel = HubOpening.model_for(run, config, components_dir)
 	fitting = model.fitting
 	text = HubText.new(model)
+	if room != null:
+		room.seat_crew(CrewRoster.roles_of(run.profile))  # One figure per rescued miner (#1769).
 	if stations != null:
 		stations.open(text, true)  # Built over the arrival fade's frames (#1567).
 		sounds.opened()
