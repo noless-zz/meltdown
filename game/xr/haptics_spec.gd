@@ -6,8 +6,8 @@ extends RefCounted
 ## after a headset session without code changes. The afterburner starting and
 ## stopping (#170), the hull falling to the low-hull mark and the shield
 ## breaking (#616), a shot hitting the ship and a part picked up (#618) have
-## pulses, and so does a wall bounce (#828), scaled by its impact speed;
-## weapons and the alarm come later.
+## pulses, and so does a wall bounce (#828), scaled by its impact speed, a
+## primary or secondary shot and each beat of the meltdown alarm (#1611).
 ##
 ## It only answers which pulse to send and on which hand; it never reads or
 ## writes `ShipState` or `Sim` (ARC-3).
@@ -28,20 +28,32 @@ const SALVAGE_PICKUP: String = "salvage_pickup"
 ## Sent on the hand on the side of a wall the ship bounced off (#828), both
 ## for a wall ahead; its amplitude is scaled by `wall_pulse`.
 const WALL_IMPACT: String = "wall_impact"
+## Sent on the hand whose trigger fires the primaries, once per volley (#1611).
+const PRIMARY_FIRE: String = "primary_fire"
+## Sent on the hand whose trigger fires the secondaries, once per volley (#1611).
+const SECONDARY_FIRE: String = "secondary_fire"
+## Sent on both hands once every `alarm_period_s` while the meltdown alarm
+## sounds (#1611).
+const MELTDOWN_ALARM: String = "meltdown_alarm"
 ## Every event kind the data file holds, each one entry.
 const KINDS: Array[String] = [BOOST_START, BOOST_STOP, LOW_HULL, SHIELD_BREAK, SHIP_HIT,
-	SALVAGE_PICKUP, WALL_IMPACT]
+	SALVAGE_PICKUP, WALL_IMPACT, PRIMARY_FIRE, SECONDARY_FIRE, MELTDOWN_ALARM]
 
 ## Impacts slower than this, in metres per second, pulse nothing, so sliding
 ## along a wall does not buzz.
 const WALL_MIN_SPEED: String = "wall_impact_min_speed"
 ## At this impact speed and above the wall pulse has the file's amplitude.
 const WALL_FULL_SPEED: String = "wall_impact_full_speed"
+## Seconds between the meltdown alarm's beats. At least one second, so the
+## hands never buzz like a flicker; the shipped value matches the walls'
+## meltdown pulse (`level_look.json`), so light and hands beat together.
+const ALARM_PERIOD: String = "meltdown_alarm_period_s"
 ## The plain numbers the file holds beside the entries, with their allowed
 ## range, inclusive. The full speed must also be above the minimum.
 const NUMBER_RANGES: Dictionary[String, Array] = {
 	WALL_MIN_SPEED: [0.0, 50.0],
 	WALL_FULL_SPEED: [0.1, 100.0],
+	ALARM_PERIOD: [1.0, 20.0],
 }
 ## The share of the file's amplitude a wall pulse has at the minimum speed.
 const WALL_MIN_SHARE: float = 0.25
@@ -63,6 +75,8 @@ var _pulses: Dictionary = {}
 ## The wall-impact speeds read from the file, in metres per second.
 var wall_min_speed: float = 0.0
 var wall_full_speed: float = 0.0
+## Seconds between the meltdown alarm's beats, read from the file.
+var alarm_period_s: float = 0.0
 
 
 ## Parses the text of a haptics data file: one JSON object holding an entry
@@ -121,6 +135,7 @@ static func parse_json(text: String) -> HapticsSpec:
 		return _rejected("key \"%s\" must be above \"%s\"" % [WALL_FULL_SPEED, WALL_MIN_SPEED])
 	spec.wall_min_speed = numbers[WALL_MIN_SPEED]
 	spec.wall_full_speed = numbers[WALL_FULL_SPEED]
+	spec.alarm_period_s = numbers[ALARM_PERIOD]
 	return spec
 
 
