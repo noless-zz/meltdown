@@ -37,6 +37,9 @@ extends RefCounted
 ## - `warm_seconds`: how long, from the base opening, one hidden piece of every
 ##   kind the stations draw is kept drawn (#1537, `HubWarm`), so shaders and
 ##   letters are ready before the arrival fade clears.
+## - `open_walk_ms`: how much drawing time, per frame, the opening walk of every
+##   station's pictures may take (#1567, `HubStationKeep`). The walk is spread
+##   over the arrival fade's frames, at least one drawing a frame.
 
 const DEFAULT_FILE: String = "res://xr/hub_screen.json"
 const COLOR_KEYS: Array[String] = ["screen_color", "title_color", "text_color", "selected_color", "reason_color",
@@ -75,6 +78,7 @@ const RANGES: Dictionary[String, Array] = {
 	"unlock_glow_alpha": [0.0, 1.0],
 	"unlock_glow_scale": [1.0, 3.0],
 	"warm_seconds": [0.0, 5.0],
+	"open_walk_ms": [0.0, 50.0],
 }
 const WHOLE_KEYS: Array[String] = ["title_font_size", "open_title_font_size", "row_font_size"]
 
@@ -117,6 +121,7 @@ const FALLBACK: Dictionary = {
 	"unlock_glow_alpha": 0.35,
 	"unlock_glow_scale": 1.9,
 	"warm_seconds": 1.0,
+	"open_walk_ms": 4.0,
 }
 
 

@@ -26,6 +26,8 @@ const SLOT: String = "primary[0]"
 const FRAME: float = 1.0 / 72.0
 ## Stick moves and page turns tried before a row counts as missing.
 const MAX_MOVES: int = 200
+## More frames than the stations' opening walk takes at one drawing a frame (#1567).
+const OPENING_FRAMES_MAX: int = 2000
 ## Longer than any launch fade file's glow and fade out (`LaunchFade.RANGES`).
 const LAUNCH_SECONDS: float = 7.0
 const STICK_DOWN: Vector2 = Vector2(0.0, -1.0)
@@ -125,6 +127,7 @@ static func press_row(main: Node, hub: HubWiring, want: Dictionary) -> bool:
 static func choose_station(main: Node, hub: HubWiring, id: String) -> bool:
 	if not hub.is_open() or hub.stations == null:
 		return false
+	wait_opened(main, hub)
 	if hub.stations.in_use != "":
 		_tap(main, {}, STICK_LEFT)
 	for i: int in hub.stations.ids.size():
@@ -186,6 +189,17 @@ static func _finish_launch(main: Node, hub: HubWiring) -> void:
 static func _tap(main: Node, buttons: Dictionary, stick: Vector2) -> void:
 	_frame(main, {}, Vector2.ZERO)
 	_frame(main, buttons, stick)
+
+
+## Flies idle frames while the stations' pictures are still being built as
+## the base opens (#1567): the stick and A do nothing until they are, as for
+## the pilot. True once they are.
+static func wait_opened(main: Node, hub: HubWiring) -> bool:
+	for i: int in OPENING_FRAMES_MAX:
+		if hub.stations == null or not hub.stations.opening():
+			return true
+		_frame(main, {}, Vector2.ZERO)
+	return not hub.stations.opening()
 
 
 static func _frame(main: Node, buttons: Dictionary, stick: Vector2) -> void:

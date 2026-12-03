@@ -129,7 +129,10 @@ func has_stations() -> bool:
 ## Shows `p_hub` (an object with every method in `HUB_METHODS`), choosing a
 ## station from the first. A button held while it opens counts only once let
 ## go and pressed again, so the press that opened the hub cannot act in it.
-func open(p_hub: Object) -> void:
+## With `spread`, the stations' pictures are built over the next frames, one
+## `build_on` each (#1567), and the stick, A and the aim do nothing until they
+## are (`opening`); otherwise all at once, here.
+func open(p_hub: Object, spread: bool = false) -> void:
 	for method: String in HUB_METHODS:
 		assert(p_hub.has_method(method), "the hub stations need a hub text with %s()" % method)
 	hub = p_hub
@@ -139,13 +142,38 @@ func open(p_hub: Object) -> void:
 	_reason = ""
 	_pointed = ""
 	stepper.hold_all()
-	if keep != null:
-		keep.prepare(self, _views.values(), _refresh)  # Under the arrival fade: nothing is made once the pilot looks.
 	visible = true
+	if keep == null:
+		_refresh()
+	elif spread:
+		keep.begin(self, _views.values(), _refresh)  # Under the arrival fade: nothing is made once the pilot looks.
+	else:
+		keep.prepare(self, _views.values(), _refresh)
+		_refresh()
+
+
+## Whether the stations' pictures are still being built as the base opens;
+## the arrival fade waits for it (`HubLaunch.advance`).
+func opening() -> bool:
+	return keep != null and keep.walking()
+
+
+## One frame of the opening walk, within the look's budget. True once it is
+## done: the stations show choosing, and a button held through the walk
+## counts only once let go and pressed again.
+func build_on() -> bool:
+	if not opening():
+		return true
+	if not keep.walk():
+		return false
+	stepper.hold_all()
 	_refresh()
+	return true
 
 
 func close() -> void:
+	if keep != null:
+		keep.stop()
 	visible = false
 	in_use = ""
 	if hub != null:
@@ -168,7 +196,7 @@ func highlighted_id() -> String:
 ## inside a station returns {"pressed": <the hub text's selected()>, "reason":
 ## <its press() result>}; every other frame returns {}.
 func update(held: Dictionary) -> Dictionary:
-	if not visible or hub == null or not has_stations():
+	if not visible or hub == null or not has_stations() or opening():
 		return {}
 	var acted: String = stepper.read(held, HubPanel.ROW_STEPS.keys() if in_use != "" else HubPanel.PAGE_STEPS.keys())
 	last_acted = acted
@@ -198,6 +226,8 @@ func update(held: Dictionary) -> Dictionary:
 ## Inside a station that draws a ship, it picks the slot it points at instead
 ## and returns that slot.
 func point(origin: Vector3, direction: Vector3) -> String:
+	if opening():
+		return ""
 	if visible and in_use != "":
 		return _point_in_station(origin, direction)
 	if not visible:
@@ -232,7 +262,7 @@ func reason_text() -> String:
 
 ## Draws every screen again from the hub text and the hand mode, as a press would.
 func redraw() -> void:
-	if visible and hub != null:
+	if visible and hub != null and not opening():
 		_refresh()
 
 

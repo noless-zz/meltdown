@@ -36,6 +36,9 @@ const WIDE_FOV_DEG: float = 100.0
 ## Frames past the look's `fade_in_seconds` the arrival may take before the
 ## check gives up: frame rounding, and the frame the hub opens on.
 const ARRIVAL_SLACK_FRAMES: int = 4
+## Frames the arrival may be held while the stations' pictures are built
+## (#1567, `HubLaunch.holding`); those do not count against the cap above.
+const HOLD_FRAMES_MAX: int = 600
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -111,14 +114,22 @@ static func wait_for_arrival(main: Node, hub: HubWiring) -> String:
 
 
 ## Calls `fly` (one frame each) until `launch`'s fade over the room is clear,
-## at most the look's `fade_in_seconds` plus `ARRIVAL_SLACK_FRAMES` frames.
-## "" once clear; otherwise a line naming the fade. The fade is only read,
-## through the room quad's colour, or the fade's own alpha without a quad.
+## at most the look's `fade_in_seconds` plus `ARRIVAL_SLACK_FRAMES` frames,
+## not counting frames the cover is held while the base is built (at most
+## `HOLD_FRAMES_MAX`). "" once clear; otherwise a line naming the fade. The
+## fade is only read, through the room quad's colour, or the fade's own alpha
+## without a quad.
 static func wait_until_clear(launch: HubLaunch, fly: Callable) -> String:
 	var cap: int = ceili(launch.fade.fade_in_seconds / FRAME) + ARRIVAL_SLACK_FRAMES
-	for i: int in cap:
+	var counted: int = 0
+	var held: int = 0
+	while counted < cap:
 		if room_fade(launch) <= 0.0:
 			return ""
+		if launch.holding() and held < HOLD_FRAMES_MAX:
+			held += 1
+		else:
+			counted += 1
 		fly.call()
 	if room_fade(launch) <= 0.0:
 		return ""

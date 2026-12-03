@@ -22,7 +22,10 @@ extends RefCounted
 ## On the headset it also fails when more frames than `frames_over_allowed`
 ## took longer than the refresh rate's frame time plus `budget_slack_ms`
 ## (`acceptance/checks/base_station_frames.json`), and names the station and
-## moment of the worst. The worst frame of each station and moment is in the
+## moment of the worst. It also fails there when the longest frame of the
+## opening, from the hub opening until its arrival fade is clear (the
+## stations' pictures are built over those frames, #1567), took longer than
+## the frame time plus `opening_slack_ms`. The worst frame of each station and moment is in the
 ## measurements either way. Off the headset the times are reported and not
 ## judged: they are another machine's, and headless draws nothing.
 
@@ -60,16 +63,22 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	measurements["built"] = work.built
 	if work.built == "":
 		return [AcceptanceReport.RESULT_FAIL, "no upgrade could be built at the Workbench: the profile banks too little"]
-	return judge(work.frames, work.made, work.data, hz, here, measurements)
+	return judge(work.frames, work.made, work.data, hz, here, measurements, work.opening)
 
 
 ## [result, message] for the timed `frames` (`BaseStationFrames.frames`) and
 ## what was `made` in the rounds, against `data` at `hz`; `on_headset` says
-## whether the times count. Adds the numbers to `measurements`.
+## whether the times count. `opening` holds the opening's frame times in
+## seconds (`BaseStationFrames.opening`). Adds the numbers to `measurements`.
 static func judge(frames: Array[Dictionary], made: Dictionary[String, int], data: Dictionary, hz: float,
-		on_headset: bool, measurements: Dictionary) -> Array:
+		on_headset: bool, measurements: Dictionary, opening: Array[float] = []) -> Array:
 	if frames.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "no frame was timed"]
+	var opening_ms: float = snappedf(opening.max() * 1000.0, DECIMALS) if not opening.is_empty() else 0.0
+	var opening_budget_ms: float = 1000.0 / hz + float(data.get("opening_slack_ms", 0.0))
+	measurements["opening_frames"] = opening.size()
+	measurements["opening_worst_ms"] = opening_ms
+	measurements["opening_budget_ms"] = snappedf(opening_budget_ms, DECIMALS)
 	var budget_ms: float = 1000.0 / hz + float(data["budget_slack_ms"])
 	var worst: Dictionary[String, float] = {}
 	var worst_where: String = ""
@@ -87,13 +96,17 @@ static func judge(frames: Array[Dictionary], made: Dictionary[String, int], data
 	measurements["budget_ms"] = snappedf(budget_ms, DECIMALS)
 	measurements["frames_over_budget"] = over
 	measurements["times_judged"] = on_headset
-	var worst_line: String = "worst frame %.2f ms at %s" % [worst[worst_where], worst_where]
+	var worst_line: String = "worst frame %.2f ms at %s; opening %d frames, longest %.2f ms" % [worst[worst_where],
+		worst_where, opening.size(), opening_ms]
 	if HubCensus.total(made) > 0:
 		return [AcceptanceReport.RESULT_FAIL, "opening, stepping through, building at and closing the stations made %s after the base was built; %s"
 			% [made, worst_line]]
 	var kept: String = "nothing was made in %d timed frames of the stations" % frames.size()
 	if not on_headset:
 		return [AcceptanceReport.RESULT_PASS, "%s; %s, not judged here: frame times count only on the headset" % [kept, worst_line]]
+	if opening_ms > opening_budget_ms:
+		return [AcceptanceReport.RESULT_FAIL, "the opening's longest frame took %.2f ms, over %.2f ms at %d Hz; %s" %
+			[opening_ms, opening_budget_ms, roundi(hz), worst_line]]
 	if over > int(data["frames_over_allowed"]):
 		return [AcceptanceReport.RESULT_FAIL, "%d frames over the %.2f ms budget at %d Hz (%d allowed); %s" %
 			[over, budget_ms, roundi(hz), int(data["frames_over_allowed"]), worst_line]]
