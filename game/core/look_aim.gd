@@ -13,17 +13,25 @@ extends RefCounted
 ## turns its guns, so runs recorded before look-aim keep their hashes whatever
 ## these values are.
 
-## Full width of the cone around the nose the guns may point into, degrees.
+## Full width of the cone around the nose the guns may point into, degrees:
+## its extent to the left and right.
 var cone_degrees: float = 35.0
+## Full height of the same cone, degrees: its extent above and below the nose.
+## Taller than wide so that from a nose held at preset 1's 60 degree pitch
+## limit the guns still reach straight up or down a shaft (#1768, CMB-8): half
+## of it is 32 degrees, 2 more than the 30 that needs. Between the two axes the
+## edge is an ellipse in angle around the nose.
+var cone_vertical_degrees: float = 64.0
 ## Fastest the guns turn towards the aim, degrees per second.
 var gimbal_degrees_per_second: float = 180.0
 
 ## Every key of the data file, in the order the file lists them.
-const KEYS: Array[String] = ["cone_degrees", "gimbal_degrees_per_second"]
+const KEYS: Array[String] = ["cone_degrees", "cone_vertical_degrees", "gimbal_degrees_per_second"]
 ## Allowed range of each key, inclusive. A cone of 0 keeps the guns on the
 ## nose; 180 degrees would let the guns fire backwards along the hull.
 const RANGES: Dictionary = {
 	"cone_degrees": [0.0, 170.0],
+	"cone_vertical_degrees": [0.0, 170.0],
 	"gimbal_degrees_per_second": [1.0, 3600.0],
 }
 ## The guns' rest direction in ship space: along the nose (-z).
@@ -75,7 +83,7 @@ func to_json() -> String:
 
 
 func values_hash() -> int:
-	return hash([cone_degrees, gimbal_degrees_per_second])
+	return hash([cone_degrees, cone_vertical_degrees, gimbal_degrees_per_second])
 
 
 ## Where `aim` (ship space, any length) lands once kept inside the cone: the
@@ -85,13 +93,30 @@ func clamp_to_cone(aim: Vector3) -> Vector3:
 	if aim.is_zero_approx():
 		return NOSE
 	var unit: Vector3 = aim.normalized()
-	var half: float = deg_to_rad(cone_degrees) * 0.5
+	var half: float = edge_half_angle(unit)
 	if NOSE.angle_to(unit) <= half:
 		return unit
 	var axis: Vector3 = NOSE.cross(unit)
 	if axis.is_zero_approx():
 		return NOSE
 	return NOSE.rotated(axis.normalized(), half)
+
+
+## Half-angle of the cone's edge, radians, in the direction `unit` (ship space)
+## leans away from the nose: half the width straight sideways, half the height
+## straight up or down, and the ellipse through both in between. A purely
+## sideways lean takes the width exactly, so aims in the nose's level plane
+## clamp as they did before the cone had a height, and their runs keep their
+## hashes.
+func edge_half_angle(unit: Vector3) -> float:
+	var wide: float = deg_to_rad(cone_degrees) * 0.5
+	var tall: float = deg_to_rad(cone_vertical_degrees) * 0.5
+	if unit.y == 0.0 or wide == tall:
+		return wide
+	if unit.x == 0.0:
+		return tall
+	return wide * tall / sqrt(pow(tall * unit.x, 2.0) + pow(wide * unit.y, 2.0)) \
+		* Vector2(unit.x, unit.y).length()
 
 
 ## Turns `ship`'s guns one tick towards `aim`, kept inside the cone, by at

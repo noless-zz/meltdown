@@ -47,6 +47,12 @@
 			"expected_hash": 1998918371
 		},
 		{
+			"id": "look_aim_vertical",
+			"replay": "res://acceptance/replays/look_aim_vertical.replay",
+			"checks": ["final_hash", "robots_cleared", "ship_alive"],
+			"expected_hash": 294726432
+		},
+		{
 			"id": "secondary_salvage",
 			"replay": "res://acceptance/replays/secondary_salvage.replay",
 			"checks": ["final_hash", "secondary_salvage"],

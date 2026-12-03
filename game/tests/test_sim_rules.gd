@@ -78,7 +78,7 @@ func test_salvage_rules_take_resolved_rules_only_while_unlocked() -> String:
 
 func test_look_aim_takes_resolved_values_only_while_unlocked() -> String:
 	var rules: SimRules = SimRules.new()
-	var wide: LookAim = LookAim.parse_json("{\"cone_degrees\": 90, \"gimbal_degrees_per_second\": 360}")
+	var wide: LookAim = LookAim.parse_json("{\"cone_degrees\": 90, \"cone_vertical_degrees\": 64, \"gimbal_degrees_per_second\": 360}")
 	if rules.set_look_aim(wide, false) != "" or rules.look_aim != wide:
 		return "a valid look-aim was refused"
 	if rules.set_look_aim(LookAim.parse_json("[]"), false) == "" \
