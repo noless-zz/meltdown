@@ -1,0 +1,12 @@
+{
+	"id": "fixture_plating",
+	"name": "Fixture Plating",
+	"branch": "defence",
+	"kind": "hull",
+	"tier": 1,
+	"requires": [],
+	"cost": {
+		"scrap_alloy": 2
+	},
+	"grants": "fixture_plating"
+}

@@ -1,0 +1,8 @@
+{
+	"id": "fixture_plating",
+	"name": "Fixture Plating",
+	"kind": "hull",
+	"stats": {
+		"max_hull": 1.15
+	}
+}

@@ -1,0 +1,8 @@
+{
+	"name": "Fixture Bolt",
+	"fire_interval_ticks": 12,
+	"projectile_speed": 110.0,
+	"lifetime": 1.25,
+	"damage": 7.25,
+	"energy_cost": 4.0
+}

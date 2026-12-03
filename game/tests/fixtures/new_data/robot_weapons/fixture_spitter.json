@@ -1,0 +1,10 @@
+{
+	"fire_interval_ticks": 9,
+	"projectile_speed": 90.0,
+	"lifetime": 1.25,
+	"damage": 4.5,
+	"energy_cost": 0.0,
+	"burst_shots": 2,
+	"burst_pause_ticks": 40,
+	"windup_ticks": 20
+}
