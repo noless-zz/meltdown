@@ -10,6 +10,15 @@
 			"screenshot_at_ticks": [40, 75, 120, 155]
 		},
 		{
+			"id": "steep_headlight",
+			"seed": 57,
+			"preset": 1,
+			"replay": "res://acceptance/replays/steep_rise_and_sink.replay",
+			"checks": ["final_hash", "no_script_errors", "steep_headlight"],
+			"expected_hash": 965301579,
+			"screenshot_at_ticks": [60, 78]
+		},
+		{
 			"id": "steep_view_frames",
 			"seed": 57,
 			"preset": 1,
