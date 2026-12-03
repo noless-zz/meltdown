@@ -105,6 +105,12 @@
 			"replay": "res://acceptance/replays/secondary_empty.replay",
 			"checks": ["final_hash", "console_rounds", "no_script_errors"],
 			"expected_hash": 2077032182
+		},
+		{
+			"id": "skin_from_storage",
+			"replay": "res://acceptance/replays/frame_budget_flight.replay",
+			"checks": ["final_hash", "skin_from_storage", "no_script_errors"],
+			"expected_hash": 1960961122
 		}
 	]
 }

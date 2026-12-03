@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Stub adb for tools/test_push_skin.sh. Every call is appended to
+# $STUB_ADB_LOG; the game's data folder is $STUB_GAME_DIR.
+#
+# - `adb devices` prints $STUB_ADB_DEVICES.
+# - `-s <serial> shell run-as <package> rm -rf <path>` and `... mkdir -p <path>`
+#   act on $STUB_GAME_DIR/<path>, or fail as run-as does on a release build
+#   when $STUB_RUNAS_FAILS is set.
+# - `-s <serial> exec-in run-as <package> sh -c "cat > '<path>'"` writes its
+#   input to $STUB_GAME_DIR/<path> byte for byte.
+set -euo pipefail
+echo "$*" >> "$STUB_ADB_LOG"
+if [ "${1:-}" = "-s" ]; then
+	shift 2
+fi
+if [ -n "${STUB_RUNAS_FAILS:-}" ] && [ "${2:-}" = "run-as" ]; then
+	echo "run-as: package not debuggable: $3" >&2
+	exit 1
+fi
+case "${1:-}" in
+	devices)
+		echo "List of devices attached"
+		printf '%b' "$STUB_ADB_DEVICES"
+		;;
+	shell)
+		case "$4 ${5:-}" in
+			"rm -rf") rm -rf "${STUB_GAME_DIR:?}/$6" ;;
+			"mkdir -p") mkdir -p "$STUB_GAME_DIR/$6" ;;
+			*) echo "stub adb: unexpected shell call: $*" >&2; exit 1 ;;
+		esac
+		;;
+	exec-in)
+		if [ "$2 $4 $5" != "run-as sh -c" ] || [[ ! "$6" =~ ^cat\ \>\ \'([^\']+)\'$ ]]; then
+			echo "stub adb: unexpected exec-in call: $*" >&2
+			exit 1
+		fi
+		cat > "$STUB_GAME_DIR/${BASH_REMATCH[1]}"
+		;;
+	*)
+		echo "stub adb: unexpected call: $*" >&2
+		exit 1
+		;;
+esac
