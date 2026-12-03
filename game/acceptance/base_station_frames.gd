@@ -3,13 +3,14 @@ extends RefCounted
 
 ## The frame work of the `base_station_frames` check (#1537, PRF-1, CRW-2,
 ## DEV-6): with the home base open and its arrival fade clear, it takes every
-## station into use in turn, steps down through its rows and leaves it, the
+## station into use in turn, steps down through its rows (the Workbench flips
+## through its pages, #1771) and leaves it, the
 ## whole round `cycles` times, pressing the stick and A through the scene as
 ## the pilot would. Every frame is timed from the frame drawn before it to the
 ## frame drawn after the press (`AcceptanceFrameHook`), and filed under its
 ## station and moment: `choose` (the highlight moving on to it), `open`
 ## (until its screen has come forward), `step`, and `close` (until it is back).
-## At the Workbench, in the first round, the first step that lands on an
+## At the Workbench, in the first round, the first step (or the opening) that lands on an
 ## upgrade that can be built is followed by a `build` moment (#1568): A builds
 ## it, and the moment lasts until the crafting moment has played out.
 ##
@@ -211,6 +212,8 @@ func _next_moment() -> bool:
 		OPEN:
 			_rows = 0
 			_begin(STEP if stations.in_use != "" else CLOSE)
+			if stations.in_use != "" and _buildable() != "":
+				_begin(BUILD)  # The Workbench opens on its first page's first upgrade (#1771).
 		STEP:
 			_rows += 1
 			var stopped: bool = _hub.text == null or _hub.text.selected_line() == _line
@@ -255,13 +258,28 @@ func _act() -> void:
 			buttons = AcceptanceCraftAndFitCheck.A
 		STEP:
 			_line = _hub.text.selected_line()
-			stick = AcceptanceCraftAndFitCheck.STICK_DOWN
+			stick = _step_stick()
 		BUILD:
 			built = _buildable()
 			buttons = AcceptanceCraftAndFitCheck.A
 		CLOSE:
 			stick = AcceptanceCraftAndFitCheck.STICK_LEFT
 	_fly(buttons, stick)
+
+
+## The stick of a `step`: down a station's rows, but on the Workbench, whose
+## stick flips pages and whose up and down do nothing (#1771), right to the
+## tree's next branch. It stops before the Parts Locker: after the `build`
+## its counts are new words no walk at the opening could draw ahead
+## (`locker_look` checks the Locker).
+func _step_stick() -> Vector2:
+	if not _hub.text.flips_pages():
+		return AcceptanceCraftAndFitCheck.STICK_DOWN
+	var pages: Array[Dictionary] = HubBenchPages.pages(_hub.text.model)
+	var next: int = _hub.text.page_shown() + 1
+	if next >= pages.size() or pages[next]["face"] != HubLocker.TREE:
+		return Vector2.ZERO
+	return AcceptanceCraftAndFitCheck.STICK_RIGHT
 
 
 ## The upgrade the selected Workbench row builds when it can be built now,

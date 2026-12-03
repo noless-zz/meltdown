@@ -66,3 +66,4 @@ static func note_for(drawing: Dictionary, note: String) -> String:
 		return note
 	var card: Dictionary = drawing.get("card", {})
 	return "" if note in [str(card.get("needs_text", "")), str(card.get("have_text", ""))] else note
+

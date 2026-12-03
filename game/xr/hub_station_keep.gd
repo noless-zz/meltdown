@@ -9,7 +9,8 @@ extends RefCounted
 ## be drawn once: the walk takes each station into use in turn and steps
 ## through every row, exactly as the stick would, drawing each. A row whose
 ## press only changes what the station shows (a Fitting Bay slot's item list,
-## the Workbench's other face) is pressed and its rows are walked too. Rows
+## the Workbench's other face) is pressed and its rows are walked too, and
+## the Workbench's pages are flipped through as its stick does (#1771). Rows
 ## that craft, fit, launch or resume are never pressed, so the walk changes no
 ## profile, fitting or simulation state (MP-2); it ends where the hub opens,
 ## choosing a station. It calls the hub text by method name, as `HubStations`
@@ -49,6 +50,8 @@ var _step: int = 0
 ## True while walking the rows behind a view-only press; `_inner_step` counts them.
 var _inner: bool = false
 var _inner_step: int = 0
+## True while walking the station's pages, as its stick flips them (#1771).
+var _paging: bool = false
 
 
 ## Hangs the warm pieces behind `screen`'s face.
@@ -132,6 +135,7 @@ func _draw_next() -> void:
 		_entered = true
 		_step = 0
 		_inner = false
+		_paging = false
 	_redraw.call()
 	drawn += 1
 	if _inner:
@@ -142,14 +146,16 @@ func _draw_next() -> void:
 		hub.call("choose_station", _stations.in_use)  # Back out, onto the row it was on.
 		hub.call("move", -MAX_ROWS)
 		hub.call("move", _step)
-	elif VIEW_ACTIONS.has(str((hub.call("selected") as Dictionary).get("action", ""))):
+	elif not _paging and VIEW_ACTIONS.has(str((hub.call("selected") as Dictionary).get("action", ""))):
 		hub.call("press")
 		hub.call("move", -MAX_ROWS)
 		_inner = true
 		_inner_step = 0
 		return
 	_step += 1
-	if _moved_on(hub) and _step < MAX_ROWS:
+	if not _paging and _moved_on(hub) and _step < MAX_ROWS:
+		return
+	if _paged_on(hub):
 		return
 	_entered = false
 	_station += 1
@@ -162,3 +168,19 @@ func _moved_on(hub: Object) -> bool:
 	var line: int = hub.call("selected_line")
 	hub.call("move", 1)
 	return int(hub.call("selected_line")) != line
+
+
+## After a station's rows, where its stick flips pages (the Workbench, #1771):
+## onto its first page, then each next one, as the stick shows them, since a
+## page holds the tree's window on a whole branch. False once the last page
+## was drawn, or for a station without pages.
+func _paged_on(hub: Object) -> bool:
+	if not hub.has_method("page_shown"):
+		return false
+	if not _paging:
+		hub.call("choose_station", _stations.in_use)  # Its first page, as the station opens.
+		_paging = int(hub.call("page_shown")) >= 0
+		return _paging
+	var page: int = hub.call("page_shown")
+	hub.call("flip", 1)
+	return int(hub.call("page_shown")) != page

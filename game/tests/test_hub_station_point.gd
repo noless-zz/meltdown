@@ -32,13 +32,9 @@ static func _on_the_middle(kind: String) -> Array:
 			of_kind.append(id)
 	of_kind.sort_custom(func(a: String, b: String) -> bool: return placed[a].x < placed[b].x)
 	var middle: String = of_kind[of_kind.size() / 2] if not of_kind.is_empty() else ""
-	hub.move(-1000)
 	stations.advance(HubStations.SETTLE_SECONDS)
 	var view: HubTreeView = stations.tree_view(HubCraftTree.STATION)
-	for i: int in 80:
-		if view.selected_node == middle:
-			break
-		Stations._tap(stations, DevMenuModel.DOWN)
+	HubStationSelect.point_at(stations, middle)  # Its branch's page by the stick, then the aim (#1771).
 	stations.advance(HubStations.SETTLE_SECONDS)
 	return [hub, stations, middle if view.selected_node == middle else ""]
 
@@ -159,12 +155,13 @@ func test_selecting_by_pointing_does_not_scroll_the_tree() -> String:
 			if view.nodes.has(other) and _place(stations, other).distance_to(before[other]) > 0.0005:
 				problem = "selecting %s by pointing moved %s on the screen" % [each, other]
 				break
-	if problem == "":
-		Stations._tap(stations, DevMenuModel.DOWN)
+	if problem == "":  # A page flip scrolls the tree to the next branch as a whole (#1771).
+		Stations._tap(stations, DevMenuModel.RIGHT)
 		stations.advance(HubStations.SETTLE_SECONDS)
 		var chosen: String = view.selected_node
-		var follows: float = HubCraftTree.on_face(hub.model, chosen)[chosen].x
+		var branch: String = HubCraftTree.BRANCH_PREFIX + hub.model.tree.get_upgrade(chosen).branch if chosen != "" else ""
+		var follows: float = HubCraftTree.on_face(hub.model, branch)[chosen].x if chosen != "" else 0.0
 		if chosen == "" or absf(view.nodes[chosen].position.x - follows) > 0.0005:
-			problem = "after pointing, a stick step to %s did not scroll the tree to it again" % chosen
+			problem = "after pointing, a page flip to %s did not scroll the tree to its branch" % chosen
 	Stations._free(stations)
 	return problem

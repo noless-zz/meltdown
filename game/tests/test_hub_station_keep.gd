@@ -36,6 +36,10 @@ static func _round(stations: HubStations, hub: HubText) -> void:
 	for id: String in stations.ids:
 		Stations._use(stations, id)
 		_down(stations, hub)
+		if hub.flips_pages():  # The Workbench's pages, there and back, as its stick flips them (#1771).
+			for action: String in [DevMenuModel.RIGHT, DevMenuModel.LEFT]:
+				for page: int in HubBenchPages.pages(hub.model).size() - 1:
+					Stations._tap(stations, action)
 		for step: int in MAX_ROWS:
 			Stations._tap(stations, DevMenuModel.UP)
 		if HubStationKeep.VIEW_ACTIONS.has(str(hub.selected().get("action", ""))):

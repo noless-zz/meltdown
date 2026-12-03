@@ -79,8 +79,8 @@ func test_ten_steps_work_the_layout_out_once() -> String:
 	var before: int = HubCraftTree.layouts_made
 	Stations._use(stations, HubCraftTree.STATION)
 	var result: String = ""
-	for step: int in STEPS:
-		Stations._tap(stations, DevMenuModel.DOWN)
+	for step: int in STEPS:  # A Workbench step flips a page (#1771), here among the tree's branches.
+		Stations._tap(stations, DevMenuModel.RIGHT if step % 6 < 3 else DevMenuModel.LEFT)
 		result = _matches_fresh(hub, "after step %d" % (step + 1)) if result == "" else result
 	var counted: int = HubCraftTree.layouts_made - before - STEPS  # The fresh drawings above each worked one out.
 	if result == "" and counted != 1:
@@ -113,7 +113,7 @@ func test_steps_change_nothing_and_a_craft_only_what_it_builds() -> String:
 	var fitting: String = hub.model.fitting.to_json()
 	Stations._use(stations, HubCraftTree.STATION)
 	for step: int in STEPS:
-		Stations._tap(stations, DevMenuModel.DOWN)
+		Stations._tap(stations, DevMenuModel.RIGHT)  # A Workbench step flips a page (#1771).
 	var result: String = ""
 	if hub.model.profile.to_json() != profile or hub.model.fitting.to_json() != fitting:
 		result = "stepping through the Workbench changed the profile or the fitting"

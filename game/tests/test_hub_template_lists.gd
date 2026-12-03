@@ -150,20 +150,26 @@ func test_every_selectable_thing_on_both_lists_meets_the_least_target_angle() ->
 
 
 ## Scripts of presses for each station. On the bay: a slot, its items, back
-## to the ship, the slot again and a mount. On the Workbench: the switch row,
-## the Locker and its components. Stick left only ever steps back inside the
-## bay, where the bare hub text has the same step (`HubText.back`).
+## to the ship, the slot again and a mount. On the Workbench: its pages flipped
+## to the Locker and back (#1771), and A on what they select. Stick left
+## otherwise only steps back inside the bay, where the bare hub text has the
+## same step (`HubText.back`).
 const PRESSES: Dictionary[String, Array] = {
 	"fit": [DevMenuModel.CONFIRM, DevMenuModel.DOWN, DevMenuModel.UP, DevMenuModel.LEFT, DevMenuModel.CONFIRM,
 		DevMenuModel.DOWN, DevMenuModel.CONFIRM, DevMenuModel.DOWN, DevMenuModel.CONFIRM, DevMenuModel.DOWN],
-	"craft": [DevMenuModel.UP, DevMenuModel.CONFIRM, DevMenuModel.DOWN, DevMenuModel.DOWN, DevMenuModel.UP,
-		DevMenuModel.CONFIRM, DevMenuModel.DOWN],
+	"craft": [DevMenuModel.RIGHT, DevMenuModel.RIGHT, DevMenuModel.CONFIRM, DevMenuModel.RIGHT, DevMenuModel.RIGHT,
+		DevMenuModel.RIGHT, DevMenuModel.CONFIRM, DevMenuModel.LEFT, DevMenuModel.CONFIRM, DevMenuModel.DOWN],
 }
 
 
 ## Presses `action` on a hub text with no stations, as `HubStations.update`
 ## turns it into hub text calls inside a station.
 static func _bare(hub: HubText, action: String) -> String:
+	if hub.flips_pages() and HubPanel.PAGE_STEPS.has(action):
+		hub.flip(HubPanel.PAGE_STEPS[action])
+		return ""
+	if hub.flips_pages() and HubPanel.ROW_STEPS.has(action):
+		return ""  # The Workbench's up and down select nothing (#1771).
 	match action:
 		DevMenuModel.DOWN:
 			hub.move(1)

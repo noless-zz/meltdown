@@ -104,7 +104,7 @@ static func press_row(main: Node, hub: HubWiring, want: Dictionary) -> bool:
 		for i: int in hub.stations.ids.size():
 			if choose_station(main, hub, hub.stations.highlighted_id()) and press_in_station(main, hub, want):
 				return true
-			_tap(main, {}, STICK_LEFT)  # Back to choosing, then on to the next station.
+			leave_station(main, hub)  # Back to choosing, then on to the next station.
 			_tap(main, {}, STICK_RIGHT)
 		return false
 	var last: int = -2
@@ -128,8 +128,7 @@ static func choose_station(main: Node, hub: HubWiring, id: String) -> bool:
 	if not hub.is_open() or hub.stations == null:
 		return false
 	wait_opened(main, hub)
-	if hub.stations.in_use != "":
-		_tap(main, {}, STICK_LEFT)
+	leave_station(main, hub)
 	for i: int in hub.stations.ids.size():
 		if hub.stations.highlighted_id() == id:
 			break
@@ -140,11 +139,22 @@ static func choose_station(main: Node, hub: HubWiring, id: String) -> bool:
 	return hub.stations.in_use == id
 
 
+## Stick left until no station is in use: the Workbench flips back through
+## its pages first (#1771), the Fitting Bay steps back to its ship.
+static func leave_station(main: Node, hub: HubWiring) -> void:
+	for i: int in HubStationSelect.FLIPS_MOST:
+		if not hub.is_open() or hub.stations == null or hub.stations.in_use == "":
+			return
+		_tap(main, {}, STICK_LEFT)
+
+
 ## Inside the station in use, moves the stick from the top row down until the
 ## selected row does `want` and presses A on it. False when no row does. A fit
 ## or move in the Fitting Bay's ship (#1366) first takes its slot, as a pilot
 ## would, and steps back to the ship if the slot does not offer it.
 static func press_in_station(main: Node, hub: HubWiring, want: Dictionary) -> bool:
+	if AcceptanceBenchPick.applies(hub):  # The Workbench: flip its pages, point at the node (#1771).
+		return AcceptanceBenchPick.press(main, hub, want)
 	if _press_from_top(main, hub, want):
 		return true
 	var slot: Dictionary = {"action": HubFitBay.ACTION_SLOT, "slot": want.get("slot", "")}
