@@ -79,7 +79,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _signature() != _shown_signature or pointing_selects() != _base_shown:
 		refresh_labels()
-	place_headlight()
+	place_headlight(delta)
 	point_ray()
 	var camera: Node3D = get_node_or_null(CAMERA_NAME) as Node3D
 	if camera == null or not is_inside_tree():
@@ -135,11 +135,14 @@ func ship_frame() -> Transform3D:
 	return Transform3D(Basis.IDENTITY, Vector3(0.0, DEFAULT_EYE_HEIGHT_M, 0.0))
 
 
-## Puts the headlight on the ship for this frame. View only: reads the frame
-## the main scene placed, writes nothing but the light's own transform.
-func place_headlight() -> void:
+## Puts the headlight on the ship for this frame, its tilt eased over `delta`
+## seconds towards the travel `HeadlightFollow` handed it (#1778). View only:
+## reads the frame the main scene placed, writes nothing but the light's own
+## transform and tilt.
+func place_headlight(delta: float = 0.0) -> void:
 	var lamp: Headlight = headlight()
 	if lamp != null:
+		lamp.ease_tilt(delta)
 		lamp.place(ship_frame())
 
 

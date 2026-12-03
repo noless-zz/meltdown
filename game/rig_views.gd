@@ -62,6 +62,8 @@ static func place_guarded(recentre: HeadRecentre, comfort: ComfortWiring, panel:
 	show_custom(panel, comfort)
 	comfort.drift.see(ship)  # Copies only; the next frame's drift follows it (#840).
 	var frame: CockpitFrame = comfort.cockpit_frame
+	if frame != null:
+		HeadlightFollow.feed(frame.get_parent(), comfort.preset, ship)  # View only (#1778).
 	if camera == null or frame == null or frame.spec == null:
 		place(recentre, frame, panel)
 		return
