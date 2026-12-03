@@ -13,6 +13,10 @@ extends RefCounted
 ## upgrade that can be built is followed by a `build` moment (#1568): A builds
 ## it, and the moment lasts until the crafting moment has played out.
 ##
+## The opening is timed too (#1567): every frame from the hub opening until its
+## arrival fade is clear, in which the stations' pictures are built, is in
+## `opening`.
+##
 ## `HubCensus` is taken once the fade is clear and again at the end: what the
 ## home base made in between, which must be nothing, is `made`.
 ##
@@ -21,7 +25,8 @@ extends RefCounted
 ## fitting are scratch files; the pilot's own are never touched.
 
 const DATA_PATH: String = "res://acceptance/checks/base_station_frames.json"
-const DATA_KEYS: Array[String] = ["cycles", "budget_slack_ms", "frames_over_allowed", "max_rows", "max_moment_frames"]
+const DATA_KEYS: Array[String] = ["cycles", "budget_slack_ms", "frames_over_allowed", "max_rows", "max_moment_frames",
+	"opening_slack_ms"]
 const PROFILE_FILE: String = "user://meltdown_acceptance_base_frames_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_base_frames_fitting.json"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
@@ -43,6 +48,8 @@ var done: bool = false
 var drawn: bool = true
 ## Each timed frame: {"station", "moment", "cycle", "seconds"}.
 var frames: Array[Dictionary] = []
+## The seconds of each frame from the hub opening until its arrival fade was clear.
+var opening: Array[float] = []
 ## What the home base made between the fade clearing and the end (`HubCensus.made`).
 var made: Dictionary[String, int] = {}
 var data: Dictionary = {}
@@ -57,6 +64,7 @@ var _was_processing: bool = false
 var _before: Dictionary = {}
 var _last_usec: int = -1
 var _waited: int = 0
+var _held: int = 0
 var _cycle: int = 0
 var _station: int = 0
 var _moment: String = ""
@@ -99,6 +107,7 @@ static func start(main: Node, hook: AcceptanceFrameHook) -> BaseStationFrames:
 	work._was_processing = main.is_processing()
 	main.set_process(false)  # This work flies the frames, so each press lands on a timed one.
 	hook.on_end(func() -> void: work.cleanup())  # Also holds the work until the step ends.
+	work._last_usec = Time.get_ticks_usec()  # The opening's first frame includes the open itself.
 	if not hub.open_for(level_start.run) or hub.stations == null:
 		return work._fail("the hub did not open on its stations")
 	hook.next_drawn_frame(work._arriving)
@@ -133,19 +142,26 @@ func _fail(why: String) -> BaseStationFrames:
 
 
 ## Flies idle frames until the arrival fade is clear, then counts and starts.
-func _arriving(_was_drawn: bool, at_usec: int) -> void:
+## Frames the cover is held while the base is built do not count against the
+## cap (`ROOM_CHECK.wait_until_clear`).
+func _arriving(was_drawn: bool, at_usec: int) -> void:
+	opening.append((at_usec - _last_usec) / 1000000.0)
+	drawn = drawn and was_drawn
+	_last_usec = at_usec
 	var fade: float = ROOM_CHECK.room_fade(_hub.launching)
 	var cap: int = ceili(_hub.launching.fade.fade_in_seconds / FRAME) + ROOM_CHECK.ARRIVAL_SLACK_FRAMES
 	if fade > 0.0 and _waited >= cap:
-		_fail("the room's arrival fade was still at %.2f after %d frames" % [fade, cap])
+		_fail("the room's arrival fade was still at %.2f after %d frames" % [fade, cap + _held])
 		return
 	if fade > 0.0:
-		_waited += 1
+		if _hub.launching.holding() and _held < ROOM_CHECK.HOLD_FRAMES_MAX:
+			_held += 1
+		else:
+			_waited += 1
 		_fly({}, Vector2.ZERO)
 		_hook.next_drawn_frame(_arriving)
 		return
 	_before = HubCensus.take(_hub.room)
-	_last_usec = at_usec
 	_begin(CHOOSE)
 	_act()
 	_hook.next_drawn_frame(_timed)

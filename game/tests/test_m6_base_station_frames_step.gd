@@ -5,7 +5,9 @@ extends RefCounted
 ## passes on what was made alone, with one build at the Workbench (#1568),
 ## leaving no scratch files; and its judge
 ## fails a round that made something anywhere, and a frame over budget only
-## where frame times count.
+## where frame times count. It also times the opening, over which the
+## stations' pictures are built (#1567), and judges its longest frame on the
+## headset only.
 
 const TreeStep: GDScript = preload("res://tests/test_m6_workbench_tree_step.gd")
 const Check: GDScript = preload("res://acceptance/checks/base_station_frames_check.gd")
@@ -74,6 +76,26 @@ func test_the_judge_fails_what_was_made_everywhere_and_slow_frames_only_on_the_h
 	return "" if verdict[0] == AcceptanceReport.RESULT_FAIL else "no timed frame passed"
 
 
+func test_the_judge_reports_the_opening_and_fails_a_long_opening_frame_only_on_the_headset() -> String:
+	var data: Dictionary = BaseStationFrames.load_data()
+	if float(data["opening_slack_ms"]) < 0.0:
+		return "the opening's allowance is %s" % data["opening_slack_ms"]
+	var allowed_ms: float = 1000.0 / 72.0 + float(data["opening_slack_ms"])
+	var smooth: Array[float] = [0.012, 0.013, 0.012]
+	var spike: Array[float] = [0.012, (allowed_ms + 5.0) / 1000.0, 0.012]
+	var measured: Dictionary = {}
+	var verdict: Array = Check.judge(_frames(9.0), NOTHING, data, 72.0, true, measured, smooth)
+	if verdict[0] != AcceptanceReport.RESULT_PASS or measured["opening_frames"] != 3 or measured["opening_worst_ms"] != 13.0:
+		return "a smooth opening at 72 Hz: %s, measured %s" % [verdict, measured]
+	verdict = Check.judge(_frames(9.0), NOTHING, data, 72.0, false, measured, spike)
+	if verdict[0] != AcceptanceReport.RESULT_PASS or measured["opening_worst_ms"] != snappedf(allowed_ms + 5.0, 0.01):
+		return "a long opening frame off the headset: %s, measured %s" % [verdict, measured]
+	verdict = Check.judge(_frames(9.0), NOTHING, data, 72.0, true, measured, spike)
+	if verdict[0] != AcceptanceReport.RESULT_FAIL or not str(verdict[1]).contains("opening"):
+		return "a long opening frame on the headset: %s" % [verdict]
+	return ""
+
+
 func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 	var found: AcceptanceStep = _step()
 	if found == null:
@@ -107,6 +129,8 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 				or str(measured.get("built", "")) == "":
 			problem = "worst frames for %d station moments, not %d with the Workbench's build (built \"%s\"): %s" % [
 				worst.size(), stations * BaseStationFrames.MOMENTS.size() + 1, measured.get("built", ""), worst.keys()]
+		elif int(measured.get("opening_frames", 0)) < 2:
+			problem = "the opening was timed over %s frames; its walk is spread over several" % measured.get("opening_frames")
 		elif (main.get("hub") as HubWiring).is_open():
 			problem = "the step left the hub open"
 	for path: String in [BaseStationFrames.PROFILE_FILE, BaseStationFrames.FITTING_FILE]:
