@@ -3,32 +3,21 @@ extends Node3D
 
 ## The hub's pages on the stations of the home base room (#1299, CRW-2, CRF-3,
 ## CRF-4, RUN-8, decision record 0012), in place of the flat `HubPanel`. The
-## pilot first chooses a station: the right stick left and right steps through
-## them in the room's order and wraps, and pointing the right controller's aim
-## at one highlights it; A uses the highlighted station. Inside it the stick up
-## and down moves the row and A presses it, as on the panel; stick left goes
-## back to choosing a station. Every press is a dev menu named action (decision
-## record 0009), so the controls stay remappable (PLT-5). One push steps once;
-## a held stick repeats at the template's pace (`HubStickRepeat`, #1654), the
-## same on every station.
+## pilot chooses a station with the right stick's left and right (wrapping) or
+## by pointing the aim at it, and A uses it; inside, the stick and A act as
+## `HubStationSteps` says (on the Workbench the stick flips pages and only the
+## aim selects, #1771). Every press is a dev menu named action (decision record
+## 0009, PLT-5); a held stick repeats at the template's pace (`HubStickRepeat`).
 ##
 ## The station in use shows the hub text's window of its rows and the selected
-## row's note (#1300), from the hub text (`meta/hub_text.gd`, chosen with its
-## `choose_station`), so the stations and the panel share one copy of the hub's
-## rules; the others show only their title. Like the panel it
-## names no meta class and calls the hub text by method name (`HUB_METHODS`),
-## writes no simulation state (MP-2), reads no comfort setting (ARC-3) and
-## moves no camera (CMF-8): only the screen in use comes towards the eye and
-## grows, so its rows can be read (#1359, `HubStationScreen`). The screens hang
-## on the room's station meshes, so the room is read only to find them.
-##
-## A hub text may also draw on the station in use (`drawing`, `back`,
-## `slot_at`, `point_slot`; #1366): the Fitting Bay shows its ship with slots
-## (`HubFittingView`), stick left steps back from choosing an item to the ship
-## before it leaves the station, and the aim picks a slot on the ship. The
-## Workbench draws its tech tree or its Parts Locker (#1413) the same way
-## (`HubTreeView`, #1367) and the aim picks a node on the tree; the Crew
-## Quarters and Logbook draw boards (`HubBoardView`, #1368).
+## row's note (#1300), and its drawing (`drawing`): the Fitting Bay's ship
+## (`HubFittingView`, #1366), the Workbench's tree or Parts Locker
+## (`HubTreeView`, #1367, #1413), the boards (`HubBoardView`, #1368); the aim
+## picks on it (`HubStationPoint`). The others show only their title. It names
+## no meta class and calls the hub text by method name (`HUB_METHODS`), writes
+## no simulation state (MP-2), reads no comfort setting (ARC-3) and moves no
+## camera (CMF-8): only the screen in use comes towards the eye and grows
+## (#1359, `HubStationScreen`).
 
 const NODE_NAME: String = "HubStations"
 ## The hub text's methods the stations call.
@@ -122,6 +111,11 @@ func screen(id: String) -> HubStationScreen:
 	return _screens.get(id, null)
 
 
+## The room the stations hang in, whose space the aim is given in.
+func room() -> HubRoom:
+	return _room
+
+
 func has_stations() -> bool:
 	return not ids.is_empty()
 
@@ -192,9 +186,8 @@ func highlighted_id() -> String:
 
 ## One frame of named actions, as `HubPanel.update`, through the stepper: a
 ## push counts on its frame, and a held step repeats (the rows inside a
-## station, the stations while choosing; never stick left's way back). A press of A
-## inside a station returns {"pressed": <the hub text's selected()>, "reason":
-## <its press() result>}; every other frame returns {}.
+## station, the stations while choosing; never stick left's way back, nor a
+## page flip). What it does is `HubStationSteps.act`'s, and so is the result.
 func update(held: Dictionary) -> Dictionary:
 	if not visible or hub == null or not has_stations() or opening():
 		return {}
@@ -202,20 +195,8 @@ func update(held: Dictionary) -> Dictionary:
 	last_acted = acted
 	if acted == "":
 		return {}
-	_reason = ""  # Any input clears the last refusal.
-	var result: Dictionary = {}
-	if in_use == "":
-		_choose(acted)
-	elif HubPanel.ROW_STEPS.has(acted):
-		hub.call("move", HubPanel.ROW_STEPS[acted])
-	elif acted == DevMenuModel.LEFT:
-		if not (hub.has_method("back") and hub.call("back")):
-			in_use = ""  # Back to choosing, on the station just left.
-			hub.call("leave_station")
-	elif acted == DevMenuModel.CONFIRM:
-		var picked: Dictionary = hub.call("selected")
-		_reason = hub.call("press")
-		result = {"pressed": picked, "reason": _reason}
+	var result: Dictionary = HubStationSteps.act(self, acted)
+	_reason = str(result.get("reason", ""))  # Any input clears the last refusal.
 	_refresh()
 	return result
 
@@ -293,14 +274,6 @@ func _point_in_station(origin: Vector3, direction: Vector3) -> String:
 	return aim_point.pointed
 
 
-func _choose(acted: String) -> void:
-	if HubPanel.PAGE_STEPS.has(acted):
-		highlighted = posmod(highlighted + HubPanel.PAGE_STEPS[acted], ids.size())
-	elif acted == DevMenuModel.CONFIRM:
-		in_use = ids[highlighted]
-		hub.call("choose_station", in_use)
-
-
 func _refresh() -> void:
 	signs.show_for(in_use)
 	for id: String in ids:
@@ -320,23 +293,6 @@ func _refresh() -> void:
 		_screens[id].text_floor_m = float(drawing.get("text_floor_m", -INF))
 		var face: Vector2 = HubStationList.lay_rows(_screens[id], drawing, _template)  # A list keeps to the template (#1669).
 		_screens[id].show_rows(_labels[id], rows, chosen, HubStationList.note_for(drawing, str(hub.call("note"))), _reason)
-		_draw(id, first, drawing, face)
+		HubStationDraw.draw(_views, _screens[id], id, first, drawing, face, _template, _icons, _screen_look)
 		# The confirm and back cues, in the template's one place; the rig above holds the hand mode (#1663).
 		HubStationCues.on(_screens[id], _template, _screen_look, HubRoom.LAYER_BIT).show_for(AimHand.hand_on(get_parent()))
-
-
-## Draws `drawing` (the hub text's) on station `id` on a face of `face`
-## metres, or hides what was drawn. A station draws one kind of thing, so its
-## view is made once.
-func _draw(id: String, first: int, drawing: Dictionary, face: Vector2) -> void:
-	if drawing.is_empty():
-		if _views.has(id):
-			_views[id].visible = false
-		return
-	if not _views.has(id):
-		var kinds: Dictionary = {"tree": HubTreeView, "locker": HubTreeView, "board": HubBoardView}
-		var made: GDScript = kinds.get(str(drawing.get("kind", "")), HubFittingView)
-		_views[id] = made.new(_icons, _screen_look, HubRoom.LAYER_BIT)
-		_screens[id].add_child(_views[id])
-	HubStationList.place(_views[id], drawing, _template, _icons, _screen_look, HubRoom.LAYER_BIT)
-	HubFittingPicture.draw(_views[id], drawing, _screens[id].shown_rows(), first, face, _screen_look, _icons)

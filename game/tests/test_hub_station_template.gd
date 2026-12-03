@@ -92,11 +92,11 @@ func test_every_node_is_a_target_of_the_least_angle_from_the_seat() -> String:
 	var least_deg: float = HubStationTemplate.load_file()["min_target_deg"]
 	var across: float = hub.model.config.craft_tree.pick_radius_m * 2.0
 	var seen: Dictionary = {}
-	hub.move(-1000)
 	stations.advance(HubStations.SETTLE_SECONDS)
-	for i: int in 80:
-		Stations._tap(stations, DevMenuModel.DOWN)
-		stations.advance(HubStations.SETTLE_SECONDS)
+	for i: int in 12:  # Every page of the Workbench, the stick flipping them (#1771).
+		if i > 0:
+			Stations._tap(stations, DevMenuModel.RIGHT)
+			stations.advance(HubStations.SETTLE_SECONDS)
 		for id: String in view.nodes:
 			var at: Transform3D = HubScreenMeasure.in_space_of(view.nodes[id], room)
 			var deg: float = HubScreenMeasure.angle_deg(across * at.basis.get_scale().y, at.origin.length())
@@ -104,7 +104,7 @@ func test_every_node_is_a_target_of_the_least_angle_from_the_seat() -> String:
 				return _done(stations, "node %s is a %.2f° target from the seat, the template asks %.2f°" % [id, deg, least_deg])
 			seen[id] = true
 	if seen.size() != hub.model.tree.upgrades.size():
-		return _done(stations, "the stick showed %d of %d nodes" % [seen.size(), hub.model.tree.upgrades.size()])
+		return _done(stations, "the stick's pages showed %d of %d nodes" % [seen.size(), hub.model.tree.upgrades.size()])
 	return _done(stations, "")
 
 

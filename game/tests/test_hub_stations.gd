@@ -60,7 +60,9 @@ static func _tap(stations: HubStations, action: String) -> Dictionary:
 
 ## Steps right to station `id` and presses A.
 static func _use(stations: HubStations, id: String) -> void:
-	if stations.in_use != "":
+	for i: int in HubStationSelect.FLIPS_MOST:  # The Workbench flips back through its pages first (#1771).
+		if stations.in_use == "":
+			break
 		_tap(stations, DevMenuModel.LEFT)
 	for i: int in ORDER.size():
 		if stations.highlighted_id() == id:
@@ -74,6 +76,11 @@ static func _use(stations: HubStations, id: String) -> void:
 static func _press(stations: HubStations, hub: HubText, want: Dictionary) -> Dictionary:
 	if want.get("action", "") != HubFitBay.ACTION_SLOT and want.has("slot") and hub.station == HubFitBay.STATION and hub.fit_slot == "":
 		_press(stations, hub, {"action": HubFitBay.ACTION_SLOT, "slot": want["slot"]})
+	if hub.flips_pages() and want.get("action", "") == HubText.ACTION_FACE:
+		return _turn_to_face(stations, hub, str(want["face"]))
+	if hub.flips_pages():  # The Workbench: its pages by the stick, the node by the aim (#1771).
+		return _tap(stations, DevMenuModel.CONFIRM) if HubStationSelect.point_at(stations, str(want.get("id", ""))) \
+			and hub.selected() == want else {}
 	hub.move(-1000)
 	for i: int in 200:
 		if hub.selected() == want:
@@ -83,6 +90,27 @@ static func _press(stations: HubStations, hub: HubText, want: Dictionary) -> Dic
 		if hub.selected_line() == before:
 			return {}
 	return {}
+
+
+## Flips the Workbench's pages with the stick until face `face` shows (the
+## Parts Locker after the last branch, #1771); {} when it does not.
+static func _turn_to_face(stations: HubStations, hub: HubText, face: String) -> Dictionary:
+	for i: int in HubStationSelect.FLIPS_MOST:
+		if hub.face == face or (face == HubLocker.TREE and hub.page_shown() <= 0):
+			break
+		_tap(stations, DevMenuModel.RIGHT if face == HubLocker.LOCKER else DevMenuModel.LEFT)
+	return {"pressed": {"action": HubText.ACTION_FACE, "face": face}, "reason": ""} if hub.face == face else {}
+
+
+## Every node of the Workbench's tree, or every tile of its Parts Locker,
+## on the face shown: what the aim can select there (#1771).
+static func _bench_items(hub: HubText) -> Array[String]:
+	if hub.face == HubLocker.TREE:
+		return HubCraftTree.order(hub.model)
+	var out: Array[String] = []
+	for kind: Dictionary in HubLocker.kinds(hub.model):
+		out.append(HubLocker.ITEM_PREFIX + str(kind["id"]))
+	return out
 
 
 func test_the_stick_steps_through_all_six_in_order_and_wraps() -> String:
@@ -121,13 +149,20 @@ func test_a_uses_the_station_and_stick_left_goes_back() -> String:
 		# The Workbench's tree says the selected row in its caption, not in rows (#1556).
 		result = "the craft station shows %s and the caption %s, the hub text selects %s" % [stations.texts(),
 			stations.tree_view("craft").picture.card.words(), hub.lines()[hub.selected_line()]]
+	# The Workbench's stick flips pages and only the aim selects (#1771).
 	var first: int = hub.selected_line()
 	_tap(stations, DevMenuModel.DOWN)
-	if result == "" and hub.selected_line() <= first:
-		result = "stick down inside the station kept line %d" % hub.selected_line()
+	if result == "" and hub.selected_line() != first:
+		result = "stick down inside the Workbench moved line %d to %d" % [first, hub.selected_line()]
+	_tap(stations, DevMenuModel.RIGHT)
+	if result == "" and (hub.selected_line() == first or hub.page_shown() != 1 or stations.in_use != "craft"):
+		result = "stick right did not flip the Workbench to its second page (line %d)" % hub.selected_line()
+	_tap(stations, DevMenuModel.LEFT)
+	if result == "" and (hub.selected_line() != first or stations.in_use != "craft"):
+		result = "stick left did not flip back to the first page's first upgrade"
 	_tap(stations, DevMenuModel.LEFT)
 	if result == "" and (stations.in_use != "" or hub.station != "" or stations.highlighted_id() != "craft"):
-		result = "stick left did not go back to choosing on the craft station"
+		result = "stick left on the first page did not go back to choosing on the craft station"
 	_free(stations)
 	return result
 

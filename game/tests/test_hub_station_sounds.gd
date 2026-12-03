@@ -121,7 +121,7 @@ func test_scrolling_faster_than_the_gap_does_not_tick_every_row() -> String:
 	var opened: Array = _open(hub)
 	var stations: HubStations = opened[0]
 	var sounds: HubStationSounds = opened[1]
-	_use(stations, sounds, "craft")
+	_use(stations, sounds, "fit")  # The Workbench's up and down move nothing since #1771.
 	sounds.opened()
 	var moved: int = 0
 	for i: int in 6:  # A press and a release a frame each: 30 rows a second.
@@ -131,7 +131,7 @@ func test_scrolling_faster_than_the_gap_does_not_tick_every_row() -> String:
 		moved += 1 if hub.selected_line() != line else 0
 	var problem: String = ""
 	if moved < 4:
-		problem = "the craft station has too few rows to scroll (%d moves)" % moved
+		problem = "the fit station has too few rows to scroll (%d moves)" % moved
 	elif sounds.requested.count("point") >= moved or sounds.requested.count("point") < 1:
 		problem = "%d rows scrolled fast requested %d points" % [moved, sounds.requested.count("point")]
 	sounds.free()

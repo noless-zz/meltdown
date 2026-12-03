@@ -6,7 +6,8 @@ extends RefCounted
 ## `slot_at` names the slot or node nearest it (the closest winning), and a
 ## `HubPointHold` keeps the one selected until the aim is clearly on another.
 ## Only a slot the aim newly reaches is selected, so a still hand does not
-## undo a stick step. Split from `HubStations` to keep that file short.
+## undo a stick step. On the Parts Locker the aim picks a tile (`tile_at`) and
+## the hub text's `point_item` selects it (#1771). Split from `HubStations`.
 
 var hold: HubPointHold
 ## The slot the aim was last on, or "".
@@ -35,9 +36,13 @@ func point(hub: Object, station: String, drawn: Node3D, room: Node, origin: Vect
 		pointed = ""
 		return false
 	var along: Vector3 = hold.look(direction)
-	var slot: String = hold.keep(nearest(hub, drawn, room, origin, along), miss_of(drawn, room, origin, along))
+	var tiles: bool = drawn is HubTreeView and not (drawn as HubTreeView).tiles().is_empty()
+	var near: String = (drawn as HubTreeView).tile_at(origin, along, room) if tiles else nearest(hub, drawn, room, origin, along)
+	var slot: String = hold.keep(near, miss_of(drawn, room, origin, along))
 	var selects: bool = slot != pointed and slot != ""
-	if selects:
+	if selects and tiles:
+		hub.call("point_item", slot)  # A Parts Locker tile (#1771).
+	elif selects:
 		# Aimed straight at the slot kept, so the hub text's own pick lands on it.
 		var at: Variant = drawn.call("point_on", origin, place(drawn, room, slot) - origin, room)
 		if at != null:
@@ -57,7 +62,8 @@ static func spots(drawn: Node3D) -> Dictionary[String, Node3D]:
 	if drawn is HubFittingView:
 		return (drawn as HubFittingView).slot_nodes
 	if drawn is HubTreeView:
-		return (drawn as HubTreeView).nodes
+		var tree: HubTreeView = drawn as HubTreeView
+		return tree.nodes if not tree.nodes.is_empty() else tree.tiles()
 	return {}
 
 

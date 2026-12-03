@@ -1,0 +1,57 @@
+class_name HubStationSteps
+extends RefCounted
+
+## What one step of the stick or press of A does on the home base stations
+## (`HubStations.update`), split from `HubStations` to keep that file short
+## (#1771). While choosing, left and right step through the stations and A
+## takes the highlighted one into use. Inside a station, up and down move the
+## row and A presses it; stick left goes back (a bay slot to the ship) or
+## leaves the station.
+##
+## Where the hub text flips pages (`flips_pages`, the Workbench; #1771, the
+## owner's "right thumb should scroll between pages and pointer to select so
+## it stops moving when trying to select"), left and right flip its pages
+## instead, stick left on the first page leaves, up and down do nothing, and
+## only the aim selects, so a push between pointing and pressing A moves
+## nothing under the ray. Writes no simulation state (MP-2) and reads no
+## comfort setting (ARC-3).
+
+
+## Acts on `stations` for the named action `acted`. A press of A inside a
+## station returns {"pressed": <the hub text's selected()>, "reason": <its
+## press() result>}; everything else returns {}.
+static func act(stations: HubStations, acted: String) -> Dictionary:
+	var hub: Object = stations.hub
+	if stations.in_use == "":
+		_choose(stations, acted)
+		return {}
+	if flips(hub):
+		if acted == DevMenuModel.RIGHT:
+			hub.call("flip", 1)
+			return {}
+		if acted == DevMenuModel.LEFT and hub.call("flip", -1):
+			return {}
+	elif HubPanel.ROW_STEPS.has(acted):
+		hub.call("move", HubPanel.ROW_STEPS[acted])
+		return {}
+	if acted == DevMenuModel.LEFT:
+		if not (hub.has_method("back") and hub.call("back")):
+			stations.in_use = ""  # Back to choosing, on the station just left.
+			hub.call("leave_station")
+	elif acted == DevMenuModel.CONFIRM:
+		var picked: Dictionary = hub.call("selected")
+		return {"pressed": picked, "reason": str(hub.call("press"))}
+	return {}
+
+
+## Whether hub text `hub` flips pages with the stick where it is now.
+static func flips(hub: Object) -> bool:
+	return hub != null and hub.has_method("flips_pages") and bool(hub.call("flips_pages"))
+
+
+static func _choose(stations: HubStations, acted: String) -> void:
+	if HubPanel.PAGE_STEPS.has(acted):
+		stations.highlighted = posmod(stations.highlighted + HubPanel.PAGE_STEPS[acted], stations.ids.size())
+	elif acted == DevMenuModel.CONFIRM:
+		stations.in_use = stations.ids[stations.highlighted]
+		stations.hub.call("choose_station", stations.in_use)

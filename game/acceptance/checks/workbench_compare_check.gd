@@ -11,8 +11,8 @@ extends RefCounted
 ##
 ## After the replay the hub opens on the run with the profile and fitting in
 ## scratch files, as `workbench_look_check.gd` does. Scripted stick and A
-## presses take the Workbench into use, and the stick steps down the tree, as a
-## pilot would, to the first shield upgrade. Its card must draw the comparison
+## presses take the Workbench into use, and the stick flips to the first
+## shield upgrade's branch and the aim points at it, as a pilot would (#1771). Its card must draw the comparison
 ## row with the lines `HubCardCompare.lines` gives (worked out in `meta/`), in
 ## the template's card box, and the lines must name the shield's number. One
 ## screenshot of the card is saved (skipped on a headless display). Whether
@@ -64,15 +64,15 @@ static func _compare(runner: AcceptanceRunner, step_id: String, hub: HubWiring, 
 	if view == null:
 		return [AcceptanceReport.RESULT_FAIL, "the Workbench draws no tree"]
 	var model: HubModel = hub.text.model
-	for i: int in AcceptanceWorkbenchSources.MOST_STEPS:
-		if _kind_of(model, view.selected_node) == KIND:
+	for id: String in HubCraftTree.order(model):
+		if _kind_of(model, id) == KIND:
+			AcceptanceBenchPick.point_at(runner.main, hub, id)  # Flips to its branch and points (#1771).
+			hub.stations.advance(HubStations.SETTLE_SECONDS)
 			break
-		AcceptanceCraftAndFitCheck._tap(runner.main, {}, AcceptanceCraftAndFitCheck.STICK_DOWN)
-		hub.stations.advance(HubStations.SETTLE_SECONDS)
 	var node: String = view.selected_node
 	measurements["node"] = node
 	if _kind_of(model, node) != KIND:
-		return [AcceptanceReport.RESULT_FAIL, "the stick never reached a %s upgrade on the Workbench" % KIND]
+		return [AcceptanceReport.RESULT_FAIL, "the stick and aim never selected a %s upgrade on the Workbench" % KIND]
 	var card: HubItemCardView = view.picture.card
 	measurements["compare"] = card.compared()
 	measurements["card"] = card.words()

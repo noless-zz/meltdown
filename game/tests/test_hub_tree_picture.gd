@@ -32,10 +32,8 @@ func test_every_node_fills_the_face_with_short_captions() -> String:
 	var size: float = hub.model.config.craft_tree.node_size_m
 	var problem: String = ""
 	var seen: Dictionary = {}
-	hub.move(-1000)
-	for i: int in 80:
-		Stations._tap(stations, DevMenuModel.DOWN)
-		if view.selected_node == "" or seen.has(view.selected_node):
+	for id: String in HubCraftTree.order(hub.model):  # Each by its page and the aim (#1771).
+		if not HubStationSelect.point_at(stations, id) or view.selected_node != id:
 			continue
 		seen[view.selected_node] = true
 		problem = view.picture.problem(size)
@@ -43,7 +41,7 @@ func test_every_node_fills_the_face_with_short_captions() -> String:
 			problem = "on %s: %s" % [view.selected_node, problem]
 			break
 	if problem == "" and seen.size() != hub.model.tree.upgrades.size():
-		problem = "the stick reached %d of %d nodes" % [seen.size(), hub.model.tree.upgrades.size()]
+		problem = "the stick's pages and the aim reached %d of %d nodes" % [seen.size(), hub.model.tree.upgrades.size()]
 	Stations._free(stations)
 	return problem
 
@@ -75,7 +73,7 @@ func test_branches_are_told_apart_by_place_and_colour() -> String:
 		for band: Dictionary in bands:
 			if not picture.bands[band["branch"]].visible:
 				return _done(stations, "the %s band is not drawn" % band["branch"])
-		Stations._tap(stations, DevMenuModel.DOWN)
+		Stations._tap(stations, DevMenuModel.RIGHT if i % 6 < 3 else DevMenuModel.LEFT)  # The tree's pages (#1771).
 	return _done(stations, "")
 
 
@@ -101,17 +99,18 @@ func test_the_drawing_changes_nothing_the_hub_text_does() -> String:
 	var bare: HubText = Stations._hub(profile)
 	bare.model.parts = HubPartInfo.load_shipped()
 	bare.choose_station(HubCraftTree.STATION)
-	var presses: Array[String] = [DevMenuModel.DOWN, DevMenuModel.CONFIRM, DevMenuModel.DOWN, DevMenuModel.DOWN,
-		DevMenuModel.CONFIRM, DevMenuModel.UP, DevMenuModel.CONFIRM, DevMenuModel.DOWN, DevMenuModel.DOWN,
-		DevMenuModel.DOWN, DevMenuModel.CONFIRM, DevMenuModel.UP, DevMenuModel.UP, DevMenuModel.CONFIRM]
+	# Stick left never on the first page, where it would leave the station (#1771).
+	var presses: Array[String] = [DevMenuModel.CONFIRM, DevMenuModel.RIGHT, DevMenuModel.CONFIRM, DevMenuModel.RIGHT,
+		DevMenuModel.CONFIRM, DevMenuModel.LEFT, DevMenuModel.CONFIRM, DevMenuModel.DOWN, DevMenuModel.CONFIRM,
+		DevMenuModel.RIGHT, DevMenuModel.RIGHT, DevMenuModel.CONFIRM, DevMenuModel.LEFT, DevMenuModel.UP, DevMenuModel.CONFIRM]
 	for action: String in presses:
 		var result: Dictionary = Stations._tap(stations, action)
 		var plain: Dictionary = {}
 		if action == DevMenuModel.CONFIRM:
 			var picked: Dictionary = bare.selected()
 			plain = {"pressed": picked, "reason": bare.press()}
-		else:
-			bare.move(HubPanel.ROW_STEPS[action])
+		elif HubPanel.PAGE_STEPS.has(action):
+			bare.flip(HubPanel.PAGE_STEPS[action])
 		if result != plain or drawn.selected_line() != bare.selected_line() or drawn.lines() != bare.lines() \
 				or drawn.model.profile.crafted != bare.model.profile.crafted \
 				or drawn.model.profile.banked != bare.model.profile.banked:
@@ -125,10 +124,10 @@ func test_a_refusal_takes_the_titles_line_off_the_picture() -> String:
 	var hub: HubText = opened[0]
 	var stations: HubStations = opened[1]
 	var view: HubTreeView = stations.tree_view(HubCraftTree.STATION)
-	for i: int in 40:
-		if view.states.get(view.selected_node, "") == HubTreeView.LOCKED:
+	for id: String in HubCraftTree.order(hub.model):  # The first locked node, by its page and the aim (#1771).
+		if HubCraftTree.state(hub.model, id) == HubCraftTree.LOCKED:
+			HubStationSelect.point_at(stations, id)
 			break
-		Stations._tap(stations, DevMenuModel.DOWN)
 	var refused: Dictionary = Stations._tap(stations, DevMenuModel.CONFIRM)
 	var reason: String = str(refused.get("reason", ""))
 	var words: Node3D = stations.screen(HubCraftTree.STATION).get_node("Reason") as Node3D
