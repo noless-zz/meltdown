@@ -168,11 +168,11 @@ func advance_frame(delta_seconds: float) -> void:
 	elif not hub.is_open() and destroyed.update(session, delta_seconds, head_recentre, _xr_running) \
 			and not hub.open_after(level_start, session):
 		restart_level()
-	if fade_overlay != null:
-		fade_overlay.set_alpha(maxf(maxf(reset_hold.alpha, destroyed.fade_alpha()), maxf(dev_menu.alpha, hub.alpha())))
+	if fade_overlay != null: fade_overlay.set_alpha(maxf(maxf(reset_hold.alpha, destroyed.fade_alpha()), maxf(dev_menu.alpha, hub.alpha())))
 	boost_haptics.update(session.current_ship().afterburner_active, mapping, _xr_running)  # #146, #170.
 	place_rig()
 	vignette.update(comfort, session, delta_seconds, get_node_or_null("XRRig"))  # View only (ARC-3).
+	ClimbViewPanel.update_on(comfort.cockpit_frame, comfort.preset, ClimbView.flown_lift(session.replay), ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # View only (#1777).
 	flight_test.update(delta_seconds, session.paused)
 	break_prompt.update(delta_seconds, BreakPromptWiring.is_flying(session, flight_test, destroyed), _xr_running)
 	combat.update(session, get_node_or_null("XRRig/Camera") as Node3D, status_panel, delta_seconds, hub.is_open(), level_start.run)
