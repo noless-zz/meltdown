@@ -12,10 +12,20 @@ extends RefCounted
 ## ship's shape; around 35 is the three-quarter view in which its silhouette
 ## reads. The ship is scenery: it reads no simulation state and its engine
 ## stays at idle (MP-2).
+##
+## Its canopy is the one of the pilot's cockpit style (#1770): `follow` hands
+## in the cockpit file the comfort preset flies with, and only its name is
+## read, so nothing of the comfort setting reaches the room but the look. From
+## the seat the whole ship, nose to engines, lies within `VIEW_HALF_ANGLE_DEG`
+## of straight ahead, so it is seen without turning the head.
 
 const NODE_NAME: String = "Ship"
 const DEFAULT_FACING_DEG: float = 35.0
 const DEFAULT_SCALE: float = 1.0
+## The default view from the seat: a cone this wide about straight ahead (-Z).
+## Inside the headset's own field (about 48 degrees up and down from the
+## middle on Quest 3), with room for the head to sit a little off centre.
+const VIEW_HALF_ANGLE_DEG: float = 40.0
 
 
 ## The ship in `raw` as {"position": Vector3, "facing_deg", "scale"}; an empty
@@ -53,16 +63,48 @@ static func pose(data: Dictionary) -> Transform3D:
 
 ## The ship model for `data`, every piece drawn on `layers` only, its engine
 ## at idle, its hull dressed in the skin pack in use (#1648). Named `NODE_NAME`.
-static func build(data: Dictionary, layers: int) -> ShipModel:
+## Its canopy is of the cockpit style `style`, the look's default when "".
+static func build(data: Dictionary, layers: int, style: String = "") -> ShipModel:
 	var model: ShipModel = ShipModel.create()
 	model.name = NODE_NAME
 	var hull: StandardMaterial3D = model.hull_material()
 	if hull != null:
 		Skins.dress(hull, Skins.SHIP_TARGET)
+	model.use_canopy(style)
 	model.show_at(pose(data), 0.0)
+	_set_layers(model, layers)
+	return model
+
+
+## Gives `model` the canopy of the cockpit flown with `cockpit_file` (its name,
+## `xr/cockpits/<style>.json`), keeping every piece on `layers`. Nothing
+## happens without a model or when the style is already drawn.
+static func follow(model: ShipModel, cockpit_file: String, layers: int) -> void:
+	if model != null and model.use_canopy(style_of(cockpit_file)):
+		_set_layers(model, layers)
+
+
+## The cockpit style of `cockpit_file`: the file's name without its folder
+## and extension; "" for none.
+static func style_of(cockpit_file: String) -> String:
+	return cockpit_file.get_file().get_basename()
+
+
+## The widest angle in degrees, from the seat at the room's origin, between
+## straight ahead (-Z) and any corner of the box round any piece of `model`.
+static func view_angle_deg(model: ShipModel) -> float:
+	var widest: float = 0.0
+	for piece: MeshInstance3D in model.pieces():
+		var to_room: Transform3D = model.transform * piece.transform
+		var box: AABB = piece.mesh.get_aabb()
+		for corner: int in 8:
+			widest = maxf(widest, rad_to_deg((to_room * box.get_endpoint(corner)).angle_to(Vector3.FORWARD)))
+	return widest
+
+
+static func _set_layers(model: ShipModel, layers: int) -> void:
 	for piece: MeshInstance3D in model.pieces():
 		piece.layers = layers
-	return model
 
 
 ## The angle in degrees, about the vertical, between the nose of `model` and
