@@ -115,9 +115,10 @@ static func _judge_brighter(_step: AcceptanceStep, runner: AcceptanceRunner, mea
 		view.guide_lights.set_on(on)
 		RenderingServer.force_draw(true, 0.0)
 		var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to read the image with"
-		if not got is Image or (got as Image).is_empty():
+		var missing: String = AcceptanceEyeImage.missing_reason(got)
+		if missing != "":
 			view.guide_lights.set_on(was_on)
-			return [AcceptanceReport.RESULT_SKIPPED, "no image to measure: %s" % str(got)]
+			return AcceptanceEyeImage.missing_verdict(null, "no image to measure: %s" % missing)
 		means.append(mean_luminance(got as Image))
 	view.guide_lights.set_on(was_on)
 	measurements["luminance_strips_off"] = snappedf(means[0], 0.0001)

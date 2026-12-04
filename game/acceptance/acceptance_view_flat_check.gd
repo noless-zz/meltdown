@@ -17,6 +17,12 @@ extends RefCounted
 ## smooth gradient. The numbers live in `view_flat.json` (ARC-4) so they can be
 ## tuned after the first device runs.
 ##
+## A sample is only called flat on two kinds of evidence (#1847): the picture,
+## and the frame's draw calls (`AcceptanceEyeImage.frame_draw_calls`). A
+## source that gave no picture (a texture nothing wrote) or a frame with no
+## draw calls is "no picture to sample", which fails the step's sampling and is
+## never reported as flat.
+##
 ## Off the headset the check is skipped: the desktop draws no eye image, and
 ## Monado's null compositor gives none worth judging (decision record 0005).
 ## Reading the image only reads the viewport; nothing here touches the session.
@@ -48,6 +54,10 @@ var samples: Array[Dictionary] = []
 ## Samples whose image could not be read, and the first reason.
 var unread: int = 0
 var unread_reason: String = ""
+## Of those, the ones whose source gave no picture to sample (#1847).
+var no_picture: int = 0
+## The frame's draw calls, or -1 where they are not read; tests pass their own.
+var draw_calls: Callable = AcceptanceEyeImage.frame_draw_calls
 
 var _seen_seconds: float = 0.0
 var _next_sample: float = 0.0
@@ -83,12 +93,22 @@ func add(frame_seconds: float) -> void:
 		return
 	_next_sample += interval_seconds
 	var got: Variant = grab.call() if grab.is_valid() else "nothing to read the image with"
-	if got is Image and not (got as Image).is_empty():
-		sample(got as Image, _seen_seconds)
-	else:
-		unread += 1
-		if unread_reason == "":
-			unread_reason = "empty image" if got is Image else str(got)
+	var why: String = AcceptanceEyeImage.missing_reason(got)
+	var draws: float = RenderStats.NOT_READ
+	if why == "":
+		draws = float(draw_calls.call()) if draw_calls.is_valid() else RenderStats.NOT_READ
+		if draws == 0.0:
+			var source: String = AcceptanceEyeImage.source_of(got as Image)
+			why = "%s: %s: 0 draw calls in the frame" % [AcceptanceEyeImage.NO_PICTURE,
+				source if source != "" else "the eye image"]
+	if why == "":
+		sample(got as Image, _seen_seconds, draws)
+		return
+	unread += 1
+	if AcceptanceEyeImage.is_no_picture(why):
+		no_picture += 1
+	if unread_reason == "":
+		unread_reason = why
 
 
 ## Whether the step has sampled for its whole length, or cannot sample at all.
@@ -96,10 +116,12 @@ func done() -> bool:
 	return error != "" or _seen_seconds >= seconds
 
 
-## Judges one image taken `time` seconds into the step and keeps the result.
-func sample(image: Image, time: float) -> Dictionary:
+## Judges one image taken `time` seconds into the step, in a frame of `draws`
+## draw calls (-1: not read), and keeps the result.
+func sample(image: Image, time: float, draws: float = RenderStats.NOT_READ) -> Dictionary:
 	var measured: Dictionary = measure(image, sample_size, colour_levels)
 	measured["time"] = snappedf(time, 0.01)
+	measured["draw_calls"] = draws
 	measured["flat"] = float(measured["stddev"]) < flat_stddev_below \
 		and int(measured["colours"]) < flat_colours_below
 	samples.append(measured)
@@ -184,9 +206,13 @@ func judge(measurements: Dictionary) -> Array:
 	measurements["flat_samples"] = flat_times.size()
 	measurements["flat_sample_seconds"] = flat_times
 	measurements["unread_samples"] = unread
+	measurements["no_picture_samples"] = no_picture
 	if not lowest.is_empty():
 		measurements["lowest_luminance_stddev"] = lowest["stddev"]
 		measurements["lowest_at_seconds"] = lowest["time"]
+	if no_picture > 0:
+		return [AcceptanceReport.RESULT_FAIL, "%s (%d of %d samples; the view was not judged on them)" % [
+			unread_reason, no_picture, samples.size() + unread]]
 	if samples.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "no eye image could be read: %s" % (
 			unread_reason if unread_reason != "" else "no sample was due")]
@@ -200,8 +226,11 @@ func judge(measurements: Dictionary) -> Array:
 		int(spread["fewest_colours"]), int(spread["most_colours"])]
 	var unread_note: String = "; %d unread: %s" % [unread, unread_reason] if unread > 0 else ""
 	if not first_flat.is_empty():
-		var first: String = "flat at %.2f s: luminance stddev %s, %d colours" % [float(first_flat["time"]),
-			first_flat["stddev"], int(first_flat["colours"])]
+		var draws: float = float(first_flat["draw_calls"])
+		var evidence: String = "evidence: the picture and %d draw calls in that frame" % int(draws) \
+			if draws >= 0.0 else "evidence: the picture only, draw calls not read here"
+		var first: String = "flat at %.2f s: luminance stddev %s, %d colours (%s)" % [float(first_flat["time"]),
+			first_flat["stddev"], int(first_flat["colours"]), evidence]
 		return [AcceptanceReport.RESULT_FAIL, "%s; %d of %d samples flat; %s (%s)%s" % [first,
 			flat_times.size(), samples.size(), measured, limits, unread_note]]
 	var summary: String = "%d samples, none flat; lowest luminance stddev %s at %.2f s; %s (%s)%s" % [

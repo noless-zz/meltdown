@@ -104,8 +104,10 @@ static func _start(_step: AcceptanceStep, runner: AcceptanceRunner, frames: Acce
 ## What the drawn picture shows of the target: {"expected", "measured", "source", ...} or {"skipped"}.
 static func _measure(runner: AcceptanceRunner, camera: Camera3D, values: Dictionary) -> Dictionary:
 	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
-	if not got is Image:
-		return {"skipped": str(got)}
+	var missing: String = AcceptanceEyeImage.missing_reason(got)
+	if missing != "":
+		# A source with no picture fails the sampling (#1847), not "target not in the picture".
+		return {"error": missing} if AcceptanceEyeImage.is_no_picture(missing) else {"skipped": missing}
 	var image: Image = got
 	var centre_world: Vector3 = camera.global_transform * Vector3(0.0, 0.0, -float(values["distance_m"]))
 	var projection: Projection = camera.get_camera_projection()
@@ -122,7 +124,7 @@ static func _measure(runner: AcceptanceRunner, camera: Camera3D, values: Diction
 	var centre: Vector3 = eye.affine_inverse() * centre_world
 	var expected: Rect2 = AcceptanceMagnify.expected_rect(projection, centre, float(values["half_size_m"]), image.get_size())
 	return {"expected": expected, "measured": AcceptanceMagnify.measure(image, expected), "source": source,
-		"picture_px": [image.get_width(), image.get_height()], "render_scale": RenderScaler.in_use,
+		"picture_px": [image.get_width(), image.get_height()], "image_source": AcceptanceEyeImage.source_of(image), "render_scale": RenderScaler.in_use,
 		"tolerance": float(values["tolerance"])}
 
 
@@ -139,6 +141,8 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 		return [AcceptanceReport.RESULT_FAIL, "no picture was measured: the check's frame work did not finish"]
 	measurements["source"] = found["source"]
 	measurements["picture_px"] = found["picture_px"]
+	if str(found.get("image_source", "")) != "":
+		measurements["image_source"] = found["image_source"]
 	measurements["render_scale"] = found["render_scale"]
 	var result: Array = AcceptanceMagnify.judge(found["expected"], found["measured"], float(found["tolerance"]),
 		measurements)
