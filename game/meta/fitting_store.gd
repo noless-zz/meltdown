@@ -120,7 +120,8 @@ static func to_file_text(fitting: Fitting) -> String:
 ## file never stops a run. Each dropped slot logs one line and, when `notes` is
 ## given, is appended to it. Slots are judged in slot order, so of two slots
 ## holding the same upgrade the first is kept. Never changes `fitting`.
-static func valid_for(fitting: Fitting, tree: UpgradeTree, crafted: Array[String], ship_data: Dictionary, notes: Array[String] = []) -> Fitting:
+static func valid_for(fitting: Fitting, tree: UpgradeTree, crafted: Array[String], ship_data: Dictionary,
+		notes: Array[String] = [], module_dirs: Array[String] = ShipLoadout.MODULE_DIRS) -> Fitting:
 	var kept: Fitting = Fitting.new()
 	kept.utility.resize(fitting.utility.size())
 	kept.utility.fill("")
@@ -130,7 +131,7 @@ static func valid_for(fitting: Fitting, tree: UpgradeTree, crafted: Array[String
 			if ids[slot] == "":
 				continue
 			kept.ids_of(kind)[slot] = ids[slot]
-			var reason: String = Fitting.check(kept, tree, crafted, ship_data)
+			var reason: String = Fitting.check(kept, tree, crafted, ship_data, module_dirs)
 			if reason != "":
 				kept.ids_of(kind)[slot] = ""
 				var line: String = "dropped %s" % reason
@@ -140,7 +141,7 @@ static func valid_for(fitting: Fitting, tree: UpgradeTree, crafted: Array[String
 		if fitting.parts[slot] == "":
 			continue
 		kept.parts[slot] = fitting.parts[slot]
-		var reason: String = Fitting.check(kept, tree, crafted, ship_data)
+		var reason: String = Fitting.check(kept, tree, crafted, ship_data, module_dirs)
 		if reason != "":
 			kept.parts[slot] = ""
 			var line: String = "dropped %s" % reason

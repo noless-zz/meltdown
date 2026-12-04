@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## Utility slots from the ship data file (#929, CRF-5, CMB-8, ARC-4, ARC-2);
-## look-aim is the first known module (#1042).
+## look-aim is the first known module (#1042); the known modules are the module
+## data files (#1796).
 
 const DEFAULT_SHIP: String = "res://data/ships/default_ship.json"
 const WEAPON_DIR: String = "res://data/weapons/"
@@ -91,15 +92,59 @@ func test_utility_module_errors_name_the_field() -> String:
 	return ""
 
 
-func test_the_four_shipped_modules_are_the_only_known_ones() -> String:
-	var known: Array[String] = [ShipLoadout.LOOK_AIM_MODULE, ShipLoadout.WIDE_RADAR_MODULE,
-			ShipLoadout.MINE_SCANNER_MODULE, ShipLoadout.AIM_ASSIST_MODULE]
-	if ShipLoadout.UTILITY_MODULE_KINDS != known:
-		return "module kinds are %s" % [ShipLoadout.UTILITY_MODULE_KINDS]
+func test_the_known_modules_follow_the_module_files() -> String:
+	# The known set is the module data folders (#1796, ARC-4), sorted (ARC-2):
+	# today the four shipped modules.
+	var known: Array[String] = SpawnLoader.module_ids(ShipLoadout.MODULE_DIRS)
+	var shipped: Array[String] = [ShipLoadout.AIM_ASSIST_MODULE, ShipLoadout.LOOK_AIM_MODULE,
+			ShipLoadout.MINE_SCANNER_MODULE, ShipLoadout.WIDE_RADAR_MODULE]
+	if known != shipped:
+		return "module files give %s" % [known]
+	var files: Array[String] = []
+	for dir: String in ShipLoadout.MODULE_DIRS:
+		for file: String in DirAccess.get_files_at(dir):
+			if file.ends_with(".json"):
+				files.append(file.trim_suffix(".json"))
+	files.sort()
+	if files != known:
+		return "the module folders hold %s, the known list is %s" % [files, known]
 	for id: String in ["deep_sonar", "x"]:
-		var error: String = _with_utility(2, [id]).error
-		if error.find("\"loadout.utility[0]\"") < 0 or error.find(id) < 0:
+		var tuning: ShipTuning = _with_utility(2, [id])
+		if tuning.error != "":
+			return "module %s was refused before its file was looked for: %s" % [id, tuning.error]
+		var error: String = tuning.loadout.check_modules(known)
+		if error.find("\"loadout.utility[0]\"") < 0 or error.find(id) < 0 \
+				or not error.ends_with("which is not a known utility module"):
 			return "module %s gave \"%s\"" % [id, error]
+	return ""
+
+
+func test_module_ids_are_sorted_and_skip_other_files() -> String:
+	var ids: Array[String] = ShipLoadout.module_ids(["zeta.json", "alpha.json", "notes.txt",
+			"Bad Name.json", "alpha.json", "beta.json"])
+	if ids != (["alpha", "beta", "zeta"] as Array[String]):
+		return "module_ids gave %s" % [ids]
+	return ""
+
+
+func test_a_ship_file_naming_a_module_without_a_file_is_refused() -> String:
+	var data: Dictionary = _ship_data()
+	data[ShipTuning.LOADOUT_KEY]["utility"] = ["deep_sonar"]
+	var path: String = "user://test_ship_utility_slots_ship.json"
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	var tuning: ShipTuning = SpawnLoader.load_tuning(path, WEAPON_DIR)
+	data[ShipTuning.LOADOUT_KEY]["utility"] = ["wide_radar"]
+	file = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+	var known: ShipTuning = SpawnLoader.load_tuning(path, WEAPON_DIR)
+	DirAccess.remove_absolute(path)
+	if tuning != null:
+		return "a ship naming deep_sonar loaded with modules %s" % [tuning.loadout.utility_ids]
+	if known == null or known.loadout.utility_ids != ([ShipLoadout.WIDE_RADAR_MODULE] as Array[String]):
+		return "a ship naming wide_radar did not load with it"
 	return ""
 
 
@@ -113,7 +158,8 @@ func test_a_ship_file_with_the_look_aim_module_loads() -> String:
 	_resolved(tuning).equip(ship)
 	if ship.utility_slots != (["look_aim", ""] as Array[String]):
 		return "equipped utility slots %s" % [ship.utility_slots]
-	var second: String = _with_utility(2, ["look_aim", "deep_sonar"]).error
+	var second: String = _with_utility(2, ["look_aim", "deep_sonar"]).loadout.check_modules(
+			SpawnLoader.module_ids(ShipLoadout.MODULE_DIRS))
 	if second.find("\"loadout.utility[1]\"") < 0:
 		return "a second, unknown module gave \"%s\"" % second
 	return ""

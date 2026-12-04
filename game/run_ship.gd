@@ -37,6 +37,9 @@ var ship_path: String = SHIP_FILE
 var upgrades_dir: String = UpgradeTree.UPGRADES_DIR
 var weapon_dir: String = LocalSession.WEAPON_DIR
 var parts_dir: String = ShipPartDef.PARTS_DIR
+## Where utility module files are read: a module is fittable and flies only
+## when it has a file here (#1796); tests may point them elsewhere.
+var module_dirs: Array[String] = ShipLoadout.MODULE_DIRS.duplicate()
 ## Every note logged so far, in order; each is logged only the first time.
 var notes: Array[String] = []
 
@@ -55,9 +58,12 @@ func tuning_for(profile: Profile, roles: CrewRoles) -> ShipTuning:
 	var fitting: Fitting = fittings.load_fitting() if fittings != null else null
 	var tree: UpgradeTree = UpgradeTree.parse(upgrade_texts(upgrades_dir))
 	var found: Array[String] = []
-	var ship: Dictionary = RunStartShip.build(json.data, fitting, tree, profile, roles, found, parts_dir)
+	var ship: Dictionary = RunStartShip.build(json.data, fitting, tree, profile, roles, found, parts_dir,
+		module_dirs)
 	var tuning: ShipTuning = ShipTuning.parse_json(JSON.stringify(ship, "", false, true))
 	var problem: String = tuning.error
+	if problem == "":
+		problem = tuning.loadout.check_modules(SpawnLoader.module_ids(module_dirs))
 	if problem == "":
 		problem = tuning.loadout.resolve(_weapon_texts(tuning.loadout.weapon_ids()))
 	if problem != "":

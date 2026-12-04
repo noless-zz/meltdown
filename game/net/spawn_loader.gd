@@ -24,8 +24,10 @@ const SALVAGE_FILE: String = "res://data/salvage.json"
 ## The weapons its loadout names are read from `weapon_dir` and resolved here,
 ## since core opens no files. If any of them is missing or rejected, the
 ## problem is printed and the ship flies unarmed with the file's other values:
-## a half-armed ship would hide which weapon broke.
-static func load_tuning(path: String, weapon_dir: String = WEAPON_DIR) -> ShipTuning:
+## a half-armed ship would hide which weapon broke. A utility module with no
+## data file in `module_dirs` rejects the file as a parse problem would (#1796).
+static func load_tuning(path: String, weapon_dir: String = WEAPON_DIR,
+		module_dirs: Array[String] = ShipLoadout.MODULE_DIRS) -> ShipTuning:
 	var problem: String = ""
 	var tuning: ShipTuning = null
 	if not FileAccess.file_exists(path):
@@ -33,6 +35,8 @@ static func load_tuning(path: String, weapon_dir: String = WEAPON_DIR) -> ShipTu
 	else:
 		tuning = ShipTuning.parse_json(FileAccess.get_file_as_string(path))
 		problem = tuning.error
+		if problem == "":
+			problem = tuning.loadout.check_modules(module_ids(module_dirs))
 	if problem != "":
 		print("Meltdown: ship tuning %s rejected (%s); flying with the built-in defaults" % [path, problem])
 		return null
@@ -45,6 +49,15 @@ static func load_tuning(path: String, weapon_dir: String = WEAPON_DIR) -> ShipTu
 	if weapon_problem != "":
 		print("Meltdown: ship loadout in %s rejected (%s); flying unarmed" % [path, weapon_problem])
 	return tuning
+
+
+## The utility module ids with a data file in `dirs`, sorted (#1796); see
+## `ShipLoadout.module_ids`. A folder that cannot be read adds none.
+static func module_ids(dirs: Array[String]) -> Array[String]:
+	var names: Array = []
+	for dir: String in dirs:
+		names.append_array(DirAccess.get_files_at(dir))
+	return ShipLoadout.module_ids(names)
 
 
 ## The spawns in the file at `path`, with their types read from `robot_dir`
