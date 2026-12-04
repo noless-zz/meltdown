@@ -12,7 +12,8 @@ extends RefCounted
 ##        "targets": ["<slot list target>", ...],
 ##        "camera": {"position": [x, y, z], "look_at": [x, y, z], "fov_deg": float},
 ##        "cockpit_preset": 1..4,
-##        "lightings": ["normal", "emergency"]}]}
+##        "lightings": ["normal", "emergency"],
+##        "props": [<a SkinPreviewProps prop>, ...]}]}
 ##
 ## `mine` views stand in a level drawn from `mine_boxes` (a tunnel and a room),
 ## `base` views in the home base room, in the room's own space (its origin is
@@ -21,7 +22,9 @@ extends RefCounted
 ## `emergency_seconds` is how long after the reactor's death the emergency look
 ## is shown (`MeltdownWalls.amount`). The emergency look lives in the mine's
 ## wall shader only: the base never shows it in the game, so a base view may
-## list only `normal`. `fov_deg` is optional.
+## list only `normal`. `fov_deg` is optional. `props` (optional, mine views
+## only, #1816) places a hazard, a pickup or a robot, drawn as in the game, so
+## their readability under a pack can be judged (SKN-2, `SkinPreviewProps`).
 
 const DEFAULT_FILE: String = "res://data/skins/preview_views.json"
 const PLACE_MINE: String = "mine"
@@ -31,13 +34,14 @@ const NORMAL: String = "normal"
 const EMERGENCY: String = "emergency"
 const LIGHTINGS: Array[String] = [NORMAL, EMERGENCY]
 const DEFAULT_FOV_DEG: float = 70.0
-const VIEW_KEYS: Array[String] = ["id", "place", "targets", "camera", "cockpit_preset", "lightings"]
+const VIEW_KEYS: Array[String] = ["id", "place", "targets", "camera", "cockpit_preset", "lightings", "props"]
 const MAX_COCKPIT_PRESET: int = 4
 
 
 ## The parsed file: {"emergency_seconds": float, "mine_boxes": Array[BoxBounds],
 ## "views": [{"id", "place", "targets": Array[String], "camera": Transform3D,
-## "fov_deg", "cockpit_preset" (0 for none), "lightings": Array[String]}]}, or
+## "fov_deg", "cockpit_preset" (0 for none), "lightings": Array[String],
+## "props": Array[Dictionary]}]}, or
 ## {"error"} naming the field. `targets` must name targets of `slots_list`
 ## (`SkinSlots.parse`).
 static func parse(text: String, slots_list: Dictionary) -> Dictionary:
@@ -112,9 +116,14 @@ static func _view(raw: Variant, known: Dictionary) -> Variant:
 	var lightings: Variant = _lightings(data.get("lightings"), String(data["place"]))
 	if lightings is String:
 		return lightings
+	if data.has("props") and data["place"] != PLACE_MINE:
+		return "\"props\" are only for a mine view"
+	var props: Variant = SkinPreviewProps.parse(data.get("props"))
+	if props is String:
+		return props
 	return {"id": String(data["id"]), "place": String(data["place"]), "targets": targets,
 		"camera": camera["transform"], "fov_deg": camera["fov_deg"], "cockpit_preset": preset,
-		"lightings": lightings}
+		"lightings": lightings, "props": props}
 
 
 static func _camera(raw: Variant) -> Variant:

@@ -10,7 +10,12 @@
 			"place": "mine",
 			"targets": ["mine_wall_rock"],
 			"camera": {"position": [0.0, 0.0, 0.0], "look_at": [0.0, -0.3, -30.0]},
-			"lightings": ["normal", "emergency"]
+			"lightings": ["normal", "emergency"],
+			"props": [
+				{"kind": "pickup", "id": "arc_lance", "position": [-0.9, -1.0, -5.0]},
+				{"kind": "hazard", "id": "fire", "position": [1.0, -1.2, -11.0], "radius": 0.7},
+				{"kind": "robot", "id": "drone", "position": [-0.4, 0.4, -13.0]}
+			]
 		},
 		{
 			"id": "mine_room",

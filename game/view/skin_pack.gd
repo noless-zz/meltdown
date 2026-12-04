@@ -20,16 +20,26 @@ extends RefCounted
 ## stay within the list's `max_pack_bytes` (PRF-6). The files are read as bytes,
 ## not as imported resources, so a pack copied onto the headset reads the same
 ## way later (SKN-4).
+##
+## A refusal also names the check that failed (`CHECK_*`), so the skin preview's
+## panel (#1816) shows this loader's own verdicts rather than a copy of them:
+## `surfaces` when the pack names a slot or target outside the slot list (the
+## SKN-2 readability check: hazards, pickups and robots have none), `budget`
+## with the measured `bytes` when the textures are over the budget, `pack` for
+## anything else.
 
 const MANIFEST: String = "skin.json"
 const KEYS: Array[String] = ["id", "name", "slots", "values"]
 const LICENCE_KEYS: Array[String] = ["file", "source", "generator", "licence"]
+const CHECK_PACK: String = "pack"
+const CHECK_SURFACES: String = "surfaces"
+const CHECK_BUDGET: String = "budget"
 
 
 ## The pack in folder `dir`, checked against the slot list `slots_list`
 ## (`SkinSlots.parse`): {"id", "name", "images": {slot: Image}, "values":
-## {target: theme values}, "bytes": int}, or a dictionary holding only
-## `"error"`, the reason the pack is refused.
+## {target: theme values}, "bytes": int}, or a refusal: {"error": the reason,
+## "check": which `CHECK_*` failed}, plus "bytes" for a `budget` refusal.
 static func load_dir(dir: String, slots_list: Dictionary) -> Dictionary:
 	var path: String = dir.path_join(MANIFEST)
 	if not FileAccess.file_exists(path):
@@ -47,6 +57,9 @@ static func load_dir(dir: String, slots_list: Dictionary) -> Dictionary:
 		return _refused(dir, "\"id\" must be the folder's name, \"%s\"" % dir.get_file())
 	if typeof(data.get("name")) != TYPE_STRING or String(data["name"]).strip_edges() == "":
 		return _refused(dir, "\"name\" must be a non-empty string")
+	var reach: String = reach_problem(data, slots_list)
+	if reach != "":
+		return _refused(dir, reach, CHECK_SURFACES)
 	var images: Variant = _images(dir, data.get("slots", {}), slots_list)
 	if typeof(images) == TYPE_STRING:
 		return _refused(dir, images)
@@ -57,7 +70,8 @@ static func load_dir(dir: String, slots_list: Dictionary) -> Dictionary:
 	for slot: String in images:
 		bytes += texture_bytes((images[slot] as Image).get_width())
 	if bytes > int(slots_list["max_pack_bytes"]):
-		return _refused(dir, "textures need %d bytes, over the budget of %d" % [bytes, slots_list["max_pack_bytes"]])
+		return _refused(dir, "textures need %d bytes, over the budget of %d" % [bytes, slots_list["max_pack_bytes"]],
+				CHECK_BUDGET, {"bytes": bytes})
 	return {"id": data["id"], "name": data["name"], "images": images, "values": values, "bytes": bytes}
 
 
@@ -66,14 +80,29 @@ static func texture_bytes(px: int) -> int:
 	return px * px * 16 / 3
 
 
+## SKN-2: "" when manifest `data` names only slots and value targets of the
+## slot list, else the first one it names outside it. Hazards, pickups and
+## robots are never in the list, so a pack that passes cannot reach them.
+static func reach_problem(data: Dictionary, slots_list: Dictionary) -> String:
+	var slots: Variant = data.get("slots", {})
+	if typeof(slots) == TYPE_DICTIONARY:
+		for slot: Variant in slots:
+			if not (slots_list["slots"] as Array).has(slot):
+				return "unknown slot \"%s\"" % str(slot)
+	var values: Variant = data.get("values", {})
+	if typeof(values) == TYPE_DICTIONARY:
+		for target: Variant in values:
+			if not (slots_list["targets"] as Dictionary).has(target):
+				return "values for unknown target \"%s\"" % str(target)
+	return ""
+
+
 ## {slot: Image} for every filled slot, or a String naming the problem.
 static func _images(dir: String, raw: Variant, slots_list: Dictionary) -> Variant:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return "\"slots\" must be an object"
 	var images: Dictionary = {}
 	for slot: Variant in raw:
-		if not (slots_list["slots"] as Array).has(slot):
-			return "unknown slot \"%s\"" % str(slot)
 		var entry: Variant = raw[slot]
 		if typeof(entry) == TYPE_STRING and entry == "":
 			continue
@@ -116,8 +145,6 @@ static func _values(raw: Variant, slots_list: Dictionary) -> Variant:
 		return "\"values\" must be an object"
 	var values: Dictionary = {}
 	for target: Variant in raw:
-		if not (slots_list["targets"] as Dictionary).has(target):
-			return "values for unknown target \"%s\"" % str(target)
 		if (slots_list["targets"] as Dictionary)[target]["material"] != SkinSlots.VALUES_MATERIAL:
 			var overrides: Variant = SkinValues.check(raw[target], str(target))
 			if typeof(overrides) == TYPE_STRING:
@@ -133,5 +160,7 @@ static func _values(raw: Variant, slots_list: Dictionary) -> Variant:
 	return values
 
 
-static func _refused(dir: String, reason: String) -> Dictionary:
-	return {"error": "skin pack %s refused: %s" % [dir.get_file(), reason]}
+static func _refused(dir: String, reason: String, check: String = CHECK_PACK, extra: Dictionary = {}) -> Dictionary:
+	var refusal: Dictionary = {"error": "skin pack %s refused: %s" % [dir.get_file(), reason], "check": check}
+	refusal.merge(extra)
+	return refusal

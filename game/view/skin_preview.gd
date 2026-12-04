@@ -17,6 +17,13 @@ extends Node
 ## arrows step through the views, E switches between normal and emergency
 ## lighting where the view has both.
 ##
+## T switches the shown pack between the candidate and `default` live, through
+## `Skins.apply`, without rebuilding the scene (#1816); the caption says which
+## is shown. A panel over the view (P hides it) lists, as pass or fail with the
+## measured value, the candidate's texture memory against the budget and the
+## pack loader's own checks (`SkinPreviewPanel`). The panel is drawn inside
+## the view's `SubViewport`, so an acceptance screenshot of the view holds it.
+##
 ## The 3D view draws in its own `SubViewport` with its own world, so the scene
 ## can also be opened inside the running game by an acceptance check without
 ## mixing into the mine. Presentation only (ARC-3, SKN-2): nothing here reads
@@ -29,6 +36,8 @@ const COCKPIT_NODE: String = "Cockpit"
 const KEY_NEXT: Key = KEY_RIGHT
 const KEY_BACK: Key = KEY_LEFT
 const KEY_LIGHTING: Key = KEY_E
+const KEY_TOGGLE: Key = KEY_T
+const KEY_PANEL: Key = KEY_P
 
 ## Why the asked pack was refused ("" when it was taken), and why the views
 ## file was refused ("" when it was read).
@@ -37,11 +46,17 @@ var views_error: String = ""
 ## The pack asked for, and from where ("" for the build, then storage).
 var asked_skin: String = Skins.DEFAULT_ID
 var asked_root: String = ""
+## True while `default` is shown in place of the candidate (T).
+var showing_default: bool = false
+## The candidate's panel rows (`SkinPreviewPanel.rows`), read when opened.
+var panel_rows: Array[Dictionary] = []
 
 var _container: SubViewportContainer = null
 var _viewport: SubViewport = null
 var _stage: SkinPreviewStage = null
 var _label: Label = null
+var _panel: PanelContainer = null
+var _panel_text: Label = null
 var _index: int = 0
 var _opened: bool = false
 
@@ -60,6 +75,7 @@ func _init() -> void:
 	_stage = SkinPreviewStage.new()
 	_stage.name = "Stage"
 	_viewport.add_child(_stage)
+	_build_panel()
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.name = "Caption"
 	add_child(layer)
@@ -97,6 +113,9 @@ func open(args: PackedStringArray, views_path: String = SkinPreviewViews.DEFAULT
 	if cockpit != null and cockpit.has_method("build"):
 		_stage.cockpit_builder = Callable(cockpit, "build")
 	refusal = Skins.apply(asked_skin, asked_root)
+	showing_default = false
+	panel_rows = SkinPreviewPanel.rows(asked_skin, asked_root)
+	_panel_text.text = SkinPreviewPanel.text(asked_skin, panel_rows)
 	var views: Dictionary = SkinPreviewViews.load_file(views_path)
 	views_error = String(views.get("error", ""))
 	if views_error != "":
@@ -122,6 +141,29 @@ func show_view(index: int, wanted: String) -> String:
 	var problem: String = _stage.show_view(String(list[_index]["id"]), wanted)
 	_caption()
 	return problem
+
+
+## Shows `default` in place of the candidate, or the candidate again, on the
+## view already built: `Skins.apply` redresses its materials live. Returns ""
+## or why the candidate was refused this time.
+func toggle_default() -> String:
+	showing_default = not showing_default
+	var problem: String = Skins.apply(Skins.DEFAULT_ID if showing_default else asked_skin, asked_root)
+	_caption()
+	return problem
+
+
+## Shows or hides the pass / fail panel.
+func show_panel(shown: bool) -> void:
+	_panel.visible = shown
+
+
+func panel_shown() -> bool:
+	return _panel.visible
+
+
+func panel_text() -> String:
+	return _panel_text.text
 
 
 func stage() -> SkinPreviewStage:
@@ -156,11 +198,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		var other: String = SkinPreviewViews.NORMAL if _stage.lighting == SkinPreviewViews.EMERGENCY \
 				else SkinPreviewViews.EMERGENCY
 		show_view(_index, other)
+	elif key.keycode == KEY_TOGGLE:
+		toggle_default()
+	elif key.keycode == KEY_PANEL:
+		show_panel(not panel_shown())
 
 
 func _caption() -> void:
 	var lines: PackedStringArray = []
 	lines.append("Skin %s%s" % [Skins.active_id(), "" if asked_root == "" else " from %s" % asked_root])
+	lines.append("Showing default, toggled from candidate %s" % asked_skin if showing_default
+			else "Showing candidate %s" % asked_skin)
 	if refusal != "":
 		lines.append("Refused %s: %s. Showing default." % [asked_skin, refusal])
 	if views_error != "":
@@ -175,4 +223,24 @@ func _caption() -> void:
 		if _stage.problem != "":
 			lines.append("Not drawn: %s" % _stage.problem)
 	lines.append("Right / Left: next / previous view.  E: normal / emergency lighting.")
+	lines.append("T: candidate / default.  P: show / hide the checks panel.")
 	_label.text = "\n".join(lines)
+
+
+## A dark panel in the view's top right corner, so its text reads over a bright tunnel.
+func _build_panel() -> void:
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = "Checks"
+	_viewport.add_child(layer)
+	_panel = PanelContainer.new()
+	_panel.name = "Panel"
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.0, 0.0, 0.0, 0.7)
+	style.set_content_margin_all(10.0)
+	_panel.add_theme_stylebox_override("panel", style)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	layer.add_child(_panel)
+	_panel_text = Label.new()
+	_panel_text.name = "Text"
+	_panel.add_child(_panel_text)

@@ -1,0 +1,30 @@
+{
+	"id": "heavy",
+	"name": "Test heavy",
+	"slots": {
+		"mine_wall_rock.albedo": {
+			"file": "big.png",
+			"source": "flat 2048x2048 colour written for the skin preview panel test (#1816)",
+			"generator": "Python zlib, no image model",
+			"licence": "CC0-1.0"
+		},
+		"mine_wall_rock.normal": {
+			"file": "big.png",
+			"source": "flat 2048x2048 colour written for the skin preview panel test (#1816)",
+			"generator": "Python zlib, no image model",
+			"licence": "CC0-1.0"
+		},
+		"mine_wall_rock.roughness": {
+			"file": "big.png",
+			"source": "flat 2048x2048 colour written for the skin preview panel test (#1816)",
+			"generator": "Python zlib, no image model",
+			"licence": "CC0-1.0"
+		},
+		"mine_wall_rock.emission": {
+			"file": "big.png",
+			"source": "flat 2048x2048 colour written for the skin preview panel test (#1816)",
+			"generator": "Python zlib, no image model",
+			"licence": "CC0-1.0"
+		}
+	}
+}
