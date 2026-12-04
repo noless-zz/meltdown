@@ -104,9 +104,12 @@ func update(session: LocalSession, delta_seconds: float, recentre: HeadRecentre,
 	escape.to_base = ends_run(session)
 	lists_shown = lost_lists(session) if sequence.line_shown() else ""
 	if screen != null:
+		var rows: Array[Dictionary] = []
+		if lists_shown != "":
+			rows = lost_rows(session)
 		screen.transform = RigViews.head_point(recentre)
 		screen.show_state(sequence.line_shown(), sequence.prompt_shown(), xr_running, lists_shown,
-			escape.lists.base_prompt(xr_running, aiming.hand()) if escape.to_base else "")
+			escape.lists.base_prompt(xr_running, aiming.hand()) if escape.to_base else "", rows)
 	var escape_due: bool = escape.update(session, delta_seconds, _restart_held, RigViews.head_point(recentre),
 		xr_running)
 	_watch_fade()
@@ -125,6 +128,15 @@ func lost_lists(session: LocalSession) -> String:
 	if run == null or run.state == null:
 		return ""
 	return escape.lists.destroyed_text(run.state.banked.duplicate(), session.sim.collected.duplicate(),
+		RunWiring.rescued_in(session.sim))
+
+
+## `lost_lists` as the screen's icon rows (#1810); empty outside a run.
+func lost_rows(session: LocalSession) -> Array[Dictionary]:
+	var run: RunWiring = escape.run
+	if run == null or run.state == null:
+		return []
+	return escape.lists.destroyed_rows(run.state.banked.duplicate(), session.sim.collected.duplicate(),
 		RunWiring.rescued_in(session.sim))
 
 

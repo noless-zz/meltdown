@@ -11,14 +11,31 @@ extends RefCounted
 ## worded by `StatusPanelTally.items_text`, the same "2 Cell Salts, 1 Core
 ## Glass" the cockpit's tally shows; the words come from `EndScreenListsLook`
 ## (ARC-4).
+##
+## The screens draw the same counts as rows of icons with counts under a
+## heading (#1810): `escape_rows` and `destroyed_rows` give each row as
+## {"heading": text, "entries": [{"group", "id", "count"}, ..]}, the ids looked
+## up in the home base's icon set (`HubIcons`) so a component shows the same
+## picture there and here.
+
+## Where an id's icon is looked for, in order: components first, then the
+## ship's parts, so a lost part would show its own picture.
+const ITEM_GROUPS: Array[String] = ["component", "part_family", "weapon", "utility"]
+## The Logbook's rescued-miners picture stands for the miners on both screens.
+const MINERS_GROUP: String = "logbook"
+const MINERS_ID: String = "miners_rescued"
 
 var look: Dictionary
+var icons: HubIcons
 var _tally: StatusPanelTally
 
 
-## `p_look` is the lists' look; `names` maps a component id to the name shown.
-func _init(p_look: Dictionary = EndScreenListsLook.FALLBACK, names: Dictionary[String, String] = {}) -> void:
+## `p_look` is the lists' look; `names` maps a component id to the name shown;
+## `p_icons` is the icon set, the shipped one when null.
+func _init(p_look: Dictionary = EndScreenListsLook.FALLBACK, names: Dictionary[String, String] = {},
+		p_icons: HubIcons = null) -> void:
 	look = p_look
+	icons = p_icons if p_icons != null else HubIcons.load_file()
 	# The tally words the items only through `tally_none_text`.
 	_tally = StatusPanelTally.new({"tally_none_text": look["none_text"]}, names)
 
@@ -47,6 +64,27 @@ func destroyed_text(kept: Dictionary, lost: Dictionary, lost_miners: int) -> Str
 	])
 
 
+## The escape screen's rows: the `collected` components banked, and the
+## `rescued` miners brought out.
+func escape_rows(collected: Dictionary, rescued: int) -> Array[Dictionary]:
+	return [_row(look["banked_heading"], collected, -1), _row(look["brought_out_heading"], {}, maxi(rescued, 0))]
+
+
+## The destroyed screen's rows: the run's `kept` components, and this level's
+## `lost` components with its `lost_miners`.
+func destroyed_rows(kept: Dictionary, lost: Dictionary, lost_miners: int) -> Array[Dictionary]:
+	return [_row(look["kept_heading"], kept, -1), _row(look["lost_heading"], lost, maxi(lost_miners, 0))]
+
+
+## The icon group `id` is drawn from: the first of `ITEM_GROUPS` that has it,
+## else "component", whose lookup then draws the plain marker and warns.
+func group_of(id: String) -> String:
+	for group: String in ITEM_GROUPS:
+		if icons.has_icon(group, id):
+			return group
+	return ITEM_GROUPS[0]
+
+
 ## The prompt when the press ends the run and opens the base; `xr_running`
 ## picks the build, and `hand` the pointing hand whose confirm button the
 ## headset prompt names (#1573).
@@ -59,21 +97,18 @@ func items(counts: Dictionary) -> String:
 	return _tally.items_text(StatusPanelTally.counts_of(counts))
 
 
-## The lists' label for a screen, at `at` from the eye point, drawn over the
-## fade like the screen's own lines.
-func make_label(at: Vector3) -> Label3D:
-	var label: Label3D = Label3D.new()
-	label.name = "Lists"
-	label.position = at
-	label.pixel_size = DestroyedScreen.PIXEL_SIZE
-	label.font_size = roundi(float(look["font_size"]))
-	label.outline_size = 0
-	label.shaded = false
-	label.double_sided = false
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	label.modulate = look["color"]
-	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	label.no_depth_test = true
-	label.render_priority = DestroyedScreen.RENDER_PRIORITY
-	return label
+## The icon rows for a screen at `at` from the eye point, sized from the
+## screen title's `title_cap_m` and drawn at `pixel_size` like its words.
+func make_rows(at: Vector3, title_cap_m: float, pixel_size: float) -> EndScreenIconRows:
+	return EndScreenIconRows.new(self, at, title_cap_m, pixel_size)
+
+
+## One row: `counts` by kind in id order, then `miners` when 0 or more.
+func _row(heading: String, counts: Dictionary, miners: int) -> Dictionary:
+	var entries: Array[Dictionary] = []
+	var typed: Dictionary[String, int] = StatusPanelTally.counts_of(counts)
+	for id: String in StatusPanelTally.sorted_ids(typed):
+		entries.append({"group": group_of(id), "id": id, "count": typed[id]})
+	if miners >= 0:
+		entries.append({"group": MINERS_GROUP, "id": MINERS_ID, "count": miners})
+	return {"heading": heading, "entries": entries}

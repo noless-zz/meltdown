@@ -66,9 +66,12 @@ func update(session: LocalSession, delta_seconds: float, restart_held: bool, hea
 		restart_held)
 	lists_shown = banked_lists(session) if escaped and sequence.line_shown() else ""
 	if screen != null:
+		var rows: Array[Dictionary] = []
+		if lists_shown != "":
+			rows = banked_rows(session)
 		screen.transform = head_point
 		screen.show_state(sequence.line_shown(), sequence.prompt_shown(), seconds_left(session), xr_running,
-			run_won(), lists_shown, lists.base_prompt(xr_running, choice.aiming.hand()) if to_base else "")
+			run_won(), lists_shown, lists.base_prompt(xr_running, choice.aiming.hand()) if to_base else "", rows)
 	if due and escaped and run != null and run.choice_due_after_escape() \
 			and choice.open(run, session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim)):
 		return choice.update(run, session.paused, head_point, xr_running, delta_seconds)
@@ -86,6 +89,13 @@ func banked_lists(session: LocalSession) -> String:
 	if run == null or run.state == null:
 		return ""
 	return lists.escape_text(session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim))
+
+
+## `banked_lists` as the screen's icon rows (#1810); empty outside a run.
+func banked_rows(session: LocalSession) -> Array[Dictionary]:
+	if run == null or run.state == null:
+		return []
+	return lists.escape_rows(session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim))
 
 
 ## The meltdown time `session`'s reactor holds, in seconds; 0 without a reactor.
