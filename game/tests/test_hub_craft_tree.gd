@@ -21,7 +21,7 @@ static func _on_the_bench(profile: Profile) -> HubText:
 static func _select(hub: HubText, id: String) -> bool:
 	hub.move(-1000)
 	for i: int in 200:
-		if HubCraftTree.selected_node(hub._rows(), hub.selected_line() - 1) == id:
+		if HubCraftTree.selected_node(hub.rows(), hub.selected_line() - 1) == id:
 			return true
 		hub.move(1)
 	return false
@@ -91,7 +91,7 @@ func test_the_stick_follows_the_edges() -> String:
 	hub.move(1)  # Past the face switch at the top (#1413).
 	var walked: Array[String] = []
 	for i: int in order.size():
-		walked.append(HubCraftTree.selected_node(hub._rows(), hub.selected_line() - 1))
+		walked.append(HubCraftTree.selected_node(hub.rows(), hub.selected_line() - 1))
 		hub.move(1)
 	if walked != order:
 		return "the stick walks %s, expected %s" % [walked, order]
@@ -139,7 +139,7 @@ func test_the_selected_nodes_lines_fit_and_carry_icons() -> String:
 			if details.size() < upgrade.cost.size() + 1:
 				return "%s shows %d detail lines for %d costs and its effect" % [id, details.size(), upgrade.cost.size()]
 			var icons: Array = hub.drawing()["row_icons"]
-			var shown: Array[Dictionary] = hub._rows()
+			var shown: Array[Dictionary] = hub.rows()
 			for i: int in shown.size():
 				if shown[i].has("detail_of") and (shown[i]["detail_of"] != id or (icons[i] as Dictionary).is_empty()):
 					return "row \"%s\" shows under %s with icon %s" % [shown[i]["text"], id, icons[i]]
@@ -189,7 +189,7 @@ func test_pointing_at_a_node_selects_it() -> String:
 	var target: Dictionary = nodes[nodes.size() / 2]
 	if hub.point_slot(target["at"]) != target["id"]:
 		return "pointing at %s's place picked \"%s\"" % [target["id"], hub.slot_at(target["at"])]
-	if HubCraftTree.selected_node(hub._rows(), hub.selected_line() - 1) != target["id"]:
+	if HubCraftTree.selected_node(hub.rows(), hub.selected_line() - 1) != target["id"]:
 		return "pointing at %s left %s selected" % [target["id"], hub.selected()]
 	if hub.slot_at(Vector2(0.0, 0.5)) != "":
 		return "pointing off the tree picked a node"

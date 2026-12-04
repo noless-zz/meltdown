@@ -17,7 +17,8 @@ extends Node3D
 ##
 ## A drawing that shows a node built that the last drawing showed buildable
 ## plays the crafting moment over it (`HubCraftMoment`, #1402): the cost rows'
-## component icons fly in, the node fills, and the nodes it unlocked glow up.
+## component icons fly in, the node fills, and the nodes it unlocked glow up. When
+## it starts and what flies: `HubCraftCue`. The aim's ray on the face: `HubTreeRay`.
 ##
 ## The Workbench's Parts Locker face (#1413) is drawn here too, as a drawing
 ## with no nodes and a `board` of component tiles for its `HubBoardView`.
@@ -111,7 +112,7 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 	var before: Dictionary[String, String] = {}
 	if visible:  # A view shown again after the hub closed starts afresh.
 		before.assign(states)
-	var spent: Array[Dictionary] = _component_icons()
+	var spent: Array[Dictionary] = HubCraftCue.component_icons(row_icons)
 	visible = true
 	_begin()
 	var size: float = drawing.get("node_size_m", 0.0)
@@ -146,57 +147,11 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 				add_child(drawn)
 			drawn.position = Vector3(-face.x * 0.5 + HubStationScreen.MARGIN_M + row_size * 0.5, line["y"], ICON_Z_M)
 			row_icons.append(drawn)
-	_reserve_flying()
+	HubCraftCue.reserve(moment, row_icons, _icon)
 	_kept.end()
-	_start_moment(before, spent, size)
+	if moments_enabled:  # The moment itself: `HubCraftCue.start`.
+		HubCraftCue.start(moment, before, states, spent, size, _layers, _icon)
 	moment.apply(nodes)
-
-
-## Starts the moment when a node shown buildable before is built now; the
-## nodes that went from locked to buildable with it are the ones it unlocked.
-func _start_moment(before: Dictionary[String, String], spent: Array[Dictionary], size: float) -> void:
-	var built: String = ""
-	var opened: Array[String] = []
-	for id: String in states:
-		if before.get(id, "") == READY and states[id] == BUILT:
-			built = id
-		elif before.get(id, "") == LOCKED and states[id] == READY:
-			opened.append(id)
-	if built == "" or not moments_enabled:
-		return
-	var flying: Array[Dictionary] = []
-	var used: Dictionary[String, int] = {}
-	for each: Dictionary in spent:  # The moment stands where the nodes do.
-		var key: String = _flying_key(each["icon"], each["size"])
-		var icon: HubIcon = moment.flying_icon(key, used.get(key, 0), _icon.bind(each["icon"], each["size"]))
-		used[key] = used.get(key, 0) + 1
-		flying.append({"icon": icon, "at": each["at"] - moment.position})
-	moment.start(built, opened, flying, size, _layers)
-
-
-## Has the moment hold a flying icon for each component icon shown now, so a
-## craft from this selection flies icons made before it (#1568).
-func _reserve_flying() -> void:
-	var wanted: Dictionary[String, int] = {}
-	for each: Dictionary in _component_icons():
-		var key: String = _flying_key(each["icon"], each["size"])
-		wanted[key] = wanted.get(key, 0) + 1
-		moment.flying_icon(key, wanted[key] - 1, _icon.bind(each["icon"], each["size"]))
-
-
-static func _flying_key(icon: Dictionary, size: float) -> String:
-	return "fly|%s|%s" % [icon, size]
-
-
-## The component icons beside the rows shown now, where they are: what a
-## craft from here spends.
-func _component_icons() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for drawn: HubIcon in row_icons:
-		var icon: Dictionary = drawn.get_meta(&"icon", {})
-		if str(icon.get("group", "")) == "component":
-			out.append({"icon": icon, "at": drawn.position, "size": drawn.size_m})
-	return out
 
 
 ## Whether the aim can pick here now: a node, or a Parts Locker tile (#1771).
@@ -213,37 +168,15 @@ func tiles() -> Dictionary[String, Node3D]:
 ## The Parts Locker tile a ray from `origin` along `direction` (in the space
 ## of `ancestor`) falls on, or "": only the pointer picks a tile (#1771).
 func tile_at(origin: Vector3, direction: Vector3, ancestor: Node) -> String:
-	var shown: Dictionary[String, Node3D] = tiles()
-	if shown.is_empty():
-		return ""
-	var to_board: Transform3D = HubScreenMeasure.in_space_of(board, ancestor).affine_inverse()
-	var from: Vector3 = to_board * origin
-	var along: Vector3 = to_board.basis * direction
-	if absf(along.z) < 0.000001 or -from.z / along.z <= 0.0:
-		return ""
-	var hit: Vector3 = from + along * (-from.z / along.z)
-	var half: Vector2 = board.tile_size_m * 0.5
-	for id: String in shown:
-		var at: Vector3 = shown[id].position
-		if absf(hit.x - at.x) <= half.x and absf(hit.y - at.y) <= half.y:
-			return id
-	return ""
+	return HubTreeRay.tile_at(board, tiles(), origin, direction, ancestor)
 
 
 ## Where a ray from `origin` along `direction` (both in the space of
 ## `ancestor`, which holds this view) meets the face's plane, in the face's
-## metres, or null when it runs along or away from it.
+## metres, or null when it runs along or away from it (`HubTreeRay.meet`).
 func point_on(origin: Vector3, direction: Vector3, ancestor: Node) -> Variant:
-	var to_face: Transform3D = HubScreenMeasure.in_space_of(_drawn, ancestor).affine_inverse()
-	var from: Vector3 = to_face * origin
-	var along: Vector3 = to_face.basis * direction
-	if absf(along.z) < 0.000001:
-		return null
-	var distance: float = -from.z / along.z
-	if distance <= 0.0:
-		return null
-	var hit: Vector3 = from + along * distance
-	return Vector2(hit.x, hit.y)
+	var hit: Variant = HubTreeRay.meet(_drawn, origin, direction, ancestor)
+	return null if hit == null else Vector2((hit as Vector3).x, (hit as Vector3).y)
 
 
 ## Places node `node`: the piece kept for its id and icon, or a new one,

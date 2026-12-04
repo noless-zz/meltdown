@@ -246,52 +246,22 @@ func _begin(moment: String) -> void:
 	_moment_frames = 0
 
 
-## Flies the frame that presses what the moment needs.
+## Flies the frame that presses what the moment needs (`BaseStationPress.of`).
 func _act() -> void:
-	var stick: Vector2 = Vector2.ZERO
-	var buttons: Dictionary = {}
-	match _moment:
-		CHOOSE:
-			if _hub.stations.highlighted_id() != _hub.stations.ids[_station]:
-				stick = AcceptanceCraftAndFitCheck.STICK_RIGHT
-		OPEN:
-			buttons = AcceptanceCraftAndFitCheck.A
-		STEP:
-			_line = _hub.text.selected_line()
-			stick = _step_stick()
-		BUILD:
-			built = _buildable()
-			buttons = AcceptanceCraftAndFitCheck.A
-		CLOSE:
-			stick = AcceptanceCraftAndFitCheck.STICK_LEFT
-	_fly(buttons, stick)
-
-
-## The stick of a `step`: down a station's rows, but on the Workbench, whose
-## stick flips pages and whose up and down do nothing (#1771), right to the
-## tree's next branch. It stops before the Parts Locker: after the `build`
-## its counts are new words no walk at the opening could draw ahead
-## (`locker_look` checks the Locker).
-func _step_stick() -> Vector2:
-	if not _hub.text.flips_pages():
-		return AcceptanceCraftAndFitCheck.STICK_DOWN
-	var pages: Array[Dictionary] = HubBenchPages.pages(_hub.text.model)
-	var next: int = _hub.text.page_shown() + 1
-	if next >= pages.size() or pages[next]["face"] != HubLocker.TREE:
-		return Vector2.ZERO
-	return AcceptanceCraftAndFitCheck.STICK_RIGHT
+	if _moment == STEP:
+		_line = _hub.text.selected_line()
+	elif _moment == BUILD:
+		built = _buildable()
+	var press: Dictionary = BaseStationPress.of(_moment, _hub, _hub.stations.ids[_station])
+	_fly(press["buttons"], press["stick"])
 
 
 ## The upgrade the selected Workbench row builds when it can be built now,
 ## in the first round and while nothing was built yet; "" otherwise.
 func _buildable() -> String:
-	if built != "" or _cycle != 0 or _hub.stations.ids[_station] != HubCraftTree.STATION:
+	if built != "" or _cycle != 0:
 		return ""
-	var action: Dictionary = _hub.text.selected()
-	if str(action.get("action", "")) != HubText.ACTION_CRAFT:
-		return ""
-	var id: String = action["id"]
-	return id if HubCraftTree.state(_hub.text.model, id) == HubCraftTree.READY else ""
+	return BaseStationPress.buildable(_hub.text, _hub.stations.ids[_station])
 
 
 ## One frame of the scene with `buttons` and `stick` held. In the scene tree

@@ -93,7 +93,7 @@ func test_the_aim_picks_a_node() -> String:
 	var result: String = ""
 	if stations.point(origin, -facing) != target:
 		result = "aiming at %s picked something else" % target
-	elif HubCraftTree.selected_node(hub._rows(), hub.selected_line() - 1) != target or view.selected_node != target:
+	elif HubCraftTree.selected_node(hub.rows(), hub.selected_line() - 1) != target or view.selected_node != target:
 		result = "after aiming at %s the selection is %s, the ring on %s" % [target, hub.selected(), view.selected_node]
 	elif stations.point(origin, facing) != "":
 		result = "aiming away from the screen picked a node"
