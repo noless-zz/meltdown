@@ -49,18 +49,11 @@ static func live() -> AcceptanceScreenshots:
 	return shots
 
 
-## The main viewport's last drawn frame, or why there is none.
+## The main viewport's last drawn frame, or why there is none. Read through
+## the one path every picture-reading step shares (#1847): a texture nothing
+## wrote is "no picture to sample", never a black screenshot.
 static func grab_main_viewport() -> Variant:
-	if DisplayServer.get_name() == "headless":
-		return "headless display: nothing is drawn"
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	if tree == null or tree.root == null:
-		return "no main viewport"
-	var texture: ViewportTexture = tree.root.get_texture()
-	var image: Image = texture.get_image() if texture != null else null
-	if image == null or image.is_empty():
-		return "the renderer gave no image (%s)" % RenderingServer.get_current_rendering_method()
-	return image
+	return AcceptanceEyeImage.grab()
 
 
 static func view_name() -> String:

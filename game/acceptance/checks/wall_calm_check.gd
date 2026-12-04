@@ -62,7 +62,7 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 		poses["wall"] = Transform3D(Basis.IDENTITY, eye).looking_at(wall["centre"], Vector3.UP)
 	var shots: Dictionary = draw_looks(runner, scene, camera, lamp, materials, poses, data["before"])
 	if shots.has("skipped"):
-		return [AcceptanceReport.RESULT_FAIL if step.required else AcceptanceReport.RESULT_SKIPPED, str(shots["skipped"])]
+		return AcceptanceEyeImage.missing_verdict(step, str(shots["skipped"]))
 	var folder: String = runner.screenshots.dir.path_join(SHOT_FOLDER)
 	var lines: PackedStringArray = []
 	var faults: PackedStringArray = []
@@ -116,8 +116,9 @@ static func draw_looks(runner: AcceptanceRunner, scene: Dictionary, camera: Came
 				set_look(materials[index], look, kept[index], before)
 			RenderingServer.force_draw(true, 0.0)
 			var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
-			if not got is Image or (got as Image).is_empty():
-				shots = {"skipped": "no image to measure: %s" % str(got)}
+			var missing: String = AcceptanceEyeImage.missing_reason(got)
+			if missing != "":
+				shots = {"skipped": "no image to measure: %s" % missing}
 				break
 			shots["%s_%s" % [pose, look]] = got
 		if shots.has("skipped"):
