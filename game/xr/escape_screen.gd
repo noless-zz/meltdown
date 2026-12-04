@@ -10,7 +10,8 @@ extends Node3D
 ## It only shows what it is handed; it never reads the session. Nothing here
 ## moves or animates (CMF-3, CMF-8). Words, colours, sizes and placement come
 ## from `EscapeScreenLook` (ARC-4). Under the prompt, in a run, it lists what
-## the level banked and the miners brought out (#1376, `EndScreenLists`).
+## the level banked and the miners brought out (#1376, `EndScreenLists`),
+## drawn as icons with counts under their headings (#1810, `EndScreenIconRows`).
 
 const NODE_NAME: String = "EscapeScreen"
 const LINE_NAME: String = "Line"
@@ -21,7 +22,8 @@ var _look: Dictionary
 var _line: Label3D
 var _time: Label3D
 var _prompt: Label3D
-var _lists: Label3D
+var _lists: String = ""
+var _rows: EndScreenIconRows
 
 
 func _init(look: Dictionary = EscapeScreenLook.FALLBACK, lists: EndScreenLists = EndScreenLists.new()) -> void:
@@ -31,18 +33,20 @@ func _init(look: Dictionary = EscapeScreenLook.FALLBACK, lists: EndScreenLists =
 	_time = _label(TIME_NAME, "", look["time_position_m"], look["time_font_size"], look["time_color"])
 	_prompt = _label(PROMPT_NAME, ConfirmPrompt.fill(look["prompt_xr"], AimHand.RIGHT), look["prompt_position_m"],
 		look["prompt_font_size"], look["prompt_color"])
-	_lists = lists.make_label(lists.look["escape_position_m"])
-	add_child(_lists)
+	_rows = lists.make_rows(lists.look["escape_position_m"],
+		EndScreenIconRows.cap_height_m(look["line_font_size"], look["pixel_size"]), look["pixel_size"])
+	add_child(_rows)
 	visible = false
 
 
 ## Shows the line and the time line with `seconds_left` when `line` is true,
 ## and the prompt under them when `prompt` is true; `xr_running` picks the
 ## button the prompt names. `won` shows the run's won line in place of the
-## escape's (#989). `lists` is shown under the prompt, and `base_prompt`, when
-## not empty, replaces the prompt's words (#1376).
+## escape's (#989). `rows` (`EndScreenLists.escape_rows`) are drawn under the
+## prompt and `lists` is their wording, and `base_prompt`, when not empty,
+## replaces the prompt's words (#1376).
 func show_state(line: bool, prompt: bool, seconds_left: float, xr_running: bool, won: bool = false,
-		lists: String = "", base_prompt: String = "") -> void:
+		lists: String = "", base_prompt: String = "", rows: Array[Dictionary] = []) -> void:
 	visible = line
 	_prompt.visible = line and prompt
 	if not line:
@@ -61,8 +65,8 @@ func show_state(line: bool, prompt: bool, seconds_left: float, xr_running: bool,
 	wanted = ConfirmPrompt.fill_for_rig(wanted, get_parent())
 	if _prompt.text != wanted:
 		_prompt.text = wanted
-	if _lists.text != lists:
-		_lists.text = lists
+	_lists = lists
+	_rows.show_rows(rows)
 
 
 func line_visible() -> bool:
@@ -86,7 +90,11 @@ func prompt_text() -> String:
 
 
 func lists_text() -> String:
-	return _lists.text
+	return _lists
+
+
+func list_rows() -> EndScreenIconRows:
+	return _rows
 
 
 func _label(label_name: String, text: String, at: Vector3, font_size: float, color: Color) -> Label3D:

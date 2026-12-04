@@ -5,13 +5,17 @@ extends RefCounted
 ## escapes, the escape screen must list what the level banks, by kind, and the
 ## miners brought out, worded from the sim's final counts; and the prompt a
 ## press that ends the run shows must say "return to base", while this level,
-## which does not end the run, keeps its own prompt. It reads the scene's end
-## screens and session and changes nothing, so it sits before the moving
-## `crew_joins` check.
+## which does not end the run, keeps its own prompt. Since #1810 the screen
+## draws those lists as icon rows (`EndScreenIconRows`), and the check judges
+## the rows drawn as well as the words, then saves a named screenshot of the
+## escape screen (`<step>_escape_screen.png`) for the device report. It reads
+## the scene's end screens and session and changes nothing, so it sits before
+## the moving `crew_joins` check.
 
 const CHECK: String = "end_screen_lists"
 ## The criterion's words; the look file may say more around them.
 const BASE_WORDS: String = "return to base"
+const SHOT_NAME: String = "escape_screen"
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -30,10 +34,21 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 		return [AcceptanceReport.RESULT_FAIL, "the escape screen is not shown"]
 	var shown: String = end.screen.lists_text() if end.screen != null else end.lists_shown
 	var base: String = end.lists.base_prompt(true)
+	var rescued: int = RunWiring.rescued_in(session.sim)
 	measurements["end_screen_lists"] = shown
 	measurements["end_screen_base_prompt"] = base
-	return judge(end.lists, shown, session.sim.collected, RunWiring.rescued_in(session.sim), base,
+	# The last drawn frame shows the escape screen: the replay has ended with its line shown.
+	var shot: Dictionary = runner.screenshots.take_named(SHOT_NAME, AcceptanceFrameHook.draws_here())
+	measurements["end_screen_screenshot"] = shot.get("path", shot.get("skipped", ""))
+	var verdict: Array = judge(end.lists, shown, session.sim.collected, rescued, base,
 		wiring.ends_run(session), end.screen.prompt_text() if end.screen != null else "")
+	if verdict[0] != AcceptanceReport.RESULT_PASS:
+		return verdict
+	var rows: EndScreenIconRows = end.screen.list_rows() if end.screen != null else null
+	var rows_problem: String = judge_rows(end.lists, rows, session.sim.collected, rescued)
+	if rows_problem != "":
+		return [AcceptanceReport.RESULT_FAIL, rows_problem]
+	return verdict
 
 
 ## [result, why] for the escape screen's `shown` lists against the sim's final
@@ -55,3 +70,34 @@ static func judge(lists: EndScreenLists, shown: String, collected: Dictionary, r
 		return [AcceptanceReport.RESULT_FAIL, "the escape prompt reads \"%s\" though the press %s the run"
 			% [prompt, "ends" if ends_run else "does not end"]]
 	return [AcceptanceReport.RESULT_PASS, "\"%s\"; at a run's end \"%s\"" % [shown.replace("\n", " / "), base]]
+
+
+## "" when `rows` draw the escape screen's banked and brought-out rows for the
+## sim's final `collected` counts and `rescued` miners: each row under its look
+## heading, one icon and count per kind in order, and the miners last; else
+## why not. The counts and icons are read from the drawn nodes, so a screen
+## that draws no rows fails even when its stored words are right.
+static func judge_rows(lists: EndScreenLists, rows: EndScreenIconRows, collected: Dictionary, rescued: int) -> String:
+	if rows == null:
+		return "the escape screen draws no icon rows"
+	var expected: Array[Dictionary] = lists.escape_rows(collected, rescued)
+	if rows.row_count() != expected.size():
+		return "the escape screen draws %d icon rows, not %d" % [rows.row_count(), expected.size()]
+	for i: int in expected.size():
+		var want: Dictionary = expected[i]
+		if rows.heading_text(i) != want["heading"]:
+			return "icon row %d is headed \"%s\", not \"%s\"" % [i, rows.heading_text(i), want["heading"]]
+		var keys: Array[String] = []
+		var counts: Array[String] = []
+		for entry: Dictionary in want["entries"]:
+			keys.append("%s/%s" % [entry["group"], entry["id"]])
+			counts.append(str(entry["count"]))
+		var drawn_counts: Array[String] = []
+		for label: Label3D in rows.counts_in(i):
+			drawn_counts.append(label.text)
+		if rows.icon_keys(i) != keys or rows.icons_in(i).size() != keys.size():
+			return "icon row \"%s\" draws %d icons %s, not %s" % [want["heading"], rows.icons_in(i).size(),
+				rows.icon_keys(i), keys]
+		if drawn_counts != counts:
+			return "icon row \"%s\" counts %s, not %s" % [want["heading"], drawn_counts, counts]
+	return ""

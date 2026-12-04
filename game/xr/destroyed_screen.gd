@@ -10,7 +10,8 @@ extends Node3D
 ## It only shows what `DestroyedSequence` answers; it never reads the ship.
 ## Nothing here moves or animates (CMF-3, CMF-8). Under the prompt, in a run,
 ## it lists what earlier escapes kept and what this level lost (#1376,
-## `EndScreenLists`).
+## `EndScreenLists`), drawn as icons with counts under their headings (#1810,
+## `EndScreenIconRows`).
 
 const NODE_NAME: String = "DestroyedScreen"
 const LINE_NAME: String = "Line"
@@ -32,24 +33,28 @@ const RENDER_PRIORITY: int = Material.RENDER_PRIORITY_MAX
 
 var _line: Label3D
 var _prompt: Label3D
-var _lists: Label3D
+var _lists: String = ""
+var _rows: EndScreenIconRows
 
 
 func _init(lists: EndScreenLists = EndScreenLists.new()) -> void:
 	name = NODE_NAME
 	_line = _label(LINE_NAME, LINE_TEXT, LINE_POSITION, LINE_FONT, LINE_COLOR)
 	_prompt = _label(PROMPT_NAME, ConfirmPrompt.fill(PROMPT_XR, AimHand.RIGHT), PROMPT_POSITION, PROMPT_FONT, PROMPT_COLOR)
-	_lists = lists.make_label(lists.look["destroyed_position_m"])
-	add_child(_lists)
+	_rows = lists.make_rows(lists.look["destroyed_position_m"],
+		EndScreenIconRows.cap_height_m(LINE_FONT, PIXEL_SIZE), PIXEL_SIZE)
+	add_child(_rows)
 	visible = false
 
 
 ## Shows the line when `line` is true and the prompt under it when `prompt` is
 ## true; `xr_running` picks the build, and the rig's hand mode the button the
-## headset prompt names. `lists` is shown
-## under the prompt, and `base_prompt`, when not empty, replaces the prompt's
-## words: the press ends the run and opens the base (#1376).
-func show_state(line: bool, prompt: bool, xr_running: bool, lists: String = "", base_prompt: String = "") -> void:
+## headset prompt names. `rows` (`EndScreenLists.destroyed_rows`) are drawn
+## under the prompt and `lists` is their wording, and `base_prompt`, when not
+## empty, replaces the prompt's words: the press ends the run and opens the
+## base (#1376).
+func show_state(line: bool, prompt: bool, xr_running: bool, lists: String = "", base_prompt: String = "",
+		rows: Array[Dictionary] = []) -> void:
 	visible = line
 	_prompt.visible = line and prompt
 	var wanted: String = PROMPT_XR if xr_running else PROMPT_FLAT
@@ -59,8 +64,8 @@ func show_state(line: bool, prompt: bool, xr_running: bool, lists: String = "", 
 	wanted = ConfirmPrompt.fill_for_rig(wanted, get_parent())
 	if _prompt.text != wanted:
 		_prompt.text = wanted
-	if _lists.text != lists:
-		_lists.text = lists
+	_lists = lists
+	_rows.show_rows(rows)
 
 
 func line_visible() -> bool:
@@ -76,7 +81,11 @@ func prompt_text() -> String:
 
 
 func lists_text() -> String:
-	return _lists.text
+	return _lists
+
+
+func list_rows() -> EndScreenIconRows:
+	return _rows
 
 
 func _label(label_name: String, text: String, at: Vector3, font_size: int, color: Color) -> Label3D:

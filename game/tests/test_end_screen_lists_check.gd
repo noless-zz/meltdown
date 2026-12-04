@@ -63,3 +63,55 @@ func test_the_pickup_look_step_lists_the_check_before_crew_joins() -> String:
 				return "pickup_look checks %s" % [step.checks]
 			return ""
 	return "the m6 suite has no pickup_look step"
+
+
+## The escape screen's icon rows (#1810): judged on the nodes drawn, so rows
+## that are missing, headed wrong or counted wrong fail the step.
+func test_drawn_icon_rows_that_follow_the_flight_pass() -> String:
+	var lists: EndScreenLists = _lists()
+	var rows: EndScreenIconRows = lists.make_rows(Vector3.ZERO, 0.05, 0.001)
+	rows.show_rows(lists.escape_rows({"cell_salts": 2}, 1))
+	var problem: String = ListsCheck.judge_rows(lists, rows, {"cell_salts": 2}, 1)
+	rows.free()
+	return problem
+
+
+func test_missing_icon_rows_fail() -> String:
+	var lists: EndScreenLists = _lists()
+	var rows: EndScreenIconRows = lists.make_rows(Vector3.ZERO, 0.05, 0.001)
+	var empty: String = ListsCheck.judge_rows(lists, rows, {"cell_salts": 2}, 1)
+	rows.free()
+	var none: String = ListsCheck.judge_rows(lists, null, {"cell_salts": 2}, 1)
+	if empty == "" or none == "":
+		return "missing rows passed: \"%s\", \"%s\"" % [empty, none]
+	return ""
+
+
+func test_icon_rows_with_a_wrong_count_or_miners_fail() -> String:
+	var lists: EndScreenLists = _lists()
+	var rows: EndScreenIconRows = lists.make_rows(Vector3.ZERO, 0.05, 0.001)
+	rows.show_rows(lists.escape_rows({"cell_salts": 1}, 1))
+	var stale: String = ListsCheck.judge_rows(lists, rows, {"cell_salts": 2}, 1)
+	rows.show_rows(lists.escape_rows({"cell_salts": 2}, 0))
+	var miners: String = ListsCheck.judge_rows(lists, rows, {"cell_salts": 2}, 1)
+	rows.free()
+	if not stale.contains("counts") or not miners.contains("counts"):
+		return "wrong counts judged \"%s\" and \"%s\"" % [stale, miners]
+	return ""
+
+
+func test_icon_rows_under_other_headings_fail() -> String:
+	var lists: EndScreenLists = _lists()
+	var rows: EndScreenIconRows = lists.make_rows(Vector3.ZERO, 0.05, 0.001)
+	rows.show_rows(lists.destroyed_rows({"cell_salts": 2}, {}, 1))
+	var problem: String = ListsCheck.judge_rows(lists, rows, {"cell_salts": 2}, 1)
+	rows.free()
+	if not problem.contains("headed"):
+		return "destroyed rows on the escape screen judged \"%s\"" % problem
+	return ""
+
+
+func test_the_check_names_an_escape_screen_screenshot() -> String:
+	if not AcceptanceSuite.is_plain_name(ListsCheck.SHOT_NAME):
+		return "'%s' is not a screenshot name" % ListsCheck.SHOT_NAME
+	return ""

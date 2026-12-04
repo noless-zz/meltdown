@@ -77,6 +77,11 @@ func _check_lost(main: Node) -> String:
 	var expected: String = lists.destroyed_text({"cell_salts": 2}, {"scrap_alloy": 3}, 0)
 	if not wiring.screen.line_visible() or wiring.screen.lists_text() != expected:
 		return "the destroyed screen lists '%s', expected '%s'" % [wiring.screen.lists_text(), expected]
+	var rows: EndScreenIconRows = wiring.screen.list_rows()
+	if rows.row_count() != 2 or rows.icon_keys(0) != ["component/cell_salts"] \
+			or rows.icon_keys(1) != ["component/scrap_alloy", "logbook/miners_rescued"]:
+		return "the destroyed screen draws %d icon rows: %s" % [rows.row_count(),
+			[rows.icon_keys(0), rows.icon_keys(1)] if rows.row_count() == 2 else []]
 	if not expected.contains(lists.items({"cell_salts": 2})) or not expected.contains(lists.items({"scrap_alloy": 3})):
 		return "the lists '%s' leave out a kind" % expected
 	if not wiring.screen.prompt_visible() or wiring.screen.prompt_text() != "Press Enter: return to base":
@@ -102,6 +107,8 @@ func _check_escape(main: Node) -> String:
 	var expected: String = end.lists.escape_text({"cell_salts": 2}, 0)
 	if not end.screen.line_visible() or end.screen.lists_text() != expected or end.lists_shown != expected:
 		return "the escape screen lists '%s', expected '%s'" % [end.screen.lists_text(), expected]
+	if end.screen.list_rows().row_count() != 2 or end.screen.list_rows().icon_keys(0) != ["component/cell_salts"]:
+		return "the escape screen draws %d icon rows" % end.screen.list_rows().row_count()
 	if end.screen.prompt_text() != "Press Enter to fly again":
 		return "an escape that does not end the run prompts '%s'" % end.screen.prompt_text()
 	return ""
@@ -133,7 +140,8 @@ func test_a_single_level_lists_nothing_and_restarts() -> String:
 	var result: String = ""
 	if not wiring.screen.prompt_visible() or wiring.screen.prompt_text() != DestroyedScreen.PROMPT_FLAT:
 		result = "a single level prompts '%s'" % wiring.screen.prompt_text()
-	elif wiring.screen.lists_text() != "" or wiring.lists_shown != "":
+	elif wiring.screen.lists_text() != "" or wiring.lists_shown != "" \
+			or wiring.screen.list_rows().row_count() != 0:
 		result = "a single level lists '%s'" % wiring.screen.lists_text()
 	main.free()
 	return result
