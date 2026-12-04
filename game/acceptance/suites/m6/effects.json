@@ -100,6 +100,12 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "no_screen_pass_at_base"]
+		},
+		{
+			"id": "launch_ask",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "launch_ask"]
 		}
 	]
 }

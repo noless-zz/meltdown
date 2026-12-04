@@ -11,7 +11,9 @@ extends RefCounted
 ## and the ship summary follows (#1357).
 ## While a suspended run waits, a row to resume it (#1106) sits directly above
 ## the launch row, so the two ways into the mine are side by side (owner's
-## decision, #1172); the launch row's note says launching discards the waiting run.
+## decision, #1172). Launch while a run waits asks first, in two steps (#1547):
+## its row only asks, and the rows then hold the question above Resume and a
+## row that starts the new run; only that second row scraps the waiting run.
 
 
 static func rows(model: HubModel) -> Array[Dictionary]:
@@ -24,14 +26,26 @@ static func rows(model: HubModel) -> Array[Dictionary]:
 		out.append_array(choices(model, slot, built))
 	out.append_array(strip_rows(model))
 	out.append_array(HubSummaryRows.rows(model))
+	if not waiting.is_empty() and model.launch_asking:
+		# Two lines, as a row holds at most `max_row_chars` (#1300).
+		for key: String in ["launch_ask_row", "launch_lost_row"]:
+			out.append(HubRows.grouped(HubRows.shown(words.row(key, waiting)), HubStationPages.GROUP_LAUNCH))
 	if not waiting.is_empty():
 		out.append(HubRows.grouped(HubRows.noted(HubRows.acting(words.row("resume_row", waiting), {"action": HubText.ACTION_RESUME}),
 			words.row("resume_note", waiting)), HubStationPages.GROUP_RESUME))
-	var launch: Dictionary = HubRows.acting(words.row("launch_row"), {"action": HubText.ACTION_LAUNCH})
-	if not waiting.is_empty():
-		HubRows.noted(launch, words.row("launch_discard_note"))
-	out.append(HubRows.grouped(launch, HubStationPages.GROUP_LAUNCH))
+	out.append(HubRows.grouped(launch_row(model), HubStationPages.GROUP_LAUNCH))
 	return out
+
+
+## The launch row: plain Launch with no run waiting; with one, Launch that
+## asks, or, once asked, the row that confirms the new run.
+static func launch_row(model: HubModel) -> Dictionary:
+	var words: HubWords = model.config.words
+	if not model.run_waits():
+		return HubRows.acting(words.row("launch_row"), {"action": HubText.ACTION_LAUNCH})
+	if model.launch_asking:
+		return HubRows.acting(words.row("launch_confirm_row"), {"action": HubText.ACTION_LAUNCH})
+	return HubRows.acting(words.row("launch_row"), {"action": HubText.ACTION_LAUNCH_ASK})
 
 
 ## "Primary 1: Pulse Cannon": the slot's name and what is in it (`fit_slots` row).

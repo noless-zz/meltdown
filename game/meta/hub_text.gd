@@ -25,6 +25,8 @@ const ACTION_FIT: String = "fit"
 ## Takes an upgrade fitted elsewhere into the row's slot (#1336).
 const ACTION_MOVE: String = "move"
 const ACTION_LAUNCH: String = "launch"
+## Launch while a run waits: asks before scrapping it (#1547); a second confirm launches.
+const ACTION_LAUNCH_ASK: String = "launch_ask"
 const ACTION_RESUME: String = "resume"
 ## Unmounts every fitted upgrade at once (#1357).
 const ACTION_STRIP: String = "strip"
@@ -74,6 +76,7 @@ func page_id() -> String:
 ## goes back to the pages.
 func choose_station(id: String) -> void:
 	_keep.forget()
+	model.launch_asking = false  # Coming back to Launch asks again from the first step.
 	station = id if HubStationPages.STATIONS.has(id) else ""
 	fit_slot = ""
 	face = HubLocker.TREE
