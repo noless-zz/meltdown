@@ -18,7 +18,7 @@ const WEAPON_DIR: String = "res://data/weapons/"
 ## Godot 4.7.2 and came out the same, so CI checks them on a second machine.
 ## #1646 moved the start and flight hashes: the hashed catalogue took in the
 ## two secondaries, and G2's skimmers and warden drop them.
-const G2_START_HASH: int = 1069930869
+const G2_START_HASH: int = 2083932619
 const G2_SHIP_HASH: int = 957383808
 ## The whole simulation after the #340 flight, robots included. CI measured it
 ## with `angle_to` before #381; with `StableAngle` a Builder's sandbox, whose
@@ -26,12 +26,12 @@ const G2_SHIP_HASH: int = 957383808
 ## robots stopped firing without a clear line to the ship, and after #612,
 ## when robots got their own bursting weapons. #603 moved the start and flight
 ## hashes by retuning the pulse cannon the ship carries.
-const G2_FLIGHT_HASH: int = 3257813306
+const G2_FLIGHT_HASH: int = 3325125256
 ## The three values above are for G2 with its `debris` key taken out. Since
 ## #439 a session carries the level's debris, which joins the state hash, so G2
 ## as shipped starts and flies to these instead; only the debris term differs.
-const G2_DEBRIS_START_HASH: int = 317329487
-const G2_DEBRIS_FLIGHT_HASH: int = 2650831535
+const G2_DEBRIS_START_HASH: int = 2933657004
+const G2_DEBRIS_FLIGHT_HASH: int = 2190593553
 
 
 ## The #340 devlog's input: forward thrust with a slow yaw and pitch.
