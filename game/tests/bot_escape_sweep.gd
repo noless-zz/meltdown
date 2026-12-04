@@ -126,7 +126,7 @@ static func load_debris_plan() -> DebrisPlan:
 
 ## The bot flies `level` until the run ends, its ship is destroyed, or
 ## TICK_LIMIT. With `preset_one` the bot flies without roll and with slow
-## turns (`BotComfort`, CMF-5, #1609).
+## turns (`BotComfort`, CMF-5, #1609) and aims by look-aim (`BotLookAim`, #1805).
 static func fly(level_seed: int, level: LevelDef, tuning: ShipTuning,
 		preset_one: bool = false) -> SeedResult:
 	var result: SeedResult = SeedResult.new()
@@ -141,6 +141,10 @@ static func fly(level_seed: int, level: LevelDef, tuning: ShipTuning,
 		return result
 	var source: BotSource = BotSource.new()
 	var session: LocalSession = LocalSession.for_level(level, 0, source, tuning)
+	if preset_one:
+		# Preset 1 aims by look-aim (#1805), so the cone and gimbal rate are
+		# the shipped file's, as the game gives them to a pilot.
+		AimData.apply(session)
 	source.bot = BotPilot.new(session.sim, 0, level)
 	source.bot.preset_one = preset_one
 	var sim: Sim = session.sim
