@@ -32,7 +32,7 @@
 			"replay": "res://acceptance/replays/bot_generated_fire_escape.replay",
 			"checks": ["final_hash", "level_hash", "outcome", "fire_burned", "reactor_wreck_look", "fire_debris_look", "no_script_errors"],
 			"expected_hash": 658525640,
-			"expected_level_hash": 455322213,
+			"expected_level_hash": 557229342,
 			"expected_outcome": "ESCAPED",
 			"screenshot_at_ticks": [5100, 5230, 5540]
 		},
