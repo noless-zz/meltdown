@@ -162,6 +162,13 @@
 			"preset": 1,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "base_hops"]
+		},
+		{
+			"id": "base_walk",
+			"run": 12345,
+			"preset": 3,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "base_walk"]
 		}
 	]
 }
