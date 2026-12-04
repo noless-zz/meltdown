@@ -1,0 +1,14 @@
+{
+	"margin_m": 0.04,
+	"lift_m": 0.006,
+	"pixel_size": 0.0025,
+	"columns": 2,
+	"gap_m": 0.02,
+	"icon_share": 0.75,
+	"title_font_size": 36,
+	"figure_font_size": 36,
+	"caption_font_size": 24,
+	"part_font_size": 20,
+	"note_font_size": 22,
+	"bar_height_m": 0.024
+}

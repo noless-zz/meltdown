@@ -7,6 +7,11 @@ extends RefCounted
 ## Quest 3's eye buffer. Shared by the screens' unit tests and the
 ## `hub_screens` acceptance check, so both hold the screens to one formula.
 
+## A label's meta for letters read from where the pilot stands to read them,
+## not from the seat (the Logbook's billboard, #1773): the seat's measure skips
+## them, and their owner judges them from that spot.
+const OWN_SPOT: StringName = &"read_from_own_spot"
+
 ## The WCAG 2 relative luminance of `color` (sRGB, alpha ignored).
 static func luminance(color: Color) -> float:
 	return 0.2126 * _linear(color.r) + 0.7152 * _linear(color.g) + 0.0722 * _linear(color.b)
@@ -65,14 +70,15 @@ static func from_seat(node: Node3D, seat: Node) -> Transform3D:
 	return (seat as HubRoom).pilot_eye.affine_inverse() * at if seat is HubRoom else at
 
 
-## Each visible `Label3D` under `root` with how it reads from `ancestor`'s
-## origin (the seated eye): {"text", "node", "cap_m", "distance_m", "deg", "px"}.
+## Each visible `Label3D` under `root` but those marked `OWN_SPOT`, with how it
+## reads from `ancestor`'s origin (the seated eye): {"text", "node", "cap_m", "distance_m", "deg", "px"}.
 static func label_sizes(root: Node, ancestor: Node, cap_ratio: float, fov_deg: float, rows: float) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for child: Node in root.find_children("*", "Label3D", true, false):
 		var label: Label3D = child as Label3D
-		if not shown_under(label, ancestor) or label.text.strip_edges() == "" or label.has_meta(HubWarm.UNSEEN):
-			continue  # Hidden, empty, or behind a screen's face where no pilot reads it (#1537).
+		if not shown_under(label, ancestor) or label.text.strip_edges() == "" or label.has_meta(HubWarm.UNSEEN) \
+				or label.has_meta(OWN_SPOT):
+			continue  # Hidden, empty, behind a screen's face (#1537), or judged from its own spot (#1773).
 		var at: Transform3D = in_space_of(label, ancestor)
 		var scale: float = at.basis.get_scale().y
 		var cap: float = cap_height_m(label.font_size, label.pixel_size, cap_ratio, scale)
