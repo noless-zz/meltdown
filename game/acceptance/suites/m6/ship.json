@@ -64,6 +64,12 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "launch_fade"]
+		},
+		{
+			"id": "slot_popup_sides",
+			"replay": "res://acceptance/replays/slot_choice_replace.replay",
+			"checks": ["final_hash", "ship_alive", "slot_popup_sides", "no_script_errors"],
+			"expected_hash": 2581100220
 		}
 	]
 }

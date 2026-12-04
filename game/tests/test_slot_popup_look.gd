@@ -26,7 +26,7 @@ func test_shipped_file_loads() -> String:
 	var look: Dictionary = SlotPopupLook.parse(_shipped_text())
 	if look.has("error"):
 		return "shipped slot_popup.json rejected: %s" % look["error"]
-	if look["left_text"] != "Replace left gun" or look["right_text"] != "Replace right gun" \
+	if look["left_text"] != "Replace {label} (left)" or look["right_text"] != "Replace {label} (right)" \
 			or look["down_text"] != "Dump":
 		return "the shipped choices read %s, %s, %s" % [look["left_text"], look["right_text"], look["down_text"]]
 	return ""
@@ -45,7 +45,7 @@ func test_bad_values_are_rejected_by_name() -> String:
 		["left_text", ""], ["down_text", 3], ["choice_color", [1.0, 0.5]],
 		["cancel_color", [2.0, 0.0, 0.0]], ["height_m", 0.5], ["spread_m", "far"],
 		["choice_font", 20.5], ["pixel_size", true], ["flick_threshold", 0.1],
-		["rest_threshold", 0.0], ["surprise", 1],
+		["rest_threshold", 0.0], ["surprise", 1], ["right_text", "Replace right gun"],
 	]
 	for pair: Array in bad:
 		var look: Dictionary = SlotPopupLook.parse(_text_with(pair[0], pair[1]))
@@ -76,7 +76,7 @@ func test_the_popup_shows_the_three_choices_and_starts_hidden() -> String:
 		problem = "the shipped look was rejected: %s" % popup.look_error()
 	elif popup.visible:
 		problem = "the popup shows before it is opened"
-	elif popup.left_label.text != "Replace left gun" or popup.right_label.text != "Replace right gun" \
+	elif popup.left_label.text != "Replace PRI 2 (left)" or popup.right_label.text != "Replace PRI 1 (right)" \
 			or popup.down_label.text != "Dump":
 		problem = "the labels read %s, %s, %s" % [popup.left_label.text, popup.right_label.text, popup.down_label.text]
 	elif not (popup.left_label.position.x < 0.0 and popup.right_label.position.x > 0.0

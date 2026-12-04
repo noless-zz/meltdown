@@ -78,14 +78,15 @@ func test_the_popup_opens_for_full_secondaries_only_with_a_secondary_held() -> S
 func test_the_popup_says_secondary_for_a_secondary_part() -> String:
 	var popup: SlotPopup = SlotPopup.new(SlotPopupLook.load_file())
 	popup.show_open(true, null, true)
-	var words: String = (popup.left_label.text + " " + popup.right_label.text).to_lower()
+	var words: String = popup.left_label.text + " " + popup.right_label.text
 	var primary: String = ""
 	popup.show_open(true, null, false)
-	primary = (popup.left_label.text + " " + popup.right_label.text).to_lower()
+	primary = popup.left_label.text + " " + popup.right_label.text
 	popup.free()
-	if words.count("secondary") < 2:
+	# The secondary read-outs' labels, SEC 2 and SEC 1, name the slots (#1799).
+	if not (words.contains("SEC 2") and words.contains("SEC 1")):
 		return "the secondary choices read '%s'" % words
-	if primary.contains("secondary"):
+	if primary.contains("SEC"):
 		return "the primary choices read '%s'" % primary
 	return ""
 

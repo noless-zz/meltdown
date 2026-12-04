@@ -5,7 +5,9 @@ extends RefCounted
 ## part in the hold and both slots of its kind full (primary, or secondary for
 ## a secondary part, #1646), the slot click opens the popup, and while it is open the stick on that hand chooses instead of
 ## turning. Left replaces slot 2 (the left gun), right replaces slot 1 (the
-## right gun), down dumps the part; a second click cancels.
+## right gun), down dumps the part; a second click cancels. The cockpits draw
+## slot 2's read-out left of slot 1's, so the side pushed is the side of the
+## read-out that changes (#1799, `SlotPopupSides`).
 ##
 ## It takes the mapped `ShipInput` and returns it changed in two ways only:
 ## pitch and yaw are zeroed while the stick chooses, and `slot_choice` carries
