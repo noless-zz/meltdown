@@ -1,0 +1,17 @@
+{
+	"lift_m": 0.01,
+	"top_m": 0.22,
+	"width_m": 1.2,
+	"gap_m": 0.06,
+	"pad_m": 0.035,
+	"edge_m": 0.025,
+	"pixel_size": 0.0025,
+	"title_font_size": 48,
+	"note_font_size": 28,
+	"main_color": [0.55, 0.3, 0.06],
+	"button_color": [0.16, 0.18, 0.2],
+	"info_color": [0.08, 0.1, 0.12],
+	"selected_color": [1.0, 0.75, 0.3],
+	"title_color": [1.0, 0.95, 0.85],
+	"note_color": [0.8, 0.84, 0.88]
+}

@@ -1,0 +1,221 @@
+class_name HubDoorPanel
+extends Node3D
+
+## The hangar exit door's three large buttons (#1775, part 8 of #1757; RUN-8,
+## CRW-2, ARC-3): it hangs on the room's `hangar_door` prop, on the face
+## towards the room, and draws the hub text's `door()` buttons (`HubDoor`) top
+## to bottom: Resume while a run waits, as the main button, then Launch, then
+## the first mine, read only. The main button has its own colour; the button
+## selected at a door station is framed. It shows whatever station is in use,
+## like the Logbook's billboard.
+##
+## Presses reach the buttons through the Launch and Resume stations at the
+## door, whose rows are the buttons' actions, so a launch from here is the
+## Launch station's launch. It draws only: it writes no simulation state
+## (MP-2), reads no comfort setting (ARC-3) and moves no camera (CMF-8). Its
+## look is `hub_door_panel.json`.
+
+const NODE_NAME: String = "DoorPanel"
+const PROP: String = "hangar_door"
+const LOOK_FILE: String = "res://xr/hub_door_panel.json"
+const BUTTON_PREFIX: String = "Button_"
+const PLATE: String = "Plate"
+const EDGE: String = "Edge"
+const TITLE: String = "Title"
+const NOTE: String = "Note"
+## Letters stand this far in front of their plate, metres.
+const TEXT_Z_M: float = 0.004
+const THICK_M: float = 0.01
+
+## The face's width and height, metres: the door's side towards the room.
+var face_m: Vector2 = Vector2.ZERO
+## The `door()` buttons drawn now; [] before the first.
+var shown: Array = []
+
+var _look: Dictionary
+var _screen: Dictionary
+var _layers: int
+
+
+## The panel hung on `room`'s `hangar_door` prop, or null when the room has
+## none. `screen` is the stations' look (`HubScreenLook`), for how letters are measured.
+static func on(room: HubRoom, screen: Dictionary, look: Dictionary = load_look()) -> HubDoorPanel:
+	if room == null or not room.is_built() or look.is_empty():
+		return null
+	var prop: Node3D = room.get_node_or_null("Prop_%s" % PROP) as Node3D
+	var size: Vector3 = Vector3.ZERO
+	for each: Dictionary in room.spec.props:
+		if each["id"] == PROP:
+			size = each["size"]
+	if prop == null or size == Vector3.ZERO:
+		return null
+	var made: HubDoorPanel = HubDoorPanel.new(screen, look, HubRoom.LAYER_BIT)
+	made.place(size, prop.transform)
+	prop.add_child(made)
+	return made
+
+
+## Draws hub text `hub`'s `door()` on `panel`; nothing when either is missing.
+static func draw_from(panel: HubDoorPanel, hub: Object) -> void:
+	if panel != null and hub != null and hub.has_method("door"):
+		panel.show_buttons(hub.call("door"))
+
+
+## The look file as a dictionary, colours as `Color`; {} when it cannot be read.
+static func load_look(path: String = LOOK_FILE) -> Dictionary:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	if typeof(data) != TYPE_DICTIONARY:
+		return {}
+	var look: Dictionary = data
+	for key: String in look:
+		if key.ends_with("_color"):
+			var rgb: Array = look[key]
+			look[key] = Color(float(rgb[0]), float(rgb[1]), float(rgb[2]))
+	return look
+
+
+func _init(screen: Dictionary, look: Dictionary, layers: int) -> void:
+	name = NODE_NAME
+	_look = look
+	_layers = layers
+	_screen = screen.duplicate()
+	_screen["pixel_size"] = look["pixel_size"]
+
+
+## Stands on the face of a box of `size` (the prop's, placed at `prop_at` in
+## the room) towards the seat. The face's +z points out of the door.
+func place(size: Vector3, prop_at: Transform3D) -> void:
+	var thin: int = 0 if size.x <= size.z else 2
+	var normal: Vector3 = Vector3.RIGHT if thin == 0 else Vector3.BACK
+	if (prop_at.basis * normal).dot(-prop_at.origin) < 0.0:
+		normal = -normal
+	face_m = Vector2(size.z if thin == 0 else size.x, size.y)
+	transform = Transform3D(Basis.looking_at(-normal, Vector3.UP),
+		normal * (size[thin] * 0.5 + float(_look["lift_m"])))
+
+
+## Draws `buttons` (`HubDoor.buttons`); the same buttons again draw nothing new.
+func show_buttons(buttons: Array) -> void:
+	if buttons == shown:
+		return
+	shown = buttons.duplicate(true)
+	for child: Node in get_children():
+		remove_child(child)
+		child.free()
+	var top: float = face_m.y * 0.5 - float(_look["top_m"])
+	for button: Dictionary in buttons:
+		var made: Node3D = _button(button)
+		var height: float = float(made.get_meta("height_m"))
+		made.position = Vector3(0.0, top - height * 0.5, 0.0)
+		add_child(made)
+		top -= height + float(_look["gap_m"])
+
+
+## The button `id` drawn now, or null.
+func button(id: String) -> Node3D:
+	return get_node_or_null(BUTTON_PREFIX + id) as Node3D
+
+
+## The ids of the buttons drawn now, top to bottom.
+func ids() -> Array[String]:
+	var out: Array[String] = []
+	for child: Node in get_children():
+		if child.name.begins_with(BUTTON_PREFIX):
+			out.append(child.name.trim_prefix(BUTTON_PREFIX))
+	return out
+
+
+## Whether button `id` is framed as selected.
+func is_selected(id: String) -> bool:
+	return button(id) != null and (button(id).get_node(EDGE) as Node3D).visible
+
+
+## Every visible label with how it reads from `eye` (room space), measured as
+## #1359's screens are: {"text", "deg", "px"}.
+func label_sizes(room: HubRoom, eye: Vector3) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for child: Node in find_children("*", "Label3D", true, false):
+		var label: Label3D = child as Label3D
+		if not label.visible or label.text.strip_edges() == "":
+			continue
+		var cap: float = HubScreenMeasure.cap_height_m(label.font_size, label.pixel_size, _screen["cap_height_ratio"])
+		var distance: float = (HubScreenMeasure.in_space_of(label, room).origin - eye).length()
+		found.append({"text": label.text, "deg": HubScreenMeasure.angle_deg(cap, distance),
+			"px": HubScreenMeasure.pixels(cap, distance, _screen["vertical_fov_deg"], _screen["eye_height_px"])})
+	return found
+
+
+## What is wrong with the door read from `eye` (room space), or "": a label
+## under #1359's least angle or pixels, or a button past the door's face.
+func problem(room: HubRoom, eye: Vector3) -> String:
+	for size: Dictionary in label_sizes(room, eye):
+		if float(size["deg"]) < float(_screen["min_text_deg"]) or float(size["px"]) < float(_screen["min_text_px"]):
+			return "\"%s\" reads %.2f° and %.1f px from %s; #1359 asks %.2f° and %d px" % [size["text"], size["deg"],
+				size["px"], eye, _screen["min_text_deg"], int(_screen["min_text_px"])]
+	var inside: Rect2 = Rect2(-face_m * 0.5, face_m).grow(0.0001)
+	for id: String in ids():
+		var edge: Node3D = button(id).get_node(EDGE) as Node3D
+		var half: Vector2 = Vector2(edge.scale.x, edge.scale.y) * 0.5
+		var at: Vector2 = Vector2(button(id).position.x, button(id).position.y)
+		if not inside.encloses(Rect2(at - half, half * 2.0)):
+			return "button %s runs past the door's %.2f by %.2f m face" % [id, face_m.x, face_m.y]
+	return ""
+
+
+## One button: its plate in the main, plain or information colour, its frame
+## when selected, its text and the lines under it, wrapped to its width.
+func _button(data: Dictionary) -> Node3D:
+	var made: Node3D = Node3D.new()
+	made.name = BUTTON_PREFIX + str(data["id"])
+	var width: float = _look["width_m"]
+	var pad: float = _look["pad_m"]
+	var inner: float = width - pad * 2.0
+	var title: Label3D = _label(TITLE, str(data["text"]), int(_look["title_font_size"]), _look["title_color"], inner)
+	var notes: String = "\n".join(data.get("notes", []))
+	var note: Label3D = _label(NOTE, notes, int(_look["note_font_size"]), _look["note_color"], inner)
+	var title_h: float = _height(title, inner)
+	var note_h: float = _height(note, inner) if notes != "" else 0.0
+	var height: float = pad * 2.0 + title_h + (note_h + pad * 0.5 if notes != "" else 0.0)
+	var top: float = height * 0.5 - pad
+	title.position = Vector3(0.0, top - title_h * 0.5, TEXT_Z_M)
+	note.position = Vector3(0.0, top - title_h - pad * 0.5 - note_h * 0.5, TEXT_Z_M)
+	note.visible = notes != ""
+	var color: Color = _look["main_color"] if data["main"] else (_look["button_color"] if data["selectable"] else _look["info_color"])
+	made.add_child(HubFlat.box(Vector3(0.0, 0.0, -THICK_M * 0.5), Vector3(width, height, THICK_M), color, _layers, PLATE))
+	var edge_m: float = _look["edge_m"]
+	var edge: MeshInstance3D = HubFlat.box(Vector3(0.0, 0.0, -THICK_M), Vector3(width + edge_m * 2.0, height + edge_m * 2.0,
+		THICK_M * 0.5), _look["selected_color"], _layers, EDGE)
+	edge.visible = bool(data["selected"])
+	made.add_child(edge)
+	made.add_child(title)
+	made.add_child(note)
+	made.set_meta("height_m", height)
+	return made
+
+
+func _label(part: String, text: String, font_size: int, color: Color, width: float) -> Label3D:
+	var made: Label3D = Label3D.new()
+	made.name = part
+	made.text = text
+	made.pixel_size = float(_look["pixel_size"])
+	made.font_size = font_size
+	made.outline_size = 0
+	made.shaded = false
+	made.double_sided = false
+	made.modulate = color
+	made.layers = _layers
+	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	made.width = width / made.pixel_size
+	made.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	made.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	made.set_meta(HubScreenMeasure.OWN_SPOT, true)  # Read from the door's spot (`problem`), not the seat.
+	return made
+
+
+## How tall `label`'s words stand wrapped to `width` metres, one line at least.
+func _height(label: Label3D, width: float) -> float:
+	var font: Font = ThemeDB.fallback_font
+	var size: Vector2 = font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, width / label.pixel_size,
+		label.font_size, -1, HubCardWords.WRAP_FLAGS)
+	return maxf(size.y, font.get_height(label.font_size)) * label.pixel_size
