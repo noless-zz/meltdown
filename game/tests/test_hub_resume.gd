@@ -3,8 +3,8 @@ extends RefCounted
 ## The hub offers to resume a suspended run (RUN-8, CRW-2, ARC-4, #1106): with no
 ## waiting run the launch page has no resume row and `resume` refuses with the
 ## reason; with one, the row directly above the launch row (#1172) shows the
-## saved level and seed and `resume` gives the action, and the launch row's
-## discard note shows only then.
+## saved level and seed and `resume` gives the action. Launch while a run waits
+## asks first (#1547, `test_hub_launch_ask.gd`).
 
 const SHIP_PATH: String = "res://data/ships/default_ship.json"
 const ROLES_PATH: String = "res://data/crew/roles.json"
@@ -56,8 +56,11 @@ func test_the_file_has_the_resume_words() -> String:
 	var words: HubWords = _words()
 	if HubWords.PLACEHOLDERS.get("resume_row", []) != ["level"] or HubWords.PLACEHOLDERS.get("resume_note", []) != ["seed"]:
 		return "resume_row should take {level} and resume_note {seed} (#1300)"
-	if words.row("resume_row") == "" or words.row("launch_discard_note") == "":
-		return "hub.json lacks resume_row or launch_discard_note"
+	for key: String in ["resume_row", "launch_ask_row", "launch_lost_row", "launch_confirm_row"]:
+		if words.row(key) == "":
+			return "hub.json lacks %s" % key
+	if HubWords.PLACEHOLDERS.has("launch_discard_note"):
+		return "the old discard note is still a hub word (#1547)"
 	return ""
 
 
@@ -127,15 +130,21 @@ func test_pressing_the_resume_row_resumes() -> String:
 	return ""
 
 
-func test_pressing_the_launch_row_launches_while_a_run_waits() -> String:
+func test_pressing_the_launch_row_twice_launches_while_a_run_waits() -> String:
 	var hub: HubText = _hub(_save())
 	var plain: HubText = _hub(null)
 	var launch: int = hub.lines().find(_words().row("launch_row"))
-	if not _select_line(hub, launch) or hub.selected() != {"action": HubText.ACTION_LAUNCH}:
+	if not _select_line(hub, launch) or hub.selected() != {"action": HubText.ACTION_LAUNCH_ASK}:
 		return "the launch row at line %d acts %s" % [launch, str(hub.selected())]
 	var reason: String = hub.press()
+	if reason != "" or not hub.launched.is_empty() or not hub.model.launch_asking:
+		return "the first press gave reason \"%s\", launched %s, asking %s" % [reason, str(hub.launched), hub.model.launch_asking]
+	var confirm: int = hub.lines().find(_words().row("launch_confirm_row"))
+	if not _select_line(hub, confirm) or hub.selected() != {"action": HubText.ACTION_LAUNCH}:
+		return "the confirm row at line %d acts %s" % [confirm, str(hub.selected())]
+	reason = hub.press()
 	if reason != "" or hub.launched.is_empty() or hub.launched != plain.model.launch() or not hub.resumed.is_empty():
-		return "pressing launch gave reason \"%s\", launched %s, resumed %s" % [reason, str(hub.launched), str(hub.resumed)]
+		return "confirming gave reason \"%s\", launched %s, resumed %s" % [reason, str(hub.launched), str(hub.resumed)]
 	return ""
 
 
@@ -151,21 +160,16 @@ func test_no_waiting_run_leaves_the_page_as_before() -> String:
 	return ""
 
 
-## The discard warning is the launch row's note, shown only while it is selected (#1300).
-func test_the_discard_note_sits_under_the_launch_row_only_when_a_run_waits() -> String:
+## The old discard note is gone (#1547): the launch row has no note at all.
+func test_the_launch_row_has_no_discard_note() -> String:
 	var hub: HubText = _hub(_save())
 	var lines: Array[String] = hub.lines()
 	var launch: int = lines.find(_words().row("launch_row"))
-	if launch != lines.size() - 1 or lines.has(_words().row("launch_discard_note")):
-		return "the launch row is not last or the note is a row of its own: %s" % str(lines)
+	if launch != lines.size() - 1:
+		return "the launch row is not last: %s" % str(lines)
 	hub.move(1000)
-	if hub.selected_line() != launch or hub.selected() != {"action": HubText.ACTION_LAUNCH}:
-		return "the last selectable line is %d, launch is %d" % [hub.selected_line(), launch]
-	if hub.note() != _words().row("launch_discard_note"):
-		return "the selected launch row's note is \"%s\"" % hub.note()
-	hub.move(-1)
-	if hub.note() == _words().row("launch_discard_note"):
-		return "the discard note shows under another row"
+	if hub.selected_line() != launch or hub.note() != "":
+		return "the selected launch row (line %d of %d) has the note \"%s\"" % [hub.selected_line(), launch, hub.note()]
 	return ""
 
 

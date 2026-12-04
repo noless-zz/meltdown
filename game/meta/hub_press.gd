@@ -26,9 +26,14 @@ static func act(text: HubText, action: Dictionary) -> String:
 			reason = text.model.strip()
 		HubText.ACTION_FACE:
 			text.show_on(str(action["face"]), "")  # On the switch, so A switches back.
+		HubText.ACTION_LAUNCH_ASK:
+			reason = text.model.launch_check()
+			if reason == "":
+				ask_launch(text)
 		HubText.ACTION_LAUNCH:
 			reason = text.model.launch_check()
 			if reason == "":
+				text.model.launch_asking = false
 				text.launched = text.model.launch()
 		HubText.ACTION_RESUME:
 			var result: Variant = text.model.resume()
@@ -37,3 +42,18 @@ static func act(text: HubText, action: Dictionary) -> String:
 			else:
 				reason = str(result)
 	return reason
+
+
+## The first step of Launch while a run waits (#1547): the rows now ask whether
+## to start a new run, and the selection goes to Resume, so a second press
+## straight after the first resumes rather than scrapping the run.
+static func ask_launch(text: HubText) -> void:
+	text.model.launch_asking = true
+	text.move(0)  # Reads the asking rows.
+	var resume: Dictionary = {"action": HubText.ACTION_RESUME}
+	text.row = 0
+	while text.selected_line() > 0 and text.selected() != resume:
+		text.row += 1
+	if text.selected_line() < 0:
+		text.row = 0
+	text.move(0)

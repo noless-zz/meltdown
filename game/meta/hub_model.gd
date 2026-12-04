@@ -27,6 +27,10 @@ var components: ComponentList
 var ship_data: Dictionary = {}
 ## The suspended run waiting to resume, or null; read only.
 var waiting_run: RunSave = null
+## Launch was chosen while a run waits, and the hub now asks before starting a
+## new run (#1547); cleared by `set_waiting` and by the hub text leaving the
+## station. Never saved.
+var launch_asking: bool = false
 ## The part files' numbers the Workbench shows (#1317); empty until the caller
 ## sets the shipped ones, and then upgrades show no numbers.
 var parts: HubPartInfo = HubPartInfo.new()
@@ -222,6 +226,7 @@ func preview(action: Dictionary) -> Array[Dictionary]:
 ## Tells the model which suspended run waits (`RunSaveStore`'s save), or null for none.
 func set_waiting(save: RunSave) -> void:
 	waiting_run = save
+	launch_asking = false
 
 
 ## Whether a suspended run waits to be resumed.
