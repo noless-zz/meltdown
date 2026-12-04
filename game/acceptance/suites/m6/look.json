@@ -117,6 +117,12 @@
 			"replay": "res://acceptance/replays/frame_budget_flight.replay",
 			"checks": ["final_hash", "skin_from_storage", "no_script_errors"],
 			"expected_hash": 1960961122
+		},
+		{
+			"id": "skin_preview",
+			"replay": "res://acceptance/replays/frame_budget_flight.replay",
+			"checks": ["final_hash", "skin_preview", "no_script_errors"],
+			"expected_hash": 1960961122
 		}
 	]
 }
