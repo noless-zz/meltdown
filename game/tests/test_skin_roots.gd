@@ -198,9 +198,10 @@ func test_without_a_storage_folder_only_the_build_is_listed() -> String:
 
 
 ## Decision record 0014: developer feature only. Outside the skin files, the
-## tests and the acceptance runner, no script reads the pack list or storage.
+## dev menu's Skin entry (#1726), the tests and the acceptance runner, no
+## script reads the pack list or storage.
 func test_no_player_menu_reaches_the_storage_packs() -> String:
-	var allowed: Array[String] = ["res://view/skins.gd", "res://view/skin_roots.gd"]
+	var allowed: Array[String] = ["res://view/skins.gd", "res://view/skin_roots.gd", "res://dev_menu_skin.gd"]
 	var folders: Array[String] = ["res://"]
 	var scanned: int = 0
 	while not folders.is_empty():
