@@ -16,7 +16,7 @@
 		},
 		{
 			"id": "controller_labels",
-			"checks": ["no_script_errors", "control_labels_clear"]
+			"checks": ["no_script_errors", "control_label_poses", "control_labels_clear"]
 		},
 		{
 			"id": "headlight_switch",

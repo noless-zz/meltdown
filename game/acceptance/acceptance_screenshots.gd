@@ -10,6 +10,11 @@ extends RefCounted
 ## replay ends on the same hash with or without screenshots (ARC-2). A
 ## screenshot that cannot be taken is listed as skipped with the reason and
 ## never fails its step.
+##
+## A check may also ask for a named screenshot while it holds something in
+## view for one drawn frame (#1737), such as the hands in a pose: `take_named`
+## saves `<dir>/<suite>/<step>_<name>.png`, listed after the tick screenshots
+## with its name in place of a tick.
 
 const DIR: String = "user://acceptance"
 const KEY_TICKS: String = "screenshot_at_ticks"
@@ -35,6 +40,7 @@ var _ticks: Array[int] = []
 var _at_end: bool = false
 var _end_tick: int = -1
 var _entries: Array[Dictionary] = []
+var _named: Array[Dictionary] = []
 
 
 static func live() -> AcceptanceScreenshots:
@@ -111,6 +117,7 @@ func begin(suite_name: String, step: AcceptanceStep) -> void:
 	_at_end = step.screenshot_at_end
 	_end_tick = -1
 	_entries.clear()
+	_named.clear()
 
 
 ## Called with the session's tick before the runner flies it, and with the
@@ -121,23 +128,33 @@ func take(tick: int, end_tick: int) -> void:
 	if not wanted or _has_entry(tick):
 		return
 	var entry: Dictionary = {"tick": tick, "view": view_name()}
-	var got: Variant = grab.call() if grab.is_valid() else "nothing to take it with"
-	if got is Image:
-		var folder: String = dir.path_join(_suite)
-		var path: String = folder.path_join("%s_%d.png" % [_step_id, tick])
-		DirAccess.make_dir_recursive_absolute(folder)
-		var error: Error = (got as Image).save_png(path)
-		if error == OK:
-			entry["path"] = path
-		else:
-			entry["skipped"] = "cannot write %s: %s" % [path, error_string(error)]
-	else:
-		entry["skipped"] = str(got)
+	_save(entry, "%s_%d.png" % [_step_id, tick])
 	_entries.append(entry)
 
 
+## Saves the last drawn frame as `<step>_<name>.png` for a check that held
+## what it shows for that frame (#1737). `drawn` is whether the renderer really
+## drew it (`AcceptanceFrameHook`); when not, the screenshot is listed as
+## skipped. Returns the entry: {"name", "view", and "path" or "skipped"}. A
+## name already taken in this step keeps its first screenshot.
+func take_named(shot_name: String, drawn: bool) -> Dictionary:
+	for entry: Dictionary in _named:
+		if entry["name"] == shot_name:
+			return entry
+	var entry: Dictionary = {"name": shot_name, "view": view_name()}
+	if not AcceptanceSuite.is_plain_name(shot_name):
+		entry["skipped"] = "'%s' is not a screenshot name (a-z, 0-9, '_' and '-')" % shot_name
+	elif not drawn:
+		entry["skipped"] = "no frame was drawn (headless display or dummy renderer)"
+	else:
+		_save(entry, "%s_%s.png" % [_step_id, shot_name])
+	_named.append(entry)
+	return entry
+
+
 ## The step's screenshots by tick, each with a path or the reason it was
-## skipped, a tick the replay never reached included. Clears them.
+## skipped, a tick the replay never reached included, then the named ones in
+## the order the checks asked for them. Clears them.
 func finish_step() -> Array[Dictionary]:
 	for tick: int in _ticks:
 		if not _has_entry(tick):
@@ -146,10 +163,29 @@ func finish_step() -> Array[Dictionary]:
 		_entries.append({"tick": _end_tick, "skipped": "the replay did not fly to its end"})
 	_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tick"]) < int(b["tick"]))
 	var done: Array[Dictionary] = _entries.duplicate(true)
+	done.append_array(_named.duplicate(true))
 	_entries.clear()
+	_named.clear()
 	_ticks.clear()
 	_at_end = false
 	return done
+
+
+## Grabs the image into `<dir>/<suite>/<file>` and puts its path, or why
+## there is none, in `entry`.
+func _save(entry: Dictionary, file: String) -> void:
+	var got: Variant = grab.call() if grab.is_valid() else "nothing to take it with"
+	if not got is Image:
+		entry["skipped"] = str(got)
+		return
+	var folder: String = dir.path_join(_suite)
+	var path: String = folder.path_join(file)
+	DirAccess.make_dir_recursive_absolute(folder)
+	var error: Error = (got as Image).save_png(path)
+	if error == OK:
+		entry["path"] = path
+	else:
+		entry["skipped"] = "cannot write %s: %s" % [path, error_string(error)]
 
 
 func _has_entry(tick: int) -> bool:
