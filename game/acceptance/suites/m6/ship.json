@@ -70,6 +70,13 @@
 			"replay": "res://acceptance/replays/slot_choice_replace.replay",
 			"checks": ["final_hash", "ship_alive", "slot_popup_sides", "no_script_errors"],
 			"expected_hash": 2581100220
+		},
+		{
+			"id": "reactor_solid",
+			"replay": "res://acceptance/replays/reactor_solid.replay",
+			"checks": ["final_hash", "ship_alive", "reactor_solid", "no_script_errors"],
+			"expected_hash": 2068330045,
+			"screenshot_at_ticks": [62]
 		}
 	]
 }

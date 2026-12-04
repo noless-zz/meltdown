@@ -23,6 +23,10 @@ const REACTOR_CLEARANCE: float = 1.0
 ## Extra room kept between a firing point and the walls, metres, beyond the
 ## ship's radius.
 const WALL_CLEARANCE: float = 1.0
+## Room kept between the ship's hull and an intact reactor when the bot flies
+## round it, metres. Since #1802 the reactor is solid to ships, so a leg that
+## meets it would press the ship against it for good.
+const DETOUR_CLEARANCE: float = 1.5
 
 var _sim: Sim = null
 var _walls: BoxUnion = null
@@ -128,3 +132,37 @@ func line_clears_reactor(from: Vector3, to: Vector3) -> bool:
 ## everything is reached.
 static func reaches_walls(walls: BoxUnion, from: Vector3, point: Vector3, _speed: float) -> bool:
 	return LineOfSight.clear(walls, from, point)
+
+
+## `waypoint`, or a point beside an intact reactor when the straight leg from
+## `from` to `waypoint` would bring a ship of `radius` within DETOUR_CLEARANCE
+## of it (#1802): the ship then goes round on the side it is already on, and
+## takes the leg again once it is clear. The side is the part of `from`'s offset
+## from the centre across the leg; head on, a fixed direction across it, so the
+## same flight picks the same side (ARC-2). Sides the walls do not hold are
+## skipped; with none held, `waypoint` is kept.
+func around_reactor(from: Vector3, waypoint: Vector3, radius: float) -> Vector3:
+	var reactor: ReactorState = _sim.reactor
+	if reactor == null or reactor.destroyed:
+		return waypoint
+	var centre: Vector3 = reactor.position()
+	var reach: float = reactor.radius() + radius + DETOUR_CLEARANCE
+	if Projectile.segment_entry(from, waypoint, centre, reach) < 0.0:
+		return waypoint
+	var leg: Vector3 = waypoint - from
+	var along: Vector3 = leg.normalized() if leg.length_squared() > 0.0 else Vector3.FORWARD
+	var offset: Vector3 = from - centre
+	var across: Vector3 = offset - along * offset.dot(along)
+	var sides: Array[Vector3] = []
+	if across.length_squared() > 0.0001:
+		sides.append(across.normalized())
+	var fixed: Vector3 = along.cross(Vector3.UP)
+	if fixed.length_squared() < 0.0001:
+		fixed = along.cross(Vector3.RIGHT)
+	fixed = fixed.normalized()
+	sides.append_array([fixed, -fixed, along.cross(fixed), -along.cross(fixed)])
+	for side: Vector3 in sides:
+		var point: Vector3 = centre + side * (reach + radius)
+		if _walls.holds(point, radius):
+			return point
+	return waypoint

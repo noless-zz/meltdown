@@ -167,7 +167,8 @@ func _routed_input(ship: ShipState, target: RobotState) -> ShipInput:
 		hold = ENGAGE_DISTANCE if in_sight else 0.0
 	elif not _has_goal:
 		return ShipInput.new()
-	var waypoint: Vector3 = _route.next_waypoint(ship.position, aim, ship.radius)
+	var waypoint: Vector3 = _flank.around_reactor(ship.position,
+		_route.next_waypoint(ship.position, aim, ship.radius), ship.radius)
 	var min_speed: float = -ROUTE_SPEED
 	if waypoint != aim:
 		hold = 0.0
