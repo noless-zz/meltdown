@@ -11,8 +11,9 @@ extends RefCounted
 ## - A `weapon` upgrade fits a primary slot and a `secondary` upgrade a
 ##   secondary slot (#1650); each refuses the other, since the primary trigger
 ##   never spends ammunition and the secondary one does (#1553).
-## - A `module` upgrade fits a utility slot, and only once core knows its module
-##   (`ShipLoadout.UTILITY_MODULE_KINDS`), since the run would reject it otherwise.
+## - A `module` upgrade fits a utility slot, and only when its module has a data
+##   file in the module folders (`ShipLoadout.MODULE_DIRS`, #1796), since the run
+##   would reject it otherwise. A new module file needs no code change (ARC-4).
 ## - A `shield`, `hull` or `engine` upgrade fits only the part slot of its own
 ##   kind, one each, held in `parts`. These slots are separate from the weapon
 ##   and utility slots, so defence and engine upgrades never compete with
@@ -48,7 +49,9 @@ var error: String = ""
 
 ## Returns "" when `fitting` can start a run on the ship of `ship_data` (the
 ## parsed ship file), otherwise one reason naming the slot. Changes nothing.
-static func check(fitting: Fitting, tree: UpgradeTree, crafted: Array[String], ship_data: Dictionary) -> String:
+## Module files are looked for in `module_dirs`.
+static func check(fitting: Fitting, tree: UpgradeTree, crafted: Array[String], ship_data: Dictionary,
+		module_dirs: Array[String] = ShipLoadout.MODULE_DIRS) -> String:
 	var utility_slots: int = int(ship_data.get(ShipTuning.UTILITY_SLOTS_KEY, 0))
 	var seen: Dictionary[String, String] = {}
 	for kind: String in KEYS:
@@ -67,7 +70,7 @@ static func check(fitting: Fitting, tree: UpgradeTree, crafted: Array[String], s
 			if seen.has(id):
 				return "%s: \"%s\" is already fitted in %s" % [field, id, seen[id]]
 			seen[id] = field
-			var reason: String = _slot_reason(kind, tree.get_upgrade(id))
+			var reason: String = _slot_reason(kind, tree.get_upgrade(id), module_dirs)
 			if reason != "":
 				return "%s: %s" % [field, reason]
 	for slot: String in PART_KEYS:
@@ -237,8 +240,9 @@ static func _read_parts(value: Variant, into: Dictionary[String, String]) -> Str
 	return ""
 
 
-## Why `upgrade` cannot go in a slot of `kind`, or "".
-static func _slot_reason(kind: String, upgrade: UpgradeDef) -> String:
+## Why `upgrade` cannot go in a slot of `kind`, or "". A module is refused only
+## when it has no data file in `module_dirs`; the folders are listed only then.
+static func _slot_reason(kind: String, upgrade: UpgradeDef, module_dirs: Array[String]) -> String:
 	if PART_KEYS.has(upgrade.kind):
 		return "\"%s\" is kind %s, it fits only the %s slot" % [upgrade.id, upgrade.kind, upgrade.kind]
 	if kind == SECONDARY and upgrade.kind != "secondary":
@@ -247,9 +251,16 @@ static func _slot_reason(kind: String, upgrade: UpgradeDef) -> String:
 		return "\"%s\" is a %s, only a weapon fits a primary slot" % [upgrade.id, upgrade.kind]
 	if kind == UTILITY and upgrade.kind != "module":
 		return "\"%s\" is a %s, only a module fits a utility slot" % [upgrade.id, upgrade.kind]
-	if kind == UTILITY and not ShipLoadout.UTILITY_MODULE_KINDS.has(upgrade.grants):
+	if kind == UTILITY and not _has_module_file(upgrade.grants, module_dirs):
 		return "\"%s\" grants module \"%s\", which the simulation does not know yet, not fittable yet" % [upgrade.id, upgrade.grants]
 	return ""
+
+
+static func _has_module_file(id: String, module_dirs: Array[String]) -> bool:
+	var names: Array = []
+	for dir: String in module_dirs:
+		names.append_array(DirAccess.get_files_at(dir))
+	return ShipLoadout.module_ids(names).has(id)
 
 
 static func _rejected(reason: String) -> Fitting:

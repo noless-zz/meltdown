@@ -44,11 +44,14 @@ const MINE_SCANNER_MODULE: String = "mine_scanner"
 ## The aim assist module (#1096, CMB-7, CMB-8): while fitted, the ship's shots
 ## bend towards a robot just off the aim (`AimAssist`, `ProjectileHits.fire`).
 const AIM_ASSIST_MODULE: String = "aim_assist"
-## Utility module kinds core knows; any other module id is rejected, naming
-## the field. Look-aim came first (#1042), then the wide radar (#1059), the
-## mine scanner (#1072) and aim assist (#1096).
-const UTILITY_MODULE_KINDS: Array[String] = [LOOK_AIM_MODULE, WIDE_RADAR_MODULE, MINE_SCANNER_MODULE,
-		AIM_ASSIST_MODULE]
+## Folders holding one data file per utility module, `<id>.json` (#1796,
+## ARC-4, CRF-5): the utility modules and the two aim modules. A module is known
+## when it has a file here, so a new module needs no code change. Core opens no
+## files (ARC-1): whoever reads a ship file lists these folders, hands the file
+## names to `module_ids` and checks the loadout with `check_modules`, as it
+## resolves weapons with `resolve`.
+const MODULE_DIRS: Array[String] = ["res://data/utility", "res://data/aim"]
+const MODULE_FILE_SUFFIX: String = ".json"
 
 ## Weapon id of each slot, "" when empty.
 var primary_ids: Array[String] = ["", ""]
@@ -127,9 +130,34 @@ func _read_utility(value: Variant) -> String:
 		var message: String = check_id(field, id)
 		if message != "":
 			return message
-		if not UTILITY_MODULE_KINDS.has(id):
-			return "\"%s\" names module \"%s\", which is not a known utility module" % [field, id]
 		utility_ids.append(id)
+	return ""
+
+
+## The module ids that `file_names` (file names from the `MODULE_DIRS`, in any
+## order and from any number of folders) have data files for: one per
+## `<id>.json` with a valid id, without repeats, sorted so every machine gets the
+## same list (ARC-2).
+static func module_ids(file_names: Array) -> Array[String]:
+	var ids: Array[String] = []
+	for name: Variant in file_names:
+		var file: String = str(name)
+		if not file.ends_with(MODULE_FILE_SUFFIX):
+			continue
+		var id: String = file.trim_suffix(MODULE_FILE_SUFFIX)
+		if check_id("module", id) == "" and not ids.has(id):
+			ids.append(id)
+	ids.sort()
+	return ids
+
+
+## Empty when every utility module has a data file, `known` being the ids
+## `module_ids` gives; otherwise names the slot of the first that has none.
+func check_modules(known: Array[String]) -> String:
+	for slot: int in utility_ids.size():
+		if not known.has(utility_ids[slot]):
+			return "\"loadout.%s[%d]\" names module \"%s\", which is not a known utility module" % [
+				UTILITY_KEY, slot, utility_ids[slot]]
 	return ""
 
 
