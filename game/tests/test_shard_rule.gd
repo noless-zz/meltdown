@@ -5,7 +5,8 @@ extends RefCounted
 
 const ShardRule := preload("res://tests/shard_rule.gd")
 const TESTS_DIR: String = "res://tests"
-const MAX_SHARDS: int = 6
+## CI's shard count: six shared by hash and the last for `ShardRule.SOLO` (#1805).
+const MAX_SHARDS: int = 7
 
 
 func _test_files() -> PackedStringArray:
@@ -17,7 +18,7 @@ func _test_files() -> PackedStringArray:
 	return files
 
 
-func test_every_file_runs_in_exactly_one_shard_for_one_to_six_shards() -> String:
+func test_every_file_runs_in_exactly_one_shard_for_one_to_seven_shards() -> String:
 	var files: PackedStringArray = _test_files()
 	if files.size() < 100:
 		return "expected the real suite, found only %d test files" % files.size()
@@ -33,12 +34,19 @@ func test_every_file_runs_in_exactly_one_shard_for_one_to_six_shards() -> String
 	return ""
 
 
-func test_no_shard_of_six_is_empty_or_lopsided() -> String:
+func test_no_shared_shard_of_seven_is_empty_or_lopsided() -> String:
 	var files: PackedStringArray = _test_files()
-	var sizes: Array[int] = [0, 0, 0, 0, 0, 0]
+	var shared: int = MAX_SHARDS - 1
+	var sizes: Array[int] = []
+	sizes.resize(shared)
+	sizes.fill(0)
+	var placed: int = 0
 	for file: String in files:
-		sizes[ShardRule.shard_of(file, MAX_SHARDS) - 1] += 1
-	var fair: float = float(files.size()) / MAX_SHARDS
+		var shard: int = ShardRule.shard_of(file, MAX_SHARDS)
+		if shard <= shared:
+			sizes[shard - 1] += 1
+			placed += 1
+	var fair: float = float(placed) / shared
 	for size: int in sizes:
 		if size < fair * 0.5 or size > fair * 1.5:
 			return "shard sizes %s are far from %.0f each" % [str(sizes), fair]
@@ -57,10 +65,10 @@ func test_the_hash_is_fnv1a_and_pinned() -> String:
 
 
 func test_a_file_keeps_its_shard_when_others_are_added() -> String:
-	var before: int = ShardRule.shard_of("test_shard_rule.gd", 6)
+	var before: int = ShardRule.shard_of("test_shard_rule.gd", MAX_SHARDS)
 	for i: int in 50:
-		ShardRule.shard_of("test_new_%d.gd" % i, 6)
-	if ShardRule.shard_of("test_shard_rule.gd", 6) != before:
+		ShardRule.shard_of("test_new_%d.gd" % i, MAX_SHARDS)
+	if ShardRule.shard_of("test_shard_rule.gd", MAX_SHARDS) != before:
 		return "shard moved"
 	if ShardRule.shard_of("test_shard_rule.gd", 1) != 1:
 		return "one shard must hold every file"
@@ -91,4 +99,23 @@ func test_malformed_shards_are_refused() -> String:
 			return "%s was accepted" % bad
 	if ShardRule.parse(PackedStringArray(["--shard"]))["error"] == "":
 		return "--shard with no value was accepted"
+	return ""
+
+
+## A slow file gets the last shard to itself (#1805), and the other files keep
+## the shards six shards gave them, so no failure moves to another shard.
+func test_solo_files_run_alone_in_the_last_shard() -> String:
+	var files: PackedStringArray = _test_files()
+	for solo: String in ShardRule.SOLO:
+		if not files.has(solo):
+			return "%s is listed as solo but is not a test file" % solo
+	for file: String in files:
+		var shard: int = ShardRule.shard_of(file, MAX_SHARDS)
+		if ShardRule.SOLO.has(file):
+			if shard != MAX_SHARDS:
+				return "%s runs in shard %d, not alone in %d" % [file, shard, MAX_SHARDS]
+		elif shard == MAX_SHARDS:
+			return "%s shares the solo shard" % file
+		elif shard != ShardRule.file_hash(file) % 6 + 1:
+			return "%s moved to shard %d" % [file, shard]
 	return ""

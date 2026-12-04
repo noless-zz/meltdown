@@ -64,7 +64,8 @@ var _fallback: BotFallback = null
 var _stall: BotStall = null
 ## A miner to hold at before the reactor (#1084); null unless a recording sets one.
 var _rescue: BotRescue = null
-## Preset-1 mode (#1609, CMF-5): no roll and slow turns, `BotComfort.limit`.
+## Preset-1 mode (#1609, CMF-5): no roll and slow turns, `BotComfort.limit`,
+## and the guns aimed by look-aim as preset 1 has it (#1805, `BotLookAim`).
 var preset_one: bool = false
 
 
@@ -100,7 +101,19 @@ func set_rescue_goal(miner: Vector3i) -> void:
 ## limited to what a preset-1 pilot could send when `preset_one` is on.
 func next_input(tick: int) -> ShipInput:
 	var input: ShipInput = _free_input(tick)
-	return BotComfort.limit(input) if preset_one else input
+	if not preset_one:
+		return input
+	input = BotComfort.limit(input)
+	if _sim == null or _ship_index < 0 or _ship_index >= _sim.ships.size() \
+			or _sim.ships[_ship_index].is_destroyed():
+		return input
+	# The same robot `_free_input` answers, so the guns and the nose agree.
+	var ship: ShipState = _sim.ships[_ship_index]
+	var target: RobotState = nearest_robot(ship.position)
+	if _route != null:
+		target = _target_in_level(ship, target)
+	var in_sight: bool = target != null and (_route == null or shot_reaches(ship, target.position))
+	return BotLookAim.apply(input, ship, target, in_sight)
 
 
 func _free_input(_tick: int) -> ShipInput:

@@ -96,14 +96,16 @@ jobs:
     # The unit tests in parallel parts, each file in one part by its name
     # (tests/shard_rule.gd, issue #1636). One run took 13 to 23 minutes. The
     # count here and SHARD_COUNT in the "Unit tests (headless)" job must match.
-    name: Unit tests shard ${{ matrix.shard }}/6
+    # The last shard runs only the files in ShardRule.SOLO, slow enough to get
+    # a shard of their own (#1805); the others share shards 1 to 6 as before.
+    name: Unit tests shard ${{ matrix.shard }}/7
     runs-on: ubuntu-latest
     needs: scope
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
         if: needs.scope.outputs.devlog_only != 'true'
@@ -134,7 +136,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p build
-          godot --headless --path game -s res://tests/run_tests.gd -- --shard=${{ matrix.shard }}/6 2>&1 | tee build/shard.log
+          godot --headless --path game -s res://tests/run_tests.gd -- --shard=${{ matrix.shard }}/7 2>&1 | tee build/shard.log
           # Only the totals and timings go on to the summary job.
           grep -E '^(Shard |[0-9]+ tests, |SLOW |Total time )' build/shard.log > "build/shard-${{ matrix.shard }}.txt"
 
@@ -155,7 +157,7 @@ jobs:
     if: ${{ !cancelled() }}
     timeout-minutes: 5
     env:
-      SHARD_COUNT: 6
+      SHARD_COUNT: 7
     outputs:
       devlog_only: ${{ needs.scope.outputs.devlog_only }}
     steps:

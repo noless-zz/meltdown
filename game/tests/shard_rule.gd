@@ -3,12 +3,18 @@ extends RefCounted
 ## Which part of a sharded test run a test file belongs to (issue #1636).
 ##
 ## CI runs the unit tests as parallel jobs, each given `--shard=<i>/<n>`. A file
-## goes to shard `fnv1a(name) % n + 1`: the rule depends on the file's name only,
+## goes to shard `fnv1a(name) % (n - 1) + 1`, or the last shard if it is listed
+## in `SOLO`: the rule depends on the file's name only,
 ## so adding or removing other files never moves it, and a failure seen in one
 ## shard is found in the same shard on the next run. The hash is written out here
 ## instead of `String.hash()` so an engine update cannot reshuffle the shards.
 
 const FLAG: String = "--shard"
+## Test files slow enough to get a shard of their own (#1805): with more than
+## one shard, each listed file runs in the last shard, alone with the others
+## listed, and every other file shares the rest by its hash. With CI's seven
+## shards the other files land exactly where six shards put them before.
+const SOLO: Array[String] = ["test_bot_preset_one_robots.gd"]
 const FNV_OFFSET: int = 2166136261
 const FNV_PRIME: int = 16777619
 const MASK_32: int = 0xFFFFFFFF
@@ -22,11 +28,14 @@ static func file_hash(file: String) -> int:
 	return value
 
 
-## The shard, 1 to `count`, that runs `file`.
+## The shard, 1 to `count`, that runs `file`: the last for a `SOLO` file,
+## otherwise one of the shards before it by the file's hash.
 static func shard_of(file: String, count: int) -> int:
 	if count <= 1:
 		return 1
-	return file_hash(file) % count + 1
+	if SOLO.has(file):
+		return count
+	return file_hash(file) % (count - 1) + 1
 
 
 ## Whether shard `index` of `count` runs `file`.
