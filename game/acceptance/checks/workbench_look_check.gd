@@ -158,7 +158,7 @@ static func icon_deg(view: HubTreeView, seat: Node) -> float:
 	var least: float = INF
 	for id: String in view.nodes:
 		var icon: HubIcon = view.nodes[id].get_node("Icon") as HubIcon
-		var at: Transform3D = HubScreenMeasure.in_space_of(icon, seat)
+		var at: Transform3D = HubScreenMeasure.from_seat(icon, seat)
 		least = minf(least, HubScreenMeasure.angle_deg(icon.size_m * at.basis.get_scale().y, at.origin.length()))
 	return least
 
@@ -168,7 +168,7 @@ static func icon_deg(view: HubTreeView, seat: Node) -> float:
 static func target_deg(view: HubTreeView, seat: Node, across: float) -> float:
 	var least: float = INF
 	for id: String in view.nodes:
-		var at: Transform3D = HubScreenMeasure.in_space_of(view.nodes[id], seat)
+		var at: Transform3D = HubScreenMeasure.from_seat(view.nodes[id], seat)
 		least = minf(least, HubScreenMeasure.angle_deg(across * at.basis.get_scale().y, at.origin.length()))
 	return least
 

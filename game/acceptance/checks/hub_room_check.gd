@@ -10,7 +10,7 @@ extends RefCounted
 ## through the scene's own `apply_controls` and `advance_frame`, as a lost run
 ## opens the hub, with the profile and fitting kept in scratch files. The hub
 ## must then be open in the home base room, with its six stations present and
-## each in reach of the seat, at most 8 lights, and the camera drawing the room
+## each in reach of the seat or of its place (#1772), at most 8 lights, and the camera drawing the room
 ## alone. Closing the hub must hide the room and give the camera back its view.
 ## The pilot's ship must stand on the cradle. With the room open, two frames
 ## are drawn and saved beside the replay screenshots, so a reviewer can see the
@@ -96,7 +96,10 @@ static func judge_open_room(main: Node, hub: HubWiring, measurements: Dictionary
 	for id: String in HubRoomSpec.STATION_IDS:
 		if not points.has(id):
 			return [AcceptanceReport.RESULT_FAIL, "the room has no %s station" % id]
-		var problem: String = room.spec.reach_problem(points[id])
+		var from_eye: Vector3 = points[id]  # Reach is from the seat, or from the station's place (#1772).
+		if hub.hop != null:
+			from_eye = hub.hop.places.eye(hub.hop.places.index_of(id)).affine_inverse() * from_eye
+		var problem: String = room.spec.reach_problem(from_eye)
 		if problem != "":
 			return [AcceptanceReport.RESULT_FAIL, "the %s station is out of reach: %s" % [id, problem]]
 	if room.light_count() > HubRoomSpec.MAX_LIGHTS:

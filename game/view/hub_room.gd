@@ -37,6 +37,9 @@ const MAX_DRAW_CALLS: int = 60
 var spec: HubRoomSpec = null
 ## The rescued miners in the tavern (#1769); null when the room has none.
 var crowd: HubTavernCrowd = null
+## Where the pilot's eye is in the room's space: the seat at its origin,
+## unless the pilot stands at a station's place (#1772, set by `xr/`'s hops).
+var pilot_eye: Transform3D = Transform3D.IDENTITY
 
 var _environment: Environment = null
 var _camera: Camera3D = null

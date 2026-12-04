@@ -182,8 +182,9 @@ func _check_open_and_launch(main: Node) -> String:
 		return "opening: %s" % verdict[1]
 	if camera.environment == null or camera.environment == flying_environment:
 		return "the room's environment is not on the camera"
-	if not hub.room.transform.is_equal_approx(RigViews.head_point(main.get("head_recentre"))):
-		return "the room is not at the seat's head point"
+	var head: Transform3D = RigViews.head_point(main.get("head_recentre"))
+	if not hub.room.transform.is_equal_approx(hub.hop.room_at(head) if hub.hop != null else head):
+		return "the room does not put the seat's head point at the pilot's place"
 	if not AcceptanceCraftAndFitCheck.press_row(main, hub, {"action": HubText.ACTION_LAUNCH}) or hub.is_open():
 		return "the launch row did not leave the hub: %s" % hub.panel.reason_text()
 	if hub.room.visible or camera.cull_mask != flying_mask or camera.environment != flying_environment:

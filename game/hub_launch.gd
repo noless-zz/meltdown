@@ -19,7 +19,8 @@ extends RefCounted
 ## while they are, the room's cover cannot clear (`advance`'s `held`). It never
 ## stops or goes back either (CMF-8): it follows the fade, and once it would
 ## pass what is left of the cover it eases towards clear instead, by
-## `HOLD_SECONDS`, so it still lightens every frame.
+## `HOLD_SECONDS`, so it still lightens every frame. A hop between stations
+## (#1772, `HubHop`) hands its own cover in through `cover`, shown on the same quad.
 
 const ROOM_OVERLAY_NAME: String = "HubFadeOverlay"
 ## How quickly a held arrival cover eases towards clear: it keeps exp(-t / HOLD_SECONDS) of itself after t seconds.
@@ -36,6 +37,8 @@ var sound: LaunchSound = null
 var _ship: ShipModel = null
 ## The least the cover shows this frame, 0..1: the arrival's, held while the base is built.
 var _floor: float = 0.0
+## A hop's cover over the room this frame, 0..1, set before `advance` (#1772).
+var cover: float = 0.0
 
 
 ## Hangs the room's fade quad on `camera` and the sound on `room`'s ship.
@@ -98,7 +101,7 @@ func is_launching() -> bool:
 
 ## The fade's opacity this frame, 0..1.
 func alpha() -> float:
-	return maxf(fade.alpha(), _floor)
+	return maxf(maxf(fade.alpha(), _floor), cover)
 
 
 ## Whether the arrival's cover is being held above the fade's own.

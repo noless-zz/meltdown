@@ -18,7 +18,9 @@ extends RefCounted
 ## `min_contrast`, when a word runs off its screen's face, when a screen
 ## material emits more than
 ## `max_screen_emission` or as much as the room's brightest other glow, or
-## when the station that A would use, or the one in use, has no frame.
+## when the station that A would use, or the one in use, has no frame. With
+## the stations at their places (#1772) the eye is the pilot's at the place,
+## and only that station's words are read.
 ##
 ## The sizes are measured from the scene's nodes and projected at the Quest
 ## 3's resolution, not read back from a rendered image: the headless runner
@@ -113,7 +115,10 @@ static func glow(material: Dictionary) -> float:
 static func judge_view(room: HubRoom, stations: HubStations, look: Dictionary, where: String,
 		worst: Dictionary) -> String:
 	var problem: String = ""
-	for sized: Dictionary in HubScreenMeasure.label_sizes(room, room, look["cap_height_ratio"], look["vertical_fov_deg"],
+	var marked: String = stations.in_use if stations.in_use != "" else stations.highlighted_id()
+	# Standing at a station's place (#1772), the pilot reads that station; the others are across the room.
+	var read: Node = room if room.pilot_eye == Transform3D.IDENTITY else room.get_node("Station_%s" % marked)
+	for sized: Dictionary in HubScreenMeasure.label_sizes(read, room, look["cap_height_ratio"], look["vertical_fov_deg"],
 			look["eye_height_px"]):
 		if float(sized["px"]) < float(worst["px"]):
 			worst.merge({"deg": sized["deg"], "px": sized["px"], "text": sized["text"], "where": where}, true)
@@ -135,7 +140,6 @@ static func judge_view(room: HubRoom, stations: HubStations, look: Dictionary, w
 			worst["contrast"] = minf(float(worst["contrast"]), ratio)
 			if problem == "" and ratio < float(look["min_contrast"]):
 				problem = "\"%s\" on the %s screen has contrast %.1f:1, under %s:1" % [label.text, id, ratio, look["min_contrast"]]
-	var marked: String = stations.in_use if stations.in_use != "" else stations.highlighted_id()
 	if problem == "" and not stations.screen(marked).framed():
 		problem = "the %s station is chosen but has no frame (%s)" % [marked, where]
 	return problem

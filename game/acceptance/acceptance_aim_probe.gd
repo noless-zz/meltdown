@@ -112,6 +112,7 @@ static func stations_problem(main: Node, rig: Node, hub: HubWiring, hand: String
 	var points: Dictionary[String, Vector3] = room.station_points()
 	for i: int in stations.ids.size():
 		var id: String = stations.ids[i]
+		AcceptanceCraftAndFitCheck.wait_hopped(main, hub)  # The room moves at a hop's cut (#1772).
 		var target: Vector3 = room.transform * points[id]
 		var decoy: Vector3 = room.transform * points[stations.ids[(i + 1) % stations.ids.size()]]
 		AimHand.script_pose(rig, hand, aim(room.transform * Vector3(side(hand, 0.2), -0.4, -0.3), target))
