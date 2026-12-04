@@ -70,9 +70,13 @@ func test_the_core_accepts_the_wide_radar_and_still_refuses_an_unknown_module() 
 	var radar: ShipLoadout = ShipLoadout.from_data({"utility": [ShipLoadout.WIDE_RADAR_MODULE]})
 	if radar.error != "" or radar.utility_ids != ([ShipLoadout.WIDE_RADAR_MODULE] as Array[String]):
 		return "wide_radar gave '%s' %s" % [radar.error, radar.utility_ids]
+	var known: Array[String] = SpawnLoader.module_ids(ShipLoadout.MODULE_DIRS)
+	if radar.check_modules(known) != "":
+		return "wide_radar has no module file: %s" % radar.check_modules(known)
+	# Refused by the module files, not by a list in code (#1796).
 	var unknown: ShipLoadout = ShipLoadout.from_data({"utility": ["deep_sonar"]})
-	if unknown.error.find("\"loadout.utility[0]\"") < 0:
-		return "deep_sonar gave '%s'" % unknown.error
+	if unknown.check_modules(known).find("\"loadout.utility[0]\"") < 0:
+		return "deep_sonar gave '%s'" % unknown.check_modules(known)
 	return ""
 
 

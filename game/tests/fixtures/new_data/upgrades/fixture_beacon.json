@@ -1,0 +1,12 @@
+{
+	"id": "fixture_beacon",
+	"name": "Fixture Beacon",
+	"branch": "utility",
+	"kind": "module",
+	"tier": 1,
+	"requires": [],
+	"cost": {
+		"cell_salts": 1
+	},
+	"grants": "fixture_beacon"
+}
