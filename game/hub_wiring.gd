@@ -18,8 +18,8 @@ extends RefCounted
 ## 0009): the ship gets neutral input and the aiming hand's stick and lower button
 ## (`AimHand`: right and A, or left and X when left-handed, #1496) drive the hub
 ## through named actions. Every craft and fit is saved at once. It changes only
-## the profile and fitting it was handed (MP-2), hands the comfort preset only
-## to the walk (ARC-3), and sits beside `main.gd`.
+## the profile and fitting it was handed (MP-2), reads no comfort setting (the
+## walk it is handed does, ARC-3), and sits beside `main.gd`.
 ##
 ## Around the pilot it shows the home base room (#1298, `HubRoom`, decision
 ## record 0012) at the head point, with one figure per rescued miner in its
@@ -40,7 +40,7 @@ var panel: HubPanel = null
 var stations: HubStations = null
 ## The hops between the stations' places (#1772); null when the room or its places were not read.
 var hop: HubHop = null
-## The free walk's controls and preset (#1774); `attach` hands them over.
+## The free walk's controls and preset (#1774); `attach` is handed it.
 var walking: HubWalking = HubWalking.new()
 ## Their sounds (#1401); null without stations.
 var sounds: HubStationSounds = null
@@ -66,11 +66,11 @@ var _actions: Dictionary = {}
 var _camera: Camera3D = null
 
 
-## Hangs the panel, the room and its stations under `rig`; once only, with the walk's preset and layout.
-func attach(rig: Node3D, comfort: ComfortWiring = null, mapping: ThumbstickMapping = null) -> void:
+## Hangs the panel, the room and its stations under `rig`; once only, with `p_walking`.
+func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 	if panel != null or rig == null:
 		return
-	walking = HubWalking.new(comfort, mapping)
+	walking = p_walking if p_walking != null else walking
 	panel = HubPanel.new()
 	rig.add_child(panel)
 	room = HubRoom.new()

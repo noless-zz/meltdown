@@ -107,7 +107,7 @@ static func press_row(main: Node, hub: HubWiring, want: Dictionary) -> bool:
 			if choose_station(main, hub, hub.stations.highlighted_id()) and press_in_station(main, hub, want):
 				return true
 			leave_station(main, hub)  # Back to choosing, then on to the next station.
-			_tap(main, {}, STICK_RIGHT)
+			step_station(main, hub)
 		return false
 	var last: int = -2
 	for i: int in MAX_MOVES:
@@ -134,12 +134,29 @@ static func choose_station(main: Node, hub: HubWiring, id: String) -> bool:
 	for i: int in hub.stations.ids.size():
 		if hub.stations.highlighted_id() == id:
 			break
-		_tap(main, {}, STICK_RIGHT)
+		step_station(main, hub)
 	if hub.stations.highlighted_id() != id:
 		return false
 	_tap(main, A, Vector2.ZERO)
 	wait_hopped(main, hub)
 	return hub.stations.in_use == id
+
+
+## Chooses the next station in the stick's order as the pilot would: stick
+## right, or on presets 2 to 4, where that stick turns the walking pilot
+## (#1774), by pointing the aiming hand at it for a frame.
+static func step_station(main: Node, hub: HubWiring) -> void:
+	if not hub.walking.free_for(hub.hop):
+		_tap(main, {}, STICK_RIGHT)
+		return
+	var stations: HubStations = hub.stations
+	var next: String = stations.ids[(stations.highlighted + 1) % stations.ids.size()]
+	var rig: Node = main.get_node("XRRig")
+	var hand_at: Vector3 = hub.room.transform * (hub.room.pilot_eye * Vector3(0.2, -0.4, -0.3))
+	AimHand.script_pose(rig, hub.aiming.hand(), AcceptanceAimProbe.aim(hand_at,
+		hub.room.transform * hub.room.station_points()[next]))
+	_frame(main, {}, Vector2.ZERO)
+	AimHand.clear_scripted(rig)
 
 
 ## Stick left until no station is in use: the Workbench flips back through

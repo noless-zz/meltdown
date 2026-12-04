@@ -110,3 +110,20 @@ func test_the_vignette_reads_the_walk_by_the_presets_row() -> String:
 		return "standing still asked for a vignette"
 	wiring.advance_walk(ComfortPresetFiles.load_number(4), Vector2(deg_to_rad(90.0), 1.4), FRAME)
 	return "" if wiring.shown == 0.0 else "preset 4 showed a vignette while walking"
+
+
+func test_standing_by_a_station_does_not_undo_a_station_chosen_by_pointing() -> String:
+	var opened: Array = PLACES_TEST._open_placed()
+	var room: HubRoom = opened[0]
+	var stations: HubStations = opened[1]
+	var hop: HubHop = opened[2]
+	var walking: HubWalking = _walking(3)
+	_frames(walking, hop, stations, {}, 2)  # Standing at the opening place.
+	var standing_by: String = stations.highlighted_id()
+	var other: String = stations.ids[(stations.highlighted + 1) % stations.ids.size()]
+	stations.highlighted = stations.ids.find(other)  # As the aim's pick does.
+	_frames(walking, hop, stations, {}, 2)
+	var problem: String = "" if stations.highlighted_id() == other else \
+			"standing by %s took the choice back from %s" % [standing_by, other]
+	room.free()
+	return problem

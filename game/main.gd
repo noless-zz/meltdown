@@ -92,7 +92,7 @@ func _ready() -> void:
 	map.attach($XRRig, mapping, level_start.crew_totals_for)  # A Surveyor reveals the level (#1393).
 	meltdown.attach(self, session, map.route_wiring)  # One route search for map and arrow (#695).
 	destroyed.attach($XRRig, boost_haptics.left_controller, boost_haptics.right_controller, level_start)  # #1376.
-	hub.attach($XRRig, comfort, mapping)  # The walk turns as the preset does (#1774).
+	hub.attach($XRRig, HubWalking.new(comfort, mapping))  # The walk turns as the preset does (#1774).
 	if opens_hub: StartChoice.open_hub(hub, level_start, destroyed)  # After `destroyed` and the hub attach.
 	place_rig()
 	InstallerProbe.run_if_requested()  # Debug builds, only when asked (#130).

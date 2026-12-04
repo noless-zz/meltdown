@@ -21,6 +21,10 @@ extends RefCounted
 var comfort: ComfortWiring = null
 var mapping: ThumbstickMapping = null
 var _values: Dictionary = {}
+## The station whose spot the pilot stood by last frame: only stepping up to a
+## new one chooses it, so a station chosen by pointing is not undone by
+## standing still by another.
+var _near: String = ""
 
 
 func _init(p_comfort: ComfortWiring = null, p_mapping: ThumbstickMapping = null) -> void:
@@ -69,10 +73,11 @@ func step(hop: HubHop, stations: HubStations, seconds: float, still: bool) -> vo
 	var turn: float = -input.turn().y / ThumbstickMapping.MAX_YAW_RATE
 	hop.walk.step(comfort.preset, move, turn, seconds)
 	var near: String = hop.walk.near_station()
-	if near != "" and near != stations.highlighted_id():
+	if near != _near and near != "" and near != stations.highlighted_id():
 		stations.highlighted = stations.ids.find(near)
 		hop.settle(near)
 		stations.redraw()
+	_near = near
 
 
 ## The walk's motion for the vignette: x the turn in rad/s, y the speed in
