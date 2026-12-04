@@ -181,7 +181,7 @@ func test_the_judge_skips_when_nothing_is_drawn_and_fails_a_broken_view() -> Str
 	var work: SkinPreviewShots = SkinPreviewShots.new()
 	work.done = true
 	work.wanted = ["a_normal"]
-	work.shown = [{"view": "a", "lighting": "normal", "problem": "", "screenshot": "skipped"}]
+	work.shown = [{"shot": "a_normal", "problem": "", "screenshot": "skipped"}]
 	var verdict: Array = CHECK.judge(work, {})
 	if verdict[0] != AcceptanceReport.RESULT_SKIPPED:
 		return "nothing drawn was judged %s" % [verdict]

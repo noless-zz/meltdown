@@ -8,7 +8,8 @@ extends RefCounted
 ##      "checks": ["final_hash", "skin_preview", "no_script_errors"], "expected_hash": ...}
 ##
 ## Its frame work (`SkinPreviewShots`) opens the skin preview scene with
-## `default` and saves one screenshot per view and lighting. Every view must
+## `default` and saves one screenshot per view and lighting, one with T
+## toggled to `default` and one of the pass / fail panel (#1816). Every view must
 ## build; a display that draws nothing reports the check skipped, never
 ## passed. The preview is presentation only, so `final_hash` shows the flight
 ## is untouched.
@@ -44,14 +45,13 @@ static func judge(work: SkinPreviewShots, measurements: Dictionary) -> Array:
 		return [AcceptanceReport.RESULT_FAIL, "the views were not all shown"]
 	var shots: Dictionary = {}
 	for each: Dictionary in work.shown:
-		shots["%s_%s" % [each["view"], each["lighting"]]] = each["screenshot"]
+		shots[each["shot"]] = each["screenshot"]
 	measurements["screenshots"] = shots
 	if work.shown.is_empty() or work.shown.size() != work.wanted.size():
-		return [AcceptanceReport.RESULT_FAIL, "%d of %d views shown" % [work.shown.size(), work.wanted.size()]]
+		return [AcceptanceReport.RESULT_FAIL, "%d of %d shots taken" % [work.shown.size(), work.wanted.size()]]
 	for each: Dictionary in work.shown:
 		if str(each["problem"]) != "":
-			return [AcceptanceReport.RESULT_FAIL, "%s under %s lighting: %s" % [each["view"], each["lighting"],
-					each["problem"]]]
+			return [AcceptanceReport.RESULT_FAIL, "%s: %s" % [each["shot"], each["problem"]]]
 	if not work.drawn:
-		return [AcceptanceReport.RESULT_SKIPPED, "%d views built; headless display: nothing is drawn" % work.shown.size()]
-	return [AcceptanceReport.RESULT_PASS, "%d views and lightings drawn with default and saved" % work.shown.size()]
+		return [AcceptanceReport.RESULT_SKIPPED, "%d shots built; headless display: nothing is drawn" % work.shown.size()]
+	return [AcceptanceReport.RESULT_PASS, "%d shots of views, toggle and panel drawn with default and saved" % work.shown.size()]

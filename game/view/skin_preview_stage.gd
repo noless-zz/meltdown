@@ -9,6 +9,8 @@ extends Node3D
 ## `MeltdownWalls` look at `emergency_seconds` after the reactor's death. A
 ## base view is the `HubRoom`, with its own lights, ship on the cradle and
 ## environment. A view with a `cockpit_preset` seats that cockpit at the camera.
+## A mine view's `props` (a hazard, a pickup, a robot) are drawn by the game's
+## own views (`SkinPreviewProps`, #1816).
 ##
 ## The cockpit is built in `xr/`, which a view may not depend on, so the scene
 ## hands this stage a `cockpit_builder` (`Callable(preset: int) -> Node3D`).
@@ -103,7 +105,9 @@ func _build_mine(view: Dictionary) -> String:
 	lamp.place(view["camera"])
 	var seconds: float = float(_views["emergency_seconds"]) if lighting == SkinPreviewViews.EMERGENCY else -1.0
 	_level.meltdown_walls.show(seconds)
-	return ""
+	var props: Array[Dictionary] = []
+	props.assign(view["props"])
+	return SkinPreviewProps.build(props, _content, (view["camera"] as Transform3D).origin)
 
 
 func _build_base() -> String:

@@ -137,6 +137,15 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
   emergency lighting, because the game draws none there.
+- T switches between your pack and `default` on the same view, so you can compare before
+  and after; the caption says which one is shown.
+- The panel in the top right says whether the pack is usable, each line PASS or FAIL with
+  what was measured: the texture memory against the budget (the same number the game
+  refuses a pack over), whether the pack names only skin surfaces (so hazards, pickups and
+  robots stay as the game draws them), and whether the game's loader takes the pack. P
+  hides and shows it.
+- The tunnel view has a hazard (a fire), a pickup and a robot in it, drawn as in a run, so
+  you can see by eye that they still stand out against your walls (SKN-2).
 
 The pack is loaded exactly as the game loads it, so a pack the game would refuse is refused
 here too: the caption shows the reason and the preview carries on with `default` (SKN-3).
@@ -145,7 +154,8 @@ or add a view there, no code needed.
 
 The same scene is a step of the m6 acceptance suite (`skin_preview` in
 `game/acceptance/suites/m6/look.json`): it saves one screenshot per view and lighting with
-`default`, as `m6/skin_preview_<view>_<lighting>.png` among the run's screenshots. Where
+`default`, as `m6/skin_preview_<view>_<lighting>.png` among the run's screenshots, then
+`m6/skin_preview_toggled_default.png` after T and `m6/skin_preview_panel.png` with the panel. Where
 nothing can be drawn (a headless machine) the step reports skipped, never passed.
 
 ## 5. Send it to the headset

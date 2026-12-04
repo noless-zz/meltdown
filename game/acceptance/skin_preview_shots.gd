@@ -6,8 +6,11 @@ extends RefCounted
 ## `default` inside the running game, drawing off screen at `SHOT_SIZE`, and
 ## shows every view under every lighting it lists, in data order. Each one
 ## waits `SETTLE_FRAMES` drawn frames and saves what the preview's own viewport
-## drew as `<step id>_<view>_<lighting>.png` under `m6/`. On a headless
-## display nothing is drawn: no file is written and every shot says skipped.
+## drew as `<step id>_<view>_<lighting>.png` under `m6/`, with the checks panel
+## hidden. Then two more on the first view (#1816): `<step id>_toggled_default`
+## after T switched the pack to `default`, and `<step id>_panel` with the
+## candidate back and the pass / fail panel shown. On a headless display
+## nothing is drawn: no file is written and every shot says skipped.
 ## The scene is freed and `default` put back when the step ends, whatever
 ## happened.
 
@@ -17,15 +20,18 @@ const SHOT_SIZE: Vector2i = Vector2i(1280, 720)
 ## Drawn frames to wait after a view is built, so its first frame (shader
 ## compiles, the walls' detail fade) is not the one saved.
 const SETTLE_FRAMES: int = 4
+const TOGGLED: String = "toggled_default"
+const PANEL: String = "panel"
 
 ## Why the work could not be done, or "".
 var error: String = ""
 var done: bool = false
 ## Whether any frame was really drawn.
 var drawn: bool = false
-## Each view and lighting shown: {"view", "lighting", "problem", "screenshot"}.
+## Each shot taken: {"shot", "problem", "screenshot"}.
 var shown: Array[Dictionary] = []
-## Every view and lighting the data lists, as "<view>_<lighting>".
+## Every shot to take: "<view>_<lighting>" for each view and lighting the data
+## lists, then `TOGGLED` and `PANEL`.
 var wanted: Array[String] = []
 
 var _preview: SkinPreview = null
@@ -34,6 +40,8 @@ var _runner: AcceptanceRunner = null
 var _step_id: String = ""
 var _index: int = 0
 var _frames: int = 0
+## Per entry of `wanted`: {"view": index, "lighting", "toggled": bool, "panel": bool}.
+var _plan: Array[Dictionary] = []
 
 
 ## Opens the preview in the runner's scene and starts showing the views.
@@ -57,9 +65,7 @@ static func start(runner: AcceptanceRunner, step_id: String, hook: AcceptanceFra
 		return work._fail("the preview did not open: %s" % problem)
 	if work._preview.refusal != "":
 		return work._fail("default was refused: %s" % work._preview.refusal)
-	for view: Dictionary in work._preview.views():
-		for lighting: String in view["lightings"]:
-			work.wanted.append("%s_%s" % [view["id"], lighting])
+	work._make_plan()
 	work._show_next()
 	return work
 
@@ -82,17 +88,35 @@ func _fail(why: String) -> SkinPreviewShots:
 	return self
 
 
+func _make_plan() -> void:
+	var views: Array[Dictionary] = _preview.views()
+	for index: int in views.size():
+		for lighting: String in views[index]["lightings"]:
+			wanted.append("%s_%s" % [views[index]["id"], lighting])
+			_plan.append({"view": index, "lighting": lighting, "toggled": false, "panel": false})
+	wanted.append(TOGGLED)
+	_plan.append({"view": 0, "lighting": SkinPreviewViews.NORMAL, "toggled": true, "panel": false})
+	wanted.append(PANEL)
+	_plan.append({"view": 0, "lighting": SkinPreviewViews.NORMAL, "toggled": false, "panel": true})
+
+
 func _show_next() -> void:
 	if _index >= wanted.size():
 		done = true
 		return
-	var pair: PackedStringArray = _pair(_index)
-	var index: int = _view_index(pair[0])
-	var problem: String = _preview.show_view(index, pair[1])
-	if problem == "" and _preview.stage().lighting != pair[1]:
-		problem = "%s showed %s lighting, not %s" % [pair[0], _preview.stage().lighting, pair[1]]
+	var shot: Dictionary = _plan[_index]
+	_preview.show_panel(shot["panel"])
+	if _preview.showing_default != bool(shot["toggled"]):
+		_preview.toggle_default()
+	var problem: String = _preview.show_view(int(shot["view"]), shot["lighting"])
+	if problem == "" and _preview.stage().lighting != shot["lighting"]:
+		problem = "%s showed %s lighting, not %s" % [wanted[_index], _preview.stage().lighting, shot["lighting"]]
+	if problem == "" and shot["toggled"] and Skins.active_id() != Skins.DEFAULT_ID:
+		problem = "T left %s in use, not default" % Skins.active_id()
+	if problem == "" and shot["panel"] and (not _preview.panel_shown() or _preview.panel_rows.is_empty()):
+		problem = "the checks panel is not shown"
 	if problem != "":
-		shown.append({"view": pair[0], "lighting": pair[1], "problem": problem, "screenshot": "not taken"})
+		shown.append({"shot": wanted[_index], "problem": problem, "screenshot": "not taken"})
 		_index += 1
 		_show_next()
 		return
@@ -108,30 +132,10 @@ func _settled(was_drawn: bool, _at_usec: int) -> void:
 		_hook.next_drawn_frame(_settled)
 		return
 	drawn = drawn or was_drawn
-	var pair: PackedStringArray = _pair(_index)
-	shown.append({"view": pair[0], "lighting": pair[1], "problem": "",
-		"screenshot": _screenshot(was_drawn, "%s_%s_%s.png" % [_step_id, pair[0], pair[1]])})
+	shown.append({"shot": wanted[_index], "problem": "",
+		"screenshot": _screenshot(was_drawn, "%s_%s.png" % [_step_id, wanted[_index]])})
 	_index += 1
 	_show_next()
-
-
-## [view id, lighting] of entry `index` of `wanted`.
-func _pair(index: int) -> PackedStringArray:
-	var count: int = 0
-	for view: Dictionary in _preview.views():
-		for lighting: String in view["lightings"]:
-			if count == index:
-				return PackedStringArray([view["id"], lighting])
-			count += 1
-	return PackedStringArray(["", ""])
-
-
-func _view_index(id: String) -> int:
-	var list: Array[Dictionary] = _preview.views()
-	for index: int in list.size():
-		if list[index]["id"] == id:
-			return index
-	return -1
 
 
 ## Saves what the preview's viewport last drew; nothing is forced, as the frame hook asks.
