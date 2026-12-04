@@ -52,6 +52,8 @@ extends RefCounted
 ## top of each section that returns to the top list. `max_rows_visible` rows
 ## show at once and the list scrolls with the highlight; a label and its value
 ## should fit `max_row_chars` (a check for the shipped file, not a cut).
+## The `skin` entry (#1726) lists the skin packs: a refused one shows
+## `skin_refused_text` after its id, the pack in use `skin_in_use_text`; each optional.
 ## `icons` (#1458, optional) names the base icon each row shows (`DevMenuIcons`).
 
 const DEFAULT_FILE: String = "res://xr/dev_menu.json"
@@ -74,10 +76,11 @@ const KIND_MAP_PLACE: String = "map_place"
 const KIND_MAP_TURN: String = "map_turn"
 const KIND_CHECKLIST: String = "checklist"
 const KIND_RENDER_SCALE: String = "render_scale"  # Shows the render scale; read-only (#1417).
+const KIND_SKIN: String = "skin"
 const KINDS: Array[String] = [KIND_LEVEL, KIND_RESTART, KIND_CLOSE, KIND_UPDATE,
 	KIND_CONTROLS, KIND_HANDS, KIND_PITCH, KIND_COMFORT, KIND_BREAK, KIND_FLIGHT_TEST,
 	KIND_REFRESH, KIND_SWIVEL, KIND_FOVEATION, KIND_AUTO_LEVEL, KIND_RETURN, KIND_MAP_PLACE,
-	KIND_MAP_TURN, KIND_CHECKLIST, KIND_RENDER_SCALE]
+	KIND_MAP_TURN, KIND_CHECKLIST, KIND_RENDER_SCALE, KIND_SKIN]
 const TEXT_KEYS: Array[String] = ["tunnel_text", "seed_text", "random_text", "cancel_update_text",
 	"retry_update_text",
 	"right_handed_text", "left_handed_text", "normal_pitch_text", "inverted_pitch_text",
@@ -85,7 +88,8 @@ const TEXT_KEYS: Array[String] = ["tunnel_text", "seed_text", "random_text", "ca
 	"refresh_note_text", "swivel_on_text", "swivel_off_text", "swivel_custom_text",
 	"foveation_off_text", "foveation_dynamic_text", "foveation_note_text", "info_title_text",
 	"auto_level_on_text", "auto_level_off_text", "auto_level_preset_text", "confirm_return_text",
-	"back_text", "map_hand_text", "map_cockpit_text", "map_fixed_text", "map_follows_text"]
+	"back_text", "map_hand_text", "map_cockpit_text", "map_fixed_text", "map_follows_text",
+	"skin_refused_text", "skin_in_use_text"]
 const COUNT_KEYS: Array[String] = ["max_rows_visible", "max_row_chars"]
 const BUILT_IN_LABELS: Dictionary = {
 	KIND_LEVEL: "Level",
@@ -107,6 +111,7 @@ const BUILT_IN_LABELS: Dictionary = {
 	KIND_MAP_TURN: "Map turn",
 	KIND_CHECKLIST: "Test checklist",
 	KIND_RENDER_SCALE: "Render scale",
+	KIND_SKIN: "Skin",
 }
 const PLACE_KEYS: Array[String] = ["distance_m", "offset_m"]
 
@@ -141,6 +146,8 @@ var map_hand_text: String = "hand"
 var map_cockpit_text: String = "cockpit"
 var map_fixed_text: String = "fixed"
 var map_follows_text: String = "follows ship"
+var skin_refused_text: String = "(refused)"
+var skin_in_use_text: String = "(in use)"
 var distance_m: float = 1.0
 var offset_m: Vector2 = Vector2.ZERO
 ## The heading of the Info section under the entries (#1207, `DevMenuInfo`).

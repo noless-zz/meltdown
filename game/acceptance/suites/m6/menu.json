@@ -22,6 +22,11 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "update_progress"]
+		},
+		{
+			"id": "menu_skin",
+			"replay": "res://acceptance/replays/basic_flight.replay",
+			"checks": ["no_script_errors", "menu_skin"]
 		}
 	]
 }

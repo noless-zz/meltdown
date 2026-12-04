@@ -18,10 +18,12 @@ extends RefCounted
 ## `level:<source>` where the source is in the form
 ## `LevelStart.source` uses ("" for the test tunnel, a level file path,
 ## `seed:<n>`) or `random` for a fresh pick (see `DevMenuLevels`), `restart`,
-## `flight_test` (#839), `update`, `return_to_base` (#1246), `checklist` (#1325) or `close`.
+## `flight_test` (#839), `update`, `return_to_base` (#1246), `checklist` (#1325),
+## `skin:<pack id>` (#1726, `SkinChoice`) or `close`.
 ## The update entry is skipped while `update_version` is empty. Confirming a
 ## section row opens that section and its Back row returns to the top list
-## (#1301, `DevMenuRows`); neither returns anything. The menu
+## (#1301, `DevMenuRows`); neither returns anything. What a press does is
+## `DevMenuActs`. The menu
 ## only returns these; it never reads or writes the simulation (MP-2, ARC-3).
 
 const UP: String = "menu_up"
@@ -172,7 +174,7 @@ func press(held: Dictionary) -> String:
 		var pressed: bool = down and not bool(_held.get(action, false))
 		_held[action] = down
 		if pressed and result == "":
-			result = _act(action)
+			result = DevMenuActs.act(self, action)
 	return result
 
 
@@ -266,36 +268,3 @@ func set_refresh(high: bool, allowed: bool) -> void:
 func set_swivel(on: bool, locked: bool) -> void:
 	swivel_on = on
 	swivel_locked = locked
-
-
-func _act(action: String) -> String:
-	match action:
-		UP, DOWN:
-			rows.step(-1 if action == UP else 1)
-			return_armed = false  # Moving to another row cancels the confirm step.
-		LEFT, RIGHT:
-			var helper: DevMenuValue = value(kind())
-			if helper != null:
-				helper.step(-1 if action == LEFT else 1)
-		CONFIRM:
-			return _confirm()
-		_:
-			if kind() == DevMenuSpec.KIND_LEVEL and levels.choice() == DevMenuLevels.CHOICE_SEED:
-				levels.step_seed(SEED_STEPS[action])
-	return ""
-
-
-func _confirm() -> String:
-	if kind() == KIND_SECTION:
-		rows.open_section(DevMenuRows.section_of(selected))
-		return ""
-	if kind() == KIND_BACK:
-		rows.back()
-		return ""
-	var helper: DevMenuValue = value(kind())
-	if helper != null:
-		return helper.confirmed()
-	if kind() == DevMenuSpec.KIND_RETURN:
-		return_armed = not return_armed
-		return "" if return_armed else RETURN
-	return str(ACTION_RESULTS.get(kind(), CLOSE))
