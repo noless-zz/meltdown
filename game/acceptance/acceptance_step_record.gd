@@ -30,9 +30,10 @@ static func record(runner: AcceptanceRunner, step: AcceptanceStep, checks: Accep
 
 ## Fails `step`, stuck past `limit_seconds`, with the tick it reached, and puts back what it
 ## changed, so the runner can go on to the next step. Its checks are not run: a stuck step's
-## state proves nothing. Returns the failure message.
+## state proves nothing. `reason` replaces the time-out message, for a step that could not
+## start (#1846, `AcceptanceRecovery`). Returns the failure message.
 static func time_out(runner: AcceptanceRunner, step: AcceptanceStep, checks: AcceptanceChecks,
-		report: AcceptanceReport, limit_seconds: float) -> String:
+		report: AcceptanceReport, limit_seconds: float, reason: String = "") -> String:
 	var session: Variant = runner.main.get("session") if runner.main != null else null
 	var tick: int = (session as LocalSession).sim.tick if session is LocalSession else 0
 	if runner.replay_source != null:
@@ -41,6 +42,6 @@ static func time_out(runner: AcceptanceRunner, step: AcceptanceStep, checks: Acc
 	if runner.main != null:
 		runner.main.set_process(true)  # The runner switched it off while the replay flew.
 	checks.end_step(runner.main)
-	var text: String = AcceptanceTimeLimit.message(limit_seconds, tick)
+	var text: String = reason if reason != "" else AcceptanceTimeLimit.message(limit_seconds, tick)
 	report.add_step(step.id, AcceptanceReport.RESULT_FAIL, text, {}, runner.screenshots.finish_step())
 	return text

@@ -7,6 +7,8 @@ extends Node
 ## its replay through the scene's `advance_frame` (one tick per frame, replay inputs in place of the controllers),
 ## takes screenshots (#718), runs its checks and records them in an `AcceptanceReport` and the log. Exit 0 if all pass.
 ## A step past its time limit fails and the next starts (#1444); the exit code also goes to a file.
+## After every step the scene is put back as a fresh step expects it, a level step that never
+## reaches tick 1 fails within seconds, and a run of such steps stops the run (#1846).
 
 ## Desktop: `godot --path game -- --acceptance=m1`.
 const ARG_PREFIX: String = "--acceptance="
@@ -57,6 +59,8 @@ var _step_index: int = 0
 var _step_started: bool = false
 var _step_deadline_msec: int = 0  # On `clock_msec`: the step fails when it is reached (#1444).
 var checks: AcceptanceChecks = null  # The step's samplers and check dispatch (#817); judges read it (#1525).
+## The reset between steps, the start limit and the early stop (#1846); tests change its numbers.
+var recovery: AcceptanceRecovery = AcceptanceRecovery.load_shipped()
 
 
 ## The suite asked for, or "" when the switch is off. A command-line argument
@@ -109,6 +113,8 @@ func process_frame(frame_seconds: float = 0.0) -> void:
 		return
 	if _suite_index == 0 and _step_index == 0 and not _step_started:
 		var unreadable: String = AcceptanceSuite.unreadable(suites)
+		if unreadable == "":
+			unreadable = recovery.error
 		if unreadable != "":
 			_say("%s: %s" % [LOG_PREFIX, unreadable])
 			_finish(EXIT_FAIL)
@@ -125,18 +131,28 @@ func process_frame(frame_seconds: float = 0.0) -> void:
 		_step_index = 0
 		return
 	var step: AcceptanceStep = suite.steps[_step_index]
+	if recovery.stop_reason != "":  # The run stopped early (#1846): the rest are skipped, never passed.
+		reports[_suite_index].add_step(step.id, AcceptanceReport.RESULT_SKIPPED, recovery.stop_reason)
+		_say("%s: step %s %s %s" % [LOG_PREFIX, step.id, AcceptanceReport.RESULT_SKIPPED, _step_fields()])
+		_step_index += 1
+		return
 	var was_running: bool = _step_started
 	if not _step_started:
 		_start_step(step)
+		recovery.step_began(replay_source != null, int(clock_msec.call()))  # After the level is built.
 	checks.add_frame(frame_seconds, was_running)
-	if int(clock_msec.call()) >= _step_deadline_msec:  # Stuck: fail it, go on (#1444).
+	var cannot_start: String = recovery.start_problem(main, int(clock_msec.call()))
+	if cannot_start != "" or int(clock_msec.call()) >= _step_deadline_msec:  # Stuck: fail it, go on (#1444).
 		var limit: float = AcceptanceTimeLimit.seconds_for(step, suite.default_time_limit_seconds)
-		var message: String = AcceptanceStepRecord.time_out(self, step, checks, reports[_suite_index], limit)
+		var message: String = AcceptanceStepRecord.time_out(self, step, checks, reports[_suite_index], limit,
+			cannot_start)
 		_say("%s: step %s %s %s (%s)" % [LOG_PREFIX, step.id, AcceptanceReport.RESULT_FAIL, _step_fields(), message])
 	elif _step_ready(step):
 		_record_step(step)
 	else:
 		return
+	for line: String in recovery.step_ended(main, step.id):  # Whatever the result (#1846).
+		_say(line)
 	_step_index += 1
 	_step_started = false
 
