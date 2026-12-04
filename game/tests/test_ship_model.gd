@@ -11,8 +11,9 @@ func test_every_piece_builds_with_its_material() -> String:
 	var model: ShipModel = ShipModel.create(look)
 	var specs: Array = look.look["pieces"]
 	var problem: String = ""
-	if model.pieces().size() != specs.size():
-		problem = "%d pieces built for %d in the file" % [model.pieces().size(), specs.size()]
+	var canopy: int = look.canopy_pieces(model.canopy_style()).size()  # Drawn after the file's pieces (#1770).
+	if model.pieces().size() != specs.size() + canopy or model.canopy_pieces().size() != canopy:
+		problem = "%d pieces built for %d in the file and %d of canopy" % [model.pieces().size(), specs.size(), canopy]
 	for index: int in mini(specs.size(), model.pieces().size()):
 		var piece: MeshInstance3D = model.pieces()[index]
 		var spec: Dictionary = specs[index]
