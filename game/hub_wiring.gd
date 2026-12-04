@@ -2,41 +2,34 @@ class_name HubWiring
 extends RefCounted
 
 ## The hub between runs (#1093, CRW-2, CRF-3, CRF-4, RUN-1, RUN-7). When a run
-## ends, lost or won, the end screen's restart press opens the hub instead of
-## flying the next run: the run is moved on first (`RunWiring.after_session`
-## banks, adds crew and picks the next seed), so what was just banked can be
-## crafted at once. Launching saves the profile and fitting, then answers the
-## restart through the end screen's fade (CMF-8); the level is built after the
-## save, so `RunShip` reads the fitting just chosen. A refused launch shows its
-## reason and stays in the hub.
+## ends, the end screen's restart press opens the hub instead of flying the next
+## run: the run is moved on first (`RunWiring.after_session` banks, adds crew and
+## picks the next seed), so what was just banked can be crafted at once.
+## Launching saves the profile and fitting, then answers the restart through the
+## end screen's fade (CMF-8), so `RunShip` reads the fitting just chosen. A
+## refused launch shows its reason and stays in the hub.
 ##
 ## When it opens and what it opens on are `HubOpening`'s (#1448). A waiting
-## suspended run is resumed once only (the save is taken), through the same fade;
-## one that will not resume is discarded, logged, and the hub stays open. A launch
-## discards a waiting save; a `--run` launch starts straight into a run, as replays fly.
+## suspended run is resumed once only, through the same fade; one that will not
+## resume is discarded, logged, and the hub stays open. A launch discards a
+## waiting save; a `--run` launch starts straight into a run, as replays fly.
 ##
 ## While open it takes the controls as the dev menu does (decision record
 ## 0009): the ship gets neutral input and the aiming hand's stick and lower button
 ## (`AimHand`: right and A, or left and X when left-handed, #1496) drive the hub
-## through named actions. Every craft and fit is saved at once, so a killed app
-## keeps it. It changes only the profile and fitting it was handed (MP-2),
-## reads no comfort setting (ARC-3), and sits beside `main.gd` as it reads
-## `RunWiring` and the `net/` session's outcome.
+## through named actions. Every craft and fit is saved at once. It changes only
+## the profile and fitting it was handed (MP-2), reads no comfort setting (the
+## walk it is handed does, ARC-3), and sits beside `main.gd`.
 ##
-## Around the seated pilot it shows the home base room (#1298, `HubRoom`,
-## decision record 0012) at the head point; the head camera then draws only it.
-## Opening seats one figure per rescued miner in its tavern (#1769), the roles
-## read from the profile through `CrewRoster`.
-## `HubLaunch` shows arriving and leaving (#1396, CMF-8): opening, after the end
-## screen's fade to black, fades the room in; the launch row glows the cradle
-## ship and fades out, then runs the unchanged `launch`, and the mine fades in.
-##
-## In the room the pages are on its stations (#1299, `HubStations`), chosen by
-## the aiming hand's controller (`AimHand`: the right, or the left in
-## left-handed mode, #1470) or the stick, with sounds (`HubStationSounds`,
-## #1401). The flat panel is kept only for a room that fails to load. Each
-## station stands at its own place (#1772, `HubPlaces`) and choosing one hops
-## the pilot there under a fade (`HubHop`), whether the stick or the aim chose it.
+## Around the pilot it shows the home base room (#1298, `HubRoom`, decision
+## record 0012) at the head point, with one figure per rescued miner in its
+## tavern (#1769). `HubLaunch` fades the room in on arriving and out on leaving
+## (#1396, CMF-8). The pages are on its stations (#1299, `HubStations`), chosen
+## by the aiming hand's controller (#1470) or the stick, with sounds (#1401);
+## the flat panel is kept only for a room that fails to load. Each station
+## stands at its own place (#1772, `HubPlaces`) and choosing one hops the pilot
+## there under a fade (`HubHop`). On presets 2 to 4 he also walks and turns
+## freely (#1774, `HubWalking`).
 
 const LOG_PREFIX: String = "[meltdown run]"
 
@@ -47,6 +40,8 @@ var panel: HubPanel = null
 var stations: HubStations = null
 ## The hops between the stations' places (#1772); null when the room or its places were not read.
 var hop: HubHop = null
+## The free walk's controls and preset (#1774); `attach` is handed it.
+var walking: HubWalking = HubWalking.new()
 ## Their sounds (#1401); null without stations.
 var sounds: HubStationSounds = null
 ## The home base room under the rig origin once `attach` has run; null in tests without it.
@@ -71,10 +66,11 @@ var _actions: Dictionary = {}
 var _camera: Camera3D = null
 
 
-## Hangs the panel, the room and its stations under `rig`; once only.
-func attach(rig: Node3D) -> void:
+## Hangs the panel, the room and its stations under `rig`; once only, with `p_walking`.
+func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 	if panel != null or rig == null:
 		return
+	walking = p_walking if p_walking != null else walking
 	panel = HubPanel.new()
 	rig.add_child(panel)
 	room = HubRoom.new()
@@ -152,17 +148,17 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 
 ## Once per frame, after the dev menu and the shaft panel, with the sampled
 ## `values`. Returns them unchanged while closed, idle but for the menu button while open.
-## The stations also get the aiming hand's analog stick (#1699): the named
-## directions are already pressed at `DevMenuWiring.STICK_STEP` with no release
-## point, so a stick resting near it would step again at every crossing;
+## The stations also get the aiming hand's analog stick (#1699), so
 ## `HubStickRepeat` holds a direction until the stick falls under its release
-## point. The flat build's arrow keys move the same stick. The panel ignores the key.
+## point rather than `DevMenuWiring.STICK_STEP`. The panel ignores the key.
 func read(values: Dictionary) -> Dictionary:
 	if not is_open():
 		return values
 	var hand: String = aiming.hand()
 	_actions = DevMenuWiring.actions(values, hand)
 	_actions[HubStickRepeat.STICK_KEY] = AimHand.stick_in(values, hand)
+	_actions = walking.mask(_actions, hop, stations)  # A turn never steps a station (#1774).
+	walking.take(values)
 	return DevMenuWiring.neutral(values)
 
 
@@ -173,6 +169,7 @@ func read(values: Dictionary) -> Dictionary:
 func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool:
 	if stations != null and is_open():
 		stations.build_on()  # The stations' pictures, over the arrival fade's frames (#1567).
+	walking.step(hop, stations, seconds, paused or launching.is_launching() or not is_open())
 	if hop != null:
 		# A launch's fade out only darkens: a hop under it holds its cover.
 		launching.cover = hop.follow(stations, 0.0 if paused or launching.is_launching() else seconds) if is_open() else 0.0
@@ -248,6 +245,11 @@ func resume_run() -> bool:
 	close()
 	launching.left()
 	return true
+
+
+## The walk's turn (rad/s) and speed (m/s) this frame, for the vignette (#1774).
+func walk_motion() -> Vector2:
+	return walking.motion(hop) if is_open() else Vector2.ZERO
 
 
 ## The scene's fade's opacity: dark while the hub is open, then the fade in.
