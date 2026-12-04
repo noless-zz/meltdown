@@ -54,14 +54,42 @@ static func card(model: HubModel, chosen: String) -> Dictionary:
 	if not chosen.begins_with(HubBoard.STATS_PREFIX) or not ProfileStats.KEYS.has(key):
 		return {}
 	var words: HubWords = model.config.words
-	var layout: HubBoardLayout = model.config.boards
-	var counters: Dictionary = model.stats()
-	var count: int = int(counters.get(key, 0))
+	var count: int = int(model.stats().get(key, 0))
 	var numbers: Array[String] = []
-	if layout.log_bars.has(key):
-		var whole: String = layout.log_bars[key]
-		numbers.append(words.row("stats_part", {"count": count, "amount": int(counters.get(whole, 0))}))
-	if ProfileStats.KEYS.all(func(each: String) -> bool: return int(counters.get(each, 0)) == 0):
+	if part_text(model, key) != "":
+		numbers.append(part_text(model, key))
+	if empty(model):
 		numbers.append(words.row("stats_empty"))
 	return {"id": chosen, "name": words.row(HubWords.STATS_ROW_PREFIX + key, {"count": count}), "numbers": numbers,
 		"costs": [], "needs_text": "", "have_text": "", "state": "", "status": "", "can_craft": false}
+
+
+## The Logbook as one static billboard on the base's wall (#1773, part 6 of
+## #1757; the owner: "Same log can be a static big billboard on wall with all
+## info"): {"kind": "log_billboard", "title", "items", "note"}. `items` are
+## every counter's gauge as `figures` gives them, none selected, each with
+## `part`, the words a card gave only to the selected one ("2 of 8 runs", or
+## ""); `note` is the empty logbook's words while every counter is 0, else "".
+## Nothing on it is selected, scrolled or pressed.
+static func billboard(model: HubModel) -> Dictionary:
+	var items: Array[Dictionary] = figures(model, "")
+	for item: Dictionary in items:
+		item["part"] = part_text(model, str(item["id"]).trim_prefix(HubBoard.STATS_PREFIX))
+	return {"kind": "log_billboard", "title": model.page_title(HubConfig.STATS), "items": items,
+		"note": model.config.words.row("stats_empty") if empty(model) else ""}
+
+
+## "2 of 8 runs" for counter `key` that is a part of another, else "".
+static func part_text(model: HubModel, key: String) -> String:
+	var layout: HubBoardLayout = model.config.boards
+	if not layout.log_bars.has(key):
+		return ""
+	var counters: Dictionary = model.stats()
+	return model.config.words.row("stats_part", {"count": int(counters.get(key, 0)),
+		"amount": int(counters.get(layout.log_bars[key], 0))})
+
+
+## Whether every counter is 0.
+static func empty(model: HubModel) -> bool:
+	var counters: Dictionary = model.stats()
+	return ProfileStats.KEYS.all(func(each: String) -> bool: return int(counters.get(each, 0)) == 0)

@@ -23,8 +23,7 @@ const NODE_NAME: String = "HubStations"
 ## The hub text's methods the stations call.
 const HUB_METHODS: Array[String] = ["lines", "selected_line", "selected", "press", "move", "choose_station",
 	"leave_station", "rows_shown", "first_shown", "note"]
-## How far the aim ray may pass from a screen's centre and still point at it;
-## the screens are 0.45 m apart, so two never both qualify.
+## How far the aim may pass from a screen's centre and point at it; screens stand 0.45 m apart.
 const POINT_RADIUS_M: float = 0.2
 ## Longer than any screen takes to come forward or go back.
 const SETTLE_SECONDS: float = 10.0
@@ -51,8 +50,7 @@ var aim_point: HubStationPoint
 var _room: HubRoom
 var _screen_look: Dictionary = {}
 var _icons: HubIcons
-## Station id to its drawing (a `HubFittingView` or `HubTreeView`), made the
-## first time the hub text draws there.
+## Station id to its drawing (a `HubFittingView`, `HubTreeView`, ...), made at its first drawing.
 var _views: Dictionary[String, Node3D] = {}
 ## Draws every station once as the base opens (#1537); null without stations.
 var keep: HubStationKeep = null
@@ -60,6 +58,8 @@ var keep: HubStationKeep = null
 var _template: Dictionary = HubStationTemplate.load_file()
 ## The room's name signs, hidden while a station is in use (#1713).
 var signs: HubStationSigns = HubStationSigns.new(null, [])
+## The Logbook on the wall's billboard (#1773), drawn whatever station is in use; null without one.
+var billboard: HubLogBillboard = null
 
 
 ## Puts a screen on each station of `room`; a room that was not built gives none.
@@ -87,6 +87,7 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 		_screens[id].set_eye(HubScreenMeasure.in_space_of(mesh, room).affine_inverse() * Vector3.ZERO)
 		mesh.add_child(_screens[id])
 	signs = HubStationSigns.new(room, ids)
+	billboard = HubLogBillboard.on(room, _icons, screen)
 	if has_stations():
 		keep = HubStationKeep.new(_screens[ids[0]], look, screen, _icons, HubRoom.LAYER_BIT)
 
@@ -95,8 +96,7 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
-## Moves every screen `seconds` on towards where it is heading: the one in use
-## forward, the others back.
+## Moves every screen `seconds` on: the one in use forward, the others back.
 func advance(seconds: float) -> void:
 	stepper.advance(seconds)
 	aim_point.advance(seconds)
@@ -276,6 +276,7 @@ func _point_in_station(origin: Vector3, direction: Vector3) -> String:
 
 func _refresh() -> void:
 	signs.show_for(in_use)
+	HubLogBillboard.draw_from(billboard, hub)
 	for id: String in ids:
 		if id != in_use:
 			_screens[id].show_title(_labels[id], in_use == "" and id == highlighted_id())
