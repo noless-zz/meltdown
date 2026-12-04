@@ -1,0 +1,41 @@
+{
+	"id": "made",
+	"name": "Made by the pack script",
+	"slots": {
+		"mine_wall_rock.albedo": {
+			"file": "mine_wall_rock.albedo.png",
+			"source": "tileable waves drawn for the pack script test (#1727) (image mine_wall_rock.albedo.png)",
+			"generator": "tools/make_skin.py fixtures, no image model",
+			"licence": "CC0-1.0"
+		},
+		"mine_wall_rock.normal": "",
+		"mine_wall_rock.roughness": {
+			"file": "mine_wall_rock.roughness.png",
+			"source": "tileable waves drawn for the pack script test (#1727) (image mine_wall_rock.roughness.png)",
+			"generator": "tools/make_skin.py fixtures, no image model",
+			"licence": "CC0-1.0"
+		},
+		"mine_wall_rock.emission": "",
+		"cockpit.albedo": {
+			"file": "cockpit.albedo.png",
+			"source": "tileable waves drawn for the pack script test (#1727) (image cockpit.albedo.png)",
+			"generator": "tools/make_skin.py fixtures, no image model",
+			"licence": "CC0-1.0"
+		},
+		"cockpit.normal": "",
+		"cockpit.roughness": "",
+		"cockpit.emission": "",
+		"ship_hull.albedo": "",
+		"ship_hull.normal": "",
+		"ship_hull.roughness": "",
+		"ship_hull.emission": "",
+		"base_walls.albedo": "",
+		"base_walls.normal": "",
+		"base_walls.roughness": "",
+		"base_walls.emission": "",
+		"base_floor.albedo": "",
+		"base_floor.normal": "",
+		"base_floor.roughness": "",
+		"base_floor.emission": ""
+	}
+}

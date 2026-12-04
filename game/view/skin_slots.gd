@@ -6,8 +6,15 @@ extends RefCounted
 ## hull and the home base walls and floor (#1648).
 ##
 ##     {"max_pack_bytes": int, "min_texture_px": int, "max_texture_px": int,
+##      "max_tile_seam_excess": float,
 ##      "targets": {"<target>": {"material": <one of MATERIALS>, "theme": "<name>",
-##        "tile_m": float, "textures": ["albedo" | "normal" | "roughness" | "emission", ...]}}}
+##        "tile_m": float, "texture_px": int,
+##        "textures": ["albedo" | "normal" | "roughness" | "emission", ...]}}}
+##
+## `texture_px` and `max_tile_seam_excess` are for the PC pack script
+## (`tools/make_skin.py`, #1727): the size it resizes a target's images to, and
+## how much more an image may change across its repeat than next to it. The
+## game itself reads neither; a pack's own sizes are checked against the limits.
 ##
 ## `theme` is only for `mine_wall` targets, the theme of `level_wall_material.json`
 ## their values stand for. `mine_wall` targets take a whole wall theme from a
