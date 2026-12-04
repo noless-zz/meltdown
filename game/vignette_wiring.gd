@@ -73,12 +73,31 @@ func advance(preset: ComfortPreset, previous: ShipState, current: ShipState, fra
 	return shown
 
 
+## Moves the shown strength on by one frame of `delta` seconds while the pilot
+## walks at the home base (#1774, CMF-8): `walk` is the walk's turn in rad/s
+## (none for a snap) and its speed in m/s, read by the preset's own row.
+func advance_walk(preset: ComfortPreset, walk: Vector2, delta: float) -> float:
+	if is_off(preset):
+		target = 0.0
+		shown = 0.0
+		return shown
+	target = ComfortVignette.strength(preset, walk.x, walk.y)
+	shown = clampf(feel.step(shown, target, delta), 0.0, 1.0)
+	return shown
+
+
 ## The frame's hook in `main.gd`, after the rig is placed: the active preset
 ## (custom mode included) from `comfort`, copies of the ship from `session`,
-## and the strength handed to the vignette under `rig`'s camera.
-func update(comfort: ComfortWiring, session: LocalSession, delta: float, rig: Node) -> void:
-	advance(comfort.preset, session.previous_ship(), session.current_ship(), session.interpolation_fraction,
-		comfort.latest_tick_snapped, session.paused, delta)
+## and the strength handed to the vignette under `rig`'s camera. `walk` is the
+## home base walk's motion (`HubWiring.walk_motion`); while it moves, it is the
+## motion shown, as nothing flies behind the base.
+func update(comfort: ComfortWiring, session: LocalSession, delta: float, rig: Node,
+		walk: Vector2 = Vector2.ZERO) -> void:
+	if walk != Vector2.ZERO:
+		advance_walk(comfort.preset, walk, delta)
+	else:
+		advance(comfort.preset, session.previous_ship(), session.current_ship(), session.interpolation_fraction,
+			comfort.latest_tick_snapped, session.paused, delta)
 	var node: Vignette = rig.get_node_or_null(NODE_PATH) as Vignette if rig != null else null
 	if node != null:
 		node.set_strength(shown)
