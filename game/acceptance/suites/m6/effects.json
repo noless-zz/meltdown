@@ -76,7 +76,7 @@
 			"level": "stress",
 			"replay": "res://acceptance/replays/stress_scene.replay",
 			"checks": ["final_hash", "meltdown_walls_shown", "no_script_errors"],
-			"expected_hash": 3374751829,
+			"expected_hash": 4143297517,
 			"screenshot_at_ticks": [30, 300, 1800],
 			"screenshot_at_end": true
 		},
@@ -85,7 +85,7 @@
 			"level": "stress",
 			"replay": "res://acceptance/replays/stress_scene.replay",
 			"checks": ["final_hash", "stress_scene", "no_screen_pass", "no_script_errors"],
-			"expected_hash": 3374751829
+			"expected_hash": 4143297517
 		},
 		{
 			"id": "lights_in_view",

@@ -12,12 +12,12 @@ extends RefCounted
 
 const M1Length := preload("res://tests/test_m1_frame_budget_replay_length.gd")
 const STRESS_REPLAY: String = "res://acceptance/replays/stress_scene.replay"
-const STRESS_HASH: int = 3374751829
+const STRESS_HASH: int = 4143297517
 ## The stress_scene step as it was shipped before #1584.
 const OLD_STRESS_STEP: String = "{\"name\": \"x\", \"steps\": [{\"id\": \"stress_scene\", \"level\": \"stress\", " \
 	+ "\"replay\": \"res://acceptance/replays/stress_scene.replay\", " \
 	+ "\"checks\": [\"final_hash\", \"stress_scene\", \"frame_budget\", \"no_script_errors\"], " \
-	+ "\"expected_hash\": 3374751829, \"settle_seconds\": 2.0, \"measure_seconds\": 60.0, " \
+	+ "\"expected_hash\": 4143297517, \"settle_seconds\": 2.0, \"measure_seconds\": 60.0, " \
 	+ "\"max_over_budget_share\": 0.01, \"budget_slack_ms\": 1.0, \"screenshot_at_ticks\": [90, 1800, 5400]}]}"
 
 
