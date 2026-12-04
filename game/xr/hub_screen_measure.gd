@@ -58,6 +58,13 @@ static func in_space_of(node: Node3D, ancestor: Node) -> Transform3D:
 	return at if each == ancestor else Transform3D.IDENTITY
 
 
+## `node`'s transform from the pilot's eye when `seat` is the room (its
+## `pilot_eye`, the seat or a station's place, #1772), else in `seat`'s space.
+static func from_seat(node: Node3D, seat: Node) -> Transform3D:
+	var at: Transform3D = in_space_of(node, seat)
+	return (seat as HubRoom).pilot_eye.affine_inverse() * at if seat is HubRoom else at
+
+
 ## Each visible `Label3D` under `root` with how it reads from `ancestor`'s
 ## origin (the seated eye): {"text", "node", "cap_m", "distance_m", "deg", "px"}.
 static func label_sizes(root: Node, ancestor: Node, cap_ratio: float, fov_deg: float, rows: float) -> Array[Dictionary]:
@@ -69,7 +76,7 @@ static func label_sizes(root: Node, ancestor: Node, cap_ratio: float, fov_deg: f
 		var at: Transform3D = in_space_of(label, ancestor)
 		var scale: float = at.basis.get_scale().y
 		var cap: float = cap_height_m(label.font_size, label.pixel_size, cap_ratio, scale)
-		var distance: float = at.origin.length()
+		var distance: float = from_seat(label, ancestor).origin.length()
 		found.append({"text": label.text, "node": label, "cap_m": cap, "distance_m": distance,
 			"deg": angle_deg(cap, distance), "px": pixels(cap, distance, fov_deg, rows)})
 	return found

@@ -90,12 +90,12 @@ static func card_text_problem(card: HubItemCardView, template: Dictionary) -> St
 static func least_target_deg(screen: HubStationScreen, view: Node3D, seat: Node) -> float:
 	var least: float = INF
 	for label: Label3D in rows(screen):
-		var at: Transform3D = HubScreenMeasure.in_space_of(label, seat)
+		var at: Transform3D = HubScreenMeasure.from_seat(label, seat)
 		var band: float = maxf(ThemeDB.fallback_font.get_height(label.font_size) * label.pixel_size, screen.row_step_m())
 		least = minf(least, HubScreenMeasure.angle_deg(band * at.basis.get_scale().y, at.origin.length()))
 	for found: Node in view.find_children("Back", "MeshInstance3D", true, false):
 		if HubScreenMeasure.shown_under(found, seat):
-			var at: Transform3D = HubScreenMeasure.in_space_of(found as Node3D, seat)
+			var at: Transform3D = HubScreenMeasure.from_seat(found as Node3D, seat)
 			var size: Vector3 = at.basis.get_scale()
 			least = minf(least, HubScreenMeasure.angle_deg(minf(size.x, size.y), at.origin.length()))
 	return least

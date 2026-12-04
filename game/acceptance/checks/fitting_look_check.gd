@@ -179,7 +179,7 @@ static func icon_view(view: HubFittingView, seat: Node) -> Dictionary:
 	var picture: HubFittingPicture = HubFittingPicture.of(view)
 	var least: float = INF
 	for slot: String in view.slot_nodes:
-		var at: Transform3D = HubScreenMeasure.in_space_of(view.slot_nodes[slot], seat)
+		var at: Transform3D = HubScreenMeasure.from_seat(view.slot_nodes[slot], seat)
 		var across: float = (view.slot_nodes[slot].get_child(0) as HubIcon).size_m * at.basis.get_scale().y
 		least = minf(least, HubScreenMeasure.angle_deg(across, at.origin.length()))
 	return {"deg": least, "min_deg": picture.min_icon_deg()}
@@ -191,7 +191,7 @@ static func target_deg(view: HubFittingView, seat: Node, across: float) -> float
 	var ship: Vector3 = HubScreenMeasure.in_space_of(view.ship, seat).basis.get_scale()
 	var least: float = INF
 	for slot: String in view.slot_nodes:
-		var at: Vector3 = HubScreenMeasure.in_space_of(view.slot_nodes[slot], seat).origin
+		var at: Vector3 = HubScreenMeasure.from_seat(view.slot_nodes[slot], seat).origin
 		least = minf(least, HubScreenMeasure.angle_deg(across * minf(ship.x, ship.y), at.length()))
 	return least
 

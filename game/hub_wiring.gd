@@ -36,7 +36,7 @@ extends RefCounted
 ## left-handed mode, #1470) or the stick, with sounds (`HubStationSounds`,
 ## #1401). The flat panel is kept only for a room that fails to load. Each
 ## station stands at its own place (#1772, `HubPlaces`) and choosing one hops
-## the pilot there under a fade (`HubHop`), so the aim no longer chooses one.
+## the pilot there under a fade (`HubHop`), whether the stick or the aim chose it.
 
 const LOG_PREFIX: String = "[meltdown run]"
 
@@ -174,7 +174,8 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 	if stations != null and is_open():
 		stations.build_on()  # The stations' pictures, over the arrival fade's frames (#1567).
 	if hop != null:
-		launching.cover = hop.follow(stations, 0.0 if paused else seconds) if is_open() else 0.0
+		# A launch's fade out only darkens: a hop under it holds its cover.
+		launching.cover = hop.follow(stations, 0.0 if paused or launching.is_launching() else seconds) if is_open() else 0.0
 	var due: bool = launching.advance(0.0 if paused else seconds, stations != null and stations.opening())
 	if not is_open():
 		return false
@@ -183,7 +184,7 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 		return true
 	panel.transform = head_point
 	if room != null:
-		room.transform = hop.room_at(head_point) if hop != null else head_point  # Only a recentre or a hop moves it.
+		HubHop.hang(hop, room, head_point)  # Only a recentre or a hop moves the room.
 		if not room.visible:
 			room.show_for(_camera)  # Placed first, so it never shows a frame at the rig origin.
 	if paused or _actions.is_empty() or launching.is_launching():  # Nothing pressed yet, or leaving.
@@ -276,8 +277,8 @@ func reason_text() -> String:
 ## that is not tracked points at nothing.
 func _point() -> void:
 	var held: Dictionary = aiming.pose()
-	if not bool(held["tracked"]) or room == null or (hop != null and stations.in_use == ""):
-		return  # At the places the stick chooses a station by hopping there, never the aim.
+	if not bool(held["tracked"]) or room == null:
+		return
 	var aim: Transform3D = held["aim"]
 	var to_room: Transform3D = room.transform.affine_inverse()
 	stations.point(to_room * aim.origin, to_room.basis * -aim.basis.z)

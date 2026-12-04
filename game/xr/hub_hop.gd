@@ -120,3 +120,10 @@ func eye() -> Transform3D:
 ## The room's transform under the rig that puts the pilot's eye, at `head_point`, at the place.
 func room_at(head_point: Transform3D) -> Transform3D:
 	return head_point * eye().affine_inverse()
+
+
+## Hangs `room` so the pilot's eye, at `head_point`, is at `hops`' place and
+## tells the room where that is; without hops, the seat is at `head_point`.
+static func hang(hops: HubHop, room: HubRoom, head_point: Transform3D) -> void:
+	room.pilot_eye = hops.eye() if hops != null else Transform3D.IDENTITY
+	room.transform = head_point * room.pilot_eye.affine_inverse()

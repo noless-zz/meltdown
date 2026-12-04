@@ -130,7 +130,7 @@ static func icon_deg(view: HubBoardView, seat: Node) -> float:
 		var icon: HubIcon = view.items[id].get_node_or_null(HubCrewFigure.ROLE_ICON) as HubIcon
 		if icon == null:
 			continue
-		var at: Transform3D = HubScreenMeasure.in_space_of(icon, seat)
+		var at: Transform3D = HubScreenMeasure.from_seat(icon, seat)
 		least = minf(least, HubScreenMeasure.angle_deg(icon.size_m * at.basis.get_scale().y, at.origin.length()))
 	return least
 
