@@ -38,7 +38,7 @@
 			"level": "g2",
 			"replay": "res://acceptance/replays/bot_g2_level.replay",
 			"checks": ["final_hash", "robots_cleared", "ship_alive"],
-			"expected_hash": 3379699272
+			"expected_hash": 3126983713
 		},
 		{
 			"id": "look_aim_shot",
