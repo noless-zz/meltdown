@@ -1,0 +1,45 @@
+{
+	"emergency_seconds": 5.25,
+	"mine_boxes": [
+		{"low": [-2.0, -2.0, -22.0], "high": [2.0, 2.0, 2.0]},
+		{"low": [-8.0, -4.0, -38.0], "high": [8.0, 4.0, -20.0]}
+	],
+	"views": [
+		{
+			"id": "mine_tunnel",
+			"place": "mine",
+			"targets": ["mine_wall_rock"],
+			"camera": {"position": [0.0, 0.0, 0.0], "look_at": [0.0, -0.3, -30.0]},
+			"lightings": ["normal", "emergency"]
+		},
+		{
+			"id": "mine_room",
+			"place": "mine",
+			"targets": ["mine_wall_rock"],
+			"camera": {"position": [5.0, 2.5, -23.0], "look_at": [-5.0, -2.5, -35.0]},
+			"lightings": ["normal", "emergency"]
+		},
+		{
+			"id": "cockpit",
+			"place": "mine",
+			"targets": ["cockpit"],
+			"camera": {"position": [0.0, 0.0, -6.0], "look_at": [0.0, 0.0, -30.0]},
+			"cockpit_preset": 1,
+			"lightings": ["normal", "emergency"]
+		},
+		{
+			"id": "ship_on_cradle",
+			"place": "base",
+			"targets": ["ship_hull"],
+			"camera": {"position": [-1.6, 0.4, -0.6], "look_at": [0.0, -0.33, -3.3]},
+			"lightings": ["normal"]
+		},
+		{
+			"id": "base_walls_and_floor",
+			"place": "base",
+			"targets": ["base_walls", "base_floor"],
+			"camera": {"position": [2.4, 0.6, 1.2], "look_at": [-3.0, -1.0, -4.5]},
+			"lightings": ["normal"]
+		}
+	]
+}

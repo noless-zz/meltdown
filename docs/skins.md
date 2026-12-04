@@ -119,7 +119,36 @@ the pack's path, the source, the licence and the generator (model and runner), a
 rows already there. The values are in the pack's `skin.json`. If the runner or the model is
 new to the project, its own licence goes in a row too.
 
-## 4. Send it to the headset
+## 4. Look at it on the PC
+
+Before the pack goes to the headset, open it in the skin preview scene. It shows the pack
+on the game's own assets and lighting, one view at a time: a mine tunnel, a mine room, the
+cockpit (seated in the tunnel), the ship on its cradle and the home base walls and floor.
+From the repository, with Godot 4 on the PATH:
+
+```powershell
+godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\path\to\my_images
+```
+
+- `--skin=<id>` is the pack's id; without it the preview shows `default`.
+- `--skin-root=<folder>` is the folder that holds the pack's folder (the folder the pack
+  script wrote `rust` into). Without it the pack is looked for in the build, then in the
+  game's storage, as on the headset.
+- Right and Left arrows step through the views. E switches between the normal lighting and
+  the emergency lighting the mine takes once the reactor has died. The base views have no
+  emergency lighting, because the game draws none there.
+
+The pack is loaded exactly as the game loads it, so a pack the game would refuse is refused
+here too: the caption shows the reason and the preview carries on with `default` (SKN-3).
+The views and their camera poses are in `game/data/skins/preview_views.json`; move a camera
+or add a view there, no code needed.
+
+The same scene is a step of the m6 acceptance suite (`skin_preview` in
+`game/acceptance/suites/m6/look.json`): it saves one screenshot per view and lighting with
+`default`, as `m6/skin_preview_<view>_<lighting>.png` among the run's screenshots. Where
+nothing can be drawn (a headless machine) the step reports skipped, never passed.
+
+## 5. Send it to the headset
 
 With a debuggable build installed and the Quest on adb:
 
@@ -133,6 +162,7 @@ is issue #1726. Until it lands, the pack can be applied from code with `Skins.ap
 
 ## Later
 
-The skin preview scene in the flat build and the Windows skin workbench that runs the local
-model from these prompt files are later parts of #1544 (decision record 0014). The pack
+The preview's before / after toggle against `default` and its pass / fail panel (#1816),
+and the Windows skin workbench that runs the local model from these prompt files, are later
+parts of #1544 (decision record 0014). The pack
 script stays the last step either way, and it takes images made anywhere.
