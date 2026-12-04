@@ -94,40 +94,46 @@ func place(size: Vector3, prop_at: Transform3D) -> void:
 		normal * (size[thin] * 0.5 + float(_look["lift_m"])))
 
 
-## Draws `buttons` (`HubDoor.buttons`); the same buttons again draw nothing new.
+## Draws `buttons` (`HubDoor.buttons`); the same buttons again draw nothing
+## new. Each button is made the first time its id is shown and then only
+## refilled, hidden while absent, so walking the stations makes nothing (#1537).
 func show_buttons(buttons: Array) -> void:
 	if buttons == shown:
 		return
 	shown = buttons.duplicate(true)
-	for child: Node in get_children():
-		remove_child(child)
-		child.free()
+	var drawn: Array[String] = []
 	var top: float = face_m.y * 0.5 - float(_look["top_m"])
-	for button: Dictionary in buttons:
-		var made: Node3D = _button(button)
-		var height: float = float(made.get_meta("height_m"))
+	for data: Dictionary in buttons:
+		var id: String = str(data["id"])
+		var made: Node3D = button(id)
+		if made == null:
+			made = _make(id)
+		var height: float = _fill(made, data)
 		made.position = Vector3(0.0, top - height * 0.5, 0.0)
-		add_child(made)
+		made.visible = true
+		drawn.append(id)
 		top -= height + float(_look["gap_m"])
+	for child: Node in get_children():
+		if not drawn.has(child.name.trim_prefix(BUTTON_PREFIX)):
+			(child as Node3D).visible = false
 
 
 ## The button `id` drawn now, or null.
 func button(id: String) -> Node3D:
-	return get_node_or_null(BUTTON_PREFIX + id) as Node3D
+	return get_node_or_null(NodePath(BUTTON_PREFIX + id)) as Node3D
 
 
 ## The ids of the buttons drawn now, top to bottom.
 func ids() -> Array[String]:
 	var out: Array[String] = []
-	for child: Node in get_children():
-		if child.name.begins_with(BUTTON_PREFIX):
-			out.append(child.name.trim_prefix(BUTTON_PREFIX))
+	for data: Dictionary in shown:
+		out.append(str(data["id"]))
 	return out
 
 
 ## Whether button `id` is framed as selected.
 func is_selected(id: String) -> bool:
-	return button(id) != null and (button(id).get_node(EDGE) as Node3D).visible
+	return button(id) != null and button(id).visible and (button(id).get_node(EDGE) as Node3D).visible
 
 
 ## Every visible label with how it reads from `eye` (room space), measured as
@@ -136,7 +142,7 @@ func label_sizes(room: HubRoom, eye: Vector3) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for child: Node in find_children("*", "Label3D", true, false):
 		var label: Label3D = child as Label3D
-		if not label.visible or label.text.strip_edges() == "":
+		if not label.is_visible_in_tree() or label.text.strip_edges() == "":
 			continue
 		var cap: float = HubScreenMeasure.cap_height_m(label.font_size, label.pixel_size, _screen["cap_height_ratio"])
 		var distance: float = (HubScreenMeasure.in_space_of(label, room).origin - eye).length()
@@ -162,17 +168,33 @@ func problem(room: HubRoom, eye: Vector3) -> String:
 	return ""
 
 
-## One button: its plate in the main, plain or information colour, its frame
-## when selected, its text and the lines under it, wrapped to its width.
-func _button(data: Dictionary) -> Node3D:
+## Button `id`'s nodes, empty: its plate, its frame, its text and the lines under it.
+func _make(id: String) -> Node3D:
 	var made: Node3D = Node3D.new()
-	made.name = BUTTON_PREFIX + str(data["id"])
+	made.name = BUTTON_PREFIX + id
+	var inner: float = float(_look["width_m"]) - float(_look["pad_m"]) * 2.0
+	made.add_child(HubFlat.box(Vector3(0.0, 0.0, -THICK_M * 0.5), Vector3.ONE, _look["button_color"], _layers, PLATE))
+	made.add_child(HubFlat.box(Vector3(0.0, 0.0, -THICK_M), Vector3.ONE, _look["selected_color"], _layers, EDGE))
+	made.add_child(_label(TITLE, int(_look["title_font_size"]), _look["title_color"], inner))
+	made.add_child(_label(NOTE, int(_look["note_font_size"]), _look["note_color"], inner))
+	add_child(made)
+	return made
+
+
+## Fills `made` from `data`: the plate in the main, plain or information
+## colour, the frame when selected, the text and the lines under it wrapped to
+## the button's width. Returns the button's height.
+func _fill(made: Node3D, data: Dictionary) -> float:
 	var width: float = _look["width_m"]
 	var pad: float = _look["pad_m"]
 	var inner: float = width - pad * 2.0
-	var title: Label3D = _label(TITLE, str(data["text"]), int(_look["title_font_size"]), _look["title_color"], inner)
+	var title: Label3D = made.get_node(TITLE) as Label3D
+	var note: Label3D = made.get_node(NOTE) as Label3D
 	var notes: String = "\n".join(data.get("notes", []))
-	var note: Label3D = _label(NOTE, notes, int(_look["note_font_size"]), _look["note_color"], inner)
+	if title.text != str(data["text"]):
+		title.text = str(data["text"])  # Label3D rebuilds its glyphs on every assignment.
+	if note.text != notes:
+		note.text = notes
 	var title_h: float = _height(title, inner)
 	var note_h: float = _height(note, inner) if notes != "" else 0.0
 	var height: float = pad * 2.0 + title_h + (note_h + pad * 0.5 if notes != "" else 0.0)
@@ -181,22 +203,19 @@ func _button(data: Dictionary) -> Node3D:
 	note.position = Vector3(0.0, top - title_h - pad * 0.5 - note_h * 0.5, TEXT_Z_M)
 	note.visible = notes != ""
 	var color: Color = _look["main_color"] if data["main"] else (_look["button_color"] if data["selectable"] else _look["info_color"])
-	made.add_child(HubFlat.box(Vector3(0.0, 0.0, -THICK_M * 0.5), Vector3(width, height, THICK_M), color, _layers, PLATE))
+	var plate: MeshInstance3D = made.get_node(PLATE) as MeshInstance3D
+	plate.material_override = HubFlat.material(color)
+	plate.scale = Vector3(width, height, THICK_M)
 	var edge_m: float = _look["edge_m"]
-	var edge: MeshInstance3D = HubFlat.box(Vector3(0.0, 0.0, -THICK_M), Vector3(width + edge_m * 2.0, height + edge_m * 2.0,
-		THICK_M * 0.5), _look["selected_color"], _layers, EDGE)
+	var edge: MeshInstance3D = made.get_node(EDGE) as MeshInstance3D
+	edge.scale = Vector3(width + edge_m * 2.0, height + edge_m * 2.0, THICK_M * 0.5)
 	edge.visible = bool(data["selected"])
-	made.add_child(edge)
-	made.add_child(title)
-	made.add_child(note)
-	made.set_meta("height_m", height)
-	return made
+	return height
 
 
-func _label(part: String, text: String, font_size: int, color: Color, width: float) -> Label3D:
+func _label(part: String, font_size: int, color: Color, width: float) -> Label3D:
 	var made: Label3D = Label3D.new()
 	made.name = part
-	made.text = text
 	made.pixel_size = float(_look["pixel_size"])
 	made.font_size = font_size
 	made.outline_size = 0
