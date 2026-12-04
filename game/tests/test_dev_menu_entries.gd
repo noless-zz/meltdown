@@ -25,6 +25,7 @@ const SAMPLE_RESULTS: Dictionary = {
 	DevMenuSpec.KIND_MAP_TURN: MapChoice.TURN_PREFIX + MapChoice.TURN_FOLLOWS,
 	DevMenuSpec.KIND_CHECKLIST: DevMenuModel.CHECKLIST,
 	DevMenuSpec.KIND_RENDER_SCALE: DevMenuValueRenderScale.PREFIX + "85",
+	DevMenuSpec.KIND_SKIN: SkinChoice.PREFIX + "default",
 }
 
 
@@ -77,7 +78,8 @@ func test_the_wiring_and_its_helpers_stay_under_the_size_guide() -> String:
 	for path: String in ["res://dev_menu_wiring.gd", "res://dev_menu_entry.gd",
 			"res://dev_menu_controls.gd", "res://dev_menu_comfort.gd", "res://dev_menu_break.gd",
 			"res://dev_menu_refresh.gd", "res://dev_menu_swivel.gd", "res://dev_menu_update.gd",
-			"res://dev_menu_restart.gd", "res://dev_menu_foveation.gd", "res://dev_menu_auto_level.gd"]:
+			"res://dev_menu_restart.gd", "res://dev_menu_foveation.gd", "res://dev_menu_auto_level.gd",
+			"res://dev_menu_skin.gd", "res://xr/dev_menu_model.gd", "res://xr/dev_menu_acts.gd"]:
 		var lines: int = FileAccess.get_file_as_string(path).split("\n").size() - 1
 		if lines >= 300:
 			return "%s has %d lines" % [path, lines]

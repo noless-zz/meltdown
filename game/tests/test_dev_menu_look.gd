@@ -92,10 +92,10 @@ func test_words_show_on_the_highlighted_row_and_beside_a_bar() -> String:
 		drawn += 1 if row.drawing.part_count() > 0 else 0
 	menu.free()
 	var expected: Array[String] = ["Back", "> Map place: < hand >", "Map turn",
-		"Render scale: 100%"]
+		"Render scale: 100%", "Skin"]
 	if shown != expected:
 		return "the Display section shows %s, expected %s" % [shown, expected]
-	if rows.size() != 4 or drawn != 3:
+	if rows.size() != 5 or drawn != 4:  # 4 and 3 until the Skin row (#1726).
 		return "%d of %d rows drew their value" % [drawn, rows.size()]
 	return ""
 
