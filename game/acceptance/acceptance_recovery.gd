@@ -8,7 +8,9 @@ extends RefCounted
 ## Three parts, each kept apart from `AcceptanceRunner` so the runner stays short:
 ## - After every step, whatever its result, `step_ended` puts the scene back as a fresh step
 ##   expects it: the hub and any open station closed, the dev menu and checklist page closed,
-##   their pauses lifted, no run in progress, and the scene processing its own frames.
+##   their pauses lifted, and the scene processing its own frames. The run is left as it is:
+##   `AcceptanceRunStep.begin` gives every step its own run, or none, when it starts, and
+##   tests read the last step's run once the suite ends.
 ## - A step that flies a level must reach tick 1 within `start_limit_seconds`, or it fails at
 ##   once with "could not start: <why>" instead of after its whole time limit.
 ## - After `stop_after_unstarted_steps` level steps in a row never left tick 0, the run stops
@@ -29,6 +31,8 @@ const MENU_OPEN: String = "the dev menu is open"
 const CHECKLIST_OPEN: String = "the checklist page is open"
 const PAUSED: String = "the session is paused"
 const NOT_ADVANCING: String = "the simulation stayed at tick 0"
+## What `stuck` returns for a step past its whole time limit (#1444).
+const TIME_LIMIT: String = "time limit"
 
 var start_limit_seconds: float = 10.0
 var stop_after: int = 5
@@ -76,7 +80,28 @@ func step_began(flies: bool, now_msec: int) -> void:
 	_start_deadline_msec = now_msec + int(start_limit_seconds * 1000.0)
 
 
-## Once a frame while the step runs: "" while it may go on, otherwise its failure message.
+## Once a frame while the step runs; `began` on its first frame, `flies` when it flies a level.
+## "" while it may go on, "could not start: <why>", or TIME_LIMIT past `deadline_msec`.
+func stuck(main: Node, began: bool, flies: bool, clock: Callable, deadline_msec: int) -> String:
+	var now: int = int(clock.call())
+	if began:
+		step_began(flies, now)
+	var problem: String = start_problem(main, now)
+	if problem == "" and now >= deadline_msec:
+		return TIME_LIMIT
+	return problem
+
+
+## After the run stopped early: records `step_id` as skipped in `report` and returns its log line;
+## "" while the run goes on.
+func skip(report: AcceptanceReport, step_id: String, fields: String) -> String:
+	if stop_reason == "":
+		return ""
+	report.add_step(step_id, AcceptanceReport.RESULT_SKIPPED, stop_reason)
+	return "%s: step %s %s %s" % [LOG_PREFIX, step_id, AcceptanceReport.RESULT_SKIPPED, fields]
+
+
+## "" while the step may go on, otherwise why it could not start.
 func start_problem(main: Node, now_msec: int) -> String:
 	if not _flies or _left_tick_0:
 		return ""
@@ -130,13 +155,6 @@ static func reset(main: Node) -> PackedStringArray:
 			if session.paused_by(reason):
 				session.set_paused(reason, false)
 				done.append("lifted the %s pause" % reason)
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	if level_start != null and level_start.run != null:
-		level_start.run = null  # A run step sets its own when it begins (`AcceptanceRunStep.begin`).
-		done.append("ended the run")
-	var destroyed: DestroyedWiring = main.get("destroyed") as DestroyedWiring
-	if destroyed != null:
-		destroyed.escape.run = null
 	if not main.is_processing():
 		main.set_process(true)
 		done.append("switched the scene's processing back on")

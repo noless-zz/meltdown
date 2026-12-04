@@ -7,8 +7,7 @@ extends Node
 ## its replay through the scene's `advance_frame` (one tick per frame, replay inputs in place of the controllers),
 ## takes screenshots (#718), runs its checks and records them in an `AcceptanceReport` and the log. Exit 0 if all pass.
 ## A step past its time limit fails and the next starts (#1444); the exit code also goes to a file.
-## After every step the scene is put back as a fresh step expects it, a level step that never
-## reaches tick 1 fails within seconds, and a run of such steps stops the run (#1846).
+## After each step the scene is put back; a level step stuck at tick 0 fails fast, and a run of them stops it (#1846).
 
 ## Desktop: `godot --path game -- --acceptance=m1`.
 const ARG_PREFIX: String = "--acceptance="
@@ -112,9 +111,7 @@ func process_frame(frame_seconds: float = 0.0) -> void:
 	if finished:
 		return
 	if _suite_index == 0 and _step_index == 0 and not _step_started:
-		var unreadable: String = AcceptanceSuite.unreadable(suites)
-		if unreadable == "":
-			unreadable = recovery.error
+		var unreadable: String = AcceptanceSuite.unreadable(suites) if recovery.error == "" else recovery.error
 		if unreadable != "":
 			_say("%s: %s" % [LOG_PREFIX, unreadable])
 			_finish(EXIT_FAIL)
@@ -131,27 +128,19 @@ func process_frame(frame_seconds: float = 0.0) -> void:
 		_step_index = 0
 		return
 	var step: AcceptanceStep = suite.steps[_step_index]
-	if recovery.stop_reason != "":  # The run stopped early (#1846): the rest are skipped, never passed.
-		reports[_suite_index].add_step(step.id, AcceptanceReport.RESULT_SKIPPED, recovery.stop_reason)
-		_say("%s: step %s %s %s" % [LOG_PREFIX, step.id, AcceptanceReport.RESULT_SKIPPED, _step_fields()])
+	var skipped: String = recovery.skip(reports[_suite_index], step.id, _step_fields())  # Stopped early (#1846).
+	if skipped != "":
+		_say(skipped)
 		_step_index += 1
 		return
 	var was_running: bool = _step_started
 	if not _step_started:
 		_start_step(step)
-		recovery.step_began(replay_source != null, int(clock_msec.call()))  # After the level is built.
 	checks.add_frame(frame_seconds, was_running)
-	var cannot_start: String = recovery.start_problem(main, int(clock_msec.call()))
-	if cannot_start != "" or int(clock_msec.call()) >= _step_deadline_msec:  # Stuck: fail it, go on (#1444).
-		var limit: float = AcceptanceTimeLimit.seconds_for(step, suite.default_time_limit_seconds)
-		var message: String = AcceptanceStepRecord.time_out(self, step, checks, reports[_suite_index], limit,
-			cannot_start)
-		_say("%s: step %s %s %s (%s)" % [LOG_PREFIX, step.id, AcceptanceReport.RESULT_FAIL, _step_fields(), message])
-	elif _step_ready(step):
-		_record_step(step)
-	else:
+	var stuck: String = recovery.stuck(main, not was_running, replay_source != null, clock_msec, _step_deadline_msec)
+	if stuck == "" and not _step_ready(step):
 		return
-	for line: String in recovery.step_ended(main, step.id):  # Whatever the result (#1846).
+	for line: String in AcceptanceStepRecord.end(self, step, stuck, suite.default_time_limit_seconds, _step_fields()):
 		_say(line)
 	_step_index += 1
 	_step_started = false
@@ -209,11 +198,6 @@ func _step_ready(step: AcceptanceStep) -> bool:
 			return false
 		main.set_process(true)
 	return not checks.still_waits(step, self)  # Samplers, the headset, then drawn frames (#1480).
-
-
-func _record_step(step: AcceptanceStep) -> void:
-	var result: String = AcceptanceStepRecord.record(self, step, checks, reports[_suite_index])
-	_say("%s: step %s %s %s" % [LOG_PREFIX, step.id, result, _step_fields()])
 
 
 func _step_fields() -> String:

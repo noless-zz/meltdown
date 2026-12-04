@@ -215,10 +215,12 @@ func test_reset_puts_the_scene_back() -> String:
 	var problem: String = ""
 	if why != AcceptanceRecovery.AT_BASE:
 		problem = "stuck reason '%s' with the hub open" % why
-	elif hub.is_open() or level_start.run != null or not main.is_processing() or session.paused:
-		problem = "after the reset: hub %s, run %s, processing %s, paused %s" % [hub.is_open(),
-			level_start.run, main.is_processing(), session.paused]
-	elif done.size() != 4:
+	elif hub.is_open() or not main.is_processing() or session.paused:
+		problem = "after the reset: hub %s, processing %s, paused %s" % [hub.is_open(),
+			main.is_processing(), session.paused]
+	elif level_start.run != run:
+		problem = "the reset changed the run; each step's start sets its own"
+	elif done.size() != 3:
 		problem = "the reset reported %s" % [done]
 	elif not AcceptanceRecovery.reset(main).is_empty():
 		problem = "a second reset still changed something"

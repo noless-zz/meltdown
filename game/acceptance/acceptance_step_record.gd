@@ -6,6 +6,26 @@ extends RefCounted
 ## `AcceptanceRunner` so the runner stays short.
 
 
+## Ends `step` in `runner`'s current report: failed when `stuck` (`AcceptanceRecovery.stuck`) says it
+## is, otherwise recorded from its checks; then the scene is put back for the next step (#1846).
+## Returns the lines to log.
+static func end(runner: AcceptanceRunner, step: AcceptanceStep, stuck: String, suite_default_seconds: float,
+		fields: String) -> PackedStringArray:
+	var report: AcceptanceReport = runner.reports[-1]
+	var lines: PackedStringArray = PackedStringArray()
+	if stuck != "":
+		var limit: float = AcceptanceTimeLimit.seconds_for(step, suite_default_seconds)
+		var message: String = time_out(runner, step, runner.checks, report, limit,
+			"" if stuck == AcceptanceRecovery.TIME_LIMIT else stuck)
+		lines.append("%s: step %s %s %s (%s)" % [AcceptanceRunner.LOG_PREFIX, step.id, AcceptanceReport.RESULT_FAIL,
+			fields, message])
+	else:
+		var result: String = record(runner, step, runner.checks, report)
+		lines.append("%s: step %s %s %s" % [AcceptanceRunner.LOG_PREFIX, step.id, result, fields])
+	lines.append_array(runner.recovery.step_ended(runner.main, step.id))  # Whatever the result.
+	return lines
+
+
 ## Runs the step's checks, puts back what the step changed in the scene (#851) and adds the
 ## step to `report`. Returns the step's result.
 static func record(runner: AcceptanceRunner, step: AcceptanceStep, checks: AcceptanceChecks,
