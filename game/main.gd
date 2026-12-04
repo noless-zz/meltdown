@@ -92,7 +92,7 @@ func _ready() -> void:
 	map.attach($XRRig, mapping, level_start.crew_totals_for)  # A Surveyor reveals the level (#1393).
 	meltdown.attach(self, session, map.route_wiring)  # One route search for map and arrow (#695).
 	destroyed.attach($XRRig, boost_haptics.left_controller, boost_haptics.right_controller, level_start)  # #1376.
-	hub.attach($XRRig)
+	hub.attach($XRRig, HubWalking.new(comfort, mapping))  # The walk turns as the preset does (#1774).
 	if opens_hub: StartChoice.open_hub(hub, level_start, destroyed)  # After `destroyed` and the hub attach.
 	place_rig()
 	InstallerProbe.run_if_requested()  # Debug builds, only when asked (#130).
@@ -171,7 +171,7 @@ func advance_frame(delta_seconds: float) -> void:
 	if fade_overlay != null: fade_overlay.set_alpha(maxf(maxf(reset_hold.alpha, destroyed.fade_alpha()), maxf(dev_menu.alpha, hub.alpha())))
 	boost_haptics.follow(session, mapping, _xr_running, ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # #170, #1611.
 	place_rig()
-	vignette.update(comfort, session, delta_seconds, get_node_or_null("XRRig"))  # View only (ARC-3).
+	vignette.update(comfort, session, delta_seconds, get_node_or_null("XRRig"), hub.walk_motion())  # View only (ARC-3).
 	ClimbViewPanel.update_on(comfort.cockpit_frame, comfort.preset, ClimbView.flown_lift(session.replay), ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # View only (#1777).
 	flight_test.update(delta_seconds, session.paused)
 	break_prompt.update(delta_seconds, BreakPromptWiring.is_flying(session, flight_test, destroyed), _xr_running)

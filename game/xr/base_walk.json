@@ -1,0 +1,11 @@
+{
+	"walk_speed_m_per_s": 1.4,
+	"smooth_turn_deg_per_s": 90.0,
+	"snap_press": 0.6,
+	"snap_release": 0.45,
+	"body_radius_m": 0.15,
+	"body_band_m": [0.1, 1.9],
+	"console_half_m": 0.18,
+	"near_station_m": 0.45,
+	"walk_through": ["seat_pan", "seat_back", "seat_post"]
+}

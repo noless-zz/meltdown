@@ -14,6 +14,10 @@ extends RefCounted
 ## A choice made during a hop is where the next hop goes once this one is in.
 ## The hop moves the room around the rig; it writes no simulation, profile or
 ## fitting state and changes nothing the stations do.
+##
+## On presets 2 to 4 the pilot also walks (#1774, `walk`): while he does, the
+## eye is the walk's, a hop's cut stands the walk at the new place, and
+## walking up to a station's spot chooses it with no hop (`settle`).
 
 enum Phase { STILL, OUT, IN }
 
@@ -22,6 +26,10 @@ var phase: Phase = Phase.STILL
 ## The place the view is at, and the one it is going to; indices into `places.places`.
 var at: int = 0
 var target: int = 0
+## The free walk (#1774); null when its file was rejected. `walking` says
+## whether the eye follows it this frame.
+var walk: BaseWalk = null
+var walking: bool = false
 
 var _out_seconds: float
 var _in_seconds: float
@@ -43,7 +51,9 @@ static func for_room(room: HubRoom) -> HubHop:
 		print("[meltdown xr] the stations stay at the seat: %s" % read.error)
 		return null
 	read.place_stations(room)
-	return HubHop.new(read)
+	var hops: HubHop = HubHop.new(read)
+	hops.walk = BaseWalk.for_room(room.spec, read)
+	return hops
 
 
 ## Stands the view at station `id`'s place at once, for use only under
@@ -53,6 +63,17 @@ func open_at(id: String) -> void:
 	target = at
 	phase = Phase.STILL
 	_elapsed = 0.0
+	if walk != null:
+		walk.stand_at(places.eye(at))
+
+
+## Chooses station `id`'s place without a hop: the pilot walked up to it, so
+## the view stays where the walk has it. Unknown ids are ignored.
+func settle(id: String) -> void:
+	var index: int = places.index_of(id)
+	if index >= 0 and phase == Phase.STILL:
+		at = index
+		target = index
 
 
 ## Puts the stations in hop order, then the view at the highlighted one's place.
@@ -83,6 +104,8 @@ func advance(seconds: float) -> float:
 	_elapsed += seconds
 	if phase == Phase.OUT and _elapsed >= _out_seconds:
 		at = target  # The cut, under the full cover.
+		if walk != null:
+			walk.stand_at(places.eye(at))
 		phase = Phase.IN
 		_elapsed = 0.0
 	elif phase == Phase.IN and _elapsed >= _in_seconds:
@@ -112,9 +135,9 @@ func hopping() -> bool:
 	return phase != Phase.STILL or target != at
 
 
-## The pilot's eye in room space now.
+## The pilot's eye in room space now: the walk's while walking, else the place's.
 func eye() -> Transform3D:
-	return places.eye(at)
+	return walk.eye() if walking and walk != null else places.eye(at)
 
 
 ## The room's transform under the rig that puts the pilot's eye, at `head_point`, at the place.
