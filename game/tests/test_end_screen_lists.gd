@@ -64,6 +64,11 @@ func test_bad_files_are_rejected_naming_the_field() -> String:
 		["font_size", true, "font_size"],
 		["font_size", 900, "font_size"],
 		["escape_position_m", [0.0, 0.0, 1.0], "escape_position_m"],
+		["kept_heading", "", "kept_heading"],
+		["icon_cap_factor", 0.2, "icon_cap_factor"],
+		["icon_cap_factor", "big", "icon_cap_factor"],
+		["row_gap_m", -0.01, "row_gap_m"],
+		["icon_gap_m", 0.5, "icon_gap_m"],
 		["shout", "x", "shout"],
 	]
 	for case: Array in cases:

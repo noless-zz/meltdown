@@ -10,10 +10,17 @@ extends RefCounted
 ##     {"banked_text": "... {items} ...", "brought_out_text": "... {miners} ...",
 ##      "kept_text": "... {items} ...", "lost_text": "... {items} ... {miners} ...",
 ##      "none_text": "...", "base_prompt_xr": "...", "base_prompt_flat": "...",
-##      "color": [r, g, b], "font_size": 16..256,
+##      "banked_heading": "...", "brought_out_heading": "...",
+##      "kept_heading": "...", "lost_heading": "...",
+##      "color": [r, g, b], "font_size": 16..256, "icon_cap_factor": 0.5..2,
+##      "row_gap_m": 0..0.1, "icon_gap_m": 0..0.1,
 ##      "escape_position_m": [x, y, z], "destroyed_position_m": [x, y, z]}
 ##
-## Positions are from the eye point like the screens' own lines
+## The texts word the lists for checks and logs; the screens draw them as rows
+## of component icons with counts under the headings (#1810, the owner's note
+## in #1547 that the lines were tiny). `icon_cap_factor` sets the icons' and
+## counts' height as a share of the screen title's cap height; `font_size` is
+## the headings'. Positions are from the eye point like the screens' own lines
 ## (`EscapeScreenLook`), and must lie in front of the eye.
 
 const DEFAULT_FILE: String = "res://xr/end_screen_lists.json"
@@ -21,7 +28,7 @@ const ITEMS_TAG: String = StatusPanelTally.ITEMS_TAG
 const MINERS_TAG: String = StatusPanelTally.MINERS_TAG
 
 const TEXT_KEYS: Array[String] = ["banked_text", "brought_out_text", "kept_text", "lost_text", "none_text",
-	"base_prompt_xr", "base_prompt_flat"]
+	"base_prompt_xr", "base_prompt_flat", "banked_heading", "brought_out_heading", "kept_heading", "lost_heading"]
 const POSITION_KEYS: Array[String] = ["escape_position_m", "destroyed_position_m"]
 ## The tags each text must carry, so a typo cannot drop a count from the screen.
 const TAGS: Dictionary[String, Array] = {
@@ -33,6 +40,12 @@ const TAGS: Dictionary[String, Array] = {
 	"base_prompt_xr": [ConfirmPrompt.TAG],
 }
 const FONT_RANGE: Vector2 = Vector2(16.0, 256.0)
+## Below half the title's cap height the icons would be as small as the old lines.
+const NUMBER_RANGES: Dictionary[String, Vector2] = {
+	"icon_cap_factor": Vector2(0.5, 2.0),
+	"row_gap_m": Vector2(0.0, 0.1),
+	"icon_gap_m": Vector2(0.0, 0.1),
+}
 
 ## Used when the file is missing or rejected; matches the shipped file.
 const FALLBACK: Dictionary = {
@@ -43,8 +56,15 @@ const FALLBACK: Dictionary = {
 	"none_text": "nothing",
 	"base_prompt_xr": "Press {confirm}: return to base",
 	"base_prompt_flat": "Press Enter: return to base",
+	"banked_heading": "Banked",
+	"brought_out_heading": "Miners brought out",
+	"kept_heading": "Kept from earlier escapes",
+	"lost_heading": "Lost on this level",
 	"color": Color(0.85, 0.95, 1.0),
 	"font_size": 40.0,
+	"icon_cap_factor": 0.8,
+	"row_gap_m": 0.02,
+	"icon_gap_m": 0.04,
 	"escape_position_m": Vector3(0.0, -0.17, -1.5),
 	"destroyed_position_m": Vector3(0.0, -0.14, -1.5),
 }
@@ -104,6 +124,13 @@ static func parse(text: String) -> Dictionary:
 	if float(size) < FONT_RANGE.x or float(size) > FONT_RANGE.y:
 		return {"error": "\"font_size\" is %s, must be within %s..%s" % [size, FONT_RANGE.x, FONT_RANGE.y]}
 	look["font_size"] = float(size)
+	for key: String in NUMBER_RANGES:
+		var value: Variant = data[key]
+		var bounds: Vector2 = NUMBER_RANGES[key]
+		if (typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT) or float(value) < bounds.x \
+				or float(value) > bounds.y:
+			return {"error": "\"%s\" must be a number within %s..%s" % [key, bounds.x, bounds.y]}
+		look[key] = float(value)
 	return look
 
 
