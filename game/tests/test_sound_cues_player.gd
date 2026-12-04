@@ -73,6 +73,6 @@ func test_combat_wiring_puts_the_player_in_the_world() -> String:
 	var world: Node3D = Node3D.new()
 	var combat: CombatWiring = CombatWiring.new()
 	combat.attach(world)
-	var found: bool = combat.sound_cues != null and combat.sound_cues.get_parent() == world
+	var found: bool = combat.sound.sound_cues != null and combat.sound.sound_cues.get_parent() == world
 	world.free()
 	return "" if found else "no sound cue player under the world"
