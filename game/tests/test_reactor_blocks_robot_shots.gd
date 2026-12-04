@@ -96,7 +96,9 @@ func test_an_exact_tie_goes_to_the_ship() -> String:
 		'{"position": [0, 0, 0], "radius": %s, "hull": 40, "meltdown_seconds": 2}' % (radius_mm / 1000.0)))
 	if not is_equal_approx(sim.reactor.radius(), sim.ships[0].radius):
 		return "could not give the reactor the ship's radius %s" % sim.ships[0].radius
-	sim.projectiles.append(Projectile.new(Vector3(0, 0, -5), Vector3(0, 0, 120),
+	# The shot lands on the first tick: shots move before ships, and since #1802
+	# the solid reactor pushes the ship, sharing its centre, out at the end of it.
+	sim.projectiles.append(Projectile.new(Vector3(0, 0, -2.5), Vector3(0, 0, 120),
 		Projectile.robot_owner(0), 60, 10.0))
 	var hits: int = _fly(sim, 3)
 	if hits != 1:
