@@ -71,7 +71,7 @@ func test_a_row_that_is_no_node_gives_its_words() -> String:
 	var hub: HubText = HubText.new(model)
 	hub.choose_station(HubCraftTree.STATION)
 	var drawn: Dictionary = hub.drawing()["caption"]
-	var chosen: String = HubCraftTree.selected_node(hub._rows(), hub.selected_line() - 1)
+	var chosen: String = HubCraftTree.selected_node(hub.rows(), hub.selected_line() - 1)
 	if chosen != "" and drawn != HubTreeCaption.of(model, chosen):
 		return "the drawing's caption is %s for selected %s" % [drawn, chosen]
 	return ""

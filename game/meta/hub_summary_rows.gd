@@ -10,7 +10,7 @@ extends RefCounted
 ## named by its `effect_names` pattern, a crew stat by its `stat_names` one, so
 ## no id reaches a screen; an attribute the file names nowhere is left out.
 
-## Prefix of the key a summary row owns its source lines by (`HubText._rows`).
+## Prefix of the key a summary row owns its source lines by (`HubText.rows`).
 const OWNS_PREFIX: String = "summary:"
 
 

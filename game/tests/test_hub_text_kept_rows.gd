@@ -99,13 +99,18 @@ func test_move_zero_reads_a_model_changed_from_outside() -> String:
 func test_a_stick_step_does_not_read_the_rows_again() -> String:
 	var hub: HubText = Stations._hub(Stations._rich_profile())
 	hub.choose_station(HubCraftTree.STATION)
-	var rows: Array[Dictionary] = hub._station_rows()
+	var rows: Array[Dictionary] = _station_rows(hub)
 	hub.move(1)
 	hub.lines()
 	hub.drawing()
-	if not is_same(rows, hub._station_rows()):
+	if not is_same(rows, _station_rows(hub)):
 		return "a step down read the Workbench's rows again"
 	hub.press()
-	if is_same(rows, hub._station_rows()):
+	if is_same(rows, _station_rows(hub)):
 		return "a press kept the rows it had"
 	return ""
+
+
+## The station's rows as the text keeps them (`HubTextRows.listed` reads them so).
+static func _station_rows(hub: HubText) -> Array[Dictionary]:
+	return hub.keep.rows(hub.model, hub.station, hub.fit_slot, hub.shows_locker())

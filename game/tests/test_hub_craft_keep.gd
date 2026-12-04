@@ -30,7 +30,7 @@ static func _buildable(model: HubModel) -> String:
 ## The hub text's drawing against one built from nothing, or "" when they match.
 static func _matches_fresh(hub: HubText, when: String) -> String:
 	var kept: Dictionary = hub.drawing()
-	var fresh: Dictionary = HubCraftTree.drawing(hub.model, hub._rows(), hub.selected_line() - 1, hub._window_on)
+	var fresh: Dictionary = HubCraftTree.drawing(hub.model, hub.rows(), hub.selected_line() - 1, hub.window_on)
 	if kept.is_empty() or str(kept) != str(fresh):
 		return "%s the drawing differs from one built afresh" % when
 	return ""
