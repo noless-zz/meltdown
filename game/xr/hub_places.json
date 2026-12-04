@@ -1,0 +1,10 @@
+{
+	"places": [
+		{"station": "crew", "at": "tavern_doorway", "spot_m": [-2.4, 0.7], "facing_deg": 90.0, "console_m": [-3.0, 0.7]},
+		{"station": "logbook", "at": "log_billboard", "spot_m": [-2.6, -0.45], "facing_deg": 40.0, "console_m": [-2.98, -0.92]},
+		{"station": "craft", "at": "workbench_bench", "spot_m": [2.25, -0.9], "facing_deg": -90.0, "console_m": [2.85, -0.9]},
+		{"station": "fit", "at": "cradle_pad", "spot_m": [2.3, -3.3], "facing_deg": 90.0, "console_m": [1.7, -3.3]},
+		{"station": "resume", "at": "hangar_door", "spot_m": [0.6, 0.8], "facing_deg": 180.0, "console_m": [0.6, 1.4]},
+		{"station": "launch", "at": "hangar_door", "spot_m": [1.6, 0.8], "facing_deg": 180.0, "console_m": [1.6, 1.4]}
+	]
+}

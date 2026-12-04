@@ -55,7 +55,7 @@ static func aim_for(stations: HubStations, id: String) -> Array[Vector3]:
 		drawn = stations.view(stations.in_use)
 	if drawn == null or not drawn.visible or not HubStationPoint.spots(drawn).has(id):
 		return none
-	var origin: Vector3 = Vector3.ZERO  # The room hangs at the seat's eye point.
+	var origin: Vector3 = stations.room().pilot_eye.origin  # The seat, or the station's place (#1772).
 	return [origin, HubStationPoint.place(drawn, stations.room(), id) - origin]
 
 

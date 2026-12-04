@@ -148,6 +148,13 @@
 			"replay": "res://acceptance/replays/run_advances.replay",
 			"checks": ["outcome", "no_script_errors", "menu_at_shaft"],
 			"expected_outcome": "ESCAPED"
+		},
+		{
+			"id": "base_hops",
+			"run": 12345,
+			"preset": 1,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "base_hops"]
 		}
 	]
 }

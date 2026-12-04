@@ -34,7 +34,9 @@ extends RefCounted
 ## In the room the pages are on its stations (#1299, `HubStations`), chosen by
 ## the aiming hand's controller (`AimHand`: the right, or the left in
 ## left-handed mode, #1470) or the stick, with sounds (`HubStationSounds`,
-## #1401). The flat panel is kept only for a room that fails to load.
+## #1401). The flat panel is kept only for a room that fails to load. Each
+## station stands at its own place (#1772, `HubPlaces`) and choosing one hops
+## the pilot there under a fade (`HubHop`), whether the stick or the aim chose it.
 
 const LOG_PREFIX: String = "[meltdown run]"
 
@@ -43,6 +45,8 @@ const LOG_PREFIX: String = "[meltdown run]"
 var panel: HubPanel = null
 ## The pages on the room's stations; null when the room was not built.
 var stations: HubStations = null
+## The hops between the stations' places (#1772); null when the room or its places were not read.
+var hop: HubHop = null
 ## Their sounds (#1401); null without stations.
 var sounds: HubStationSounds = null
 ## The home base room under the rig origin once `attach` has run; null in tests without it.
@@ -76,11 +80,14 @@ func attach(rig: Node3D) -> void:
 	room = HubRoom.new()
 	rig.add_child(room)
 	if room.is_built():
-		stations = HubStations.new(room)
+		hop = HubHop.for_room(room)
+		var screens: Dictionary = HubPlaces.screen_look() if hop != null else HubScreenLook.load_file()
+		stations = HubStations.new(room, HubPanelLook.load_file(), screens)
 		rig.add_child(stations)
 		if not stations.has_stations():
 			stations.queue_free()
 			stations = null
+			hop = null
 		else:
 			sounds = HubStationSounds.new(stations)
 			rig.add_child(sounds)
@@ -130,6 +137,8 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 		room.seat_crew(CrewRoster.roles_of(run.profile))  # One figure per rescued miner (#1769).
 	if stations != null:
 		stations.open(text, true)  # Built over the arrival fade's frames (#1567).
+		if hop != null:
+			hop.open(stations)  # Under the arrival fade, so the first place needs no hop.
 		sounds.opened()
 	else:
 		if panel == null:
@@ -164,6 +173,9 @@ func read(values: Dictionary) -> Dictionary:
 func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool:
 	if stations != null and is_open():
 		stations.build_on()  # The stations' pictures, over the arrival fade's frames (#1567).
+	if hop != null:
+		# A launch's fade out only darkens: a hop under it holds its cover.
+		launching.cover = hop.follow(stations, 0.0 if paused or launching.is_launching() else seconds) if is_open() else 0.0
 	var due: bool = launching.advance(0.0 if paused else seconds, stations != null and stations.opening())
 	if not is_open():
 		return false
@@ -172,7 +184,7 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 		return true
 	panel.transform = head_point
 	if room != null:
-		room.transform = head_point  # The seat's eye point: only a recentre moves the room.
+		HubHop.hang(hop, room, head_point)  # Only a recentre or a hop moves the room.
 		if not room.visible:
 			room.show_for(_camera)  # Placed first, so it never shows a frame at the rig origin.
 	if paused or _actions.is_empty() or launching.is_launching():  # Nothing pressed yet, or leaving.

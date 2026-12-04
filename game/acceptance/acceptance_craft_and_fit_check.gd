@@ -28,6 +28,8 @@ const FRAME: float = 1.0 / 72.0
 const MAX_MOVES: int = 200
 ## More frames than the stations' opening walk takes at one drawing a frame (#1567).
 const OPENING_FRAMES_MAX: int = 2000
+## Frames a hop between two stations' places may take: both fades and a margin (#1772).
+const HOP_FRAMES_MAX: int = 400
 ## Longer than any launch fade file's glow and fade out (`LaunchFade.RANGES`).
 const LAUNCH_SECONDS: float = 7.0
 const STICK_DOWN: Vector2 = Vector2(0.0, -1.0)
@@ -136,6 +138,7 @@ static func choose_station(main: Node, hub: HubWiring, id: String) -> bool:
 	if hub.stations.highlighted_id() != id:
 		return false
 	_tap(main, A, Vector2.ZERO)
+	wait_hopped(main, hub)
 	return hub.stations.in_use == id
 
 
@@ -199,6 +202,16 @@ static func _finish_launch(main: Node, hub: HubWiring) -> void:
 static func _tap(main: Node, buttons: Dictionary, stick: Vector2) -> void:
 	_frame(main, {}, Vector2.ZERO)
 	_frame(main, buttons, stick)
+
+
+## Flies idle frames until the pilot stands at the chosen station's place and
+## the hop's cover is clear (#1772), as the pilot waits. True once it is.
+static func wait_hopped(main: Node, hub: HubWiring) -> bool:
+	for i: int in HOP_FRAMES_MAX:
+		if hub.hop == null or (not hub.hop.hopping() and hub.launching.cover <= 0.0):
+			return true
+		_frame(main, {}, Vector2.ZERO)
+	return false
 
 
 ## Flies idle frames while the stations' pictures are still being built as
