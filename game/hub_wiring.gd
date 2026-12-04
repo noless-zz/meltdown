@@ -20,8 +20,7 @@ extends RefCounted
 ## (`AimHand`: right and A, or left and X when left-handed, #1496) drive the hub
 ## through named actions. Every craft and fit is saved at once, so a killed app
 ## keeps it. It changes only the profile and fitting it was handed (MP-2),
-## reads of the comfort setting only its cockpit file's name, for the cradle
-## ship's canopy (#1770, ARC-3), and sits beside `main.gd` as it reads
+## reads no comfort setting (ARC-3), and sits beside `main.gd` as it reads
 ## `RunWiring` and the `net/` session's outcome.
 ##
 ## Around the seated pilot it shows the home base room (#1298, `HubRoom`,
@@ -129,7 +128,6 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 	text = HubText.new(model)
 	if room != null:
 		room.seat_crew(CrewRoster.roles_of(run.profile))  # One figure per rescued miner (#1769).
-		HubRoomShip.follow(room.ship(), _cockpit_file(), HubRoom.LAYER_BIT)  # The pilot's canopy (#1770).
 	if stations != null:
 		stations.open(text, true)  # Built over the arrival fade's frames (#1567).
 		sounds.opened()
@@ -285,10 +283,3 @@ func save_fitting() -> void:
 	var store: FittingStore = run.ship.fittings if run != null else null
 	if store != null and fitting != null and not store.save(fitting):
 		print("%s the fitting was not saved: %s" % [LOG_PREFIX, store.message])
-
-
-## The cockpit file of the comfort preset flown, "" when the scene gives none.
-func _cockpit_file() -> String:
-	if level_start == null or level_start.comfort == null or level_start.comfort.preset == null:
-		return ""
-	return level_start.comfort.preset.cockpit_file

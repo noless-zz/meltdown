@@ -159,3 +159,20 @@ static func _cockpit_files() -> PackedStringArray:
 			files.append(COCKPITS.path_join(name))
 	files.sort()
 	return files
+
+
+func test_the_rig_views_dress_the_room_under_the_rig() -> String:
+	var rig: Node3D = Node3D.new()
+	var room: HubRoom = HubRoom.new()
+	rig.add_child(room)
+	HubRoomShip.follow_in(rig, "res://xr/cockpits/guided.json")
+	var got: String = room.ship().canopy_style()
+	HubRoomShip.follow_in(null, "res://xr/cockpits/glass.json")
+	var bare: Node3D = Node3D.new()
+	HubRoomShip.follow_in(bare, "res://xr/cockpits/glass.json")
+	bare.free()
+	rig.free()
+	if got != "guided":
+		return "the room under the rig wears the %s canopy, not guided" % got
+	var text: String = FileAccess.get_file_as_string("res://rig_views.gd")
+	return "" if text.contains("HubRoomShip.follow_in(") else "the rig's views never hand the room the cockpit file"

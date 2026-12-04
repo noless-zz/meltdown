@@ -13,9 +13,10 @@ extends RefCounted
 ## reads. The ship is scenery: it reads no simulation state and its engine
 ## stays at idle (MP-2).
 ##
-## Its canopy is the one of the pilot's cockpit style (#1770): `follow` hands
-## in the cockpit file the comfort preset flies with, and only its name is
-## read, so nothing of the comfort setting reaches the room but the look. From
+## Its canopy is the one of the pilot's cockpit style (#1770): each frame the
+## rig's views (`RigViews.place_guarded`) hand `follow_in` the cockpit file the
+## comfort preset flies with. Only its name is read and only the look changes,
+## and the hub's own wiring still reads no comfort setting (ARC-3). From
 ## the seat the whole ship, nose to engines, lies within `VIEW_HALF_ANGLE_DEG`
 ## of straight ahead, so it is seen without turning the head.
 
@@ -82,6 +83,14 @@ static func build(data: Dictionary, layers: int, style: String = "") -> ShipMode
 static func follow(model: ShipModel, cockpit_file: String, layers: int) -> void:
 	if model != null and model.use_canopy(style_of(cockpit_file)):
 		_set_layers(model, layers)
+
+
+## Gives the cradle ship of the home base room hung under `rig` the canopy of
+## `cockpit_file`, as `follow` does; nothing without a built room under it.
+static func follow_in(rig: Node, cockpit_file: String) -> void:
+	var room: HubRoom = rig.get_node_or_null(HubRoom.NODE_NAME) as HubRoom if rig != null else null
+	if room != null and room.is_built():
+		follow(room.ship(), cockpit_file, HubRoom.LAYER_BIT)
 
 
 ## The cockpit style of `cockpit_file`: the file's name without its folder
