@@ -2,9 +2,12 @@ class_name SlotPopup
 extends Node3D
 
 ## The slot popup's look (#1263, decision record 0011): three choices just
-## above the choosing hand's stick, left "Replace left gun", right "Replace
-## right gun", down "Dump", and a cancel hint above them. For a secondary
-## part left and right say "secondary" instead (#1646). Wording, sizes,
+## above the choosing hand's stick, left "Replace PRI 2 (left)", right
+## "Replace PRI 1 (right)", down "Dump", and a cancel hint above them. Each
+## side names the console read-out of the slot it replaces, with the label
+## of the cockpit in use, so the stick's side is the read-out's side
+## (`SlotPopupSides`, #1799); a secondary part names SEC 1 and SEC 2 (#1646).
+## Wording, sizes,
 ## distances and colours come from `res://xr/slot_popup.json` (ARC-4); where
 ## the stick is comes from `res://xr/controller_anchors.json`, the right
 ## hand's point, mirrored for the left (PLT-5).
@@ -24,6 +27,9 @@ var left_label: Label3D = null
 var right_label: Label3D = null
 var down_label: Label3D = null
 var cancel_label: Label3D = null
+## The read-outs the choices are named after: the console of the cockpit the
+## popup was last shown under, or the starting cockpit's until then.
+var readouts: Array[CockpitReadout] = SlotPopupSides.start_readouts()
 
 
 func _init(p_look: Dictionary = {}) -> void:
@@ -32,10 +38,9 @@ func _init(p_look: Dictionary = {}) -> void:
 	name = "SlotPopup"
 	visible = false
 	var spread: float = float(look["spread_m"])
-	left_label = _label("Left", str(look["left_text"]), Vector3(-spread, 0.0, 0.0),
-		HORIZONTAL_ALIGNMENT_RIGHT, false)
-	right_label = _label("Right", str(look["right_text"]), Vector3(spread, 0.0, 0.0),
-		HORIZONTAL_ALIGNMENT_LEFT, false)
+	left_label = _label("Left", "", Vector3(-spread, 0.0, 0.0), HORIZONTAL_ALIGNMENT_RIGHT, false)
+	right_label = _label("Right", "", Vector3(spread, 0.0, 0.0), HORIZONTAL_ALIGNMENT_LEFT, false)
+	_word(false)
 	down_label = _label("Down", str(look["down_text"]), Vector3(0.0, -spread, 0.0),
 		HORIZONTAL_ALIGNMENT_CENTER, false)
 	cancel_label = _label("Cancel", str(look["cancel_text"]), Vector3(0.0, spread, 0.0),
@@ -66,15 +71,29 @@ func place(anchors: ControllerAnchors, p_hand: String) -> void:
 
 
 ## Shows it while `open`, turned to face `camera` when both are in the tree,
-## worded for a secondary part when `secondary`.
+## worded for a secondary part when `secondary`. The choices take their labels
+## from the console of the cockpit frame beside `camera`, when there is one.
 func show_open(open: bool, camera: Node3D, secondary: bool = false) -> void:
 	visible = open
-	var prefix: String = "secondary_" if secondary else ""
-	left_label.text = str(look[prefix + "left_text"])
-	right_label.text = str(look[prefix + "right_text"])
+	var console: ConsoleReadouts = ConsoleReadouts.of_frame(
+		MapPlacement.cockpit_frame(camera.get_parent() if camera != null else null))
+	if console != null:
+		readouts = console.readouts
+	_word(secondary)
 	if open and camera != null and is_inside_tree() and camera.is_inside_tree():
 		var at: Vector3 = global_position
 		global_transform = Transform3D(camera.global_basis.orthonormalized(), at)
+
+
+## Names the left and right choices after their read-outs.
+func _word(secondary: bool) -> void:
+	# Shown every frame: setting the same text again would re-shape it.
+	var left: String = SlotPopupSides.text_for(look, readouts, SlotPopupSides.LEFT, secondary)
+	var right: String = SlotPopupSides.text_for(look, readouts, SlotPopupSides.RIGHT, secondary)
+	if left_label.text != left:
+		left_label.text = left
+	if right_label.text != right:
+		right_label.text = right
 
 
 func _label(label_name: String, text: String, at: Vector3, align: HorizontalAlignment,
