@@ -17,15 +17,17 @@ extends RefCounted
 ## `ShipPartDef.apply`, and then the crew's totals applied by
 ## `CrewBenefits.apply_to_ship`. Parts go first so the crew's clamp to
 ## `ShipTuning.RANGES` is the last word. Part files are read from `parts_dir`;
-## one that fails to load is skipped with a note.
+## one that fails to load is skipped with a note. A fitted module is known when
+## it has a file in `module_dirs` (#1796).
 ## A null `fitting`, `profile` or `roles` leaves that part out; without a
 ## profile nothing counts as crafted, so a non-empty fitting is then refused.
 ## Reasons for anything left out are appended to `notes`. `ship_data` is never
 ## changed.
-static func build(ship_data: Dictionary, fitting: Fitting, tree: UpgradeTree, profile: Profile, roles: CrewRoles, notes: Array[String] = [], parts_dir: String = ShipPartDef.PARTS_DIR) -> Dictionary:
+static func build(ship_data: Dictionary, fitting: Fitting, tree: UpgradeTree, profile: Profile, roles: CrewRoles, notes: Array[String] = [], parts_dir: String = ShipPartDef.PARTS_DIR,
+		module_dirs: Array[String] = ShipLoadout.MODULE_DIRS) -> Dictionary:
 	var ship: Dictionary = ship_data.duplicate(true)
 	if fitting != null and not fitting.is_empty():
-		var reason: String = _fitting_reason(fitting, tree, profile, ship_data)
+		var reason: String = _fitting_reason(fitting, tree, profile, ship_data, module_dirs)
 		if reason == "":
 			ship[ShipTuning.LOADOUT_KEY] = Fitting.loadout(fitting, tree, ship_data)
 			ship = ShipPartDef.apply(ship, _load_parts(fitting, tree, parts_dir, notes))
@@ -41,11 +43,12 @@ static func build(ship_data: Dictionary, fitting: Fitting, tree: UpgradeTree, pr
 
 
 ## Why `fitting` cannot start a run on this ship, or "".
-static func _fitting_reason(fitting: Fitting, tree: UpgradeTree, profile: Profile, ship_data: Dictionary) -> String:
+static func _fitting_reason(fitting: Fitting, tree: UpgradeTree, profile: Profile, ship_data: Dictionary,
+		module_dirs: Array[String]) -> String:
 	if tree == null or tree.error != "":
 		return "no upgrade tree to read%s" % ("" if tree == null else ": " + tree.error)
 	var crafted: Array[String] = [] if profile == null else profile.crafted
-	return Fitting.check(fitting, tree, crafted, ship_data)
+	return Fitting.check(fitting, tree, crafted, ship_data, module_dirs)
 
 
 ## The part files the fitting's part slots grant, in slot order. A file that is

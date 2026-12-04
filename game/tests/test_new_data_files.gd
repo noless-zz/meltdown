@@ -8,9 +8,9 @@ extends RefCounted
 ## test checks that no game script names a fixture, so none of this comes from
 ## a code branch.
 ##
-## Utility modules are not covered here: `ShipLoadout.UTILITY_MODULE_KINDS` is
-## a closed list in code, so a new module file cannot be fitted yet. That gap
-## is its own issue, split from #1620.
+## A new utility module (#1796, CRF-5, CRF-4): its module file and its upgrade
+## file alone let it be crafted, fitted, carried into a run and kept in the
+## profile. It has no behaviour of its own; it is fitted and carried only.
 
 const FIXTURES: String = "res://tests/fixtures/new_data"
 const SHIP_FILE: String = "res://data/ships/default_ship.json"
@@ -19,13 +19,16 @@ const SCRATCH_SHIP: String = "user://test_new_data_files_ship.json"
 ## Every id the fixture files introduce; no game script may name one.
 const FIXTURE_IDS: Array[String] = [
 	"fixture_crawler", "fixture_spitter", "fixture_bolt", "fixture_plating",
-	"fixture_stub_tunnel",
+	"fixture_stub_tunnel", "fixture_beacon",
 ]
 ## Seeds tried for a level holding the fixture module; with ten modules a level
 ## and nine kinds to draw from, the first few seeds already place it.
 const MODULE_SEEDS: int = 100
 ## Ticks a session runs: long enough for a shot to leave the ship.
 const TICKS: int = 30
+## Scratch stores for the utility module test.
+const SCRATCH_PROFILE: String = "user://test_new_data_files_profile.json"
+const SCRATCH_FITTING: String = "user://test_new_data_files_fitting.json"
 ## Folders that hold no game code: tests, editor caches and add-ons.
 const SKIPPED_DIRS: Array[String] = ["res://tests", "res://.godot", "res://addons"]
 
@@ -139,6 +142,59 @@ func test_a_new_room_module_file_is_placed_by_the_generator() -> String:
 		if level.error == "" and inputs.validate(level, generator).is_empty():
 			return ""
 	return "no seed below %d gave a valid level holding the fixture module" % MODULE_SEEDS
+
+
+func test_a_new_utility_module_file_is_crafted_fitted_carried_and_kept() -> String:
+	var module_dirs: Array[String] = [_dir("utility")]
+	var tree: UpgradeTree = UpgradeTree.parse(RunShip.upgrade_texts(_dir("upgrades")))
+	if tree.error != "" or not tree.has_upgrade("fixture_beacon"):
+		return "RunShip.upgrade_texts gave no fixture module upgrade: %s" % tree.error
+	var profile: Profile = Profile.new()
+	profile.bank({"cell_salts": 1})
+	var crafted: String = Crafting.craft(profile, tree, "fixture_beacon")
+	if crafted != "":
+		return "crafting the fixture module: %s" % crafted
+	var fitting: Fitting = Fitting.new()
+	fitting.utility.assign(["fixture_beacon"])
+	var data: Dictionary = _ship_data()
+	var refused: String = Fitting.check(fitting, tree, profile.crafted, data)
+	if not refused.ends_with("not fittable yet"):
+		return "without its module file the fixture module gave '%s'" % refused
+	var reason: String = Fitting.check(fitting, tree, profile.crafted, data, module_dirs)
+	if reason != "":
+		return "the fixture module was not fitted: %s" % reason
+	_clean_stores()
+	var profiles: ProfileStore = ProfileStore.new(SCRATCH_PROFILE)
+	var fittings: FittingStore = FittingStore.new(SCRATCH_FITTING)
+	if not profiles.save(profile) or not fittings.save(fitting):
+		_clean_stores()
+		return "saving the stores: %s %s" % [profiles.message, fittings.message]
+	var kept_profile: Profile = profiles.load_profile()
+	var kept: Fitting = FittingStore.valid_for(fittings.load_fitting(), tree, kept_profile.crafted, data,
+		[], module_dirs)
+	var ship: RunShip = RunShip.new()
+	ship.fittings = fittings
+	ship.upgrades_dir = _dir("upgrades")
+	ship.module_dirs = module_dirs
+	var tuning: ShipTuning = ship.tuning_for(kept_profile, null)
+	_clean_stores()
+	if not kept_profile.crafted.has("fixture_beacon"):
+		return "the profile kept %s" % [kept_profile.crafted]
+	if kept.utility != (["fixture_beacon"] as Array[String]):
+		return "the stored fitting kept %s" % [kept.utility]
+	if not ship.notes.is_empty() or tuning == null:
+		return "the run left the fitting out: %s" % [ship.notes]
+	var session: LocalSession = LocalSession.new(0, null, null, tuning)
+	if session.sim.ships[0].utility_slots != (["fixture_beacon", ""] as Array[String]):
+		return "the run's ship carries %s" % [session.sim.ships[0].utility_slots]
+	return ""
+
+
+func _clean_stores() -> void:
+	for path: String in [SCRATCH_PROFILE, SCRATCH_FITTING]:
+		for each: String in [path, SafeFileWrite.temp_path(path)]:
+			if FileAccess.file_exists(each):
+				DirAccess.remove_absolute(each)
 
 
 func test_no_game_script_names_a_fixture() -> String:
