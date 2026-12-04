@@ -8,7 +8,7 @@
 	"turn_rate": 180.0,
 	"movement": "strafe",
 	"weapon": "robot_needle",
-	"salvage": "wisp_seeker",
+	"salvage": [{"id": "wisp_seeker", "weight": 3}, {"id": "lumen_dart", "weight": 1}],
 	"components": [
 		{"id": "scrap_alloy", "chance": 0.4, "count": [1, 1]},
 		{"id": "cell_salts", "chance": 0.5, "count": [1, 1]},

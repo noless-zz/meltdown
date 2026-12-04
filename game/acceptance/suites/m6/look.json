@@ -31,8 +31,8 @@
 			"seed": 29,
 			"replay": "res://acceptance/replays/bot_generated_fire_escape.replay",
 			"checks": ["final_hash", "level_hash", "outcome", "fire_burned", "reactor_wreck_look", "fire_debris_look", "no_script_errors"],
-			"expected_hash": 2123250516,
-			"expected_level_hash": 455322213,
+			"expected_hash": 658525640,
+			"expected_level_hash": 557229342,
 			"expected_outcome": "ESCAPED",
 			"screenshot_at_ticks": [5100, 5230, 5540]
 		},
@@ -41,7 +41,7 @@
 			"level": "stress",
 			"replay": "res://acceptance/replays/stress_scene.replay",
 			"checks": ["final_hash", "guide_lights_drawn", "guide_lights_brighter", "no_script_errors"],
-			"expected_hash": 3374751829,
+			"expected_hash": 4143297517,
 			"screenshot_at_ticks": [90, 1800, 5400]
 		},
 		{
@@ -49,7 +49,7 @@
 			"level": "g2",
 			"replay": "res://acceptance/replays/bot_g2_level.replay",
 			"checks": ["final_hash", "guide_lights_drawn", "no_script_errors"],
-			"expected_hash": 3379699272,
+			"expected_hash": 3126983713,
 			"screenshot_at_ticks": [1275, 2340]
 		},
 		{
@@ -63,7 +63,7 @@
 			"level": "g2",
 			"replay": "res://acceptance/replays/bot_g2_level.replay",
 			"checks": ["final_hash", "wall_centres", "no_script_errors"],
-			"expected_hash": 3379699272
+			"expected_hash": 3126983713
 		},
 		{
 			"id": "wall_calm",
@@ -76,7 +76,7 @@
 			"level": "g2",
 			"replay": "res://acceptance/replays/bot_g2_level.replay",
 			"checks": ["final_hash", "wall_calm", "no_script_errors"],
-			"expected_hash": 3379699272
+			"expected_hash": 3126983713
 		},
 		{
 			"id": "glass_clear",
@@ -102,7 +102,7 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/crew_joins.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "console_pickups", "crew_joins"],
-			"expected_hash": 2807169365,
+			"expected_hash": 1853192578,
 			"expected_outcome": "ESCAPED",
 			"expected_crew": 1
 		},

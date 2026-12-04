@@ -38,7 +38,7 @@
 			"level": "g2",
 			"replay": "res://acceptance/replays/bot_g2_level.replay",
 			"checks": ["final_hash", "robots_cleared", "ship_alive"],
-			"expected_hash": 3379699272
+			"expected_hash": 3126983713
 		},
 		{
 			"id": "look_aim_shot",
@@ -75,6 +75,12 @@
 			"replay": "res://acceptance/replays/flare_lights.replay",
 			"checks": ["final_hash", "flare_lights"],
 			"expected_hash": 2051803586
+		},
+		{
+			"id": "flare_salvage",
+			"replay": "res://acceptance/replays/flare_salvage.replay",
+			"checks": ["final_hash", "flare_salvage"],
+			"expected_hash": 1323389200
 		},
 		{
 			"id": "hull_patch",

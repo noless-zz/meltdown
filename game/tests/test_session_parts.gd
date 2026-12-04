@@ -6,10 +6,10 @@ extends RefCounted
 ## (ARC-2, #267).
 
 const WEAPON_DIR: String = "res://data/weapons/"
-## Every shipped weapon file but the crafted-only ones; the two secondaries
-## since robots drop them (#1646).
-const WEAPON_IDS: Array[String] = ["arc_lance", "breaker_charge", "needle_gun", "pulse_cannon",
-	"slug_thrower", "wisp_seeker"]
+## Every shipped weapon file but the crafted-only ones; the secondaries since
+## robots drop them (#1646), the flare since #1729.
+const WEAPON_IDS: Array[String] = ["arc_lance", "breaker_charge", "lumen_dart", "needle_gun",
+	"pulse_cannon", "slug_thrower", "wisp_seeker"]
 const G2_FILE: String = "res://data/levels/g2_level.json"
 const SCRATCH_DIR: String = "user://test_session_parts"
 const FLIGHT_TICKS: int = 60
