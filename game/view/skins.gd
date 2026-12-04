@@ -65,6 +65,13 @@ static func apply(id: String, root: String = "") -> String:
 	return reason
 
 
+## Pack `id` as `apply` would read it, without putting it in use: the loaded
+## pack, or its refusal with the `SkinPack.CHECK_*` that failed (#1816, for the
+## skin preview's pass / fail panel).
+static func check(id: String, root: String = "") -> Dictionary:
+	return _default_pack() if id == DEFAULT_ID else _load(id, root)
+
+
 ## Every pack in the build and in storage, for the dev menu's list (#1726):
 ## [{"id", "name", "source": "build" | "storage", "reason"}], `default` first,
 ## then by id; `reason` is "" for a pack `apply` would take (`SkinRoots`).
