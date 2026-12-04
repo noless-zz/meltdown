@@ -2,31 +2,37 @@
 	"max_pack_bytes": 67108864,
 	"min_texture_px": 4,
 	"max_texture_px": 2048,
+	"max_tile_seam_excess": 0.06,
 	"targets": {
 		"mine_wall_rock": {
 			"material": "mine_wall",
 			"theme": "rock",
 			"tile_m": 2.0,
+			"texture_px": 1024,
 			"textures": ["albedo", "normal", "roughness", "emission"]
 		},
 		"cockpit": {
 			"material": "cockpit",
 			"tile_m": 0.5,
+			"texture_px": 512,
 			"textures": ["albedo", "normal", "roughness", "emission"]
 		},
 		"ship_hull": {
 			"material": "ship_hull",
 			"tile_m": 1.0,
+			"texture_px": 512,
 			"textures": ["albedo", "normal", "roughness", "emission"]
 		},
 		"base_walls": {
 			"material": "base_room",
 			"tile_m": 2.0,
+			"texture_px": 512,
 			"textures": ["albedo", "normal", "roughness", "emission"]
 		},
 		"base_floor": {
 			"material": "base_room",
 			"tile_m": 2.0,
+			"texture_px": 512,
 			"textures": ["albedo", "normal", "roughness", "emission"]
 		}
 	}
