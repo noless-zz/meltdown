@@ -8,7 +8,7 @@ extends RefCounted
 ## the file, so each class stays small.
 
 ## Row patterns, each with the placeholders `HubText` fills in. A `_note` key
-## (and `launch_discard_note`, `stats_empty`) is the one line of explanation
+## (and `stats_empty`) is the one line of explanation
 ## shown under its row only while that row is selected (#1300).
 const PLACEHOLDERS: Dictionary[String, Array] = {
 	"crew_row": ["role", "count"],
@@ -66,7 +66,9 @@ const PLACEHOLDERS: Dictionary[String, Array] = {
 	"launch_row": [],
 	"resume_row": ["level"],
 	"resume_note": ["seed"],
-	"launch_discard_note": [],
+	"launch_ask_row": [],
+	"launch_lost_row": ["level"],
+	"launch_confirm_row": [],
 	"resume_none": [],
 	"empty_crew_note": [],
 	"empty_store_note": [],

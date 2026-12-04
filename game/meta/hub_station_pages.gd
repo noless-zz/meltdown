@@ -14,14 +14,16 @@ extends RefCounted
 const GROUP_LAUNCH: String = "launch"
 const GROUP_RESUME: String = "resume"
 ## Station id to the pages whose rows it shows, in order, and the row group it
-## keeps ("" for rows of no group). The first page's title is the station's.
+## keeps ("" for rows of no group), and `also` a second group it keeps. The
+## first page's title is the station's.
 const STATIONS: Dictionary[String, Dictionary] = {
 	"crew": {"pages": [HubConfig.CREW], "group": ""},
 	"logbook": {"pages": [HubConfig.STATS], "group": ""},
 	"craft": {"pages": [HubConfig.CRAFT, HubConfig.STORE], "group": ""},
 	"fit": {"pages": [HubConfig.FIT], "group": ""},
 	"resume": {"pages": [HubConfig.FIT], "group": GROUP_RESUME},
-	"launch": {"pages": [HubConfig.FIT], "group": GROUP_LAUNCH},
+	# Resume first, so it is the highlighted action while a run waits (#1547).
+	"launch": {"pages": [HubConfig.FIT], "group": GROUP_LAUNCH, "also": GROUP_RESUME},
 }
 
 
@@ -42,7 +44,8 @@ static func rows(model: HubModel, station: String) -> Array[Dictionary]:
 		var page_rows_of: Array[Dictionary] = HubCraftTree.rows(model) \
 			if page == HubConfig.CRAFT and HubCraftTree.shows(model, station) else page_rows(model, page)
 		for entry: Dictionary in page_rows_of:
-			if str(entry.get("group", "")) == str(spec["group"]):
+			var group: String = str(entry.get("group", ""))
+			if group == str(spec["group"]) or group == str(spec.get("also", "-")):
 				kept.append(entry)
 		if i > 0 and not kept.is_empty():
 			out.append(HubRows.shown(model.page_title(page)))
