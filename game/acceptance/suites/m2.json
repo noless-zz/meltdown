@@ -81,6 +81,12 @@
 			"replay": "res://acceptance/replays/hull_patch.replay",
 			"checks": ["final_hash", "hull_patch"],
 			"expected_hash": 1122283972
+		},
+		{
+			"id": "flare_salvage",
+			"replay": "res://acceptance/replays/flare_salvage.replay",
+			"checks": ["final_hash", "flare_salvage"],
+			"expected_hash": 1323389200
 		}
 	]
 }

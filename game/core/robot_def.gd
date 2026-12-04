@@ -29,8 +29,10 @@ var movement: String = "hover"
 ## the ship's guns, and they are not parts a ship can slot (#612).
 var weapon: String = ""
 ## Id of the weapon or part it drops when destroyed (SLV-1): a file in
-## `WEAPONS_DIR`, the ship's part catalogue.
+## `WEAPONS_DIR`, the ship's part catalogue. With a table, its first line.
 var salvage: String = ""
+## The `salvage` key's table when it gives one (#1729); see `SalvageDrop`.
+var salvage_table: Array[SalvageDrop] = []
 
 ## Optional movement tuning. A file may leave any of these out and gets the
 ## default, so the shipped robots keep today's behaviour (CMB-3, #242). The
@@ -59,10 +61,9 @@ var lose_target_seconds: float = LOSE_TARGET_DEFAULT_SECONDS
 ## Components it may drop when destroyed (CRF-1), from the optional key
 ## `components`; see `ComponentDrop`. No key means no components.
 var components: Array[ComponentDrop] = []
-## Shown name of the type (#1413), from the key `name`, so the hub can say which
-## robots drop a component without showing ids (#1317). Optional when parsing,
-## since a replay's robot line carries no name; `check_name` refuses a data file
-## without one. Never hashed: renaming a robot changes no replay.
+## Shown name of the type (#1413, #1317), from the key `name`. Optional when
+## parsing, as a replay's robot line carries none; `check_name` refuses a data
+## file without one. Never hashed: renaming a robot changes no replay.
 var display_name: String = ""
 
 ## Default of `lose_target_seconds`, for files that leave the key out.
@@ -74,9 +75,8 @@ const LOSE_TARGET_DEFAULT_SECONDS: float = 2.0
 ## strafe: keep its distance and circle the target sideways.
 const MOVEMENTS: Array[String] = ["hover", "chase", "strafe"]
 
-## Folder holding the ship's weapon data files, for resolving `salvage`.
+## Folders of the ship's weapon files (for `salvage`) and the robots' own (for `weapon`).
 const WEAPONS_DIR: String = "res://data/weapons"
-## Folder holding the robots' own weapon files, for resolving `weapon`.
 const ROBOT_WEAPONS_DIR: String = "res://data/robot_weapons"
 
 ## Every key of the data file, in the order the file lists them.
@@ -96,7 +96,7 @@ const COMPONENTS_KEY: String = "components"
 const NAME_KEY: String = "name"
 const NAME_MAX_LENGTH: int = 24
 
-## Keys whose value is an id string rather than a number.
+## Keys whose value is an id string rather than a number (`salvage` may be a table).
 const ID_KEYS: Array[String] = ["id", "weapon", "salvage"]
 
 ## Allowed range of each number key, inclusive: [minimum, maximum]. Keep these
@@ -153,6 +153,9 @@ static func parse_json(text: String, kinds: ComponentList = null) -> RobotDef:
 		var message: String = ""
 		if key == "movement":
 			message = _check_movement(value)
+		elif key == "salvage":
+			message = SalvageDrop.parse_key(value, robot.salvage_table)
+			value = SalvageDrop.main_id(value, robot.salvage_table)
 		elif ID_KEYS.has(key):
 			message = _check_id(key, value)
 		else:
@@ -219,8 +222,7 @@ func set_wake_range(value: Variant) -> String:
 	return ""
 
 
-## Path of the weapon data file this robot fires; the caller reads it and
-## parses it with `WeaponDef.parse_json`.
+## Path of the weapon data file this robot fires, for `WeaponDef.parse_json`.
 func weapon_path() -> String:
 	return "%s/%s.json" % [ROBOT_WEAPONS_DIR, weapon]
 
@@ -236,14 +238,15 @@ func lose_target_ticks() -> int:
 
 
 ## Hash of the values, so a replay can record which robot data it ran with.
-## The wake range joins only when set, and the time to drop a target only when
-## it is not the default, so robots without them keep their hashes. The drop
+## The wake range, a target-drop time other than the default and a salvage
+## table join only when set, so robots without them keep their hashes. The drop
 ## table joins only with `with_components`, which the simulation asks for only
 ## once it drops components (`ComponentPickup`), so adding tables to the
 ## shipped robots changes no replay or suite hash.
 func values_hash(with_components: bool = false) -> int:
 	var values: Array = [id, hull, radius, max_speed, acceleration, turn_rate, movement, weapon,
 		salvage, standoff_radii, strafe_min_distance, strafe_max_distance, strafe_radial_gain]
+	values.append_array(SalvageDrop.hash_values(salvage_table))
 	if has_wake_range():
 		values.append_array(["wake_range", wake_range])
 	if lose_target_seconds != LOSE_TARGET_DEFAULT_SECONDS:

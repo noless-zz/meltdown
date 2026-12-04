@@ -17,7 +17,8 @@ const REST_SPEED: float = 0.01
 ## Size of the item's sphere for keeping it off the walls, in metres.
 const RADIUS: float = 0.3
 
-## The part's id: the destroyed robot's `RobotDef.salvage`.
+## The part's id: the destroyed robot's `RobotDef.salvage`, or the line of its
+## salvage table drawn for it.
 var part_id: String = ""
 var position: Vector3 = Vector3.ZERO
 ## Metres per second.
@@ -40,11 +41,14 @@ func _init(p_part_id: String = "", p_position: Vector3 = Vector3.ZERO,
 
 ## The item `robot` leaves where it died, moving as it was and untouchable
 ## for `delay` ticks (`SalvageRules.drop_delay_ticks`), or null if its type
-## carries no salvage.
-static func dropped_by(robot: RobotState, delay: int = 0) -> SalvageItem:
+## carries no salvage. A type with a salvage table drops the line drawn for its
+## spawn number `serial` in a run with `run_seed` (`SalvageDrop.pick`, #1729).
+static func dropped_by(robot: RobotState, delay: int = 0, run_seed: int = 0,
+		serial: int = -1) -> SalvageItem:
 	if robot.def.salvage.is_empty():
 		return null
-	var item: SalvageItem = SalvageItem.new(robot.def.salvage, robot.position, robot.velocity)
+	var part: String = SalvageDrop.pick(robot.def, run_seed, serial)
+	var item: SalvageItem = SalvageItem.new(part, robot.position, robot.velocity)
 	item.pickup_delay = delay
 	return item
 

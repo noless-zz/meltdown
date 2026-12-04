@@ -125,6 +125,9 @@ static func robot_text(spawn: RobotSpawn, drops: bool = false) -> String:
 		if key == "wake_range" and not spawn.def.has_wake_range():
 			continue
 		def_data[key] = spawn.def.get(key)
+	# A salvage table replaces the main part's id, as the robot file writes it (#1729).
+	if not spawn.def.salvage_table.is_empty():
+		def_data["salvage"] = SalvageDrop.table_data(spawn.def.salvage_table)
 	var weapon_values: Variant = null
 	if spawn.weapon != null:
 		weapon_values = weapon_data(spawn.weapon)

@@ -45,7 +45,7 @@ static func remove_destroyed(sim: Sim, killers: Dictionary) -> void:
 			kept.append(robot)
 			continue
 		var item: SalvageItem = SalvageItem.dropped_by(robot,
-			sim.salvage_rules.drop_delay_ticks)
+			sim.salvage_rules.drop_delay_ticks, sim.run_seed, sim.robot_serials.get(robot, -1))
 		if item != null:
 			sim.salvage.append(item)
 			sim.last_events.append(SimEvent.new(SimEvent.Kind.SALVAGE_DROPPED,

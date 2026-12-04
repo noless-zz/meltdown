@@ -54,9 +54,9 @@ func test_the_shipped_flare_loads_from_data() -> String:
 		return "light_ticks %d for %s s" % [flare.light_ticks(), flare.light_seconds]
 	if flare.damage != 0.0 or flare.is_guided() or flare.blast_radius != 0.0:
 		return "a flare should damage nothing"
-	# Crafted, so it stays out of the hashed salvage catalogue and no pinned run moves.
-	if not flare.crafted_only or SpawnLoader.load_parts().has(FLARE):
-		return "the flare is in the salvage catalogue"
+	# Robots drop it since #1729, so it is in the salvage catalogue, and still crafted.
+	if flare.crafted_only or not SpawnLoader.load_parts().has(FLARE):
+		return "the flare is not in the salvage catalogue"
 	var tree: UpgradeTree = UpgradeTree.parse(RunShip.upgrade_texts(UpgradeTree.UPGRADES_DIR))
 	var upgrade: UpgradeDef = tree.get_upgrade(FLARE)
 	if upgrade == null or upgrade.kind != "secondary" or upgrade.grants != FLARE:

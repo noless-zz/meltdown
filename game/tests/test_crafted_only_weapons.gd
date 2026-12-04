@@ -9,9 +9,10 @@ const WEAPON_DIR: String = "res://data/weapons/"
 const SHIP_FILE: String = "res://data/ships/default_ship.json"
 const SCRATCH_DIR: String = "user://test_crafted_only_weapons"
 const WEAPON_IDS: Array[String] = ["arc_lance", "needle_gun", "pulse_cannon", "slug_thrower"]
-## The shipped catalogue: the dropped primaries and, since #1646, the two secondaries.
-const CATALOGUE_IDS: Array[String] = ["arc_lance", "breaker_charge", "needle_gun", "pulse_cannon",
-	"slug_thrower", "wisp_seeker"]
+## The shipped catalogue: the dropped primaries and, since #1646, the secondaries
+## robots drop (the flare since #1729).
+const CATALOGUE_IDS: Array[String] = ["arc_lance", "breaker_charge", "lumen_dart", "needle_gun",
+	"pulse_cannon", "slug_thrower", "wisp_seeker"]
 const GOOD: String = "{\"fire_interval_ticks\": 10, \"projectile_speed\": 120.0, \"lifetime\": 1.5, \"damage\": 8.0, \"energy_cost\": 2.0%s}"
 
 
