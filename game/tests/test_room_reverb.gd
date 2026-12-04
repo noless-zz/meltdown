@@ -73,9 +73,9 @@ func test_combat_wiring_adds_it_beside_the_cues() -> String:
 	wiring.attach(world)
 	var found: Node = world.get_node_or_null("RoomReverb")
 	var result: String = ""
-	if found == null or found != wiring.room_reverb:
+	if found == null or found != wiring.sound.room_reverb:
 		result = "no RoomReverb under the world"
-	elif wiring.room_reverb.effect == null:
+	elif wiring.sound.room_reverb.effect == null:
 		result = "the bus was not made"
 	world.free()
 	return result
