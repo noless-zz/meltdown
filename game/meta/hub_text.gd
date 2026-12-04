@@ -251,6 +251,12 @@ func drawing() -> Dictionary:
 	return HubFitBay.drawing(model, fit_slot, _rows(), selected_line() - 1)
 
 
+## The Logbook's billboard on the base's wall (`HubLogFigures.billboard`,
+## #1773): drawn whatever station is in use, so it needs none chosen.
+func log_board() -> Dictionary:
+	return HubLogFigures.billboard(model)
+
+
 ## Chooses bay slot `chosen` ("" for none) and selects slot `slot`'s row, or the first.
 func select_slot(chosen: String, slot: String) -> void:
 	fit_slot = chosen
