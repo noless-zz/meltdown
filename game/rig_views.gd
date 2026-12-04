@@ -64,6 +64,7 @@ static func place_guarded(recentre: HeadRecentre, comfort: ComfortWiring, panel:
 	var frame: CockpitFrame = comfort.cockpit_frame
 	if frame != null:
 		HeadlightFollow.feed(frame.get_parent(), comfort.preset, ship)  # View only (#1778).
+		HubRoomShip.follow_in(frame.get_parent(), comfort.preset.cockpit_file if comfort.preset != null else "")  # View only (#1770).
 	if camera == null or frame == null or frame.spec == null:
 		place(recentre, frame, panel)
 		return

@@ -13,6 +13,12 @@
 			"checks": ["no_script_errors", "tavern_crowd"]
 		},
 		{
+			"id": "base_ship",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "base_ship"]
+		},
+		{
 			"id": "wall_material",
 			"replay": "res://acceptance/replays/frame_budget_flight.replay",
 			"checks": ["final_hash", "no_script_errors"],

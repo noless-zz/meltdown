@@ -10,6 +10,9 @@ extends Node3D
 ## simulation object and writes none (MP-2), so drawing other ships can never
 ## change the simulation. It adds no light of its own (GFX-4); the glow is
 ## emission only.
+##
+## Its canopy is the one of a cockpit style (#1770, `ShipLookCanopy`): the
+## look's default until `use_canopy` names the pilot's.
 
 ## The look's material that a skin pack's ship hull slot dresses (#1648).
 const HULL: String = "hull"
@@ -20,6 +23,8 @@ static var _meshes: Dictionary[String, PrimitiveMesh] = {}
 var _look: ShipLook = null
 var _engine: StandardMaterial3D = StandardMaterial3D.new()
 var _pieces: Array[MeshInstance3D] = []
+var _canopy: Array[MeshInstance3D] = []
+var _style: String = ""
 var _thrust: float = 0.0
 
 
@@ -31,12 +36,14 @@ static func create(look: ShipLook = null) -> ShipModel:
 	return model
 
 
-## Builds the pieces of `look`, replacing any built before.
+## Builds the pieces of `look`, replacing any built before, with the canopy
+## of the style last asked for.
 func build(look: ShipLook) -> void:
 	for piece: MeshInstance3D in _pieces:
 		remove_child(piece)
 		piece.free()
 	_pieces.clear()
+	_canopy.clear()
 	_look = look
 	var engine: Dictionary = look.look["engine"]
 	_engine = StandardMaterial3D.new()
@@ -44,15 +51,32 @@ func build(look: ShipLook) -> void:
 	_engine.emission_enabled = true
 	_engine.emission = engine["color"]
 	for spec: Dictionary in look.look["pieces"]:
-		var piece: MeshInstance3D = MeshInstance3D.new()
-		piece.mesh = mesh_for(spec["shape"])
-		var turn: Vector3 = spec["turn"] * (PI / 180.0)
-		piece.transform = Transform3D(Basis.from_euler(turn) * Basis.from_scale(spec["size"]), spec["offset"])
-		piece.material_override = _engine if spec["material"] == ShipLook.ENGINE else look.material(spec["material"])
-		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_pieces.append(piece)
-		add_child(piece)
+		_add_piece(spec)
+	_style = look.canopy_style(_style)
+	for spec: Dictionary in look.canopy_pieces(_style):
+		_canopy.append(_add_piece(spec))
 	set_thrust(_thrust)
+
+
+## Draws the canopy of the cockpit style `style` (#1770), the look's default
+## for a name it does not hold. Every piece is built again, so a caller that
+## set the pieces' layers sets them again. False when nothing changed.
+func use_canopy(style: String) -> bool:
+	if _look == null or _look.canopy_style(style) == _style:
+		return false
+	_style = _look.canopy_style(style)
+	build(_look)
+	return true
+
+
+## The cockpit style whose canopy is drawn; "" for a look without canopies.
+func canopy_style() -> String:
+	return _style
+
+
+## The canopy's pieces: the glass first, then the frame's.
+func canopy_pieces() -> Array[MeshInstance3D]:
+	return _canopy
 
 
 ## Places the ship at `pose` with its engines at `thrust` (0 idle, 1 full).
@@ -105,6 +129,18 @@ func cost() -> Dictionary:
 		triangles += triangles_of(piece.mesh)
 	return {"pieces": _pieces.size(), "draw_calls": _pieces.size(), "materials": materials.size(),
 		"triangles": triangles}
+
+
+func _add_piece(spec: Dictionary) -> MeshInstance3D:
+	var piece: MeshInstance3D = MeshInstance3D.new()
+	piece.mesh = mesh_for(spec["shape"])
+	var turn: Vector3 = spec["turn"] * (PI / 180.0)
+	piece.transform = Transform3D(Basis.from_euler(turn) * Basis.from_scale(spec["size"]), spec["offset"])
+	piece.material_override = _engine if spec["material"] == ShipLook.ENGINE else _look.material(spec["material"])
+	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pieces.append(piece)
+	add_child(piece)
+	return piece
 
 
 static func mesh_for(shape: String) -> PrimitiveMesh:
