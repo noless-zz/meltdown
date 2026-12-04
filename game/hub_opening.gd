@@ -50,6 +50,7 @@ static func model_for(run: RunWiring, config: HubConfig, components_dir: String)
 	model.parts = HubPartInfo.load_shipped()
 	model.parts.sources = ComponentSourcesFiles.load_shipped().sources
 	model.set_waiting(waiting_save(run.saves))
+	model.shafts = run.shafts  # Read only: the hangar door names them (#1775).
 	return model
 
 

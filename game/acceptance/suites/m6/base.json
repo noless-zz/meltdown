@@ -170,6 +170,12 @@
 			"preset": 3,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "base_walk"]
+		},
+		{
+			"id": "base_launch",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "base_launch"]
 		}
 	]
 }

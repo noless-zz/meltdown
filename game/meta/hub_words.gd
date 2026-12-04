@@ -70,6 +70,8 @@ const PLACEHOLDERS: Dictionary[String, Array] = {
 	"launch_lost_row": ["level"],
 	"launch_confirm_row": [],
 	"resume_none": [],
+	"first_mine_row": [],
+	"first_mine_note": ["shafts"],
 	"empty_crew_note": [],
 	"empty_store_note": [],
 	"stats_empty": [],

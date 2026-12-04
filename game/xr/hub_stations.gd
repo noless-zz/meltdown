@@ -9,15 +9,12 @@ extends Node3D
 ## aim selects, #1771). Every press is a dev menu named action (decision record
 ## 0009, PLT-5); a held stick repeats at the template's pace (`HubStickRepeat`).
 ##
-## The station in use shows the hub text's window of its rows and the selected
-## row's note (#1300), and its drawing (`drawing`): the Fitting Bay's ship
-## (`HubFittingView`, #1366), the Workbench's tree or Parts Locker
-## (`HubTreeView`, #1367, #1413), the boards (`HubBoardView`, #1368); the aim
-## picks on it (`HubStationPoint`). The others show only their title. It names
-## no meta class and calls the hub text by method name (`HUB_METHODS`), writes
-## no simulation state (MP-2), reads no comfort setting (ARC-3) and moves no
-## camera (CMF-8): only the screen in use comes towards the eye and grows
-## (#1359, `HubStationScreen`).
+## The station in use shows its window of rows, the selected row's note (#1300)
+## and its drawing: the bay's ship (#1366), the Workbench's tree or Locker
+## (#1367, #1413), the boards (#1368); the aim picks on it (`HubStationPoint`).
+## It names no meta class and calls the hub text by method name (`HUB_METHODS`),
+## writes no simulation state (MP-2), reads no comfort setting (ARC-3) and
+## moves no camera (CMF-8; #1359, `HubStationScreen`).
 
 const NODE_NAME: String = "HubStations"
 ## The hub text's methods the stations call.
@@ -58,8 +55,9 @@ var keep: HubStationKeep = null
 var _template: Dictionary = HubStationTemplate.load_file()
 ## The room's name signs, hidden while a station is in use (#1713).
 var signs: HubStationSigns = HubStationSigns.new(null, [])
-## The Logbook on the wall's billboard (#1773), drawn whatever station is in use; null without one.
+## The Logbook's wall billboard (#1773) and the hangar door's buttons (#1775), drawn whatever station is in use; null without.
 var billboard: HubLogBillboard = null
+var door: HubDoorPanel = null
 
 
 ## Puts a screen on each station of `room`; a room that was not built gives none.
@@ -88,6 +86,7 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 		mesh.add_child(_screens[id])
 	signs = HubStationSigns.new(room, ids)
 	billboard = HubLogBillboard.on(room, _icons, screen)
+	door = HubDoorPanel.on(room, screen)
 	if has_stations():
 		keep = HubStationKeep.new(_screens[ids[0]], look, screen, _icons, HubRoom.LAYER_BIT)
 
@@ -277,6 +276,7 @@ func _point_in_station(origin: Vector3, direction: Vector3) -> String:
 func _refresh() -> void:
 	signs.show_for(in_use)
 	HubLogBillboard.draw_from(billboard, hub)
+	HubDoorPanel.draw_from(door, hub)
 	for id: String in ids:
 		if id != in_use:
 			_screens[id].show_title(_labels[id], in_use == "" and id == highlighted_id())

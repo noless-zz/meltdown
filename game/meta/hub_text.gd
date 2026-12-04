@@ -257,6 +257,12 @@ func log_board() -> Dictionary:
 	return HubLogFigures.billboard(model)
 
 
+## The hangar door's buttons (`HubDoor`, #1775), drawn whatever station is in
+## use; the one selected at a door station shows selected.
+func door() -> Array[Dictionary]:
+	return HubDoor.buttons(model, selected() if HubDoor.STATIONS.has(station) else {})
+
+
 ## Chooses bay slot `chosen` ("" for none) and selects slot `slot`'s row, or the first.
 func select_slot(chosen: String, slot: String) -> void:
 	fit_slot = chosen

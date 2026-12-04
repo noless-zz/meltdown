@@ -34,6 +34,9 @@ var launch_asking: bool = false
 ## The part files' numbers the Workbench shows (#1317); empty until the caller
 ## sets the shipped ones, and then upgrades show no numbers.
 var parts: HubPartInfo = HubPartInfo.new()
+## The shafts a run offers between levels, read only; the hangar door names
+## them under the first mine (#1775). Null when the caller has none.
+var shafts: ShaftOffer = null
 
 
 static func create(p_config: HubConfig, p_profile: Profile, p_roles: CrewRoles, p_components: ComponentList,
