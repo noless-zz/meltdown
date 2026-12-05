@@ -219,15 +219,14 @@ func test_no_frame_pokes_further_than_the_walls_thickness() -> String:
 	return ""
 
 
-func test_sizes_are_data_and_a_frame_is_no_wider_than_the_wall_is_deep() -> String:
+func test_sizes_are_core_lips_and_a_frame_is_no_wider_than_the_wall_is_deep() -> String:
+	# The drawn frame takes its size from the simulation's solid lips (#1859),
+	# so the look file no longer carries one.
 	var look: Dictionary = LevelLook.load_file()
-	if look.has("error") or float(look["frame_depth_m"]) <= 0.0 or float(look["frame_width_m"]) <= 0.0:
-		return "the shipped look has no frames: %s" % look
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LevelLook.DEFAULT_FILE))
-	data["frame_width_m"] = float(data["frame_depth_m"]) + 0.1
-	var error: String = String(LevelLook.parse(JSON.stringify(data)).get("error", ""))
-	if not error.contains("frame_width_m"):
-		return "a frame wider than deep gave \"%s\"" % error
+	if look.has("error") or look.has("frame_depth_m") or look.has("frame_width_m"):
+		return "the shipped look still sizes the frames itself: %s" % look
+	if LevelLips.DEPTH_M <= 0.0 or LevelLips.WIDTH_M <= 0.0 or LevelLips.WIDTH_M > LevelLips.DEPTH_M:
+		return "lip sizes %s deep, %s wide" % [LevelLips.DEPTH_M, LevelLips.WIDTH_M]
 	var union: BoxUnion = _room_and_tunnel(Vector3(-6, 2, 3), Vector3(1, 6, 7))
 	if not LevelFrames.quads(union, 0.0, WIDTH).is_empty() or not LevelFrames.quads(union, DEPTH, 0.0).is_empty():
 		return "a depth or width of 0 still drew frames"

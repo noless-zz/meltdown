@@ -10,7 +10,6 @@ extends RefCounted
 ##     {"wall_color": [r, g, b], "floor_color": [r, g, b],
 ##      "ceiling_color": [r, g, b], "roughness": 0..1,
 ##      "edge_color": [r, g, b], "edge_energy": 0..1, "edge_width_m": 0.02..1,
-##      "frame_depth_m": 0..1, "frame_width_m": 0..0.5 (at most the depth),
 ##      "grid_spacing_m": 0.5..20, "grid_line_width_m": 0.01..0.5,
 ##      "grid_line_factor": 0..4,
 ##      "plate_floor_m", "plate_wall_m", "plate_ceiling_m": 0.25..10,
@@ -48,9 +47,10 @@ extends RefCounted
 ##   by a bevel `edge_width_m` across each wall (`LevelBevels`), drawn in the
 ##   wall material with a dim glow of `edge_color` at `edge_energy`, so the
 ##   shape still reads in the dark (#609) where thin glowing strips used to
-##   outline it. Every opening gets a frame `frame_depth_m` deep, the wall's
-##   thickness, reaching `frame_width_m` into the opening (`LevelFrames`),
-##   drawn with the walls. A depth or width of 0 draws no frames.
+##   outline it. Every opening gets a frame `LevelLips.DEPTH_M` deep, the
+##   wall's thickness, reaching `LevelLips.WIDTH_M` into the opening
+##   (`LevelFrames`), drawn with the walls. The sizes are core's, not the
+##   look's: the simulation keeps the same lips solid (#1859).
 ## - Ambient stays low so the mine is dark until the headlight, weapons or
 ##   flares light it (LGT-1); the range caps it.
 ## - Each box can bake its own ambient by `ambient_rules` (#1400, GFX-5):
@@ -71,8 +71,6 @@ const RANGES: Dictionary[String, Array] = {
 	# Edge energy stays at or below 1 so the bevels outline the mine, not light it.
 	"edge_energy": [0.0, 1.0],
 	"edge_width_m": [0.02, 1.0],
-	"frame_depth_m": [0.0, 1.0],
-	"frame_width_m": [0.0, 0.5],
 	"grid_spacing_m": [0.5, 20.0],
 	"grid_line_width_m": [0.01, 0.5],
 	"grid_line_factor": [0.0, 4.0],
@@ -116,8 +114,6 @@ const FALLBACK: Dictionary = {
 	"edge_color": Color(0.25, 0.45, 0.6),
 	"edge_energy": 0.15,
 	"edge_width_m": 0.3,
-	"frame_depth_m": 0.6,
-	"frame_width_m": 0.3,
 	"grid_spacing_m": 2.0,
 	"grid_line_width_m": 0.06,
 	"grid_line_factor": 2.2,
@@ -189,11 +185,6 @@ static func parse(text: String) -> Dictionary:
 		if float(look["plate_seam_m"]) > float(look[plate_key]) * SEAM_MAX_SHARE:
 			return _rejected("\"plate_seam_m\" is %s, must be at most %s of \"%s\" (%s)"
 					% [look["plate_seam_m"], SEAM_MAX_SHARE, plate_key, look[plate_key]])
-	# A frame wider than the wall is thick would poke further into the
-	# space than the wall it stands for.
-	if float(look["frame_width_m"]) > float(look["frame_depth_m"]):
-		return _rejected("\"frame_width_m\" is %s, must be at most \"frame_depth_m\" (%s)"
-				% [look["frame_width_m"], look["frame_depth_m"]])
 	for section: String in [RULES_KEY, GuideLightRules.KEY, MeltdownWallRules.KEY]:
 		if data.has(section):
 			look[section] = data[section]

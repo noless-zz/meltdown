@@ -222,12 +222,11 @@ func test_a_bad_or_missing_look_falls_back_naming_the_field() -> String:
 			"plate_floor_m": 1.0, "plate_wall_m": 1.0, "plate_ceiling_m": 1.0,
 			"plate_floor_aspect": 1.0, "plate_wall_aspect": 2.0, "plate_ceiling_aspect": 3.0,
 			"plate_floor_stagger": 0.0, "plate_wall_stagger": 0.5, "plate_ceiling_stagger": 0.0,
-			"plate_seam_m": 0.02, "plate_contrast": 0.1, "frame_depth_m": 0.5, "frame_width_m": 0.2}
+			"plate_seam_m": 0.02, "plate_contrast": 0.1}
 	if LevelView.parse_look(JSON.stringify(good)).has("error"):
 		return "a valid look was rejected: %s" % LevelView.parse_look(JSON.stringify(good))["error"]
 	var cases: Dictionary[String, Variant] = {
 		"edge_energy": 2.0, "roughness": true, "edge_width_m": 0.0, "wall_color": [0.1, 0.1], "edge_color": [0.1, 2.0, 0.1],
-		"frame_depth_m": 2.0, "frame_width_m": 0.6,
 	}
 	for key: String in cases:
 		var bad: Dictionary = good.duplicate()

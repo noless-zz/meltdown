@@ -40,8 +40,7 @@ func test_the_check_is_registered_and_the_step_ends_the_m6_look_steps() -> Strin
 
 func test_the_gate_on_the_steps_level_has_an_outer_side_and_both_cameras_look_down_into_it() -> String:
 	var union: BoxUnion = MineGenerator.generate(STEP_SEED, SeedSweep.load_modules(), SeedSweep.MODULE_COUNT).union
-	var look: Dictionary = LevelLook.load_file()
-	var gate: Dictionary = _check().call("pick_gate", union, float(look["frame_depth_m"]), float(look["frame_width_m"]))
+	var gate: Dictionary = _check().call("pick_gate", union, LevelLips.DEPTH_M, LevelLips.WIDTH_M)
 	if gate.is_empty():
 		return "no gate picked on seed %d" % STEP_SEED
 	if int(gate["outer_sides"]) <= 0:
