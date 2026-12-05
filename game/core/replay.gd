@@ -145,9 +145,8 @@ func add_tick(inputs: Array[ShipInput]) -> bool:
 ## Returns null, with `run_error` set, if the part catalogue is refused or if
 ## any frame does not hold exactly one input per ship: a `Sim` that skipped a
 ## tick would still give a hash, for a simulation that never ran, and nothing
-## downstream could tell. `marks`, when given, is told where each tick is
-## (`SimPhaseMarks`, #1855); it changes nothing simulated.
-func run(marks: SimPhaseMarks = null) -> Sim:
+## downstream could tell.
+func run() -> Sim:
 	run_error = ""
 	var sim: Sim = Sim.new(run_seed, ship_count, null)
 	ReplayStartLine.apply(self, sim)
@@ -167,7 +166,6 @@ func run(marks: SimPhaseMarks = null) -> Sim:
 		sim.set_salvage_rules(salvage_rules)
 	ReplayAimLine.apply(self, sim)
 	ReplayRulesLine.apply(self, sim)
-	sim.phase_marks = marks
 	for index: int in frames.size():
 		var inputs: Array[ShipInput] = []
 		inputs.assign(frames[index])

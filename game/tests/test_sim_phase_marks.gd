@@ -22,8 +22,25 @@ func _stress_replay() -> Replay:
 	return scene.replay(TICKS) if scene.error == "" else null
 
 
+## The replay flown with `marks`: set up by `Replay.run` with no ticks, as
+## `AcceptanceBoostCheck` does, then stepped here.
+static func fly(replay: Replay, marks: SimPhaseMarks) -> Sim:
+	var frames: Array[Array] = replay.frames
+	replay.frames = []
+	var sim: Sim = replay.run()
+	replay.frames = frames
+	if sim == null:
+		return null
+	sim.phase_marks = marks
+	for frame: Array in frames:
+		var inputs: Array[ShipInput] = []
+		inputs.assign(frame)
+		sim.step(inputs)
+	return sim
+
+
 func _fly(replay: Replay, marks: SimPhaseMarks) -> Sim:
-	return replay.run(marks)
+	return fly(replay, marks)
 
 
 func test_the_stress_scene_hashes_the_same_with_and_without_marks() -> String:

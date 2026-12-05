@@ -87,7 +87,7 @@ func test_the_clock_times_the_tick_and_the_robots_and_hashes_the_same() -> Strin
 		return scene.error
 	var replay: Replay = scene.replay(30)
 	var clock: AcceptanceCpuParts.Clock = AcceptanceCpuParts.Clock.new()
-	var timed: Sim = replay.run(clock)
+	var timed: Sim = preload("res://tests/test_sim_phase_marks.gd").fly(replay, clock)
 	var plain: Sim = replay.run()
 	if timed == null or plain == null or timed.state_hash() != plain.state_hash():
 		return "the clock changed the simulation"

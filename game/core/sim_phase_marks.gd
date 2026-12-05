@@ -2,8 +2,8 @@ class_name SimPhaseMarks
 extends RefCounted
 
 ## Where `Sim.step` is in its tick, for a profiler outside the simulation
-## (#1855, PRF-1, PRF-2): the stress scene's CPU time is reported per part,
-## and the simulation tick and the robots' thinking are two of the parts.
+## (#1855, PRF-1, PRF-2): a frame's CPU time is reported per part, and the
+## simulation tick and the robots' thinking are two of the parts.
 ##
 ## This base class does nothing, and `Sim` holds none unless one is given, so
 ## core still reads no clock (ARC-1): an acceptance sampler subclasses it and
