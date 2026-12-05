@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Stub ffmpeg for tools/test_device_acceptance.sh (#1848): appends its
+# arguments to $STUB_FFMPEG_LOG and writes a stand-in clip at the last one, the
+# output path. $STUB_FFMPEG_FAIL=1 makes every cut fail.
+set -euo pipefail
+echo "$*" >> "${STUB_FFMPEG_LOG:-/dev/null}"
+if [ "${STUB_FFMPEG_FAIL:-0}" = "1" ]; then
+	echo "stub ffmpeg: cut refused" >&2
+	exit 1
+fi
+out="${*: -1}"
+echo "stub clip" > "$out"

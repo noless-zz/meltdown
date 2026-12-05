@@ -1,0 +1,8 @@
+{
+	"notes": "Settings for device_acceptance.ps1 -Record (#1848). bitrate and max_size are scrcpy's -b and -m: scrcpy's own defaults made a 7.1 GB file for a two-hour nightly run. pad_seconds is kept before and after each step in its clip; the progress polls are 5 s apart, so a step's times are known to about that. stop_wait_seconds is how long scrcpy gets to finish its file after its window is closed before it is stopped. extra_args are passed to scrcpy as they are.",
+	"bitrate": "4M",
+	"max_size": 1920,
+	"pad_seconds": 5,
+	"stop_wait_seconds": 10,
+	"extra_args": []
+}

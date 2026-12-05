@@ -1,0 +1,12 @@
+# A sample step log for tools/device_acceptance_record_checks.sh (#1848): each
+# line is "<seconds since the start> <game log line>"; every distinct time is
+# one poll that reads the log up to that line, as device_acceptance.ps1 polls.
+10 Meltdown: acceptance: step basic_flight suite=m1 index=1 count=5
+40 Meltdown: acceptance: step basic_flight pass suite=m1 index=1 count=5
+40 Meltdown: acceptance: step view_not_flat suite=m1 index=2 count=5
+100 Meltdown: acceptance: step view_not_flat fail suite=m1 index=2 count=5 (the view is flat)
+100 Meltdown: acceptance: step frame_budget suite=m1 index=3 count=5
+250 Meltdown: acceptance: step frame_budget fail suite=m1 index=3 count=5 (timed out after 150 s at tick 9000)
+250 Meltdown: acceptance: step controllers_bound suite=m1 index=4 count=5
+250 Meltdown: acceptance: step controllers_bound skipped suite=m1 index=4 count=5
+255 Meltdown: acceptance: step soak suite=m1 index=5 count=5
