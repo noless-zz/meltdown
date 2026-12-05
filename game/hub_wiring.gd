@@ -141,7 +141,7 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 			panel = HubPanel.new()
 		panel.open(text)
 	_actions = {}
-	launching.arrive()
+	launching.arrive(walking.preset())  # The docking scene is still on preset 1 (#1826).
 	print("%s the hub opens" % LOG_PREFIX)
 	return true
 
@@ -169,7 +169,7 @@ func read(values: Dictionary) -> Dictionary:
 func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool:
 	if stations != null and is_open():
 		stations.build_on()  # The stations' pictures, over the arrival fade's frames (#1567).
-	walking.step(hop, stations, seconds, paused or launching.is_launching() or not is_open())
+	walking.step(hop, stations, seconds, paused or launching.is_launching() or launching.holding() or not is_open())
 	if hop != null:
 		# A launch's fade out only darkens: a hop under it holds its cover.
 		launching.cover = hop.follow(stations, 0.0 if paused or launching.is_launching() else seconds) if is_open() else 0.0
@@ -184,7 +184,7 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 		HubHop.hang(hop, room, head_point)  # Only a recentre or a hop moves the room.
 		if not room.visible:
 			room.show_for(_camera)  # Placed first, so it never shows a frame at the rig origin.
-	if paused or _actions.is_empty() or launching.is_launching():  # Nothing pressed yet, or leaving.
+	if paused or _actions.is_empty() or launching.is_launching() or launching.holding():  # Not pressed, leaving or docking.
 		return false
 	var before: Dictionary = HubSoundTable.state(stations) if stations != null else {}
 	if stations != null:

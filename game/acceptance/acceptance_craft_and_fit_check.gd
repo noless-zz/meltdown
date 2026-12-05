@@ -232,14 +232,19 @@ static func wait_hopped(main: Node, hub: HubWiring) -> bool:
 
 
 ## Flies idle frames while the stations' pictures are still being built as
-## the base opens (#1567): the stick and A do nothing until they are, as for
-## the pilot. True once they are.
+## the base opens (#1567), and while the room is still covered by the docking
+## scene and its fade in (#1826): the stick and A do nothing until then, as
+## for the pilot. True once they would.
 static func wait_opened(main: Node, hub: HubWiring) -> bool:
 	for i: int in OPENING_FRAMES_MAX:
-		if hub.stations == null or not hub.stations.opening():
+		if not _opening(hub):
 			return true
 		_frame(main, {}, Vector2.ZERO)
-	return not hub.stations.opening()
+	return not _opening(hub)
+
+
+static func _opening(hub: HubWiring) -> bool:
+	return (hub.stations != null and hub.stations.opening()) or hub.launching.holding()
 
 
 static func _frame(main: Node, buttons: Dictionary, stick: Vector2) -> void:

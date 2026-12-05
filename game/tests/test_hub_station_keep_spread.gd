@@ -1,9 +1,9 @@
 extends RefCounted
 
-## The opening walk of the stations' pictures is spread over the arrival
-## fade's frames (#1567, PRF-1, PRF-7, CMF-8, MP-2): a slow walk never stops
-## or moves back the fade, which lightens every frame and clears only once
-## the walk is done; the stick and A do nothing until then; and a spread walk
+## The opening walk of the stations' pictures is spread over the frames after
+## the base opens (#1567, PRF-1, PRF-7, MP-2): the room's cover stays full and
+## steady while the walk runs, and only then clears, lightening every frame
+## (#1826, CMF-8); the stick and A do nothing until then; and a spread walk
 ## builds what the one-frame walk builds, after which ten rounds of the
 ## stations make nothing.
 
@@ -33,7 +33,7 @@ static func _build(stations: HubStations) -> int:
 	return MAX_FRAMES
 
 
-func test_a_slow_walk_never_moves_the_arrival_fade_and_holds_its_clearing() -> String:
+func test_a_slow_walk_keeps_the_room_fully_covered_and_then_it_clears() -> String:
 	var hub: HubText = Keep._hub()
 	var stations: HubStations = _open_spread(hub)
 	var launch: HubLaunch = HubLaunch.new()
@@ -52,11 +52,11 @@ func test_a_slow_walk_never_moves_the_arrival_fade_and_holds_its_clearing() -> S
 		stations.build_on()
 		launch.advance(FRAME, stations.opening())
 		var now: float = launch.alpha()
-		if now >= shown:
-			result = "frame %d: the arrival cover went from %.4f to %.4f" % [frame + 1, shown, now]
+		if stations.opening() and now < 1.0:
+			result = "frame %d: the room's cover is %.4f while the walk runs, not full" % [frame + 1, now]
 			break
-		if now <= 0.0 and stations.opening():
-			result = "the arrival fade cleared on frame %d, before the walk was done" % [frame + 1]
+		if not stations.opening() and now >= shown:
+			result = "frame %d: after the walk the cover went from %.4f to %.4f" % [frame + 1, shown, now]
 			break
 		shown = now
 		if now <= 0.0:
@@ -149,4 +149,33 @@ func test_the_budget_comes_from_the_look() -> String:
 		return "the shipped walk budget is %s ms, the issue starts it at 4" % look["open_walk_ms"]
 	if budget != roundi(float(look["open_walk_ms"]) * 1000.0):
 		return "the keep walks %d us a frame, the look says %s ms" % [budget, look["open_walk_ms"]]
+	return ""
+
+
+## A bound on how long the opening walk keeps the base covered (#1826, PRF-7):
+## in the simulator, with the shipped budget a frame, the walk of the shipped
+## stations ends within the docking scene's flight at 72 Hz, so the scene
+## normally ends with the walk rather than holding its last pose. The frames
+## and the drawing time are printed for the devlog; the headset's own time is
+## the owner's check.
+func test_the_walk_with_the_shipped_budget_ends_within_the_docking_flight() -> String:
+	var hub: HubText = Keep._hub()
+	var room: HubRoom = HubRoom.new()
+	var stations: HubStations = HubStations.new(room)
+	room.add_child(stations)
+	var started: int = Time.get_ticks_usec()
+	stations.open(hub, true)
+	var frames: int = _build(stations)
+	var spent_ms: float = (Time.get_ticks_usec() - started) / 1000.0
+	var drawn: int = stations.keep.drawn
+	var budget_ms: float = stations.keep.budget_usec / 1000.0
+	Stations._free(stations)
+	var flight: float = float(DockScene.load_file()["flight_seconds"])
+	print("  walk: %d drawings over %d frames, %.1f ms drawing, %.1f ms budget a frame (%.2f s at 72 Hz)" % [
+		drawn, frames, spent_ms, budget_ms, frames * FRAME])
+	if frames >= MAX_FRAMES:
+		return "the walk never ended"
+	if frames * FRAME > flight:
+		return "the walk took %d frames, %.2f s at 72 Hz, longer than the %.1f s docking flight" % [
+			frames, frames * FRAME, flight]
 	return ""
