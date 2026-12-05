@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The `pickup_marks_shown` acceptance check (#1375, CRF-1, SLV-3, CMF-3,
-## DEV-6), lane-b's file. In `suites/m6/effects.json` the `pickup_marks` step
+## DEV-6), lane-c's file since #1861. In `suites/m6/effects.json` the `pickup_marks` step
 ## flies m4's `crew_joins` flight (as m6 `pickup_look` does), which takes cell
 ## salts heaps and rescues a miner. After the flight it reads the main scene's
 ## component and miner views and passes when:
@@ -16,6 +16,10 @@ extends RefCounted
 ## state (MP-2). The step lists `crew_joins` too, which flies the level with
 ## drops and rescue on; it moves the scene on, so this read-only check is
 ## listed before it.
+##
+## The views count from the step's start, not from when the scene was built
+## (`AcceptancePickupCounts`, #1861): on the headset one scene flies every
+## suite, and an earlier flight's marks once read as this step's.
 
 const CHECK: String = "pickup_marks_shown"
 ## A mark or boarding miner may start one frame from where it was drawn.
