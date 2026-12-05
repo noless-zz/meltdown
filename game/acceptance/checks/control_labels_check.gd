@@ -8,7 +8,10 @@ extends RefCounted
 ## The scene's own rig is held in the layout's resting grip and then with the
 ## hands 20 cm apart (`ControlLabelClearance`), with the labels its mapping
 ## shows, and fails if any label box overlaps another or a controller, or a
-## leader is too long. The hands are put back afterwards. Skipped, not passed,
+## leader is too long. The labels are held Always shown for the check and the
+## setting put back after (#1852, `AcceptanceLabelsShown`), so a device run
+## with the controllers lying still measures the layout, not a fade; labels
+## hidden all the same fail as "labels hidden". The hands are put back afterwards. Skipped, not passed,
 ## when the scene has no rig with both hands. Whether the labels read at a
 ## glance stays human-checked in the headset.
 
@@ -31,6 +34,17 @@ static func judge_rig(rig: Node, measurements: Dictionary) -> Array:
 			or not rig.has_method("model_for") or rig.call("model_for", "right") == null:
 		return [AcceptanceReport.RESULT_SKIPPED, "the scene has no rig with both hands"]
 	rig.call("refresh_labels")
+	var held: AcceptanceLabelsShown = AcceptanceLabelsShown.hold(rig)
+	var verdict: Array = _judge_shown(rig, measurements)
+	if held != null:
+		held.release()
+	return verdict
+
+
+static func _judge_shown(rig: Node, measurements: Dictionary) -> Array:
+	var hidden: String = AcceptanceLabelsShown.hidden_problem(rig)
+	if hidden != "":
+		return [AcceptanceReport.RESULT_FAIL, hidden]
 	var shown: int = 0
 	for hand: String in ControlLabelClearance.HANDS:
 		shown += (rig.call("model_for", hand) as ControllerModel).label_texts().size()

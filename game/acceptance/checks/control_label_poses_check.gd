@@ -46,6 +46,9 @@ static func judge(work: AcceptanceLabelPoses, measurements: Dictionary) -> Array
 	if not work.done or work.held.size() != AcceptanceLabelPoses.POSES.size():
 		return [AcceptanceReport.RESULT_FAIL, "the hands were held in %d of %d poses" %
 			[work.held.size(), AcceptanceLabelPoses.POSES.size()]]
+	for each: Dictionary in work.held:
+		if str(each.get("hidden", "")) != "":
+			return [AcceptanceReport.RESULT_FAIL, "%s: %s" % [each["pose"], each["hidden"]]]
 	var shots: Dictionary = {}
 	var missing: PackedStringArray = PackedStringArray()
 	for each: Dictionary in work.held:

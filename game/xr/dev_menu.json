@@ -18,12 +18,13 @@
 		{"kind": "map_turn", "label": "Map turn", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "render_scale", "label": "Render scale", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "skin", "label": "Skin", "places": ["mine", "base", "shaft", "end"]},
+		{"kind": "labels", "label": "Controller labels", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "checklist", "label": "Test checklist", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "close", "label": "Close", "places": ["mine", "base", "shaft", "end"]}
 	],
 	"sections": [
 		{"label": "Comfort", "entries": ["comfort", "break", "refresh", "swivel", "auto_level", "foveation"]},
-		{"label": "Controls", "entries": ["controls", "hands", "pitch"]},
+		{"label": "Controls", "entries": ["controls", "hands", "pitch", "labels"]},
 		{"label": "Mine", "entries": ["level", "restart", "return", "flight_test"]},
 		{"label": "Display", "entries": ["map_place", "map_turn", "render_scale", "skin"]}
 	],
@@ -40,6 +41,7 @@
 			"controls": "menu/controls",
 			"hands": "menu/hands",
 			"pitch": "menu/pitch",
+			"labels": "menu/labels",
 			"foveation": "menu/foveation",
 			"level": "menu/level",
 			"restart": "menu/restart",
@@ -90,5 +92,8 @@
 	"map_fixed_text": "fixed",
 	"map_follows_text": "follows ship",
 	"skin_refused_text": "(refused)",
-	"skin_in_use_text": "(in use)"
+	"skin_in_use_text": "(in use)",
+	"labels_auto_text": "Auto",
+	"labels_shown_text": "Always on",
+	"labels_hidden_text": "Hidden"
 }

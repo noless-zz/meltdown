@@ -134,7 +134,7 @@ func apply_controls(values: Dictionary) -> void:
 	values = hub.read(destroyed.escape.read(checklist.read(dev_menu.read(values))))  # An open menu or panel takes the controls.
 	var buttons: Dictionary = flight_test.read_buttons(values.get("buttons", {}), ResetHold.is_held(values))
 	if comfort.read_label_button(buttons):
-		$XRRig.show_labels = not $XRRig.show_labels  # View only (ARC-3, #181).
+		$XRRig.toggle_labels()  # View only (ARC-3, #181); in every label setting (#1852).
 	map.buttons = buttons
 	destroyed.read_buttons(buttons)
 	reset_hold.press(ResetHold.is_held(values) and not flight_test.takes_menu_hold())  # Skips the test.

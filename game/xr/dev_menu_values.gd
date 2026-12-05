@@ -23,6 +23,8 @@ var map_place: DevMenuValueToggle
 var map_turn: DevMenuValueToggle
 ## The skin packs (#1726); `DevMenuSkin` fills the list when the menu opens.
 var skin: DevMenuValueSkin
+## Auto, Always shown or Hidden (#1852, `LabelSetting.MODES`).
+var labels: DevMenuValueList
 var render_scale: DevMenuValueRenderScale = DevMenuValueRenderScale.new()  # Read-only (#1417).
 
 var _by_kind: Dictionary[String, DevMenuValue] = {}
@@ -54,6 +56,8 @@ func _init(spec: DevMenuSpec, levels: DevMenuLevels) -> void:
 		MapChoice.PLACE_HAND, spec.map_cockpit_text, spec.map_hand_text)
 	map_turn = DevMenuValueToggle.new(MapChoice.TURN_PREFIX, MapChoice.TURN_FOLLOWS,
 		MapChoice.TURN_FIXED, spec.map_follows_text, spec.map_fixed_text)
+	labels = DevMenuValueList.new(LabelSetting.PREFIX, LabelSetting.MODES,
+		[spec.labels_auto_text, spec.labels_shown_text, spec.labels_hidden_text] as Array[String])
 	skin = DevMenuValueSkin.new(SkinChoice.PREFIX, spec.skin_refused_text, spec.skin_in_use_text)
 	_by_kind = {DevMenuSpec.KIND_CONTROLS: scheme,
 		DevMenuSpec.KIND_HANDS: hands, DevMenuSpec.KIND_PITCH: pitch,
@@ -62,7 +66,7 @@ func _init(spec: DevMenuSpec, levels: DevMenuLevels) -> void:
 		DevMenuSpec.KIND_FOVEATION: foveation, DevMenuSpec.KIND_AUTO_LEVEL: auto_level,
 		DevMenuSpec.KIND_LEVEL: level, DevMenuSpec.KIND_MAP_PLACE: map_place,
 		DevMenuSpec.KIND_MAP_TURN: map_turn, DevMenuSpec.KIND_RENDER_SCALE: render_scale,
-		DevMenuSpec.KIND_SKIN: skin}
+		DevMenuSpec.KIND_SKIN: skin, DevMenuSpec.KIND_LABELS: labels}
 
 
 ## The value helper of entry kind `entry_kind`, or null for an action entry.
