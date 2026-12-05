@@ -15,16 +15,18 @@ extends RefCounted
 ## simulation (ARC-3, MP-2). It sits beside `main.gd` with `HubWiring`, which
 ## drives it.
 ##
-## Arriving, the stations' pictures are built over the fade's frames (#1567):
-## while they are, the room's cover cannot clear (`advance`'s `held`). It never
-## stops or goes back either (CMF-8): it follows the fade, and once it would
-## pass what is left of the cover it eases towards clear instead, by
-## `HOLD_SECONDS`, so it still lightens every frame. A hop between stations
+## Arriving, the stations' pictures are built over the following frames
+## (#1567). The pilot must not see them being stepped through (#1826), so
+## while they are (`advance`'s `held`) the room's cover stays full, a steady
+## cover, and the docking scene (`DockScene`, under the camera's parent) plays
+## in front of it for at least its `min_seconds`. Then the cover clears over
+## the fade's `fade_in_seconds` and the scene fades out with it (CMF-8). On a
+## still preset the scene is seen from a still camera (CMF-3); the preset only
+## picks that, and nothing moves the camera (ARC-3). Without a camera there is
+## no scene and only the walk holds the cover. A hop between stations
 ## (#1772, `HubHop`) hands its own cover in through `cover`, shown on the same quad.
 
 const ROOM_OVERLAY_NAME: String = "HubFadeOverlay"
-## How quickly a held arrival cover eases towards clear: it keeps exp(-t / HOLD_SECONDS) of itself after t seconds.
-const HOLD_SECONDS: float = 0.15
 
 var fade: LaunchFade = LaunchFade.load_file()
 ## The quad that fades the room, on the room's layer only; null in tests without a camera.
@@ -33,8 +35,11 @@ var room_overlay: FadeOverlay = null
 var view_overlay: FadeOverlay = null
 ## The launch sound at the cradle ship; null when the room has no ship.
 var sound: LaunchSound = null
+## The docking scene shown while the base is made ready (#1826); null without a camera and room.
+var dock: DockScene = null
 
 var _ship: ShipModel = null
+var _camera: Node3D = null
 ## The least the cover shows this frame, 0..1: the arrival's, held while the base is built.
 var _floor: float = 0.0
 ## A hop's cover over the room this frame, 0..1, set before `advance` (#1772).
@@ -50,6 +55,10 @@ func attach(camera: Node3D, room: HubRoom) -> void:
 		room_overlay.name = ROOM_OVERLAY_NAME
 		room_overlay.layers = HubRoom.LAYER_BIT
 		camera.add_child(room_overlay)
+		_camera = camera
+	if _camera != null and room != null and dock == null and _camera.get_parent() != null:
+		dock = DockScene.new()
+		_camera.get_parent().add_child(dock)
 	if room != null and room.ship() != null and _ship == null:
 		_ship = room.ship()
 		sound = LaunchSound.new()
@@ -57,10 +66,13 @@ func attach(camera: Node3D, room: HubRoom) -> void:
 	_show()
 
 
-## The pilot arrives at the base: the engine is at idle and the room fades in.
-func arrive() -> void:
+## The pilot arrives at the base: the engine is at idle, the docking scene
+## plays as comfort preset `preset` allows, and the room fades in once ready.
+func arrive(preset: int = 1) -> void:
 	fade.start_fade_in()
 	_floor = fade.alpha()
+	if dock != null:
+		dock.start(preset, _camera.transform)
 	_show()
 
 
@@ -70,6 +82,7 @@ func start() -> bool:
 	if not fade.start_launch():
 		return false
 	_floor = 0.0
+	_end_dock()
 	if sound != null:
 		sound.sound()
 	_show()
@@ -80,17 +93,23 @@ func start() -> bool:
 func left() -> void:
 	fade.start_fade_in()
 	_floor = 0.0
+	_end_dock()
 	_show()
 
 
 ## Runs the fade by `seconds`. True on the frame the launch is due: the view
 ## is fully dark and the fade in begins. While `held` (the base's pictures are
-## still being built), the arrival's cover lightens but does not clear.
+## still being built) or the docking scene has not played its least time, the
+## arrival's cover stays full; after, it clears over `fade_in_seconds`.
 func advance(seconds: float, held: bool = false) -> bool:
 	var due: bool = fade.advance(seconds)
-	if seconds > 0.0 and _floor > 0.0:
-		var followed: float = _floor - seconds / fade.fade_in_seconds
-		_floor = maxf(followed, _floor * exp(-seconds / HOLD_SECONDS)) if held else maxf(followed, 0.0)
+	if docking():
+		dock.advance(seconds)
+		held = held or not dock.motion.done(held)
+	if seconds > 0.0 and _floor > 0.0 and not held:
+		_floor = maxf(_floor - seconds / fade.fade_in_seconds, 0.0)
+	if docking() and _floor <= 0.0:
+		_end_dock()
 	_show()
 	return due
 
@@ -106,7 +125,17 @@ func alpha() -> float:
 
 ## Whether the arrival's cover is being held above the fade's own.
 func holding() -> bool:
-	return _floor > fade.alpha()
+	return _floor > fade.alpha() or (docking() and _floor > 0.0)
+
+
+## Whether the docking scene is playing (#1826).
+func docking() -> bool:
+	return dock != null and dock.playing()
+
+
+func _end_dock() -> void:
+	if dock != null:
+		dock.finish()
 
 
 ## The cradle ship's engine and both quads, from the fade's state.
@@ -114,6 +143,8 @@ func _show() -> void:
 	if _ship != null:
 		_ship.set_thrust(fade.glow())
 	var shown: float = alpha()
+	if docking():
+		dock.show_at(_floor)  # Fades out as the room fades in.
 	if room_overlay != null:
 		room_overlay.set_color(fade.color)
 		room_overlay.set_alpha(shown)
