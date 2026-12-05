@@ -22,6 +22,15 @@ extends RefCounted
 ## `min_part_apart_m` (#1711, optional): a measured part this close to another
 ## component's is not trusted, as when a model keeps every part at its origin
 ## and every leader ends at one point; the table gives that component instead.
+## `max_part_off_table_m` (#1860, optional, 0 = off): a measured part further
+## than this from the table's point for its component is not trusted either.
+## On the headset the left Y part was measured where its leader ran 170 mm,
+## over the layout's `max_leader_m`, while X, 2 cm away on the controller, was
+## fine: a part that far from the table is a wrong node, not the button. Every
+## part within the distance keeps every leader within `max_leader_m`
+## (`test_control_label_leaders.gd`). A dropped part is named in the
+## `MELTDOWN_LABEL_ANCHORS` line as `far=<component>:<mm>`.
+## Parsing lives in `ControllerAnchorsData`.
 
 const DEFAULT_FILE: String = "res://xr/controller_anchors.json"
 ## Every component a profile's table must give, and the node names searched for.
@@ -33,6 +42,9 @@ const TOP_KEYS: Array[String] = ["runtime_default_profile", "node_names", "profi
 const GRIPPED_REST_KEY: String = "gripped_rest"
 const MIN_APART_KEY: String = "min_part_apart_m"
 const MIN_APART_RANGE_M: Array[float] = [0.0, 0.02]
+const MAX_OFF_KEY: String = "max_part_off_table_m"
+## Past 0.03 m a moved part can push a leader over the layout's 160 mm.
+const MAX_OFF_RANGE_M: Array[float] = [0.0, 0.03]
 ## The controls `gripped_rest` places, as `GrippedControlsModel.KINDS` names them.
 const GRIPPED_REST_CONTROLS: Array[String] = ["stick", "throttle"]
 const GRIPPED_REST_RANGE_M: float = 0.25
@@ -57,6 +69,7 @@ var profiles: Dictionary = {}
 ## Control -> its rest offset from the right hand's origin (#789).
 var gripped_rest: Dictionary = GRIPPED_REST_DEFAULT.duplicate()
 var min_part_apart_m: float = 0.0
+var max_part_off_table_m: float = 0.0
 ## Hand -> the anchor line last printed.
 var _logged: Dictionary = {}
 
@@ -73,54 +86,9 @@ static func parse_json(text: String) -> ControllerAnchors:
 
 
 static func parse_data(data: Dictionary) -> ControllerAnchors:
-	for key: Variant in data:
-		if not TOP_KEYS.has(str(key)) and str(key) != GRIPPED_REST_KEY and str(key) != MIN_APART_KEY:
-			return _rejected("unknown key \"%s\"" % str(key))
-	for key: String in TOP_KEYS:
-		if not data.has(key):
-			return _rejected("missing key \"%s\"" % key)
 	var anchors: ControllerAnchors = ControllerAnchors.new()
-	anchors.runtime_default_profile = str(data["runtime_default_profile"])
-	if typeof(data["node_names"]) != TYPE_DICTIONARY or typeof(data["profiles"]) != TYPE_DICTIONARY:
-		return _rejected("\"node_names\" and \"profiles\" must be objects")
-	var names: Dictionary = data["node_names"]
-	for component: String in COMPONENTS:
-		if not names.has(component) or typeof(names[component]) != TYPE_ARRAY:
-			return _rejected("node_names is missing component \"%s\"" % component)
-		var list: Array[String] = []
-		for entry: Variant in names[component]:
-			list.append(str(entry).to_lower())
-		anchors.node_names[component] = list
-	var tables: Dictionary = data["profiles"]
-	for profile: Variant in tables:
-		if typeof(tables[profile]) != TYPE_DICTIONARY:
-			return _rejected("profile \"%s\" must be an object" % str(profile))
-		var table: Dictionary = tables[profile]
-		var points: Dictionary = {}
-		for component: String in COMPONENTS:
-			if not table.has(component):
-				return _rejected("profile \"%s\" is missing component \"%s\"" % [str(profile), component])
-			var value: Variant = table[component]
-			if typeof(value) != TYPE_ARRAY or (value as Array).size() != 3 or not _all_numbers(value):
-				return _rejected("profile \"%s\" component \"%s\" must be three numbers" % [str(profile), component])
-			points[component] = Vector3(float(value[0]), float(value[1]), float(value[2]))
-		for component: Variant in table:
-			if not COMPONENTS.has(str(component)):
-				return _rejected("profile \"%s\" has unknown component \"%s\"" % [str(profile), str(component)])
-		anchors.profiles[str(profile)] = points
-	if not anchors.profiles.has(anchors.runtime_default_profile):
-		return _rejected("runtime_default_profile \"%s\" has no table" % anchors.runtime_default_profile)
-	if data.has(MIN_APART_KEY):
-		var apart: Variant = data[MIN_APART_KEY]
-		if (typeof(apart) != TYPE_FLOAT and typeof(apart) != TYPE_INT) or float(apart) < MIN_APART_RANGE_M[0] \
-				or float(apart) > MIN_APART_RANGE_M[1]:
-			return _rejected("\"%s\" must be a number within %s" % [MIN_APART_KEY, MIN_APART_RANGE_M])
-		anchors.min_part_apart_m = float(apart)
-	if data.has(GRIPPED_REST_KEY):
-		var problem: String = anchors._read_gripped_rest(data[GRIPPED_REST_KEY])
-		if problem != "":
-			return _rejected(problem)
-	return anchors
+	var problem: String = ControllerAnchorsData.fill(anchors, data)
+	return _rejected(problem) if problem != "" else anchors
 
 
 ## Where control `kind` rests beside `hand` ("left" or "right"), in the hand's
@@ -159,10 +127,15 @@ func resolve(root: Node, relative_to: Node3D, hand: String, profile: String, gen
 	if root == null:
 		return {"points": fallback, "source": source}
 	var found: Dictionary = apart_parts(find_parts(root, relative_to), min_part_apart_m)
+	var far: Dictionary = parts_off_table(found, hand, table, max_part_off_table_m)
+	for component: Variant in far:
+		found.erase(component)
 	if not found.is_empty():
 		source = SOURCE_NODES
 	var line: String = "MELTDOWN_LABEL_ANCHORS hand=%s source=%s parts=%s" % [
 		hand, source, ",".join(PackedStringArray(found.keys()))]
+	for component: Variant in far:
+		line += " far=%s:%.0f" % [component, float(far[component]) * 1000.0]
 	# Once per change, for a logcat check on the headset (labels refresh often).
 	if _logged.get(hand, "") != line:
 		_logged[hand] = line
@@ -194,6 +167,24 @@ static func apart_parts(parts: Dictionary, apart: float) -> Dictionary:
 			if other != component and (parts[component] as Vector3).distance_to(parts[other]) < apart:
 				kept.erase(component)
 	return kept
+
+
+## Component -> how far its part in `parts` (`find_parts`, `hand`'s own space)
+## lies from `table`'s right-hand point, for each part further than `limit`.
+## Empty when `limit` is 0 or there is no table.
+static func parts_off_table(parts: Dictionary, hand: String, table: Dictionary, limit: float) -> Dictionary:
+	var far: Dictionary = {}
+	if limit <= 0.0:
+		return far
+	for component: Variant in parts:
+		if not table.has(component):
+			continue
+		var local: Vector3 = parts[component]
+		var right: Vector3 = Vector3(-local.x, local.y, local.z) if hand == "left" else local
+		var off: float = right.distance_to(table[component])
+		if off > limit:
+			far[component] = off
+	return far
 
 
 ## Label points for one hand's runtime model from its measured `parts`
@@ -266,32 +257,6 @@ static func _collect(node: Node, relative_to: Node, into: Array) -> void:
 					var pose: Vector3 = skeleton.get_bone_global_pose(bone).origin
 					into.append([skeleton.get_bone_name(bone).to_lower(), xform * pose])
 		_collect(child, relative_to, into)
-
-
-func _read_gripped_rest(value: Variant) -> String:
-	if typeof(value) != TYPE_DICTIONARY:
-		return "\"%s\" must be an object" % GRIPPED_REST_KEY
-	var table: Dictionary = value
-	for control: Variant in table:
-		if not GRIPPED_REST_CONTROLS.has(str(control)):
-			return "%s has unknown control \"%s\"" % [GRIPPED_REST_KEY, str(control)]
-	for control: String in GRIPPED_REST_CONTROLS:
-		var point: Variant = table.get(control)
-		if typeof(point) != TYPE_ARRAY or (point as Array).size() != 3 or not _all_numbers(point):
-			return "%s \"%s\" must be three numbers" % [GRIPPED_REST_KEY, control]
-		for axis: Variant in point:
-			if absf(float(axis)) > GRIPPED_REST_RANGE_M:
-				return "%s \"%s\" is more than %.2f m from the hand" % [
-					GRIPPED_REST_KEY, control, GRIPPED_REST_RANGE_M]
-		gripped_rest[control] = Vector3(float(point[0]), float(point[1]), float(point[2]))
-	return ""
-
-
-static func _all_numbers(values: Array) -> bool:
-	for value: Variant in values:
-		if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
-			return false
-	return true
 
 
 static func _rejected(message: String) -> ControllerAnchors:

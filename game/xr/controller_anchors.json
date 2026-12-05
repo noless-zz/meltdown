@@ -1,6 +1,7 @@
 {
 	"runtime_default_profile": "/interaction_profiles/meta/touch_controller_plus",
 	"min_part_apart_m": 0.004,
+	"max_part_off_table_m": 0.025,
 	"gripped_rest": {
 		"stick": [0.0, -0.04, -0.06],
 		"throttle": [0.0, -0.04, -0.06]

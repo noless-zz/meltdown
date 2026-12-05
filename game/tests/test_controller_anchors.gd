@@ -128,7 +128,7 @@ func test_removing_the_runtime_model_returns_to_generic_points() -> String:
 
 func test_named_nodes_win_over_the_table() -> String:
 	var parts: Dictionary = {
-		"b_thumbstick": Vector3(0.011, 0.02, 0.03), "b_button_y": Vector3(0.02, 0.01, 0.025),
+		"b_thumbstick": Vector3(0.005, 0.02, 0.03), "b_button_y": Vector3(0.02, 0.01, 0.025),
 		"b_button_x": Vector3(0.02, 0.0, 0.04), "b_trigger_front": Vector3(0.0, -0.03, 0.0),
 	}
 	for hand: String in ["left", "right"]:
@@ -141,21 +141,23 @@ func test_named_nodes_win_over_the_table() -> String:
 		for part: String in parts:
 			var node: Node3D = Node3D.new()
 			node.name = part
-			node.position = parts[part]
+			# A left model is the right one mirrored, its parts too (#1860:
+			# parts far from the table are dropped).
+			node.position = _own(parts[part], hand)
 			holder.add_child(node)
 		model.on_runtime_model_added(holder)
 		model.set_labels(EVERY_LABEL)
 		var leaders: Dictionary = model.label_set().leaders()
 		var lift: Vector3 = Vector3(0.0, 0.005, 0.0)
 		var want: Dictionary = {
-			"stick": parts["b_thumbstick"] + lift, "button_upper": parts["b_button_y"] + lift,
-			"button_lower": parts["b_button_x"] + lift, "trigger": parts["b_trigger_front"] + lift,
+			"stick": _own(parts["b_thumbstick"], hand) + lift, "button_upper": _own(parts["b_button_y"], hand) + lift,
+			"button_lower": _own(parts["b_button_x"], hand) + lift, "trigger": _own(parts["b_trigger_front"], hand) + lift,
 			"grip": model.label_set().mirror(_anchors().table_points(QUEST3)["grip"]),
 		}
 		var message: String = ""
 		for control: String in want:
-			# The nodes sit where they are in the model's own space: on the
-			# left hand that is already mirrored, so the leader ends on them.
+			# The nodes sit where they are in the model's own space, so the
+			# leader ends on them on either hand.
 			var got: Vector3 = (leaders[control] as Array)[1]
 			if not got.is_equal_approx(want[control]):
 				message = "%s %s leader ends at %s, want the part at %s" % [hand, control, got, want[control]]
@@ -255,6 +257,11 @@ func test_y_names_the_headlight_and_boost_is_on_x_in_both_hand_modes() -> String
 		if message != "":
 			return message
 	return ""
+
+
+## A right-hand point in `hand`'s own space.
+func _own(right: Vector3, hand: String) -> Vector3:
+	return Vector3(-right.x, right.y, right.z) if hand == "left" else right
 
 
 func _known(labels: Dictionary) -> Dictionary:
