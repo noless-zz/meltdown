@@ -5,27 +5,30 @@ extends RefCounted
 ## the runner flies every step in one scene, so a step finds the comfort
 ## preset the step before it left (m6's `map_dash` ends on preset 4) and the
 ## hub as the last visit left it. In CI each step runs alone from a fresh
-## scene, which hid both. Here the steps run one after another in one scene,
-## after preset 4 and with scratch files left behind, as on the headset.
+## scene, which hid both. Here every base step and m4's craft_and_fit run one
+## after another in one scene, after preset 4 and again after preset 1, with
+## stale scratch files left behind, as on the headset.
 
 const BASE_PATH: String = "res://acceptance/suites/m6/base.json"
 const M4_PATH: String = "res://acceptance/suites/m4.json"
 ## The m6 base steps that choose stations and press rows (the ones the
-## device run of 4 Dec failed on), and m4's craft_and_fit.
+## device run of 4 Dec failed on). Not here: launch_fade and launch_ask, which
+## live in other lanes' suite parts and name no preset yet (#1891).
 const BASE_STEPS: Array[String] = ["hub_stations", "fit_move", "ship_summary", "fitting_ship", "fitting_look",
 	"workbench_tree", "workbench_look", "workbench_compare", "locker_look", "craft_moment", "hub_boards",
 	"logbook_look", "base_launch"]
-## Run in one scene in this order: hub_stations ends with the aim on the
-## needle gun's node, the node fit_move and workbench_tree point at next.
-const SEQUENCE: Array[String] = ["hub_stations", "fit_move", "workbench_tree", "craft_and_fit"]
-const CHECKS: Dictionary[String, String] = {
-	"hub_stations": "res://acceptance/checks/hub_stations_check.gd",
-	"fit_move": "res://acceptance/checks/fit_move_check.gd",
-	"workbench_tree": "res://acceptance/checks/workbench_tree_check.gd",
-	"craft_and_fit": "res://acceptance/acceptance_craft_and_fit_check.gd",
-}
-const PRESET_BEFORE: int = 4
-const FRAME_LIMIT: int = 40000
+## Run in one scene in this order: every base step above as the suite lists
+## them, then m4's craft_and_fit. hub_stations ends with the aim on the needle
+## gun's node, the node fit_move and workbench_tree point at next.
+const LAST_STEP: String = "craft_and_fit"
+const CHECK_SCRIPT: String = "res://acceptance/checks/%s_check.gd"
+const CRAFT_AND_FIT_CHECK: String = "res://acceptance/acceptance_craft_and_fit_check.gd"
+## Scratch files a check script may name; each is left stale before the run.
+const SCRATCH_CONSTANTS: Array[String] = ["PROFILE_FILE", "FITTING_FILE", "SAVE_FILE"]
+## Every step names preset 2, so any other starting preset tests inheritance:
+## 4 is the one the device run left (m6's map_dash), 1 the furthest from it.
+const PRESETS_BEFORE: Array[int] = [4, 1]
+const FRAME_LIMIT: int = 200000
 const FRAME: float = 1.0 / 90.0
 const PROFILE_PATH: String = "user://t1854_profile.json"
 
@@ -55,23 +58,35 @@ func test_every_base_step_names_its_own_comfort_preset() -> String:
 	return ""
 
 
-func test_the_steps_pass_one_after_another_after_preset_4_with_scratch_files_left() -> String:
+func test_every_base_step_passes_in_one_scene_after_preset_4_then_1_with_scratch_files_left() -> String:
+	for preset: int in PRESETS_BEFORE:
+		var problem: String = _run_sequence(preset)
+		if problem != "":
+			return "after preset %d: %s" % [preset, problem]
+	return ""
+
+
+## Flies every base step and craft_and_fit one after another in one scene that
+## starts on `preset_before`, as the headset's runner does.
+static func _run_sequence(preset_before: int) -> String:
 	var found: Dictionary[String, AcceptanceStep] = _steps()
 	var suite: AcceptanceSuite = AcceptanceSuite.new()
 	suite.name = "m6"
-	for id: String in SEQUENCE:
+	var scratch: Array[String] = []
+	for id: String in BASE_STEPS + ([LAST_STEP] as Array[String]):
 		if not found.has(id):
 			return "no step %s" % id
 		suite.steps.append(found[id])
-	for id: String in SEQUENCE:  # Left by an earlier, stopped run: each step starts its own.
-		_leave_scratch(load(CHECKS[id]).PROFILE_FILE)
+		scratch.append_array(_scratch_files(found[id]))
+	for path: String in scratch:  # Left by an earlier, stopped run: each step starts its own.
+		_leave_scratch(path)
 	var suites: Array[AcceptanceSuite] = [suite]
 	var runner: AcceptanceRunner = AcceptanceRunner.new()
 	runner.quit_callback = func(_code: int) -> void: pass
 	var main: Node = (load("res://main.tscn") as PackedScene).instantiate()
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
-	main.call("set_comfort_preset", PRESET_BEFORE)
+	main.call("set_comfort_preset", preset_before)
 	runner.setup(main, suites, null)
 	var frames: int = 0
 	while not runner.finished and frames < FRAME_LIMIT:
@@ -80,17 +95,32 @@ func test_the_steps_pass_one_after_another_after_preset_4_with_scratch_files_lef
 	var problem: String = ""
 	if not runner.finished or runner.exit_code != AcceptanceRunner.EXIT_PASS:
 		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
-	elif (main.get("comfort") as ComfortWiring).number != found[SEQUENCE[-1]].preset:
-		problem = "the last step flew preset %d" % (main.get("comfort") as ComfortWiring).number
-	for id: String in SEQUENCE:
-		if problem == "" and FileAccess.file_exists(load(CHECKS[id]).PROFILE_FILE):
-			problem = "step %s left its scratch profile behind" % id
+	elif (runner.main.get("comfort") as ComfortWiring).number != found[LAST_STEP].preset:
+		problem = "the last step flew preset %d" % (runner.main.get("comfort") as ComfortWiring).number
+	for path: String in scratch:
+		if problem == "" and FileAccess.file_exists(path):
+			problem = "a step left its scratch file %s behind" % path
+		_remove(path)
 	for path: String in runner.report_paths:
 		DirAccess.remove_absolute(path)
 	if runner.main != null:
 		runner.main.free()
 	runner.free()
 	return problem
+
+
+## The scratch files the step's checks write, read from their scripts' constants.
+static func _scratch_files(step: AcceptanceStep) -> Array[String]:
+	var files: Array[String] = []
+	for check: String in step.checks:
+		var path: String = CRAFT_AND_FIT_CHECK if check == LAST_STEP else CHECK_SCRIPT % check
+		if not ResourceLoader.exists(path):
+			continue
+		var constants: Dictionary = (load(path) as GDScript).get_script_constant_map()
+		for name: String in SCRATCH_CONSTANTS:
+			if constants.get(name) is String and not files.has(constants[name]):
+				files.append(constants[name])
+	return files
 
 
 func test_a_missing_workbench_row_names_the_bank_and_what_the_workbench_offers() -> String:
