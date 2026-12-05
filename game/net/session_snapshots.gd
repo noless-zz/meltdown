@@ -19,6 +19,9 @@ const DEBRIS_SECONDS: String = "seconds_to_solid"
 ## rock still to fall.
 const DEBRIS_KINDS: String = "kinds"
 
+## Script variable names per script (`script_variables`).
+static var _variables: Dictionary[Script, PackedStringArray] = {}
+
 
 ## The alarm level of `alarm`, 0..1, as a plain number; 0 without an alarm
 ## (RUN-6, #1342). The view reads this and never the `Alarm` itself.
@@ -121,10 +124,26 @@ static func _seconds_until_solid(source: MeltdownDebris, index: int) -> float:
 ## Copies every script variable, so fields added to `ShipState` or
 ## `Projectile` later are carried along without changing this file.
 static func copy_fields(from: Object, to: Object) -> void:
-	for property: Dictionary in from.get_property_list():
+	for prop_name: String in script_variables(from):
+		to.set(prop_name, from.get(prop_name))
+
+
+## The names of `source`'s script variables, in property-list order. Read once
+## per script and kept (#1855): `get_property_list` builds a dictionary for
+## every engine property too, and the stress scene's ship, 20 robots, bolts
+## and reactor were copied this way every tick and every frame. Every object
+## of one script has the same script variables.
+static func script_variables(source: Object) -> PackedStringArray:
+	var script: Script = source.get_script() as Script
+	if script != null and _variables.has(script):
+		return _variables[script]
+	var names: PackedStringArray = PackedStringArray()
+	for property: Dictionary in source.get_property_list():
 		if int(property["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			var prop_name: String = property["name"]
-			to.set(prop_name, from.get(prop_name))
+			names.append(property["name"])
+	if script != null:
+		_variables[script] = names
+	return names
 
 
 ## `metres` rounded to the whole millimetres a replay stores walls in.

@@ -129,14 +129,32 @@ func test_the_view_gives_each_type_its_skin_laid_out_in_the_robot_frame() -> Str
 			result = "robot %d draws pattern %s, not its %s" % [index, material.get_shader_parameter("pattern"), skin["pattern"]]
 		elif material.get_shader_parameter("accent_color") != skin["accent_color"]:
 			result = "robot %d has the wrong accent colour" % index
+	# The parts are merged into one mesh in the robot's frame (#1855), so the
+	# shader's position is the vertex: the body surface covers exactly where the
+	# body and its body-material parts sit, at their sizes and offsets.
 	var look: Dictionary = view.look_for("drone")
-	var parts: Array[Node] = view.node(0).get_children()
-	var body: MeshInstance3D = parts[0]
-	var torus: MeshInstance3D = parts[1]
-	if result == "" and body.get_instance_shader_parameter("part_size") != look["stretch"]:
-		result = "the body is not laid out at its stretch"
-	if result == "" and torus.get_instance_shader_parameter("part_offset") != look["parts"][0]["offset"]:
-		result = "a part is not laid out at its offset"
+	var node: MeshInstance3D = view.node(0)
+	var expected: AABB = AABB()
+	var first: bool = true
+	for piece: Dictionary in RobotPartsMesh.pieces(look):
+		if RobotPartsMesh.role_of(piece) != RobotPartsMesh.BODY:
+			continue
+		var unit: AABB = RobotView.build_mesh(piece["shape"]).get_aabb()
+		var placed: AABB = AABB(unit.position * (piece["size"] as Vector3) + (piece["offset"] as Vector3),
+			unit.size * (piece["size"] as Vector3))
+		expected = placed if first else expected.merge(placed)
+		first = false
+	var surface: Array = node.mesh.surface_get_arrays(view.surface_roles(0).find(RobotPartsMesh.BODY))
+	var drawn: AABB = AABB((surface[Mesh.ARRAY_VERTEX] as PackedVector3Array)[0], Vector3.ZERO)
+	for vertex: Vector3 in surface[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+		drawn = drawn.expand(vertex)
+	if result == "" and not (drawn.position.is_equal_approx(expected.position) and drawn.size.is_equal_approx(expected.size)):
+		result = "the body surface spans %s, its pieces %s" % [drawn, expected]
+	if result == "" and (node.get_instance_shader_parameter("part_size") != null \
+			or node.get_instance_shader_parameter("part_offset") != null):
+		result = "the merged robot still moves its vertices by a part's size or offset"
+	if result == "" and node.get_child_count() != 0:
+		result = "the robot is still drawn as %d part nodes" % node.get_child_count()
 	view.free()
 	return result
 

@@ -86,16 +86,12 @@ func test_the_skimmer_skids_flat_instead_of_banking() -> String:
 	return ""
 
 
-## The emission of the eye parts: the first child is the body, and every part
-## with a material other than the body's is an eye.
+## The emission of the eye surface of the first robot's merged mesh (#1855).
 func _eye_emission(view: RobotView) -> Color:
-	var parts: Array[Node] = view.node(0).get_children()
-	var body: Material = (parts[0] as MeshInstance3D).material_override
-	for child: Node in parts:
-		var material: Material = (child as MeshInstance3D).material_override
-		if material != body:
-			return (material as StandardMaterial3D).emission
-	return Color.BLACK
+	var surface: int = view.surface_roles(0).find(RobotPartsMesh.EYE)
+	if surface < 0:
+		return Color.BLACK
+	return (view.node(0).get_surface_override_material(surface) as StandardMaterial3D).emission
 
 
 func test_the_warden_holds_still_and_its_eye_goes_out_without_a_line() -> String:
