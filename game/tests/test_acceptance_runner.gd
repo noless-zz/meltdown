@@ -130,8 +130,10 @@ func _check_report_file(runner: AcceptanceRunner) -> String:
 	var text: String = FileAccess.get_file_as_string(expected)
 	if text.strip_edges() != runner.reports[0].to_json():
 		return "the report file does not hold the report"
-	if not runner.messages.has(AcceptanceReport.LOG_BEGIN) or not runner.messages.has(AcceptanceReport.LOG_END):
-		return "the log markers were not printed"
+	# The begin line names the suite and its part count (#1856); every line of the report is said.
+	for line: String in runner.reports[0].to_log_lines():
+		if not runner.messages.has(line):
+			return "the log markers were not printed: no '%s'" % line.left(80)
 	return ""
 
 
