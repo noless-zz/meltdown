@@ -70,7 +70,8 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 	var model: HubModel = hub.text.model
 	var weapon: String = AcceptanceCraftAndFitCheck.first_weapon(model)
 	if weapon == "" or not AcceptanceCraftAndFitCheck.press_row(main, hub, {"action": HubText.ACTION_CRAFT, "id": weapon}):
-		return [AcceptanceReport.RESULT_FAIL, "no Workbench row builds a weapon from the profile's bank"]
+		return [AcceptanceReport.RESULT_FAIL, AcceptanceCraftAndFitCheck.no_row(hub,
+			weapon if weapon != "" else "a weapon from the profile's bank")]
 	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, HubFitBay.STATION):
 		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the Fitting Bay into use"]
 	var fit: Dictionary = {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}

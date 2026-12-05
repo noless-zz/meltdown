@@ -63,7 +63,8 @@ static func _summary_fit_strip(runner: AcceptanceRunner, hub: HubWiring, measure
 	var engine: String = _first_engine(model)
 	measurements["crafted"] = engine
 	if engine == "" or not Helper.press_row(main, hub, {"action": HubText.ACTION_CRAFT, "id": engine}):
-		return [AcceptanceReport.RESULT_FAIL, "no Workbench row builds an engine part from the profile's bank"]
+		return [AcceptanceReport.RESULT_FAIL, Helper.no_row(hub,
+			engine if engine != "" else "an engine part from the profile's bank")]
 	var mount: Dictionary = {"action": HubText.ACTION_FIT, "slot": SLOT, "id": engine}
 	var changes: Array[Dictionary] = model.preview(mount)
 	if changes.is_empty():
