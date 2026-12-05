@@ -6,8 +6,6 @@
 	"edge_color": [0.25, 0.45, 0.6],
 	"edge_energy": 0.15,
 	"edge_width_m": 0.3,
-	"frame_depth_m": 0.6,
-	"frame_width_m": 0.3,
 	"grid_spacing_m": 2.0,
 	"grid_line_width_m": 0.06,
 	"grid_line_factor": 2.2,

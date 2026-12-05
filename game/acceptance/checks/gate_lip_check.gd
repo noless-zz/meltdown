@@ -39,8 +39,7 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	if scene.is_empty() or scene["view"] == null:
 		return [AcceptanceReport.RESULT_FAIL, "the main scene shows no generated or file level"]
 	var root: Node3D = scene["root"]
-	var look: Dictionary = LevelLook.load_file()
-	var gate: Dictionary = pick_gate(scene["union"], float(look.get("frame_depth_m", 0.0)), float(look.get("frame_width_m", 0.0)))
+	var gate: Dictionary = pick_gate(scene["union"], LevelLips.DEPTH_M, LevelLips.WIDTH_M)
 	if gate.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "the level has no framed doorway in a side wall"]
 	measurements["gate"] = {"box": gate["box"], "centre": str(gate["centre"]), "outer_sides": gate["outer_sides"]}
