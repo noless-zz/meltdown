@@ -42,11 +42,15 @@ var _default_look: Dictionary = FALLBACK_LOOK
 var _effects: Dictionary = RobotLook.DEFAULT_EFFECTS
 ## One shared unit mesh per shape, built on first use.
 var _meshes: Dictionary[String, PrimitiveMesh] = {}
-## Pooled robot nodes. The root carries the pose and no mesh of its own; its
-## children are the body and the parts of the type in `_node_ids`.
+## One mesh per robot type id, its body and parts merged (`RobotPartsMesh`,
+## #1855), built on first use and shared by every robot of that type.
+var _merged: Dictionary[String, ArrayMesh] = {}
 ## The boxes drawn this frame (#1382); null draws everything.
 var boxes: VisibleBoxes = null
+## Pooled robot nodes, each carrying the pose and its type's merged mesh,
+## with this robot's materials on the surfaces (`_node_roles`).
 var _nodes: Array[MeshInstance3D] = []
+var _node_roles: Array[Array] = []
 var _node_ids: Array[String] = []
 var _body_materials: Array[ShaderMaterial] = []
 var _eye_materials: Array[StandardMaterial3D] = []
@@ -76,6 +80,7 @@ func load_look(path: String = DEFAULT_LOOK_FILE) -> String:
 	else:
 		values = {"error": "file not found"}
 	_looks.clear()
+	_merged.clear()
 	_node_ids.fill("")
 	_default_look = FALLBACK_LOOK
 	_effects = RobotLook.DEFAULT_EFFECTS
@@ -131,7 +136,7 @@ func show_robots(previous: Array[RobotState], current: Array[RobotState], alpha:
 		var before: RobotState = previous[at] if at >= 0 and at < previous.size() else robot
 		var look: Dictionary = look_for(robot.def.id)
 		if _node_ids[index] != robot.def.id:
-			_build_parts(index, look)
+			_build_parts(index, robot.def.id, look)
 			_node_ids[index] = robot.def.id
 		var size: float = robot.def.radius * float(look["scale"])
 		var from_rotation: Quaternion = before.orientation.orthonormalized().get_rotation_quaternion()
@@ -173,9 +178,16 @@ func node_count() -> int:
 	return _nodes.size()
 
 
-## The pooled robot node at `index`, for tests. Its children are the body and parts.
+## The pooled robot node at `index`, for tests. Its mesh holds the body and parts.
 func node(index: int) -> MeshInstance3D:
 	return _nodes[index]
+
+
+## The material role of each surface of node `index`'s mesh (`RobotPartsMesh.ROLES`).
+func surface_roles(index: int) -> Array[String]:
+	var roles: Array[String] = []
+	roles.assign(_node_roles[index])
+	return roles
 
 
 ## The thruster material of the robot node at `index`, for tests.
@@ -204,33 +216,27 @@ func _mesh(shape: String) -> PrimitiveMesh:
 	return _meshes[shape]
 
 
-## Rebuilds the children of node `index` for `look`: the body, then each part.
-func _build_parts(index: int, look: Dictionary) -> void:
+## Gives node `index` the merged mesh of type `id` drawn as `look`, and this
+## robot's own material on each of its surfaces: one draw per material.
+func _build_parts(index: int, id: String, look: Dictionary) -> void:
 	var root: MeshInstance3D = _nodes[index]
 	RobotSkin.apply(_body_materials[index], look["skin"])
 	RobotFinish.apply(_body_materials[index], look["finish"])
-	for child: Node in root.get_children():
-		root.remove_child(child)
-		child.free()
-	var pieces: Array = [{"shape": look["shape"], "size": look["stretch"], "offset": Vector3.ZERO, "eye": false}]
-	pieces.append_array(look["parts"])
-	for piece: Dictionary in pieces:
-		var part: MeshInstance3D = MeshInstance3D.new()
-		part.mesh = _mesh(piece["shape"])
-		part.transform = Transform3D(Basis.from_scale(piece["size"]), piece["offset"])
-		part.material_override = _part_material(index, piece)
-		# The skin's pattern and face plate are laid out in the robot's frame.
-		part.set_instance_shader_parameter("part_size", piece["size"])
-		part.set_instance_shader_parameter("part_offset", piece["offset"])
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(part)
+	if not _merged.has(id):
+		_merged[id] = RobotPartsMesh.build(look, _mesh)
+	root.mesh = _merged[id]
+	var roles: Array[String] = RobotPartsMesh.roles(look)
+	for surface: int in roles.size():
+		root.set_surface_override_material(surface, _role_material(index, roles[surface]))
+	_node_roles[index] = roles
 
 
-func _part_material(index: int, piece: Dictionary) -> Material:
-	if piece["eye"]:
-		return _eye_materials[index]
-	if piece.get("thruster", false):
-		return _thruster_materials[index]
+func _role_material(index: int, role: String) -> Material:
+	match role:
+		RobotPartsMesh.EYE:
+			return _eye_materials[index]
+		RobotPartsMesh.THRUSTER:
+			return _thruster_materials[index]
 	return _body_materials[index]
 
 
@@ -253,9 +259,11 @@ func _add_node() -> void:
 	var instance: MeshInstance3D = MeshInstance3D.new()
 	instance.name = "%s%d" % [MESH_PREFIX, _nodes.size()]
 	instance.visible = false
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
 	_nodes.append(instance)
 	_node_ids.append("")
+	_node_roles.append([])
 	_body_materials.append(RobotSkin.make_material())
 	var eye: StandardMaterial3D = StandardMaterial3D.new()
 	eye.emission_enabled = true
