@@ -9,7 +9,7 @@ extends RefCounted
 ## covers the choice (#990).
 
 ## A run of exactly three levels, so the tests know where it ends.
-const THREE_LEVELS: String = "{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}"
+const THREE_LEVELS: String = "{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}"
 const RUN_SEED: int = 12345
 const NEXT_RUN_SEED: int = 77
 const PROFILE_PATH: String = "user://t989_profile.json"
@@ -106,8 +106,8 @@ func test_same_seed_and_inputs_give_the_same_run() -> String:
 
 
 func test_a_rejected_run_file_flies_no_run() -> String:
-	var run: RunWiring = RunWiring.new(RUN_SEED, null, Callable(), "{\"min_levels\": 3}")
-	if run.active() or run.level_source() != "" or not run.error.contains("max_levels"):
+	var run: RunWiring = RunWiring.new(RUN_SEED, null, Callable(), "{\"first_levels\": 3}")
+	if run.active() or run.level_source() != "" or not run.error.contains("cap"):
 		return "a rejected file gave active %s, '%s', error '%s'" % [run.active(), run.level_source(), run.error]
 	return ""
 

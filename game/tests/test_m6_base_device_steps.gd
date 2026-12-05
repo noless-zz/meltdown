@@ -162,7 +162,7 @@ static func _empty_crew_lines() -> Array[String]:
 static func _empty_crew_problem(main: Node) -> String:
 	var level_start: LevelStart = main.get("level_start")
 	var run: RunWiring = RunWiring.new(12345, ProfileStore.new(EMPTY_PROFILE), func() -> int: return 77,
-		"{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}", false)
+		"{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}", false)
 	run.ship.fittings = FittingStore.new(EMPTY_FITTING)
 	level_start.run = run
 	level_start.source = run.level_source()

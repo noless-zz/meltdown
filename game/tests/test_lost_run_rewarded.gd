@@ -7,7 +7,7 @@ extends RefCounted
 ## `RunWiring.after_level`, the path the end screen's restart press takes; no
 ## scene. The feel of it stays on gate #950.
 
-const THREE_LEVELS: String = "{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}"
+const THREE_LEVELS: String = "{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}"
 const RUN_SEED: int = 12345
 const NEXT_RUN_SEED: int = 77
 const DIR: String = "user://t1194_lost_run"

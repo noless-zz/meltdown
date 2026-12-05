@@ -11,6 +11,7 @@ func _run() -> RunSave:
 	run.ship = "default_ship"
 	run.loadout = {"primary": ["pulse_cannon", ""], "secondary": ["", ""]}
 	run.chosen = ["steady", "deep"]
+	run.levels = 5
 	return run
 
 
@@ -136,6 +137,7 @@ func test_the_shipped_ship_loadout_is_accepted() -> String:
 func test_a_version_1_file_reads_with_no_choices() -> String:
 	var data: Dictionary = _data()
 	data.erase("chosen")
+	data.erase("levels")
 	data["version"] = 1
 	var read: RunSave = RunSave.parse_json(_text(data))
 	if read.error != "" or read.version != 1 or not read.chosen.is_empty():
@@ -149,3 +151,26 @@ func test_a_version_1_file_reads_with_no_choices() -> String:
 	var old: RunSave = _run()
 	old.version = 1
 	return "" if old.check().contains("chosen") else "check of a version-1 save with choices: '%s'" % old.check()
+
+
+## Version 3 added the run's length (#1889, RUN-8): a version-2 file has none
+## and writes none back; a version-3 one needs 1 to `RunPlan.MOST_LEVELS`.
+func test_a_version_2_file_reads_with_no_length_and_a_bad_length_is_named() -> String:
+	var data: Dictionary = _data()
+	data.erase("levels")
+	data["version"] = 2
+	var read: RunSave = RunSave.parse_json(_text(data))
+	if read.error != "" or read.version != 2 or read.levels != 0 or read.chosen != _run().chosen:
+		return "version 2: '%s', version %d, levels %d" % [read.error, read.version, read.levels]
+	if read.to_json().contains("levels"):
+		return "a version-2 save was written back with a length"
+	data["levels"] = 4
+	if not RunSave.parse_json(_text(data)).error.contains("levels"):
+		return "a version-2 file with a length was read"
+	for bad: Variant in [0, RunPlan.MOST_LEVELS + 1, 2.5, "4"]:
+		var current: Dictionary = _data()
+		current["levels"] = bad
+		var rejected: RunSave = RunSave.parse_json(_text(current))
+		if not rejected.error.contains("levels"):
+			return "levels %s gave '%s'" % [JSON.stringify(bad), rejected.error]
+	return ""

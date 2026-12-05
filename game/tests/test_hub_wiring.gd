@@ -7,7 +7,7 @@ extends RefCounted
 ## A refused launch stays in the hub; a single level never opens it.
 
 const FRAME: float = 1.0 / 90.0
-const THREE_LEVELS: String = "{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}"
+const THREE_LEVELS: String = "{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}"
 const RUN_SEED: int = 12345
 const NEXT_RUN_SEED: int = 77
 const PROFILE_PATH: String = "user://t1093_profile.json"

@@ -8,8 +8,10 @@ extends RefCounted
 ## `run_seeds` name runs; each one loads that run's deepest level, the last of
 ## its plan, reached through `shaft`, the way `RunWiring` builds it: the shaft's
 ## seed and its robot count scale. The busiest shaft gives the heaviest load. A
-## run seed whose plan is shorter than the longest run `data/run/run.json`
-## allows is refused, so the step never quietly times a shallow level.
+## run's plan is the seeded 3-5 draw every run had before runs grew with
+## finished runs (#1889, `RunPlan.legacy_count`), so the step keeps timing the
+## same depth-5 loads as before; a run seed whose draw is shorter than 5 is
+## refused, so the step never quietly times a shallow level.
 ## `levels` adds named level files, such as the stress level (PRF-8).
 ##
 ## The budget lives here and not in the step because a new step key would edit
@@ -59,13 +61,13 @@ func loads(run_text: String, shafts: ShaftOffer) -> Array[Dictionary]:
 		return found
 	var robot_scale: float = float((shafts.risks[shaft] as Dictionary)["robot_count"])
 	for run_seed: int in run_seeds:
-		var run: RunPlan = RunPlan.build(run_seed, run_text)
+		var run: RunPlan = RunPlan.build_saved(run_seed, run_text, 0)
 		if run.error != "":
 			error = "run.json: %s" % run.error
 			return []
-		if run.level_count() != run.max_levels:
+		if run.level_count() != RunPlan.LEGACY_MAX_LEVELS:
 			error = "run_seeds: run %d has %d levels, not the deepest run's %d" \
-				% [run_seed, run.level_count(), run.max_levels]
+				% [run_seed, run.level_count(), RunPlan.LEGACY_MAX_LEVELS]
 			return []
 		var last: int = run.level_count() - 1
 		var level_seed: int = run.level_seed_through(last, shafts, shaft)

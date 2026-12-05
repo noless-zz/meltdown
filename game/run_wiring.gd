@@ -88,15 +88,18 @@ func _init(run_seed: int, p_store: ProfileStore = null, p_pick_seed: Callable = 
 	start(run_seed)
 
 
-## Starts the run with seed `run_seed` from its first level. False, with
-## `error` set and no run, when the run data file is rejected.
+## Starts the run with seed `run_seed` from its first level, as long as the
+## profile's finished runs make it (#1889, RUN-1). False, with `error` set and
+## no run, when the run data file is rejected.
 func start(run_seed: int) -> bool:
-	var plan: RunPlan = RunPlan.build(run_seed, run_text)
+	var plan: RunPlan = RunPlan.build(run_seed, run_text, profile.stats.runs_won if profile != null else 0)
 	if plan.error != "":
 		error = "%s rejected: %s" % [RUN_FILE, plan.error]
 		print("%s: %s" % [LOG_PREFIX, error])
 		state = null
 		return false
+	if plan.warning != "":
+		print("%s: %s: %s" % [LOG_PREFIX, RUN_FILE, plan.warning])
 	state = RunState.new(plan, shafts)
 	error = ""
 	escape_taken = false
