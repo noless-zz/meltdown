@@ -3,7 +3,8 @@ extends RefCounted
 ## A craft at the Workbench makes nothing, and a step reuses the tree's layout
 ## (#1568, PRF-1, PRF-2, CRF-3, CRW-2, MP-2): three crafts in a row after the
 ## base opened make no node, mesh, material or texture, the moment still plays;
-## ten steps work the layout out once, and the drawing after a craft or a step
+## the walk as the base opens works the layout out, and opening the Workbench
+## and ten steps after it never again (#1863); the drawing after a craft or a step
 ## is the drawing built afresh; and none of it changes the profile or the
 ## fitting beyond what the craft itself does.
 
@@ -73,17 +74,21 @@ func test_three_crafts_in_a_row_make_nothing_after_the_base_opened() -> String:
 	return result
 
 
-func test_ten_steps_work_the_layout_out_once() -> String:
+func test_opening_and_ten_steps_reuse_the_layout_the_walk_worked_out() -> String:
 	var hub: HubText = _hub()
+	var walked: int = HubCraftTree.layouts_made
 	var stations: HubStations = Stations._open(hub)
 	var before: int = HubCraftTree.layouts_made
+	if before == walked:
+		Stations._free(stations)
+		return "the walk as the base opened did not work the layout out"
 	Stations._use(stations, HubCraftTree.STATION)
 	var result: String = ""
 	for step: int in STEPS:  # A Workbench step flips a page (#1771), here among the tree's branches.
 		Stations._tap(stations, DevMenuModel.RIGHT if step % 6 < 3 else DevMenuModel.LEFT)
 		result = _matches_fresh(hub, "after step %d" % (step + 1)) if result == "" else result
 	var counted: int = HubCraftTree.layouts_made - before - STEPS  # The fresh drawings above each worked one out.
-	if result == "" and counted != 1:
+	if result == "" and counted != 0:
 		result = "opening the Workbench and %d steps worked the layout out %d times" % [STEPS, counted]
 	Stations._free(stations)
 	return result
