@@ -25,8 +25,12 @@ extends RefCounted
 ## In the flat simulator the controllers report untracked, so tests and
 ## acceptance checks can script a pose per hand (`script_pose`, DEV-6). A
 ## scripted pose is ignored while a headset session runs, so a headset never
-## reads it. It only reads nodes and the mapping; it writes nothing but the
-## scripted pose's metadata on the rig (MP-2).
+## reads it, unless it was scripted `on_headset`: the base steps of the device
+## suite point at stations and Workbench nodes that way (#1854), since the
+## Workbench selects by the aim alone (#1771) and presets 2 to 4 choose a
+## station by pointing (#1774). `clear_scripted` drops that leave too. It
+## only reads nodes and the mapping; it writes nothing but the scripted
+## pose's metadata on the rig (MP-2).
 
 const LEFT: String = "left"
 const RIGHT: String = "right"
@@ -41,6 +45,9 @@ const TRIGGER_PRESS: String = "trigger_press"
 const KEYBOARD_CONFIRM: String = "confirm_key"
 ## Metadata on the rig holding scripted poses: {hand: Transform3D in the rig's space}.
 const SCRIPTED_META: StringName = &"meltdown_scripted_aim"
+## Metadata on the rig, true while the scripted poses may be read in a headset
+## session too (an acceptance step on the device, #1854).
+const ON_HEADSET_META: StringName = &"meltdown_scripted_aim_on_headset"
 
 ## The rig whose controllers aim (the XR origin); null before the wiring attaches.
 var rig: Node = null
@@ -127,23 +134,36 @@ static func pose_on(p_rig: Node) -> Dictionary:
 
 
 ## Scripts `p_hand`'s aim pose `aim` (in `p_rig`'s space) for tests and
-## acceptance checks in the flat simulator.
-static func script_pose(p_rig: Node, p_hand: String, aim: Transform3D) -> void:
+## acceptance checks in the flat simulator; `on_headset` lets a headset
+## session read it as well, until `clear_scripted`.
+static func script_pose(p_rig: Node, p_hand: String, aim: Transform3D, on_headset: bool = false) -> void:
 	var poses: Dictionary = p_rig.get_meta(SCRIPTED_META, {}) as Dictionary
 	poses[p_hand] = aim
 	p_rig.set_meta(SCRIPTED_META, poses)
+	if on_headset:
+		p_rig.set_meta(ON_HEADSET_META, true)
 
 
 ## Drops every scripted pose, so the controllers aim again.
 static func clear_scripted(p_rig: Node) -> void:
-	if p_rig != null and p_rig.has_meta(SCRIPTED_META):
-		p_rig.remove_meta(SCRIPTED_META)
+	if p_rig == null:
+		return
+	for key: StringName in [SCRIPTED_META, ON_HEADSET_META]:
+		if p_rig.has_meta(key):
+			p_rig.remove_meta(key)
 
 
 ## `p_hand`'s scripted pose on `p_rig`, or null: none scripted, or a headset
-## session is running.
+## session is running and the pose was not scripted for it.
 static func scripted_pose(p_rig: Node, p_hand: String) -> Variant:
-	if p_rig == null or not p_rig.has_meta(SCRIPTED_META) or headset_running():
+	return scripted_pose_when(p_rig, p_hand, headset_running())
+
+
+## `scripted_pose` with whether a headset session runs given as `headset`.
+static func scripted_pose_when(p_rig: Node, p_hand: String, headset: bool) -> Variant:
+	if p_rig == null or not p_rig.has_meta(SCRIPTED_META):
+		return null
+	if headset and not bool(p_rig.get_meta(ON_HEADSET_META, false)):
 		return null
 	return (p_rig.get_meta(SCRIPTED_META) as Dictionary).get(p_hand, null)
 

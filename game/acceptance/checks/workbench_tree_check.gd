@@ -68,7 +68,8 @@ static func _tree_and_build(runner: AcceptanceRunner, step_id: String, hub: HubW
 	var weapon: String = AcceptanceCraftAndFitCheck.first_weapon(hub.text.model)
 	measurements["built"] = weapon
 	if weapon == "" or not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubText.ACTION_CRAFT, "id": weapon}):
-		return [AcceptanceReport.RESULT_FAIL, "no Workbench node builds a weapon from the profile's bank"]
+		return [AcceptanceReport.RESULT_FAIL, AcceptanceCraftAndFitCheck.no_row(hub,
+			weapon if weapon != "" else "a weapon from the profile's bank")]
 	if not hub.text.model.profile.crafted.has(weapon) or view.states.get(weapon, "") != HubTreeView.BUILT:
 		return [AcceptanceReport.RESULT_FAIL, "after A %s is not built and drawn built (%s)" % [weapon, view.states.get(weapon, "")]]
 	return [AcceptanceReport.RESULT_PASS, "tree drew %d nodes and %d edges, %s built and drawn built" %

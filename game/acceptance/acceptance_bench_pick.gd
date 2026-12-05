@@ -4,7 +4,8 @@ extends RefCounted
 ## Selects at the Workbench as the pilot does since #1771 (CRW-2, CRF-3,
 ## PLT-5, DEV-6): the right stick flips its pages (the tree's branches, then
 ## the Parts Locker) and the aim, scripted on the aiming hand (`AimHand.
-## script_pose`), points at the node or tile, through the scene's own frames.
+## script_pose`, read on the headset too, #1854), points at the node or tile,
+## through the scene's own frames.
 ## The stick's up and down do nothing there, so the acceptance checks that
 ## used to step down the rows go through here.
 
@@ -37,13 +38,14 @@ static func point_at(main: Node, hub: HubWiring, id: String) -> bool:
 			break
 	if HubStationSelect.aim_for(hub.stations, id).is_empty():
 		return false
+	Helper.aim_away(main, hub)  # The node is chosen when the aim newly reaches it (#1854).
 	for i: int in AIM_FRAMES:  # Aimed afresh each frame: the screen may still be coming forward.
 		var ray: Array[Vector3] = HubStationSelect.aim_for(hub.stations, id)
 		if ray.is_empty():
 			break
 		var to_rig: Transform3D = hub.room.transform
 		var along: Vector3 = to_rig.basis * ray[1]
-		AimHand.script_pose(hub.aiming.rig, hub.aiming.hand(), Transform3D(Basis.looking_at(along), to_rig * ray[0]))
+		AimHand.script_pose(hub.aiming.rig, hub.aiming.hand(), Transform3D(Basis.looking_at(along), to_rig * ray[0]), true)
 		Helper._frame(main, {}, Vector2.ZERO)
 		if selected(hub) == id:
 			break

@@ -53,7 +53,7 @@ static func _craft_fit_move_launch(main: Node, hub: HubWiring, run: RunWiring, m
 	if weapon == "":
 		return [AcceptanceReport.RESULT_FAIL, "the Workbench offers no weapon for the profile's bank"]
 	if not AcceptanceCraftAndFitCheck.press_row(main, hub, {"action": HubText.ACTION_CRAFT, "id": weapon}):
-		return [AcceptanceReport.RESULT_FAIL, "no Workbench row builds %s" % weapon]
+		return [AcceptanceReport.RESULT_FAIL, AcceptanceCraftAndFitCheck.no_row(hub, weapon)]
 	if not AcceptanceCraftAndFitCheck.press_row(main, hub, {"action": HubText.ACTION_FIT, "slot": FROM, "id": weapon}):
 		return [AcceptanceReport.RESULT_FAIL, "no Fitting Bay row mounts %s in %s" % [weapon, FROM]]
 	if AcceptanceCraftAndFitCheck.press_row(main, hub, {"action": HubText.ACTION_FIT, "slot": TO, "id": weapon}):
