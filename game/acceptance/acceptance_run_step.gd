@@ -123,6 +123,7 @@ static func plan_for(run_seed: int) -> RunPlan:
 ## file flies it. A step with `next_replay` (#1065) has the shafts and flies
 ## with drops on, as does a step with the collected check.
 static func begin(main: Node, step: AcceptanceStep) -> void:
+	AcceptancePickupCounts.begin(main)  # Each step counts only its own pickups and rescues (#1861).
 	var level_start: LevelStart = main.get("level_start") as LevelStart
 	var destroyed: DestroyedWiring = main.get("destroyed") as DestroyedWiring
 	if level_start == null:
