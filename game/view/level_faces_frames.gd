@@ -10,8 +10,10 @@ extends RefCounted
 ## edge of a hole that borders wall on the same face is lined by a band
 ## `width` wide on the hole's side. A band is drawn as a short box sunk into
 ## the space behind the opening: a front quad in the wall's plane, a back
-## quad `depth` behind it, and a reveal quad along its inner edge, all in
-## the `LevelFaces` quad layout, so `LevelView` draws them with the walls.
+## quad `depth` behind it, and its sides (`LevelFrameSides`): a reveal along
+## its inner edge and, where open space lies beyond it, its outer edge too
+## (#1849), all in the `LevelFaces` quad layout, so `LevelView` draws them
+## with the walls.
 ##
 ## Only edges that meet wall at one end at least are framed: a doorway's
 ## lintel and jambs meet each other, while the floor of a tunnel where it
@@ -94,7 +96,8 @@ static func face_frame(union: BoxUnion, index: int, axis: int, plane: float, fac
 	var back: float = plane - facing * reach
 	result.append_array(LevelFaces.merge(frame_cells, fine_us, fine_vs, index, axis, plane, facing))
 	result.append_array(LevelFaces.merge(frame_cells, fine_us, fine_vs, index, axis, back, -facing))
-	result.append_array(_reveals(kinds, fine_us, fine_vs, index, axis, minf(plane, back), maxf(plane, back)))
+	result.append_array(LevelFrameSides.sides(union, kinds, fine_us, fine_vs, index, axis,
+			minf(plane, back), maxf(plane, back)))
 	return result
 
 
@@ -216,60 +219,3 @@ static func _with_cuts(base: Array[float], bands: Array[Rect2], component: int) 
 		if cuts.is_empty() or value - cuts[cuts.size() - 1] > EPSILON_M:
 			cuts.append(value)
 	return cuts
-
-
-## The inner sides of the frame: wherever a frame cell meets open hole or the
-## face's border, a quad from `near` to `far` on `axis`, facing away from the frame.
-static func _reveals(kinds: Array[Array], us: Array[float], vs: Array[float], index: int, axis: int,
-		near: float, far: float) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	var u: int = (axis + 1) % 3
-	var v: int = (axis + 2) % 3
-	var rows: int = kinds.size()
-	var columns: int = (kinds[0] as Array).size()
-	for along: int in [1, 0]:
-		var lines: int = columns if along == 1 else rows
-		var length: int = rows if along == 1 else columns
-		var across_axis: int = u if along == 1 else v
-		var length_axis: int = v if along == 1 else u
-		var across: Array[float] = us if along == 1 else vs
-		var lengthwise: Array[float] = vs if along == 1 else us
-		for line: int in lines:
-			for side: int in [-1, 1]:
-				var k: int = 0
-				while k < length:
-					if not _faces_open(kinds, along, line, k, side):
-						k += 1
-						continue
-					var first: int = k
-					while k < length and _faces_open(kinds, along, line, k, side):
-						k += 1
-					var low: Vector3 = Vector3.ZERO
-					var high: Vector3 = Vector3.ZERO
-					var at: float = across[line] if side < 0 else across[line + 1]
-					low[across_axis] = at
-					high[across_axis] = at
-					low[length_axis] = lengthwise[first]
-					high[length_axis] = lengthwise[k]
-					low[axis] = near
-					high[axis] = far
-					var normal: Vector3 = Vector3.ZERO
-					normal[across_axis] = float(side)
-					result.append(LevelFaces.make_quad(index, across_axis, normal, low, high))
-	return result
-
-
-## Cell (`line`, `k`) is frame and its neighbour on `side` is open hole or off the face.
-static func _faces_open(kinds: Array[Array], along: int, line: int, k: int, side: int) -> bool:
-	if _kind(kinds, along, line, k) != FRAME:
-		return false
-	var next: int = _kind(kinds, along, line + side, k)
-	return next == OPEN or next == -1
-
-
-static func _kind(kinds: Array[Array], along: int, line: int, k: int) -> int:
-	var i: int = line if along == 1 else k
-	var j: int = k if along == 1 else line
-	if j < 0 or j >= kinds.size() or i < 0 or i >= (kinds[0] as Array).size():
-		return -1
-	return kinds[j][i]

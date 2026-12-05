@@ -123,6 +123,14 @@
 			"replay": "res://acceptance/replays/frame_budget_flight.replay",
 			"checks": ["final_hash", "skin_preview", "no_script_errors"],
 			"expected_hash": 1960961122
+		},
+		{
+			"id": "gate_lip",
+			"seed": 57,
+			"preset": 1,
+			"replay": "res://acceptance/replays/steep_rise_and_sink.replay",
+			"checks": ["final_hash", "gate_lip", "no_script_errors"],
+			"expected_hash": 4261024994
 		}
 	]
 }
