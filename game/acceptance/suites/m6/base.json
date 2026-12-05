@@ -34,6 +34,7 @@
 		{
 			"id": "hub_screens",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
 			"checks": ["no_script_errors", "hub_screens"]
@@ -156,6 +157,7 @@
 		{
 			"id": "checklist_at_base",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "checklist_at_base"]
 		},

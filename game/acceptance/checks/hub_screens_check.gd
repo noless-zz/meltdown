@@ -1,16 +1,16 @@
 extends RefCounted
 
 ## The `hub_screens` check (#1359, CRW-2, CMF-8, PLT-2, DEV-6, decision record
-## 0012), lane-c's file under `acceptance/checks/`. In `suites/m6/base.json`:
+## 0012), lane-b's file under `acceptance/checks/` since #1862. In `suites/m6/base.json`:
 ##
-##     {"id": "hub_screens", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
+##     {"id": "hub_screens", "run": 12345, "preset": 2, "replay": "res://...craft_and_fit_idle.replay",
 ##      "profile": "res://acceptance/fittings/craft_and_fit_profile.json",
 ##      "checks": ["no_script_errors", "hub_screens"]}
 ##
 ## After the replay a lost run opens the hub in the home base room, as in
-## `hub_room`. The check then reads the base from the seat's eye point: while
-## choosing, and with each station in turn taken into use through the scene's
-## own controls and settled forward. For every visible word in the room it
+## `hub_room`, and the arrival fade is waited out. The check then reads the
+## base from the seat's eye point: while choosing, and with each station in
+## turn taken into use through the scene's own controls and settled forward. For every visible word in the room it
 ## works out the capital height's angle at the eye and the pixels it covers on
 ## the Quest 3 eye buffer (`HubScreenLook`'s `eye_height_px` and
 ## `vertical_fov_deg`), and for every word on a screen its contrast with the
@@ -49,6 +49,12 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	level_start.run.store = ProfileStore.new(PROFILE_FILE)
 	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
 	var verdict: Array = ROOM_CHECK.judge_open_room(main, hub, measurements)
+	if verdict[0] == AcceptanceReport.RESULT_PASS:
+		# The stations build their pictures under the arrival cover (#1567); words
+		# read then were never seen, and failed the step on the headset (#1862).
+		var arrival: String = ROOM_CHECK.wait_for_arrival(main, hub)
+		if arrival != "":
+			verdict = [AcceptanceReport.RESULT_FAIL, arrival]
 	if verdict[0] == AcceptanceReport.RESULT_PASS:
 		verdict = _judge_every_station(main, hub, measurements)
 	if hub.is_open():
@@ -117,7 +123,8 @@ static func judge_view(room: HubRoom, stations: HubStations, look: Dictionary, w
 	var problem: String = ""
 	var marked: String = stations.in_use if stations.in_use != "" else stations.highlighted_id()
 	# Standing at a station's place (#1772), the pilot reads that station; the others are across the room.
-	var read: Node = room if room.pilot_eye == Transform3D.IDENTITY else room.get_node("Station_%s" % marked)
+	# On presets 2 to 4 the aim chooses a station without a hop (#1862), so he reads the one he stands at.
+	var read: Node = room if room.pilot_eye == Transform3D.IDENTITY else room.get_node("Station_%s" % standing_at(room, marked))
 	for sized: Dictionary in HubScreenMeasure.label_sizes(read, room, look["cap_height_ratio"], look["vertical_fov_deg"],
 			look["eye_height_px"]):
 		if float(sized["px"]) < float(worst["px"]):
@@ -143,6 +150,16 @@ static func judge_view(room: HubRoom, stations: HubStations, look: Dictionary, w
 	if problem == "" and not stations.screen(marked).framed():
 		problem = "the %s station is chosen but has no frame (%s)" % [marked, where]
 	return problem
+
+
+## The station at whose place the pilot's eye stands, or `marked` when it is
+## at none of them (walking between them, or without places).
+static func standing_at(room: HubRoom, marked: String) -> String:
+	var places: HubPlaces = HubPlaces.load_for(room.spec)
+	for id: String in places.order():
+		if places.eye(places.index_of(id)).is_equal_approx(room.pilot_eye) and room.has_node("Station_%s" % id):
+			return id
+	return marked
 
 
 static func _remove_scratch() -> void:

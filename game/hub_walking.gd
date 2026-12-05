@@ -13,8 +13,9 @@ extends RefCounted
 ## walks and the right stick turns, as they fly the ship. The turn stick is
 ## also the aiming hand's, which steps between stations left and right on
 ## preset 1; while walking its left and right turn instead and never step
-## (`mask`), so a turn cannot hop. Hops still come from pointing the aim at a
-## station. Walking up to a station's spot chooses it, as a hop does.
+## (`mask`), so a turn cannot hop. Pointing the aim at a station chooses it
+## without a hop; only taking it into use brings the pilot to its place
+## (`HubHop.follow`, #1862). Walking up to a station's spot chooses it, as a hop does.
 ## Preset 1 keeps the hops alone. Nothing here writes simulation, profile or
 ## fitting state; only the pilot's eye in the room moves.
 
