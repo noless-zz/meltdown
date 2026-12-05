@@ -16,6 +16,11 @@ const NO_STEPS: String = "no steps"
 ## of `adb logcat` or a CI log without knowing anything else about the output.
 const LOG_BEGIN: String = "MELTDOWN_ACCEPTANCE_BEGIN"
 const LOG_END: String = "MELTDOWN_ACCEPTANCE_END"
+## Starts each numbered part of the report in the log (#1856).
+const LOG_PART: String = "MELTDOWN_ACCEPTANCE_PART"
+## The most characters of the report one log line holds. Logcat cuts a message near 4000 bytes,
+## and a character takes at most 4 bytes in UTF-8, so a part is never cut.
+const LOG_PART_CHARS: int = 900
 
 var build_commit: String = ""
 var device_name: String = ""
@@ -126,10 +131,22 @@ func to_json() -> String:
 	return JSON.stringify(to_dictionary(), "\t", true)
 
 
-## The JSON between the begin and end markers, one log line per JSON line:
-## a single long line could be cut short by the Android log.
+## The report for the log (#1856): `<LOG_BEGIN> suite=<name> parts=<n>`, then the compact JSON
+## in n numbered lines `<LOG_PART> <i>/<n> <text>` of at most LOG_PART_CHARS characters, then
+## LOG_END. Joining the parts' texts in order gives `to_log_json()`. The pretty JSON one line per
+## line was thousands of lines for the 95 steps of m6, written in one frame, and the headset's
+## log lost some; the parts are a few hundred, and the PC script names any that are missing.
+## The PC scripts read the file `write_file` wrote first; the log is their fallback.
 func to_log_lines() -> PackedStringArray:
-	var lines: PackedStringArray = PackedStringArray([LOG_BEGIN])
-	lines.append_array(to_json().split("\n"))
+	var text: String = to_log_json()
+	var count: int = maxi(1, ceili(float(text.length()) / LOG_PART_CHARS))
+	var lines: PackedStringArray = PackedStringArray(["%s suite=%s parts=%d" % [LOG_BEGIN, suite_name, count]])
+	for i: int in count:
+		lines.append("%s %d/%d %s" % [LOG_PART, i + 1, count, text.substr(i * LOG_PART_CHARS, LOG_PART_CHARS)])
 	lines.append(LOG_END)
 	return lines
+
+
+## The report as one line of JSON, keys sorted as in `to_json`.
+func to_log_json() -> String:
+	return JSON.stringify(to_dictionary(), "", true)
