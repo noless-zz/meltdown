@@ -29,7 +29,8 @@ headsets (see M9).
 
 ## 2. Game design
 
-A run lasts 20-30 minutes and ends in escape or loss of the ship.
+The first run lasts 20-30 minutes; runs grow longer as the player completes them (RUN-1) and
+can be split with suspend (RUN-8). A run ends in escape or loss of the ship.
 
 | ID | Requirement | P |
 | --- | --- | --- |
@@ -44,9 +45,9 @@ A run lasts 20-30 minutes and ends in escape or loss of the ship.
 | CMB-6 | Look-aim: the ship's guns aim along the pilot's head direction (the Quest 3 has no eye tracking) within a cone around the nose, following it at a gimbal turn rate. The aim direction is part of the player's input each tick, so the authoritative simulation fires along it and replays record it. Cone width and gimbal rate are data and are the same however the pilot has look-aim. | M |
 | CMB-7 | Aim assist: a shot bends towards a target within a small cone of where it is aimed. It is separate from look-aim and can be used alongside it; its cone is data. | S |
 | CMB-8 | Look-aim and aim assist are utility modules (CRF-5), crafted (CRF-3) and fitted (CRF-4) like any other module. Presets 1 and 2 have look-aim without a module, as the comfort table says. Changing preset, including mid-run, sets look-aim to the new preset's value unless a look-aim module is fitted, in which case it stays on. | M |
-| RUN-1 | A run is a chain of 3-5 levels; between levels the player picks one of two or three shafts with shown risks and rewards. | M |
+| RUN-1 | A run is one dig by the carrier (CRW-2): a chain of levels. The first run has 3 levels. Each run the player completes lets the next run be longer, by a growth curve and a cap that are data; losing the ship does not shorten the next run. Between levels the player picks one of two or three shafts with shown risks and rewards. | M |
 | RUN-2 | Each level ends by destroying its reactor, which starts a visible meltdown timer. | M |
-| RUN-3 | The exit is the entrance: the player escapes back through explored tunnels. | M |
+| RUN-3 | The exit is the entrance: the player escapes back through explored tunnels. The entrance is the carrier's hangar door, a pressure iris that opens to launch the ship into the level and closes behind it when it returns. | M |
 | RUN-4 | During meltdown the mine changes (cave-ins, failed blast doors, fire, debris). A route to the exit always exists. | M |
 | RUN-5 | The timer scales with the shortest escape path at the moment the reactor dies. | M |
 | RUN-6 | An alarm level rises with time and noise; robots seal doors, reroute and call reinforcements. | S |
@@ -64,7 +65,7 @@ A run lasts 20-30 minutes and ends in escape or loss of the ship.
 | CRF-6 | Upgrades form a tech tree with separate branches (weapons, defence, engines, utility). An upgrade needs the one before it and a component cost. The tree is data. | S |
 | CRF-7 | Higher tiers need components that only deeper levels and riskier shafts drop, so progress in the tree follows progress in depth. | S |
 | CRW-1 | Rescued miners join the hub ship as crew with a role that unlocks a permanent benefit. | M |
-| CRW-2 | The hub is a small base, a main room with at most a side room or two off it (such as a tavern for the crew), where the player views crew, unlocks and statistics, crafts and fits upgrades (CRF-3, CRF-4) and launches runs. | S |
+| CRW-2 | The hub is a small base, a main room with at most a side room or two off it (such as a tavern for the crew), where the player views crew, unlocks and statistics, crafts and fits upgrades (CRF-3, CRF-4) and launches runs. The base is inside the carrier, a digging ship that bores down the mine from level to level. | S |
 | CRW-3 | Permanent progression widens options and never trivialises early levels. | S |
 | GEN-1 | Levels are assembled from hand-authored room and tunnel modules joined at standard connectors, from one seed. | M |
 | GEN-2 | The same seed always produces the same level on every device. | M |
