@@ -43,6 +43,12 @@ func free_for(hop: HubHop) -> bool:
 			and BaseWalk.allowed(comfort.number)
 
 
+## The active comfort preset's number, 1 (the still one) without comfort;
+## the docking scene on arrival flies only on presets 2 to 4 (#1826, CMF-3).
+func preset() -> int:
+	return comfort.number if comfort != null else 1
+
+
 ## The stations' `actions` with the turn stick's left and right taken away
 ## while the pilot may walk and chooses a station, so a turn never steps one.
 func mask(actions: Dictionary, hop: HubHop, stations: HubStations) -> Dictionary:

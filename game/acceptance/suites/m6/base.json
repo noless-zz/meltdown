@@ -7,6 +7,15 @@
 			"checks": ["no_script_errors", "hub_room"]
 		},
 		{
+			"id": "dock_scene",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": [
+				"no_script_errors",
+				"dock_scene"
+			]
+		},
+		{
 			"id": "hub_stations",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
