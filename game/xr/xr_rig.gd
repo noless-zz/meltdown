@@ -14,6 +14,9 @@ extends XROrigin3D
 ##
 ## Each hand's labels fade out after the hand has stayed away from the centre
 ## of view for a while and fade back in when it comes near (#147, `LabelFade`).
+## The pilot's setting can instead keep them always shown or hidden, and the
+## hold on the label button switches them (#1852, `LabelVisibility`). While
+## they are hidden a hint under the left controller names the menu (`LabelHint`).
 ##
 ## The ship's headlight hangs under the rig origin (#609, `Headlight`). It is
 ## fixed to the ship, not the head, so it sits where the cockpit frame sits:
@@ -48,12 +51,13 @@ var mapping: ThumbstickMapping = ThumbstickMapping.new():
 	set(value):
 		mapping = value
 		refresh_labels()
-## On by default until onboarding exists; one switch for both hands.
-var show_labels: bool = true:
-	set(value):
-		show_labels = value
-		for model: ControllerModel in _models():
-			model.show_labels = value
+## Whether the labels are on at all (not Hidden); one switch for both hands.
+## Setting it chooses Always shown or Hidden (#1852).
+var show_labels: bool:
+	get: return labels.drawn()
+	set(value): choose_labels(LabelSetting.SHOWN if value else LabelSetting.HIDDEN)
+## The labels' setting and fades (#1852); the game hands it the saved setting.
+var labels: LabelVisibility = LabelVisibility.new()
 
 ## True while the slot control should say how to pick a part up (#606,
 ## `PickupHint`); the scene that owns the session sets it each frame.
@@ -66,8 +70,6 @@ var pickup_hint: bool = false:
 ## What the labels were last built from, so a remap made in place on the
 ## layout dictionary is noticed too.
 var _shown_signature: int = 0
-## Hand -> its `LabelFade`; each hand fades on its own.
-var _fades: Dictionary = {}
 ## What the labels say at the home base and the shaft choice (#1469). A
 ## refused file leaves no labels there, never the flight ones.
 var base_labels: BaseLabels = _load_base_labels()
@@ -99,9 +101,44 @@ func fade_labels(delta: float, view: Transform3D, hand_positions: Dictionary) ->
 	for model: ControllerModel in _models():
 		if not hand_positions.has(model.hand):
 			continue
-		var fade: LabelFade = _fade_for(model.hand)
 		var angle: float = LabelFade.angle_off_view(view, hand_positions[model.hand])
-		model.set_label_alpha(fade.advance(delta, angle))
+		model.show_labels = labels.drawn()
+		model.set_label_alpha(labels.advance(model.hand, delta, angle))
+	_show_hint()
+
+
+## Puts every hand's labels in the mode in force at once, without waiting for
+## a frame: after a choice, and for an acceptance step that holds a mode.
+func apply_labels() -> void:
+	for model: ControllerModel in _models():
+		model.show_labels = labels.drawn()
+		model.set_label_alpha(labels.alpha(model.hand))
+	_show_hint()
+
+
+## Chooses a `LabelSetting` mode (the menu row) and shows it at once.
+func choose_labels(mode: String) -> void:
+	labels.choose(mode)
+	apply_labels()
+
+
+## The quick switch, the hold on the label button (#914, #1852): hides labels
+## that are shown now, and brings back hidden or faded ones, in every mode.
+func toggle_labels() -> void:
+	var shown: float = maxf(labels.alpha("left"), labels.alpha("right")) if labels.drawn() else 0.0
+	labels.toggle(shown)
+	apply_labels()
+
+
+## The hint under the left controller, or null before `build`.
+func label_hint() -> LabelHint:
+	return get_node_or_null(NodePath("LeftHand/" + LabelHint.NODE_NAME)) as LabelHint
+
+
+func _show_hint() -> void:
+	var left: ControllerModel = model_for("left")
+	if label_hint() != null and left != null:
+		label_hint().show_for(left.label_alpha() if left.labels_visible() else 0.0)
 
 
 ## Adds the controller shapes to both hands and labels them. Safe to call
@@ -109,6 +146,7 @@ func fade_labels(delta: float, view: Transform3D, hand_positions: Dictionary) ->
 func build() -> void:
 	_add_model(get_node_or_null("LeftHand") as Node3D, "left", LEFT_COLOR)
 	_add_model(get_node_or_null("RightHand") as Node3D, "right", RIGHT_COLOR)
+	LabelHint.attach_to(get_node_or_null("LeftHand") as Node3D)
 	if get_node_or_null(REPORT_NAME) == null:
 		var report: RenderModelReport = RenderModelReport.new()
 		report.name = REPORT_NAME
@@ -122,6 +160,7 @@ func build() -> void:
 	HeadListener.attach_to(get_node_or_null(CAMERA_NAME) as Node3D)  # Sound follows the head (AUD-1, #1623).
 	place_headlight()
 	refresh_labels()
+	apply_labels()
 
 
 ## The ship's headlight, or null before `build`.
@@ -216,15 +255,6 @@ func _add_model(hand_node: Node3D, hand: String, color: Color) -> void:
 	if controller != null:
 		model.pose_name = controller.pose
 	model.build()
-
-
-func _fade_for(hand: String) -> LabelFade:
-	if not _fades.has(hand):
-		var fade: LabelFade = LabelFade.load_file()
-		if fade.error != "":
-			push_warning("label fade uses defaults: %s" % fade.error)
-		_fades[hand] = fade
-	return _fades[hand]
 
 
 func _models() -> Array[ControllerModel]:

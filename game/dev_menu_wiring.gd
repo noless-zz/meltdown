@@ -113,7 +113,8 @@ func _init(p_scheme: ControlSchemeSwitch = null, p_mapping: ThumbstickMapping = 
 	var close: DevMenuEntry = DevMenuEntry.new([DevMenuSpec.KIND_CLOSE], [DevMenuModel.CLOSE], true)
 	entries = [_update_entry, _comfort_entry, _break_entry,
 		refresh if refresh != null else no_refresh, swivel, DevMenuAutoLevel.started(p_comfort), _controls,
-		DevMenuFoveation.new(p_foveation), DevMenuMap.new(), DevMenuSkin.started(), DevMenuRenderScale.new(), _restarts, _return, DevMenuChecklist.new(), close]
+		DevMenuFoveation.new(p_foveation), DevMenuMap.new(), DevMenuSkin.started(), DevMenuRenderScale.new(), _restarts, _return, DevMenuChecklist.new(),
+		DevMenuLabels.new(), close]
 
 
 ## Hangs `p_menu` under `rig` (none in some tests). `restart` flies
@@ -135,6 +136,7 @@ func attach(rig: Node3D, update: UpdateWiring, level_start: LevelStart, restart:
 	_restarts.restart = restart
 	_restarts.flight_test = flight_test
 	_restarts.rig = rig
+	(entry_for(DevMenuSpec.KIND_LABELS) as DevMenuLabels).rig = rig  # The labels' setting (#1852).
 	_return.wire(level_start, restart, destroyed, hub_open)
 	menu = p_menu if p_menu != null else DevMenu.new()
 	info = DevMenuInfo.new(menu.model.spec.info_title_text)  # The panel's development lines (#1207).

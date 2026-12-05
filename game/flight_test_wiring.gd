@@ -89,6 +89,8 @@ func attach(host: Node, comfort: ComfortWiring, level_source: String, rig: Node3
 	var launched_custom: bool = comfort.number == ComfortPresetFiles.CUSTOM_NUMBER
 	begin(start_for(OS.get_cmdline_args() + user_args, suite, level_source, launched_custom), comfort,
 		Callable(host, "set_comfort_preset"), rig)
+	if start != Start.OFF and rig != null and rig.get("labels") is LabelVisibility:  # Not in acceptance runs.
+		(rig.get("labels") as LabelVisibility).use_saved(LabelSetting.from_launch(), choice.first_launch)  # #1852.
 
 
 ## Starts as `p_start` says. `apply_preset(number)` makes a preset active; the
