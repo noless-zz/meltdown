@@ -61,7 +61,8 @@ static func _ship_list_fit(runner: AcceptanceRunner, step_id: String, hub: HubWi
 	var weapon: String = AcceptanceCraftAndFitCheck.first_weapon(model)
 	measurements["crafted"] = weapon
 	if weapon == "" or not AcceptanceCraftAndFitCheck.press_row(main, hub, {"action": HubText.ACTION_CRAFT, "id": weapon}):
-		return [AcceptanceReport.RESULT_FAIL, "no Workbench row builds a weapon from the profile's bank"]
+		return [AcceptanceReport.RESULT_FAIL, AcceptanceCraftAndFitCheck.no_row(hub,
+			weapon if weapon != "" else "a weapon from the profile's bank")]
 	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, HubFitBay.STATION):
 		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the Fitting Bay into use"]
 	var view: HubFittingView = hub.stations.view(HubFitBay.STATION)

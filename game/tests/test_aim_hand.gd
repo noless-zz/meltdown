@@ -148,3 +148,28 @@ func test_the_ray_hangs_from_the_aiming_hand() -> String:
 			problem = "untracked controllers without a scripted pose still show the ray"
 	rig.free()
 	return problem
+
+
+## A headset session ignores a plain scripted pose, but reads one scripted
+## `on_headset` (the device suite's base steps, #1854) until it is cleared.
+func test_a_pose_scripted_on_headset_is_read_in_a_headset_session_until_cleared() -> String:
+	var rig: Node3D = _rig(false)
+	var aim: Transform3D = _aim(Vector3(0.2, -0.3, -0.2), Vector3(0.0, 0.0, -2.0))
+	var problem: String = ""
+	AimHand.script_pose(rig, AimHand.RIGHT, aim)
+	if AimHand.scripted_pose_when(rig, AimHand.RIGHT, true) != null:
+		problem = "a plain scripted pose was read in a headset session"
+	elif not AimHand.scripted_pose_when(rig, AimHand.RIGHT, false) is Transform3D:
+		problem = "a plain scripted pose was not read in the simulator"
+	AimHand.script_pose(rig, AimHand.RIGHT, aim, true)
+	var read: Variant = AimHand.scripted_pose_when(rig, AimHand.RIGHT, true)
+	if problem == "" and (not read is Transform3D or not (read as Transform3D).is_equal_approx(aim)):
+		problem = "a pose scripted on_headset read %s in a headset session" % [read]
+	AimHand.clear_scripted(rig)
+	if problem == "" and rig.has_meta(AimHand.ON_HEADSET_META):
+		problem = "clearing the scripted poses kept the headset leave"
+	AimHand.script_pose(rig, AimHand.RIGHT, aim)
+	if problem == "" and AimHand.scripted_pose_when(rig, AimHand.RIGHT, true) != null:
+		problem = "after a clear, a plain scripted pose was read in a headset session"
+	rig.free()
+	return problem

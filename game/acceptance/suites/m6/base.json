@@ -18,6 +18,7 @@
 		{
 			"id": "hub_stations",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
 			"checks": ["no_script_errors", "hub_stations", "hub_sounds"]
@@ -25,6 +26,7 @@
 		{
 			"id": "fit_move",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
 			"checks": ["no_script_errors", "fit_move"]
@@ -45,6 +47,7 @@
 		{
 			"id": "ship_summary",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
 			"checks": ["no_script_errors", "ship_summary"]
@@ -52,6 +55,7 @@
 		{
 			"id": "fitting_ship",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
 			"checks": ["no_script_errors", "fitting_ship"]
@@ -59,6 +63,7 @@
 		{
 			"id": "fitting_look",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
 			"checks": ["no_script_errors", "fitting_look"]
@@ -66,6 +71,7 @@
 		{
 			"id": "workbench_tree",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
 			"checks": ["no_script_errors", "workbench_tree"]
@@ -73,6 +79,7 @@
 		{
 			"id": "workbench_look",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
 			"checks": ["no_script_errors", "workbench_look"]
@@ -80,6 +87,7 @@
 		{
 			"id": "workbench_compare",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
 			"checks": ["no_script_errors", "workbench_compare"]
@@ -87,6 +95,7 @@
 		{
 			"id": "locker_look",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/hub_boards_profile.json",
 			"checks": ["no_script_errors", "locker_look"]
@@ -94,6 +103,7 @@
 		{
 			"id": "craft_moment",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/craft_moment_profile.json",
 			"checks": ["no_script_errors", "craft_moment"]
@@ -101,6 +111,7 @@
 		{
 			"id": "hub_boards",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/hub_boards_profile.json",
 			"checks": ["no_script_errors", "hub_boards"]
@@ -115,6 +126,7 @@
 		{
 			"id": "logbook_look",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/hub_boards_profile.json",
 			"checks": ["no_script_errors", "logbook_look"]
@@ -183,6 +195,7 @@
 		{
 			"id": "base_launch",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "base_launch"]
 		}

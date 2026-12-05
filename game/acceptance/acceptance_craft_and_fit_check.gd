@@ -73,7 +73,7 @@ static func _craft_fit_launch(main: Node, hub: HubWiring, run: RunWiring,
 	if weapon == "":
 		return [AcceptanceReport.RESULT_FAIL, "the Workbench offers no weapon for the profile's bank"]
 	if not press_row(main, hub, {"action": HubText.ACTION_CRAFT, "id": weapon}):
-		return [AcceptanceReport.RESULT_FAIL, "no Workbench row builds %s" % weapon]
+		return [AcceptanceReport.RESULT_FAIL, no_row(hub, weapon)]
 	if not ProfileStore.new(PROFILE_FILE).load_profile().crafted.has(weapon):
 		return [AcceptanceReport.RESULT_FAIL, "building %s was not saved to the profile" % weapon]
 	if not press_row(main, hub, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}):
@@ -151,12 +151,41 @@ static func step_station(main: Node, hub: HubWiring) -> void:
 		return
 	var stations: HubStations = hub.stations
 	var next: String = stations.ids[(stations.highlighted + 1) % stations.ids.size()]
-	var rig: Node = main.get_node("XRRig")
+	aim_away(main, hub)
 	var hand_at: Vector3 = hub.room.transform * (hub.room.pilot_eye * Vector3(0.2, -0.4, -0.3))
-	AimHand.script_pose(rig, hub.aiming.hand(), AcceptanceAimProbe.aim(hand_at,
-		hub.room.transform * hub.room.station_points()[next]))
+	AimHand.script_pose(hub.aiming.rig, hub.aiming.hand(), AcceptanceAimProbe.aim(hand_at,
+		hub.room.transform * hub.room.station_points()[next]), true)
 	_frame(main, {}, Vector2.ZERO)
-	AimHand.clear_scripted(rig)
+	AimHand.clear_scripted(hub.aiming.rig)
+
+
+## Points the aiming hand straight up from the pilot's eye for a frame, at no
+## station and no node, as a hand coming up to a screen does. A station or node
+## is chosen by the aim only when the aim newly reaches it, and the hub keeps
+## what the aim was last on across visits, so a step after one that ended on
+## the same node would otherwise point at it in vain (#1854). Scripted for the
+## headset too (`AimHand.script_pose`), like every aim of these steps.
+static func aim_away(main: Node, hub: HubWiring) -> void:
+	var eye: Transform3D = hub.room.transform * hub.room.pilot_eye
+	AimHand.script_pose(hub.aiming.rig, hub.aiming.hand(), Transform3D(Basis.looking_at(Vector3.UP, Vector3.BACK),
+		eye.origin), true)
+	_frame(main, {}, Vector2.ZERO)
+	AimHand.clear_scripted(hub.aiming.rig)
+
+
+## The failure when no Workbench row or node builds `what`: names the scratch
+## profile's banked components and what it has built, what the Workbench
+## offers to build now and what it had selected (#1854), so a device run says
+## why rather than only that.
+static func no_row(hub: HubWiring, what: String) -> String:
+	var model: HubModel = hub.text.model if hub.text != null else null
+	if model == null:
+		return "no Workbench row builds %s: the hub has no model" % what
+	var banked: PackedStringArray = PackedStringArray()
+	for id: String in model.profile.banked:
+		banked.append("%s x%d" % [id, model.profile.banked[id]])
+	return "no Workbench row builds %s: the profile banks [%s] and has built [%s]; the Workbench offers [%s]; selected %s" % [
+		what, ", ".join(banked), ", ".join(model.profile.crafted), ", ".join(model.craftable()), hub.text.selected()]
 
 
 ## Stick left until no station is in use: the Workbench flips back through
