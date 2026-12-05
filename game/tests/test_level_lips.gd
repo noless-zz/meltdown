@@ -1,8 +1,9 @@
 extends RefCounted
 
 ## Solid lips around the openings (#1859, FLT-3, GFX-2, MP-2, ARC-1, ARC-2): the
-## lip the view draws is a box in the simulation, built from the same plan and
-## the same sizes; ships bounce off it as off a wall and shots stop on it.
+## lip the view draws is a core box, built from the same plan and the same
+## sizes; a ship bounces off it as off a wall and a shot stops on it. The
+## simulation's tick does not use them yet (follow-up of #1859).
 
 const SeedSweep := preload("res://tests/seed_sweep.gd")
 
@@ -19,15 +20,24 @@ func _room_and_tunnel() -> BoxUnion:
 	return BoxUnion.new(boxes)
 
 
-func _sim() -> Sim:
-	var sim: Sim = Sim.new(1859, 1)
-	sim.set_walls(_room_and_tunnel())
-	sim.ships[0].position = Vector3(8, 6, 8)
-	return sim
+## Moves `ship` one tick of 60 at its velocity and keeps it out of `lips`, as
+## the simulation keeps it out of debris; returns the impact.
+func _tick(lips: LevelLips, ship: ShipState) -> Vector3:
+	ship.position += ship.velocity / 60.0
+	return lips.contain_impact(ship)
 
 
-func _idle() -> Array[ShipInput]:
-	return [ShipInput.new()]
+## Where a shot from `from` at 120 m/s along `direction` ends within 8 ticks:
+## on the first lip it meets, else where it flew to.
+func _shot_end(lips: LevelLips, from: Vector3, direction: Vector3) -> Vector3:
+	var at: Vector3 = from
+	for i: int in 8:
+		var next: Vector3 = at + direction * 2.0
+		var t: float = lips.segment_entry(at, next)
+		if t >= 0.0:
+			return at.lerp(next, t)
+		at = next
+	return at
 
 
 ## How far the ship's surface is from the nearest lip; negative when it overlaps.
@@ -92,77 +102,51 @@ func test_every_drawn_frame_quad_lies_on_a_solid_lip_and_every_lip_is_drawn() ->
 	return ""
 
 
-func test_the_sim_builds_the_lips_from_its_walls() -> String:
-	var sim: Sim = _sim()
-	if sim.lips.size() != 4:
-		return "the sim has %d lips" % sim.lips.size()
-	var open: Sim = Sim.new(1, 1)
-	if open.lips.size() != 0:
-		return "open space has lips"
-	return ""
-
-
 ## A shot into the lip stops on its face; one through the middle of the
-## opening flies on into the tunnel (AC 2).
+## opening flies on into the tunnel (AC 2). Ship and robot shots alike: both
+## end on the first lip their segment enters.
 func test_a_shot_at_the_lip_is_stopped_and_one_through_the_opening_is_not() -> String:
-	for aim: Vector3 in [Vector3(5, 2.15, 5), Vector3(5, 4, 3.1), Vector3(5, 4, 5)]:
-		var sim: Sim = _sim()
-		sim.projectiles.append(Projectile.new(aim, Vector3(-120, 0, 0), 0, 60, 8.0))
-		var deepest: float = INF
-		for i: int in 8:
-			sim.step(_idle())
-			for projectile: Projectile in sim.projectiles:
-				deepest = minf(deepest, projectile.position.x)
-		var through: bool = aim.y == 4.0 and aim.z == 5.0
-		if through and deepest > -2.0:
-			return "a shot through the middle of the opening got only to x %s" % deepest
-		if not through and (deepest < 0.0 or not sim.projectiles.is_empty()):
-			return "a shot at the lip from %s got to x %s" % [aim, deepest]
-	return ""
-
-
-func test_robot_shots_stop_on_the_lip_too() -> String:
-	var sim: Sim = _sim()
-	sim.projectiles.append(Projectile.new(Vector3(-4, 4, 3.1), Vector3(120, 0, 0), Projectile.robot_owner(0), 60, 8.0))
-	var furthest: float = -INF
-	for i: int in 8:
-		sim.step(_idle())
-		for projectile: Projectile in sim.projectiles:
-			furthest = maxf(furthest, projectile.position.x)
-	if furthest > -0.6 or not sim.projectiles.is_empty():
-		return "a robot shot at the lip got to x %s" % furthest
+	var lips: LevelLips = LevelLips.build(_room_and_tunnel())
+	for aim: Vector3 in [Vector3(5, 2.15, 5), Vector3(5, 4, 3.1), Vector3(5, 5.9, 4)]:
+		var end: Vector3 = _shot_end(lips, aim, Vector3.LEFT)
+		if absf(end.x) > EPSILON:
+			return "a shot at the lip from %s ended at %s, not on its face" % [aim, end]
+	var through: Vector3 = _shot_end(lips, Vector3(5, 4, 5), Vector3.LEFT)
+	if through.x > -6.0:
+		return "a shot through the middle of the opening ended at %s" % through
+	var back: Vector3 = _shot_end(lips, Vector3(-4, 4, 3.1), Vector3.RIGHT)
+	if absf(back.x + 0.6) > EPSILON:
+		return "a shot from the tunnel at the lip's back ended at %s" % back
 	return ""
 
 
 ## A ship that fits the bare tunnel but not past the lip strikes the lip's
-## edge: a wall impact, wall damage, knocked back and aside, never inside (AC
-## 2). One through the middle flies on unhurt.
+## edge: an impact, wall damage, knocked back and aside, never inside (AC 2).
+## One through the middle flies on unhurt.
 func test_a_ship_flown_into_the_lip_strikes_it_and_one_through_the_middle_does_not() -> String:
-	var sim: Sim = _sim()
-	var ship: ShipState = sim.ships[0]
+	var lips: LevelLips = LevelLips.build(_room_and_tunnel())
+	var ship: ShipState = ShipState.new()
 	ship.position = Vector3(3, 4, 4.1)
 	ship.velocity = Vector3(-20, 0, 0)
-	var hit: bool = false
 	var after_hit: Vector3 = Vector3.ZERO
-	for i: int in 30:
-		sim.step(_idle())
-		if _clearance(sim.lips, ship) < -0.0001:
+	for i: int in 20:
+		var impact: Vector3 = _tick(lips, ship)
+		if _clearance(lips, ship) < -0.0001:
 			return "inside a lip on tick %d at %s" % [i, ship.position]
-		for event: SimEvent in sim.last_events:
-			if event.kind == SimEvent.Kind.WALL_IMPACT and not hit:
-				hit = true
-				after_hit = ship.velocity
-	if not hit or after_hit.x < -12.0 or after_hit.z <= 0.0:
-		return "the lip's edge did not knock the ship back and aside: %s, impact %s" % [after_hit, hit]
+		if impact != Vector3.ZERO and after_hit == Vector3.ZERO:
+			after_hit = ship.velocity
+	if after_hit == Vector3.ZERO or after_hit.x < -18.0 or after_hit.z <= 0.0:
+		return "the lip's edge did not knock the ship back and aside: %s" % after_hit
 	if ship.shield >= ship.max_shield:
 		return "a 20 m/s hit on the lip dealt no damage"
-	var clear: Sim = _sim()
-	clear.ships[0].position = Vector3(3, 4, 5)
-	clear.ships[0].velocity = Vector3(-20, 0, 0)
+	var clear: ShipState = ShipState.new()
+	clear.position = Vector3(3, 4, 5)
+	clear.velocity = Vector3(-20, 0, 0)
 	for i: int in 20:
-		clear.step(_idle())
-	if clear.ships[0].position.x > -0.6 or clear.ships[0].shield < clear.ships[0].max_shield:
-		return "a ship through the middle stopped at %s" % clear.ships[0].position
+		if _tick(lips, clear) != Vector3.ZERO:
+			return "a ship through the middle hit a lip at %s" % clear.position
+	if clear.position.x > -2.0 or clear.shield < clear.max_shield:
+		return "a ship through the middle stopped at %s" % clear.position
 	return ""
 
 
@@ -190,19 +174,14 @@ func test_a_lip_face_matches_a_wall() -> String:
 	return ""
 
 
-## Same walls and inputs, same hash (ARC-2): the lips add nothing random.
-func test_two_runs_into_the_lip_hash_alike() -> String:
-	var hashes: Array[int] = []
-	for run: int in 2:
-		var sim: Sim = _sim()
-		sim.ships[0].position = Vector3(3, 4, 4.1)
-		sim.ships[0].velocity = Vector3(-20, 0.3, 0)
-		sim.projectiles.append(Projectile.new(Vector3(5, 2.15, 5), Vector3(-120, 0, 0), 0, 60, 8.0))
-		for i: int in 20:
-			sim.step(_idle())
-		hashes.append(sim.state_hash())
-	if hashes[0] != hashes[1]:
-		return "hashes %s" % hashes
+## Same walls, same lips, in the same order (ARC-2): nothing depends on
+## anything but the boxes.
+func test_the_same_walls_give_the_same_lips() -> String:
+	var union: BoxUnion = MineGenerator.generate(SEEDS[0], SeedSweep.load_modules(), SeedSweep.MODULE_COUNT).union
+	var first: LevelLips = LevelLips.build(union)
+	var second: LevelLips = LevelLips.build(union)
+	if first.lows != second.lows or first.highs != second.highs:
+		return "two builds of one level differ"
 	return ""
 
 

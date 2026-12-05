@@ -1,14 +1,12 @@
 class_name ShipContact
 extends RefCounted
 
-## Keeps one ship out of solid debris, an intact reactor and the lips around
-## the openings (#1859), and inside the walls, at the end of its move (FLT-3,
-## RUN-2, RUN-4), then lets burning debris burn it where it ends up
+## Keeps one ship out of solid debris and an intact reactor, and inside the
+## walls, at the end of its move (FLT-3, RUN-2, RUN-4), then lets burning debris burn it where it ends up
 ## (`MeltdownFire`). Kept out of `Sim` so its tick stays short.
 
 
-## Pushes ship `index` of `sim` out of solid debris, an intact reactor and the
-## lips, then
+## Pushes ship `index` of `sim` out of solid debris and an intact reactor, then
 ## keeps it inside the walls, and reports each hit as a WALL_IMPACT event in
 ## `events`. Debris and reactor go first so the walls have the last word: a push
 ## out of them never leaves the level, and a ship pressed into a wall is pushed
@@ -19,7 +17,6 @@ static func apply(sim: Sim, index: int, events: Array[SimEvent]) -> void:
 		_report(sim.debris.contain_impact(ship), index, events)
 	if sim.reactor != null:
 		_report(reactor_impact(sim.reactor, ship), index, events)
-	_report(sim.lips.contain_impact(ship), index, events)
 	if sim.walls != null:
 		_report(sim.walls.contain_impact(ship), index, events)
 	if sim.debris != null:

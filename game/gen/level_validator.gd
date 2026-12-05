@@ -35,7 +35,8 @@ extends RefCounted
 ## taken; with none (one box wraps the other on every axis) the region's
 ## thinnest side. A ship can cross from one box to the other only where they are
 ## also `LevelDef.joined`, so reachability follows only openings that are both
-## joined and wide enough. Boxes are visited in index order, so the same level
+## joined and wide enough. An opening wide enough must also still fit a ship
+## past the solid lips around it (`LevelLips`, #1859), or it fails "passage". Boxes are visited in index order, so the same level
 ## always gives the same messages in the same order (ARC-2).
 
 const KEYS: Array[String] = ["min_passage_ship_diameters", "escape_speed_mps", "escape_margin"]
@@ -140,6 +141,9 @@ func validate(level: LevelDef, ship_radius: float, check_reactor: bool = true,
 		failures.append("piece: the level has no boxes")
 		return failures
 	var narrowest: float = min_passage(ship_radius)
+	# The lips around the openings are solid (#1859), so an opening must still
+	# fit a ship with them in place.
+	var lips: LevelLips = LevelLips.build(level.union)
 	# For each box, the boxes it shares volume with, and those a ship can enter.
 	var touching: Array[Array] = []
 	var passable: Array[Array] = []
@@ -157,6 +161,8 @@ func validate(level: LevelDef, ship_radius: float, check_reactor: bool = true,
 			if widths.x < narrowest:
 				failures.append("passage: boxes %d and %d open %.2f x %.2f m, below %.2f m"
 						% [a, b, widths.x, widths.y, narrowest])
+			elif LevelValidator.lips_close(boxes[a], boxes[b], lips, ship_radius):
+				failures.append("passage: the lips close the opening of boxes %d and %d to a ship" % [a, b])
 			elif LevelDef.joined(boxes[a], boxes[b]):
 				passable[a].append(b)
 				passable[b].append(a)
@@ -208,6 +214,17 @@ func validate(level: LevelDef, ship_radius: float, check_reactor: bool = true,
 static func _done(on_check: Callable, check: String) -> void:
 	if on_check.is_valid():
 		on_check.call(check)
+
+
+## True when the solid lips around the openings (#1859) leave a ship of
+## `ship_radius` no straight line across the opening of boxes `a` and `b`.
+static func lips_close(a: BoxBounds, b: BoxBounds, lips: LevelLips, ship_radius: float) -> bool:
+	return OpeningClearance.blocked(_mm(a.min_corner), _mm(a.max_corner), _mm(b.min_corner),
+			_mm(b.max_corner), null, roundi(ship_radius * RobotSpawn.SCALE), lips)
+
+
+static func _mm(point: Vector3) -> Vector3i:
+	return Vector3i((point * float(RobotSpawn.SCALE)).round())
 
 
 ## Size of the region two boxes share on each axis; zero or less on an axis

@@ -13,7 +13,7 @@ const REACTOR: int = -1
 
 ## Moves every projectile in `sim.projectiles` one tick and removes those that
 ## hit a robot or the reactor (ship shots) or a ship or the reactor (robot
-## shots, which do it no harm), that meet solid debris, a lip or a wall, or whose
+## shots, which do it no harm), that meet solid debris or a wall, or whose
 ## lifetime is over. A shot ends where its segment first meets solid debris or
 ## leaves open space (`LineOfSight`: from one box into another only through
 ## the volume they share, #615), and the hit test runs only on the part before
@@ -32,10 +32,6 @@ static func advance(sim: Sim, hit_events: Array[SimEvent], killers: Dictionary) 
 		# what lies before it can be hit; then the shot is gone.
 		var stopped: float = -1.0 if sim.debris == null \
 			else sim.debris.segment_entry(from, projectile.position)
-		# A lip around an opening is solid too (#1859): the shot stops on it.
-		var lip: float = sim.lips.segment_entry(from, projectile.position)
-		if lip >= 0.0 and (stopped < 0.0 or lip < stopped):
-			stopped = lip
 		# A wall ends the segment the same way (#615): the part past it is
 		# behind the wall, where nothing may be hit.
 		var exit: float = LineOfSight.exit_fraction(sim.walls, from, projectile.position)
