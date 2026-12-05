@@ -1,10 +1,10 @@
 class_name HubBoardView
 extends Node3D
 
-## The Crew Quarters' and Logbook's boards on their station screens (#1368,
-## CRW-1, CRW-2): crew figures (`HubCrewFigure`, #1557), attribute bars (a fill for the current value,
-## a tick at stock, the number beside them) and Logbook gauges
-## (`HubLogFigure`, #1558); on the Fitting Bay, a
+## The Crew Quarters' board on its station screen (#1368, CRW-1, CRW-2): crew
+## figures (`HubCrewFigure`, #1557) and attribute bars (a fill for the current value,
+## a tick at stock, the number beside them); the Logbook's gauges left its
+## console for the wall billboard (#1827); on the Fitting Bay, a
 ## mount's before and after as two bars on one scale (#1385). The selected item gets a
 ## frame in the selected colour, so the choice is a shape, not only a colour.
 ##
@@ -22,8 +22,6 @@ const NODE_NAME: String = "BoardView"
 ## A crew role's figure (#1557).
 const FIGURE: String = "figure"
 const BAR: String = "bar"
-## A Logbook counter's gauge (#1558).
-const GAUGE: String = "gauge"
 ## A mount's before and after on the Fitting Bay (#1385).
 const PAIR: String = "pair"
 ## A Parts Locker component: its icon and count (#1413).
@@ -81,7 +79,7 @@ func show_drawing(drawing: Dictionary, _shown: Array[Dictionary], _first: int, f
 		var at: Vector2 = item["at"]
 		if str(item["type"]) == PART:
 			tile_size_m = Vector2(width / float(item["columns"]), float(drawing["tile_height_m"]))
-		if str(item["type"]) == PART or (str(item["type"]) == GAUGE and not item.has("tile_m")):
+		if str(item["type"]) == PART:
 			at.x = -width * 0.5 + width / float(item["columns"]) * (float(item["column"]) + 0.5)
 		var content: Dictionary = item.duplicate()
 		content.erase("at")  # A kept item is placed again; everything else it was built from.
@@ -109,9 +107,6 @@ func _make_item(item: Dictionary, drawing: Dictionary, width: float) -> Node3D:
 			_bar(spot, item, drawing, width)
 		PAIR:
 			_pair(spot, item, drawing, width)
-		GAUGE:
-			HubLogFigure.fill(spot, HubLogFigure.sized(item, drawing, width, HubLogLook.FALLBACK), _icons, _screen,
-				_layers)
 		PART:
 			_part(spot, item, drawing, width / float(item["columns"]))
 	return spot
@@ -129,9 +124,6 @@ func _note(item: Dictionary) -> void:
 			fills[id] = float(item["after"])
 			if float(item["mark"]) >= 0.0:
 				marks[id] = float(item["mark"])
-		GAUGE:
-			if float(item["fill"]) >= 0.0:
-				fills[id] = float(item["fill"])
 
 
 ## Pointing picks nothing on a board; the stick chooses.

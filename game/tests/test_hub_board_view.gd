@@ -1,8 +1,9 @@
 extends RefCounted
 
-## The board view on the Crew Quarters and Logbook screens (#1368, CRW-1,
-## CRW-2, MP-2): it draws what the hub text describes, frames the selected
-## item, keeps every word inside the face at the rows' size, and writes nothing.
+## The board view on the Crew Quarters' screen (#1368, CRW-1, CRW-2, MP-2): it
+## draws what the hub text describes, frames the selected item, keeps every
+## word inside the face at the rows' size, and writes nothing. The Logbook's
+## console draws no board since #1827: its billboard is the Logbook.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 const Board: GDScript = preload("res://tests/test_hub_board.gd")
@@ -37,7 +38,7 @@ func test_the_crew_quarters_draws_a_figure_per_role_with_the_selection_framed() 
 	return result
 
 
-func test_bars_and_logbook_figures_are_drawn() -> String:
+func test_bars_are_drawn_and_the_logbook_console_draws_no_board() -> String:
 	var opened: Array = _on(Board._crewed(), HubBoard.CREW_STATION)
 	var hub: HubText = opened[0]
 	var stations: HubStations = opened[1]
@@ -57,12 +58,10 @@ func test_bars_and_logbook_figures_are_drawn() -> String:
 	hub.model.profile.stats.runs_won = 1
 	Stations._use(stations, HubBoard.LOG_STATION)
 	var log: HubBoardView = stations.board_view(HubBoard.LOG_STATION)
-	if result == "" and (log == null or log.items.size() != ProfileStats.KEYS.size()):
-		result = "the Logbook draws %s" % [log.items.keys() if log != null else "nothing"]
-	elif result == "" and not is_equal_approx(log.fills.get("stats:runs_won", -1.0), 0.25):
-		result = "the won bar is %s" % log.fills
-	elif result == "" and log.item_texts("stats:runs_won") != ["1", "Won"]:
-		result = "the won figure reads %s" % [log.item_texts("stats:runs_won")]
+	if result == "" and log != null and log.visible:
+		result = "the Logbook's console draws %s" % [log.items.keys()]
+	elif result == "" and stations.screen(HubBoard.LOG_STATION).texts() != [hub.model.page_title(HubConfig.STATS)]:
+		result = "the Logbook's console shows %s" % [stations.screen(HubBoard.LOG_STATION).texts()]
 	Stations._free(stations)
 	return result
 
@@ -72,22 +71,17 @@ func test_every_board_word_is_inside_the_face_at_the_row_size() -> String:
 	var stations: HubStations = opened[1]
 	var screen: Dictionary = HubScreenLook.load_file()
 	var result: String = ""
-	for station: String in [HubBoard.CREW_STATION, HubBoard.LOG_STATION]:
+	for station: String in [HubBoard.CREW_STATION]:
 		Stations._use(stations, station)
 		for step: int in 30:
 			var view: HubBoardView = stations.board_view(station)
 			var half: Vector2 = stations.screen(station).face_size() * 0.5
 			var picture: HubCrewPicture = HubCrewPicture.of(view)
-			var log: HubLogPicture = HubLogPicture.of(view)
-			var gauge_fonts: Array[int] = [int(HubLogLook.load_file()["figure_font_size"]),
-				int(HubLogLook.load_file()["caption_font_size"])]
 			for found: Node in view.find_children("*", "Label3D", true, false):
 				var label: Label3D = found
-				if (picture != null and picture.card.is_ancestor_of(label)) or (log != null and log.card.is_ancestor_of(label)):
-					continue  # The template card keeps to its own box (test_hub_crew_picture.gd, test_hub_log_picture.gd).
+				if picture != null and picture.card.is_ancestor_of(label):
+					continue  # The template card keeps to its own box (test_hub_crew_picture.gd).
 				var sizes: Array[int] = [int(screen["row_font_size"])]
-				if log != null and log.filled:
-					sizes = gauge_fonts  # The Logbook's gauges take their sizes from their look file (#1558).
 				var width: float = ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 					label.font_size).x * label.pixel_size
 				var at: Vector3 = HubScreenMeasure.in_space_of(label, view).origin
@@ -154,7 +148,7 @@ func test_nothing_on_a_card_bar_or_figure_overlaps() -> String:
 	hub.model.profile.stats.runs_started = 6
 	hub.model.profile.stats.runs_won = 2
 	var result: String = ""
-	for station: String in [HubBoard.CREW_STATION, HubBoard.LOG_STATION]:
+	for station: String in [HubBoard.CREW_STATION]:
 		Stations._use(stations, station)
 		for step: int in 20:
 			var view: HubBoardView = stations.board_view(station)

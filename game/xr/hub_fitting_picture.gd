@@ -71,12 +71,11 @@ static func fills(drawing: Dictionary) -> bool:
 
 
 ## The rows the station's screen shows with `drawing`: none while the bay's
-## picture, the crew's figures (`HubCrewPicture`, #1557) or the Logbook's
-## gauges (`HubLogPicture`, #1558) fill the face (their card says the item),
-## else `rows` as they are.
+## picture or the crew's figures (`HubCrewPicture`, #1557) fill the face
+## (their card says the item), else `rows` as they are.
 static func rows_for(drawing: Dictionary, rows: Array[String]) -> Array[String]:
 	var none: Array[String] = []
-	return none if fills(drawing) or HubCrewPicture.fills(drawing) or HubLogPicture.fills(drawing) else rows
+	return none if fills(drawing) or HubCrewPicture.fills(drawing) else rows
 
 
 ## Has `view` (any station's drawing) draw `drawing`, then fills the face with
@@ -84,9 +83,6 @@ static func rows_for(drawing: Dictionary, rows: Array[String]) -> Array[String]:
 ## the view's `show_drawing`, so the view's own file stays as it is.
 static func draw(view: Node3D, drawing: Dictionary, shown: Array[Dictionary], first: int, face: Vector2,
 		screen: Dictionary, icons: HubIcons) -> void:
-	if view is HubBoardView and HubLogPicture.fills(drawing):
-		HubLogPicture.draw(view as HubBoardView, drawing, shown, first, face, screen, icons)
-		return
 	if view is HubBoardView:
 		HubCrewPicture.draw(view as HubBoardView, drawing, shown, first, face, screen, icons)
 		return

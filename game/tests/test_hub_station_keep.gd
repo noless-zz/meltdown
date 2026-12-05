@@ -58,7 +58,8 @@ func test_ten_rounds_of_every_station_make_nothing() -> String:
 	var built: Dictionary = HubCensus.take(room)
 	var views: int = stations._views.size()
 	var result: String = ""
-	if views < 4 or stations.keep.drawn < stations.ids.size():
+	# The Workbench, the Fitting Bay and the Crew Quarters; the Logbook's console draws nothing (#1827).
+	if views < 3 or stations.keep.drawn < stations.ids.size():
 		result = "opening drew %d station drawings in %d walked rows" % [views, stations.keep.drawn]
 	for turn: int in ROUNDS:
 		if result != "":
@@ -118,6 +119,7 @@ func test_opening_changes_no_profile_or_fitting_and_ends_choosing() -> String:
 
 func test_a_later_opening_makes_nothing_new_and_frees_what_is_no_longer_shown() -> String:
 	var hub: HubText = _hub()
+	hub.model.profile.crew.append({Profile.CREW_ID: "crew-0", Profile.CREW_ROLE: "shield_tech"})
 	var stations: HubStations = Stations._open(hub)
 	var room: Node = stations.get_parent()
 	var built: Dictionary = HubCensus.take(room)
@@ -127,20 +129,21 @@ func test_a_later_opening_makes_nothing_new_and_frees_what_is_no_longer_shown() 
 	var result: String = ""
 	if HubCensus.total(made) > 0 or stations.keep.forgotten != 0:
 		result = "opening again on the same profile made %s and freed %d" % [made, stations.keep.forgotten]
-	hub.model.profile.stats.runs_started += 3  # The Logbook's figures change.
+	# The Crew Quarters' figure changes (the Logbook's console draws nothing since #1827).
+	hub.model.profile.crew.append({Profile.CREW_ID: "crew-1", Profile.CREW_ROLE: "shield_tech"})
 	hub.move(0)
 	stations.close()
 	stations.open(hub)
-	var kept: int = stations.board_view(HubBoard.LOG_STATION).kept_count()
+	var kept: int = stations.board_view(HubBoard.CREW_STATION).kept_count()
 	stations.close()
 	stations.open(hub)
 	stations.close()
 	stations.open(hub)
 	if result == "" and stations.keep.forgotten != 0:
 		result = "a third opening on the same figures still freed %d pieces" % stations.keep.forgotten
-	if result == "" and stations.board_view(HubBoard.LOG_STATION).kept_count() >= kept:
-		result = "the old Logbook figures are still kept: %d pieces, %d before" % [
-			stations.board_view(HubBoard.LOG_STATION).kept_count(), kept]
+	if result == "" and stations.board_view(HubBoard.CREW_STATION).kept_count() >= kept:
+		result = "the old crew figures are still kept: %d pieces, %d before" % [
+			stations.board_view(HubBoard.CREW_STATION).kept_count(), kept]
 	Stations._free(stations)
 	return result
 
