@@ -125,14 +125,6 @@
 			"expected_hash": 1960961122
 		},
 		{
-			"id": "gate_lip",
-			"seed": 57,
-			"preset": 1,
-			"replay": "res://acceptance/replays/steep_rise_and_sink.replay",
-			"checks": ["final_hash", "gate_lip", "no_script_errors"],
-			"expected_hash": 4261024994
-		},
-		{
 			"id": "exit_iris",
 			"seed": 43,
 			"replay": "res://acceptance/replays/bot_generated_escape.replay",
@@ -141,6 +133,14 @@
 			"expected_outcome": "ESCAPED",
 			"screenshot_at_ticks": [60, 150, 4646, 4706],
 			"screenshot_at_end": true
+		},
+		{
+			"id": "gate_lip",
+			"seed": 57,
+			"preset": 1,
+			"replay": "res://acceptance/replays/steep_rise_and_sink.replay",
+			"checks": ["final_hash", "gate_lip", "no_script_errors"],
+			"expected_hash": 4261024994
 		}
 	]
 }
