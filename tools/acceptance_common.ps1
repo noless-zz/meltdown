@@ -12,10 +12,10 @@ Every run writes `result.json` in its output folder:
   suites  the AcceptanceReport dictionaries the game printed, in run order
 #>
 
-# The game echoes each report between these lines (acceptance_report.gd) and
-# ends with "Meltdown: acceptance: exit <code>" (acceptance_runner.gd).
-$script:ReportBegin = 'MELTDOWN_ACCEPTANCE_BEGIN'
-$script:ReportEnd = 'MELTDOWN_ACCEPTANCE_END'
+# The game echoes each report between markers (acceptance_report.gd), read by
+# acceptance_log_report.ps1, and ends with "Meltdown: acceptance: exit <code>"
+# (acceptance_runner.gd).
+. (Join-Path $PSScriptRoot 'acceptance_log_report.ps1')
 $script:ExitPattern = 'Meltdown: acceptance: exit (-?\d+)'
 
 # UTF-8 without a byte order mark, so the files read the same on both shells.
@@ -31,39 +31,6 @@ function Add-Utf8File {
 	[IO.File]::AppendAllText($Path, $Text, $script:Utf8)
 }
 
-# The JSON text of every report block in the log, in order. A log line may
-# carry a prefix (a logcat tag or time), so markers are found anywhere in the
-# line and the text before a marker is the prefix to cut from the lines
-# between them.
-function Get-ReportBlocks {
-	param([string[]]$Lines)
-	$blocks = @()
-	$current = $null
-	$prefixLength = 0
-	foreach ($raw in $Lines) {
-		$line = ([string]$raw).TrimEnd("`r", "`n")
-		$begin = $line.IndexOf($script:ReportBegin)
-		if ($begin -ge 0) {
-			$current = New-Object System.Collections.Generic.List[string]
-			$prefixLength = $begin
-			continue
-		}
-		if ($null -eq $current) {
-			continue
-		}
-		if ($line.IndexOf($script:ReportEnd) -ge 0) {
-			$blocks += ($current -join "`n")
-			$current = $null
-			continue
-		}
-		if ($prefixLength -gt 0 -and $line.Length -ge $prefixLength) {
-			$line = $line.Substring($prefixLength)
-		}
-		$current.Add($line)
-	}
-	return , $blocks
-}
-
 # The exit code the acceptance runner printed last, or $null if it never did.
 function Get-AcceptanceExitCode {
 	param([string[]]$Lines)
@@ -75,21 +42,6 @@ function Get-AcceptanceExitCode {
 		}
 	}
 	return $code
-}
-
-# Parses the report blocks. Blocks that are not valid JSON are skipped and
-# counted in $Problems, so a cut-off log line cannot pass for a report.
-function ConvertFrom-ReportBlocks {
-	param([string[]]$Blocks, [System.Collections.Generic.List[string]]$Problems)
-	$reports = @()
-	foreach ($block in $Blocks) {
-		try {
-			$reports += ($block | ConvertFrom-Json)
-		} catch {
-			$Problems.Add('a report in the log is not valid JSON')
-		}
-	}
-	return , $reports
 }
 
 # Decides the run's status from what the game printed. Returns

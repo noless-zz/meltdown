@@ -411,6 +411,9 @@ source "$tools/device_acceptance_wait_checks.sh"
 
 # shellcheck source=tools/device_acceptance_record_checks.sh
 source "$tools/device_acceptance_record_checks.sh"
+# Long reports from the headset's file and from a log that splits them (#1856).
+# shellcheck source=tools/device_acceptance_report_checks.sh
+source "$tools/device_acceptance_report_checks.sh"
 
 # The simulator job skips cleanly away from Windows.
 sim_out="$work/simulator"
