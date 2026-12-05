@@ -27,6 +27,11 @@
 			"id": "menu_skin",
 			"replay": "res://acceptance/replays/basic_flight.replay",
 			"checks": ["no_script_errors", "menu_skin"]
+		},
+		{
+			"id": "menu_labels",
+			"replay": "res://acceptance/replays/basic_flight.replay",
+			"checks": ["no_script_errors", "menu_labels"]
 		}
 	]
 }

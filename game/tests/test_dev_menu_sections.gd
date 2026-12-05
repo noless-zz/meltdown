@@ -9,7 +9,7 @@ extends RefCounted
 ## The grouping the issue asked for, as the shipped file holds it.
 const SHIPPED_SECTIONS: Array = [
 	["Comfort", ["comfort", "break", "refresh", "swivel", "auto_level", "foveation"]],
-	["Controls", ["controls", "hands", "pitch"]],
+	["Controls", ["controls", "hands", "pitch", "labels"]],
 	["Mine", ["level", "restart", "return", "flight_test"]],
 	["Display", ["map_place", "map_turn", "render_scale", "skin"]],
 ]
@@ -194,6 +194,7 @@ func test_every_shipped_label_and_its_longest_value_fit() -> String:
 		DevMenuSpec.KIND_REFRESH: [spec.refresh_90_text, spec.refresh_120_text],
 		DevMenuSpec.KIND_SWIVEL: [spec.swivel_on_text, spec.swivel_off_text],
 		DevMenuSpec.KIND_AUTO_LEVEL: [spec.auto_level_on_text, spec.auto_level_off_text],
+		DevMenuSpec.KIND_LABELS: [spec.labels_auto_text, spec.labels_shown_text, spec.labels_hidden_text],
 		DevMenuSpec.KIND_LEVEL: [spec.tunnel_text, spec.random_text,
 			spec.seed_text.replace("{seed}", str(DevMenuLevels.SEED_MAX))],
 		DevMenuSpec.KIND_FOVEATION: [],
