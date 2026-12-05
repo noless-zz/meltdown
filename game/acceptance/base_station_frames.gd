@@ -21,6 +21,10 @@ extends RefCounted
 ## `HubCensus` is taken once the fade is clear and again at the end: what the
 ## home base made in between, which must be nothing, is `made`.
 ##
+## It chooses with the stick, which only comfort preset 1 allows; elsewhere,
+## and where the stick does not reach or leave a station, it fails at once
+## (`BaseStationPress.unable`, `stuck`), not at the step's time limit (#1863).
+##
 ## While it works the scene's own frames are stopped and it flies them, one
 ## for each drawn frame, as the runner does for a replay. The profile and
 ## fitting are scratch files; the pilot's own are never touched.
@@ -72,6 +76,8 @@ var _moment: String = ""
 var _moment_frames: int = 0
 var _line: int = -2
 var _rows: int = 0
+## Presses in a row of the same `choose` or `close` that did not move on.
+var _repeats: int = 0
 
 
 ## The check's numbers, or {"error"} naming the file's fault.
@@ -111,6 +117,8 @@ static func start(main: Node, hook: AcceptanceFrameHook) -> BaseStationFrames:
 	work._last_usec = Time.get_ticks_usec()  # The opening's first frame includes the open itself.
 	if not hub.open_for(level_start.run) or hub.stations == null:
 		return work._fail("the hub did not open on its stations")
+	if BaseStationPress.unable(hub) != "":
+		return work._fail(BaseStationPress.unable(hub))
 	hook.next_drawn_frame(work._arriving)
 	return work
 
@@ -180,6 +188,8 @@ func _timed(was_drawn: bool, at_usec: int) -> void:
 	if _moment_frames < MIN_MOMENT_FRAMES or (not _settled() and _moment_frames < int(data["max_moment_frames"])):
 		_fly({}, Vector2.ZERO)
 	elif not _next_moment():
+		if error != "":
+			return
 		made = HubCensus.made(_before, HubCensus.take(_hub.room))
 		stations_used = ids.size()
 		done = true
@@ -196,7 +206,8 @@ func _settled() -> bool:
 		OPEN:
 			return screen.focus() >= 1.0
 		CLOSE:
-			return screen.focus() <= 0.0
+			# Still in use after a page flipped back or a step back to the ship: press again (#1863).
+			return _hub.stations.in_use != "" or screen.focus() <= 0.0
 		BUILD:
 			var view: HubTreeView = _hub.stations.tree_view(_hub.stations.ids[_station])
 			return view == null or not view.moment.running()
@@ -229,7 +240,7 @@ func _next_moment() -> bool:
 		CLOSE:
 			if stations.in_use != "":
 				_begin(CLOSE)  # A station with depth steps back before it lets go.
-				return true
+				return _stuck() == ""
 			_station += 1
 			if _station >= stations.ids.size():
 				_station = 0
@@ -238,10 +249,19 @@ func _next_moment() -> bool:
 				_station = stations.ids.size() - 1
 				return false
 			_begin(CHOOSE)
-	return true
+	return _stuck() == ""
+
+
+## Fails the work when its presses stopped moving on (`BaseStationPress.stuck`); the reason, or "".
+func _stuck() -> String:
+	var why: String = BaseStationPress.stuck(_moment, _repeats, _hub, _hub.stations.ids[_station])
+	if why != "":
+		_fail(why)
+	return why
 
 
 func _begin(moment: String) -> void:
+	_repeats = _repeats + 1 if moment == _moment and (moment == CHOOSE or moment == CLOSE) else 0
 	_moment = moment
 	_moment_frames = 0
 
