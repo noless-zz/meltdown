@@ -233,24 +233,35 @@ function Add-StepTimes {
 }
 
 # The suite's summary from the report just read, and each failed step with its message.
+# A report that cannot be read says why, and what the suite's step lines showed (#1856).
 function Add-SuiteEndLines {
 	param([hashtable]$State, $Out, [string[]]$Block)
-	$blocks = Get-ReportBlocks $Block
+	$blocks = @(Get-ReportBlockInfo $Block)
 	$report = $null
+	$why = 'no report between the markers'
 	if ($blocks.Count -gt 0) {
-		try {
-			$report = $blocks[0] | ConvertFrom-Json
-		} catch {
-			$report = $null
+		$why = $blocks[0].Problem
+		if (-not $why) {
+			try {
+				$report = $blocks[0].Text | ConvertFrom-Json
+			} catch {
+				$why = 'it is not valid JSON'
+			}
 		}
 	}
 	$name = $State.Suite
+	if ($blocks.Count -gt 0 -and $blocks[0].Suite) {
+		$name = $blocks[0].Suite
+	}
 	if ($null -ne $report -and $report.suite) {
 		$name = $report.suite
 	}
+	$ran = @($State.Steps | Where-Object { $_.Suite -eq $State.Suite -and $null -ne $_.Result })
 	$State.Suite = $null
 	if ($null -eq $report) {
-		$Out.Add(@{ Text = "== ${name}: its report could not be read =="; Color = 'Red' })
+		$seen = @($ran | Where-Object { $_.Result -eq 'pass' }).Count
+		$lost = @($ran | Where-Object { $_.Result -eq 'fail' }).Count
+		$Out.Add(@{ Text = "== ${name}: its report could not be read from the log ($why); its step lines show $seen passed, $lost failed; the file on the headset is read at the end =="; Color = 'Red' })
 		return
 	}
 	$passed = @($report.steps | Where-Object { $_.result -eq 'pass' }).Count

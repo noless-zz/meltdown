@@ -183,7 +183,7 @@ if (Test-Path -LiteralPath $logPath) {
 	$lines = Get-Content -Encoding UTF8 -LiteralPath $logPath
 }
 $problems = New-Object System.Collections.Generic.List[string]
-$reports = ConvertFrom-ReportBlocks -Blocks (Get-ReportBlocks $lines) -Problems $problems
+$reports = ConvertFrom-ReportBlocks -Lines $lines -Problems $problems
 $exitCode = Get-AcceptanceExitCode $lines
 if ($timedOut) {
 	$problems.Add("the game did not quit within $TimeoutSeconds s (see godot.log)")

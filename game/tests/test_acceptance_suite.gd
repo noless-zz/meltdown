@@ -158,9 +158,12 @@ func test_log_lines_hold_the_markers_and_parse_back_as_json() -> String:
 	var lines: PackedStringArray = report.to_log_lines()
 	if lines.size() < 3:
 		return "only %d lines" % lines.size()
-	if lines[0] != AcceptanceReport.LOG_BEGIN or lines[lines.size() - 1] != AcceptanceReport.LOG_END:
+	if lines[0] != AcceptanceReport.LOG_BEGIN + " suite=m1 parts=1" or lines[lines.size() - 1] != AcceptanceReport.LOG_END:
 		return "markers missing: %s" % [lines]
-	var body: String = "\n".join(lines.slice(1, lines.size() - 1))
+	var prefix: String = AcceptanceReport.LOG_PART + " 1/1 "
+	if lines.size() != 3 or not lines[1].begins_with(prefix):
+		return "a short report is not one part: %s" % [lines]
+	var body: String = lines[1].substr(prefix.length())
 	var parsed: Variant = JSON.parse_string(body)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return "the lines between the markers are not a JSON object: %s" % body

@@ -1,13 +1,15 @@
 <#
-What device_acceptance.ps1 can still learn when the log stream was lost (#1436).
+Where device_acceptance.ps1 reads the suites' reports (#1436, #1856).
 Dot-sourced after acceptance_common.ps1 and acceptance_headset.ps1. Runs in
 Windows PowerShell 5.1 and PowerShell 7.
 
 The game writes each suite's report to its own storage (user://acceptance,
 acceptance_runner.gd), and, from #1444 on, `acceptance_exit.json` when the run
-ends. A debuggable build lets `run-as` read that folder, so the reports
-survive an adb drop that cuts the log. Without them, the step lines the
-script saw still give a partial table that says it is partial.
+ends. A debuggable build lets `run-as` read that folder over adb, so the files
+are the reports: a long report in the log can lose lines (#1856: the m6 report
+of 95 steps could not be read from it). The log's report is used for a suite
+whose file could not be read; when neither can be read, the suite's step lines
+in the log still give its rows, and the reason says why the report failed.
 #>
 
 $script:StorageDir = 'files/acceptance'
@@ -21,11 +23,13 @@ function Clear-HeadsetReports {
 }
 
 # Copies every .json in the game's storage to $Dir. Returns Reports (suite
-# reports, oldest first), Exit (acceptance_exit.json, or $null) and Note (why
-# nothing could be read, or $null).
+# reports, oldest first), Exit (acceptance_exit.json, or $null), Bad (Suite and
+# Why for each report file that could not be read: the log may still hold it)
+# and Note (why nothing could be read, or $null). An exit file that cannot be
+# read is a problem in $Problems.
 function Get-HeadsetReports {
 	param([string]$Package, [string]$Dir, [System.Collections.Generic.List[string]]$Problems)
-	$found = [pscustomobject]@{ Reports = @(); Exit = $null; Note = $null }
+	$found = [pscustomobject]@{ Reports = @(); Exit = $null; Bad = @(); Note = $null }
 	$listing = Invoke-Device @('shell', 'run-as', $Package, 'ls', '-tr', $script:StorageDir)
 	if (-not $listing.Ok) {
 		$found.Note = "the game's storage could not be read ($(Format-Cell $listing.Text))"
@@ -37,15 +41,25 @@ function Get-HeadsetReports {
 	}
 	foreach ($name in $names) {
 		$read = Invoke-Device @('exec-out', 'run-as', $Package, 'cat', "$($script:StorageDir)/$name")
-		if (-not $read.Ok) {
-			$Problems.Add("$name could not be read from the headset")
-			continue
+		$why = $null
+		$data = $null
+		if ($read.Ok) {
+			Write-Utf8File -Path (Join-Path $Dir $name) -Text $read.Text
+			try {
+				$data = $read.Text | ConvertFrom-Json
+			} catch {
+				$why = "$name on the headset is not valid JSON"
+			}
+		} else {
+			$why = "$name could not be read from the headset"
 		}
-		Write-Utf8File -Path (Join-Path $Dir $name) -Text $read.Text
-		try {
-			$data = $read.Text | ConvertFrom-Json
-		} catch {
-			$Problems.Add("$name on the headset is not valid JSON")
+		if ($why) {
+			if ($name -eq $script:ExitFileName) {
+				$Problems.Add($why)
+			} else {
+				# `<suite>-<commit>.json` (AcceptanceReport.write_file).
+				$found.Bad += [pscustomobject]@{ Suite = ($name -replace '-[^-]+\.json$', ''); Why = $why }
+			}
 			continue
 		}
 		if ($name -eq $script:ExitFileName) {
@@ -57,18 +71,66 @@ function Get-HeadsetReports {
 	return $found
 }
 
-# The logged reports, then any stored report for a suite the log did not hold.
+# One report per suite, in the log's order: the stored report where there is
+# one (#1856), else the logged one; then the stored reports the log did not hold.
 function Merge-Reports {
 	param($Logged, $Stored)
-	$merged = @($Logged)
-	$seen = @($Logged | ForEach-Object { [string]$_.suite })
+	$byName = @{}
 	foreach ($report in $Stored) {
-		if ($seen -notcontains [string]$report.suite) {
-			$merged += $report
-			$seen += [string]$report.suite
+		$byName[[string]$report.suite] = $report
+	}
+	$merged = @()
+	$seen = @()
+	foreach ($report in (@($Logged) + @($Stored))) {
+		$name = [string]$report.suite
+		if ($seen -contains $name) {
+			continue
 		}
+		$seen += $name
+		$merged += $(if ($byName.ContainsKey($name)) { $byName[$name] } else { $report })
 	}
 	return , $merged
+}
+
+# Problems for the reports neither the log nor the game's storage gave, and,
+# for each such suite, a report of its step lines marked partial (#1856).
+# Returns Problems and Partial.
+function Resolve-UnreadReports {
+	param($Reports, $Unread, $Bad, $Exit, [string[]]$Lines)
+	$have = @($Reports | ForEach-Object { [string]$_.suite })
+	$listed = @()
+	if ($null -ne $Exit -and $Exit.PSObject.Properties['suites']) {
+		$listed = @($Exit.suites | ForEach-Object { [string]$_ })
+	}
+	$problems = @()
+	$partial = @()
+	foreach ($entry in $Unread) {
+		if ($entry.Suite -and $have -contains $entry.Suite) {
+			Write-Host "The $($entry.Suite) report in the log could not be read ($($entry.Why)); the file from the headset is used."
+			continue
+		}
+		if (-not $entry.Suite -and $listed.Count -gt 0 -and @($listed | Where-Object { $have -notcontains $_ }).Count -eq 0) {
+			Write-Host "A report in the log could not be read ($($entry.Why)); every suite's file from the headset is used."
+			continue
+		}
+		$file = @($Bad | Where-Object { $_.Suite -eq $entry.Suite } | ForEach-Object { $_.Why })
+		$fileWhy = if ($file.Count -gt 0) { $file[0] } else { 'no file for it was read from the headset' }
+		$name = if ($entry.Suite) { "the $($entry.Suite) report" } else { 'a report' }
+		$text = "$name could not be read: in the log $($entry.Why); $fileWhy"
+		$steps = if ($entry.Suite) { @(Get-LoggedSteps -Lines $Lines -Suite $entry.Suite) } else { @() }
+		if ($steps.Count -gt 0) {
+			$text += "; its $($steps.Count) rows come from the step lines in the log"
+			$partial += [pscustomobject]@{ suite = $entry.Suite; partial = $true; unread = $entry.Why; steps = $steps }
+		}
+		$problems += $text
+		$have += [string]$entry.Suite
+	}
+	foreach ($bad in $Bad) {
+		if ($have -notcontains $bad.Suite) {
+			$problems += $bad.Why
+		}
+	}
+	return [pscustomobject]@{ Problems = $problems; Partial = $partial }
 }
 
 # The exit code acceptance_exit.json stands for: its `exit_code` (or `exit`)
@@ -143,15 +205,20 @@ function Get-HeadsetOutcome {
 	param([string[]]$Lines, $ExitCode, [string]$Dropped, [bool]$Crashed, [string]$Package, [string]$OutDir,
 		[string]$Suite, [int]$TimeoutSeconds, [int]$ReconnectSeconds)
 	$problems = New-Object System.Collections.Generic.List[string]
-	$logged = ConvertFrom-ReportBlocks -Blocks (Get-ReportBlocks $Lines) -Problems $problems
-	$stored = [pscustomobject]@{ Reports = @(); Exit = $null; Note = 'the headset was not back to read them' }
+	$logged = Read-LoggedReports $Lines
+	$stored = [pscustomobject]@{ Reports = @(); Exit = $null; Bad = @(); Note = 'the headset was not back to read them' }
 	if (-not $Dropped) {
 		$stored = Get-HeadsetReports -Package $Package -Dir (Join-Path $OutDir 'from-headset') -Problems $problems
 	}
 	if ($stored.Note) {
 		Write-Host "Reports in the game's storage not read: $($stored.Note)."
 	}
-	$reports = Merge-Reports -Logged $logged -Stored $stored.Reports
+	$reports = Merge-Reports -Logged $logged.Reports -Stored $stored.Reports
+	$unread = Resolve-UnreadReports -Reports $reports -Unread $logged.Unread -Bad $stored.Bad -Exit $stored.Exit -Lines $Lines
+	foreach ($problem in $unread.Problems) {
+		$problems.Add($problem)
+	}
+	$reports = @($reports) + @($unread.Partial)
 	if ($null -eq $ExitCode) {
 		$ExitCode = Get-ExitFileCode $stored.Exit
 		if ($null -ne $ExitCode) {
@@ -159,6 +226,9 @@ function Get-HeadsetOutcome {
 		}
 	}
 	$partial = if ($null -eq $ExitCode) { Get-UnreportedSteps -Lines $Lines -Suite $Suite } else { $null }
+	if ($partial -and @($reports | Where-Object { [string]$_.suite -eq [string]$partial.suite }).Count -gt 0) {
+		$partial = $null
+	}
 	if ($partial) {
 		$reports += $partial
 	}
