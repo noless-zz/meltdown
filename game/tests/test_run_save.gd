@@ -154,7 +154,8 @@ func test_a_version_1_file_reads_with_no_choices() -> String:
 
 
 ## Version 3 added the run's length (#1889, RUN-8): a version-2 file has none
-## and writes none back; a version-3 one needs 1 to `RunPlan.MOST_LEVELS`.
+## and writes none back; a version-3 one needs 0 (none saved) to
+## `RunPlan.MOST_LEVELS`.
 func test_a_version_2_file_reads_with_no_length_and_a_bad_length_is_named() -> String:
 	var data: Dictionary = _data()
 	data.erase("levels")
@@ -167,7 +168,7 @@ func test_a_version_2_file_reads_with_no_length_and_a_bad_length_is_named() -> S
 	data["levels"] = 4
 	if not RunSave.parse_json(_text(data)).error.contains("levels"):
 		return "a version-2 file with a length was read"
-	for bad: Variant in [0, RunPlan.MOST_LEVELS + 1, 2.5, "4"]:
+	for bad: Variant in [-1, RunPlan.MOST_LEVELS + 1, 2.5, "4"]:
 		var current: Dictionary = _data()
 		current["levels"] = bad
 		var rejected: RunSave = RunSave.parse_json(_text(current))

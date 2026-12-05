@@ -40,8 +40,10 @@ var loadout: Dictionary = {}
 ## The shaft kinds chosen so far, in order: the first is the shaft into depth 2
 ## (RUN-1, #1029). Empty for a run without choices and for a version-1 file.
 var chosen: Array[String] = []
-## How many levels the run has (RUN-8, #1889), 1..`RunPlan.MOST_LEVELS`; 0 for
-## a file from before version 3, whose run resumes with `RunPlan.legacy_count`.
+## How many levels the run has (RUN-8, #1889), 1..`RunPlan.MOST_LEVELS`; 0 when
+## the save holds none (a file from before version 3, or a save made by hand
+## without a run, as some acceptance checks do), whose run resumes with
+## `RunPlan.legacy_count`, the draw every run had before #1889.
 var levels: int = 0
 ## Set when `parse_json` rejected the text; the save is then empty.
 var error: String = ""
@@ -66,8 +68,8 @@ func check() -> String:
 		return "key \"%s\" needs version 2 or later" % KEY_CHOSEN
 	if version < 3 and levels != 0:
 		return "key \"%s\" needs version 3 or later" % KEY_LEVELS
-	if version >= 3 and (levels < 1 or levels > RunPlan.MOST_LEVELS):
-		return "key \"%s\" is %d, must be 1 to %d" % [KEY_LEVELS, levels, RunPlan.MOST_LEVELS]
+	if levels < 0 or levels > RunPlan.MOST_LEVELS:
+		return "key \"%s\" is %d, must be 0 (none saved) to %d" % [KEY_LEVELS, levels, RunPlan.MOST_LEVELS]
 	for kind: String in chosen:
 		if kind.is_empty():
 			return "key \"%s\" has an empty shaft kind" % KEY_CHOSEN

@@ -20,7 +20,9 @@ func _components() -> ComponentList:
 
 
 func _state(run_seed: int = 12345) -> RunState:
-	var plan: RunPlan = RunPlan.build(run_seed, FileAccess.get_file_as_string(RUN))
+	# The old 3-5 draw (#1889), so the pinned hashes below keep the run they were
+	# pinned on; a first run is now 3 levels, which would move them.
+	var plan: RunPlan = RunPlan.build_saved(run_seed, FileAccess.get_file_as_string(RUN), 0)
 	return RunState.new(plan, null, _components())
 
 
