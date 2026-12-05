@@ -6,6 +6,26 @@ extends RefCounted
 ## `AcceptanceRunner` so the runner stays short.
 
 
+## Ends `step` in `runner`'s current report: failed when `stuck` (`AcceptanceRecovery.stuck`) says it
+## is, otherwise recorded from its checks; then the scene is put back for the next step (#1846).
+## Returns the lines to log.
+static func end(runner: AcceptanceRunner, step: AcceptanceStep, stuck: String, suite_default_seconds: float,
+		fields: String) -> PackedStringArray:
+	var report: AcceptanceReport = runner.reports[-1]
+	var lines: PackedStringArray = PackedStringArray()
+	if stuck != "":
+		var limit: float = AcceptanceTimeLimit.seconds_for(step, suite_default_seconds)
+		var message: String = time_out(runner, step, runner.checks, report, limit,
+			"" if stuck == AcceptanceRecovery.TIME_LIMIT else stuck)
+		lines.append("%s: step %s %s %s (%s)" % [AcceptanceRunner.LOG_PREFIX, step.id, AcceptanceReport.RESULT_FAIL,
+			fields, message])
+	else:
+		var result: String = record(runner, step, runner.checks, report)
+		lines.append("%s: step %s %s %s" % [AcceptanceRunner.LOG_PREFIX, step.id, result, fields])
+	lines.append_array(runner.recovery.step_ended(runner.main, step.id))  # Whatever the result.
+	return lines
+
+
 ## Runs the step's checks, puts back what the step changed in the scene (#851) and adds the
 ## step to `report`. Returns the step's result.
 static func record(runner: AcceptanceRunner, step: AcceptanceStep, checks: AcceptanceChecks,
@@ -30,9 +50,10 @@ static func record(runner: AcceptanceRunner, step: AcceptanceStep, checks: Accep
 
 ## Fails `step`, stuck past `limit_seconds`, with the tick it reached, and puts back what it
 ## changed, so the runner can go on to the next step. Its checks are not run: a stuck step's
-## state proves nothing. Returns the failure message.
+## state proves nothing. `reason` replaces the time-out message, for a step that could not
+## start (#1846, `AcceptanceRecovery`). Returns the failure message.
 static func time_out(runner: AcceptanceRunner, step: AcceptanceStep, checks: AcceptanceChecks,
-		report: AcceptanceReport, limit_seconds: float) -> String:
+		report: AcceptanceReport, limit_seconds: float, reason: String = "") -> String:
 	var session: Variant = runner.main.get("session") if runner.main != null else null
 	var tick: int = (session as LocalSession).sim.tick if session is LocalSession else 0
 	if runner.replay_source != null:
@@ -41,6 +62,6 @@ static func time_out(runner: AcceptanceRunner, step: AcceptanceStep, checks: Acc
 	if runner.main != null:
 		runner.main.set_process(true)  # The runner switched it off while the replay flew.
 	checks.end_step(runner.main)
-	var text: String = AcceptanceTimeLimit.message(limit_seconds, tick)
+	var text: String = reason if reason != "" else AcceptanceTimeLimit.message(limit_seconds, tick)
 	report.add_step(step.id, AcceptanceReport.RESULT_FAIL, text, {}, runner.screenshots.finish_step())
 	return text
