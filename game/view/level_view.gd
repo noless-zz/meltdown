@@ -142,7 +142,7 @@ func build(union: BoxUnion, reactor: Variant = null) -> void:
 		remove_child(child)
 		child.free()
 	_quads = LevelFaces.quads(union)
-	_frames = LevelFrames.quads(union, float(_look["frame_depth_m"]), float(_look["frame_width_m"]))
+	_frames = LevelFrames.quads(union, LevelLips.DEPTH_M, LevelLips.WIDTH_M)
 	_bevels = LevelBevels.quads(union, _quads, float(_look["edge_width_m"]))
 	_boxes.clear()
 	var split: Dictionary = LevelViewBoxes.split(union, _quads, _frames, _bevels)
