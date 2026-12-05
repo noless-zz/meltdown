@@ -137,7 +137,12 @@ static func choose_station(main: Node, hub: HubWiring, id: String) -> bool:
 		step_station(main, hub)
 	if hub.stations.highlighted_id() != id:
 		return false
+	var pointing: bool = hub.walking.free_for(hub.hop)
+	if pointing:  # The hand stays on the station while A is pressed: pointing no longer hops there (#1862).
+		aim_at(hub, id)
 	_tap(main, A, Vector2.ZERO)
+	if pointing:
+		AimHand.clear_scripted(hub.aiming.rig)
 	wait_hopped(main, hub)
 	return hub.stations.in_use == id
 
@@ -152,11 +157,16 @@ static func step_station(main: Node, hub: HubWiring) -> void:
 	var stations: HubStations = hub.stations
 	var next: String = stations.ids[(stations.highlighted + 1) % stations.ids.size()]
 	aim_away(main, hub)
-	var hand_at: Vector3 = hub.room.transform * (hub.room.pilot_eye * Vector3(0.2, -0.4, -0.3))
-	AimHand.script_pose(hub.aiming.rig, hub.aiming.hand(), AcceptanceAimProbe.aim(hand_at,
-		hub.room.transform * hub.room.station_points()[next]), true)
+	aim_at(hub, next)
 	_frame(main, {}, Vector2.ZERO)
 	AimHand.clear_scripted(hub.aiming.rig)
+
+
+## Scripts the aiming hand at station `id` until `AimHand.clear_scripted`, headset too.
+static func aim_at(hub: HubWiring, id: String) -> void:
+	var hand_at: Vector3 = hub.room.transform * (hub.room.pilot_eye * Vector3(0.2, -0.4, -0.3))
+	AimHand.script_pose(hub.aiming.rig, hub.aiming.hand(), AcceptanceAimProbe.aim(hand_at,
+		hub.room.transform * hub.room.station_points()[id]), true)
 
 
 ## Points the aiming hand straight up from the pilot's eye for a frame, at no
@@ -251,8 +261,10 @@ static func _tap(main: Node, buttons: Dictionary, stick: Vector2) -> void:
 
 
 ## Flies idle frames until the pilot stands at the chosen station's place and
-## the hop's cover is clear (#1772), as the pilot waits. True once it is.
+## the hop's cover is clear (#1772), as the pilot waits. True once it is. The
+## first frame is always flown: on presets 2 to 4 the hop starts after A (#1862).
 static func wait_hopped(main: Node, hub: HubWiring) -> bool:
+	_frame(main, {}, Vector2.ZERO)
 	for i: int in HOP_FRAMES_MAX:
 		if hub.hop == null or (not hub.hop.hopping() and hub.launching.cover <= 0.0):
 			return true

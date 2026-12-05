@@ -1,14 +1,15 @@
 extends RefCounted
 
-## The `checklist_at_base` check (#1408, DEV-6, DEV-7, ARC-3, CMF-8), lane-c's
-## file under `acceptance/checks/`. In `suites/m6/base.json`:
+## The `checklist_at_base` check (#1408, DEV-6, DEV-7, ARC-3, CMF-8), lane-b's
+## file under `acceptance/checks/` since #1862. In `suites/m6/base.json`:
 ##
-##     {"id": "checklist_at_base", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
+##     {"id": "checklist_at_base", "run": 12345, "preset": 2, "replay": "res://...craft_and_fit_idle.replay",
 ##      "checks": ["no_script_errors", "checklist_at_base"]}
 ##
 ## After the replay the ship is lost and restart pressed, so the hub opens in
 ## the home base room (`hub_room_check.gd`'s `judge_open_room`). With the
-## shipped checklist pinned, a tap of the menu button through the scene's own
+## shipped checklist pinned and a showing take-a-break prompt tapped away
+## first, a tap of the menu button through the scene's own
 ## `apply_controls` and `advance_frame` must open the dev menu at the base, and
 ## its Test checklist entry the page (#1450 replaced #1408's tap that opened the
 ## page directly); a stick push while
@@ -72,11 +73,15 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 static func judge_at_base(main: Node, checklist: ChecklistWiring, stations: HubStations,
 		measurements: Dictionary) -> Array:
 	checklist.pin()
+	if dismiss_break_prompt(main):
+		measurements["break_prompt"] = "dismissed"
 	_frame(main, {"buttons": {ControllerSampler.MENU_BUTTON: true}})
 	_frame(main, {})
 	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
 	if menu == null or not menu.is_open():
-		return [AcceptanceReport.RESULT_FAIL, "a tap at the base did not open the dev menu"]
+		var shown: BreakPromptWiring = main.get("break_prompt") as BreakPromptWiring
+		return [AcceptanceReport.RESULT_FAIL, "a tap at the base did not open the dev menu%s" %
+			(" (the take-a-break prompt took it)" if shown != null and shown.shown() else "")]
 	for press: int in 32:  # The entry is on the top list: down until it is highlighted.
 		if menu.menu.model.kind() == DevMenuSpec.KIND_CHECKLIST:
 			break
@@ -111,6 +116,19 @@ static func judge_at_base(main: Node, checklist: ChecklistWiring, stations: HubS
 			[step.id, "pinned" if checklist.is_pinned() else "unpinned", stations.in_use, step.action_value]]
 	return [AcceptanceReport.RESULT_PASS, "the menu's entry at the base opened the pinned page, the stick stayed off the stations, and %s opened the %s station" %
 		[step.id, step.action_label]]
+
+
+## Taps the take-a-break prompt away when it shows, as the pilot would: it
+## takes a tap before the menu does (decision record 0009). On the headset the
+## suite flies over half an hour, the prompt's interval on presets 1 to 3, so
+## the step's own tap went to the prompt there (#1862). True when it showed.
+static func dismiss_break_prompt(main: Node) -> bool:
+	var prompt: BreakPromptWiring = main.get("break_prompt") as BreakPromptWiring
+	if prompt == null or not prompt.shown():
+		return false
+	_frame(main, {"buttons": {ControllerSampler.MENU_BUTTON: true}})
+	_frame(main, {})
+	return true
 
 
 static func _frame(main: Node, changes: Dictionary) -> void:

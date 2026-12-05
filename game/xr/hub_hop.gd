@@ -16,8 +16,9 @@ extends RefCounted
 ## fitting state and changes nothing the stations do.
 ##
 ## On presets 2 to 4 the pilot also walks (#1774, `walk`): while he does, the
-## eye is the walk's, a hop's cut stands the walk at the new place, and
-## walking up to a station's spot chooses it with no hop (`settle`).
+## eye is the walk's, a hop's cut stands the walk at the new place, walking up
+## to a station's spot chooses it with no hop (`settle`), and pointing at a
+## station chooses it with no hop either: only taking it into use hops (#1862).
 
 enum Phase { STILL, OUT, IN }
 
@@ -34,6 +35,9 @@ var walking: bool = false
 var _out_seconds: float
 var _in_seconds: float
 var _elapsed: float = 0.0
+## A hop back to the place the view is already at: the pilot walked away from
+## it and then took its station into use (`follow`).
+var _rejoin: bool = false
 
 
 func _init(p_places: HubPlaces, fade: LaunchFade = LaunchFade.load_file()) -> void:
@@ -63,6 +67,7 @@ func open_at(id: String) -> void:
 	target = at
 	phase = Phase.STILL
 	_elapsed = 0.0
+	_rejoin = false
 	if walk != null:
 		walk.stand_at(places.eye(at))
 
@@ -97,8 +102,9 @@ func go_to(id: String) -> void:
 ## Runs the hop `seconds` on and returns the cover over the room, 0..1.
 func advance(seconds: float) -> float:
 	if phase == Phase.STILL:
-		if target == at:
+		if target == at and not _rejoin:
 			return 0.0
+		_rejoin = false
 		phase = Phase.OUT
 		_elapsed = 0.0
 	_elapsed += seconds
@@ -115,9 +121,18 @@ func advance(seconds: float) -> float:
 
 
 ## Follows the station `stations` would use, and runs the hop `seconds` on;
-## returns the cover over the room.
+## returns the cover over the room. While the pilot walks (presets 2 to 4),
+## pointing at a station only chooses it and never hops: the walk is the only
+## thing that moves his view there (CMF-8; on the headset the resting hand's
+## aim swept over the stations and hopped him mid-walk, #1862). Taking a
+## station into use still brings him to its place under a full cover, unless
+## he already stands at its spot.
 func follow(stations: HubStations, seconds: float) -> float:
-	go_to(stations.highlighted_id())
+	if not walking or walk == null:
+		go_to(stations.highlighted_id())
+	elif stations.in_use != "":
+		go_to(stations.in_use)
+		_rejoin = phase == Phase.STILL and target == at and walk.near_station() != stations.in_use
 	return advance(seconds)
 
 
@@ -132,7 +147,7 @@ func cover() -> float:
 
 
 func hopping() -> bool:
-	return phase != Phase.STILL or target != at
+	return phase != Phase.STILL or target != at or _rejoin
 
 
 ## The pilot's eye in room space now: the walk's while walking, else the place's.
