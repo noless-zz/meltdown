@@ -118,6 +118,12 @@ static func read_frame() -> Array[float]:
 	return [drawn[0], drawn[1], ProcessMemory.read()[0]] as Array[float]
 
 
+## Draw calls of the frame just rendered, NOT_READ headless; without the
+## memory read, for the CPU parts sampled on every platform (#1855).
+static func read_draw_calls() -> float:
+	return _read_drawn()[0]
+
+
 ## [draw calls, triangles for both eyes] of the frame just rendered; NOT_READ
 ## headless, where nothing is drawn.
 static func _read_drawn() -> Array[float]:

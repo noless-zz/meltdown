@@ -72,6 +72,9 @@ var _killers: Dictionary = {}
 ## True only while `step` runs, so a spawn cannot land part-way through a tick.
 var _stepping: bool = false
 var _reset: ShipReset = ShipReset.new()
+## Told where `step` is in its tick, for a profiler (#1855); null for none.
+## Not state: never hashed, and nothing in the tick reads it.
+var phase_marks: SimPhaseMarks = null
 
 
 func _init(p_run_seed: int = 0, ship_count: int = 1, p_bounds: BoxBounds = null) -> void:
@@ -92,6 +95,8 @@ func step(inputs: Array[ShipInput]) -> bool:
 	last_events = []
 	if inputs.size() != ships.size():
 		return false
+	if phase_marks != null:
+		phase_marks.begin(SimPhaseMarks.Phase.TICK)
 	_hit_events = []
 	_killers = {}
 	_stepping = true
@@ -137,7 +142,11 @@ func step(inputs: Array[ShipInput]) -> bool:
 	SalvagePickup.collect(self, from)
 	ComponentPickup.collect(self, from)
 	MinerRescue.step(self)
+	if phase_marks != null:
+		phase_marks.begin(SimPhaseMarks.Phase.ROBOTS)
 	RobotTick.advance(self)
+	if phase_marks != null:
+		phase_marks.end(SimPhaseMarks.Phase.ROBOTS)
 	Alarm.step(self, shots, asleep)
 	SalvagePickup.drift(self, slot_drops)
 	ComponentPickup.drop(self)
@@ -145,6 +154,8 @@ func step(inputs: Array[ShipInput]) -> bool:
 	ExitRule.apply(self, last_events, live_before)
 	_stepping = false
 	tick += 1
+	if phase_marks != null:
+		phase_marks.end(SimPhaseMarks.Phase.TICK)
 	return true
 
 
