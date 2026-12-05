@@ -77,7 +77,7 @@ static func selectable_index(rows: Array[Dictionary], id: String) -> int:
 ## or item. False, changing nothing, when there is no page before the first,
 ## so stick left leaves the station; past the last page it stays put.
 static func flip(text: HubText, delta: int) -> bool:
-	var all: Array[Dictionary] = pages(text.model)
+	var all: Array[Dictionary] = text.keep.bench_pages(text.model)
 	if all.is_empty():
 		return false
 	var now: int = shown(text)
@@ -91,7 +91,7 @@ static func flip(text: HubText, delta: int) -> bool:
 
 ## Index into `pages` of the page hub text `text` shows now.
 static func shown(text: HubText) -> int:
-	return current(text.model, pages(text.model), text.face, HubBoard.item_of(text.selected_row()))
+	return current(text.model, text.keep.bench_pages(text.model), text.face, HubBoard.item_of(text.selected_row()))
 
 
 ## Shows page `page` (one of `pages`) on hub text `text`.

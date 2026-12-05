@@ -22,6 +22,7 @@
 		{
 			"id": "base_layout_frames",
 			"run": 12345,
+			"preset": 1,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/hub_boards_profile.json",
 			"checks": ["no_script_errors", "base_station_frames"]
@@ -29,6 +30,7 @@
 		{
 			"id": "tavern_crowd_frames",
 			"run": 12345,
+			"preset": 1,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/tavern_crowd_profile.json",
 			"checks": ["no_script_errors", "base_station_frames"]
