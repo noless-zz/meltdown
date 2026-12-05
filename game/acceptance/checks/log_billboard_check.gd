@@ -9,7 +9,7 @@ extends RefCounted
 ##      "checks": ["no_script_errors", "log_billboard"]}
 ##
 ## After the replay the hub opens on the run with the profile (six runs, two
-## won) and fitting in scratch files, as `logbook_look_check.gd` does, and the
+## won) and fitting in scratch files, as `hub_boards_check.gd` does, and the
 ## arrival fade is waited out. With no station taken into use, the room's
 ## `log_billboard` prop must carry the Logbook: one gauge per counter, each
 ## reading the hub text's `log_board()` number and caption, nothing selected,

@@ -1,16 +1,16 @@
 class_name HubLogFigure
 extends RefCounted
 
-## One Logbook gauge on the Logbook's screen (#1558, part of playtest #1539,
+## One Logbook gauge on the wall billboard (#1558, part of playtest #1539,
 ## CRW-2): a plate with the counter's icon large on its left and, beside it,
 ## the number over one short caption ("2" over "Won"). A counter that is a part
 ## of another (a won run of all runs) has a bar of that whole beside its
 ## number, so the share is seen as a length. The selected gauge is framed in
-## the selected colour, so the choice is a shape, not only a colour; its words
-## are on the template card, not here.
+## the selected colour, so the choice is a shape, not only a colour.
 ##
-## Drawn into a `HubBoardView` item from `HubLogFigures`' data with the sizes
-## `HubLogPicture.plan` set on it; presentation only (ARC-3, MP-2).
+## Drawn by `HubLogBillboard` from `HubLogFigures`' data with the sizes its
+## look sets (the console's own gauges went in #1827); presentation only
+## (ARC-3, MP-2).
 
 const ICON: String = "Icon"
 const FIGURE: String = "Figure"
