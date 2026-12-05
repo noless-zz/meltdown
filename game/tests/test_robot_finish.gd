@@ -79,19 +79,20 @@ func test_the_view_lights_the_body_and_gives_thrusters_their_own_glow() -> Strin
 		result = "the glider's body is not drawn lit"
 	elif body.get_shader_parameter("metal_albedo") != look["finish"]["albedo"]:
 		result = "the glider's body does not take its albedo"
-	var pieces: Array[Node] = view.node(0).get_children()
-	var thrusters: int = 0
-	for index: int in range(1, pieces.size()):
-		var part: Dictionary = look["parts"][index - 1]
-		var material: Material = (pieces[index] as MeshInstance3D).material_override
-		if part["thruster"]:
-			thrusters += 1
+	# One surface per material (#1855): the thruster parts share one, and only it glows.
+	var node: MeshInstance3D = view.node(0)
+	var roles: Array[String] = view.surface_roles(0)
+	var thruster_surfaces: int = 0
+	for surface: int in roles.size():
+		var material: Material = node.get_surface_override_material(surface)
+		if roles[surface] == RobotPartsMesh.THRUSTER:
+			thruster_surfaces += 1
 			if material != view.thruster_material(0):
-				result = "thruster part %d does not wear the thruster material" % (index - 1)
+				result = "the thruster surface does not wear the thruster material"
 		elif material == view.thruster_material(0):
-			result = "part %d glows as a thruster" % (index - 1)
-	if result == "" and thrusters != _thrusters(look):
-		result = "%d thruster parts drawn, %d listed" % [thrusters, _thrusters(look)]
+			result = "the %s surface glows as a thruster" % roles[surface]
+	if result == "" and thruster_surfaces != (1 if _thrusters(look) > 0 else 0):
+		result = "%d thruster surfaces drawn for %d listed thruster parts" % [thruster_surfaces, _thrusters(look)]
 	if result == "" and not view.find_children("*", "Light3D", true, false).is_empty():
 		result = "the robot view adds a dynamic light (GFX-4)"
 	view.free()
