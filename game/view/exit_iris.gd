@@ -1,0 +1,170 @@
+class_name ExitIris
+extends Node3D
+
+## The carrier's hangar door at the exit (#1887, RUN-3, CRW-2, GFX-2, CMF-3,
+## PRF-2, NAM-3): a pressure iris of overlapping metal blades standing in the
+## exit ring, which stays as its rim. It is an original design: flat blades,
+## each turning about its own pin on the rim.
+##
+## At a level's start it is already open far enough that the ship has passed
+## it, and finishes opening behind the ship over the first seconds; it stands
+## open through the escape; once the run has escaped it closes. Where the
+## comfort preset asks for it (`close_in_fade`, set by whoever owns the preset;
+## the view cannot read comfort settings), it does not swing shut in view: it
+## stays open until the escape's fade is dark and is shut behind it.
+##
+## It is handed a pose and the session's phase with its times, and reads and
+## writes nothing of the simulation (MP-2). Every blade is one instance of one
+## box in a single `MultiMesh`: one draw call, a hundred-odd triangles and no
+## light (PRF-2). Its look and times come from `exit_iris.json` (ARC-4).
+
+enum Phase {
+	## The level is being flown and the reactor lives.
+	STARTED,
+	## The meltdown runs: the pilot is escaping.
+	ESCAPING,
+	## The run escaped: the ship is home.
+	ESCAPED,
+}
+
+const NODE_NAME: String = "ExitIris"
+const BLADES_NAME: String = "Blades"
+## Each box has six faces of two triangles.
+const TRIANGLES_PER_BLADE: int = 12
+
+## The comfort preset's ask: close only once the view is dark.
+var close_in_fade: bool = false
+## Where the blades stand now, 0 closed to 1 open, and their angle.
+var openness: float = 1.0
+var blade_angle_deg: float = 90.0
+var phase: Phase = Phase.STARTED
+var blades: MultiMeshInstance3D
+var radius: float
+var look: Dictionary
+
+
+func _init(ring_radius: float = float(EscapeCueLook.shared()["exit_ring_radius_m"]),
+		p_look: Dictionary = ExitIrisLook.shared()) -> void:
+	name = NODE_NAME
+	radius = ring_radius
+	look = p_look
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_color = look["blade_color"]
+	material.metallic = float(look["metallic"])
+	material.roughness = float(look["roughness"])
+	var box: BoxMesh = BoxMesh.new()
+	box.size = Vector3(blade_length(), blade_width(), float(look["blade_thickness_m"]))
+	box.material = material
+	var multimesh: MultiMesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = box
+	multimesh.instance_count = int(look["blade_count"])
+	blades = MultiMeshInstance3D.new()
+	blades.name = BLADES_NAME
+	blades.multimesh = multimesh
+	blades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(blades)
+	show_openness(1.0)
+
+
+## Puts the iris at `at`, the exit, turned as the ship started there: its
+## blades lie across `facing`'s Z axis, as the ring's do.
+func place(at: Vector3, facing: Basis) -> void:
+	transform = Transform3D(facing, at)
+
+
+## Shows `p_phase`: `level_seconds` since the level began and, once escaped,
+## `escaped_seconds` since the escape (-1 before); `view_dark` is whether the
+## fade covers the view.
+func show_phase(p_phase: Phase, level_seconds: float, escaped_seconds: float, view_dark: bool) -> void:
+	phase = p_phase
+	show_openness(openness_at(p_phase, level_seconds, escaped_seconds, look, close_in_fade, view_dark))
+
+
+## Turns every blade to the angle for `p_openness`, 0 closed to 1 open.
+func show_openness(p_openness: float) -> void:
+	openness = clampf(p_openness, 0.0, 1.0)
+	blade_angle_deg = angle_for(openness, look)
+	for i: int in blades.multimesh.instance_count:
+		blades.multimesh.set_instance_transform(i, blade_transform(i, blade_angle_deg))
+
+
+func blade_length() -> float:
+	return radius * float(look["blade_length_ratio"])
+
+
+func blade_width() -> float:
+	return radius * float(look["blade_width_ratio"])
+
+
+## Blade `index`'s box placed in the iris's space at `angle_deg`. The blade
+## turns about its pin on the rim; at 0 its long edge points at the centre, at
+## 90 it lies along the rim outside the opening. Blades step along the axis by
+## the gap so that none cuts through another.
+func blade_transform(index: int, angle_deg: float) -> Transform3D:
+	var count: int = int(look["blade_count"])
+	var pin_angle: float = TAU * float(index) / float(count)
+	var pin: Vector3 = Vector3(cos(pin_angle), sin(pin_angle), 0.0) * radius
+	var along: float = pin_angle + PI - deg_to_rad(angle_deg)
+	var step: float = float(look["blade_thickness_m"]) + float(look["blade_gap_m"])
+	var depth: float = (float(index) - float(count - 1) / 2.0) * step
+	var turned: Basis = Basis(Vector3.BACK, along)
+	# The blade spans the side of its long edge that is outward when open,
+	# the box's local -Y once turned.
+	var centre: Vector3 = turned * Vector3(blade_length() / 2.0, -blade_width() / 2.0, 0.0)
+	return Transform3D(turned, pin + centre + Vector3(0.0, 0.0, depth))
+
+
+## Blade `index`'s four corners in the iris's plane at `angle_deg`.
+func blade_corners(index: int, angle_deg: float) -> PackedVector2Array:
+	var placed: Transform3D = blade_transform(index, angle_deg)
+	var corners: PackedVector2Array = []
+	for local: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
+		var point: Vector3 = placed * Vector3(local.x * blade_length(), local.y * blade_width(), 0.0)
+		corners.append(Vector2(point.x, point.y))
+	return corners
+
+
+## The radius of the clear circle the blades leave at `angle_deg`: the nearest
+## any blade comes to the iris's axis. Every blade is the same turned about
+## the axis, so the first one decides.
+func aperture_m(angle_deg: float) -> float:
+	var corners: PackedVector2Array = blade_corners(0, angle_deg)
+	if Geometry2D.is_point_in_polygon(Vector2.ZERO, corners):
+		return 0.0
+	var nearest: float = INF
+	for i: int in corners.size():
+		var closest: Vector2 = Geometry2D.get_closest_point_to_segment(Vector2.ZERO, corners[i],
+			corners[(i + 1) % corners.size()])
+		nearest = minf(nearest, closest.length())
+	return nearest
+
+
+## Triangles the iris draws.
+func triangle_count() -> int:
+	return blades.multimesh.instance_count * TRIANGLES_PER_BLADE
+
+
+## The blades' angle for `p_openness`, 0 closed to 1 open.
+static func angle_for(p_openness: float, p_look: Dictionary) -> float:
+	return lerpf(float(p_look["closed_deg"]), float(p_look["open_deg"]), clampf(p_openness, 0.0, 1.0))
+
+
+## How open the iris stands in `p_phase`, from the level's and the escape's
+## seconds: it opens from `launch_openness` over `open_seconds` from the
+## level's start, and closes over `close_seconds` from the escape, or at once
+## when `fade_close` and the view is dark (and not before).
+static func openness_at(p_phase: Phase, level_seconds: float, escaped_seconds: float, p_look: Dictionary,
+		fade_close: bool = false, view_dark: bool = false) -> float:
+	var start: float = float(p_look["launch_openness"])
+	var opened: float = start + (1.0 - start) * _ease(level_seconds / float(p_look["open_seconds"]))
+	if p_phase != Phase.ESCAPED:
+		return opened
+	if fade_close:
+		return 0.0 if view_dark else opened
+	return minf(opened, 1.0 - _ease(maxf(escaped_seconds, 0.0) / float(p_look["close_seconds"])))
+
+
+## Eased in and out, so the blades start and stop gently (CMF-3).
+static func _ease(part: float) -> float:
+	return smoothstep(0.0, 1.0, clampf(part, 0.0, 1.0))
