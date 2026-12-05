@@ -37,6 +37,9 @@ function New-ProgressState {
 		Suite = $null
 		StepNumber = 0
 		Starts = @{}
+		# Every step seen, with its start and end in seconds since the start, for
+		# cutting a recording into clips (#1848, acceptance_record.ps1).
+		Steps = New-Object System.Collections.Generic.List[object]
 	}
 }
 
@@ -187,6 +190,7 @@ function Add-StepLine {
 		$place = "$index/$count"
 	}
 	$head = "$Stamp $($State.Suite)  $place  $Id"
+	Add-StepTimes -State $State -Id $Id -Index $index -Result $result -Message $message -Elapsed $Elapsed
 	if ($null -eq $result) {
 		$State.Starts[$Id] = $Elapsed
 		$Out.Add(@{ Text = "$head ... running"; Color = $null })
@@ -208,6 +212,24 @@ function Add-StepLine {
 		$color = 'Yellow'
 	}
 	$Out.Add(@{ Text = $text; Color = $color })
+}
+
+# A step's start, or its end on the step started last under that id; an end
+# whose start was not seen starts and ends at once.
+function Add-StepTimes {
+	param([hashtable]$State, [string]$Id, [int]$Index, $Result, [string]$Message, [double]$Elapsed)
+	if ($null -ne $Result) {
+		for ($i = $State.Steps.Count - 1; $i -ge 0; $i--) {
+			$open = $State.Steps[$i]
+			if ($open.Id -eq $Id -and $open.Suite -eq $State.Suite -and $null -eq $open.Result) {
+				$open.Result = $Result
+				$open.Message = $Message
+				$open.End = $Elapsed
+				return
+			}
+		}
+	}
+	$State.Steps.Add(@{ Suite = $State.Suite; Index = $Index; Id = $Id; Start = $Elapsed; End = $(if ($null -ne $Result) { $Elapsed } else { $null }); Result = $Result; Message = $Message })
 }
 
 # The suite's summary from the report just read, and each failed step with its message.

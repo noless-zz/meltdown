@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Stub scrcpy for tools/test_device_acceptance.sh (#1848): appends its
+# arguments to $STUB_SCRCPY_LOG, writes a stand-in video at --record=<path>,
+# then waits to be stopped as the real one records until its window closes.
+set -euo pipefail
+echo "$*" >> "${STUB_SCRCPY_LOG:-/dev/null}"
+for arg in "$@"; do
+	case "$arg" in
+		--record=*) echo "stub video" > "${arg#--record=}" ;;
+	esac
+done
+exec sleep 300

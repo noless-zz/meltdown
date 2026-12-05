@@ -8,6 +8,38 @@ owner's `quest-pc` runner (#154, DEV-6, decision record 0005). The workflow
 powershell -ExecutionPolicy Bypass -File tools\device_acceptance.ps1 -Suite m1
 ```
 
+## Recording the headset, a clip per failed step
+
+`-Record` records the headset with scrcpy while the suite runs and, at the end, cuts one clip
+per step that needs looking at, so a failure can be opened without the whole run's video
+(#1848). A two-hour nightly run with scrcpy's defaults made a single 7.1 GB file.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\device_acceptance.ps1 -Suite nightly -Record
+```
+
+- **Programs.** It needs [scrcpy](https://github.com/Genymobile/scrcpy) on the PATH, and
+  [ffmpeg](https://ffmpeg.org) for the clips. It installs nothing. Without scrcpy the run stops
+  before installing anything and says so. Without ffmpeg it warns and keeps the whole video and
+  its step list. `MELTDOWN_SCRCPY` and `MELTDOWN_FFMPEG` can name programs that are not on the PATH.
+- **Settings** are data in `tools/acceptance_record.json`: scrcpy's bitrate and size (`-b 4M -m
+  1920`), 5 s of padding before and after each step, and any extra scrcpy arguments. At 4 Mbit/s
+  a minute of video is about 30 MB, so a step's clip stays under 400 MB unless the step runs for
+  more than about 13 minutes. scrcpy's window stays open, so the headset can be watched as before.
+- **Clips** go in `clips/` beside the report, named `<suite>-<nn>-<step>-<RESULT>.mkv`, for example
+  `m1-02-view_not_flat-FAIL.mkv`. `RESULT` is `FAIL`, `TIMEOUT` (the step timed out) or `RUNNING`
+  (it was still running when the run ended). The cut points are the step start and end lines the
+  progress output prints, which are known to within a poll (5 s). The cuts copy the video without
+  re-encoding, so a clip begins at the keyframe before its start and may begin a few seconds early.
+- `-KeepPassing` cuts a clip for every step, including passing and skipped steps. `-KeepFull` keeps the
+  whole video, `recording.mkv`. Otherwise it is deleted after cutting, unless a cut failed. With
+  no failed step and neither switch, only `recording-steps.csv` is left: every step with its start
+  and end in the video's seconds.
+- **The report says it was recorded.** Recording may cost frame time (#1847, #1855). The summary
+  says the run was recorded. `result.json` gets `recorded: true` and the clip paths. Each step with
+  frame times is marked `recorded` in the table and in its report. Each failed step's table cell
+  ends with its clip's path.
+
 ## What the headset needs for an unattended run
 
 The nightly run starts at about 03:23 with nobody wearing the headset. It can only run the

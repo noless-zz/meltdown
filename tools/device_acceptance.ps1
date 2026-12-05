@@ -51,6 +51,19 @@ given: the game keeps its own setting.
 `on` or `off`, passed as the intent extra meltdown_foveation_dynamic. Not given:
 the game keeps its own setting. tools\foveation_sweep.ps1 runs every setting.
 
+.PARAMETER Record
+Records the headset with scrcpy while the suite runs, at the bitrate and size in
+tools\acceptance_record.json, and cuts one clip per failed, timed-out or
+still-running step into `clips` beside the report with ffmpeg (#1848,
+acceptance_record.ps1). The summary names each failed step's clip and says the
+run was recorded. Needs scrcpy (and ffmpeg for the clips); installs nothing.
+
+.PARAMETER KeepPassing
+With -Record: a clip for every step, passing and skipped ones too.
+
+.PARAMETER KeepFull
+With -Record: keep the whole-run video (recording.mkv) after cutting.
+
 .PARAMETER TimeoutSeconds
 How long to wait for the game's exit line. 0 (the default) works it out from the
 suites asked for: the sum of their steps' time limits plus a margin
@@ -88,7 +101,11 @@ param(
 	[switch]$Force,
 	# -1: not given. Passed to the game as intent extras (#1524, acceptance_foveation.ps1).
 	[ValidateRange(-1, 3)][int]$Foveation = -1,
-	[ValidateSet('', 'on', 'off')][string]$FoveationDynamic = ''
+	[ValidateSet('', 'on', 'off')][string]$FoveationDynamic = '',
+	# Record the headset and cut a clip per failed step (#1848, acceptance_record.ps1).
+	[switch]$Record,
+	[switch]$KeepPassing,
+	[switch]$KeepFull
 )
 
 $ErrorActionPreference = 'Stop'
@@ -102,6 +119,7 @@ $ProgressPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot 'acceptance_progress.ps1')
 . (Join-Path $PSScriptRoot 'acceptance_wait.ps1')
 . (Join-Path $PSScriptRoot 'acceptance_foveation.ps1')
+. (Join-Path $PSScriptRoot 'acceptance_record.ps1')
 $script:deviceWaitSeconds = $DeviceWaitSeconds
 $script:warnings = New-Object System.Collections.Generic.List[string]
 
@@ -124,14 +142,27 @@ if ($TimeoutSeconds -le 0) {
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $OutDir = (Resolve-Path -LiteralPath $OutDir).Path
 $shotDir = Join-Path $OutDir 'screenshots'
+# What -Record left for the summary and result.json, once the run is over (#1848).
+$script:recordDone = @{ Clips = @(); Lines = @(); Warnings = @() }
 
 function Stop-Run {
 	param([string]$Status, [string]$Reason, $Reports, [string[]]$Table)
-	Write-RunResult -OutDir $OutDir -Target 'headset' -Status $Status -Reason $Reason -Reports $Reports
+	$extra = $null
+	if ($Record) {
+		$extra = @{ recorded = $true; clips = @($script:recordDone.Clips | ForEach-Object { $_.Path }) }
+	}
+	Write-RunResult -OutDir $OutDir -Target 'headset' -Status $Status -Reason $Reason -Reports $Reports -Extra $extra
 	$lines = @('### Device acceptance: headset', '', "Suite ``$Suite``: **$Status**. $Reason")
 	if ($Table) {
 		$lines += ''
 		$lines += $Table
+	}
+	foreach ($line in @($script:recordDone.Lines)) {
+		$lines += ''
+		$lines += $line
+	}
+	foreach ($warning in @($script:recordDone.Warnings)) {
+		$script:warnings.Add($warning)
 	}
 	foreach ($warning in $script:warnings) {
 		$lines += ''
@@ -152,6 +183,17 @@ function Stop-Run {
 
 if (-not (Get-Command adb -ErrorAction SilentlyContinue)) {
 	Stop-Run 'failed' 'adb is not on the runner''s PATH (install Android platform-tools)'
+}
+$recording = $null
+if ($Record) {
+	# Said before anything is installed or started, so a missing scrcpy costs nothing.
+	$recordTools = Get-RecordTools
+	if ($recordTools.Problem) {
+		Stop-Run 'failed' $recordTools.Problem
+	}
+	if ($recordTools.Warning) {
+		Write-Host $recordTools.Warning
+	}
 }
 
 # 1. A headset, or a clean skip.
@@ -256,6 +298,9 @@ try {
 	Invoke-Device @('logcat', '-c') | Out-Null
 	Clear-HeadsetReports -Package $package | Out-Null
 	$stream = Start-LogStream -Path $deviceLogPath
+	if ($Record) {
+		$recording = Start-Recording -Tools $recordTools -Serial $script:serial -OutDir $OutDir -Settings (Get-RecordSettings)
+	}
 	Write-Host "Starting $activity with $intentExtra=$Suite"
 	$started = Invoke-Device (@('shell', 'am', 'start', '-n', $activity) + $startExtras)
 	if ((Test-NotExported $started.Text) -and $activity -ne $fallbackActivity) {
@@ -274,6 +319,9 @@ try {
 	# room after the game had exited, #599).
 	New-Item -ItemType Directory -Force -Path $shotDir | Out-Null
 	$clock = [Diagnostics.Stopwatch]::StartNew()
+	if ($recording) {
+		$recording.Offset = $recording.Clock.Elapsed.TotalSeconds
+	}
 	# A line as each step starts and ends, for whoever watches the headset picture (#1438).
 	$progress = New-ProgressState -Suite $Suite
 	$nextShot = $ScreenshotEverySeconds
@@ -332,6 +380,7 @@ try {
 	}
 } finally {
 	# 7. Whatever happened: the full log, the game stopped, the headset as it was.
+	Stop-Recording $recording
 	Stop-LogStream -Process $stream -Path $deviceLogPath
 	if (-not (Test-Path -LiteralPath $deviceLogPath) -or (Get-Item -LiteralPath $deviceLogPath).Length -eq 0) {
 		# No stream (it could not start, or the run stopped before the game did):
@@ -359,6 +408,14 @@ if ($foregroundShots -eq 0) {
 }
 $outcome = Get-HeadsetOutcome -Lines $godotLines -ExitCode $exitCode -Dropped $dropped -Crashed $crashed `
 	-Package $package -OutDir $OutDir -Suite $Suite -TimeoutSeconds $TimeoutSeconds -ReconnectSeconds $ReconnectSeconds
+if ($recording) {
+	$steps = @()
+	if ($progress) {
+		$steps = $progress.Steps
+	}
+	$script:recordDone = Complete-Recording -Recording $recording -Steps $steps -OutDir $OutDir -KeepPassing:$KeepPassing -KeepFull:$KeepFull
+	Set-RecordedReports -Reports $outcome.Reports -Clips $script:recordDone.Clips
+}
 $table = $null
 if ($outcome.Reports.Count -gt 0) {
 	$table = Format-ResultTable @([pscustomobject]@{ target = 'headset'; status = $outcome.Status; reason = $outcome.Reason; suites = $outcome.Reports })

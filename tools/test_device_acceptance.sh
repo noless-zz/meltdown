@@ -122,6 +122,11 @@ run_headset() {
 		STUB_ADB_DROP_FOR="${DROP_FOR:-never}" \
 		STUB_ADB_HARDWARE="${HARDWARE:-}" \
 		STUB_GAME_FILES="${GAME_FILES:-}" \
+		STUB_SCRCPY_LOG="$dir/scrcpy.log" \
+		STUB_FFMPEG_LOG="$dir/ffmpeg.log" \
+		STUB_FFMPEG_FAIL="${FFMPEG_FAIL:-0}" \
+		MELTDOWN_SCRCPY="${SCRCPY:-}" \
+		MELTDOWN_FFMPEG="${FFMPEG:-}" \
 		ANDROID_SERIAL="${SERIAL_ENV:-}" \
 		GITHUB_EVENT_NAME="${EVENT:-}" \
 		GITHUB_STEP_SUMMARY="$dir/summary.md" \
@@ -134,6 +139,8 @@ run_headset() {
 		-WakeSeconds 0 -ForegroundGraceSeconds 0 -ResolveRetrySeconds 0 -DeviceWaitSeconds "${DEVICE_WAIT:-5}" \
 		-ReconnectSeconds "${RECONNECT:-5}" -ReconnectPollSeconds 0 ${extra[@]+"${extra[@]}"} 2>&1)" || status=$?
 	log="$(cat "$dir/adb.log")"
+	scrcpy_log="$(cat "$dir/scrcpy.log" 2>/dev/null || true)"
+	ffmpeg_log="$(cat "$dir/ffmpeg.log" 2>/dev/null || true)"
 }
 
 status_of() {
@@ -401,6 +408,9 @@ source "$tools/device_acceptance_progress_checks.sh"
 # The wait for the exit line, from the suites asked for (#1504).
 # shellcheck source=tools/device_acceptance_wait_checks.sh
 source "$tools/device_acceptance_wait_checks.sh"
+
+# shellcheck source=tools/device_acceptance_record_checks.sh
+source "$tools/device_acceptance_record_checks.sh"
 
 # The simulator job skips cleanly away from Windows.
 sim_out="$work/simulator"

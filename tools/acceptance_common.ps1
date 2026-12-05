@@ -125,7 +125,7 @@ function Get-RunVerdict {
 }
 
 function Write-RunResult {
-	param([string]$OutDir, [string]$Target, [string]$Status, [string]$Reason, $Reports)
+	param([string]$OutDir, [string]$Target, [string]$Status, [string]$Reason, $Reports, [hashtable]$Extra)
 	if ($null -eq $Reports) {
 		$Reports = @()
 	}
@@ -134,6 +134,12 @@ function Write-RunResult {
 		status = $Status
 		reason = $Reason
 		suites = @($Reports)
+	}
+	# Such as a recorded run's `recorded` and `clips` (#1848).
+	if ($Extra) {
+		foreach ($key in $Extra.Keys) {
+			$result[$key] = $Extra[$key]
+		}
 	}
 	New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 	Write-Utf8File -Path (Join-Path $OutDir 'result.json') -Text (ConvertTo-Json -InputObject $result -Depth 12)
@@ -183,6 +189,13 @@ function Format-ResultTable {
 					# A passing step's numbers the owner reads from the table, such as the
 					# frame_budget step's frame times (#643).
 					$cell = "${cell}: $($step.measurements.summary)"
+				}
+				# Frame times from a run the headset was recorded in (#1848).
+				if ($step.recorded) {
+					$cell += ' (recorded)'
+				}
+				if ($step.clip) {
+					$cell += " clip: $($step.clip)"
 				}
 				$cells["$key|$($result.target)"] = Format-Cell $cell
 			}
