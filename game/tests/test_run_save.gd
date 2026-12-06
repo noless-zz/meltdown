@@ -12,6 +12,7 @@ func _run() -> RunSave:
 	run.loadout = {"primary": ["pulse_cannon", ""], "secondary": ["", ""]}
 	run.chosen = ["steady", "deep"]
 	run.levels = 5
+	run.first = "hot"
 	return run
 
 
@@ -138,6 +139,7 @@ func test_a_version_1_file_reads_with_no_choices() -> String:
 	var data: Dictionary = _data()
 	data.erase("chosen")
 	data.erase("levels")
+	data.erase("first")
 	data["version"] = 1
 	var read: RunSave = RunSave.parse_json(_text(data))
 	if read.error != "" or read.version != 1 or not read.chosen.is_empty():
@@ -159,6 +161,7 @@ func test_a_version_1_file_reads_with_no_choices() -> String:
 func test_a_version_2_file_reads_with_no_length_and_a_bad_length_is_named() -> String:
 	var data: Dictionary = _data()
 	data.erase("levels")
+	data.erase("first")
 	data["version"] = 2
 	var read: RunSave = RunSave.parse_json(_text(data))
 	if read.error != "" or read.version != 2 or read.levels != 0 or read.chosen != _run().chosen:
@@ -175,3 +178,30 @@ func test_a_version_2_file_reads_with_no_length_and_a_bad_length_is_named() -> S
 		if not rejected.error.contains("levels"):
 			return "levels %s gave '%s'" % [JSON.stringify(bad), rejected.error]
 	return ""
+
+
+## Version 4 added the first level's shaft (#1837, RUN-8): a version-3 file has
+## none and writes none back; a version-4 one needs a string.
+func test_a_version_3_file_reads_with_no_first_shaft() -> String:
+	if _data().get("first", "") != "hot":
+		return "the save wrote first %s" % _data().get("first")
+	var data: Dictionary = _data()
+	data.erase("first")
+	data["version"] = 3
+	var read: RunSave = RunSave.parse_json(_text(data))
+	if read.error != "" or read.version != 3 or read.first != "" or read.levels != 5:
+		return "version 3: '%s', version %d, first '%s'" % [read.error, read.version, read.first]
+	if read.to_json().contains("first"):
+		return "a version-3 save was written back with a first shaft"
+	data["first"] = "hot"
+	if not RunSave.parse_json(_text(data)).error.contains("first"):
+		return "a version-3 file with a first shaft was read"
+	for bad: Variant in [3, null, ["hot"]]:
+		var current: Dictionary = _data()
+		current["first"] = bad
+		var rejected: RunSave = RunSave.parse_json(_text(current))
+		if not rejected.error.contains("first"):
+			return "first %s gave '%s'" % [JSON.stringify(bad), rejected.error]
+	var old: RunSave = _run()
+	old.version = 3
+	return "" if old.check().contains("first") else "check of a version-3 save with a first shaft: '%s'" % old.check()

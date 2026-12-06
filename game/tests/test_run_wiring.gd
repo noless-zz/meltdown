@@ -158,7 +158,9 @@ func test_level_start_chooses_a_run_or_a_single_level() -> String:
 	var store: ProfileStore = ProfileStore.new(PROFILE_PATH)
 	var run: RunWiring = start.choose("run:%d" % RUN_SEED, store)
 	var plan: RunPlan = RunPlan.build(RUN_SEED, FileAccess.get_file_as_string(RunWiring.RUN_FILE))
-	if run == null or start.run != run or start.source != LevelSwitch.SEED_PREFIX + str(plan.level_seed(0)):
+	# Level 1 goes through the run's first shaft (#1837).
+	if run == null or start.run != run or start.source != run.level_source() \
+			or run.state.current_level_seed() != plan.level_seed_through(0, run.shafts, run.state.first_shaft()):
 		return "run:%d chose %s" % [RUN_SEED, start.source]
 	if start.choose("seed:5", store) != null or start.run != null or start.source != "seed:5":
 		return "seed:5 chose %s with a run" % start.source

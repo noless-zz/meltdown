@@ -20,7 +20,10 @@ extends RefCounted
 ## `max_screen_emission` or as much as the room's brightest other glow, or
 ## when the station that A would use, or the one in use, has no frame. With
 ## the stations at their places (#1772) the eye is the pilot's at the place,
-## and only that station's words are read.
+## and only that station's words are read. Where the pilot stands for the
+## choosing view depends on what the steps before left (on the headset every
+## step flies in one scene): the check does not move him, and reports the place
+## it read the choosing view from (`choosing_read_from`, #1878).
 ##
 ## The sizes are measured from the scene's nodes and projected at the Quest
 ## 3's resolution, not read back from a rendered image: the headless runner
@@ -69,6 +72,9 @@ static func _judge_every_station(main: Node, hub: HubWiring, measurements: Dicti
 	var look: Dictionary = HubScreenLook.load_file()
 	var worst: Dictionary = {"deg": INF, "px": INF, "contrast": INF, "text": "", "where": ""}
 	var problem: String = emission_problem(hub.room.spec, look)
+	# The step before decides where the pilot stands (#1878): say where the sizes were read.
+	var from: String = read_from(hub.room, hub.stations)
+	measurements["choosing_read_from"] = from
 	if problem == "":
 		problem = judge_view(hub.room, hub.stations, look, "choosing", worst)
 	for id: String in hub.stations.ids:
@@ -84,9 +90,9 @@ static func _judge_every_station(main: Node, hub: HubWiring, measurements: Dicti
 	measurements["smallest_text"] = "%s (%s)" % [worst["text"], worst["where"]]
 	measurements["lowest_contrast"] = snappedf(worst["contrast"], 0.1)
 	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, problem]
-	return [AcceptanceReport.RESULT_PASS, "smallest text %.1f px (%.2f deg) at %dx%d per eye, lowest contrast %.1f:1" % [
-		worst["px"], worst["deg"], int(look["eye_width_px"]), int(look["eye_height_px"]), worst["contrast"]]]
+		return [AcceptanceReport.RESULT_FAIL, "%s (choosing read from %s)" % [problem, from]]
+	return [AcceptanceReport.RESULT_PASS, "smallest text %.1f px (%.2f deg) at %dx%d per eye, lowest contrast %.1f:1; choosing read from %s" % [
+		worst["px"], worst["deg"], int(look["eye_width_px"]), int(look["eye_height_px"]), worst["contrast"], from]]
 
 
 ## "" when every screen material glows at most `max_screen_emission` and less
@@ -150,6 +156,18 @@ static func judge_view(room: HubRoom, stations: HubStations, look: Dictionary, w
 	if problem == "" and not stations.screen(marked).framed():
 		problem = "the %s station is chosen but has no frame (%s)" % [marked, where]
 	return problem
+
+
+## Where the pilot's eye is as the check finds it: "the seat" without places,
+## else "<station> place", or "<station> place (walked off it)" between places.
+static func read_from(room: HubRoom, stations: HubStations) -> String:
+	if room.pilot_eye == Transform3D.IDENTITY:
+		return "the seat"
+	var marked: String = stations.in_use if stations.in_use != "" else stations.highlighted_id()
+	var at: String = standing_at(room, marked)
+	var places: HubPlaces = HubPlaces.load_for(room.spec)
+	var exact: bool = places.error == "" and places.eye(places.index_of(at)).is_equal_approx(room.pilot_eye)
+	return "%s place" % at if exact else "%s place (walked off it)" % at
 
 
 ## The station at whose place the pilot's eye stands, or `marked` when it is

@@ -8,12 +8,20 @@ extends RefCounted
 ## With a `ShaftOffer`, every level after the first is entered through a shaft
 ## the player chooses from the offer (RUN-1, CRF-7, #927): after `advance`, the
 ## run waits in `needs_choice` until `choose`, and the chosen shaft decides the
-## level's seed and its risk and reward modifiers.
+## level's seed and its risk and reward modifiers. The first level is entered
+## through a shaft too (#1837): one of `first_offer`, named when the run is
+## built, or picked from the run seed when none is named, so building a run
+## never waits on a choice. `NO_FIRST_SHAFT` builds the plain first level every
+## run had before #1837, for tools that keep comparing with older measurements.
 ##
 ## Components picked up on a level are carried until the ship escapes it, when
 ## `advance` hands them over to be banked into the profile, or until the ship is
 ## lost, when they are gone (CRF-2, RUN-7, #977). What an earlier escape banked
 ## is never taken back.
+
+## Names no shaft for the first level: it is flown on the plan's own seed with
+## no risk or reward, as before #1837. Not a valid kind id, so no shaft has it.
+const NO_FIRST_SHAFT: String = "-"
 
 ## The plan this run follows.
 var plan: RunPlan
@@ -25,8 +33,8 @@ var won: bool = false
 var lost: bool = false
 ## The shafts offered between levels; null for a run without a choice.
 var shafts: ShaftOffer = null
-## The shaft chosen into each level, by level index; "" for the first level and
-## for levels not reached or not chosen yet.
+## The shaft chosen into each level, by level index; "" for levels not reached
+## or not chosen yet, and for a first level built with `NO_FIRST_SHAFT`.
 var chosen: Array[String] = []
 ## Components picked up on the current level and not banked yet, by kind id.
 var carried: Dictionary[String, int] = {}
@@ -38,12 +46,39 @@ var components: ComponentList = null
 var error: String = ""
 
 
-func _init(p_plan: RunPlan, p_shafts: ShaftOffer = null, p_components: ComponentList = null) -> void:
+## A run at its first level. With `p_shafts`, `p_first` names the first level's
+## shaft from `first_offer`: "" picks one from the run seed, `NO_FIRST_SHAFT`
+## takes none, and a kind not offered sets `error` and takes the seeded pick.
+func _init(p_plan: RunPlan, p_shafts: ShaftOffer = null, p_components: ComponentList = null,
+		p_first: String = "") -> void:
 	plan = p_plan
 	shafts = p_shafts
 	components = p_components
 	chosen.resize(plan.level_count())
 	chosen.fill("")
+	if shafts == null or chosen.is_empty() or p_first == NO_FIRST_SHAFT:
+		return
+	chosen[0] = plan.default_first(shafts)
+	if p_first == "":
+		return
+	if not first_offer().has(p_first):
+		error = "shaft \"%s\" is not offered for the first level %s; taking %s" % [
+			p_first, first_offer(), chosen[0]]
+		return
+	chosen[0] = p_first
+
+
+## The shafts offered for the first level (#1837); empty without shafts.
+func first_offer() -> Array[String]:
+	if shafts == null:
+		var none: Array[String] = []
+		return none
+	return plan.first_offer(shafts)
+
+
+## The shaft the first level is flown through; "" for none.
+func first_shaft() -> String:
+	return chosen[0] if not chosen.is_empty() else ""
 
 
 func is_over() -> bool:
@@ -120,10 +155,10 @@ func choose(kind: String) -> bool:
 func carry(collected: Dictionary) -> String:
 	if is_over():
 		return _refuse("the run is over")
-	var problem: String = _check_counts(collected)
+	var problem: String = RunCounts.check(collected, components)
 	if problem != "":
 		return _refuse(problem)
-	carried = _positive(collected)
+	carried = RunCounts.positive(collected)
 	error = ""
 	return ""
 
@@ -142,11 +177,11 @@ func advance(collected: Dictionary = {}) -> Dictionary[String, int]:
 	if needs_choice():
 		_refuse("a shaft choice is due")
 		return none
-	var problem: String = _check_counts(collected)
+	var problem: String = RunCounts.check(collected, components)
 	if problem != "":
 		_refuse(problem)
 		return none
-	var to_bank: Dictionary[String, int] = _positive(collected) if not collected.is_empty() else carried.duplicate()
+	var to_bank: Dictionary[String, int] = RunCounts.positive(collected) if not collected.is_empty() else carried.duplicate()
 	for id: String in to_bank:
 		banked[id] = banked.get(id, 0) + to_bank[id]
 	carried = {}
@@ -178,7 +213,8 @@ func chosen_so_far() -> Array[String]:
 
 
 ## A run rebuilt from a save (RUN-8, #1029): it stands at depth `next_level`
-## with `p_chosen` as the shafts into depths 2, 3, ... in order, so its current
+## with `p_first` as the first level's shaft ("" when the save holds none, as
+## before #1837) and `p_chosen` as the shafts into depths 2, 3, ... in order, so its current
 ## level, seed, shaft, risk and reward equal those of a run that got there by
 ## `advance` and `choose`. `p_chosen` holds either one shaft per level before
 ## the current one (its choice still due) or one more (chosen into it); an
@@ -187,8 +223,8 @@ func chosen_so_far() -> Array[String]:
 ## already in the profile. A refusal returns a state at the first level with
 ## `error` naming the reason.
 static func resumed(p_plan: RunPlan, p_shafts: ShaftOffer, p_components: ComponentList,
-		next_level: int, p_chosen: Array[String]) -> RunState:
-	var state: RunState = RunState.new(p_plan, p_shafts, p_components)
+		next_level: int, p_chosen: Array[String], p_first: String = "") -> RunState:
+	var state: RunState = RunState.new(p_plan, p_shafts, p_components, NO_FIRST_SHAFT)
 	var count: int = p_plan.level_count()
 	if next_level < 1 or next_level > count:
 		state.error = "next level %d is outside the plan's levels 1 to %d" % [next_level, count]
@@ -207,6 +243,15 @@ static func resumed(p_plan: RunPlan, p_shafts: ShaftOffer, p_components: Compone
 		if not offered.has(p_chosen[i]):
 			state.error = "shaft \"%s\" into depth %d was not in the offer %s" % [p_chosen[i], i + 2, offered]
 			return state
+	if p_first != "":
+		if p_shafts == null:
+			state.error = "a first shaft was chosen in a run without a shaft offer"
+			return state
+		var first_offered: Array[String] = p_plan.first_offer(p_shafts)
+		if not first_offered.has(p_first):
+			state.error = "shaft \"%s\" into depth 1 was not in the offer %s" % [p_first, first_offered]
+			return state
+	state.chosen[0] = p_first
 	for i: int in p_chosen.size():
 		state.chosen[i + 1] = p_chosen[i]
 	state.level_index = index
@@ -229,45 +274,11 @@ func lose() -> bool:
 func state_hash() -> int:
 	var parts: Array = [plan.plan_hash(), level_index, won, lost, chosen]
 	if not carried.is_empty() or not banked.is_empty():
-		parts.append(_sorted_pairs(carried))
-		parts.append(_sorted_pairs(banked))
+		parts.append(RunCounts.sorted_pairs(carried))
+		parts.append(RunCounts.sorted_pairs(banked))
 	return hash(parts)
 
 
 func _refuse(reason: String) -> String:
 	error = reason
 	return reason
-
-
-## Empty when every key is a known kind id and every count a whole number of
-## zero or more; otherwise names the first bad entry.
-func _check_counts(counts: Dictionary) -> String:
-	var ids: Array = counts.keys()
-	ids.sort()
-	for id: Variant in ids:
-		if typeof(id) != TYPE_STRING or String(id).is_empty():
-			return "component id %s must be a non-empty string" % var_to_str(id)
-		if components != null and not components.has_kind(id):
-			return "unknown component id \"%s\"" % id
-		if typeof(counts[id]) != TYPE_INT or int(counts[id]) < 0:
-			return "count of \"%s\" must be a whole number of 0 or more" % id
-	return ""
-
-
-static func _positive(counts: Dictionary) -> Dictionary[String, int]:
-	var kept: Dictionary[String, int] = {}
-	for id: Variant in counts:
-		if int(counts[id]) > 0:
-			kept[String(id)] = int(counts[id])
-	return kept
-
-
-## Insertion order must not change the hash.
-static func _sorted_pairs(counts: Dictionary[String, int]) -> Array:
-	var ids: Array[String] = []
-	ids.assign(counts.keys())
-	ids.sort()
-	var pairs: Array = []
-	for id: String in ids:
-		pairs.append([id, counts[id]])
-	return pairs

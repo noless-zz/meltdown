@@ -38,7 +38,7 @@ func test_the_runner_passes_the_step_and_closes_the_choice() -> String:
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		var destroyed: DestroyedWiring = runner.main.get("destroyed")
-		if measured.get("looks") != "drop,vent,lift" or not str(measured.get("screenshot")).begins_with("skipped"):
+		if measured.get("looks") != "crawl,lift,drop" or not str(measured.get("screenshot")).begins_with("skipped"):
 			problem = "measured %s" % measured
 		elif destroyed.escape.choice.is_open():
 			problem = "the check left the choice open"
@@ -50,14 +50,14 @@ func test_the_open_choice_fails_without_things() -> String:
 	var run: RunWiring = RunWiring.new(12345)
 	var choice: ShaftChoiceWiring = ShaftChoiceWiring.new()
 	choice.shapes = ShaftPanelShapes.parse(FileAccess.get_file_as_string(ShaftPanelShapes.DEFAULT_FILE)
-		.replace("\"hot\": \"vent\"", "\"other\": \"vent\""))
+		.replace("\"steady\": \"lift\"", "\"other\": \"lift\""))
 	var rig: Node3D = Node3D.new()
 	choice.attach(rig)
 	choice.open(run, {})
 	choice.update(run, false, Transform3D.IDENTITY, true)
 	var verdict: Array = CHECK.judge_open(choice, {})
 	rig.free()
-	if verdict[0] != AcceptanceReport.RESULT_FAIL or not str(verdict[1]).contains("shaft hot shows 0 parts"):
+	if verdict[0] != AcceptanceReport.RESULT_FAIL or not str(verdict[1]).contains("shaft steady shows 0 parts"):
 		return "a shaft shown as text passed: %s" % [verdict]
 	return ""
 

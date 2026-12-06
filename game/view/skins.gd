@@ -22,6 +22,8 @@ const COCKPIT_TARGET: String = "cockpit"
 const SHIP_TARGET: String = "ship_hull"
 const BASE_WALLS_TARGET: String = "base_walls"
 const BASE_FLOOR_TARGET: String = "base_floor"
+## The material whose meshes carry UVs laid along the ship (`ShipHullUV`, #1905).
+const LAID_MATERIAL: String = "ship_hull"
 ## The tile size when the slot list gives none.
 const FALLBACK_TILE_M: float = 2.0
 
@@ -156,7 +158,8 @@ static func _dress(entry: Dictionary) -> void:
 		textures[kind] = texture("%s.%s" % [target, kind])
 	if material is StandardMaterial3D:
 		var own: Dictionary = SkinValues.over_standard(entry["plain"], surface_values(target))
-		SkinStandard.dress(material as StandardMaterial3D, textures, tile, own)
+		SkinStandard.dress(material as StandardMaterial3D, textures, tile, own,
+				_material_kind(target) == LAID_MATERIAL)
 		return
 	var shaded: ShaderMaterial = material as ShaderMaterial
 	if entry.has("own"):

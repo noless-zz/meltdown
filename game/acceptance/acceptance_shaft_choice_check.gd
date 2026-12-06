@@ -8,7 +8,8 @@ extends RefCounted
 ##
 ## 1. idle until the escape screen's prompt shows, and one frame more;
 ## 2. A pressed: the shaft panel must open in place of the restart;
-## 3. A released, right stick down, released: the second shaft is highlighted;
+## 3. A released, then right stick down and released `PICK` times: the shaft
+##    at `PICK` is highlighted;
 ## 4. A pressed: the shaft is taken and the next level flies.
 ##
 ## The next level's source must be `RunPlan.level_seed_through` level 2 and
@@ -21,7 +22,9 @@ extends RefCounted
 const WAIT_FRAMES: int = 1800
 ## Frames each scripted press or release is held.
 const HOLD_FRAMES: int = 3
-const PICK: int = 1
+## The third offered: run 12345's offer after level 1 is crawl, steady, deep
+## since #1837 added shaft kinds, and deep is the one that scales the robots.
+const PICK: int = 2
 const STICK_DOWN: Vector2 = Vector2(0.0, -1.0)
 
 
@@ -54,8 +57,9 @@ static func run(step: AcceptanceStep, main: Node, flown: bool, measurements: Dic
 	if offered != run.state.offer() or offered.size() <= PICK:
 		return [AcceptanceReport.RESULT_FAIL, "the panel lists %s, the run offers %s" % [offered, run.state.offer()]]
 	_frames(main, {}, HOLD_FRAMES)
-	_frames(main, {}, HOLD_FRAMES, STICK_DOWN)
-	_frames(main, {}, HOLD_FRAMES)
+	for i: int in PICK:
+		_frames(main, {}, HOLD_FRAMES, STICK_DOWN)
+		_frames(main, {}, HOLD_FRAMES)
 	if choice.model == null or choice.model.highlight != PICK:
 		return [AcceptanceReport.RESULT_FAIL, "the stick did not move the highlight to shaft %d" % (PICK + 1)]
 	_frames(main, {DestroyedWiring.RESTART_BUTTON: true}, 1)

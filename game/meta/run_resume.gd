@@ -22,6 +22,7 @@ static func to_save(state: RunState, ship: String, loadout: Dictionary) -> RunSa
 	run.loadout = loadout.duplicate(true)
 	run.chosen = state.chosen_so_far()
 	run.levels = state.plan.level_count()
+	run.first = state.first_shaft()
 	var problem: String = run.check()
 	if problem != "":
 		var rejected: RunSave = RunSave.new()
@@ -44,4 +45,4 @@ static func resume(run: RunSave, plan: RunPlan, shafts: ShaftOffer = null,
 		var short: RunState = RunState.new(plan, shafts, components)
 		short.error = "the plan has %d levels, the save %d" % [plan.level_count(), run.levels]
 		return short
-	return RunState.resumed(plan, shafts, components, run.next_level, run.chosen)
+	return RunState.resumed(plan, shafts, components, run.next_level, run.chosen, run.first)
