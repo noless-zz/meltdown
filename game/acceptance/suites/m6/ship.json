@@ -62,6 +62,7 @@
 		{
 			"id": "launch_fade",
 			"run": 12345,
+			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "launch_fade"]
 		},
