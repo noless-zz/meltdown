@@ -70,6 +70,75 @@ Each target takes four textures: `albedo` (colour), `normal` (a tangent-space no
 glows). A pack that fills all twenty slots at these sizes uses about 45 MB of the 64 MB
 budget (`max_pack_bytes`).
 
+## Make a pack on your PC
+
+The quick way: one command makes the colour image of every slot with the ComfyUI on your
+PC, then builds the pack. Steps 1 and 2 below are the same thing by hand, and still work
+for images made anywhere else.
+
+**Once.** Comfy Desktop is installed, `sd_xl_base_1.0.safetensors` is in its
+`models\checkpoints` folder, and Python 3 is installed (python.org, "Add to PATH"
+ticked). No add-on, no Comfy account and no key: the workbench sends whole job graphs
+made of ComfyUI's built-in boxes (`tools/comfy/*.json`), so nothing is wired by hand in
+the Comfy canvas.
+
+1. **Start Comfy Desktop** and wait until its console says
+   `To see the GUI go to: http://127.0.0.1:8188`. If it names another address, put that
+   in `"server"` in `tools/skin_workbench.json`.
+2. **Run one command** from the repository folder:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Pack rock1
+   ```
+
+   It runs every prompt file in `game/data/skin_prompts/` and saves
+   `<slot>.albedo.png` in `%USERPROFILE%\skins\rock1_images`, then builds the pack
+   `%USERPROFILE%\skins\rock1` with the pack script (step 2 below). About a minute per
+   slot on an RTX 3070 Ti.
+   - One slot only: add `-Slot mine_wall_rock`. The other images already in the folder
+     go into the pack too, so a slot can be made again until you like it.
+   - Your own words, added to the prompt: `-Words "rusty red veins"`.
+   - The same pictures again: `-Seed 1234`. Each slot's seed is printed and kept in the
+     pack's `skin.json`.
+3. **Preview it** on the game's own assets (step 4 below; needs Godot 4 on the PATH):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\skin_preview.ps1 rock1 -Root $HOME\skins
+   ```
+
+4. **Send it to the headset** (step 5 below):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 $HOME\skins\rock1
+   ```
+
+**How the pictures repeat.** SDXL does not draw repeating pictures, and the tiling add-ons
+crash ComfyUI 0.47, so each slot is three jobs: the picture; the picture shifted by half
+both ways, with the cross where its edges now meet repainted under a soft mask; then
+shifted by a quarter, with the two spots where that cross touched the border repainted.
+Outside the masks the pixels stay exactly as they were, so every edge of the final image
+is two pixels that were neighbours, and the pack script measures no seam.
+
+**Settings** in `tools/skin_workbench.json`: `server`, `model` and `model_licence`
+(written into each slot's `licence`), `size` (1024; the pack script scales the 512 slots
+down), `steps`, `cfg`, `sampler`, `scheduler`, `repaint_denoise`, `repaint_band` (the
+width of the repainted cross, as a share of the image), `out_dir`, `job_timeout_s` and
+`poll_s`.
+
+**When it stops.** Each problem ends the run with one plain line, and images already
+made stay in the images folder; run again with `-Slot` for the ones left:
+
+- `Nothing answers at http://127.0.0.1:8188`: Comfy Desktop is not running, or uses
+  another address (`server`).
+- `ComfyUI has no model "..."`: the file is not in `models\checkpoints`, or `model` is
+  misspelt.
+- `The <slot> <job> job failed in ComfyUI: ...` or `stopped answering`: ComfyUI's own
+  console has the details.
+
+The workbench makes the colour images only. Normal, roughness and emission maps can be
+added to the images folder by hand as in step 1; the pack names them as added by hand,
+so give their source and licence in `docs/licences.md` before such a pack is committed.
+
 ## 1. Make the images
 
 Images come from a local image model on your PC, or from anywhere else as files. No online
@@ -191,7 +260,6 @@ is issue #1726. Until it lands, the pack can be applied from code with `Skins.ap
 
 ## Later
 
-The preview's before / after toggle against `default` and its pass / fail panel (#1816),
-and the Windows skin workbench that runs the local model from these prompt files, are later
-parts of #1544 (decision record 0014). The pack
-script stays the last step either way, and it takes images made anywhere.
+Pilots making skins in the game is left for its own decision record (0014). The pack
+script stays the last step whichever way the images are made, and it takes images made
+anywhere.
