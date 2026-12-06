@@ -8,7 +8,8 @@ extends RefCounted
 
 ## The grouping the issue asked for, as the shipped file holds it.
 const SHIPPED_SECTIONS: Array = [
-	["Comfort", ["comfort", "break", "refresh", "swivel", "auto_level", "foveation"]],
+	["Comfort", ["comfort", "break", "refresh", "swivel", "auto_level", "accel_vignette", "accel_strength",
+		"foveation"]],
 	["Controls", ["controls", "hands", "pitch", "labels"]],
 	["Mine", ["level", "restart", "return", "flight_test"]],
 	["Display", ["map_place", "map_turn", "render_scale", "skin"]],
@@ -124,6 +125,7 @@ func test_at_most_max_rows_show_and_the_highlight_stays_on_screen() -> String:
 	var model: DevMenuModel = menu.model
 	model.set_run(true)
 	model.checklist_shown = true  # A development build with a checklist (#1325).
+	model.accel_shown = true  # Presets 1 and 2 offer the speed-change rows (#1607).
 	menu.set_update("abc1234", false)
 	menu.open("")
 	var problem: String = ""
@@ -232,6 +234,7 @@ func test_every_row_still_reaches_its_action() -> String:
 	model.open("")
 	model.set_run(true)
 	model.checklist_shown = true
+	model.accel_shown = true  # Presets 1 and 2 (#1607).
 	model.set_update("abc1234", false)
 	for entry: Dictionary in model.spec.entries:
 		var kind: String = str(entry["kind"])

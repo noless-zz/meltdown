@@ -1,3 +1,8 @@
 {
-	"smooth_seconds": 0.15
+	"smooth_seconds": 0.15,
+	"accel_start_m_per_s2": 20.0,
+	"accel_full_m_per_s2": 80.0,
+	"accel_strongest": 0.5,
+	"accel_close_seconds": 0.03,
+	"accel_open_seconds": 0.4
 }

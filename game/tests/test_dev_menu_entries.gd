@@ -27,6 +27,8 @@ const SAMPLE_RESULTS: Dictionary = {
 	DevMenuSpec.KIND_RENDER_SCALE: DevMenuValueRenderScale.PREFIX + "85",
 	DevMenuSpec.KIND_SKIN: SkinChoice.PREFIX + "default",
 	DevMenuSpec.KIND_LABELS: LabelSetting.PREFIX + LabelSetting.HIDDEN,
+	DevMenuSpec.KIND_ACCEL: DevMenuAccelVignette.PREFIX + DevMenuAccelVignette.OFF,
+	DevMenuSpec.KIND_ACCEL_STRENGTH: DevMenuValueAccelStrength.PREFIX + "70",
 }
 
 

@@ -57,6 +57,7 @@ extends RefCounted
 ## `icons` (#1458, optional) names the base icon each row shows (`DevMenuIcons`).
 ## The `labels` entry (#1852) shows `labels_auto_text` / `labels_shown_text` /
 ## `labels_hidden_text` (`LabelSetting.MODES`), each optional.
+## `accel_vignette` / `accel_strength` (#1607) show only where the preset offers them.
 
 const DEFAULT_FILE: String = "res://xr/dev_menu.json"
 const KIND_LEVEL: String = "level"
@@ -80,10 +81,12 @@ const KIND_CHECKLIST: String = "checklist"
 const KIND_RENDER_SCALE: String = "render_scale"  # Shows the render scale; read-only (#1417).
 const KIND_SKIN: String = "skin"
 const KIND_LABELS: String = "labels"
+const KIND_ACCEL: String = "accel_vignette"
+const KIND_ACCEL_STRENGTH: String = "accel_strength"
 const KINDS: Array[String] = [KIND_LEVEL, KIND_RESTART, KIND_CLOSE, KIND_UPDATE,
 	KIND_CONTROLS, KIND_HANDS, KIND_PITCH, KIND_COMFORT, KIND_BREAK, KIND_FLIGHT_TEST,
 	KIND_REFRESH, KIND_SWIVEL, KIND_FOVEATION, KIND_AUTO_LEVEL, KIND_RETURN, KIND_MAP_PLACE,
-	KIND_MAP_TURN, KIND_CHECKLIST, KIND_RENDER_SCALE, KIND_SKIN, KIND_LABELS]
+	KIND_MAP_TURN, KIND_CHECKLIST, KIND_RENDER_SCALE, KIND_SKIN, KIND_LABELS, KIND_ACCEL, KIND_ACCEL_STRENGTH]
 const TEXT_KEYS: Array[String] = ["tunnel_text", "seed_text", "random_text", "cancel_update_text",
 	"retry_update_text",
 	"right_handed_text", "left_handed_text", "normal_pitch_text", "inverted_pitch_text",
@@ -117,6 +120,8 @@ const BUILT_IN_LABELS: Dictionary = {
 	KIND_RENDER_SCALE: "Render scale",
 	KIND_SKIN: "Skin",
 	KIND_LABELS: "Controller labels",
+	KIND_ACCEL: "Speed-change vignette",
+	KIND_ACCEL_STRENGTH: "Speed-change strength",
 }
 const PLACE_KEYS: Array[String] = ["distance_m", "offset_m"]
 

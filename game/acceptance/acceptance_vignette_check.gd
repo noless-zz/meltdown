@@ -20,6 +20,11 @@ extends RefCounted
 ## The speeds are taken as `main.gd` shows them: the turn of the tick on
 ## screen (none on a snap tick, which the owner excluded, #931) and the speed
 ## interpolated like the rig's pose. It reads the scene; it writes nothing.
+##
+## On presets 1 and 2 the node also shows the speed-change vignette (#1607),
+## which this row does not ask for: its part, `VignetteWiring.accel.shown`, is
+## taken off before judging. A frame where the two together hit full cannot
+## be split, so it is not judged (the `accel_vignette` check covers that part).
 
 const NODE_PATH: NodePath = ^"XRRig/Camera/Vignette"
 ## Slack for float rounding in the shader parameter.
@@ -73,7 +78,18 @@ func sample_main(main: Node, delta: float) -> void:
 	var turn: float = 0.0 if wiring.latest_tick_snapped else turn_rate(previous, current)
 	var speed: float = lerpf(previous.velocity.length(), current.velocity.length(),
 		clampf(session.interpolation_fraction, 0.0, 1.0))
-	sample(number, _presets[number], turn, speed, node.get_strength(), delta, _settle_seconds(main))
+	var accel: float = accel_part(main)
+	if accel > 0.0 and node.get_strength() >= 1.0 - STRENGTH_EPSILON:
+		_last_shown = 1.0  # Capped: the next frame may show any fade.
+		return
+	sample(number, _presets[number], turn, speed, maxf(node.get_strength() - accel, 0.0), delta,
+		_settle_seconds(main))
+
+
+## The speed-change vignette's part of what the node shows (#1607), 0 without one.
+static func accel_part(main: Node) -> float:
+	var wiring: VignetteWiring = main.get("vignette") as VignetteWiring
+	return wiring.accel.shown if wiring != null and wiring.accel != null else 0.0
 
 
 ## Radians per second the ship turned over the one tick between `previous` and `current`.

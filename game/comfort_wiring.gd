@@ -57,6 +57,8 @@ var look_aim: LookAimHead = LookAimHead.new()
 var swivel_choice: int = SwivelChoice.UNSET
 ## The dev menu's Auto-level choice (#1247), an `AutoLevelChoice` UNSET, OFF or ON.
 var auto_level_choice: int = AutoLevelChoice.UNSET
+## The speed-change vignette (#1607): the dev menu sets its switch and slider, `VignetteWiring` shows it.
+var accel: AccelVignette = AccelVignette.new()
 
 var _input_source: LatestInputSource
 ## Where the custom comfort file is read (#806); tests point it at a scratch file.

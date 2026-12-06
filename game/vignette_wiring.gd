@@ -14,16 +14,26 @@ extends RefCounted
 ## A snap turn is shown at once (CMF-3), so the tick that flew it is not
 ## motion the eye follows: its rotation counts as none, and a preset 1 snap
 ## never darkens the view.
+##
+## On presets 1 and 2 the speed-change vignette (`AccelVignette`, #1607) is
+## added on top: the node shows the sum of the two, capped at full.
 
 const NODE_PATH: NodePath = ^"Camera/Vignette"
 
 ## The easing; a rejected file is printed once and the defaults are used, so
 ## the vignette stays on rather than off.
 var feel: VignetteFeel = load_feel(VignetteFeel.DEFAULT_FILE)
-## The strength shown now, 0..1.
+## The strength shown now, 0..1: the rotation and motion row's and the
+## speed-change vignette's together.
 var shown: float = 0.0
-## The strength the active preset asked for this frame, 0..1; for tests.
+## The strength asked for this frame, 0..1, both together; for tests.
 var target: float = 0.0
+## The rotation and motion row's own part of `shown` and `target`.
+var row_shown: float = 0.0
+var row_target: float = 0.0
+## The speed-change vignette; `update` takes the one the comfort wiring holds,
+## whose switch and slider the menu sets.
+var accel: AccelVignette = AccelVignette.new()
 
 
 ## Reads the feel file at `path`; a rejected one is printed and replaced by defaults.
@@ -63,26 +73,35 @@ static func shown_speed(previous: ShipState, current: ShipState, fraction: float
 ## A paused session shows no motion, so its vignette eases away.
 func advance(preset: ComfortPreset, previous: ShipState, current: ShipState, fraction: float,
 		snapped: bool, paused: bool, delta: float) -> float:
+	accel.advance(preset, feel, AccelVignette.change_rate(previous, current), paused, delta)
 	if is_off(preset):
-		target = 0.0
-		shown = 0.0
-		return shown
-	target = 0.0 if paused else ComfortVignette.strength(preset,
+		row_target = 0.0
+		row_shown = 0.0
+		return _join()
+	row_target = 0.0 if paused else ComfortVignette.strength(preset,
 		shown_turn_rate(previous, current, snapped), shown_speed(previous, current, fraction))
-	shown = clampf(feel.step(shown, target, delta), 0.0, 1.0)
-	return shown
+	row_shown = clampf(feel.step(row_shown, row_target, delta), 0.0, 1.0)
+	return _join()
 
 
 ## Moves the shown strength on by one frame of `delta` seconds while the pilot
 ## walks at the home base (#1774, CMF-8): `walk` is the walk's turn in rad/s
 ## (none for a snap) and its speed in m/s, read by the preset's own row.
 func advance_walk(preset: ComfortPreset, walk: Vector2, delta: float) -> float:
+	accel.advance(preset, feel, 0.0, true, delta)  # No ship flies behind the base.
 	if is_off(preset):
-		target = 0.0
-		shown = 0.0
-		return shown
-	target = ComfortVignette.strength(preset, walk.x, walk.y)
-	shown = clampf(feel.step(shown, target, delta), 0.0, 1.0)
+		row_target = 0.0
+		row_shown = 0.0
+		return _join()
+	row_target = ComfortVignette.strength(preset, walk.x, walk.y)
+	row_shown = clampf(feel.step(row_shown, row_target, delta), 0.0, 1.0)
+	return _join()
+
+
+## The two parts together, capped at full; sets and returns `shown`.
+func _join() -> float:
+	target = clampf(row_target + accel.target, 0.0, 1.0)
+	shown = clampf(row_shown + accel.shown, 0.0, 1.0)
 	return shown
 
 
@@ -93,11 +112,14 @@ func advance_walk(preset: ComfortPreset, walk: Vector2, delta: float) -> float:
 ## motion shown, as nothing flies behind the base.
 func update(comfort: ComfortWiring, session: LocalSession, delta: float, rig: Node,
 		walk: Vector2 = Vector2.ZERO) -> void:
+	if comfort.accel != null:
+		accel = comfort.accel
 	if walk != Vector2.ZERO:
 		advance_walk(comfort.preset, walk, delta)
 	else:
 		advance(comfort.preset, session.previous_ship(), session.current_ship(), session.interpolation_fraction,
 			comfort.latest_tick_snapped, session.paused, delta)
+		accel.note(session.get_instance_id(), session.sim.tick)
 	var node: Vignette = rig.get_node_or_null(NODE_PATH) as Vignette if rig != null else null
 	if node != null:
 		node.set_strength(shown)
