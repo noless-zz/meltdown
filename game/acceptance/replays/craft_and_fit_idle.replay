@@ -1,5 +1,6 @@
 # Two seconds of idle input on level 1 of run 12345, for the m4 craft_and_fit step (#1093).
-# The step judges the hub, not the flight, so the replay is short and pins no hash.
+# The steps judge the hub, not the flight, so the replay is short. The header's hash is not read:
+# the final hash on run 12345 is pinned in m1's eyes_same_frame_base, at the replay's own end (#1878).
 meltdown-replay 17
 seed 0
 ships 1
