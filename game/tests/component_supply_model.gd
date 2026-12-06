@@ -69,7 +69,7 @@ static func run(run_seed: int, run_text: String, shafts: ShaftOffer, levels: Lev
 	if plan.error != "":
 		result.error = "run.json: %s" % plan.error
 		return result
-	var state: RunState = RunState.new(plan, shafts)
+	var state: RunState = RunState.new(plan, shafts, null, RunState.NO_FIRST_SHAFT)
 	var granted: Dictionary = {}
 	while not state.is_over():
 		if state.needs_choice():

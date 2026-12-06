@@ -135,6 +135,11 @@ static func begin(main: Node, step: AcceptanceStep) -> void:
 		or step.has_check(CHECK_SHAFT_CHOICE_LOOK) or step.has_check(CHECK_SHAFT_SOUNDS)
 		or step.has_check(CHECK_MENU_AT_SHAFT) or step.has_check(CHECK_AIM_RAY_TARGETS) or flies_on) \
 		if step.run_seed != AcceptanceStep.NO_SEED else null
+	if level_start.run != null and level_start.run.shafts != null:
+		# Every replay was recorded on the plain first level, from before the
+		# first level had a shaft (#1837); the hangar door's step picks one (#1920).
+		level_start.run.state = RunState.new(level_start.run.state.plan, level_start.run.shafts, null,
+			RunState.NO_FIRST_SHAFT)
 	if level_start.run != null:
 		level_start.run.level_rules = RULES_CHECKS.has(moving_check(step)) \
 			or step.has_check(AcceptanceStep.CHECK_COLLECTED) or flies_on  # #1028, #1065, #1084.

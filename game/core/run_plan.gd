@@ -158,10 +158,29 @@ func offer_after(index: int, shafts: ShaftOffer) -> Array[String]:
 	return shafts.draw(level_seed(index))
 
 
-## Generator seed of the level at `index` (1 or more) when it is reached through
-## the shaft `kind`; -1 for index 0, an index outside the plan or an unknown kind.
+## The shafts offered for the first level (#1837, RUN-1): `first_offer` kinds
+## of `shafts`, drawn from the run seed's base, so the same run seed always
+## offers the same ones. Empty for a plan without levels.
+func first_offer(shafts: ShaftOffer) -> Array[String]:
+	if level_count() == 0:
+		var none: Array[String] = []
+		return none
+	return shafts.draw_first(_fold(run_seed))
+
+
+## The first level's shaft when the pilot picks none (#1837): one of
+## `first_offer`, chosen from the run seed. "" for a plan without levels.
+func default_first(shafts: ShaftOffer) -> String:
+	if level_count() == 0:
+		return ""
+	return shafts.default_first(_fold(run_seed))
+
+
+## Generator seed of the level at `index` when it is reached through the shaft
+## `kind` (the first level too since #1837); -1 for an index outside the plan
+## or an unknown kind.
 func level_seed_through(index: int, shafts: ShaftOffer, kind: String) -> int:
-	if index < 1 or index >= level_count():
+	if index < 0 or index >= level_count():
 		return -1
 	return shafts.seed_for(level_seed(index), kind)
 

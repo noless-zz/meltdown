@@ -45,7 +45,7 @@ static func _shafts() -> ShaftOffer:
 ## The robot scales of the first `count` levels of `run_seed` under the
 ## first-offered rule, as a run line writes them (#1173).
 static func _scales(run_seed: int, count: int) -> String:
-	var state: RunState = RunState.new(_plan(run_seed), _shafts())
+	var state: RunState = RunState.new(_plan(run_seed), _shafts(), null, RunState.NO_FIRST_SHAFT)
 	var written: PackedStringArray = []
 	for index: int in count:
 		if state.needs_choice():
@@ -96,7 +96,7 @@ func test_each_level_flown_is_the_runs_next_level() -> String:
 	var plan: RunPlan = _plan(PINNED_SEED)
 	if not flown.completed() or flown.flown != plan.level_count():
 		return "flew %d of %d levels, ended %s" % [flown.flown, plan.level_count(), flown.ended]
-	var state: RunState = RunState.new(plan, _shafts())
+	var state: RunState = RunState.new(plan, _shafts(), null, RunState.NO_FIRST_SHAFT)
 	for index: int in plan.level_count():
 		if state.needs_choice():
 			state.choose(state.offer()[0])

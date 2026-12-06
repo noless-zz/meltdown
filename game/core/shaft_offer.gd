@@ -1,8 +1,8 @@
 class_name ShaftOffer
 extends RefCounted
 
-## The shafts a player may take between levels, each with shown risks and
-## rewards (RUN-1, CRF-7, #927), read from `data/run/shafts.json` so a new
+## The shafts a player may take between levels, and into the first level
+## (#1837), each with shown risks and rewards (RUN-1, CRF-7, #927), read from `data/run/shafts.json` so a new
 ## shaft is a data entry, not code (ARC-4). Core opens no files, so the caller
 ## hands the text to `build`.
 ##
@@ -16,12 +16,16 @@ extends RefCounted
 ##   is `offer_min + h % (offer_max - offer_min + 1)`. Each pick steps
 ##   `h = fmix32(h + seed_salt)` and takes `h % remaining` from the kinds not yet
 ##   offered, in file order, so one offer never repeats a kind.
+## - The first level's offer from input seed `s` (#1837) starts at
+##   `h = fmix32(s XOR seed_salt)` and has `first_offer` kinds, picked as above.
+##   Its default, taken when the pilot picks none, is the offered kind at
+##   position `fmix32((s XOR seed_salt) + 1) % first_offer`.
 ## - The level reached through the kind at file position `k` from base seed `b`
 ##   has seed `fmix32(b + (k + 1) * seed_salt)`. The salt is odd and `fmix32` a
 ##   bijection, so different shafts give different seeds.
 
 ## Every key of the data file's top level and of one shaft entry.
-const KEYS: Array[String] = ["offer_min", "offer_max", "seed_salt", "shafts"]
+const KEYS: Array[String] = ["offer_min", "offer_max", "first_offer", "seed_salt", "shafts"]
 const SHAFT_KEYS: Array[String] = ["kind", "label", "risk", "reward"]
 const RISK_KEYS: Array[String] = ["robot_count", "alarm"]
 const REWARD_KEYS: Array[String] = ["tier_weights"]
@@ -35,7 +39,9 @@ const MULTIPLIER_MAX: float = 10.0
 ## Fewest and most shafts in one offer, within 2..3 (RUN-1).
 var offer_min: int = 2
 var offer_max: int = 3
-## Odd integer, 1..2^32 - 1, used by both mixes above.
+## Shafts offered for the first level (#1837), 1..the number of kinds.
+var first_offer: int = 3
+## Odd integer, 1..2^32 - 1, used by every mix above.
 var seed_salt: int = 1
 ## Shaft kinds in file order; the order is part of the seed mix.
 var kinds: Array[String] = []
@@ -67,7 +73,31 @@ func draw(input: int) -> Array[String]:
 	if kinds.is_empty():
 		return offered
 	var h: int = RunPlan.fmix32((input + seed_salt) & RunPlan.MASK_32)
-	var size: int = offer_min + h % (offer_max - offer_min + 1)
+	return _pick(h, offer_min + h % (offer_max - offer_min + 1))
+
+
+## The `first_offer` kinds offered for the first level from input seed `input`
+## (#1837), never repeated.
+func draw_first(input: int) -> Array[String]:
+	if kinds.is_empty():
+		var none: Array[String] = []
+		return none
+	return _pick(RunPlan.fmix32((input ^ seed_salt) & RunPlan.MASK_32), first_offer)
+
+
+## The kind of `draw_first(input)` a first level takes when none is picked
+## (#1837); "" without kinds.
+func default_first(input: int) -> String:
+	var offered: Array[String] = draw_first(input)
+	if offered.is_empty():
+		return ""
+	return offered[RunPlan.fmix32(((input ^ seed_salt) + 1) & RunPlan.MASK_32) % offered.size()]
+
+
+## `size` kinds from the pool in file order, stepping `h` before each pick.
+func _pick(start: int, size: int) -> Array[String]:
+	var offered: Array[String] = []
+	var h: int = start
 	var pool: Array[String] = kinds.duplicate()
 	for i: int in size:
 		h = RunPlan.fmix32((h + seed_salt) & RunPlan.MASK_32)
@@ -96,11 +126,12 @@ func _parse(text: String) -> String:
 	var message: String = _check_keys(data, KEYS, "")
 	if message != "":
 		return message
-	for key: String in ["offer_min", "offer_max", "seed_salt"]:
+	for key: String in ["offer_min", "offer_max", "first_offer", "seed_salt"]:
 		if not _is_whole(data[key]):
 			return "key \"%s\" must be a whole number" % key
 	offer_min = int(data["offer_min"])
 	offer_max = int(data["offer_max"])
+	first_offer = int(data["first_offer"])
 	seed_salt = int(data["seed_salt"])
 	if offer_min < OFFER_FEWEST or offer_min > offer_max:
 		return "key \"offer_min\" is %d, must be %d to offer_max (%d)" % [offer_min, OFFER_FEWEST, offer_max]
@@ -117,6 +148,8 @@ func _parse(text: String) -> String:
 			return message
 	if kinds.size() < offer_max:
 		return "key \"shafts\" has %d kinds, offer_max needs %d" % [kinds.size(), offer_max]
+	if first_offer < 1 or first_offer > kinds.size():
+		return "key \"first_offer\" is %d, must be 1 to the %d kinds" % [first_offer, kinds.size()]
 	return ""
 
 
