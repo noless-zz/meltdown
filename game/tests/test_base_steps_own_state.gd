@@ -15,12 +15,16 @@ const BASE_PATH: String = "res://acceptance/suites/m6/base.json"
 const M4_PATH: String = "res://acceptance/suites/m4.json"
 ## The m6 base steps that choose stations and press rows (the ones the device
 ## run of 4 Dec failed on); each must name its own comfort preset. Not here:
-## launch_fade and launch_ask, which live in other lanes' suite parts and name
-## no preset yet (#1891); logbook_look, folded into log_billboard when the
-## Logbook's console lost its gauges (#1827).
+## logbook_look, folded into log_billboard when the Logbook's console lost its
+## gauges (#1827).
 const PRESET_STEPS: Array[String] = ["hub_stations", "fit_move", "ship_summary", "fitting_ship", "fitting_look",
 	"workbench_tree", "workbench_look", "workbench_compare", "locker_look", "craft_moment", "hub_boards",
 	"base_launch"]
+## Launch steps that failed with the base steps on 4 Dec but live in other
+## lanes' suite parts (ship.json, effects.json). They also name their own preset
+## and fly in one scene after presets 4 and 1 (#1891), apart from the base part
+## so that the slow one-scene base run does not grow.
+const LAUNCH_STEPS: Array[String] = ["launch_fade", "launch_ask"]
 ## Base steps left out of the one-scene run, with the reason and the issue that
 ## covers it (#1878 criterion 3). None today: every step of the part passes in
 ## sequence here. A step whose check only times frames on the headset (such as
@@ -63,14 +67,15 @@ static func _steps() -> Dictionary[String, AcceptanceStep]:
 		all.append_array(m6[0].steps)
 	all.append_array(AcceptanceSuite.load_file(M4_PATH).steps)
 	for step: AcceptanceStep in all:
-		if (base_ids().has(step.id) or step.id == LAST_STEP) and not found.has(step.id):
+		var wanted: bool = base_ids().has(step.id) or step.id == LAST_STEP or LAUNCH_STEPS.has(step.id)
+		if wanted and not found.has(step.id):
 			found[step.id] = step
 	return found
 
 
 func test_every_base_step_names_its_own_comfort_preset() -> String:
 	var found: Dictionary[String, AcceptanceStep] = _steps()
-	for id: String in PRESET_STEPS + ([LAST_STEP] as Array[String]):
+	for id: String in PRESET_STEPS + LAUNCH_STEPS + ([LAST_STEP] as Array[String]):
 		if not found.has(id):
 			return "no step %s in m6 or m4" % id
 		if found[id].preset == AcceptanceStep.NO_PRESET:
@@ -84,6 +89,16 @@ func test_every_base_step_passes_in_one_scene_after_preset_4_then_1_with_scratch
 	var ids: Array[String] = base_ids() + ([LAST_STEP] as Array[String])
 	for preset: int in PRESETS_BEFORE:
 		var problem: String = _run_sequence(preset, ids)
+		if problem != "":
+			return "after preset %d: %s" % [preset, problem]
+	return ""
+
+
+## launch_fade and launch_ask fly the preset they name, not the one left by
+## the scene before, and leave no scratch files (#1891 criterion 2).
+func test_the_launch_steps_pass_in_one_scene_after_preset_4_then_1_with_scratch_files_left() -> String:
+	for preset: int in PRESETS_BEFORE:
+		var problem: String = _run_sequence(preset, LAUNCH_STEPS)
 		if problem != "":
 			return "after preset %d: %s" % [preset, problem]
 	return ""
