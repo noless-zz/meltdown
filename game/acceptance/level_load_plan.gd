@@ -5,13 +5,16 @@ extends RefCounted
 ## PRF-7, ARC-4), read from `acceptance/checks/level_load.json`, so the budget
 ## and the levels are data and not code.
 ##
-## `run_seeds` name runs; each one loads that run's deepest level, the last of
-## its plan, reached through `shaft`, the way `RunWiring` builds it: the shaft's
-## seed and its robot count scale. The busiest shaft gives the heaviest load. A
-## run's plan is the seeded 3-5 draw every run had before runs grew with
-## finished runs (#1889, `RunPlan.legacy_count`), so the step keeps timing the
-## same depth-5 loads as before; a run seed whose draw is shorter than 5 is
-## refused, so the step never quietly times a shallow level.
+## `run_seeds` name runs; each one loads two of that run's levels, reached
+## through `shaft`, the way `RunWiring` builds them: the shaft's seed and its
+## robot count scale. The busiest shaft gives the heaviest load. Runs grow with
+## finished runs (#1889, RUN-1), so the deepest level a run can now reach is the
+## run file's `cap`: each run seed loads its level at that depth, the heaviest
+## load a player can meet (#1911). It also loads depth 5 (`TRACKED_DEPTH`), the
+## deepest level of the old 3-5 draw, which the step timed before #1911, so the
+## device numbers stay comparable across the change. A level's seed depends only
+## on the run seed and its index, so depth 5 of a capped run is the same level
+## the old 5-level run loaded.
 ## `levels` adds named level files, such as the stress level (PRF-8).
 ##
 ## The budget lives here and not in the step because a new step key would edit
@@ -23,6 +26,8 @@ const KEYS: Array[String] = ["budget_seconds", "run_seeds", "shaft", "levels"]
 const FEWEST_RUN_SEEDS: int = 3
 ## Largest whole number a JSON double holds exactly.
 const MAX_EXACT_SEED: float = 9007199254740992.0
+## The depth timed before #1911, kept so device timings compare across it.
+const TRACKED_DEPTH: int = RunPlan.LEGACY_MAX_LEVELS
 
 var budget_seconds: float = 0.0
 var run_seeds: Array[int] = []
@@ -47,10 +52,11 @@ static func parse_json(text: String) -> LevelLoadPlan:
 	return plan
 
 
-## Every load the step times, in order, as {"label", "source", "shaft"}: the
-## deepest level of each run seed through the plan's shaft, then each level
-## file. `shaft` is "" for a level flown alone, which gets no run rules. Empty,
-## with `error` set, when a run or the shaft cannot be used.
+## Every load the step times, in order, as {"label", "source", "shaft"}: for
+## each run seed, its level at `TRACKED_DEPTH` and at the cap's depth through
+## the plan's shaft, then each level file. `shaft` is "" for a level flown
+## alone, which gets no run rules. Empty, with `error` set, when a run or the
+## shaft cannot be used.
 func loads(run_text: String, shafts: ShaftOffer) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	if error != "":
@@ -61,20 +67,34 @@ func loads(run_text: String, shafts: ShaftOffer) -> Array[Dictionary]:
 		return found
 	var robot_scale: float = float((shafts.risks[shaft] as Dictionary)["robot_count"])
 	for run_seed: int in run_seeds:
-		var run: RunPlan = RunPlan.build_saved(run_seed, run_text, 0)
+		var run: RunPlan = deepest_run(run_seed, run_text)
 		if run.error != "":
 			error = "run.json: %s" % run.error
 			return []
-		if run.level_count() != RunPlan.LEGACY_MAX_LEVELS:
-			error = "run_seeds: run %d has %d levels, not the deepest run's %d" \
-				% [run_seed, run.level_count(), RunPlan.LEGACY_MAX_LEVELS]
-			return []
-		var last: int = run.level_count() - 1
-		var level_seed: int = run.level_seed_through(last, shafts, shaft)
-		found.append({"label": "run %d level %d seed %d" % [run_seed, run.depth(last), level_seed],
-			"source": LevelSwitch.seed_source(level_seed, robot_scale, run.depth(last)), "shaft": shaft})
+		for depth: int in depths(run.level_count()):
+			var index: int = depth - 1
+			var level_seed: int = run.level_seed_through(index, shafts, shaft)
+			found.append({"label": "run %d level %d seed %d" % [run_seed, depth, level_seed],
+				"source": LevelSwitch.seed_source(level_seed, robot_scale, depth), "shaft": shaft})
 	for level_name: String in levels:
 		found.append({"label": "level %s" % level_name, "source": LevelSwitch.path_for(level_name), "shaft": ""})
+	return found
+
+
+## The longest run `run_seed` can be under the run file: the run after enough
+## finished runs that every curve has reached the cap (RUN-1).
+static func deepest_run(run_seed: int, run_text: String) -> RunPlan:
+	return RunPlan.build(run_seed, run_text, 2 * RunPlan.MOST_LEVELS)
+
+
+## The depths timed for a run of `deepest` levels, shallowest first:
+## `TRACKED_DEPTH` when the run reaches it, and `deepest` itself.
+static func depths(deepest: int) -> Array[int]:
+	var found: Array[int] = []
+	if deepest > TRACKED_DEPTH:
+		found.append(TRACKED_DEPTH)
+	if deepest > 0:
+		found.append(deepest)
 	return found
 
 
