@@ -6,11 +6,11 @@ extends RefCounted
 ## passes; and seeds 0 to 999 with the shipped robot data pass every check.
 
 const SeedSweep := preload("res://tests/seed_sweep.gd")
+const SweepTimeGuard := preload("res://tests/sweep_time_guard.gd")
 const SHIP_RADIUS: float = 1.0
 ## Drone-sized: 0.8 m, so the clearance is 2.8 m.
 const RADII: Dictionary[String, int] = {"drone": 800}
 const SEEDS: int = 1000
-const TIME_LIMIT_MS: int = 30000
 
 
 ## Box 0: a 10 m tunnel along -z from 0 to -30; box 1 joins it from -29 to
@@ -132,12 +132,18 @@ func test_the_plan_gives_radii_by_id() -> String:
 
 
 func test_seeds_0_to_999_with_robots_pass_every_check() -> String:
-	var result: Dictionary = SeedSweep.run(0, SEEDS)
+	# Timed seed by seed against the machine, not a fixed total (#1917).
+	var guard: SweepTimeGuard = SweepTimeGuard.new()
+	guard.start()
+	var result: Dictionary = SeedSweep.run(0, SEEDS, SeedSweep.MODULE_COUNT, SeedSweep.KEPT_FAILURES,
+			{}, 1, guard.on_seed)
+	var seed_time: Dictionary = guard.finish()
 	print(SeedSweep.summary(result))
+	print(SweepTimeGuard.line(seed_time))
 	if result["failed"] != 0:
 		return "%s; first failures: %s" % [SeedSweep.summary(result), result["failures"]]
 	if not result["by_check"].has("robots"):
 		return "the summary does not count robots: %s" % SeedSweep.summary(result)
 	if result["robots"] < SEEDS:
 		return "only %d robots placed over %d seeds" % [result["robots"], SEEDS]
-	return "" if result["ms"] < TIME_LIMIT_MS else "took %d ms" % result["ms"]
+	return SweepTimeGuard.judge(seed_time)
