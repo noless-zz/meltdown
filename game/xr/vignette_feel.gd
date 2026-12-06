@@ -10,19 +10,43 @@ extends RefCounted
 ## View only: it turns one number into another and never reads input or ship
 ## state (ARC-3, CMF-6). The time constant is a guess for the headset session
 ## and lives in `res://xr/vignette_feel.json` so the owner can tune it.
+##
+## The same file holds the speed-change vignette's numbers (#1607,
+## `AccelVignette`): the change of velocity at which it starts and reaches
+## full, its strongest closing before the menu's slider moves it, and how
+## fast it closes and opens again. Also guesses for the headset session.
 
 const DEFAULT_FILE: String = "res://xr/vignette_feel.json"
 
 ## Seconds for the shown strength to cover about 63% of the way to the asked
 ## strength, 0.01..2.
 var smooth_seconds: float = 0.15
+## Change of velocity, metres per second squared, below which the
+## speed-change vignette stays open: the ship's ordinary thrust from rest is
+## 40 (FLT-1), boosting and a coasting stop from boost speed about 70.
+var accel_start_m_per_s2: float = 20.0
+## Change of velocity at which the speed-change vignette reaches its strongest.
+var accel_full_m_per_s2: float = 80.0
+## The strongest closing, 0.1..1, before the menu's slider moves it.
+var accel_strongest: float = 0.5
+## Seconds for the speed-change vignette to cover about 63% of the way when
+## it closes, and when it opens again. Closing is quick so a jolt is met at
+## once; opening is slower so it does not flicker between two thrust pulses.
+var accel_close_seconds: float = 0.03
+var accel_open_seconds: float = 0.4
 
 ## Every key of the data file, with the same name as the field it sets.
-const KEYS: Array[String] = ["smooth_seconds"]
+const KEYS: Array[String] = ["smooth_seconds", "accel_start_m_per_s2", "accel_full_m_per_s2",
+	"accel_strongest", "accel_close_seconds", "accel_open_seconds"]
 
 ## Allowed range of each key, inclusive: [minimum, maximum].
 const RANGES: Dictionary[String, Array] = {
 	"smooth_seconds": [0.01, 2.0],
+	"accel_start_m_per_s2": [0.0, 1000.0],
+	"accel_full_m_per_s2": [0.1, 2000.0],
+	"accel_strongest": [0.1, 1.0],
+	"accel_close_seconds": [0.01, 2.0],
+	"accel_open_seconds": [0.01, 5.0],
 }
 
 ## Set when the text was rejected; empty otherwise.
@@ -64,6 +88,8 @@ static func parse_json(text: String) -> VignetteFeel:
 		if float(value) < low or float(value) > high:
 			return _rejected("key \"%s\" is %s, must be within %s..%s" % [key, value, low, high])
 		feel.set(key, float(value))
+	if feel.accel_full_m_per_s2 <= feel.accel_start_m_per_s2:
+		return _rejected("key \"accel_full_m_per_s2\" must be above accel_start_m_per_s2")
 	return feel
 
 

@@ -10,6 +10,8 @@
 		{"kind": "hands", "label": "Hands", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "pitch", "label": "Pitch", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "foveation", "label": "Foveation", "places": ["mine", "base", "shaft", "end"]},
+		{"kind": "accel_vignette", "label": "Speed-change vignette", "places": ["mine", "base", "shaft", "end"]},
+		{"kind": "accel_strength", "label": "Speed-change strength", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "level", "label": "Level", "places": ["mine"]},
 		{"kind": "restart", "label": "Restart level", "places": ["mine"]},
 		{"kind": "return", "label": "Return to base", "places": ["mine"]},
@@ -23,7 +25,7 @@
 		{"kind": "close", "label": "Close", "places": ["mine", "base", "shaft", "end"]}
 	],
 	"sections": [
-		{"label": "Comfort", "entries": ["comfort", "break", "refresh", "swivel", "auto_level", "foveation"]},
+		{"label": "Comfort", "entries": ["comfort", "break", "refresh", "swivel", "auto_level", "accel_vignette", "accel_strength", "foveation"]},
 		{"label": "Controls", "entries": ["controls", "hands", "pitch", "labels"]},
 		{"label": "Mine", "entries": ["level", "restart", "return", "flight_test"]},
 		{"label": "Display", "entries": ["map_place", "map_turn", "render_scale", "skin"]}
@@ -38,6 +40,8 @@
 			"refresh": "menu/refresh",
 			"swivel": "menu/swivel",
 			"auto_level": "menu/auto_level",
+			"accel_vignette": "menu/accel_vignette",
+			"accel_strength": "menu/accel_strength",
 			"controls": "menu/controls",
 			"hands": "menu/hands",
 			"pitch": "menu/pitch",

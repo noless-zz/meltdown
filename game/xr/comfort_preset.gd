@@ -72,7 +72,9 @@ enum CockpitKind { SOLID_SMALL_WINDOWS, SOLID_WIDE_CANOPY, OPEN_CANOPY, MINIMAL_
 @export_file("*.json") var cockpit_file: String = "res://xr/cockpits/glass.json"
 
 @export_group("Acceleration feel")
-## Eases the shown acceleration in and out; the simulated speed is unchanged.
+## Softened: the edge of view closes in while the speed changes fast
+## (`AccelVignette`, #1607), with a switch and a strength slider in the menu.
+## On at presets 1 and 2 only. The simulated speed is unchanged (CMF-6).
 @export var acceleration_softening: bool = false
 ## Lets the view lag behind sudden changes of velocity, then settle.
 @export var inertia_drift: bool = false

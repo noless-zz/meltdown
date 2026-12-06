@@ -114,7 +114,7 @@ func _init(p_scheme: ControlSchemeSwitch = null, p_mapping: ThumbstickMapping = 
 	entries = [_update_entry, _comfort_entry, _break_entry,
 		refresh if refresh != null else no_refresh, swivel, DevMenuAutoLevel.started(p_comfort), _controls,
 		DevMenuFoveation.new(p_foveation), DevMenuMap.new(), DevMenuSkin.started(), DevMenuRenderScale.new(), _restarts, _return, DevMenuChecklist.new(),
-		DevMenuLabels.new(), close]
+		DevMenuLabels.new(), DevMenuAccelVignette.new(p_comfort), close]
 
 
 ## Hangs `p_menu` under `rig` (none in some tests). `restart` flies

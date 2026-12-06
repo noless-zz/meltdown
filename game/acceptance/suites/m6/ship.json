@@ -78,6 +78,14 @@
 			"checks": ["final_hash", "ship_alive", "reactor_solid", "no_script_errors"],
 			"expected_hash": 2068330045,
 			"screenshot_at_ticks": [62]
+		},
+		{
+			"id": "accel_vignette",
+			"replay": "res://acceptance/replays/m1_afterburner.replay",
+			"preset": 1,
+			"checks": ["final_hash", "no_script_errors", "accel_vignette"],
+			"expected_hash": 319791679,
+			"screenshot_at_ticks": [385]
 		}
 	]
 }

@@ -464,6 +464,23 @@
 					{"shape": "disc", "size": [0.24, 0.24], "at": [0.0, 0.0]}
 				]
 			},
+			"accel_vignette": {
+				"color": [0.7, 0.78, 0.85],
+				"parts": [
+					{"shape": "ring", "size": [0.9, 0.9], "at": [0.0, 0.0]},
+					{"shape": "tri", "size": [0.3, 0.26], "at": [-0.12, 0.0], "turn_deg": -90.0},
+					{"shape": "tri", "size": [0.3, 0.26], "at": [0.14, 0.0], "turn_deg": -90.0}
+				]
+			},
+			"accel_strength": {
+				"color": [0.7, 0.78, 0.85],
+				"parts": [
+					{"shape": "rect", "size": [0.16, 0.3], "at": [-0.3, -0.25]},
+					{"shape": "rect", "size": [0.16, 0.55], "at": [0.0, -0.125]},
+					{"shape": "rect", "size": [0.16, 0.8], "at": [0.3, 0.0]},
+					{"shape": "tri", "size": [0.26, 0.2], "at": [0.0, 0.36], "turn_deg": -90.0}
+				]
+			},
 			"auto_level": {
 				"color": [0.7, 0.78, 0.85],
 				"parts": [
