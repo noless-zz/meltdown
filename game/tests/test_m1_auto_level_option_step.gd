@@ -70,7 +70,10 @@ func test_the_shipped_step_passes_and_restores_the_choice() -> String:
 	if absf(float(measurements.get("released_on_deg", 0.0))) < AcceptanceAutoLevelCheck.TARGET_DEG \
 			or absf(float(measurements.get("after_on_deg", 99.0))) > AcceptanceAutoLevelCheck.LEVEL_DEG:
 		return "measurements %s" % measurements
-	if result[3] != [AutoLevelChoice.UNSET, false]:
+	# The step's preset 4 is put back to the start preset after it (#1890), so the scene levels as
+	# that preset does with no choice made.
+	var start_levels: bool = ComfortPresetFiles.load_number(ComfortPresetFiles.START_NUMBER).levels_roll()
+	if result[3] != [AutoLevelChoice.UNSET, start_levels]:
 		return "the scene was left with choice and levelling %s" % str(result[3])
 	return ""
 
