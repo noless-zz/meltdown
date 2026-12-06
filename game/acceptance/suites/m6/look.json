@@ -125,6 +125,16 @@
 			"expected_hash": 1960961122
 		},
 		{
+			"id": "exit_iris",
+			"seed": 43,
+			"replay": "res://acceptance/replays/bot_generated_escape.replay",
+			"checks": ["level_hash", "outcome", "exit_iris", "no_script_errors"],
+			"expected_level_hash": 3706737968,
+			"expected_outcome": "ESCAPED",
+			"screenshot_at_ticks": [60, 150, 4646, 4706],
+			"screenshot_at_end": true
+		},
+		{
 			"id": "gate_lip",
 			"seed": 57,
 			"preset": 1,
