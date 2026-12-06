@@ -69,6 +69,10 @@ func new_session() -> LocalSession:
 	var alarm: Alarm = _replay.alarm_rules
 	if alarm != null and session.sim.set_alarm_rules(alarm, alarm.risk) == "":
 		session.replay.alarm_rules = alarm.with_risk(alarm.risk)
+	# Rolled primary drops (#1918) hash each roll, so a replay recorded with a
+	# rolls table flies, and hashes, its drops unrolled without it.
+	if _replay.primary_rolls != null and session.sim.set_primary_rolls(_replay.primary_rolls) == "":
+		session.replay.primary_rolls = _replay.primary_rolls
 	return session
 
 

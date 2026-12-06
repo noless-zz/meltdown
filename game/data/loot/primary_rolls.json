@@ -1,0 +1,10 @@
+{
+	"modifier_counts": [4, 3, 2, 1],
+	"modifiers": [
+		{"key": "fire_interval_ticks", "tag": "Rapid", "low": 0.7, "high": 0.9, "weight": 3},
+		{"key": "damage", "tag": "Heavy", "low": 1.1, "high": 1.4, "weight": 3},
+		{"key": "shot_radius", "tag": "Broad", "low": 0.1, "high": 0.3, "weight": 2},
+		{"key": "projectile_speed", "tag": "Swift", "low": 1.1, "high": 1.3, "weight": 2},
+		{"key": "energy_cost", "tag": "Lean", "low": 0.6, "high": 0.85, "weight": 2}
+	]
+}

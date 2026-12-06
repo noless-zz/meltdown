@@ -36,7 +36,8 @@ static func advance(sim: Sim) -> void:
 ## Removes robots whose hull reached zero this tick, keeping the order of
 ## the rest, so robot indices stay in spawn order. Each leaves its salvage, in
 ## robot order, with a SALVAGE_DROPPED event after the tick's other events,
-## credited to the ship `killers` names (robot index to ship index).
+## credited to the ship `killers` names (robot index to ship index). A primary
+## weapon part carries the roll the run's rolls table draws for it (#1918).
 static func remove_destroyed(sim: Sim, killers: Dictionary) -> void:
 	var kept: Array[RobotState] = []
 	for r: int in sim.robots.size():
@@ -44,9 +45,11 @@ static func remove_destroyed(sim: Sim, killers: Dictionary) -> void:
 		if robot.is_alive():
 			kept.append(robot)
 			continue
+		var serial: int = sim.robot_serials.get(robot, -1)
 		var item: SalvageItem = SalvageItem.dropped_by(robot,
-			sim.salvage_rules.drop_delay_ticks, sim.run_seed, sim.robot_serials.get(robot, -1))
+			sim.salvage_rules.drop_delay_ticks, sim.run_seed, serial)
 		if item != null:
+			item.roll = sim.rules.roll_drop(item.part_id, sim.run_seed, serial)
 			sim.salvage.append(item)
 			sim.last_events.append(SimEvent.new(SimEvent.Kind.SALVAGE_DROPPED,
 				killers.get(r, 0), sim.salvage.size() - 1, item.position))

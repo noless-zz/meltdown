@@ -47,6 +47,7 @@ static func _take(sim: Sim, from: Array[Vector3]) -> void:
 			var item: SalvageItem = sim.salvage[best]
 			taken[best] = true
 			any = true
+			ship.weapons.push_hold_roll(item.roll, ship.hold.size())
 			ship.hold.append(item.part_id)
 			sim.last_events.append(SimEvent.new(SimEvent.Kind.SALVAGE_COLLECTED, i,
 				best, item.position))

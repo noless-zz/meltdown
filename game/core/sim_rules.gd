@@ -24,6 +24,9 @@ var look_aim: LookAim = LookAim.new()
 ## How shots of ships with the aim assist module bend (CMB-7, #1096). Not part
 ## of the hash, like `look_aim`.
 var aim_assist: AimAssist = AimAssist.new()
+## The table dropped primary weapons roll from (#1918), or null: nothing rolls.
+## Not hashed: what it rolls shows in each part's own state (`SalvageItem.roll`).
+var primary_rolls: PrimaryRolls = null
 ## Part id to the weapon that part is (SLV-1, ARC-4). Read through `part` and
 ## `part_ids`; part of the sim's hash while non-empty.
 var _parts: Dictionary[String, WeaponDef] = {}
@@ -91,6 +94,26 @@ func set_aim_assist(assist: AimAssist, locked: bool) -> String:
 		return "aim assist is not resolved"
 	aim_assist = assist
 	return ""
+
+
+## Sets the rolls table, or null for none. Returns "" or the problem, changing nothing.
+func set_primary_rolls(table: PrimaryRolls, locked: bool) -> String:
+	if locked:
+		return "the rolls table is set before the first tick"
+	if table != null and table.error != "":
+		return "the rolls table is not resolved"
+	primary_rolls = table
+	return ""
+
+
+## The roll a drop of part `id` by the robot with spawn number `serial` in a
+## run with `run_seed` carries (#1918): null without a rolls table, and for a
+## part that is not a primary weapon of the catalogue, since secondaries never roll.
+func roll_drop(id: String, run_seed: int, serial: int) -> WeaponRoll:
+	var weapon: WeaponDef = part(id)
+	if primary_rolls == null or weapon == null or weapon.is_secondary():
+		return null
+	return primary_rolls.roll(run_seed, serial)
 
 
 ## The weapon part `id` is, or null if the catalogue has no such part.

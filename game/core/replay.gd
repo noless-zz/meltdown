@@ -51,7 +51,7 @@ extends RefCounted
 ##     components {"pickup_reach":2.5}
 ##     rescue {"hold_seconds":2.0,"miners":[...],...}
 ##                              optional (version 18): `ReplayRulesLine`
-##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; a reactor grant in `components` is 23, repairs 26
+##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; a reactor grant in `components` is 23, repairs 26
 ##     inputs                   end of header
 ##     0 0 -1000 0 250 0 1 0 1 0 0
 ##                              one line per tick: thrust x y z, turn x y z,
@@ -71,7 +71,7 @@ extends RefCounted
 ## Blank lines and lines starting with `#` are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 27
+const FORMAT_VERSION: int = 28
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1
@@ -117,6 +117,7 @@ var rescue_rules: MinerRescue = null
 var miners: Array[Vector3i] = []
 var alarm_rules: Alarm = null
 var crew: CrewBonus = null
+var primary_rolls: PrimaryRolls = null  # Rolled primary drops (#1918); null rolls nothing.
 ## One entry per tick; each entry is an Array[ShipInput] with one input per ship.
 var frames: Array[Array] = []
 ## Set by `from_text` and `load_file` when the text could not be parsed.
@@ -162,8 +163,7 @@ func run() -> Sim:
 	if parts_problem != "":
 		run_error = parts_problem
 		return null
-	if salvage_rules != null:
-		sim.set_salvage_rules(salvage_rules)
+	if salvage_rules != null: sim.set_salvage_rules(salvage_rules)
 	ReplayAimLine.apply(self, sim)
 	ReplayRulesLine.apply(self, sim)
 	for index: int in frames.size():

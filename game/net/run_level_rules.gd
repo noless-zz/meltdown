@@ -21,10 +21,14 @@ extends RefCounted
 ## The pickup file's `reactor_grant` (#1540, `ReactorGrant`) is taken at the
 ## level's run depth, so a deeper reactor grants more; a grant naming a kind
 ## no file gives logs one line and is left out.
+##
+## Dropped primaries roll their modifiers from `ROLLS_FILE` (#1918,
+## `PrimaryRolls`); a rejected table logs one line and drops are unrolled.
 
 const COMPONENTS_DIR: String = ComponentList.COMPONENTS_DIR
 const RESCUE_FILE: String = "res://data/miners/rescue.json"
 const ALARM_FILE: String = "res://data/alarm/alarm.json"
+const ROLLS_FILE: String = "res://data/loot/primary_rolls.json"
 const LOG_PREFIX: String = "Meltdown: run level"
 
 ## The rules read, or null for a feature that is off.
@@ -36,6 +40,8 @@ var alarm_risk: float = 1.0
 ## The crew's salvage slots and seconds before meltdown (#1386, CRW-1); null
 ## or zero adds nothing, so the sim, the replay and the hash stay as they were.
 var crew: CrewBonus = null
+## The table dropped primaries roll from (#1918), or null: drops are unrolled.
+var rolls: PrimaryRolls = null
 
 
 ## Reads the component kinds and pickup rules from `components_dir` and the
@@ -53,6 +59,7 @@ static func load_files(components_dir: String = COMPONENTS_DIR,
 	rules.rescue = read_rescue(rescue_file)
 	rules.alarm = read_alarm(alarm_file)
 	rules.alarm_risk = p_alarm_risk
+	rules.rolls = read_rolls(ROLLS_FILE)
 	return rules
 
 
@@ -102,6 +109,16 @@ static func read_rescue(path: String) -> MinerRescue:
 	return rules
 
 
+## The rolls table, or null after logging why (#1918).
+static func read_rolls(path: String) -> PrimaryRolls:
+	if not FileAccess.file_exists(path):
+		return _off("rolled drops", "%s: file not found" % path)
+	var table: PrimaryRolls = PrimaryRolls.parse_json(FileAccess.get_file_as_string(path))
+	if table.error != "":
+		return _off("rolled drops", "%s: %s" % [path, table.error])
+	return table
+
+
 ## The alarm rules, or null after logging why.
 static func read_alarm(path: String) -> Alarm:
 	if not FileAccess.file_exists(path):
@@ -132,6 +149,8 @@ func install(session: LocalSession, level: LevelDef) -> LocalSession:
 			session.replay.crew = crew
 		else:
 			print("%s: %s; flying without the crew's bonus" % [LOG_PREFIX, crew_problem])
+	if rolls != null and session.sim.set_primary_rolls(rolls) == "":
+		session.replay.primary_rolls = rolls
 	return session
 
 
