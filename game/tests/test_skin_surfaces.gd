@@ -157,8 +157,10 @@ func test_ship_hull_takes_the_test_pack_live_and_gives_it_back() -> String:
 	if problem == "":
 		problem = _pixel(hull.albedo_texture, "hull")
 	if problem == "" and not (hull.normal_enabled and hull.roughness_texture != null and hull.emission_enabled
-			and hull.emission_texture != null and hull.uv1_triplanar):
+			and hull.emission_texture != null):
 		problem = "the hull misses one of the pack's textures"
+	if problem == "" and hull.uv1_triplanar:
+		problem = "the hull's textures are laid triplanar, not along the ship (#1905)"
 	var tile: float = float(Skins.slot_list()["targets"][Skins.SHIP_TARGET]["tile_m"])
 	if problem == "" and not hull.uv1_scale.is_equal_approx(Vector3.ONE / tile):
 		problem = "the hull's texture does not repeat every %s m" % tile

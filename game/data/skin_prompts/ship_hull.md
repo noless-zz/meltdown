@@ -6,6 +6,11 @@ method is in `docs/skins.md`.
 - Size: **512 x 512 pixels** (`texture_px` in `data/skins/slots.json`).
 - Tiling: **seamless in both directions**, 1 m of hull per repeat.
 - Where it is seen: The outside of the pilot's own ship: the canopy frame from inside and the whole ship on its cradle at the home base.
+- How it lies (#1905): **left to right is nose to tail**, **top to bottom runs round the
+  body** (spine, right side, belly, left side) and across the wings from the left tip to the
+  right. One repeat covers 1 m each way: about two repeats along the 1.9 m ship and three
+  round its body. Draw seams that should run the length of the ship as horizontal lines.
+  `docs/skins.md` has the details.
 
 ## Readability
 
@@ -27,7 +32,7 @@ own pattern for it.
 ## Prompt
 
 ```text
-seamless tileable texture, painted metal spacecraft hull plating, large riveted panels, chipped pale grey and muted teal paint, light grime along seams, flat even lighting, orthographic, no shadows
+seamless tileable texture, painted metal spacecraft hull plating, long horizontal riveted panels, chipped pale grey and muted teal paint, light grime along seams, flat even lighting, orthographic, no shadows
 ```
 
 ## Negative prompt

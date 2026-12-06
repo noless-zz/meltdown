@@ -133,9 +133,11 @@ func cost() -> Dictionary:
 
 func _add_piece(spec: Dictionary) -> MeshInstance3D:
 	var piece: MeshInstance3D = MeshInstance3D.new()
-	piece.mesh = mesh_for(spec["shape"])
 	var turn: Vector3 = spec["turn"] * (PI / 180.0)
 	piece.transform = Transform3D(Basis.from_euler(turn) * Basis.from_scale(spec["size"]), spec["offset"])
+	# A skin pack's hull image lies along the ship, not in each piece's own space (#1905).
+	piece.mesh = ShipHullUV.mesh_for(spec["shape"], piece.transform) if spec["material"] == HULL \
+			else mesh_for(spec["shape"])
 	piece.material_override = _engine if spec["material"] == ShipLook.ENGINE else _look.material(spec["material"])
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pieces.append(piece)
