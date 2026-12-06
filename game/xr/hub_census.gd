@@ -63,6 +63,11 @@ static func font_pages() -> int:
 
 static func _count(node: Node, found: Dictionary) -> void:
 	found[PIECES][node.get_instance_id()] = true
+	# A node that swaps materials it holds (`HubShipMounts`' chosen mark) made them
+	# when it was made, not in the frame one is first put on a mesh (#1863).
+	if node.has_method("kept_materials"):
+		for kept: Material in node.call("kept_materials"):
+			_material(kept, found)
 	var instance: MeshInstance3D = node as MeshInstance3D
 	if instance != null:
 		_material(instance.material_override, found)
