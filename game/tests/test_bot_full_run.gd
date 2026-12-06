@@ -19,7 +19,7 @@ const RunSweep := preload("res://tests/bot_run_sweep.gd")
 const EscapeSweep := preload("res://tests/bot_escape_sweep.gd")
 const Levels := preload("res://tests/bot_sweep_levels.gd")
 const PINNED_FILE: String = "res://tests/fixtures/bot_full_run.json"
-## RUN-1: a run is 3 to 5 levels.
+## The sweep flies the seeded 3-5 draw runs had before #1889 (`bot_run_sweep.gd`).
 const MIN_LEVELS: int = 3
 const MAX_LEVELS: int = 5
 ## Levels flown a second time for the determinism check.

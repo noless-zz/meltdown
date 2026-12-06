@@ -9,7 +9,7 @@ extends RefCounted
 ## the materials, the camera's cull mask and the fade's priority are as before.
 
 const FRAME: float = 1.0 / 90.0
-const THREE_LEVELS: String = "{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}"
+const THREE_LEVELS: String = "{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}"
 const PROFILE_PATH: String = "user://t1468_profile.json"
 const FITTING_PATH: String = "user://t1468_fitting.json"
 const ENTER: Dictionary = {DestroyedWiring.KEYBOARD_BUTTON: true}

@@ -6,13 +6,20 @@ extends RefCounted
 ## `data/run/run.json`; core opens no files, so the caller hands the text to
 ## `build`.
 ##
+## Runs grow longer (#1889, RUN-1): the level count comes from how many runs
+## the profile has finished, by the file's `curve` from `first_levels` and never
+## above `cap`. Losing a ship does not lower the count, since only finished runs
+## are counted (RUN-7). A suspended run keeps its own count (RUN-8):
+## `build_saved` takes the count its save holds.
+##
 ## The seeds come from a documented integer mix, never from a random number
 ## generator or the clock (ARC-2), and use only 32-bit arithmetic with masks, so
 ## every device gets the same plan for the same run seed (GEN-2):
 ##
 ## - `base` folds the 64-bit run seed into 32 bits: its low 32 bits XOR
 ##   `fmix32` of its high 32 bits (a run seed from 0 to 2^32 - 1 is its own base).
-## - The level count is `min_levels + fmix32(base) % (max_levels - min_levels + 1)`.
+## - A save from before #1889 holds no count; its run had the seeded draw of the
+##   time, `3 + fmix32(base) % 3` (`legacy_count`), and resumes with it.
 ## - Level `i` (0-based) has seed `fmix32((base + (i + 1) * seed_salt) mod 2^32)`.
 ##
 ## - Level `i` drops components from stream `fmix32(plan_seed_i XOR DROP_SALT)`,
@@ -23,10 +30,23 @@ extends RefCounted
 ## of a run share a seed, nor a drop stream.
 
 ## Every key of the data file, in the order the file lists them.
-const KEYS: Array[String] = ["min_levels", "max_levels", "seed_salt"]
+const KEYS: Array[String] = ["first_levels", "cap", "curve", "seed_salt"]
+## How the level count grows with finished runs `n`, from `first_levels` `f`:
+## `plus_one` is f + n, `plus_one_every_two` f + n / 2 (rounded down) and
+## `doubling` f * 2^n; each is held at `cap`.
+const CURVES: Array[String] = ["plus_one", "plus_one_every_two", "doubling"]
+## Used, with a warning naming the key, when the file's curve or cap is refused.
+const DEFAULT_CURVE: String = "plus_one"
+const DEFAULT_CAP: int = 8
 ## Most levels a run may have; keeps every `(i + 1) * seed_salt` far below 2^63.
 const MOST_LEVELS: int = 16
+## The draw every run had before #1889 (`min_levels` 3, `max_levels` 5 in the
+## run file of the time): a save that holds no count resumes with it.
+const LEGACY_MIN_LEVELS: int = 3
+const LEGACY_MAX_LEVELS: int = 5
 const MASK_32: int = 0xFFFFFFFF
+## What `_whole` gives for a value that is not a whole number; below any valid field.
+const NOT_WHOLE: int = -(1 << 62)
 ## Mixed into a level's plan seed for its drop stream, so the stream is not the
 ## generator seed itself (#1697). Any fixed 32-bit value works; changing it
 ## moves every run level's drops and pinned run hashes. This one was picked
@@ -34,10 +54,12 @@ const MASK_32: int = 0xFFFFFFFF
 ## picks up exactly one cell salt with it, so `components_bank` keeps its point.
 const DROP_SALT: int = 0x0EA977B0
 
-## Fewest levels in a run, 1..`max_levels`.
-var min_levels: int = 3
-## Most levels in a run, `min_levels`..`MOST_LEVELS`.
-var max_levels: int = 5
+## Levels of the first run, 1..`cap`.
+var first_levels: int = 3
+## Most levels a run grows to, 1..`MOST_LEVELS`.
+var cap: int = DEFAULT_CAP
+## One of `CURVES`.
+var curve: String = DEFAULT_CURVE
 ## Odd integer, 1..2^32 - 1, stepping one level's mix input to the next.
 var seed_salt: int = 2654435769
 ## The run seed this plan was built from.
@@ -47,17 +69,62 @@ var level_seeds: Array[int] = []
 ## Set by `build` when the text was rejected; empty otherwise, and then
 ## `level_seeds` is empty.
 var error: String = ""
+## Set when the curve or cap was refused and its default used instead; names
+## the key. The plan is still built.
+var warning: String = ""
 
 
-## Parses the text of a run data file and builds the plan for `p_run_seed`.
-## A missing, unknown or out-of-range key is an error that names the key.
-static func build(p_run_seed: int, text: String) -> RunPlan:
+## Parses the text of a run data file and builds the plan for `p_run_seed`, the
+## run after `finished_runs` finished ones. A missing, unknown or out-of-range
+## key is an error that names the key; a bad `curve` or `cap` is a warning and
+## its default is used.
+static func build(p_run_seed: int, text: String, finished_runs: int = 0) -> RunPlan:
 	var plan: RunPlan = RunPlan.new()
 	plan.run_seed = p_run_seed
 	plan.error = plan._parse(text)
 	if plan.error == "":
-		plan._draw()
+		plan._draw(plan.levels_for(finished_runs))
 	return plan
+
+
+## The plan of a suspended run whose save holds `saved_levels` levels (RUN-8):
+## the count it was started with, whatever the curve now gives. 0 is a save
+## from before #1889, which resumes with `legacy_count`.
+static func build_saved(p_run_seed: int, text: String, saved_levels: int) -> RunPlan:
+	var plan: RunPlan = RunPlan.new()
+	plan.run_seed = p_run_seed
+	plan.error = plan._parse(text)
+	if plan.error == "" and (saved_levels < 0 or saved_levels > MOST_LEVELS):
+		plan.error = "a saved run of %d levels, must be 1 to %d" % [saved_levels, MOST_LEVELS]
+	if plan.error == "":
+		plan._draw(saved_levels if saved_levels > 0 else legacy_count(p_run_seed))
+	return plan
+
+
+## Levels of the run after `finished_runs` finished ones, by `curve` from
+## `first_levels`, never above `cap`. A negative count counts as 0.
+func levels_for(finished_runs: int) -> int:
+	# Every curve grows by at least one level every two runs, so past twice the
+	# cap the count is held at the cap; this also keeps doubling in range.
+	var runs: int = clampi(finished_runs, 0, 2 * MOST_LEVELS)
+	var count: int = first_levels
+	match curve:
+		"plus_one":
+			count += runs
+		"plus_one_every_two":
+			count += runs / 2
+		"doubling":
+			for i: int in runs:
+				if count >= cap:
+					break
+				count *= 2
+	return mini(count, cap)
+
+
+## The seeded 3-5 draw of a run from before #1889, for a save that holds no count.
+static func legacy_count(p_run_seed: int) -> int:
+	var spread: int = LEGACY_MAX_LEVELS - LEGACY_MIN_LEVELS + 1
+	return LEGACY_MIN_LEVELS + fmix32(_fold(p_run_seed)) % spread
 
 
 func level_count() -> int:
@@ -126,9 +193,8 @@ static func _fold(value: int) -> int:
 	return (value & MASK_32) ^ fmix32((value >> 32) & MASK_32)
 
 
-func _draw() -> void:
+func _draw(count: int) -> void:
 	var base: int = _fold(run_seed)
-	var count: int = min_levels + fmix32(base) % (max_levels - min_levels + 1)
 	level_seeds.clear()
 	for i: int in count:
 		level_seeds.append(fmix32((base + (i + 1) * seed_salt) & MASK_32))
@@ -144,25 +210,40 @@ func _parse(text: String) -> String:
 	for key: Variant in data:
 		if typeof(key) != TYPE_STRING or not KEYS.has(key):
 			return "unknown key \"%s\"" % str(key)
-	var values: Dictionary = {}
 	for key: String in KEYS:
 		if not data.has(key):
 			return "missing key \"%s\"" % key
-		var value: Variant = data[key]
-		# JSON numbers may arrive as floats; a bool must not pass as 0 or 1.
-		if typeof(value) == TYPE_INT:
-			values[key] = value
-		elif typeof(value) == TYPE_FLOAT and is_finite(value) and value == floorf(value):
-			values[key] = int(value)
-		else:
+	var warnings: Array[String] = []
+	curve = DEFAULT_CURVE
+	if typeof(data["curve"]) == TYPE_STRING and CURVES.has(data["curve"]):
+		curve = data["curve"]
+	else:
+		warnings.append("key \"curve\" is %s, must be one of %s; using \"%s\"" % [
+			JSON.stringify(data["curve"]), ", ".join(CURVES), DEFAULT_CURVE])
+	var read_cap: int = _whole(data["cap"])
+	cap = read_cap
+	if read_cap < 1 or read_cap > MOST_LEVELS:
+		cap = DEFAULT_CAP
+		warnings.append("key \"cap\" is %s, must be a whole number 1 to %d; using %d" % [
+			JSON.stringify(data["cap"]), MOST_LEVELS, DEFAULT_CAP])
+	warning = "; ".join(warnings)
+	for key: String in ["first_levels", "seed_salt"]:
+		if _whole(data[key]) == NOT_WHOLE:
 			return "key \"%s\" must be a whole number" % key
-	min_levels = values["min_levels"]
-	max_levels = values["max_levels"]
-	seed_salt = values["seed_salt"]
-	if min_levels < 1 or min_levels > max_levels:
-		return "key \"min_levels\" is %d, must be 1 to max_levels (%d)" % [min_levels, max_levels]
-	if max_levels > MOST_LEVELS:
-		return "key \"max_levels\" is %d, must be at most %d" % [max_levels, MOST_LEVELS]
+	first_levels = _whole(data["first_levels"])
+	seed_salt = _whole(data["seed_salt"])
+	if first_levels < 1 or first_levels > cap:
+		return "key \"first_levels\" is %d, must be 1 to cap (%d)" % [first_levels, cap]
 	if seed_salt < 1 or seed_salt > MASK_32 or seed_salt % 2 == 0:
 		return "key \"seed_salt\" is %d, must be odd and 1 to %d" % [seed_salt, MASK_32]
 	return ""
+
+
+## `value` as an int, or `NOT_WHOLE`. JSON numbers may arrive as floats; a bool
+## must not pass as 0 or 1.
+static func _whole(value: Variant) -> int:
+	if typeof(value) == TYPE_INT:
+		return value
+	if typeof(value) == TYPE_FLOAT and is_finite(value) and value == floorf(value) and absf(value) < 1.0e15:
+		return int(value)
+	return NOT_WHOLE

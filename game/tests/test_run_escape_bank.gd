@@ -5,7 +5,7 @@ extends RefCounted
 ## one save. The roles text and the pinned crew are the same as in
 ## `test_run_crew_joins.gd`, so both see the same picks for run 12345 level 1.
 
-const THREE_LEVELS: String = "{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}"
+const THREE_LEVELS: String = "{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}"
 const RUN_SEED: int = 12345
 const ROLES_TEXT: String = """{"roles": [
 	{"id": "surveyor", "name": "Surveyor", "weight": 30, "benefit": {"stat": "map_reveal", "amount": 1}},

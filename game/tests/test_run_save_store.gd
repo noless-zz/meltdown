@@ -31,6 +31,7 @@ func _run(next_level: int) -> RunSave:
 	run.next_level = next_level
 	run.ship = "default_ship"
 	run.loadout = {"primary": ["pulse_cannon", ""], "secondary": ["", ""]}
+	run.levels = 5
 	return run
 
 

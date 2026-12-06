@@ -8,7 +8,7 @@ extends RefCounted
 const RUN_SEED: int = 12345
 ## `RunPlan.offer_after(0, ...)` for run 12345 with the shipped run and shaft files.
 const PINNED_OFFER: Array[String] = ["deep", "hot", "steady"]
-const THREE_LEVELS: String = "{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}"
+const THREE_LEVELS: String = "{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}"
 
 
 func _run(run_text: String = "") -> RunWiring:

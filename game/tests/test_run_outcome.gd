@@ -7,7 +7,7 @@ extends RefCounted
 ## `test_lost_run_rewarded.gd` checks end to end. Also a won run, a settled
 ## choice and the injected seed.
 
-const THREE_LEVELS: String = "{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}"
+const THREE_LEVELS: String = "{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}"
 const RUN_SEED: int = 12345
 const NEXT_RUN_SEED: int = 77
 ## A fixed copy of the roles (as in `test_lost_run_rewarded.gd`), so the crew

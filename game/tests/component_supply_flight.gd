@@ -94,7 +94,10 @@ static func fly_run(run_seed: int, run_text: String, shafts: ShaftOffer,
 		fly: Callable) -> RunSupply:
 	var result: RunSupply = RunSupply.new()
 	result.run_seed = run_seed
-	var plan: RunPlan = RunPlan.build(run_seed, run_text)
+	# The seeded 3-5 draw runs had before #1889 (`RunPlan.legacy_count`), so the
+	# supply target keeps judging the runs it was tuned on; following the depth
+	# curve is a follow-up.
+	var plan: RunPlan = RunPlan.build_saved(run_seed, run_text, 0)
 	if plan.error != "":
 		result.error = "run.json: %s" % plan.error
 		return result

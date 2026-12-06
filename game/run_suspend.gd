@@ -59,10 +59,11 @@ static func save(run: RunWiring) -> bool:
 	return true
 
 
-## The run `saved` holds, rebuilt on `run`'s run file and shafts; null, with
-## `run.error` set, when it cannot be.
+## The run `saved` holds, rebuilt on `run`'s run file and shafts with the
+## level count it was started with (RUN-8, #1889); null, with `run.error` set,
+## when it cannot be.
 static func rebuild(run: RunWiring, saved: RunSave) -> RunState:
-	var plan: RunPlan = RunPlan.build(saved.run_seed, run.run_text)
+	var plan: RunPlan = RunPlan.build_saved(saved.run_seed, run.run_text, saved.levels)
 	if plan.error != "":
 		_refuse(run, "%s rejected: %s" % [RunWiring.RUN_FILE, plan.error])
 		return null
