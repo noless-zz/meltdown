@@ -11,10 +11,16 @@ extends RefCounted
 ## the main button and the first (#1547: the waiting run is not lost by
 ## accident). Launch keeps #1547's ask-once wording and actions
 ## (`HubFitRows.launch_row`): with a run waiting it only asks, and the question
-## stands on it until the confirm. The first mine is read only: the run's
-## first level has no shaft (`RunState.chosen`), so the button names it and the
-## shafts offered under it, from the same shaft file the shaft panel draws
-## (`ShaftOffer` labels), and presses nothing.
+## stands on it until the confirm.
+##
+## The first mine (#1920) is the Launch station's row under Launch
+## (`pick_row`): each press steps the pick (`HubFirstMine`) through the three
+## shafts the run offers for its first level. The button names the shaft shown,
+## its label under it, and carries the shaft's `kind`, `risk` and `reward` from
+## the shaft file, so the door panel words them as the between-level shaft
+## panel does. With nothing picked it lists the three; once Launch is pressed
+## it names the shaft the seed took. With no offer (no run ready at its first
+## level) it is read only and names every shaft in the file, as before.
 ##
 ## The buttons' actions are the Launch station's rows' actions, so pressing at
 ## the door is the Launch station's press and the run starts through the same
@@ -44,8 +50,57 @@ static func buttons(model: HubModel, selected: Dictionary = {}) -> Array[Diction
 	if not waiting.is_empty() and model.launch_asking:
 		asked = [words.row("launch_ask_row", waiting), words.row("launch_lost_row", waiting)]
 	out.append(_button(LAUNCH, str(launch["text"]), asked, launch["action"], waiting.is_empty(), selected))
-	out.append(_button(FIRST_MINE, words.row("first_mine_row"), first_mine_notes(model), {}, false, selected))
+	out.append(first_mine_button(model, selected))
 	return out
+
+
+## The first mine's button: the pick's row and notes, and the shown shaft's
+## `kind`, `risk` and `reward` ("" and {} for none); read only with no offer.
+static func first_mine_button(model: HubModel, selected: Dictionary) -> Dictionary:
+	var mine: HubFirstMine = model.first_mine
+	if not mine.can_pick():
+		return _button(FIRST_MINE, model.config.words.row("first_mine_row"), first_mine_notes(model), {}, false, selected)
+	var row: Dictionary = pick_row(model)
+	var made: Dictionary = _button(FIRST_MINE, str(row["text"]), _pick_notes(model), row["action"], false, selected)
+	var kind: String = mine.shown()
+	made["kind"] = kind
+	made["risk"] = model.shafts.risks.get(kind, {}) if model.shafts != null else {}
+	made["reward"] = model.shafts.rewards.get(kind, []) if model.shafts != null else []
+	return made
+
+
+## The Launch station's first-mine row (#1920): "First mine: Long drop" for the
+## shaft shown, or not picked; pressing it steps the pick. {} with no offer.
+static func pick_row(model: HubModel) -> Dictionary:
+	var mine: HubFirstMine = model.first_mine
+	if not mine.can_pick():
+		return {}
+	var words: HubWords = model.config.words
+	var kind: String = mine.shown()
+	var text: String = words.row("first_mine_none_row") if kind == "" else \
+		words.row("first_mine_pick_row", {"shaft": short_name(_label(model, kind))})
+	var note: String = _label(model, kind) if kind != "" else _pick_notes(model)[0]
+	return HubRows.noted(HubRows.acting(text, {"action": HubFirstMine.ACTION}), note)
+
+
+## Under the first mine while picking: the shown shaft's label (and, revealed,
+## that the seed picked it), or the three offered by their short names.
+static func _pick_notes(model: HubModel) -> Array[String]:
+	var mine: HubFirstMine = model.first_mine
+	var words: HubWords = model.config.words
+	var kind: String = mine.shown()
+	if kind == "":
+		var names: Array[String] = []
+		for each: String in mine.offer:
+			names.append(short_name(_label(model, each)))
+		return [words.row("first_mine_offer_note", {"shafts": words.row("list_join").join(names)})]
+	if mine.pick == "":
+		return [_label(model, kind), words.row("first_mine_seeded_note")]
+	return [_label(model, kind)]
+
+
+static func _label(model: HubModel, kind: String) -> String:
+	return str(model.shafts.labels.get(kind, kind)) if model.shafts != null else kind
 
 
 ## The first mine's line under its button: the shafts offered below it, by

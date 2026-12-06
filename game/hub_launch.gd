@@ -46,6 +46,27 @@ var _floor: float = 0.0
 var cover: float = 0.0
 
 
+## The run a launch from the hub flies: a new one after a suspend, otherwise
+## the run the hub opened on, through the hangar door's first mine `mine`.
+static func start_run(run: RunWiring, mine: HubFirstMine) -> void:
+	if not run.active():
+		run.start_new()
+	else:
+		hand_first(run, mine)
+
+
+## Hands the hangar door's first-mine pick `mine` (#1920) to `run`'s start, the
+## entry point of #1837: the run the hub opened on, still at its first level
+## and offering the same three, starts again on its own seed through the pick,
+## or through none, which takes the seeded shaft; counted once. Nothing else.
+static func hand_first(run: RunWiring, mine: HubFirstMine) -> void:
+	if run == null or not run.active() or mine == null or not mine.can_pick():
+		return
+	if run.state.level_index != 0 or run.state.first_offer() != mine.offer:
+		return
+	run.start(run.state.plan.run_seed, mine.pick, false)
+
+
 ## Hangs the room's fade quad on `camera` and the sound on `room`'s ship.
 ## Either may be null. Calling it again adds nothing.
 func attach(camera: Node3D, room: HubRoom) -> void:

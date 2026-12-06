@@ -35,6 +35,9 @@ static func act(text: HubText, action: Dictionary) -> String:
 			if reason == "":
 				text.model.launch_asking = false
 				text.launched = text.model.launch()
+				text.model.first_mine.reveal()  # The door names the seed's shaft while it fades (#1920).
+		HubFirstMine.ACTION:
+			text.model.first_mine.step()
 		HubText.ACTION_RESUME:
 			var result: Variant = text.model.resume()
 			if typeof(result) == TYPE_DICTIONARY:
