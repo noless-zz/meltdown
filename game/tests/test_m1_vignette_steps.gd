@@ -56,6 +56,10 @@ func test_the_check_passes_the_four_real_presets() -> String:
 		var preset: ComfortPreset = ComfortPresetFiles.load_number(number)
 		var check: AcceptanceVignetteCheck = AcceptanceVignetteCheck.new()
 		var wiring: VignetteWiring = VignetteWiring.new()
+		# The jump from still to moving is a jolt the speed-change vignette
+		# (#1607) adds to; this row's check judges the row alone, as
+		# `sample_main` takes that part off in the scene.
+		wiring.accel.enabled = false
 		var still: ShipState = ShipState.new()
 		var moving: ShipState = ShipState.new()
 		moving.velocity = Vector3(0.0, 0.0, -15.0)

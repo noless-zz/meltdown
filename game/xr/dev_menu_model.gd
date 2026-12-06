@@ -101,6 +101,8 @@ var run_shown: bool = false
 var return_armed: bool = false
 ## Whether the Test checklist row shows: a checklist is attached (#1325).
 var checklist_shown: bool = false
+## Whether the speed-change vignette's two rows show: the preset offers it (#1607).
+var accel_shown: bool = false
 ## Where the pilot sits (`DevMenuPlaces`): only entries naming it show (#1450).
 var place: String = DevMenuPlaces.MINE
 ## Each value entry kind's value helper (#908, split out by #1282).
@@ -212,6 +214,7 @@ func is_shown(index: int) -> bool:
 		DevMenuSpec.KIND_UPDATE: return update_version != ""
 		DevMenuSpec.KIND_RETURN: return run_shown
 		DevMenuSpec.KIND_CHECKLIST: return checklist_shown
+		DevMenuSpec.KIND_ACCEL, DevMenuSpec.KIND_ACCEL_STRENGTH: return accel_shown
 	return true
 
 
