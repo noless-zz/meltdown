@@ -118,6 +118,12 @@ func pieces() -> Array[MeshInstance3D]:
 	return _pieces
 
 
+## The look this model was built from, or null before `build`; read only,
+## for what is drawn on the ship besides its pieces (its mounts, #1776).
+func ship_look() -> ShipLook:
+	return _look
+
+
 ## What one ship costs to draw: a draw call per piece, the distinct materials
 ## they share, and triangles.
 func cost() -> Dictionary:
