@@ -17,7 +17,7 @@
 			"replay": "res://acceptance/replays/run_advances.replay",
 			"checks": ["outcome", "no_script_errors", "shaft_choice"],
 			"expected_outcome": "ESCAPED",
-			"expected_next_level_hash": 2450358151
+			"expected_next_level_hash": 2613344116
 		},
 		{
 			"id": "components_bank",
@@ -32,7 +32,7 @@
 			"id": "shaft_rewards",
 			"run": 12345,
 			"replay": "res://acceptance/replays/run_advances.replay",
-			"shaft": 0,
+			"shaft": 2,
 			"next_replay": "res://acceptance/replays/shaft_rewards_deep.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "kinds_reachable", "collected"],
 			"expected_hash": 3947475645,
@@ -43,7 +43,7 @@
 			"id": "shaft_rewards_steady",
 			"run": 12345,
 			"replay": "res://acceptance/replays/run_advances.replay",
-			"shaft": 2,
+			"shaft": 1,
 			"next_replay": "res://acceptance/replays/shaft_rewards_steady.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "kinds_reachable", "collected"],
 			"expected_hash": 4134097412,
@@ -109,7 +109,7 @@
 			"replay": "res://acceptance/replays/run_advances.replay",
 			"checks": ["outcome", "no_script_errors", "suspend_resume"],
 			"expected_outcome": "ESCAPED",
-			"expected_next_level_hash": 2613344116
+			"expected_next_level_hash": 902835500
 		},
 		{
 			"id": "abandon_run",

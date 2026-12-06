@@ -6,7 +6,7 @@ extends RefCounted
 
 const RUN_SEED: int = 12345
 ## Two shafts, both always offered: steady at alarm 1.0, loud at 1.5.
-const SHAFTS: String = "{\"offer_min\": 2, \"offer_max\": 2, \"seed_salt\": 2246822519, \"shafts\": [" \
+const SHAFTS: String = "{\"offer_min\": 2, \"offer_max\": 2, \"first_offer\": 2, \"seed_salt\": 2246822519, \"shafts\": [" \
 	+ "{\"kind\": \"steady\", \"label\": \"Steady\", \"risk\": {\"robot_count\": 1.0, \"alarm\": 1.0}, " \
 	+ "\"reward\": {\"tier_weights\": [6, 3, 1]}}, " \
 	+ "{\"kind\": \"loud\", \"label\": \"Loud\", \"risk\": {\"robot_count\": 1.0, \"alarm\": 1.5}, " \

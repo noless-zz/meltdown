@@ -6,7 +6,7 @@ extends RefCounted
 ## source always builds the same level.
 
 const RUN_SEED: int = 12345
-const SHAFTS: String = "{\"offer_min\": 2, \"offer_max\": 2, \"seed_salt\": 2246822519, \"shafts\": [" \
+const SHAFTS: String = "{\"offer_min\": 2, \"offer_max\": 2, \"first_offer\": 2, \"seed_salt\": 2246822519, \"shafts\": [" \
 	+ "{\"kind\": \"steady\", \"label\": \"Steady\", \"risk\": {\"robot_count\": 1.0, \"alarm\": 1.0}, " \
 	+ "\"reward\": {\"tier_weights\": [6, 3, 1]}}, " \
 	+ "{\"kind\": \"deep\", \"label\": \"Deep\", \"risk\": {\"robot_count\": 1.3, \"alarm\": 1.1}, " \
@@ -186,7 +186,8 @@ func test_a_run_flies_its_second_level_at_depth_two() -> String:
 
 func test_a_run_flies_its_first_level_as_before() -> String:
 	var run: RunWiring = RunWiring.new(RUN_SEED, null, func() -> int: return 77, "", true, SHAFTS)
-	if run.level_source() != "seed:%d" % run.state.current_level_seed():
+	# Through steady, which leaves the robots unscaled: the first level has a shaft since #1837.
+	if not run.start(RUN_SEED, "steady") or run.level_source() != "seed:%d" % run.state.current_level_seed():
 		return "level 1 flies %s" % run.level_source()
 	var start: LevelStart = LevelStart.new()
 	start.run = run

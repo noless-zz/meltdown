@@ -12,7 +12,7 @@ const Stations := preload("res://tests/test_hub_stations.gd")
 const HubMain := preload("res://tests/test_hub_wiring.gd")
 const RIG_SCENE: String = "res://xr/xr_rig.tscn"
 const RUN_SEED: int = 12345
-const PINNED_OFFER: Array[String] = ["deep", "hot", "steady"]
+const PINNED_OFFER: Array[String] = ["crawl", "steady", "deep"]
 const HANDS: Array[String] = [AimHand.RIGHT, AimHand.LEFT]
 const DOWN: Vector2 = Vector2(0.0, -1.0)
 

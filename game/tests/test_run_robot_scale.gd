@@ -8,7 +8,7 @@ extends RefCounted
 
 const RUN_SEED: int = 12345
 ## Two shafts, both always offered, so the tests can take either.
-const SHAFTS: String = "{\"offer_min\": 2, \"offer_max\": 2, \"seed_salt\": 2246822519, \"shafts\": [" \
+const SHAFTS: String = "{\"offer_min\": 2, \"offer_max\": 2, \"first_offer\": 2, \"seed_salt\": 2246822519, \"shafts\": [" \
 	+ "{\"kind\": \"steady\", \"label\": \"Steady\", \"risk\": {\"robot_count\": 1.0, \"alarm\": 1.0}, " \
 	+ "\"reward\": {\"tier_weights\": [6, 3, 1]}}, " \
 	+ "{\"kind\": \"deep\", \"label\": \"Deep\", \"risk\": {\"robot_count\": 1.3, \"alarm\": 1.1}, " \
@@ -70,12 +70,18 @@ func test_a_bad_scale_is_not_flown() -> String:
 	return ""
 
 
-func test_the_first_level_is_unscaled() -> String:
+## Since #1837 the first level has a shaft too: steady leaves it unscaled,
+## deep scales it.
+func test_the_first_level_is_scaled_by_its_shaft() -> String:
 	var run: RunWiring = _wiring()
-	if run.level_robot_scale() != 1.0:
-		return "level 1 scale %s" % run.level_robot_scale()
+	if not run.start(RUN_SEED, "steady") or run.level_robot_scale() != 1.0:
+		return "level 1 through steady has scale %s" % run.level_robot_scale()
 	if run.level_source() != LevelSwitch.SEED_PREFIX + str(run.state.current_level_seed()):
-		return "level 1 flies %s" % run.level_source()
+		return "level 1 through steady flies %s" % run.level_source()
+	if not run.start(RUN_SEED, "deep") or run.level_robot_scale() != DEEP_SCALE:
+		return "level 1 through deep has scale %s" % run.level_robot_scale()
+	if run.level_source() != LevelSwitch.seed_source(run.state.current_level_seed(), DEEP_SCALE, 1):
+		return "level 1 through deep flies %s" % run.level_source()
 	return ""
 
 
