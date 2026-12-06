@@ -203,8 +203,7 @@ func update(held: Dictionary) -> Dictionary:
 ## The aim ray in the room's space, from `origin` along `direction`, while
 ## choosing: the station it newly points at becomes the highlighted one, so a
 ## still hand does not undo a stick step. Returns the station pointed at, or "".
-## Inside a station that draws a ship, it picks the slot it points at instead
-## and returns that slot.
+## Inside a station it picks the slot (or mount, #1776) it points at and returns that.
 func point(origin: Vector3, direction: Vector3) -> String:
 	if opening():
 		return ""
@@ -277,6 +276,7 @@ func _refresh() -> void:
 	signs.show_for(in_use)
 	HubLogBillboard.draw_from(billboard, hub)
 	HubDoorPanel.draw_from(door, hub)
+	HubShipMounts.draw_in(_room, hub, _screen_look)  # The slots' mounts on the cradle ship (#1776).
 	for id: String in ids:
 		if id != in_use:
 			_screens[id].show_title(_labels[id], in_use == "" and id == highlighted_id())

@@ -17,7 +17,7 @@ const M4_PATH: String = "res://acceptance/suites/m4.json"
 ## folded into log_billboard when the Logbook's console lost its gauges (#1827).
 const BASE_STEPS: Array[String] = ["hub_stations", "fit_move", "ship_summary", "fitting_ship", "fitting_look",
 	"workbench_tree", "workbench_look", "workbench_compare", "locker_look", "craft_moment", "hub_boards",
-	"base_launch"]
+	"fit_on_ship", "base_launch"]
 ## Run in one scene in this order: every base step above as the suite lists
 ## them, then m4's craft_and_fit. hub_stations ends with the aim on the needle
 ## gun's node, the node fit_move and workbench_tree point at next.

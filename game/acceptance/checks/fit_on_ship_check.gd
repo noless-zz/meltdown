@@ -1,0 +1,125 @@
+extends RefCounted
+
+## The `fit_on_ship` check (#1776, CRF-4, CMB-1, CRW-2, DEV-6, decision record
+## 0005), lane-b's file under `acceptance/checks/`. In `suites/m6/base.json`:
+##
+##     {"id": "fit_on_ship", "run": 12345, "preset": 2, "replay": "res://...craft_and_fit_idle.replay",
+##      "profile": "res://acceptance/fittings/craft_and_fit_profile.json",
+##      "checks": ["no_script_errors", "fit_on_ship"]}
+##
+## After the replay the hub opens on the run with the profile and fitting in
+## scratch files and its arrival fade waited out, as `fitting_ship` does.
+## Scripted stick and A presses build the first secondary the Workbench offers
+## and take the Fitting Bay into use: the cradle ship must carry a shown mark
+## on every weapon and utility slot. The aiming hand, scripted for the headset
+## too, then points at Secondary 1's mount on the ship: the bay must select
+## that slot and ring its mount, and a screenshot is taken. A opens the slot's
+## list; A on the secondary's row must save it to the fitting file and show
+## its piece at the mount, and a second screenshot is taken. Whether fitting
+## at the ship reads as work on the ship stays a headset check.
+
+const CHECK: String = "fit_on_ship"
+const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
+const SHIP_CHECK: GDScript = preload("res://acceptance/checks/fitting_ship_check.gd")
+const PROFILE_FILE: String = "user://meltdown_acceptance_fit_on_ship_profile.json"
+const FITTING_FILE: String = "user://meltdown_acceptance_fit_on_ship_fitting.json"
+const SLOT: String = "secondary[0]"
+
+
+static func judges() -> Dictionary[String, Callable]:
+	return {CHECK: _judge}
+
+
+static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	if not runner.flown():
+		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
+	var main: Node = runner.main
+	var level_start: LevelStart = main.get("level_start") as LevelStart
+	var hub: HubWiring = main.get("hub") as HubWiring
+	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
+		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
+	_remove_scratch()
+	level_start.run.store = ProfileStore.new(PROFILE_FILE)
+	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
+	var verdict: Array = [AcceptanceReport.RESULT_FAIL, "the hub did not open"]
+	if hub.open_for(level_start.run):
+		var arrival: String = ROOM_CHECK.wait_for_arrival(main, hub)
+		verdict = _fit_at_mount(runner, step.id, hub, measurements) if arrival == "" \
+			else [AcceptanceReport.RESULT_FAIL, arrival]
+	AimHand.clear_scripted(hub.aiming.rig)
+	if hub.is_open():
+		hub.close()
+	_remove_scratch()
+	return verdict
+
+
+static func _fit_at_mount(runner: AcceptanceRunner, step_id: String, hub: HubWiring, measurements: Dictionary) -> Array:
+	var main: Node = runner.main
+	if hub.stations == null:
+		return [AcceptanceReport.RESULT_FAIL, "the hub opened on the flat panel, not the stations"]
+	var model: HubModel = hub.text.model
+	var secondary: String = first_secondary(model)
+	measurements["crafted"] = secondary
+	if secondary == "" or not AcceptanceCraftAndFitCheck.press_row(main, hub, {"action": HubText.ACTION_CRAFT, "id": secondary}):
+		return [AcceptanceReport.RESULT_FAIL, AcceptanceCraftAndFitCheck.no_row(hub,
+			secondary if secondary != "" else "a secondary from the profile's bank")]
+	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, HubFitBay.STATION):
+		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the Fitting Bay into use"]
+	var mounts: HubShipMounts = HubShipMounts.of(hub.room)
+	var want: int = (hub.text.ship_mounts()["mounts"] as Array).size()
+	measurements["marks"] = _shown(mounts)
+	if mounts == null or _shown(mounts) != want:
+		return [AcceptanceReport.RESULT_FAIL, "the cradle ship shows %d marks, the ship has %d weapon and utility slots" %
+			[_shown(mounts), want]]
+	hub.stations.advance(HubStations.SETTLE_SECONDS)
+	AcceptanceCraftAndFitCheck.aim_away(main, hub)
+	_aim_at_mount(hub, mounts)
+	AcceptanceCraftAndFitCheck._frame(main, {}, Vector2.ZERO)
+	measurements["pointed"] = mounts.selected
+	if hub.text.selected() != {"action": HubFitBay.ACTION_SLOT, "slot": SLOT} or mounts.selected != SLOT:
+		return [AcceptanceReport.RESULT_FAIL, "pointing at %s's mount selected %s and ringed \"%s\"" %
+			[SLOT, hub.text.selected(), mounts.selected]]
+	measurements["screenshot_mount"] = SHIP_CHECK._screenshot(runner, step_id, "mount")
+	AcceptanceCraftAndFitCheck._tap(main, AcceptanceCraftAndFitCheck.A, Vector2.ZERO)
+	AimHand.clear_scripted(hub.aiming.rig)
+	if hub.text.fit_slot != SLOT:
+		return [AcceptanceReport.RESULT_FAIL, "A with the aim on %s's mount chose \"%s\"" % [SLOT, hub.text.fit_slot]]
+	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": secondary}):
+		return [AcceptanceReport.RESULT_FAIL, "%s's list has no row fitting %s: %s" % [SLOT, secondary, hub.text.lines()]]
+	if FittingStore.new(FITTING_FILE).load_fitting().secondary[0] != secondary:
+		return [AcceptanceReport.RESULT_FAIL, "fitting %s at the mount was not saved to the fitting" % secondary]
+	if not mounts.pieces.has(SLOT) or not mounts.pieces[SLOT].visible:
+		return [AcceptanceReport.RESULT_FAIL, "%s is fitted but shows no piece at %s's mount" % [secondary, SLOT]]
+	measurements["screenshot_fitted"] = SHIP_CHECK._screenshot(runner, step_id, "fitted")
+	return [AcceptanceReport.RESULT_PASS, "%d marks on the ship, %s pointed at and ringed, %s fitted and drawn there" %
+		[measurements["marks"], SLOT, secondary]]
+
+
+## The first secondary the profile can build now, or "".
+static func first_secondary(model: HubModel) -> String:
+	for id: String in model.craftable():
+		if model.tree.get_upgrade(id).kind == HubText.FITS["secondary"]:
+			return id
+	return ""
+
+
+## Scripts the aiming hand, from below the pilot's eye, at `SLOT`'s mount.
+static func _aim_at_mount(hub: HubWiring, mounts: HubShipMounts) -> void:
+	var hand_at: Vector3 = hub.room.transform * (hub.room.pilot_eye * Vector3(0.2, -0.4, -0.3))
+	var target: Vector3 = hub.room.transform * mounts.place(SLOT, hub.room)
+	AimHand.script_pose(hub.aiming.rig, hub.aiming.hand(), AcceptanceAimProbe.aim(hand_at, target), true)
+
+
+static func _shown(mounts: HubShipMounts) -> int:
+	var count: int = 0
+	if mounts != null:
+		for slot: String in mounts.marks:
+			count += 1 if mounts.marks[slot].visible else 0
+	return count
+
+
+static func _remove_scratch() -> void:
+	for path: String in [PROFILE_FILE, FITTING_FILE]:
+		for each: String in [path, SafeFileWrite.temp_path(path)]:
+			if FileAccess.file_exists(each):
+				DirAccess.remove_absolute(each)

@@ -27,5 +27,15 @@
 			"guided": {"window_deg": [50, 30], "distance_m": 0.55, "windows": 1, "frame_deg": 6},
 			"anchored": {"window_deg": [38, 26], "distance_m": 0.5, "windows": 1, "frame_deg": 8}
 		}
+	},
+	"mounts": {
+		"mark": "accent",
+		"mark_m": 0.12,
+		"pick_radius_m": 0.16,
+		"kinds": {
+			"primary": {"at": [[-0.62, -0.05, -0.3], [0.62, -0.05, -0.3]], "shape": "cylinder", "size": [0.04, 0.2, 0.04], "turn": [90.0, 0.0, 0.0], "material": "trim"},
+			"secondary": {"at": [[-0.66, -0.12, 0.55], [0.66, -0.12, 0.55]], "shape": "capsule", "size": [0.1, 0.12, 0.1], "turn": [90.0, 0.0, 0.0], "material": "accent"},
+			"utility": {"at": [[0.0, 0.31, 0.1], [0.0, 0.29, 0.4], [-0.22, 0.22, 0.65], [0.22, 0.22, 0.65]], "shape": "box", "size": [0.05, 0.03, 0.05], "turn": [0.0, 0.0, 0.0], "material": "trim"}
+		}
 	}
 }

@@ -118,6 +118,14 @@
 			"checks": ["no_script_errors", "hub_boards"]
 		},
 		{
+			"id": "fit_on_ship",
+			"run": 12345,
+			"preset": 2,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
+			"checks": ["no_script_errors", "fit_on_ship"]
+		},
+		{
 			"id": "crew_look",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

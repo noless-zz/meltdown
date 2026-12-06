@@ -7,7 +7,10 @@ extends RefCounted
 ## `HubPointHold` keeps the one selected until the aim is clearly on another.
 ## Only a slot the aim newly reaches is selected, so a still hand does not
 ## undo a stick step. On the Parts Locker the aim picks a tile (`tile_at`) and
-## the hub text's `point_item` selects it (#1771). Split from `HubStations`.
+## the hub text's `point_item` selects it (#1771). At the Fitting Bay a mount
+## on the cradle ship (`HubShipMounts`, #1776) the aim passes is picked before
+## the station's picture, and the hub text's `point_mount` selects its slot.
+## Split from `HubStations`.
 
 var hold: HubPointHold
 ## The slot the aim was last on, or "".
@@ -32,10 +35,19 @@ func point(hub: Object, station: String, drawn: Node3D, room: Node, origin: Vect
 		hold.reset()
 		pointed = ""
 		_station = station
-	if drawn == null or not drawn.call("can_point") or not hub.has_method("point_slot"):
+	var mounts: HubShipMounts = HubShipMounts.of(room) if hub.has_method("point_mount") else null
+	var mounted: bool = mounts != null and mounts.can_point()
+	var pictured: bool = drawn != null and drawn.call("can_point") and hub.has_method("point_slot")
+	if not mounted and not pictured:
 		pointed = ""
 		return false
 	var along: Vector3 = hold.look(direction)
+	var on_mount: String = mounts.pick(origin, along, room) if mounted else ""
+	if on_mount != "" or not pictured:
+		var held: String = hold.keep(on_mount, mounts.miss_of(room, origin, along))
+		var newly: bool = held != pointed and held != "" and str(hub.call("point_mount", held)) != ""
+		pointed = held
+		return newly
 	var tiles: bool = drawn is HubTreeView and not (drawn as HubTreeView).tiles().is_empty()
 	var near: String = (drawn as HubTreeView).tile_at(origin, along, room) if tiles else nearest(hub, drawn, room, origin, along)
 	var slot: String = hold.keep(near, miss_of(drawn, room, origin, along))
