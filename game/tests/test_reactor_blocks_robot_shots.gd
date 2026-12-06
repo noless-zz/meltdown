@@ -147,6 +147,8 @@ func test_the_m1_and_m2_suite_replays_still_end_on_their_hashes() -> String:
 				continue
 			if step.controls_path != "":
 				continue  # Scripted controls fly, not the replay's inputs (#818).
+			if step.run_seed != AcceptanceStep.NO_SEED:
+				continue  # A run step flies its run's level, not the replay's own (#1878): test_m1_eye_steps pins it.
 			var replay: Replay = Replay.load_file(step.replay_path)
 			if replay.error != "":
 				return "%s: %s" % [step.replay_path, replay.error]
