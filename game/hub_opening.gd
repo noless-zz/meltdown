@@ -51,6 +51,7 @@ static func model_for(run: RunWiring, config: HubConfig, components_dir: String)
 	model.parts.sources = ComponentSourcesFiles.load_shipped().sources
 	model.set_waiting(waiting_save(run.saves))
 	model.shafts = run.shafts  # Read only: the hangar door names them (#1775).
+	model.first_mine = HubFirstMine.of(run.state)  # The door's pick among the first offer (#1920).
 	return model
 
 

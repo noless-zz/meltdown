@@ -215,8 +215,7 @@ func launch() -> void:
 		print("%s a new run scraps the suspended one" % LOG_PREFIX)
 		if not run.saves.discard():
 			print("%s %s" % [LOG_PREFIX, run.saves.message])
-	if not run.active():
-		run.start_new()
+	HubLaunch.start_run(run, text.model.first_mine if text != null else null)  # Through the door's first mine (#1920).
 	if level_start != null:
 		level_start.source = run.level_source()
 	close()

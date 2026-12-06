@@ -19,7 +19,7 @@ const M4_PATH: String = "res://acceptance/suites/m4.json"
 ## gauges (#1827).
 const PRESET_STEPS: Array[String] = ["hub_stations", "fit_move", "ship_summary", "fitting_ship", "fitting_look",
 	"workbench_tree", "workbench_look", "workbench_compare", "locker_look", "craft_moment", "hub_boards",
-	"fit_on_ship", "base_launch"]
+	"fit_on_ship", "base_launch", "door_first_mine"]
 ## Launch steps that failed with the base steps on 4 Dec but live in other
 ## lanes' suite parts (ship.json, effects.json). They also name their own preset
 ## and fly in one scene after presets 4 and 1 (#1891), apart from the base part

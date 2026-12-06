@@ -37,6 +37,8 @@ var parts: HubPartInfo = HubPartInfo.new()
 ## The shafts a run offers between levels, read only; the hangar door names
 ## them under the first mine (#1775). Null when the caller has none.
 var shafts: ShaftOffer = null
+## The hangar door's first-mine pick (#1920); never saved, changes no run.
+var first_mine: HubFirstMine = HubFirstMine.new()
 
 
 static func create(p_config: HubConfig, p_profile: Profile, p_roles: CrewRoles, p_components: ComponentList,

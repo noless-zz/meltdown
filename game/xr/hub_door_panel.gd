@@ -5,9 +5,11 @@ extends Node3D
 ## CRW-2, ARC-3): it hangs on the room's `hangar_door` prop, on the face
 ## towards the room, and draws the hub text's `door()` buttons (`HubDoor`) top
 ## to bottom: Resume while a run waits, as the main button, then Launch, then
-## the first mine, read only. The main button has its own colour; the button
+## the first mine. The main button has its own colour; the button
 ## selected at a door station is framed. It shows whatever station is in use,
-## like the Logbook's billboard.
+## like the Logbook's billboard. Under the first mine's shaft (#1920) it adds
+## the shaft's risk and reward line in the between-level shaft panel's words
+## (`ShaftPanelLook.detail_line`, `shaft_panel.json`), so both read alike.
 ##
 ## Presses reach the buttons through the Launch and Resume stations at the
 ## door, whose rows are the buttons' actions, so a launch from here is the
@@ -33,6 +35,8 @@ var face_m: Vector2 = Vector2.ZERO
 var shown: Array = []
 
 var _look: Dictionary
+## The shaft panel's words, for the first mine's risk and reward (#1920).
+var _shaft_look: Dictionary = ShaftPanelLook.load_file()
 var _screen: Dictionary
 var _layers: int
 
@@ -190,7 +194,7 @@ func _fill(made: Node3D, data: Dictionary) -> float:
 	var inner: float = width - pad * 2.0
 	var title: Label3D = made.get_node(TITLE) as Label3D
 	var note: Label3D = made.get_node(NOTE) as Label3D
-	var notes: String = "\n".join(data.get("notes", []))
+	var notes: String = "\n".join(notes_of(data, _shaft_look))
 	if title.text != str(data["text"]):
 		title.text = str(data["text"])  # Label3D rebuilds its glyphs on every assignment.
 	if note.text != notes:
@@ -211,6 +215,17 @@ func _fill(made: Node3D, data: Dictionary) -> float:
 	edge.scale = Vector3(width + edge_m * 2.0, height + edge_m * 2.0, THICK_M * 0.5)
 	edge.visible = bool(data["selected"])
 	return height
+
+
+## The lines under button `data`: its notes, then for a shaft (the first mine,
+## #1920) its risk and reward worded as the shaft panel words them.
+static func notes_of(data: Dictionary, shaft_look: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	out.assign(data.get("notes", []))
+	var risk: Dictionary = data.get("risk", {})
+	if str(data.get("kind", "")) != "" and not risk.is_empty() and shaft_look.has("detail_text"):
+		out.append(ShaftPanelLook.detail_line(shaft_look, risk, data.get("reward", [])))
+	return out
 
 
 func _label(part: String, font_size: int, color: Color, width: float) -> Label3D:

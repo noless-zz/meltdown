@@ -14,6 +14,7 @@ extends RefCounted
 ## decision, #1172). Launch while a run waits asks first, in two steps (#1547):
 ## its row only asks, and the rows then hold the question above Resume and a
 ## row that starts the new run; only that second row scraps the waiting run.
+## Under Launch, the hangar door's first-mine pick (#1920, `HubDoor.pick_row`).
 
 
 static func rows(model: HubModel) -> Array[Dictionary]:
@@ -34,6 +35,8 @@ static func rows(model: HubModel) -> Array[Dictionary]:
 		out.append(HubRows.grouped(HubRows.noted(HubRows.acting(words.row("resume_row", waiting), {"action": HubText.ACTION_RESUME}),
 			words.row("resume_note", waiting)), HubStationPages.GROUP_RESUME))
 	out.append(HubRows.grouped(launch_row(model), HubStationPages.GROUP_LAUNCH))
+	if model.first_mine.can_pick():
+		out.append(HubRows.grouped(HubDoor.pick_row(model), HubStationPages.GROUP_LAUNCH))  # Under Launch, as on the door (#1920).
 	return out
 
 
