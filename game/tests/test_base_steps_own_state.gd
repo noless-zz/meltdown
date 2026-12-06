@@ -154,9 +154,9 @@ static func _run_sequence(preset_before: int, ids: Array[String]) -> String:
 	var problem: String = _report_problem(runner, suite.steps.size())
 	if problem == "" and (not runner.finished or runner.exit_code != AcceptanceRunner.EXIT_PASS):
 		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
-	elif problem == "" and (runner.main.get("comfort") as ComfortWiring).number != found[ids[-1]].preset \
-			and found[ids[-1]].preset != AcceptanceStep.NO_PRESET:
-		problem = "the last step flew preset %d" % (runner.main.get("comfort") as ComfortWiring).number
+	elif problem == "" and (runner.main.get("comfort") as ComfortWiring).number != preset_before:
+		problem = "the scene was left on preset %d, not put back to %d (#1890)" % [
+			(runner.main.get("comfort") as ComfortWiring).number, preset_before]
 	if problem == "":
 		problem = _screens_problem(runner)
 	for path: String in scratch:

@@ -196,8 +196,11 @@ func test_preset_is_set_and_no_script_errors_passes() -> String:
 	var comfort: ComfortWiring = runner.main.get("comfort")
 	if runner.exit_code != AcceptanceRunner.EXIT_PASS:
 		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
-	elif comfort.number != 1:
-		problem = "the scene flew under preset %d, not 1" % comfort.number
+	elif not runner.messages.has("%s: after step calm: put back comfort preset %d" % [AcceptanceRunner.LOG_PREFIX,
+			ComfortPresetFiles.START_NUMBER]):
+		problem = "the step did not fly preset 1 and put the start preset back: %s" % "\n".join(runner.messages)
+	elif comfort.number != ComfortPresetFiles.START_NUMBER:
+		problem = "the scene was left on preset %d after the step (#1890)" % comfort.number
 	elif runner.reports[0].steps[0]["measurements"].get("script_errors") != 0:
 		problem = "script errors counted: %s" % runner.reports[0].steps[0]["measurements"]
 	_done(runner)
