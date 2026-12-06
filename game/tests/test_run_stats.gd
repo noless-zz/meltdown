@@ -6,7 +6,7 @@ extends RefCounted
 ## single level records nothing; a failure is logged once and the run flies on.
 
 ## A run of exactly two levels, so the second escape wins it.
-const TWO_LEVELS: String = "{\"min_levels\": 2, \"max_levels\": 2, \"seed_salt\": 2654435769}"
+const TWO_LEVELS: String = "{\"first_levels\": 2, \"cap\": 2, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}"
 const RUN_SEED: int = 12345
 const PROFILE_PATH: String = "user://t1092_profile.json"
 

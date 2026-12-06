@@ -109,9 +109,10 @@ static func moving_check(step: AcceptanceStep) -> String:
 	return ""
 
 
-## The plan for `run_seed` from the shipped run file.
+## The plan for `run_seed` from the shipped run file: a first run, with no
+## finished runs before it (#1889), so every suite flies the same levels.
 static func plan_for(run_seed: int) -> RunPlan:
-	return RunPlan.build(run_seed, FileAccess.get_file_as_string(RunWiring.RUN_FILE))
+	return RunPlan.build(run_seed, FileAccess.get_file_as_string(RunWiring.RUN_FILE), 0)
 
 
 ## Before a step flies: a run step's run becomes the scene's, kept in memory

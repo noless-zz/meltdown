@@ -4,7 +4,8 @@ extends SceneTree
 ## (#1009, RUN-1, RUN-3, RUN-7, GEN-2, DEV-6): gate G4 asks that bots complete
 ## full runs, and `bot_escape_sweep.gd` flies single levels only. Each run seed
 ## builds a `RunPlan` from `data/run/run.json` and a `RunState` with the shipped
-## `ShaftOffer`, then flies its 3 to 5 levels one after another, every level
+## `ShaftOffer`, then flies its 3 to 5 levels (the seeded draw every run had
+## before #1889, `RunPlan.legacy_count`) one after another, every level
 ## built and flown exactly as `bot_escape_sweep.gd --robots --debris` builds
 ## and flies it (`bot_sweep_levels.gd`, `BotEscapeSweep.fly`):
 ##
@@ -90,7 +91,10 @@ static func fly_run(run_seed: int, run_text: String, shafts: ShaftOffer,
 		fly_level: Callable, shaft_index: int = 0) -> RunResult:
 	var result: RunResult = RunResult.new()
 	result.run_seed = run_seed
-	var plan: RunPlan = RunPlan.build(run_seed, run_text)
+	# The seeded 3-5 draw runs had before #1889 (`RunPlan.legacy_count`): a first
+	# run is now 3 levels for every seed, and the sweep and gate G4's pinned run
+	# keep flying levels 4 and 5 this way.
+	var plan: RunPlan = RunPlan.build_saved(run_seed, run_text, 0)
 	if plan.error != "":
 		result.error = "run.json: %s" % plan.error
 		return result

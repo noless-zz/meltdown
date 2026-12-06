@@ -22,11 +22,22 @@ extends RefCounted
 ## copies only: the reactor through `SessionSnapshots`, the ship from the
 ## session's snapshot, the exit from the replay and the debris through
 ## `MapRouteWiring.debris_copy`. Nothing here writes simulation state (MP-2).
+##
+## The iris is handed the session's phase and times every frame, and from the
+## main scene (the world node) whether the fade is dark and whether the active
+## comfort preset is one that sees the iris close only through that fade
+## (`exit_iris.json`'s `fade_close_presets`, CMF-3). Both are read, never set.
 
 ## The cockpit cue, under the rig once a meltdown was shown, null before.
 var cue: MeltdownCue = null
 ## The exit sign, under the world node while the level has a reactor.
 var exit_marker: ExitMarker = null
+## The iris in the sign's ring, beside it under the world node (#1887).
+var exit_iris: ExitIris = null
+## Whether a level with a reactor gets the iris; the hash test turns it off.
+var iris_shown: bool = true
+## The tick the run was first seen escaped, or -1 before; the iris closes from it.
+var escape_tick: int = -1
 ## The route the arrow follows, or null outside the meltdown; tests read it.
 var route: KnownRoute = null
 ## How often this wiring searched for the route itself; tests read it.
@@ -65,6 +76,7 @@ func update(session: LocalSession, panel: StatusPanel) -> void:
 		return
 	if session != _session:
 		_start(session)
+	_show_iris(session)
 	var grew: bool = false
 	if route_wiring == null:
 		explored.visit(session.current_ship().position)
@@ -119,15 +131,56 @@ func _start(session: LocalSession) -> void:
 	_drawn = []
 	route = null
 	_death_tick = -1
-	if exit_marker != null:
-		exit_marker.get_parent().remove_child(exit_marker)
-		exit_marker.queue_free()
-		exit_marker = null
+	escape_tick = -1
+	for old: Node3D in [exit_marker, exit_iris]:
+		if old != null:
+			old.get_parent().remove_child(old)
+			old.queue_free()
+	exit_marker = null
+	exit_iris = null
 	if session.replay.reactor != null and _world != null:
+		var at: Vector3 = ReplayStartLine.position(session.replay, 0)
+		var facing: Basis = ReplayStartLine.orientation(session.replay, 0)
 		exit_marker = ExitMarker.new()
-		exit_marker.place(ReplayStartLine.position(session.replay, 0),
-			ReplayStartLine.orientation(session.replay, 0))
+		exit_marker.place(at, facing)
 		_world.add_child(exit_marker)
+		if iris_shown:
+			exit_iris = ExitIris.new()
+			exit_iris.place(at, facing)
+			_world.add_child(exit_iris)
+
+
+## Hands the iris the session's phase: started, escaping once the reactor is
+## dead, escaped once the run is; with the seconds since the level began and
+## since the escape, counted in simulation ticks so a pause holds it still.
+func _show_iris(session: LocalSession) -> void:
+	if exit_iris == null:
+		return
+	var tick: int = session.sim.tick
+	var phase: ExitIris.Phase = ExitIris.Phase.STARTED
+	if session.sim.outcome() == ExitRule.Outcome.ESCAPED:
+		phase = ExitIris.Phase.ESCAPED
+		if escape_tick < 0:
+			escape_tick = tick
+	elif MapRouteWiring.meltdown_running(session):
+		phase = ExitIris.Phase.ESCAPING
+	var per_second: float = float(ReactorState.TICKS_PER_SECOND)
+	var escaped: float = float(tick - escape_tick) / per_second if escape_tick >= 0 else -1.0
+	exit_iris.close_in_fade = closes_in_fade(_world, exit_iris.look)
+	exit_iris.show_phase(phase, float(tick) / per_second, escaped, view_dark(_world))
+
+
+## Whether the active comfort preset of `world`, the main scene, is one that
+## sees the iris close only through the fade (`look`'s `fade_close_presets`).
+static func closes_in_fade(world: Node, look: Dictionary) -> bool:
+	var comfort: ComfortWiring = world.get("comfort") as ComfortWiring if world != null else null
+	return comfort != null and (look["fade_close_presets"] as Array).has(comfort.number)
+
+
+## Whether `world`'s fade covers the whole view.
+static func view_dark(world: Node) -> bool:
+	var fade: FadeOverlay = world.get("fade_overlay") as FadeOverlay if world != null else null
+	return fade != null and fade.get_alpha() >= 1.0
 
 
 ## Searches for the route when it may have changed: at most once every

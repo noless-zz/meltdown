@@ -1,9 +1,10 @@
 extends RefCounted
 
-## The Crew Quarters and Logbook boards (#1368, CRW-1, CRW-2, ARC-4): crew
-## cards, attribute bars against stock from the ship summary (#1357), Logbook
-## figures, the selection followed by the board, few words, no ids, and the
-## hub file's `boards` section. On the shipped data files.
+## The Crew Quarters board (#1368, CRW-1, CRW-2, ARC-4): crew cards,
+## attribute bars against stock from the ship summary (#1357), the selection
+## followed by the board, few words, no ids, and the hub file's `boards`
+## section; and the Logbook's console with its title only (#1827). On the
+## shipped data files.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 
@@ -47,13 +48,13 @@ static func _item(hub: HubText, id: String) -> Dictionary:
 	return {}
 
 
-func test_the_shipped_file_draws_boards_on_crew_and_logbook_only() -> String:
+func test_the_shipped_file_draws_a_board_on_the_crew_quarters_only() -> String:
 	var hub: HubText = _at(_crewed(), HubBoard.CREW_STATION)
 	var layout: HubBoardLayout = hub.model.config.boards
 	if not layout.has_boards():
 		return "the shipped hub file has no boards: %s" % layout.error
 	for station: String in HubStationPages.STATIONS:
-		var drawn: bool = station in [HubBoard.CREW_STATION, HubBoard.LOG_STATION]
+		var drawn: bool = station == HubBoard.CREW_STATION
 		if HubBoard.shows(hub.model, station) != drawn:
 			return "station %s draws a board: %s" % [station, not drawn]
 	if hub.rows_shown() != layout.rows_visible or hub.drawing().get("kind", "") != "board":
@@ -149,27 +150,23 @@ func test_the_bars_window_follows_the_selection() -> String:
 	return ""
 
 
-func test_the_logbook_is_figures_with_won_and_lost_as_bars() -> String:
+## The billboard is the Logbook (#1773); its console shows the title, has
+## nothing to select or draw, and A there changes nothing (#1827).
+func test_the_logbook_console_is_its_title_only() -> String:
 	var profile: Profile = Profile.new()
 	profile.stats.runs_started = 8
 	profile.stats.runs_won = 2
-	profile.stats.runs_lost = 6
-	profile.stats.deepest_level = 3
 	var hub: HubText = _at(profile, HubBoard.LOG_STATION)
-	var items: Array = hub.drawing()["items"]
-	if items.size() != ProfileStats.KEYS.size():
-		return "expected a figure per counter, got %d" % items.size()
-	var won: Dictionary = _item(hub, "stats:runs_won")
-	if won["figure"] != "2" or won["caption"] != "Won" or not is_equal_approx(won["fill"], 0.25):
-		return "the won figure is %s" % won
-	var deepest: Dictionary = _item(hub, "stats:deepest_level")
-	if deepest["figure"] != "3" or deepest["fill"] != -1.0:
-		return "the deepest figure is %s" % deepest
-	if not _select(hub, "stats:runs_lost"):
-		return "the stick never marks the lost figure"
-	var fresh: HubText = _at(Profile.new(), HubBoard.LOG_STATION)
-	if _item(fresh, "stats:runs_won")["fill"] != 0.0:
-		return "with no runs the won bar should be empty"
+	var title: String = hub.model.page_title(HubConfig.STATS)
+	if hub.lines() != [title] or hub.selected_line() != -1 or hub.note() != "":
+		return "the Logbook's console shows %s, selected line %d" % [hub.lines(), hub.selected_line()]
+	if hub.drawing() != {} or hub.selected() != {}:
+		return "the Logbook's console draws %s and selects %s" % [hub.drawing(), hub.selected()]
+	var before: Dictionary = hub.model.stats()
+	hub.move(1)
+	var reason: String = hub.press()
+	if reason != "" or hub.station != HubBoard.LOG_STATION or hub.lines() != [title] or hub.model.stats() != before:
+		return "A at the Logbook gave \"%s\" and left %s on %s" % [reason, hub.lines(), hub.station]
 	return ""
 
 
@@ -179,7 +176,7 @@ func test_few_words_and_no_ids_on_the_boards() -> String:
 	ids.append_array(ProfileStats.KEYS)
 	for entry: Dictionary in hub.model.summary():
 		ids.append(str(entry["stat"]))
-	for station: String in [HubBoard.CREW_STATION, HubBoard.LOG_STATION]:
+	for station: String in [HubBoard.CREW_STATION]:
 		hub.choose_station(station)
 		hub.move(-1000)
 		for i: int in 40:
@@ -197,10 +194,6 @@ func test_few_words_and_no_ids_on_the_boards() -> String:
 			var card: Dictionary = hub.drawing().get("caption", {})
 			named += 0 if card.is_empty() else 1 + (card["numbers"] as Array).size()
 			var lines: int = hub.rows_shown() + (1 if hub.note() != "" else 0) + named
-			if station == HubBoard.LOG_STATION:
-				# The rows give way to the gauges and the card (#1558); a gauge's one short
-				# caption stands on the picture, as a crew figure's count does.
-				lines = named
 			if lines > 5:
 				return "the %s station shows %d lines of words" % [station, lines]
 			hub.move(1)

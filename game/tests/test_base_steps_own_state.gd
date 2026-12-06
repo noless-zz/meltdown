@@ -16,10 +16,11 @@ const M4_PATH: String = "res://acceptance/suites/m4.json"
 ## The m6 base steps that choose stations and press rows (the ones the device
 ## run of 4 Dec failed on); each must name its own comfort preset. Not here:
 ## launch_fade and launch_ask, which live in other lanes' suite parts and name
-## no preset yet (#1891).
+## no preset yet (#1891); logbook_look, folded into log_billboard when the
+## Logbook's console lost its gauges (#1827).
 const PRESET_STEPS: Array[String] = ["hub_stations", "fit_move", "ship_summary", "fitting_ship", "fitting_look",
 	"workbench_tree", "workbench_look", "workbench_compare", "locker_look", "craft_moment", "hub_boards",
-	"logbook_look", "base_launch"]
+	"base_launch"]
 ## Base steps left out of the one-scene run, with the reason and the issue that
 ## covers it (#1878 criterion 3). None today: every step of the part passes in
 ## sequence here. A step whose check only times frames on the headset (such as
@@ -224,7 +225,7 @@ func _hub_main() -> Node:
 	main.call("_ready")
 	var level_start: LevelStart = main.get("level_start")
 	var run: RunWiring = RunWiring.new(12345, ProfileStore.new(PROFILE_PATH), func() -> int: return 77,
-		"{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}", false)
+		"{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}", false)
 	run.profile.bank({"scrap_alloy": 3, "cell_salts": 2})
 	level_start.run = run
 	level_start.source = run.level_source()

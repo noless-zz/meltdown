@@ -72,9 +72,10 @@ func test_thousand_runs_offer_two_or_three_distinct_shafts() -> String:
 
 
 ## Worked out independently in Python with the same mix, so a change that would
-## give another device or an older save other offers is caught (GEN-2).
+## give another device or an older save other offers is caught (GEN-2). Run
+## 12345 as an old save holds it: its 5-level draw from before #1889.
 func test_offers_and_seeds_are_pinned() -> String:
-	var plan: RunPlan = RunPlan.build(12345, FileAccess.get_file_as_string(RUN))
+	var plan: RunPlan = RunPlan.build_saved(12345, FileAccess.get_file_as_string(RUN), 0)
 	var shafts: ShaftOffer = _shipped()
 	var expected: Array = [["deep", "hot", "steady"], ["hot", "deep", "steady"], ["deep", "hot"],
 		["steady", "deep", "hot"]]

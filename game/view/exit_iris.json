@@ -1,0 +1,16 @@
+{
+	"blade_count": 8,
+	"blade_length_ratio": 1.15,
+	"blade_width_ratio": 0.45,
+	"blade_thickness_m": 0.04,
+	"blade_gap_m": 0.006,
+	"closed_deg": -15,
+	"open_deg": 90,
+	"launch_openness": 0.7,
+	"open_seconds": 3.0,
+	"close_seconds": 0.9,
+	"blade_color": [0.42, 0.45, 0.48],
+	"metallic": 0.85,
+	"roughness": 0.4,
+	"fade_close_presets": [1]
+}

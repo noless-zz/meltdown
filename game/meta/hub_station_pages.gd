@@ -9,16 +9,19 @@ extends RefCounted
 ## their own. The Parts Locker sits on the Workbench, under what can be built
 ## from it, or, when the hub file draws it (#1413), on the Workbench's second
 ## face (`HubLocker`), switched to by a row at the top of the first.
+## The Logbook's console shows its title only: its wall billboard (#1773) is
+## the Logbook, and the console keeps its place in the room (#1827).
 
 ## Row groups of the Fitting Bay page.
 const GROUP_LAUNCH: String = "launch"
 const GROUP_RESUME: String = "resume"
 ## Station id to the pages whose rows it shows, in order, and the row group it
 ## keeps ("" for rows of no group), and `also` a second group it keeps. The
-## first page's title is the station's.
+## first page's title is the station's; a `title_only` station shows that
+## title and no rows, so A there selects and changes nothing (#1827).
 const STATIONS: Dictionary[String, Dictionary] = {
 	"crew": {"pages": [HubConfig.CREW], "group": ""},
-	"logbook": {"pages": [HubConfig.STATS], "group": ""},
+	"logbook": {"pages": [HubConfig.STATS], "group": "", "title_only": true},  # The billboard is the Logbook (#1827).
 	"craft": {"pages": [HubConfig.CRAFT, HubConfig.STORE], "group": ""},
 	"fit": {"pages": [HubConfig.FIT], "group": ""},
 	"resume": {"pages": [HubConfig.FIT], "group": GROUP_RESUME},
@@ -34,6 +37,8 @@ const STATIONS: Dictionary[String, Dictionary] = {
 static func rows(model: HubModel, station: String) -> Array[Dictionary]:
 	var spec: Dictionary = STATIONS[station]
 	var out: Array[Dictionary] = []
+	if spec.get("title_only", false):
+		return out
 	var pages: Array = spec["pages"]
 	if HubLocker.shows(model, station):
 		out.append(HubLocker.switch_row(model, HubLocker.TREE))
