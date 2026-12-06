@@ -30,6 +30,11 @@ var ignored_ship: int = -1
 ## Ticks left before any ship may take or pull this part (#1217), counted down
 ## by `SalvagePickup.collect`; 0 for none. Part of the hash only while set.
 var pickup_delay: int = 0
+## The modifiers this part was rolled with (#1918, `PrimaryRolls`), or null for
+## none: only a primary weapon a robot dropped on a level with a rolls table
+## has one, and it keeps it through the hold and its slots. The view reads its
+## `tag`. Part of the hash only while set.
+var roll: WeaponRoll = null
 
 
 func _init(p_part_id: String = "", p_position: Vector3 = Vector3.ZERO,
@@ -99,4 +104,6 @@ func state_hash() -> int:
 		parts.append_array(["ignored_ship", ignored_ship])
 	if pickup_delay > 0:
 		parts.append_array(["pickup_delay", pickup_delay])
+	if roll != null:
+		parts.append_array(["roll", roll.values_hash()])
 	return hash(parts)

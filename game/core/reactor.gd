@@ -162,12 +162,13 @@ func meltdown_ticks_for_path(path_mm: int) -> int:
 	return roundi(seconds * TICKS_PER_SECOND) + crew_seconds * TICKS_PER_SECOND
 
 
-## Where the segment `from`..`to` first enters the reactor sphere, as a
-## fraction 0..1, or -1.0 if it never does or the reactor is already destroyed.
-func segment_entry(from: Vector3, to: Vector3) -> float:
+## Where the segment `from`..`to` first enters the reactor sphere grown by
+## `reach` (a shot's size, #1918), as a fraction 0..1, or -1.0 if it never
+## does or the reactor is already destroyed.
+func segment_entry(from: Vector3, to: Vector3, reach: float = 0.0) -> float:
 	if destroyed:
 		return -1.0
-	return Projectile.segment_entry(from, to, position(), radius())
+	return Projectile.segment_entry(from, to, position(), radius() + reach)
 
 
 ## Lowers the hull by `amount`. Returns true only on the hit that destroys it,

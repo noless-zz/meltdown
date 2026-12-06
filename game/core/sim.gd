@@ -238,6 +238,11 @@ func set_crew_bonus(bonus: CrewBonus) -> String:
 	return CrewBonus.install(self, bonus, tick != 0 or _stepping)
 
 
+## Switches rolled primary drops on with `table` (`PrimaryRolls`, #1918); null for off.
+func set_primary_rolls(table: PrimaryRolls) -> String:
+	return rules.set_primary_rolls(table, tick != 0 or _stepping)
+
+
 ## Sets the look-aim cone and gimbal rate (`LookAim`, CMB-6).
 func set_look_aim(aim: LookAim) -> String:
 	return rules.set_look_aim(aim, tick != 0 or _stepping)

@@ -278,4 +278,7 @@ func state_hash() -> int:
 	# Joins only once something is held, so earlier replays keep their hashes.
 	if not hold.is_empty():
 		parts.append(["hold", hold.duplicate()])
+	var rolls: Array = weapons.roll_parts()  # Only while a roll is carried (#1918).
+	if not rolls.is_empty():
+		parts.append(rolls)
 	return hash(parts)

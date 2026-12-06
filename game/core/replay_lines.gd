@@ -195,6 +195,8 @@ static func weapon_data(weapon: WeaponDef) -> Dictionary:
 	# Only for a flare, so the other secondaries' lines read as before (#1603).
 	if weapon.is_flare():
 		data[WeaponDef.FLARE_KEY] = weapon.light_seconds
+	if weapon.shot_radius > 0.0:
+		data[WeaponDef.SHOT_KEY] = weapon.shot_radius
 	return data
 
 

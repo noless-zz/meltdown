@@ -42,6 +42,13 @@ var windup_ticks: int = 0
 ## `values_hash`: it says where the weapon comes from, not how it fires.
 var crafted_only: bool = false
 
+## Optional (#1918): the shot's size, metres added to what it hits, 0..2.
+## A ship's shot meets a robot or the reactor that much further out. 0, the
+## default, is the point shot every weapon fired before; it joins
+## `values_hash` and the replay's weapon lines only above 0, so no file that
+## leaves it out moves a hash. Rolled drops change it (`WeaponRoll`).
+var shot_radius: float = 0.0
+
 ## Optional (#1210, PLT-2): the name a pilot reads on the status panel, 1..24
 ## characters. Not part of `values_hash` and never read by the simulation, so
 ## naming a weapon moves no hash; "" when the file names none.
@@ -84,6 +91,7 @@ const SECONDARY_KEYS: Array[String] = [
 ## Kept out of `SECONDARY_KEYS`, so replay lines of the other secondaries read
 ## exactly as before; it too needs `slot_kind` `secondary`.
 const FLARE_KEY: String = "light_seconds"
+const SHOT_KEY: String = "shot_radius"
 
 ## Every key of the data file, in the order the file lists them.
 const KEYS: Array[String] = [
@@ -124,6 +132,7 @@ const RANGES: Dictionary = {
 	"seek_cone_degrees": [0.0, 90.0],
 	"blast_radius": [0.0, 20.0],
 	"light_seconds": [0.0, 600.0],
+	"shot_radius": [0.0, 2.0],
 }
 
 ## Set by `parse_json` when the text was rejected; empty otherwise.
@@ -146,7 +155,7 @@ static func parse_json(text: String) -> WeaponDef:
 	for key: Variant in data:
 		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or OPTIONAL_KEYS.has(key)
 				or FLAG_KEYS.has(key) or TEXT_KEYS.has(key) or SECONDARY_KEYS.has(key)
-				or key == SLOT_KIND_KEY or key == FLARE_KEY):
+				or key == SLOT_KIND_KEY or key == FLARE_KEY or key == SHOT_KEY):
 			return _failed("unknown key \"%s\"" % str(key))
 	var weapon: WeaponDef = WeaponDef.new()
 	for key: String in FLAG_KEYS:
@@ -168,6 +177,10 @@ static func parse_json(text: String) -> WeaponDef:
 		var message: String = _set_number(weapon, key, data[key])
 		if message != "":
 			return _failed(message)
+	if data.has(SHOT_KEY):
+		var shot_problem: String = _set_number(weapon, SHOT_KEY, data[SHOT_KEY])
+		if shot_problem != "":
+			return _failed(shot_problem)
 	var problem: String = _read_secondary(weapon, data)
 	if problem != "":
 		return _failed(problem)
@@ -253,6 +266,8 @@ func values_hash() -> int:
 	# Only for a flare, so every other secondary keeps its hash (#1603).
 	if is_flare():
 		values.append_array(["flare", light_seconds])
+	if shot_radius > 0.0:
+		values.append_array(["shot", shot_radius])
 	return hash(values)
 
 

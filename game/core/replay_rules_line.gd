@@ -46,7 +46,7 @@ static func format_version(replay: Replay) -> int:
 	if replay.component_rules != null and not replay.component_rules.repairs.is_empty():
 		version = REPAIRS_VERSION
 	return maxi(maxi(version, ReplayAlarmLine.format_version(replay)),
-		ReplayCrewLine.format_version(replay))
+		maxi(ReplayCrewLine.format_version(replay), ReplayRollsLine.format_version(replay)))
 
 
 static func lines(replay: Replay) -> PackedStringArray:
@@ -70,6 +70,7 @@ static func lines(replay: Replay) -> PackedStringArray:
 			"hold_seconds": replay.rescue_rules.hold_seconds, MINERS_KEY: miners}, "", true, true))
 	out.append_array(ReplayAlarmLine.lines(replay))
 	out.append_array(ReplayCrewLine.lines(replay))
+	out.append_array(ReplayRollsLine.lines(replay))
 	return out
 
 
@@ -81,6 +82,7 @@ static func apply(replay: Replay, sim: Sim) -> void:
 		sim.set_rescue_rules(replay.rescue_rules, replay.miners)
 	ReplayAlarmLine.apply(replay, sim)
 	ReplayCrewLine.apply(replay, sim)
+	ReplayRollsLine.apply(replay, sim)
 
 
 ## A robot type's drop table as its data file writes it, for the robot line.

@@ -36,6 +36,9 @@ var blast_radius: float = 0.0
 ## A flare in flight (#1603): ticks it burns once it sticks; 0 for any other
 ## shot. Joins the hash only when set, as above.
 var light_ticks: int = 0
+## A ship shot's size (#1918, `WeaponDef.shot_radius`): metres further out it
+## meets a robot or the reactor. Joins the hash only when set, as above.
+var shot_radius: float = 0.0
 
 
 func _init(p_position: Vector3 = Vector3.ZERO, p_velocity: Vector3 = Vector3.ZERO,
@@ -99,4 +102,6 @@ func state_hash() -> int:
 		parts.append(["blast", blast_radius])
 	if light_ticks > 0:
 		parts.append(["flare", light_ticks])
+	if shot_radius > 0.0:
+		parts.append(["shot", shot_radius])
 	return hash(parts)
