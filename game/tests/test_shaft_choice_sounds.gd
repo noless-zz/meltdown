@@ -10,7 +10,7 @@ const RUN_SEED: int = 12345
 const FRAME: float = 1.0 / 60.0
 const A: Dictionary = {DestroyedWiring.RESTART_BUTTON: true}
 ## The first of run 12345's offer after level one (`test_shaft_panel.gd`).
-const FIRST_SHAFT: String = "deep"
+const FIRST_SHAFT: String = "crawl"
 const DOWN: Vector2 = Vector2(0.0, -1.0)
 const UP: Vector2 = Vector2(0.0, 1.0)
 

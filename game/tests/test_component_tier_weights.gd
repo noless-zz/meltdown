@@ -146,7 +146,8 @@ func test_same_seed_weights_and_inputs_give_the_same_hash() -> String:
 ## Level 2 of a run after a chosen shaft, as `LevelStart` builds it.
 func _level_two(pick: int) -> Array:
 	var run: RunWiring = RunWiring.new(RUN_SEED, null, func() -> int: return 77)
-	if not run.level_reward().is_empty():
+	# Level 1 rolls with its own shaft's weights since #1837.
+	if run.level_reward() != run.state.shafts.rewards[run.state.first_shaft()]:
 		return [null, "level 1 has weights %s" % [run.level_reward()]]
 	var offered: Array[String] = run.escape_for_choice({})
 	if offered.size() <= pick or not run.choose(offered[pick]):
