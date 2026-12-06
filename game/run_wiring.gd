@@ -92,8 +92,8 @@ func _init(run_seed: int, p_store: ProfileStore = null, p_pick_seed: Callable = 
 ## profile's finished runs make it (#1889, RUN-1), through the shaft `first`
 ## from `RunState.first_offer` (#1837): "" lets the run seed pick one, and a
 ## kind not offered is logged and the seeded pick flown. False, with `error`
-## set and no run, when the run data file is rejected.
-func start(run_seed: int, first: String = "") -> bool:
+## set and no run, when the run data file is rejected. `counted` false: #1920's restart.
+func start(run_seed: int, first: String = "", counted: bool = true) -> bool:
 	var plan: RunPlan = RunPlan.build(run_seed, run_text, profile.stats.runs_won if profile != null else 0)
 	if plan.error != "":
 		error = "%s rejected: %s" % [RUN_FILE, plan.error]
@@ -110,7 +110,8 @@ func start(run_seed: int, first: String = "") -> bool:
 	escape_taken = false
 	print("%s %d: %d levels, flying level 1 through %s (seed %d)" % [LOG_PREFIX, run_seed, plan.level_count(),
 		state.first_shaft() if state.first_shaft() != "" else "no shaft", state.current_level_seed()])
-	stats.run_started(profile, store)
+	if counted:
+		stats.run_started(profile, store)
 	return true
 
 
