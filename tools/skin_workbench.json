@@ -1,0 +1,15 @@
+{
+	"server": "http://127.0.0.1:8188",
+	"model": "sd_xl_base_1.0.safetensors",
+	"model_licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)",
+	"size": 1024,
+	"steps": 28,
+	"cfg": 6.5,
+	"sampler": "dpmpp_2m",
+	"scheduler": "karras",
+	"repaint_denoise": 0.9,
+	"repaint_band": 0.22,
+	"out_dir": "~/skins",
+	"job_timeout_s": 600,
+	"poll_s": 0.5
+}
