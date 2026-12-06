@@ -17,8 +17,9 @@ extends RefCounted
 ##   with one line saying why, and every step not run is reported `skipped`. Steps that fly no
 ##   level neither count nor break the streak: they pass in 0 s whatever state the scene is in.
 ##
-## The numbers live in `step_recovery.json` (ARC-4). Comfort settings are not touched (ARC-3),
-## and no step's own pass or fail limits change.
+## The numbers live in `step_recovery.json` (ARC-4). The only comfort setting touched is the preset a
+## step chose for itself, put back after it (#1890, `AcceptancePresetRestore`); comfort never reaches
+## the simulation (ARC-3), and no step's own pass or fail limits change.
 
 const DATA_PATH: String = "res://acceptance/step_recovery.json"
 const KEY_START: String = "start_limit_seconds"
@@ -42,6 +43,8 @@ var error: String = ""
 var unstarted_in_a_row: int = 0
 ## Set once the run stops early: the message every step not run is skipped with.
 var stop_reason: String = ""
+## The preset the current step found before it chose its own, put back when it ends, or NO_PRESET.
+var preset_before: int = AcceptanceStep.NO_PRESET
 
 var _flies: bool = false  # The step flies a level, so it must leave tick 0.
 var _left_tick_0: bool = false
@@ -123,6 +126,10 @@ func step_ended(main: Node, step_id: String) -> PackedStringArray:
 	_flies = false
 	var lines: PackedStringArray = PackedStringArray()
 	var put_back: PackedStringArray = reset(main)
+	var preset: String = AcceptancePresetRestore.restore(main, preset_before)  # Whatever the result (#1890).
+	preset_before = AcceptanceStep.NO_PRESET
+	if preset != "":
+		put_back.append(preset)
 	if not put_back.is_empty():
 		lines.append("%s: after step %s: %s" % [LOG_PREFIX, step_id, ", ".join(put_back)])
 	if stop_reason == "" and unstarted_in_a_row >= stop_after:

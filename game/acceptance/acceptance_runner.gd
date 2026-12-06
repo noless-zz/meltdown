@@ -3,7 +3,7 @@ extends Node
 
 ## Flies an acceptance suite inside the running game and quits with its result (DEV-6, PLT-1,
 ## PLT-4, #165). `main.gd` adds one only when the launch switch is set, so a normal start never sees it.
-## Each step sets its comfort preset, switches to its level (#334) or builds its seed's level (#460), flies
+## Each step sets its comfort preset (put back after it, #1890), switches to its level (#334) or builds its seed's level (#460), flies
 ## its replay through the scene's `advance_frame` (one tick per frame, replay inputs in place of the controllers),
 ## takes screenshots (#718), runs its checks and records them in an `AcceptanceReport` and the log. Exit 0 if all pass.
 ## A step past its time limit fails and the next starts (#1444); the exit code also goes to a file.
@@ -157,8 +157,7 @@ func _start_step(step: AcceptanceStep) -> void:
 	_say("%s: step %s %s" % [LOG_PREFIX, step.id, _step_fields()])
 	screenshots.begin(suites[_suite_index].name, step)
 	AcceptanceStepLevel.clear_end_screens(main)  # Before any screenshot or frame of the step (#917).
-	if step.preset != AcceptanceStep.NO_PRESET:
-		main.call("set_comfort_preset", step.preset)
+	recovery.preset_before = AcceptancePresetRestore.choose(main, step)  # Put back when the step ends (#1890).
 	level_problem = AcceptanceCustomComfort.apply(main, step)  # #836.
 	checks.begin_scene(step, main)
 	if step.replay_path == "" or level_problem != "":
