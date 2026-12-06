@@ -145,7 +145,8 @@ func _draw_next() -> void:
 		_inner = false
 		hub.call("choose_station", _stations.in_use)  # Back out, onto the row it was on.
 		hub.call("move", -MAX_ROWS)
-		hub.call("move", _step)
+		if _step != 0:  # `move(0)` would read every station's rows afresh (#1863).
+			hub.call("move", _step)
 	elif not _paging and VIEW_ACTIONS.has(str((hub.call("selected") as Dictionary).get("action", ""))):
 		hub.call("press")
 		hub.call("move", -MAX_ROWS)

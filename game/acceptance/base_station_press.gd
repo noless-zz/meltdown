@@ -5,6 +5,10 @@ extends RefCounted
 ## #1568, #1771), split from `BaseStationFrames` to keep that file short
 ## (#1818). It reads the hub and its text and changes nothing: the press is
 ## flown by the work, through the scene, as the pilot would.
+##
+## The stick chooses stations only on comfort preset 1; on presets 2 to 4 it
+## walks the pilot (#1774), and the work could only press on until the step's
+## time limit (#1863). `unable` and `stuck` say so at once instead.
 
 
 ## The press of `moment` (a `BaseStationFrames` moment) at station `station`:
@@ -23,6 +27,26 @@ static func of(moment: String, hub: HubWiring, station: String) -> Dictionary:
 		BaseStationFrames.CLOSE:
 			stick = AcceptanceCraftAndFitCheck.STICK_LEFT
 	return {"stick": stick, "buttons": buttons}
+
+
+## Why the work cannot press its way through `hub`'s stations, or "".
+static func unable(hub: HubWiring) -> String:
+	if hub.walking == null or not hub.walking.free_for(hub.hop):
+		return ""
+	return "comfort preset %d walks the pilot on the stick this step chooses stations with; give the step \"preset\": 1" \
+		% hub.walking.preset()
+
+
+## Why `repeats` presses in a row of `moment` at station `station` moved
+## nothing on, or "": the stick went round every station without reaching it,
+## or stick left flipped back further than the Workbench has pages and still
+## did not leave.
+static func stuck(moment: String, repeats: int, hub: HubWiring, station: String) -> String:
+	if moment == BaseStationFrames.CHOOSE and repeats > hub.stations.ids.size():
+		return "the stick did not choose %s: %s stays highlighted" % [station, hub.stations.highlighted_id()]
+	if moment == BaseStationFrames.CLOSE and repeats > HubStationSelect.FLIPS_MOST:
+		return "stick left %d times did not leave %s" % [repeats, station]
+	return ""
 
 
 ## The stick of a `step`: down a station's rows, but on the Workbench, whose

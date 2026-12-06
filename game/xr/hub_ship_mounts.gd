@@ -71,6 +71,12 @@ func _init(look: ShipLook, chosen_color: Color, layers: int) -> void:
 	_chosen = _flat(chosen_color)
 
 
+## The materials the marks swap between, made with the mounts, so
+## `HubCensus` counts them before a mark first wears the chosen one.
+func kept_materials() -> Array[Material]:
+	return [_mark, _chosen]
+
+
 ## Shows `drawing` (`HubFitMounts.drawing`): a mark per mount while marked,
 ## a piece on every filled one.
 func show_mounts(drawing: Dictionary) -> void:

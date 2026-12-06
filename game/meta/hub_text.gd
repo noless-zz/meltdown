@@ -31,6 +31,9 @@ const ACTION_RESUME: String = "resume"
 const ACTION_STRIP: String = "strip"
 ## Switches the Workbench between its tree and its Parts Locker (#1413).
 const ACTION_FACE: String = "face"
+## The actions whose press only changes what a station shows, never the model:
+## a Fitting Bay slot's item list and the Workbench's other face.
+const VIEW_ACTIONS: Array[String] = ["slot", ACTION_FACE]
 ## Upgrade kind that fits each slot kind; a kind not listed offers no upgrade.
 ## A part slot (#1094) takes only upgrades of its own kind.
 const FITS: Dictionary[String, String] = {"primary": "weapon", "secondary": "secondary", "utility": "module",
@@ -73,15 +76,17 @@ func page_id() -> String:
 
 ## Uses station `id`'s rows from now on and selects its first row; an unknown id
 ## goes back to the pages.
+## The rows already read are kept (`HubTextKeep`): choosing changes no model.
 func choose_station(id: String) -> void:
-	keep.forget()
+	if model.launch_asking:
+		keep.forget()  # The Launch rows stop asking.
 	model.launch_asking = false  # Coming back to Launch asks again from the first step.
 	station = id if HubStationPages.STATIONS.has(id) else ""
 	fit_slot = ""
 	face = HubLocker.TREE
 	_first_row()
-	if shows_tree() and not HubBenchPages.pages(model).is_empty():
-		HubBenchPages.turn_to(self, HubBenchPages.pages(model)[0])  # The first branch's page (#1771).
+	if shows_tree() and not keep.bench_pages(model).is_empty():
+		HubBenchPages.turn_to(self, keep.bench_pages(model)[0])  # The first branch's page (#1771).
 	elif HubLocker.shows(model, station):
 		move(1)  # On the first upgrade; the face switch is one row up.
 
@@ -115,6 +120,11 @@ func move(delta: int) -> void:
 		keep.forget()
 	else:
 		window_on = null  # The stick scrolls the tree to what it selects again.
+	_reselect(delta)
+
+
+## Moves the selection by `delta` rows on the rows kept, keeping it on one.
+func _reselect(delta: int) -> void:
 	var count: int = _selectable().size()
 	row = clampi(row + delta, 0, count - 1) if count > 0 else -1
 	scroll()
@@ -159,6 +169,9 @@ func selected() -> Dictionary:
 func press() -> String:
 	var action: Dictionary = selected()
 	var reason: String = HubPress.act(self, action)
+	if VIEW_ACTIONS.has(str(action.get("action", ""))):
+		_reselect(0)  # Only the view changed: the rows kept still hold (#1863).
+		return reason
 	keep.forget()  # The press may have changed the model.
 	if reason == "" and fit_slot != "" and action.get("action", "") in [ACTION_FIT, ACTION_MOVE]:
 		select_slot("", fit_slot)  # Fitted: back on the ship, on the slot just filled.
