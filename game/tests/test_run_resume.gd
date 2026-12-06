@@ -11,8 +11,10 @@ const DIR: String = "user://test_run_resume"
 const LOADOUT: Dictionary = {"primary": ["pulse_cannon", ""], "secondary": ["", ""]}
 
 
+## The run's old seeded 3-5 draw (#1889), so run 12345 keeps its five levels
+## and these saves and resumes stay what they were.
 func _plan(run_seed: int) -> RunPlan:
-	return RunPlan.build(run_seed, FileAccess.get_file_as_string(RUN))
+	return RunPlan.build_saved(run_seed, FileAccess.get_file_as_string(RUN), 0)
 
 
 func _shafts() -> ShaftOffer:

@@ -71,7 +71,7 @@ func test_the_shipped_plan_loads_each_runs_deepest_level_through_the_shaft() -> 
 		return "budget %s, loads %s" % [plan.budget_seconds, loads]
 	var run_text: String = SeedLevel.read_text(RunWiring.RUN_FILE)
 	for index: int in plan.run_seeds.size():
-		var run: RunPlan = RunPlan.build(plan.run_seeds[index], run_text)
+		var run: RunPlan = RunPlan.build_saved(plan.run_seeds[index], run_text, 0)
 		var deepest: int = run.level_seed_through(run.level_count() - 1, _shafts(), plan.shaft)
 		var robot_scale: float = float((_shafts().risks[plan.shaft] as Dictionary)["robot_count"])
 		if loads[index]["source"] != LevelSwitch.seed_source(deepest, robot_scale, run.level_count()):
@@ -105,7 +105,7 @@ func test_an_unknown_shaft_or_a_shallow_run_is_refused() -> String:
 		return "unknown shaft gave '%s'" % plan.error
 	var run_text: String = SeedLevel.read_text(RunWiring.RUN_FILE)
 	var shallow: int = 0
-	while RunPlan.build(shallow, run_text).level_count() == RunPlan.build(shallow, run_text).max_levels:
+	while RunPlan.legacy_count(shallow) == RunPlan.LEGACY_MAX_LEVELS:
 		shallow += 1
 	plan = LevelLoadPlan.parse_json(GOOD_PLAN.replace("[4, 8, 12]", "[4, 8, %d]" % shallow))
 	if not plan.loads(run_text, _shafts()).is_empty() or not plan.error.begins_with("run_seeds: run %d" % shallow):

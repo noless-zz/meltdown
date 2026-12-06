@@ -150,7 +150,7 @@ func _hub_main() -> Node:
 	main.call("_ready")
 	var level_start: LevelStart = main.get("level_start")
 	var run: RunWiring = RunWiring.new(12345, ProfileStore.new(PROFILE_PATH), func() -> int: return 77,
-		"{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}", false)
+		"{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}", false)
 	run.profile.bank({"scrap_alloy": 3, "cell_salts": 2})
 	level_start.run = run
 	level_start.source = run.level_source()

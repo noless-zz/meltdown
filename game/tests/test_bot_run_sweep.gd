@@ -35,7 +35,7 @@ static func _result(escaped: bool) -> EscapeSweep.SeedResult:
 
 
 static func _plan(run_seed: int) -> RunPlan:
-	return RunPlan.build(run_seed, FileAccess.get_file_as_string(RunSweep.RUN_FILE))
+	return RunPlan.build_saved(run_seed, FileAccess.get_file_as_string(RunSweep.RUN_FILE), 0)
 
 
 static func _shafts() -> ShaftOffer:

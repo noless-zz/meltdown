@@ -87,7 +87,7 @@ func test_sweep_levels_have_the_games_robot_counts() -> String:
 
 
 func test_shaft_index_takes_that_offered_shaft_or_the_last() -> String:
-	var plan: RunPlan = RunPlan.build(RUN_SEED, FileAccess.get_file_as_string(RunSweep.RUN_FILE))
+	var plan: RunPlan = RunPlan.build_saved(RUN_SEED, FileAccess.get_file_as_string(RunSweep.RUN_FILE), 0)
 	var shafts: ShaftOffer = _shafts()
 	for shaft_index: int in [1, 2, 7]:
 		var flown: RunSweep.RunResult = RunSweep.fly_run(RUN_SEED,

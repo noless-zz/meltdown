@@ -3,7 +3,7 @@ extends RefCounted
 ## `HubOpening`, split from `HubWiring` (#1448, CRW-2): the hub's model is built
 ## on the run's profile and stored fitting, and the helpers keep their answers.
 
-const THREE_LEVELS: String = "{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}"
+const THREE_LEVELS: String = "{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}"
 const PROFILE_PATH: String = "user://t1448_profile.json"
 const FITTING_PATH: String = "user://t1448_fitting.json"
 
