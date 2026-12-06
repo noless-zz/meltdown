@@ -14,7 +14,8 @@ const FLAG: String = "--shard"
 ## one shard, each listed file runs in the last shard, alone with the others
 ## listed, and every other file shares the rest by its hash. With CI's seven
 ## shards the other files land exactly where six shards put them before.
-const SOLO: Array[String] = ["test_bot_preset_one_robots.gd"]
+## test_base_steps_own_state.gd flies the whole m6 base part twice in one scene (#1878).
+const SOLO: Array[String] = ["test_bot_preset_one_robots.gd", "test_base_steps_own_state.gd"]
 const FNV_OFFSET: int = 2166136261
 const FNV_PRIME: int = 16777619
 const MASK_32: int = 0xFFFFFFFF
