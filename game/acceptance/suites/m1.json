@@ -223,7 +223,8 @@
 			"id": "eyes_same_frame_base",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
-			"checks": ["eyes_same_frame"]
+			"checks": ["final_hash", "eyes_same_frame"],
+			"expected_hash": 3609187872
 		},
 		{
 			"id": "view_not_magnified",

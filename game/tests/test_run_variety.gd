@@ -114,7 +114,9 @@ func test_twenty_seeds_spread_counts_and_modules() -> String:
 		var plan: RunPlan = _plan(run_seed)
 		if plan.error != "":
 			return "run seed %d: %s" % [run_seed, plan.error]
-		var count: int = plan.level_count()
+		# A first run is always 3 levels (#1889, RUN-1); the count now varies
+		# with finished runs, so run seed n is taken as the run after n - 1.
+		var count: int = RunPlan.build(run_seed, _run_text, run_seed - 1).level_count()
 		level_counts[count] = int(level_counts.get(count, 0)) + 1
 		var key: String = str(_module_set(_first_mine(plan)))
 		module_sets[key] = int(module_sets.get(key, 0)) + 1
@@ -126,8 +128,8 @@ func test_twenty_seeds_spread_counts_and_modules() -> String:
 	var lines: Array[String] = []
 	for count: Variant in counts:
 		lines.append("%d levels: %d runs" % [count, level_counts[count]])
-	print("  run seeds 1-%d: %s; %d distinct level-1 module sets; shafts after level 1: %s" % [
-			SPREAD_SEEDS, ", ".join(lines), module_sets.size(), str(offer_sets)])
+	print("  run seeds 1-%d after 0-%d finished runs: %s; %d distinct level-1 module sets; shafts after level 1: %s" % [
+			SPREAD_SEEDS, SPREAD_SEEDS - 1, ", ".join(lines), module_sets.size(), str(offer_sets)])
 	if level_counts.size() < 2:
 		return "run seeds 1-%d all have %s levels" % [SPREAD_SEEDS, str(counts)]
 	if module_sets.size() < 2:

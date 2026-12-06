@@ -17,10 +17,12 @@ func test_first_level_needs_no_choice() -> String:
 	var state: RunState = _state(12345)
 	if state.needs_choice() or not state.offer().is_empty() or state.choose("steady"):
 		return "a choice was due before the first escape"
-	if state.current_level_seed() != state.plan.level_seed(0):
+	# The first level is entered through its own shaft, named at the start (#1837).
+	var first: String = state.first_shaft()
+	if state.current_level_seed() != state.plan.level_seed_through(0, state.shafts, first):
 		return "first level flies seed %d" % state.current_level_seed()
-	if state.current_risk() != {"robot_count": 1.0, "alarm": 1.0} or not state.current_reward().is_empty():
-		return "first level has shaft modifiers"
+	if state.current_risk() != state.shafts.risks[first] or state.current_reward() != state.shafts.rewards[first]:
+		return "first level does not have its shaft's modifiers"
 	return ""
 
 

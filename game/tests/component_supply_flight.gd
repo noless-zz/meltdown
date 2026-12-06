@@ -14,7 +14,11 @@ extends RefCounted
 const EscapeSweep := preload("res://tests/bot_escape_sweep.gd")
 const Levels := preload("res://tests/bot_sweep_levels.gd")
 const RUN_FILE: String = "res://data/run/run.json"
-const SHAFTS_FILE: String = "res://data/run/shafts.json"
+## The shafts as they were before #1837 (three kinds), with no shaft into the
+## first level, so gate G4's pinned run, the sweeps and the supply target keep
+## judging the runs they were measured on; moving the tools to the shipped
+## shafts is #1911.
+const SHAFTS_FILE: String = "res://tests/fixtures/shafts_three_kinds.json"
 
 
 ## How one level went with drops on.
@@ -94,11 +98,14 @@ static func fly_run(run_seed: int, run_text: String, shafts: ShaftOffer,
 		fly: Callable) -> RunSupply:
 	var result: RunSupply = RunSupply.new()
 	result.run_seed = run_seed
-	var plan: RunPlan = RunPlan.build(run_seed, run_text)
+	# The seeded 3-5 draw runs had before #1889 (`RunPlan.legacy_count`), so the
+	# supply target keeps judging the runs it was tuned on; following the depth
+	# curve is a follow-up.
+	var plan: RunPlan = RunPlan.build_saved(run_seed, run_text, 0)
 	if plan.error != "":
 		result.error = "run.json: %s" % plan.error
 		return result
-	var state: RunState = RunState.new(plan, shafts)
+	var state: RunState = RunState.new(plan, shafts, null, RunState.NO_FIRST_SHAFT)
 	while not state.is_over():
 		if state.needs_choice():
 			state.choose(state.offer()[0])

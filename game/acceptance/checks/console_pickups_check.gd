@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The `console_pickups` check (#1597, CRF-1, CRF-2, SLV-1, SLV-3, DEV-6,
-## decision record 0005), lane-b's file under `acceptance/checks/`. In
+## decision record 0005), lane-c's file (#1861) under `acceptance/checks/`. In
 ## `suites/m6/look.json` it follows a run flight that picks up components and
 ## rescues a miner (the `crew_joins` replay):
 ##
@@ -17,6 +17,10 @@ extends RefCounted
 ## kind and count, and the Held line only for the hold's own moments, never in
 ## a miner's or a component's words. It reads after the flight and changes
 ## nothing, so the simulation never notices (the step's `final_hash`).
+##
+## The cues and the tally's confirmations count from the step's start
+## (`AcceptancePickupCounts`, #1861): on the headset an earlier step's rescue
+## once made this step's cues read "Miner aboard: 1" twice.
 
 const CHECK: String = "console_pickups"
 

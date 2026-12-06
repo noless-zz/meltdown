@@ -239,6 +239,16 @@ func drawing() -> Dictionary:
 	return HubTextAim.drawing(self)
 
 
+## The fitting slots as mounts on the ship in the room (`HubFitMounts`, #1776).
+func ship_mounts() -> Dictionary:
+	return HubFitMounts.drawing(self)
+
+
+## Pointing at the mount of `slot` selects its row at the bay (`HubFitMounts.point`).
+func point_mount(slot: String) -> String:
+	return HubFitMounts.point(self, slot)
+
+
 ## The Logbook's billboard on the base's wall (`HubLogFigures.billboard`,
 ## #1773): drawn whatever station is in use, so it needs none chosen.
 func log_board() -> Dictionary:

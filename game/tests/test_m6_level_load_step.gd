@@ -41,7 +41,9 @@ func test_the_step_times_every_planned_load() -> String:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		var rows: Array = measured.get("level_loads", [])
 		var message: String = runner.reports[0].steps[0]["message"]
-		if rows.size() != plan.run_seeds.size() + plan.levels.size() or float(measured.get("worst_total_s", 0.0)) <= 0.0:
+		var planned: int = plan.loads(SeedLevel.read_text(RunWiring.RUN_FILE),
+			ShaftOffer.build(SeedLevel.read_text(RunWiring.SHAFTS_FILE))).size()
+		if rows.size() != planned or float(measured.get("worst_total_s", 0.0)) <= 0.0:
 			problem = "measured %s" % measured
 		elif not (rows[0] as Dictionary).has(LevelLoadTiming.FIRST_FRAME):
 			problem = "no %s in %s" % [LevelLoadTiming.FIRST_FRAME, rows[0]]

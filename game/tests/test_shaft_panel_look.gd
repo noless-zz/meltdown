@@ -6,7 +6,7 @@ extends RefCounted
 ## choosing by pointing or the stick. Presentation only.
 
 const RUN_SEED: int = 12345
-const PINNED_OFFER: Array[String] = ["deep", "hot", "steady"]
+const PINNED_OFFER: Array[String] = ["crawl", "steady", "deep"]
 
 
 func _run() -> RunWiring:
@@ -76,12 +76,12 @@ func test_the_drawn_gauges_follow_the_offer() -> String:
 	if cards.size() != 3 or not panel.shaft_texts().is_empty():
 		problem = "%d cards and text rows %s" % [cards.size(), panel.shaft_texts()]
 	else:
-		# deep: robots x1.3, alarm x1.1; hot: robots x1.1, alarm x1.5.
-		var deep: Array[float] = cards[0].fill_lengths()
-		var hot: Array[float] = cards[1].fill_lengths()
-		if deep.size() != 3 or deep[0] <= hot[0] or deep[1] >= hot[1] or deep[2] >= hot[2]:
-			problem = "fills deep %s, hot %s" % [deep, hot]
-		elif cards[0].part_count() == 0 or cards[0].texts()[0] != "> Long drop":
+		# crawl: robots x1.0, alarm x1.3, finds 5/3/2; deep: robots x1.3, alarm x1.1, finds 3/4/3.
+		var crawl: Array[float] = cards[0].fill_lengths()
+		var deep: Array[float] = cards[2].fill_lengths()
+		if deep.size() != 3 or deep[0] <= crawl[0] or deep[1] >= crawl[1] or deep[2] <= crawl[2]:
+			problem = "fills deep %s, crawl %s" % [deep, crawl]
+		elif cards[0].part_count() == 0 or cards[0].texts()[0] != "> Cable crawl":
 			problem = "the first card shows %s with %d parts" % [cards[0].texts(), cards[0].part_count()]
 		elif cards[0].position.x >= cards[1].position.x or cards[1].position.x >= cards[2].position.x:
 			problem = "the cards are not side by side"
@@ -105,7 +105,7 @@ func test_every_word_fits_its_limit() -> String:
 	var cases: Dictionary[String, String] = {
 		good.replace("\"Vent shaft\"", "\"Vent shaft with a very long name\""): "longer than 24",
 		good.replace("\"label\": \"Robots\"", "\"label\": \"Robots and drones and turrets\""): "longer than 24",
-		good.replace("\"hot\": \"vent\"", "\"hot\": \"chute\""): "shafts.hot must name one of the looks",
+		good.replace("\"hot\": \"vent\"", "\"hot\": \"funnel\""): "shafts.hot must name one of the looks",
 		good.replace("\"source\": \"alarm\"", "\"source\": \"heat\""): "gauges[1].source",
 		good.replace("\"shape\": \"sphere\"", "\"shape\": \"torus\""): "shape must be one of",
 		good.replace("[0.0, 0.0, -0.03]", "[0.2, 0.0, -0.03]"): "reaches past",
@@ -121,15 +121,15 @@ func test_every_word_fits_its_limit() -> String:
 func test_a_missing_look_key_falls_back_to_the_text_row() -> String:
 	var run: RunWiring = _run()
 	var text: String = FileAccess.get_file_as_string(ShaftPanelShapes.DEFAULT_FILE)
-	var shapes: ShaftPanelShapes = ShaftPanelShapes.parse(text.replace("\"hot\": \"vent\"", "\"other\": \"vent\""))
-	if shapes.error != "" or shapes.look_of("hot") != "":
-		return "the edited file was refused or still has hot: %s" % shapes.error
+	var shapes: ShaftPanelShapes = ShaftPanelShapes.parse(text.replace("\"steady\": \"lift\"", "\"other\": \"lift\""))
+	if shapes.error != "" or shapes.look_of("steady") != "":
+		return "the edited file was refused or still has steady: %s" % shapes.error
 	var model: ShaftPanelModel = ShaftPanelModel.build(PINNED_OFFER, run.shafts, ShaftPanelLook.FALLBACK, shapes)
 	var panel: ShaftPanel = ShaftPanel.new(ShaftPanelLook.FALLBACK, shapes)
 	panel.show_model(model, true)
 	var cards: Array[ShaftPanelCard] = panel.cards()
 	var problem: String = ""
-	if model.looks != ["drop", "", "lift"] or cards.size() != 3:
+	if model.looks != ["crawl", "", "drop"] or cards.size() != 3:
 		problem = "looks %s, %d cards" % [model.looks, cards.size()]
 	elif cards[1].part_count() != 0 or not cards[1].fill_lengths().is_empty() \
 			or cards[1].texts() != PackedStringArray([model.labels[1], model.details[1]]):

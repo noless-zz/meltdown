@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The `aim_ray_hidden_in_flight` check (#1508, PLT-5, CMF-8, CRW-2, MP-2),
-## lane-c's file under `acceptance/checks/`. In `suites/m6/base.json`:
+## lane-b's file under `acceptance/checks/` since #1878. In `suites/m6/base.json`:
 ##
 ##     {"id": "aim_ray_hidden_in_flight", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
 ##      "checks": ["no_script_errors", "aim_ray_hidden_in_flight"]}
@@ -11,8 +11,9 @@ extends RefCounted
 ## launches from the launch station through the scene's own `apply_controls`
 ## and `advance_frame` (`launch_fade_check.gd`'s `judge_launch`), and flies
 ## 120 ticks: on every frame the ray, its dot and the stations' highlight must
-## be hidden. A tap opens the dev menu in flight, where the ray must show; a
-## second tap closes it, and the ray must be hidden again.
+## be hidden. Launch sounds count from this step's own launch (#1878). A tap
+## opens the dev menu in flight, where the ray must show; a second tap closes
+## it, and the ray must be hidden again.
 ##
 ## No controller is tracked in a headless run, so each frame asks the scene's
 ## own rig ray with a tracked aim in front of the seat, as the rig does every
@@ -53,6 +54,10 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	if verdict[0] == AcceptanceReport.RESULT_PASS and not shown(rig, ray):
 		verdict = [AcceptanceReport.RESULT_FAIL, "no aim ray at the home base"]
 	if verdict[0] == AcceptanceReport.RESULT_PASS:
+		# The sound counts every launch since the scene was built; on the headset every
+		# step flies in one scene, so earlier steps' launches were counted here (#1878).
+		if hub.launching.sound != null:
+			hub.launching.sound.played = 0
 		verdict = LaunchFadeCheck.judge_launch(main, hub, measurements)
 	if verdict[0] == AcceptanceReport.RESULT_PASS:
 		verdict = judge_flight(main, hub, menu, rig, ray, measurements)

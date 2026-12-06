@@ -3,8 +3,8 @@ extends RefCounted
 ## The m4 suite's `shaft_choice` step (#990, RUN-1, DEV-6, decision record
 ## 0005): run 12345's first level, flown by the `run_advances` replay, escapes;
 ## scripted input presses A on the escape screen, which opens the shaft panel,
-## moves the stick down and presses A, and the run flies level 2 through the
-## second offered shaft, with `RunPlan.level_seed_through`'s seed and the pinned
+## moves the stick down to the third offered shaft (the second before #1837)
+## and presses A, and the run flies level 2 through it, with `RunPlan.level_seed_through`'s seed and the pinned
 ## level hash. The level is built from its seed, so only the hash is recorded.
 ## Re-recording after an intended change, from the repository root:
 ##
@@ -27,7 +27,7 @@ static func step() -> AcceptanceStep:
 	return null
 
 
-## The level hash of level 2 of `run_seed` through the second shaft offered
+## The level hash of level 2 of `run_seed` through the `PICK` shaft offered
 ## after level 1, built busier by that shaft's `risk.robot_count` (#1011).
 static func next_level_hash(run_seed: int) -> int:
 	var run: RunWiring = RunWiring.new(run_seed)
@@ -71,7 +71,7 @@ func test_the_step_chooses_a_shaft_in_run_12345() -> String:
 	if float(shafts.risks[kind]["robot_count"]) <= 1.0:
 		return "the step picks %s, which does not scale the robots, so no busier level is pinned (#1011)" % kind
 	if found.expected_next_level_hash != next_level_hash(12345):
-		return "the pinned hash %d is not level 2's through the second shaft" % found.expected_next_level_hash
+		return "the pinned hash %d is not level 2's through the picked shaft" % found.expected_next_level_hash
 	return ""
 
 

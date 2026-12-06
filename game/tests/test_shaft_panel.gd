@@ -7,8 +7,8 @@ extends RefCounted
 
 const RUN_SEED: int = 12345
 ## `RunPlan.offer_after(0, ...)` for run 12345 with the shipped run and shaft files.
-const PINNED_OFFER: Array[String] = ["deep", "hot", "steady"]
-const THREE_LEVELS: String = "{\"min_levels\": 3, \"max_levels\": 3, \"seed_salt\": 2654435769}"
+const PINNED_OFFER: Array[String] = ["crawl", "steady", "deep"]
+const THREE_LEVELS: String = "{\"first_levels\": 3, \"cap\": 3, \"curve\": \"plus_one\", \"seed_salt\": 2654435769}"
 
 
 func _run(run_text: String = "") -> RunWiring:
@@ -40,8 +40,8 @@ func test_the_panel_lists_run_12345s_offer_after_level_one_in_pinned_order() -> 
 		want_labels.append(run.shafts.labels[kind])
 	if choice.model.labels != want_labels:
 		return "labels %s, expected %s" % [choice.model.labels, want_labels]
-	var want_details: Array[String] = ["robots x1.3, alarm x1.1: richer finds",
-		"robots x1.1, alarm x1.5: rare finds", "robots x1.0, alarm x1.0: common finds"]
+	var want_details: Array[String] = ["robots x1.0, alarm x1.3: common finds",
+		"robots x1.0, alarm x1.0: common finds", "robots x1.3, alarm x1.1: richer finds"]
 	if choice.model.details != want_details:
 		return "details %s, expected %s" % [choice.model.details, want_details]
 	if run.state.level_index != 1 or not run.escape_taken:

@@ -110,7 +110,11 @@ func _check_launch(main: Node) -> String:
 	var fresh: LocalSession = main.get("session")
 	if hub.is_open() or fresh == behind:
 		return "the launch did not leave the hub for a new level"
-	var want: String = LevelSwitch.SEED_PREFIX + str(level_start.run.state.plan.level_seed(0))
+	# Level 1 goes through the run's first shaft (#1837).
+	var want: String = level_start.run.level_source()
+	if level_start.run.state.current_level_seed() != level_start.run.state.plan.level_seed_through(0,
+			level_start.run.shafts, level_start.run.state.first_shaft()):
+		return "the launch's level 1 is not through its first shaft"
 	if level_start.run.state.plan.run_seed != RUN_SEED or level_start.run.state.level_index != 0 \
 			or level_start.source != want:
 		return "the launch flies %s of run %d, expected level 1 %s of run %d" % [level_start.source,

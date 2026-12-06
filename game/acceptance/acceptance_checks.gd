@@ -154,7 +154,10 @@ func waits_for_xr(step: AcceptanceStep, runner: AcceptanceRunner) -> bool:
 
 ## True while the step still needs frames once its replay has flown: a sampler, the headset's
 ## session (counted in `runner.xr_waited`), then a check's drawn frames (#1480), started here once.
-func still_waits(step: AcceptanceStep, runner: AcceptanceRunner) -> bool:
+## After a flown replay the scene's processing stays off while the drawn frames are waited for, so
+## the session holds still on the replay's last tick at any frame rate (#1864); samplers and the
+## headset waits still get the scene's frames (the refresh rate settles in `main._process`).
+func still_waits(step: AcceptanceStep, runner: AcceptanceRunner, flown: bool = false) -> bool:
 	if sampling():
 		return true
 	if waits_for_xr(step, runner) and runner.xr_waited < AcceptanceRunner.XR_WAIT_FRAMES:
@@ -163,7 +166,10 @@ func still_waits(step: AcceptanceStep, runner: AcceptanceRunner) -> bool:
 	if not _frame_work_started:
 		_frame_work_started = true
 		drawn = AcceptanceFrameHook.start_work(step, runner, drawn)
-	return drawn != null and drawn.still_waiting()
+	var waits: bool = drawn != null and drawn.still_waiting()
+	if flown and waits:
+		runner.main.set_process(false)  # Back on once the wait ends: the runner, a time-out or the reset.
+	return waits
 
 
 ## Every check name `run` can judge: the replay checks, those with a judge here and the check files'.

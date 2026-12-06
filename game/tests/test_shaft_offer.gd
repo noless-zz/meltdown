@@ -15,11 +15,13 @@ func _valid() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(SHAFTS))
 
 
-func test_shipped_file_has_three_kinds() -> String:
+## Six kinds since #1837; the first three keep their file positions, so the
+## seeds through them stay as they were.
+func test_shipped_file_has_six_kinds() -> String:
 	var shafts: ShaftOffer = _shipped()
 	if shafts.error != "":
 		return shafts.error
-	var want: Array[String] = ["steady", "deep", "hot"]
+	var want: Array[String] = ["steady", "deep", "hot", "sump", "crawl", "chute"]
 	if shafts.kinds != want:
 		return "shipped kinds %s" % shafts.kinds
 	for kind: String in shafts.kinds:
@@ -72,18 +74,22 @@ func test_thousand_runs_offer_two_or_three_distinct_shafts() -> String:
 
 
 ## Worked out independently in Python with the same mix, so a change that would
-## give another device or an older save other offers is caught (GEN-2).
+## give another device or an older save other offers is caught (GEN-2). Run
+## 12345 as an old save holds it: its 5-level draw from before #1889. Re-pinned
+## for #1837: the offers are drawn from six kinds now; the seeds through the
+## first three kinds did not move.
 func test_offers_and_seeds_are_pinned() -> String:
-	var plan: RunPlan = RunPlan.build(12345, FileAccess.get_file_as_string(RUN))
+	var plan: RunPlan = RunPlan.build_saved(12345, FileAccess.get_file_as_string(RUN), 0)
 	var shafts: ShaftOffer = _shipped()
-	var expected: Array = [["deep", "hot", "steady"], ["hot", "deep", "steady"], ["deep", "hot"],
-		["steady", "deep", "hot"]]
+	var expected: Array = [["crawl", "steady", "deep"], ["hot", "chute", "deep"], ["deep", "chute"],
+		["sump", "steady", "crawl"]]
 	for index: int in expected.size():
 		var want: Array[String] = []
 		want.assign(expected[index])
 		if plan.offer_after(index, shafts) != want:
 			return "level %d offers %s, expected %s" % [index, plan.offer_after(index, shafts), want]
-	var seeds: Dictionary = {"steady": 3669958481, "deep": 320157332, "hot": 3500968792}
+	var seeds: Dictionary = {"steady": 3669958481, "deep": 320157332, "hot": 3500968792,
+		"sump": 413365973, "crawl": 4172462587, "chute": 570671178}
 	for kind: String in seeds:
 		if plan.level_seed_through(1, shafts, kind) != seeds[kind]:
 			return "level 1 through %s has seed %d, expected %d" % [kind,
@@ -96,7 +102,7 @@ func test_different_shafts_give_different_seeds() -> String:
 	var shafts: ShaftOffer = _shipped()
 	for run_seed: int in 200:
 		var plan: RunPlan = RunPlan.build(run_seed, plan_text)
-		for index: int in range(1, plan.level_count()):
+		for index: int in plan.level_count():
 			var seen: Dictionary = {}
 			for kind: String in shafts.kinds:
 				var level_seed: int = plan.level_seed_through(index, shafts, kind)
@@ -104,8 +110,10 @@ func test_different_shafts_give_different_seeds() -> String:
 					return "run seed %d level %d: two shafts give seed %d" % [run_seed, index, level_seed]
 				seen[level_seed] = true
 	var any: RunPlan = RunPlan.build(1, plan_text)
-	if any.level_seed_through(0, shafts, "steady") != -1 or any.level_seed_through(1, shafts, "nope") != -1:
-		return "first level or unknown kind gave a seed"
+	# The first level has a seed through a shaft since #1837.
+	if any.level_seed_through(0, shafts, "steady") < 0 or any.level_seed_through(-1, shafts, "steady") != -1 \
+			or any.level_seed_through(1, shafts, "nope") != -1:
+		return "the first level gave no seed, or a level outside the plan or an unknown kind gave one"
 	return ""
 
 
@@ -144,7 +152,8 @@ func test_bad_files_are_rejected_naming_the_key() -> String:
 				data["shafts"][1].erase(edit[1])
 		cases[JSON.stringify(data)] = edit[3]
 	var two: Dictionary = _valid()
-	two["shafts"].pop_back()
+	two["shafts"] = (two["shafts"] as Array).slice(0, 2)
+	two["first_offer"] = 2
 	cases[JSON.stringify(two)] = "key \"shafts\" has 2 kinds, offer_max needs 3"
 	for text: String in cases:
 		var shafts: ShaftOffer = ShaftOffer.build(text)

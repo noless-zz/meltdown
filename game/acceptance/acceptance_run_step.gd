@@ -109,9 +109,10 @@ static func moving_check(step: AcceptanceStep) -> String:
 	return ""
 
 
-## The plan for `run_seed` from the shipped run file.
+## The plan for `run_seed` from the shipped run file: a first run, with no
+## finished runs before it (#1889), so every suite flies the same levels.
 static func plan_for(run_seed: int) -> RunPlan:
-	return RunPlan.build(run_seed, FileAccess.get_file_as_string(RunWiring.RUN_FILE))
+	return RunPlan.build(run_seed, FileAccess.get_file_as_string(RunWiring.RUN_FILE), 0)
 
 
 ## Before a step flies: a run step's run becomes the scene's, kept in memory
@@ -123,6 +124,7 @@ static func plan_for(run_seed: int) -> RunPlan:
 ## file flies it. A step with `next_replay` (#1065) has the shafts and flies
 ## with drops on, as does a step with the collected check.
 static func begin(main: Node, step: AcceptanceStep) -> void:
+	AcceptancePickupCounts.begin(main)  # Each step counts only its own pickups and rescues (#1861).
 	var level_start: LevelStart = main.get("level_start") as LevelStart
 	var destroyed: DestroyedWiring = main.get("destroyed") as DestroyedWiring
 	if level_start == null:
@@ -133,6 +135,11 @@ static func begin(main: Node, step: AcceptanceStep) -> void:
 		or step.has_check(CHECK_SHAFT_CHOICE_LOOK) or step.has_check(CHECK_SHAFT_SOUNDS)
 		or step.has_check(CHECK_MENU_AT_SHAFT) or step.has_check(CHECK_AIM_RAY_TARGETS) or flies_on) \
 		if step.run_seed != AcceptanceStep.NO_SEED else null
+	if level_start.run != null and level_start.run.shafts != null:
+		# Every replay was recorded on the plain first level, from before the
+		# first level had a shaft (#1837); the hangar door's step picks one (#1920).
+		level_start.run.state = RunState.new(level_start.run.state.plan, level_start.run.shafts, null,
+			RunState.NO_FIRST_SHAFT)
 	if level_start.run != null:
 		level_start.run.level_rules = RULES_CHECKS.has(moving_check(step)) \
 			or step.has_check(AcceptanceStep.CHECK_COLLECTED) or flies_on  # #1028, #1065, #1084.

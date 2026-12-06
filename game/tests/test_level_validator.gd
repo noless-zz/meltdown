@@ -2,13 +2,14 @@ extends RefCounted
 
 ## The level validator (#317, GEN-3, GEN-2, GEN-5, ARC-1): generated levels
 ## convert to a `LevelDef`, seeds 1 to 1,000 all pass, and hand-built broken
-## levels fail with a message naming the check and the box. The sweep aims at
-## 15 s on the CI runner (#919); its limit is twice that, for the runners'
-## spread (decision record 0002), so only a real slow-down fails it.
+## levels fail with a message naming the check and the box. The sweep's time
+## is judged seed by seed against a calibration slice run on the same machine
+## (`SweepTimeGuard`, #1917), not against a fixed total that a slow shared
+## runner went over with every seed passing.
 
 const SeedSweep := preload("res://tests/seed_sweep.gd")
+const SweepTimeGuard := preload("res://tests/sweep_time_guard.gd")
 const SEEDS: int = 1000
-const TIME_LIMIT_MS: int = 30000
 const SHIP_RADIUS: float = 1.0
 
 
@@ -173,16 +174,19 @@ func test_empty_level_fails() -> String:
 
 
 func test_seeds_1_to_1000_pass_within_the_time_limit() -> String:
-	var result: Dictionary = SeedSweep.run(1, SEEDS)
+	var guard: SweepTimeGuard = SweepTimeGuard.new()
+	guard.start()
+	var result: Dictionary = SeedSweep.run(1, SEEDS, SeedSweep.MODULE_COUNT, SeedSweep.KEPT_FAILURES,
+			{}, 1, guard.on_seed)
+	var seed_time: Dictionary = guard.finish()
 	print(SeedSweep.summary(result))
 	print(SeedSweep.timing(result))
+	print(SweepTimeGuard.line(seed_time))
 	if result["failed"] != 0:
 		return "%d seeds failed, first: %s" % [result["failed"], result["failures"]]
 	if result["passed"] != SEEDS:
 		return "%d of %d seeds passed" % [result["passed"], SEEDS]
-	if result["ms"] > TIME_LIMIT_MS:
-		return "took %d ms, limit %d" % [result["ms"], TIME_LIMIT_MS]
-	return ""
+	return SweepTimeGuard.judge(seed_time)
 
 
 func test_summary_line_reads_counts_and_time() -> String:
@@ -193,4 +197,12 @@ func test_summary_line_reads_counts_and_time() -> String:
 	line = SeedSweep.summary({"seeds": 3, "passed": 2, "failed": 1, "short": 0, "ms": 12,
 			"by_check": {"reactor": 0, "escape": 1}})
 	expected += "; failing seeds by check: reactor 0, escape 1"
+	if line != expected:
+		return "got \"%s\"" % line
+	# The sweep prints its seed times beside the summary (#1917).
+	var seeds: Array[int] = [20000, 22000, 30000]
+	line = SweepTimeGuard.line(SweepTimeGuard.stats(seeds, [10000] as Array[int]))
+	expected = ("seed time: 3 seeds, median 22.0 ms, mean 24.0 ms, slowest 30.0 ms; calibration slice 10.0 ms "
+			+ "over 1 slices; median 2.20 slices (limit %.2f), mean 2.40 (limit %.2f)") % [
+			SweepTimeGuard.MEDIAN_LIMIT, SweepTimeGuard.MEAN_LIMIT]
 	return "" if line == expected else "got \"%s\"" % line

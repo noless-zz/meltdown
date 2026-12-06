@@ -91,9 +91,14 @@ static func shared_generators(first_seed: int, count: int) -> Array[MineGenerato
 ## `kept_failures` messages, each prefixed with its seed. A `kept_failures` of 0
 ## keeps every message, so the nightly job can list every failing seed (#358).
 ## `overrides` maps a data file's `res://` path to text used in its place, as
-## `SeedLevel.load_inputs` takes it, so a test can break one file.
+## `SeedLevel.load_inputs` takes it, so a test can break one file. `depth` is
+## the run depth every level is built for (`SeedLevel.level_of`); runs grow
+## deeper with each finished run (#1889, RUN-1), so a sweep can check the
+## deepest level a run may reach. `on_seed`, when given, is called with each
+## seed once its level is checked, so `SweepTimeGuard` can time every seed (#1917).
 static func run(first_seed: int, count: int, module_count: int = MODULE_COUNT,
-		kept_failures: int = KEPT_FAILURES, overrides: Dictionary = {}) -> Dictionary:
+		kept_failures: int = KEPT_FAILURES, overrides: Dictionary = {}, depth: int = 1,
+		on_seed: Callable = Callable()) -> Dictionary:
 	var started: int = Time.get_ticks_msec()
 	# The same inputs, generator, level and checks `--seed` flies (#441).
 	var inputs: SeedLevel = SeedLevel.load_inputs("", overrides)
@@ -134,9 +139,10 @@ static func run(first_seed: int, count: int, module_count: int = MODULE_COUNT,
 			result["short"] += 1
 		if generator.loops > 0:
 			result["looped"] += 1
-		var level: LevelDef = SeedLevelCache.peek_level(level_seed) if shareable else null
+		# The shared levels are depth 1; a deeper level places other robot types.
+		var level: LevelDef = SeedLevelCache.peek_level(level_seed) if shareable and depth <= 1 else null
 		if level == null or SeedLevelCache.peek_generator(level_seed) != generator:
-			level = inputs.level_of(generator)
+			level = inputs.level_of(generator, 1.0, depth)
 		mark.call("build")
 		result["robots"] += level.robots.spawns.size()
 		ReactorDistance.add(result["reactor_distance"], level)
@@ -159,6 +165,8 @@ static func run(first_seed: int, count: int, module_count: int = MODULE_COUNT,
 				DebrisKinds.add(result["debris_by_kind"], level.debris, held_flags, generator)
 				if closed != "":
 					found.append(closed)
+		if on_seed.is_valid():
+			on_seed.call(level_seed)
 		if found.is_empty():
 			result["passed"] += 1
 			continue

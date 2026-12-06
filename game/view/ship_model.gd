@@ -118,6 +118,12 @@ func pieces() -> Array[MeshInstance3D]:
 	return _pieces
 
 
+## The look this model was built from, or null before `build`; read only,
+## for what is drawn on the ship besides its pieces (its mounts, #1776).
+func ship_look() -> ShipLook:
+	return _look
+
+
 ## What one ship costs to draw: a draw call per piece, the distinct materials
 ## they share, and triangles.
 func cost() -> Dictionary:
@@ -133,9 +139,11 @@ func cost() -> Dictionary:
 
 func _add_piece(spec: Dictionary) -> MeshInstance3D:
 	var piece: MeshInstance3D = MeshInstance3D.new()
-	piece.mesh = mesh_for(spec["shape"])
 	var turn: Vector3 = spec["turn"] * (PI / 180.0)
 	piece.transform = Transform3D(Basis.from_euler(turn) * Basis.from_scale(spec["size"]), spec["offset"])
+	# A skin pack's hull image lies along the ship, not in each piece's own space (#1905).
+	piece.mesh = ShipHullUV.mesh_for(spec["shape"], piece.transform) if spec["material"] == HULL \
+			else mesh_for(spec["shape"])
 	piece.material_override = _engine if spec["material"] == ShipLook.ENGINE else _look.material(spec["material"])
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pieces.append(piece)

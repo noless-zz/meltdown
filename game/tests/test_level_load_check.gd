@@ -62,22 +62,43 @@ func test_the_slowest_phase_is_the_longest_one() -> String:
 	return "" if slowest == "first_tick_s" else "slowest phase %s" % slowest
 
 
-func test_the_shipped_plan_loads_each_runs_deepest_level_through_the_shaft() -> String:
+func test_the_shipped_plan_loads_depth_5_and_the_caps_depth_of_each_run_through_the_shaft() -> String:
 	var plan: LevelLoadPlan = LevelLoadPlan.load_file()
-	var loads: Array[Dictionary] = plan.loads(SeedLevel.read_text(RunWiring.RUN_FILE), _shafts())
+	var run_text: String = SeedLevel.read_text(RunWiring.RUN_FILE)
+	var loads: Array[Dictionary] = plan.loads(run_text, _shafts())
 	if plan.error != "":
 		return plan.error
-	if plan.budget_seconds != 8.0 or loads.size() != plan.run_seeds.size() + plan.levels.size():
+	var cap: int = RunPlan.build(0, run_text).cap
+	if cap <= LevelLoadPlan.TRACKED_DEPTH:
+		return "the run file's cap %d no longer reaches past depth %d; the step times one depth" \
+			% [cap, LevelLoadPlan.TRACKED_DEPTH]
+	if plan.budget_seconds != 8.0 or loads.size() != 2 * plan.run_seeds.size() + plan.levels.size():
 		return "budget %s, loads %s" % [plan.budget_seconds, loads]
-	var run_text: String = SeedLevel.read_text(RunWiring.RUN_FILE)
+	var robot_scale: float = float((_shafts().risks[plan.shaft] as Dictionary)["robot_count"])
 	for index: int in plan.run_seeds.size():
-		var run: RunPlan = RunPlan.build(plan.run_seeds[index], run_text)
-		var deepest: int = run.level_seed_through(run.level_count() - 1, _shafts(), plan.shaft)
-		var robot_scale: float = float((_shafts().risks[plan.shaft] as Dictionary)["robot_count"])
-		if loads[index]["source"] != LevelSwitch.seed_source(deepest, robot_scale, run.level_count()):
-			return "run %d loads %s" % [plan.run_seeds[index], loads[index]]
+		var run_seed: int = plan.run_seeds[index]
+		var capped: RunPlan = RunPlan.build_saved(run_seed, run_text, cap)
+		var deepest: int = capped.level_seed_through(cap - 1, _shafts(), plan.shaft)
+		if loads[2 * index + 1]["source"] != LevelSwitch.seed_source(deepest, robot_scale, cap):
+			return "run %d loads %s at the cap" % [run_seed, loads[2 * index + 1]]
+		# Depth 5 is the level the step timed before #1911: a 5-level run's last level.
+		var five: RunPlan = RunPlan.build_saved(run_seed, run_text, LevelLoadPlan.TRACKED_DEPTH)
+		var tracked: int = five.level_seed_through(LevelLoadPlan.TRACKED_DEPTH - 1, _shafts(), plan.shaft)
+		var expected: String = LevelSwitch.seed_source(tracked, robot_scale, LevelLoadPlan.TRACKED_DEPTH)
+		if loads[2 * index]["source"] != expected \
+				or not str(loads[2 * index]["label"]).begins_with("run %d level 5 " % run_seed):
+			return "run %d loads %s at depth 5" % [run_seed, loads[2 * index]]
 	if loads[-1]["source"] != LevelSwitch.path_for("stress") or loads[-1]["shaft"] != "":
 		return "the stress level is not loaded alone: %s" % loads[-1]
+	return ""
+
+
+func test_the_depths_timed_never_repeat_and_end_at_the_deepest() -> String:
+	var cases: Dictionary = {8: [5, 8], 6: [5, 6], 5: [5], 3: [3], 16: [5, 16]}
+	for deepest: int in cases:
+		var found: Array[int] = LevelLoadPlan.depths(deepest)
+		if found != (cases[deepest] as Array):
+			return "a run of %d levels times depths %s" % [deepest, found]
 	return ""
 
 
@@ -98,18 +119,21 @@ func test_a_bad_plan_names_its_field() -> String:
 	return ""
 
 
-func test_an_unknown_shaft_or_a_shallow_run_is_refused() -> String:
+func test_an_unknown_shaft_is_refused_and_a_short_old_draw_is_not() -> String:
 	var plan: LevelLoadPlan = LevelLoadPlan.parse_json(GOOD_PLAN.replace("\"deep\"", "\"sideways\""))
 	plan.loads(SeedLevel.read_text(RunWiring.RUN_FILE), _shafts())
 	if not plan.error.begins_with("shaft"):
 		return "unknown shaft gave '%s'" % plan.error
+	# Before #1911 a run seed whose old 3-5 draw was short was refused; every run
+	# seed now reaches the cap, so it loads both depths like any other.
 	var run_text: String = SeedLevel.read_text(RunWiring.RUN_FILE)
 	var shallow: int = 0
-	while RunPlan.build(shallow, run_text).level_count() == RunPlan.build(shallow, run_text).max_levels:
+	while RunPlan.legacy_count(shallow) == RunPlan.LEGACY_MAX_LEVELS:
 		shallow += 1
 	plan = LevelLoadPlan.parse_json(GOOD_PLAN.replace("[4, 8, 12]", "[4, 8, %d]" % shallow))
-	if not plan.loads(run_text, _shafts()).is_empty() or not plan.error.begins_with("run_seeds: run %d" % shallow):
-		return "shallow run %d gave '%s'" % [shallow, plan.error]
+	var loads: Array[Dictionary] = plan.loads(run_text, _shafts())
+	if plan.error != "" or loads.size() != 7:
+		return "run %d with a short old draw gave '%s', %d loads" % [shallow, plan.error, loads.size()]
 	return ""
 
 

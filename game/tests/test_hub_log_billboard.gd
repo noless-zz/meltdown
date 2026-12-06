@@ -3,12 +3,23 @@ extends RefCounted
 ## The Logbook as one big static billboard on the base's wall (#1773, part 6
 ## of #1757; CRW-2, ARC-3): it hangs on the `log_billboard` prop sized to its
 ## face, shows every counter's gauge and figures at once with nothing selected,
-## reads the same Logbook data as the station (#1558), stays the same whatever
+## reads the Logbook's gauges (#1558; the only place they hang since #1827), stays the same whatever
 ## the stick and A do, and its smallest letters read at #1359's least angle
 ## from the Logbook's standing spot.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
-const Picture: GDScript = preload("res://tests/test_hub_log_picture.gd")
+
+
+static func _flown() -> Profile:
+	var profile: Profile = Profile.new()
+	profile.stats.runs_started = 8
+	profile.stats.runs_won = 2
+	profile.stats.runs_lost = 6
+	profile.stats.levels_escaped = 11
+	profile.stats.deepest_level = 3
+	profile.stats.miners_rescued = 4
+	profile.stats.components_banked = 37
+	return profile
 
 
 static func _labels(spot: Node) -> Array[String]:
@@ -26,7 +37,7 @@ static func _logbook_eye(room: HubRoom) -> Vector3:
 
 
 func test_the_board_hangs_on_the_billboard_prop_facing_the_room_at_its_size() -> String:
-	var stations: HubStations = Stations._open(Stations._hub(Picture._flown()))
+	var stations: HubStations = Stations._open(Stations._hub(_flown()))
 	var board: HubLogBillboard = stations.billboard
 	var room: HubRoom = stations.room()
 	var result: String = ""
@@ -54,7 +65,7 @@ func test_the_board_hangs_on_the_billboard_prop_facing_the_room_at_its_size() ->
 
 
 func test_every_counter_with_its_figures_and_parts_is_on_the_one_face() -> String:
-	var hub: HubText = Stations._hub(Picture._flown())
+	var hub: HubText = Stations._hub(_flown())
 	var stations: HubStations = Stations._open(hub)
 	var board: HubLogBillboard = stations.billboard
 	var captions: Dictionary[String, String] = hub.model.config.boards.log_captions
@@ -87,8 +98,8 @@ func test_every_counter_with_its_figures_and_parts_is_on_the_one_face() -> Strin
 	return result
 
 
-func test_it_reads_the_same_logbook_data_as_the_station() -> String:
-	var hub: HubText = Stations._hub(Picture._flown())
+func test_it_reads_every_counter_with_its_part_of_a_whole() -> String:
+	var hub: HubText = Stations._hub(_flown())
 	var data: Dictionary = hub.log_board()
 	var figures: Array[Dictionary] = HubLogFigures.figures(hub.model, "")
 	if data["kind"] != "log_billboard" or data["items"].size() != figures.size():
@@ -97,11 +108,13 @@ func test_it_reads_the_same_logbook_data_as_the_station() -> String:
 		var item: Dictionary = data["items"][i]
 		for key: String in ["id", "icon", "figure", "caption", "fill"]:
 			if item[key] != figures[i][key]:
-				return "%s's %s is %s, the station's %s" % [item["id"], key, item[key], figures[i][key]]
-		var card: Dictionary = HubLogFigures.card(hub.model, item["id"])
-		var said: String = card["numbers"][0] if not (card["numbers"] as Array).is_empty() else ""
+				return "%s's %s is %s, the gauges' %s" % [item["id"], key, item[key], figures[i][key]]
+		var key: String = str(item["id"]).trim_prefix(HubBoard.STATS_PREFIX)
+		var whole: String = str(hub.model.config.boards.log_bars.get(key, ""))
+		var said: String = "" if whole == "" else hub.model.config.words.row("stats_part",
+			{"count": int(hub.model.stats()[key]), "amount": int(hub.model.stats()[whole])})
 		if item["part"] != said:
-			return "%s's part reads \"%s\", the station's card \"%s\"" % [item["id"], item["part"], said]
+			return "%s's part reads \"%s\", expected \"%s\"" % [item["id"], item["part"], said]
 	return "" if data["note"] == "" else "a flown logbook has the note \"%s\"" % data["note"]
 
 
@@ -122,7 +135,7 @@ func test_an_empty_logbook_says_how_to_fill_it() -> String:
 
 
 func test_the_stick_and_a_change_nothing_on_the_board() -> String:
-	var hub: HubText = Stations._hub(Picture._flown())
+	var hub: HubText = Stations._hub(_flown())
 	var stations: HubStations = Stations._open(hub)
 	var before: Dictionary = stations.billboard.shown.duplicate(true)
 	var first: Node = stations.billboard.gauges()[0]
@@ -142,7 +155,7 @@ func test_the_stick_and_a_change_nothing_on_the_board() -> String:
 
 
 func test_the_smallest_letters_read_from_the_logbook_spot_and_not_from_far_off() -> String:
-	var stations: HubStations = Stations._open(Stations._hub(Picture._flown()))
+	var stations: HubStations = Stations._open(Stations._hub(_flown()))
 	var room: HubRoom = stations.room()
 	var board: HubLogBillboard = stations.billboard
 	var screen: Dictionary = HubScreenLook.load_file()
@@ -192,7 +205,7 @@ func test_a_faulty_look_file_is_refused_with_its_key() -> String:
 func test_a_room_without_the_prop_has_no_board_and_the_stations_still_work() -> String:
 	if HubLogBillboard.on(null, HubIcons.load_file(), HubScreenLook.load_file()) != null:
 		return "a missing room got a billboard"
-	HubLogBillboard.draw_from(null, Stations._hub(Picture._flown()))  # Must not fail.
+	HubLogBillboard.draw_from(null, Stations._hub(_flown()))  # Must not fail.
 	var board: HubLogBillboard = HubLogBillboard.new(HubIcons.load_file(), HubScreenLook.load_file(),
 		HubLogBillboardLook.FALLBACK, 1)
 	HubLogBillboard.draw_from(board, RefCounted.new())  # A hub text without `log_board` draws nothing.

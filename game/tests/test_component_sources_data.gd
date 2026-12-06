@@ -18,9 +18,9 @@ func _texts(dir: String) -> Dictionary:
 	return texts
 
 
-## The depth every run reaches: the shortest run's last level.
+## The depth every run reaches: the first run's last level (runs only grow, #1889).
 func _shortest_run() -> int:
-	return RunPlan.build(1, FileAccess.get_file_as_string(RUN_FILE)).min_levels
+	return RunPlan.build(1, FileAccess.get_file_as_string(RUN_FILE)).first_levels
 
 
 ## "" when every component in an upgrade's cost has a source by depth `deepest`

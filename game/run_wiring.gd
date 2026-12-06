@@ -88,20 +88,28 @@ func _init(run_seed: int, p_store: ProfileStore = null, p_pick_seed: Callable = 
 	start(run_seed)
 
 
-## Starts the run with seed `run_seed` from its first level. False, with
-## `error` set and no run, when the run data file is rejected.
-func start(run_seed: int) -> bool:
-	var plan: RunPlan = RunPlan.build(run_seed, run_text)
+## Starts the run with seed `run_seed` from its first level, as long as the
+## profile's finished runs make it (#1889, RUN-1), through the shaft `first`
+## from `RunState.first_offer` (#1837): "" lets the run seed pick one, and a
+## kind not offered is logged and the seeded pick flown. False, with `error`
+## set and no run, when the run data file is rejected.
+func start(run_seed: int, first: String = "") -> bool:
+	var plan: RunPlan = RunPlan.build(run_seed, run_text, profile.stats.runs_won if profile != null else 0)
 	if plan.error != "":
 		error = "%s rejected: %s" % [RUN_FILE, plan.error]
 		print("%s: %s" % [LOG_PREFIX, error])
 		state = null
 		return false
-	state = RunState.new(plan, shafts)
+	if plan.warning != "":
+		print("%s: %s: %s" % [LOG_PREFIX, RUN_FILE, plan.warning])
+	state = RunState.new(plan, shafts, null, first)
+	if state.error != "":
+		print("%s %d: %s" % [LOG_PREFIX, run_seed, state.error])
+		state.error = ""
 	error = ""
 	escape_taken = false
-	print("%s %d: %d levels, flying level 1 (seed %d)" % [LOG_PREFIX, run_seed, plan.level_count(),
-		state.current_level_seed()])
+	print("%s %d: %d levels, flying level 1 through %s (seed %d)" % [LOG_PREFIX, run_seed, plan.level_count(),
+		state.first_shaft() if state.first_shaft() != "" else "no shaft", state.current_level_seed()])
 	stats.run_started(profile, store)
 	return true
 
@@ -123,22 +131,22 @@ func active() -> bool:
 
 
 ## The tier weights the current level's drops roll with (#1000, CRF-7): the
-## chosen shaft's `reward.tier_weights`, or empty for the first level, a run
-## without shafts, or no run.
+## chosen shaft's `reward.tier_weights` (the first level's too since #1837), or
+## empty for a run without shafts, or no run.
 func level_reward() -> Array[float]:
 	return state.current_reward() if active() else ([] as Array[float])
 
 
 ## The robot count scale the current level is built with (#1011, RUN-1, GEN-2):
-## the chosen shaft's `risk.robot_count`, or 1.0 for the first level, a run
-## without shafts, or no run.
+## the chosen shaft's `risk.robot_count` (the first level's too since #1837),
+## or 1.0 for a run without shafts, or no run.
 func level_robot_scale() -> float:
 	return float(state.current_risk()["robot_count"]) if active() else 1.0
 
 
 ## The alarm multiplier the current level's alarm rises by (#1342, RUN-6): the
-## chosen shaft's `risk.alarm`, or 1.0 for the first level, a run without
-## shafts, or no run.
+## chosen shaft's `risk.alarm` (the first level's too since #1837), or 1.0
+## for a run without shafts, or no run.
 func level_alarm_scale() -> float:
 	return float(state.current_risk()["alarm"]) if active() else 1.0
 

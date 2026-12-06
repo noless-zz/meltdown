@@ -228,7 +228,7 @@ func test_the_shipped_grant_pays_by_the_shortest_runs_last_level() -> String:
 	if shipped.error != "" or shipped.reactor_grant == null:
 		return "pickup.json: %s" % shipped.error
 	# Every run reaches the shortest run's last level, where the grant must pay.
-	var deepest: int = RunPlan.build(1, FileAccess.get_file_as_string("res://data/run/run.json")).min_levels
+	var deepest: int = RunPlan.build(1, FileAccess.get_file_as_string("res://data/run/run.json")).first_levels
 	if shipped.reactor_grant.amount_at(deepest) <= 0:
 		return "the shipped grant gives nothing by level %d" % deepest
 	return ""

@@ -197,7 +197,7 @@ func _step_ready(step: AcceptanceStep) -> bool:
 		if AcceptanceShaftStep.flies_on(self, step, checks):  # Level 2 of a shaft step (#1065).
 			return false
 		main.set_process(true)
-	return not checks.still_waits(step, self)  # Samplers, the headset, then drawn frames (#1480).
+	return not checks.still_waits(step, self, replay_source != null)  # Samplers, the headset, then drawn frames (#1480).
 
 
 func _step_fields() -> String:
