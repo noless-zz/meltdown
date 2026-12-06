@@ -77,7 +77,7 @@ run_bench all rock1
 manifest="$out/rock1/skin.json"
 run_output="$output"
 if [ "$status" -eq 0 ] && [ "$(wc -l < "$log")" -eq 15 ] \
-	&& [ "$(ls "$out/rock1_images"/*.albedo.png | wc -l)" -eq 5 ] \
+	&& [ "$(find "$out/rock1_images" -name '*.albedo.png' | wc -l)" -eq 5 ] \
 	&& [ "$(jq '[.slots[] | select(type == "object")] | length' "$manifest")" -eq 5 ] \
 	&& [ "$(jq '[.slots[] | select(type == "object") | select(.source | test("seed [0-9]+, 64 px, 28 steps"))] | length' "$manifest")" -eq 5 ] \
 	&& [ "$(jq -r '.slots["cockpit.albedo"].generator' "$manifest")" = 'sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py' ] \
@@ -143,7 +143,7 @@ if [ "$status" -eq 0 ] && [ "$(wc -l < "$log")" -eq 3 ] \
 	&& [ "$(jq -s -c '[.[] | to_entries[] | .value | select(.class_type == "KSampler") | .inputs.seed]' "$log")" = '[7,8,9]' ] \
 	&& [ "$(jq -s '[.[] | .["2"].inputs.text | endswith(", rusty red veins")] | all' "$log")" = true ] \
 	&& head -n 1 "$log" | jq -e '.["2"].inputs.text | startswith("seamless tileable texture, matte dark graphite")' > /dev/null \
-	&& [ "$(cd "$out/stone_images" && ls *.png | tr '\n' ' ')" = 'cockpit.albedo.png cockpit.normal.png ' ] \
+	&& [ "$(find "$out/stone_images" -name '*.png' -printf '%f\n' | sort | tr '\n' ' ')" = 'cockpit.albedo.png cockpit.normal.png ' ] \
 	&& jq -e '.slots["cockpit.albedo"].source | contains("seed 7") and contains("own words: rusty red veins")' "$manifest" > /dev/null \
 	&& jq -e '.slots["cockpit.normal"].source | contains("by hand")' "$manifest" > /dev/null \
 	&& jq -e '.slots["cockpit.normal"].licence | startswith("not recorded")' "$manifest" > /dev/null \
