@@ -26,6 +26,10 @@ extends RefCounted
 ## The choice is read before the click, so a choice and a click on one tick
 ## act on the slots as they were. A slotted secondary starts with the rounds
 ## its weapon file gives (`SecondaryBay.load_slot`).
+##
+## A rolled primary (#1918, `WeaponRoll`) slots as its rolled weapon, so it
+## fires with the rolled numbers, and its roll goes with it wherever it goes:
+## into the slot, and out again with the part when it is replaced or dumped.
 
 ## Added to a secondary slot's index in PART_SLOTTED's `magnitude`, so slots
 ## count 0 and 1 for the primaries and 2 and 3 for the secondaries, in the
@@ -72,7 +76,7 @@ static func choose(sim: Sim, index: int, choice: int, drops: Array[SalvageItem])
 	if weapon == null or slots_for(ship, weapon).has(null):
 		return
 	if choice == ShipInput.SLOT_CHOICE_DUMP:
-		drops.append(_drop_behind(sim, index, ship.hold[0]))
+		drops.append(_drop_behind(sim, index, ship.hold[0], ship.weapons.take_hold_roll()))
 		ship.hold.remove_at(0)
 		return
 	if choice != ShipInput.SLOT_CHOICE_SLOT_1 and choice != ShipInput.SLOT_CHOICE_SLOT_2:
@@ -83,7 +87,8 @@ static func choose(sim: Sim, index: int, choice: int, drops: Array[SalvageItem])
 	# A weapon placed without an id cannot be named as a part, so it has
 	# nothing to drop as; every run's weapons come with ids from data.
 	if old_id != "":
-		var item: SalvageItem = _drop_behind(sim, index, old_id)
+		var old_roll: WeaponRoll = null if weapon.is_secondary() else ship.weapons.primary_rolls[slot]
+		var item: SalvageItem = _drop_behind(sim, index, old_id, old_roll)
 		drops.append(item)
 		event.dropped = true
 		event.vector = item.position
@@ -101,21 +106,25 @@ static func ids_for(ship: ShipState, weapon: WeaponDef) -> Array[String]:
 	return ship.secondary.ids if weapon.is_secondary() else ship.primary_ids
 
 
-## The weapon of the part in ship `index`'s hold, or null when the ship is
-## destroyed, its hold is empty or the catalogue has no such part.
+## The weapon of the part in ship `index`'s hold, with its roll applied, or
+## null when the ship is destroyed, its hold is empty or the catalogue has no
+## such part.
 static func _held_weapon(sim: Sim, index: int) -> WeaponDef:
 	var ship: ShipState = sim.ships[index]
 	if ship.is_destroyed() or ship.hold.is_empty():
 		return null
-	return sim.part(ship.hold[0])
+	var weapon: WeaponDef = sim.part(ship.hold[0])
+	var roll: WeaponRoll = ship.weapons.held_roll()
+	return roll.apply(weapon) if roll != null and weapon != null else weapon
 
 
-## Part `id` as a free item behind ship `index` (#600), so the pilot sees it
-## as another part, moving with the ship.
-static func _drop_behind(sim: Sim, index: int, id: String) -> SalvageItem:
+## Part `id` with `roll` as a free item behind ship `index` (#600), so the
+## pilot sees it as another part, moving with the ship.
+static func _drop_behind(sim: Sim, index: int, id: String, roll: WeaponRoll = null) -> SalvageItem:
 	var ship: ShipState = sim.ships[index]
 	var behind: Vector3 = ship.orientation.z.normalized() * sim.salvage_rules.swap_drop_distance
 	var item: SalvageItem = SalvageItem.new(id, ship.position + behind, ship.velocity)
+	item.roll = roll
 	# Without this the ship, its hold now empty and the part at its centre,
 	# would take it straight back on the next tick's pickup.
 	item.ignored_ship = index
@@ -126,6 +135,9 @@ static func _fill(sim: Sim, index: int, slot: int, weapon: WeaponDef, event: Sim
 	var ship: ShipState = sim.ships[index]
 	ids_for(ship, weapon)[slot] = ship.hold[0]
 	ship.hold.remove_at(0)
+	var roll: WeaponRoll = ship.weapons.take_hold_roll()
+	if not weapon.is_secondary():
+		ship.weapons.primary_rolls[slot] = roll
 	slots_for(ship, weapon)[slot] = weapon
 	event.magnitude = slot
 	if weapon.is_secondary():

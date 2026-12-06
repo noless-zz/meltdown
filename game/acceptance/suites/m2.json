@@ -83,6 +83,12 @@
 			"expected_hash": 1323389200
 		},
 		{
+			"id": "rolled_drop",
+			"replay": "res://acceptance/replays/rolled_drop.replay",
+			"checks": ["final_hash", "rolled_drop", "ship_alive"],
+			"expected_hash": 2080452771
+		},
+		{
 			"id": "hull_patch",
 			"replay": "res://acceptance/replays/hull_patch.replay",
 			"checks": ["final_hash", "hull_patch"],

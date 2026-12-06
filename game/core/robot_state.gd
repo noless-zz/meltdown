@@ -107,11 +107,11 @@ func apply_damage(amount: float) -> void:
 	hull = maxf(hull - amount, 0.0)
 
 
-## Where along the segment `from`..`to` it first comes within `def.radius` of
-## this robot's centre, as a fraction 0..1 of the segment, or -1.0 if it never
-## does; see `Projectile.segment_entry`.
-func segment_entry(from: Vector3, to: Vector3) -> float:
-	return Projectile.segment_entry(from, to, position, def.radius)
+## Where along the segment `from`..`to` it first comes within `def.radius`
+## plus `reach` (a shot's size, #1918) of this robot's centre, as a fraction
+## 0..1 of the segment, or -1.0 if it never does; see `Projectile.segment_entry`.
+func segment_entry(from: Vector3, to: Vector3, reach: float = 0.0) -> float:
+	return Projectile.segment_entry(from, to, position, def.radius + reach)
 
 
 ## How far its shot flies before expiring, metres; 0 without a weapon.

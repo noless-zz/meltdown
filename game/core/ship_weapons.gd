@@ -22,6 +22,14 @@ var primary_ids: Array[String] = ["", ""]
 ## Every filled slot fires on the primary trigger, each on its own interval
 ## (decision record 0011, #1261), so each counts down on its own.
 var fire_cooldowns: Array[int] = [0, 0]
+## The roll each primary slot's weapon was dropped with (#1918), by slot, null
+## for none; the slot's `WeaponDef` already carries the rolled numbers. Kept so
+## a weapon slotted out drops with its roll and comes back with it.
+var primary_rolls: Array[WeaponRoll] = [null, null]
+## The roll of each part in the ship's hold, by index of `ShipState.hold`, null
+## for none. Only `SalvagePickup` and `PartSlotting` change the hold, and they
+## keep this in step through `push_hold_roll` and `take_hold_roll`.
+var hold_rolls: Array[WeaponRoll] = []
 
 
 ## A new holder of the same slot arrays as `source`. The arrays are shared, not
@@ -33,7 +41,40 @@ static func sharing(source: ShipWeapons) -> ShipWeapons:
 	copy.secondary_slots = source.secondary_slots
 	copy.primary_ids = source.primary_ids
 	copy.fire_cooldowns = source.fire_cooldowns
+	copy.primary_rolls = source.primary_rolls
+	copy.hold_rolls = source.hold_rolls
 	return copy
+
+
+## Records `roll` for the part about to join a hold of `hold_size` parts. Any
+## part put in the hold without a roll is first given none, so the rolls stay
+## lined up with the hold.
+func push_hold_roll(roll: WeaponRoll, hold_size: int) -> void:
+	while hold_rolls.size() < hold_size:
+		hold_rolls.append(null)
+	hold_rolls.resize(hold_size)
+	hold_rolls.append(roll)
+
+
+## The roll of the first part in the hold, or null.
+func held_roll() -> WeaponRoll:
+	return hold_rolls[0] if not hold_rolls.is_empty() else null
+
+
+## Removes and returns the roll of the first part in the hold, which is
+## leaving it; null for none.
+func take_hold_roll() -> WeaponRoll:
+	return hold_rolls.pop_front() if not hold_rolls.is_empty() else null
+
+
+## What the ship's hash takes from the rolls of its slots and hold (#1918), or
+## an empty array while it carries no roll, so every ship without one keeps
+## its hash.
+func roll_parts() -> Array:
+	var rolls: Array = []
+	for roll: WeaponRoll in primary_rolls + hold_rolls:
+		rolls.append(roll.values_hash() if roll != null else 0)
+	return ["rolls", rolls] if rolls.any(func(value: int) -> bool: return value != 0) else []
 
 
 ## Counts every primary slot's fire interval down and, if `held`, fires each

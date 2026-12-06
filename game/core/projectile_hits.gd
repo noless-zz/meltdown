@@ -90,6 +90,7 @@ static func fire(sim: Sim, index: int, held: bool) -> void:
 		var shot: Projectile = Projectile.new(ship.position, forward * weapon.projectile_speed,
 			index, weapon.lifetime_ticks(), weapon.damage)
 		shot.slot = slot
+		shot.shot_radius = weapon.shot_radius
 		sim.projectiles.append(shot)
 
 
@@ -107,12 +108,12 @@ static func _hit_robot(sim: Sim, projectile: Projectile, from: Vector3,
 	for r: int in sim.robots.size():
 		if not sim.robots[r].is_alive():
 			continue
-		var t: float = sim.robots[r].segment_entry(from, projectile.position)
+		var t: float = sim.robots[r].segment_entry(from, projectile.position, projectile.shot_radius)
 		if t >= 0.0 and t < best_t:
 			best = r
 			best_t = t
 	if sim.reactor != null:
-		var reactor_t: float = sim.reactor.segment_entry(from, projectile.position)
+		var reactor_t: float = sim.reactor.segment_entry(from, projectile.position, projectile.shot_radius)
 		if reactor_t >= 0.0 and reactor_t < best_t:
 			if sim.reactor.apply_damage(projectile.damage):
 				if sim.reactor.scales_with_path:
