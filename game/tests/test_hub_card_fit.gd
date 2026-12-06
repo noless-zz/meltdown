@@ -2,8 +2,8 @@ extends RefCounted
 
 ## Every item card's words keep inside the template's card box (#1713, CRW-2,
 ## DEV-1, DEV-7): on every station that shows a card (the Workbench's tree
-## and its Parts Locker, the Fitting Bay's slots and each slot's items, Crew
-## Quarters and the Logbook), each row is stepped onto and every shown line of
+## and its Parts Locker, the Fitting Bay's slots and each slot's items, and the
+## Crew Quarters; the Logbook's console has no card since #1827), each row is stepped onto and every shown line of
 ## its card is measured as its label draws it (`HubListMeasure`), with a
 ## profile that has built everything and one that has nothing, so both the
 ## "Built" and the longer "Needs ..." cards are met. Lines wrap at the card's
@@ -108,8 +108,6 @@ static func _walk_all(hub: HubText) -> Array[String]:
 	counts.append("items %d" % on_items)
 	Stations._use(stations, HubBoard.CREW_STATION)
 	counts.append("crew %d" % _walk(stations, hub, "Crew Quarters", problems))
-	Stations._use(stations, HubBoard.LOG_STATION)
-	counts.append("logbook %d" % _walk(stations, hub, "Logbook", problems))
 	Stations._free(stations)
 	return problems + counts
 

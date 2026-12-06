@@ -125,14 +125,6 @@
 			"checks": ["no_script_errors", "crew_look"]
 		},
 		{
-			"id": "logbook_look",
-			"run": 12345,
-			"preset": 2,
-			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
-			"profile": "res://acceptance/fittings/hub_boards_profile.json",
-			"checks": ["no_script_errors", "logbook_look"]
-		},
-		{
 			"id": "log_billboard",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

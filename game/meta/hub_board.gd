@@ -1,15 +1,14 @@
 class_name HubBoard
 extends RefCounted
 
-## The Crew Quarters and the Logbook as drawn boards (#1368, CRW-1, CRW-2,
-## ARC-4): pictures and figures first, words second (#1359). The Crew
+## The Crew Quarters as a drawn board (#1368, CRW-1, CRW-2, ARC-4): pictures
+## and figures first, words second (#1359). The Crew
 ## Quarters shows each crew role as a figure (`HubCrewFigures`, #1557: its
 ## icon, count and what it gives as an attribute icon and a number, with the
 ## selected role's words on the template card) and, while a ship number's row
 ## is selected, the ship summary's attributes (#1357) as bars against stock.
-## The Logbook shows each counter as a gauge (`HubLogFigures`, #1558: its
-## icon, the number and a short caption, and for a part of another counter a
-## bar of that whole), with the selected counter's words on the template card.
+## The Logbook's console draws no board since #1827: its counters' gauges are
+## on the wall billboard (`HubLogFigures.billboard`, #1773) and nowhere else.
 ##
 ## The stick still walks the station's rows; each row names the board item it
 ## stands for (`item`, or a summary row's `owns`), and the board marks that
@@ -18,6 +17,7 @@ extends RefCounted
 ## nothing (MP-2).
 
 const CREW_STATION: String = "crew"
+## The Logbook's station id; its console draws no board (#1827).
 const LOG_STATION: String = "logbook"
 const CREW_PREFIX: String = "crew:"
 const STATS_PREFIX: String = "stats:"
@@ -26,7 +26,7 @@ const BAR: String = "bar"
 
 ## Whether station `station` draws a board.
 static func shows(model: HubModel, station: String) -> bool:
-	return station in [CREW_STATION, LOG_STATION] and model.config.boards.has_boards()
+	return station == CREW_STATION and model.config.boards.has_boards()
 
 
 ## The board item row `row` stands for, or "".
@@ -48,14 +48,12 @@ static func trim(model: HubModel, station: String, rows: Array[Dictionary]) -> A
 ## What station `station` draws for `rows` (its current rows) with `selected`
 ## the index of the selected one: {"kind": "board", "text_floor_m", "strip_height_m",
 ## "icon_size_m", "bar_length_m", "bar_height_m", "tile_height_m", "items": [..]}.
-## Each item has `type` ("figure", "bar" or "gauge"), `id`, `selected` and `at`
-## (its middle on the face; a strip spans the face, a gauge or figure has
+## Each item has `type` ("figure" or "bar"), `id`, `selected` and `at`
+## (its middle on the face; a strip spans the face, a figure has
 ## `column` of `columns`), and:
 ## - a figure: as `HubCrewFigures.figures`; the drawing then also has
 ##   `caption`, the selected role's template card (`HubCrewFigures.card`);
-## - a bar: `icon`, `figure`, `fill` and `mark` (current and stock, 0..1 of its length);
-## - a gauge: as `HubLogFigures.figures`; the drawing then also has `caption`,
-##   the selected counter's template card (`HubLogFigures.card`).
+## - a bar: `icon`, `figure`, `fill` and `mark` (current and stock, 0..1 of its length).
 ## {} when the station draws no board.
 static func drawing(model: HubModel, station: String, rows: Array[Dictionary], selected: int) -> Dictionary:
 	if not shows(model, station):
@@ -64,10 +62,7 @@ static func drawing(model: HubModel, station: String, rows: Array[Dictionary], s
 	var chosen: String = item_of(rows[selected]) if selected >= 0 and selected < rows.size() else ""
 	var items: Array[Dictionary] = []
 	var caption: Dictionary = {}
-	if station == LOG_STATION:
-		items = HubLogFigures.figures(model, chosen)
-		caption = HubLogFigures.card(model, chosen)
-	elif chosen.begins_with(HubSummaryRows.OWNS_PREFIX):
+	if chosen.begins_with(HubSummaryRows.OWNS_PREFIX):
 		items = window(layout, bars(model, chosen))
 	else:
 		items = HubCrewFigures.figures(model, chosen)
@@ -75,7 +70,7 @@ static func drawing(model: HubModel, station: String, rows: Array[Dictionary], s
 	var drawn: Dictionary = {"kind": "board", "text_floor_m": layout.text_floor_m, "strip_height_m": layout.strip_height_m,
 		"icon_size_m": layout.icon_size_m, "bar_length_m": layout.bar_length_m, "bar_height_m": layout.bar_height_m,
 		"tile_height_m": layout.tile_height_m, "items": items}
-	if station == LOG_STATION or not chosen.begins_with(HubSummaryRows.OWNS_PREFIX):
+	if not chosen.begins_with(HubSummaryRows.OWNS_PREFIX):
 		drawn["caption"] = caption
 	return drawn
 
