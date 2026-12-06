@@ -46,6 +46,25 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `base_walls` | home base walls | 512 x 512 | 2 m |
 | `base_floor` | home base floor | 512 x 512 | 2 m |
 
+### How the image lies on the ship's hull
+
+The mine walls, cockpit and base surfaces lay their images straight on from whichever side
+faces you. The ship's hull is rounded, so its image is laid along the ship instead (#1905):
+
+- **Left to right in the image runs nose to tail.** A line drawn across the image from
+  left to right becomes a straight line along the ship; draw panel seams that should run
+  the length of the ship as horizontal lines.
+- **Top to bottom in the image runs round the body**: from the spine along the top of the
+  ship, down the right side, under the belly and up the left side back to the spine. The
+  wings take the same image as seen from above, top to bottom running from the left
+  wingtip to the right.
+- **One repeat covers 1 m each way** (`tile_m` in `slots.json`). The ship is about 1.9 m
+  from nose to tail, its body about 2.9 m round and its wings 2 m from tip to tip, so the
+  image repeats about twice along the ship and three times round it. Keep panels to a few
+  per repeat; a panel a quarter of the image wide is about 25 cm on the hull.
+- Near the very nose and tail the lines running nose to tail draw together, as lines of
+  longitude do at a globe's poles; those tips sit under the nose cone and engine.
+
 Each target takes four textures: `albedo` (colour), `normal` (a tangent-space normal map),
 `roughness` (greyscale, black glossy, white matt) and `emission` (black except what
 glows). A pack that fills all twenty slots at these sizes uses about 45 MB of the 64 MB

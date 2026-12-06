@@ -20,7 +20,9 @@ func test_every_piece_builds_with_its_material() -> String:
 		var want: Material = model.engine_material() if spec["material"] == ShipLook.ENGINE else look.material(spec["material"])
 		if problem == "" and piece.material_override != want:
 			problem = "piece %d does not wear \"%s\"" % [index, spec["material"]]
-		if problem == "" and piece.mesh != ShipModel.mesh_for(spec["shape"]):
+		var shared: Mesh = ShipHullUV.mesh_for(spec["shape"], piece.transform) if spec["material"] == ShipModel.HULL \
+				else ShipModel.mesh_for(spec["shape"])
+		if problem == "" and piece.mesh != shared:
 			problem = "piece %d is not a shared %s" % [index, spec["shape"]]
 		if problem == "" and not piece.position.is_equal_approx(spec["offset"]):
 			problem = "piece %d sits at %s, the file says %s" % [index, piece.position, spec["offset"]]
