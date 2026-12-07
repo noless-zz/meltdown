@@ -11,6 +11,10 @@ extends RefCounted
 ## is up; on a floor or ceiling it points to `FLAT_UP`, +Z, the home base's
 ## back wall with the hangar door. `u` grows to the viewer's right and `v` down
 ## the picture, as an image's rows run, both in metres.
+##
+## The mine walls (`level_wall.gdshader`, #1955) follow the rule in the
+## level's own space, where a face's normal points into the tunnel or room;
+## there `FLAT_UP` is a fixed direction of the whole mine.
 
 const SHADER_INCLUDE: String = "res://view/skin_face_uv.gdshaderinc"
 ## Where the picture's top points on a floor or ceiling.

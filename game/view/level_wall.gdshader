@@ -38,7 +38,8 @@
 // roughness and emission texture, tiled every `skin_tile` metres along the
 // face on the same two axes as the plating. Each is read only while its
 // `skin_use_` flag is set; with none set, as under the pack `default`, the
-// walls draw exactly as before.
+// walls draw exactly as before. The picture lies by `skin_face_uv` (#1955):
+// right way up and unmirrored from inside, its top to +Z on floors and ceilings.
 // Wall centres (#1645, GFX-2): the middle of a large face was bare and black,
 // so the shape of a corridor only read at its edge strips. Level strata on
 // the side walls dent the normal and shade the colour, so whatever light there
@@ -160,6 +161,7 @@ float plate_hash(vec2 cell) {
 }
 
 #include "res://view/level_wall_noise.gdshaderinc"
+#include "res://view/skin_face_uv.gdshaderinc"
 
 void fragment() {
 	vec3 facing = abs(world_normal);
@@ -286,11 +288,16 @@ void fragment() {
 		float chosen = step(plate_hash(floor(cell) + vec2(41.0, 7.0)), dot_share - 1e-4);
 		detail_glow += detail_color * dot_glow * on_dot * chosen * detail * kind.y * fine_detail;
 	}
-	vec2 skin_uv = along / skin_tile;
+	// The plating keeps `along`; only the skin's picture takes the face rule.
+	vec2 skin_uv = skin_face_uv(world_position, world_normal) / skin_tile;
 	if (skin_use_normal) {
-		// A tangent-space normal leans the face towards +u by x and +v by y.
+		// A tangent-space normal (Godot's, green up) leans the face towards
+		// the picture's right by x and towards its top by y.
+		vec3 skin_right;
+		vec3 skin_up;
+		skin_face_axes(world_normal, skin_right, skin_up);
 		vec2 lean = texture(skin_normal, skin_uv).xy * 2.0 - 1.0;
-		slope -= lean.x * axis_u + lean.y * axis_v;
+		slope -= lean.x * skin_right + lean.y * skin_up;
 	}
 	bool metal = plate_hash(floor(cell) + vec2(17.0, 31.0)) < metal_share;
 
