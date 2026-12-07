@@ -46,10 +46,29 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `base_walls` | home base walls | 512 x 512 | 2 m |
 | `base_floor` | home base floor | 512 x 512 | 2 m |
 
+### How the image lies on the home base walls and floor
+
+The home base's walls and floor lay the image straight on, in metres, so that seen from
+inside the room it reads the right way up and not mirrored (#1954):
+
+- **On every wall, the image's top is up** and its left-to-right runs left to right as you
+  face the wall from inside the room. A word or an arrow drawn on the image reads correctly
+  on all four walls and in the side rooms.
+- **On the floor, the image's top points to the back wall, the one with the hangar door**
+  (+Z in the room). Standing on the floor facing the hangar door, the image reads the right
+  way up, as if it lay on the floor in front of you.
+- One repeat covers 2 m each way (`tile_m`), starting from the middle of each wall and of the
+  floor, so the room's 7 m walls show about three and a half repeats.
+
+`game/view/skin_face_uv.gdshaderinc` holds the rule (`SkinFaceUV` in GDScript for the
+tests). The skin preview's `--test-image` switch (step 4 below) shows a test picture, a red
+arrow pointing up and a blue F, on the walls and floor, so you can see at a glance which way
+an image lies.
+
 ### How the image lies on the ship's hull
 
-The mine walls, cockpit and base surfaces lay their images straight on from whichever side
-faces you. The ship's hull is rounded, so its image is laid along the ship instead (#1905):
+The mine walls and cockpit lay their images straight on from whichever side faces you.
+The home base walls and floor do too, the right way up from inside the room (above). The ship's hull is rounded, so its image is laid along the ship instead (#1905):
 
 - **Left to right in the image runs nose to tail.** A line drawn across the image from
   left to right becomes a straight line along the ship; draw panel seams that should run
@@ -211,7 +230,8 @@ new to the project, its own licence goes in a row too.
 
 Before the pack goes to the headset, open it in the skin preview scene. It shows the pack
 on the game's own assets and lighting, one view at a time: a mine tunnel, a mine room, the
-cockpit (seated in the tunnel), the ship on its cradle and the home base walls and floor.
+cockpit (seated in the tunnel), the ship on its cradle and the home base walls and floor
+from two corners (between them they show all four walls).
 From the repository, with Godot 4 on the PATH:
 
 ```powershell
@@ -222,6 +242,13 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
 - `--skin-root=<folder>` is the folder that holds the pack's folder (the folder the pack
   script wrote `rust` into). Without it the pack is looked for in the build, then in the
   game's storage, as on the headset.
+- `--test-image` shows a test picture instead of a pack: a red arrow pointing up on the
+  left and a blue letter F on the right, on the home base walls and floor. Where it lies
+  right, every arrow on a wall points up and every F reads normally; on the floor the arrows
+  point to the hangar door. It is drawn by the game (`game/view/skin_test_image.gd`) and
+  saved as the pack `test_image` in the game's own `user://meltdown_skin_test` folder, which
+  the dev menu does not list. The `skin_preview` acceptance step shows it on both home base
+  views (`skin_preview_test_image_*` screenshots).
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
   emergency lighting, because the game draws none there.

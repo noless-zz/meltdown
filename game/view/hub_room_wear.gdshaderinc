@@ -36,6 +36,8 @@ uniform float skin_tile = 2.0;
 const float EDGE_M = 0.025;
 const float SEAM_M = 0.008;
 
+#include "res://view/skin_face_uv.gdshaderinc"
+
 // Position and normal on the part, in metres from its centre; the part's size;
 // 1 when it is a box, whose edges are worn bare.
 varying vec3 local_position;
@@ -90,10 +92,9 @@ void fragment() {
 		seams = max(seam(q.x, width) * across.x, max(seam(q.y, width) * across.y, seam(q.z, width) * across.z));
 	}
 
-	// The face's own two axes, so a skin lies flat on it in metres.
-	vec3 facing = abs(normalize(local_normal));
-	vec2 face_p = facing.x > 0.5 ? p.zy : (facing.y > 0.5 ? p.xz : p.xy);
-	vec2 skin_uv = face_p / skin_tile;
+	// The face's own two axes, so a skin lies flat on it in metres, the right
+	// way up and unmirrored from the room's side (#1945, `SkinFaceUV`).
+	vec2 skin_uv = skin_face_uv(p, local_normal) / skin_tile;
 	vec3 colour = skin_use_albedo ? texture(skin_albedo, skin_uv).rgb : albedo;
 	float rough = skin_use_roughness ? texture(skin_roughness, skin_uv).g : roughness;
 	vec3 base = colour * mix(1.0, 0.8, worn) * (1.0 - 0.5 * seams);
