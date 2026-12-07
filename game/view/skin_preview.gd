@@ -10,7 +10,9 @@ extends Node
 ##
 ## `--skin` is the pack id (`default` without it). `--skin-root` is the folder
 ## holding the pack's folder; without it the pack is looked for in the build,
-## then in the game's storage. The pack goes through `Skins.apply`, so a pack
+## then in the game's storage. `--test-image` shows the test picture
+## (`SkinTestImage`, #1954) on the surfaces it fills, so which way a pack's
+## image lies is seen at a glance; it stands in for `--skin` and `--skin-root`. The pack goes through `Skins.apply`, so a pack
 ## the game would refuse is refused here with the same reason, the reason is
 ## shown and `default` stays (SKN-3). The views and their camera poses are data
 ## (`SkinPreviewViews`, ARC-4); `SkinPreviewStage` draws them. Right and Left
@@ -31,6 +33,7 @@ extends Node
 
 const SKIN_ARG: String = "--skin="
 const ROOT_ARG: String = "--skin-root="
+const TEST_IMAGE_ARG: String = "--test-image"
 ## The sibling node whose `build(preset)` makes the cockpit (`xr/`).
 const COCKPIT_NODE: String = "Cockpit"
 const KEY_NEXT: Key = KEY_RIGHT
@@ -90,11 +93,14 @@ func _ready() -> void:
 		open(OS.get_cmdline_user_args())
 
 
-## {"skin": id, "root": folder or ""} from the command line's user arguments.
+## {"skin": id, "root": folder or "", "test_image": bool} from the command
+## line's user arguments.
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var asked: Dictionary = {"skin": Skins.DEFAULT_ID, "root": ""}
+	var asked: Dictionary = {"skin": Skins.DEFAULT_ID, "root": "", "test_image": false}
 	for arg: String in args:
-		if arg.begins_with(SKIN_ARG) and arg.length() > SKIN_ARG.length():
+		if arg == TEST_IMAGE_ARG:
+			asked["test_image"] = true
+		elif arg.begins_with(SKIN_ARG) and arg.length() > SKIN_ARG.length():
 			asked["skin"] = arg.substr(SKIN_ARG.length()).strip_edges()
 		elif arg.begins_with(ROOT_ARG):
 			asked["root"] = arg.substr(ROOT_ARG.length()).strip_edges()
@@ -107,15 +113,16 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 func open(args: PackedStringArray, views_path: String = SkinPreviewViews.DEFAULT_FILE) -> String:
 	_opened = true
 	var asked: Dictionary = parse_args(args)
-	asked_skin = asked["skin"]
-	asked_root = asked["root"]
 	var cockpit: Node = get_node_or_null(COCKPIT_NODE)
 	if cockpit != null and cockpit.has_method("build"):
 		_stage.cockpit_builder = Callable(cockpit, "build")
-	refusal = Skins.apply(asked_skin, asked_root)
-	showing_default = false
-	panel_rows = SkinPreviewPanel.rows(asked_skin, asked_root)
-	_panel_text.text = SkinPreviewPanel.text(asked_skin, panel_rows)
+	if asked["test_image"]:
+		var written: String = SkinTestImage.write_pack()
+		if written != "":
+			push_warning("skin preview: the test image: %s" % written)
+		_use(SkinTestImage.ID, SkinTestImage.ROOT)
+	else:
+		_use(asked["skin"], asked["root"])
 	var views: Dictionary = SkinPreviewViews.load_file(views_path)
 	views_error = String(views.get("error", ""))
 	if views_error != "":
@@ -125,6 +132,17 @@ func open(args: PackedStringArray, views_path: String = SkinPreviewViews.DEFAULT
 	_stage.use_views(views)
 	_index = 0
 	return show_view(0, SkinPreviewViews.NORMAL)
+
+
+## Shows the test picture (`SkinTestImage`) as the candidate on the view
+## already built. Returns "" or why it could not be shown.
+func use_test_image() -> String:
+	var written: String = SkinTestImage.write_pack()
+	if written != "":
+		return written
+	_use(SkinTestImage.ID, SkinTestImage.ROOT)
+	_caption()
+	return refusal
 
 
 ## The views of the data file, in order.
@@ -204,6 +222,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		show_panel(not panel_shown())
 
 
+## Puts pack `id` from `root` in use as the candidate.
+func _use(id: String, root: String) -> void:
+	asked_skin = id
+	asked_root = root
+	refusal = Skins.apply(asked_skin, asked_root)
+	showing_default = false
+	panel_rows = SkinPreviewPanel.rows(asked_skin, asked_root)
+	_panel_text.text = SkinPreviewPanel.text(asked_skin, panel_rows)
+
+
 func _caption() -> void:
 	var lines: PackedStringArray = []
 	lines.append("Skin %s%s" % [Skins.active_id(), "" if asked_root == "" else " from %s" % asked_root])
@@ -224,6 +252,8 @@ func _caption() -> void:
 			lines.append("Not drawn: %s" % _stage.problem)
 	lines.append("Right / Left: next / previous view.  E: normal / emergency lighting.")
 	lines.append("T: candidate / default.  P: show / hide the checks panel.")
+	if asked_skin == SkinTestImage.ID:
+		lines.append("Test image: a red arrow up on the left, a blue F on the right, when it lies right.")
 	_label.text = "\n".join(lines)
 
 

@@ -183,7 +183,8 @@ func test_bad_props_are_refused_naming_the_field() -> String:
 
 
 ## The acceptance step's frame work takes every view and lighting, then one
-## shot with T toggled to `default` and one of the panel (criterion 5).
+## shot with T toggled to `default` and one of the panel (criterion 5), then
+## every base view with the test image (#1954).
 func test_the_step_adds_a_toggled_shot_and_a_panel_shot() -> String:
 	var preview: SkinPreview = _preview()
 	preview.open(PackedStringArray([]))
@@ -191,10 +192,14 @@ func test_the_step_adds_a_toggled_shot_and_a_panel_shot() -> String:
 	work._preview = preview
 	work._make_plan()
 	var views: int = 0
+	var base: Array[String] = []
 	for view: Dictionary in preview.views():
 		views += (view["lightings"] as Array).size()
+		if view["place"] == SkinPreviewViews.PLACE_BASE:
+			base.append("%s_%s" % [SkinPreviewShots.TEST_IMAGE, view["id"]])
 	preview.free()
-	if work.wanted.size() != views + 2:
-		return "%d shots planned for %d views and lightings" % [work.wanted.size(), views]
-	return "" if work.wanted.slice(-2) == [SkinPreviewShots.TOGGLED, SkinPreviewShots.PANEL] \
-			else "the last shots are %s" % [work.wanted.slice(-2)]
+	if work.wanted.size() != views + 2 + base.size():
+		return "%d shots planned for %d views and lightings and %d base views" % [work.wanted.size(), views, base.size()]
+	if work.wanted.slice(views, views + 2) != [SkinPreviewShots.TOGGLED, SkinPreviewShots.PANEL]:
+		return "the shots after the views are %s" % [work.wanted.slice(views, views + 2)]
+	return "" if work.wanted.slice(views + 2) == base else "the test image shots are %s" % [work.wanted.slice(views + 2)]

@@ -45,6 +45,13 @@
 			"targets": ["base_walls", "base_floor"],
 			"camera": {"position": [2.4, 0.6, 1.2], "look_at": [-3.0, -1.0, -4.5]},
 			"lightings": ["normal"]
+		},
+		{
+			"id": "base_door_walls_and_floor",
+			"place": "base",
+			"targets": ["base_walls", "base_floor"],
+			"camera": {"position": [-2.6, 0.8, -4.4], "look_at": [3.0, -1.0, 1.4], "fov_deg": 85.0},
+			"lightings": ["normal"]
 		}
 	]
 }
