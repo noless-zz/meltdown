@@ -33,6 +33,8 @@ const VIEW_XR: String = "main viewport with XR on (the left eye's layer, or what
 var grab: Callable = Callable()
 ## Where the suite's folder of screenshots goes; tests use their own.
 var dir: String = DIR
+## Whether `grab` reads the live view (`live()`), so steps get the eye mirror.
+var reads_live_view: bool = false
 
 var _suite: String = ""
 var _step_id: String = ""
@@ -46,6 +48,7 @@ var _named: Array[Dictionary] = []
 static func live() -> AcceptanceScreenshots:
 	var shots: AcceptanceScreenshots = AcceptanceScreenshots.new()
 	shots.grab = grab_main_viewport
+	shots.reads_live_view = true
 	return shots
 
 
@@ -102,8 +105,11 @@ static func replay_length(path: String) -> int:
 	return replay.frames.size() if replay.error == "" else MAX_TICK
 
 
-## Starts a step's screenshots; nothing is taken until `take`.
+## Starts a step's screenshots; nothing is taken until `take`. A step that
+## reads the picture also gets the left-eye mirror while it runs (#1935).
 func begin(suite_name: String, step: AcceptanceStep) -> void:
+	if reads_live_view:
+		AcceptanceEyeImage.begin_step(step)
 	_suite = suite_name
 	_step_id = step.id
 	_ticks = step.screenshot_ticks.duplicate()
@@ -161,6 +167,8 @@ func finish_step() -> Array[Dictionary]:
 	_named.clear()
 	_ticks.clear()
 	_at_end = false
+	if reads_live_view:
+		AcceptanceEyeImage.end_step()
 	return done
 
 

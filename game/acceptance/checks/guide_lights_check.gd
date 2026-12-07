@@ -181,9 +181,11 @@ static func _shot_in(runner: AcceptanceRunner, view: LevelView, camera: Camera3D
 	var kept: Transform3D = camera.global_transform
 	_cull_from(view, wanted)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), wanted)
+	AcceptanceEyeImage.pose_mirror(camera, wanted)  # The eye mirror sees the same pose (#1935).
 	RenderingServer.force_draw(true, 0.0)
 	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), kept)
+	AcceptanceEyeImage.pose_mirror(camera, kept)  # The eye mirror sees the same pose (#1935).
 	_cull_from(view, kept)
 	if not got is Image:
 		return "skipped %s: %s" % [file, str(got)]

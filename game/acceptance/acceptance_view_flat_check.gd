@@ -56,6 +56,8 @@ var unread: int = 0
 var unread_reason: String = ""
 ## Of those, the ones whose source gave no picture to sample (#1847).
 var no_picture: int = 0
+## "read from <source>" for the last picture judged, said in the message (#1935).
+var read_from: String = ""
 ## The frame's draw calls, or -1 where they are not read; tests pass their own.
 var draw_calls: Callable = AcceptanceEyeImage.frame_draw_calls
 
@@ -102,6 +104,7 @@ func add(frame_seconds: float) -> void:
 			why = "%s: %s: 0 draw calls in the frame" % [AcceptanceEyeImage.NO_PICTURE,
 				source if source != "" else "the eye image"]
 	if why == "":
+		read_from = AcceptanceEyeImage.read_from(got as Image)
 		sample(got as Image, _seen_seconds, draws)
 		return
 	unread += 1
@@ -182,14 +185,15 @@ static func run(xr_available: bool, on_headset: bool, step: AcceptanceStep,
 	if not AcceptanceFrameBudgetCheck.measures_here(xr_available, on_headset) or measured == null:
 		return [AcceptanceReport.RESULT_FAIL if step.required else AcceptanceReport.RESULT_SKIPPED,
 			AcceptanceFrameBudgetCheck.not_measured_reason(xr_available)]
-	var verdict: Array = measured.judge(measurements)
+	var verdict: Array = measured.judge(measurements, step.required)
 	# Also into the device log: a later hang lost the report and this message with it (#1439).
 	print("%s: %s %s: %s" % [AcceptanceRunner.LOG_PREFIX, AcceptanceStep.CHECK_VIEW_NOT_FLAT, verdict[0], verdict[1]])
 	return verdict
 
 
-## [result, message] for the samples taken.
-func judge(measurements: Dictionary) -> Array:
+## [result, message] for the samples taken. With no picture to judge the step
+## is skipped and says so, never passed; failed only when `required` (#1935).
+func judge(measurements: Dictionary, required: bool = false) -> Array:
 	if error != "":
 		return [AcceptanceReport.RESULT_FAIL, error]
 	var flat_times: Array[float] = []
@@ -210,9 +214,10 @@ func judge(measurements: Dictionary) -> Array:
 	if not lowest.is_empty():
 		measurements["lowest_luminance_stddev"] = lowest["stddev"]
 		measurements["lowest_at_seconds"] = lowest["time"]
-	if no_picture > 0:
-		return [AcceptanceReport.RESULT_FAIL, "%s (%d of %d samples; the view was not judged on them)" % [
-			unread_reason, no_picture, samples.size() + unread]]
+	if no_picture > 0 and samples.is_empty():
+		return [AcceptanceReport.RESULT_FAIL if required else AcceptanceReport.RESULT_SKIPPED,
+			"%s (%d of %d samples; the view was not judged on them); %s" % [unread_reason, no_picture,
+			samples.size() + unread, AcceptanceEyeImage.HUMAN_CHECK]]
 	if samples.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "no eye image could be read: %s" % (
 			unread_reason if unread_reason != "" else "no sample was due")]
@@ -225,6 +230,8 @@ func judge(measurements: Dictionary) -> Array:
 		spread["lowest_luminance_stddev"], spread["highest_luminance_stddev"], spread["median_luminance_stddev"],
 		int(spread["fewest_colours"]), int(spread["most_colours"])]
 	var unread_note: String = "; %d unread: %s" % [unread, unread_reason] if unread > 0 else ""
+	if read_from != "":
+		unread_note += "; %s" % read_from
 	if not first_flat.is_empty():
 		var draws: float = float(first_flat["draw_calls"])
 		var evidence: String = "evidence: the picture and %d draw calls in that frame" % int(draws) \

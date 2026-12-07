@@ -17,6 +17,14 @@ extends RefCounted
 ## in turn because which one the Quest's runtime fills is only known from a
 ## device run; the step message then says which one was read.
 ##
+## On the Quest 3 all three read back blank (#1935): an OpenXR session draws
+## into the runtime's swapchain. A step that reads the picture therefore also
+## gets `AcceptanceEyeMirror`, a second camera at the left eye, started with
+## the step and freed when it ends; it is tried after the three, and once they
+## have all been blank in a step only the mirror is read, so the blank
+## full-size read-backs are not paid on every sample. Where no source gives a
+## picture the steps are skipped and say so, never passed (decision record 0005).
+##
 ## Only the view is read: nothing here touches the session (ARC-1).
 
 const NO_PICTURE: String = "no picture to sample"
@@ -24,6 +32,8 @@ const META_SOURCE: String = "source"
 const SOURCE_VIEWPORT: String = "main viewport texture"
 const SOURCE_LEFT_LAYER: String = "main viewport texture, left eye layer"
 const SOURCE_DEVICE: String = "rendering device texture, left eye layer"
+## Said with every skip for want of a picture: the gate lists such a step as a human check.
+const HUMAN_CHECK: String = "not judged here: a human check on the headset"
 ## The rendering-device formats read straight into an Image, as [Image format,
 ## bytes per pixel]; any other is named in the reason.
 const DEVICE_FORMATS: Dictionary[int, Array] = {
@@ -32,6 +42,42 @@ const DEVICE_FORMATS: Dictionary[int, Array] = {
 	RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT: [Image.FORMAT_RGBAH, 8],
 	RenderingDevice.DATA_FORMAT_R32G32B32A32_SFLOAT: [Image.FORMAT_RGBAF, 16],
 }
+
+## The step's mirror, or null; why it was not started, or "".
+static var mirror: AcceptanceEyeMirror = null
+static var mirror_reason: String = ""
+## Set once the main viewport's own sources were all blank in this step.
+static var main_blank: bool = false
+
+
+## Starts the mirror for a step that reads the picture, on a drawn XR view.
+static func begin_step(step: AcceptanceStep) -> void:
+	end_step()
+	if not AcceptanceEyeMirror.wanted(step) or DisplayServer.get_name() == "headless":
+		return
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var started: Variant = AcceptanceEyeMirror.start(tree.root if tree != null else null, XRServer.primary_interface)
+	if started is AcceptanceEyeMirror:
+		mirror = started
+	else:
+		mirror_reason = str(started)
+
+
+## Frees the step's mirror, so its cost ends with the step.
+static func end_step() -> void:
+	if mirror != null and is_instance_valid(mirror):
+		mirror.get_parent().remove_child(mirror)
+		mirror.queue_free()
+	mirror = null
+	mirror_reason = ""
+	main_blank = false
+
+
+## For a check that poses the renderer's camera directly before `force_draw`:
+## poses the mirror's camera the same way, so its picture shows that pose.
+static func pose_mirror(camera: Camera3D, pose: Transform3D) -> void:
+	if mirror != null and is_instance_valid(mirror):
+		mirror.pose_at(camera, pose)
 
 
 ## The eye image now, or why there is none. Headless draws nothing; that
@@ -42,19 +88,31 @@ static func grab() -> Variant:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null:
 		return "no main viewport"
-	return first_picture(live_sources(tree.root))
+	var live: AcceptanceEyeMirror = mirror if mirror != null and is_instance_valid(mirror) else null
+	var got: Variant = first_picture(live_sources(tree.root, live, main_blank))
+	if live != null and got is Image and source_of(got as Image) == AcceptanceEyeMirror.SOURCE:
+		main_blank = true
+	return got
 
 
 ## The sources to try, in order: {"name": String, "read": Callable -> Image or String}.
-static func live_sources(root: Viewport) -> Array[Dictionary]:
-	var sources: Array[Dictionary] = [{"name": SOURCE_VIEWPORT, "read": func() -> Variant:
-		var texture: ViewportTexture = root.get_texture()
-		return texture.get_image() if texture != null else "the viewport has no texture"}]
-	if root.use_xr:
-		var texture: RID = RenderingServer.viewport_get_texture(root.get_viewport_rid())
-		sources.append({"name": SOURCE_LEFT_LAYER, "read": func() -> Variant:
-			return RenderingServer.texture_2d_layer_get(texture, AcceptanceEyePair.LEFT)})
-		sources.append({"name": SOURCE_DEVICE, "read": func() -> Variant: return read_device_texture(texture)})
+## The mirror comes last, alone once the main viewport's were blank this step.
+static func live_sources(root: Viewport, live_mirror: AcceptanceEyeMirror = null,
+		skip_main: bool = false) -> Array[Dictionary]:
+	var sources: Array[Dictionary] = []
+	if not (skip_main and live_mirror != null):
+		sources.append({"name": SOURCE_VIEWPORT, "read": func() -> Variant:
+			var texture: ViewportTexture = root.get_texture()
+			return texture.get_image() if texture != null else "the viewport has no texture"})
+		if root.use_xr:
+			var texture: RID = RenderingServer.viewport_get_texture(root.get_viewport_rid())
+			sources.append({"name": SOURCE_LEFT_LAYER, "read": func() -> Variant:
+				return RenderingServer.texture_2d_layer_get(texture, AcceptanceEyePair.LEFT)})
+			sources.append({"name": SOURCE_DEVICE, "read": func() -> Variant: return read_device_texture(texture)})
+	if live_mirror != null:
+		sources.append({"name": AcceptanceEyeMirror.SOURCE, "read": live_mirror.read})
+	elif root.use_xr and mirror_reason != "":
+		sources.append({"name": "left-eye mirror camera", "read": func() -> Variant: return mirror_reason})
 	return sources
 
 
@@ -114,12 +172,26 @@ static func source_of(image: Image) -> String:
 	return str(image.get_meta(META_SOURCE, "")) if image != null else ""
 
 
-## [result, message] for a step whose image could not be read: a missing
-## picture fails the step's sampling; any other reason (headless, no camera)
-## stays skipped unless the step is required.
+## [result, message] for a step whose image could not be read: skipped,
+## never passed, unless the step is required (decision record 0005). A missing
+## picture says plainly that the view was not judged and is a human check (#1935).
 static func missing_verdict(step: AcceptanceStep, reason: String) -> Array:
-	var fails: bool = is_no_picture(reason) or (step != null and step.required)
-	return [AcceptanceReport.RESULT_FAIL if fails else AcceptanceReport.RESULT_SKIPPED, reason]
+	var fails: bool = step != null and step.required
+	return [AcceptanceReport.RESULT_FAIL if fails else AcceptanceReport.RESULT_SKIPPED, skip_message(reason)]
+
+
+## `reason`, with the human-check note when it says the source had no picture.
+static func skip_message(reason: String) -> String:
+	return "%s; %s" % [reason, HUMAN_CHECK] if is_no_picture(reason) and not reason.contains(HUMAN_CHECK) else reason
+
+
+## "read from <source>" for a picture, with the mirror's cost when it was the source.
+static func read_from(image: Image) -> String:
+	var source: String = source_of(image)
+	if source == "":
+		return ""
+	var spent: String = AcceptanceEyeMirror.cost_text(image)
+	return "read from %s%s" % [source, "; %s" % spent if spent != "" else ""]
 
 
 ## Draw calls in the frame just rendered, the second evidence `view_not_flat`

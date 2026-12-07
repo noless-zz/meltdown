@@ -4,7 +4,8 @@ extends RefCounted
 ## texture nothing wrote, an empty image) is "no picture to sample", never a
 ## flat view or a measured 0; a real flat picture is still flat; a textured one
 ## passes; and `view_not_flat` checks the frame's draw calls before calling a
-## view flat.
+## view flat. With no picture at all the step is skipped as a human check,
+## never passed (#1935), and a judged picture names its source.
 
 const ImageHelpers := preload("res://tests/test_acceptance_view_flat_check.gd")
 const SIZE: int = 32
@@ -52,35 +53,62 @@ func test_a_drawn_black_frame_is_a_picture() -> String:
 	return ""
 
 
-func test_no_picture_fails_and_other_reasons_stay_skipped() -> String:
+func test_no_picture_is_skipped_as_a_human_check_and_other_reasons_stay_skipped() -> String:
 	var blank: Array = AcceptanceEyeImage.missing_verdict(null, AcceptanceEyeImage.missing_reason(_never_written()))
-	if blank[0] != AcceptanceReport.RESULT_FAIL or not str(blank[1]).contains("no picture to sample: the eye image"):
+	if blank[0] != AcceptanceReport.RESULT_SKIPPED or not str(blank[1]).contains("no picture to sample: the eye image") \
+			or not str(blank[1]).contains(AcceptanceEyeImage.HUMAN_CHECK):
 		return "a blank picture gave %s" % [blank]
 	var headless: Array = AcceptanceEyeImage.missing_verdict(null, "headless display: nothing is drawn")
-	if headless[0] != AcceptanceReport.RESULT_SKIPPED:
+	if headless[0] != AcceptanceReport.RESULT_SKIPPED or str(headless[1]).contains(AcceptanceEyeImage.HUMAN_CHECK):
 		return "headless gave %s" % [headless]
 	return ""
 
 
-func test_view_flat_reports_a_blank_source_as_no_picture() -> String:
+func test_no_picture_fails_a_required_step() -> String:
+	var step: AcceptanceStep = AcceptanceStep.new()
+	step.required = true
+	var blank: Array = AcceptanceEyeImage.missing_verdict(step, AcceptanceEyeImage.missing_reason(_never_written()))
+	if blank[0] != AcceptanceReport.RESULT_FAIL:
+		return "a required step with no picture gave %s" % [blank]
+	return ""
+
+
+func test_view_flat_skips_a_blank_source_as_no_picture() -> String:
 	var check: AcceptanceViewFlatCheck = _check(func() -> Variant: return _never_written(), 100.0)
 	var measured: Dictionary = {}
 	var verdict: Array = check.judge(measured)
 	var message: String = str(verdict[1])
-	if verdict[0] != AcceptanceReport.RESULT_FAIL or not message.begins_with("no picture to sample") \
+	if verdict[0] != AcceptanceReport.RESULT_SKIPPED or not message.begins_with("no picture to sample") \
+			or not message.contains(AcceptanceEyeImage.HUMAN_CHECK) \
 			or message.contains("flat at") or int(measured["flat_samples"]) != 0 \
 			or int(measured["no_picture_samples"]) != 3 or measured.has("lowest_luminance_stddev"):
 		return "blank source: %s %s" % [verdict, measured]
+	if check.judge({}, true)[0] != AcceptanceReport.RESULT_FAIL:
+		return "a required step with no picture was not failed"
 	return ""
 
 
-func test_view_flat_reports_a_frame_with_no_draw_calls_as_no_picture() -> String:
+func test_view_flat_skips_a_frame_with_no_draw_calls_as_no_picture() -> String:
 	var check: AcceptanceViewFlatCheck = _check(func() -> Variant:
 		return ImageHelpers._flat_image(Color(0.4, 0.3, 0.2), 0.0), 0.0)
 	var verdict: Array = check.judge({})
-	if verdict[0] != AcceptanceReport.RESULT_FAIL or not str(verdict[1]).contains("no picture to sample") \
+	if verdict[0] != AcceptanceReport.RESULT_SKIPPED or not str(verdict[1]).contains("no picture to sample") \
 			or not str(verdict[1]).contains("0 draw calls"):
 		return "no draw calls: %s" % [verdict]
+	return ""
+
+
+func test_view_flat_names_the_source_it_read() -> String:
+	var check: AcceptanceViewFlatCheck = _check(func() -> Variant:
+		var image: Image = ImageHelpers._tunnel_image()
+		image.set_meta(AcceptanceEyeImage.META_SOURCE, AcceptanceEyeMirror.SOURCE)
+		image.set_meta(AcceptanceEyeMirror.META_COST, AcceptanceEyeMirror.cost(1.2, 0.3, 4.1))
+		return image, 118.0)
+	var verdict: Array = check.judge({})
+	var message: String = str(verdict[1])
+	if verdict[0] != AcceptanceReport.RESULT_PASS or not message.contains("read from " + AcceptanceEyeMirror.SOURCE) \
+			or not message.contains("its draw 1.20 ms GPU, 0.30 ms CPU, read back in 4.10 ms"):
+		return "named source: %s" % [verdict]
 	return ""
 
 
