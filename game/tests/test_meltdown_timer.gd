@@ -18,9 +18,11 @@ const PLAIN_PINNED_HASH: int = 594744929
 
 
 ## One ship in one box, moved `metres` along -z from its start after the first
-## tick, then firing until the reactor dies. Returns the sim on that tick.
+## tick, then firing until the reactor dies. Returns the sim on that tick. The
+## box's back wall is 1 m behind the start, so the exit iris set into it
+## (#1957) is 1 m further than the start.
 func _killed_from(reactor_json: String, metres: float) -> Sim:
-	var sim: Sim = Sim.new(337, 1, BoxBounds.new(Vector3(-10, -10, -100), Vector3(10, 10, 10)))
+	var sim: Sim = Sim.new(337, 1, BoxBounds.new(Vector3(-10, -10, -100), Vector3(10, 10, 1)))
 	sim.set_reactor(ReactorState.parse_json(reactor_json))
 	sim.equip(_loadout())
 	sim.step([ShipInput.new()])
@@ -44,7 +46,7 @@ func _loadout() -> ShipLoadout:
 
 func _replay(reactor_json: String) -> Replay:
 	var replay: Replay = Replay.new(337, 1)
-	replay.set_box(Vector3i(-10000, -10000, -100000), Vector3i(10000, 10000, 10000))
+	replay.set_box(Vector3i(-10000, -10000, -100000), Vector3i(10000, 10000, 1000))
 	replay.reactor = ReactorState.parse_json(reactor_json)
 	replay.loadout = _loadout()
 	var forward: ShipInput = ShipInput.new()
@@ -62,15 +64,15 @@ func test_a_ship_further_from_the_exit_gets_a_longer_timer() -> String:
 	var far: Sim = _killed_from(SCALED, 25.0)
 	if not near.reactor.destroyed or not far.reactor.destroyed:
 		return "the reactor was not destroyed"
-	# 10 s + 15 m and 10 s + 25 m, at 60 ticks a second.
+	# 10 s + 16 m and 10 s + 26 m to the iris, at 60 ticks a second.
 	var near_path: int = EscapePath.longest_for_ships(near)
 	var far_path: int = EscapePath.longest_for_ships(far)
 	if near.reactor.meltdown_ticks_left != near.reactor.meltdown_ticks_for_path(near_path) \
 			or far.reactor.meltdown_ticks_left != far.reactor.meltdown_ticks_for_path(far_path):
 		return "%d and %d ticks, not from the paths %d and %d mm" % [
 			near.reactor.meltdown_ticks_left, far.reactor.meltdown_ticks_left, near_path, far_path]
-	if absi(near.reactor.meltdown_ticks_left - 1500) > 6 or absi(far.reactor.meltdown_ticks_left - 2100) > 6:
-		return "%d and %d ticks, expected about 1500 and 2100" % [
+	if absi(near.reactor.meltdown_ticks_left - 1560) > 6 or absi(far.reactor.meltdown_ticks_left - 2160) > 6:
+		return "%d and %d ticks, expected about 1560 and 2160" % [
 			near.reactor.meltdown_ticks_left, far.reactor.meltdown_ticks_left]
 	return ""
 

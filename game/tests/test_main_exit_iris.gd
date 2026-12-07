@@ -53,7 +53,8 @@ func _to_the_exit(main: Node, open_ticks: int) -> Array[float]:
 	session.sim.reactor.apply_damage(session.sim.reactor.hull)
 	_ticks(main, 30)
 	seen.append(iris.openness if iris != null and iris.phase == ExitIris.Phase.ESCAPING else -1.0)
-	session.sim.ships[0].position = ReplayStartLine.position(session.replay, 0)
+	# In front of the iris in the wall behind the start (#1957), inside the exit.
+	session.sim.ships[0].position = session.sim.exit_point(0) + Vector3(0.0, 0.0, -1.5)
 	session.sim.ships[0].velocity = Vector3.ZERO
 	return seen
 

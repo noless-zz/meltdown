@@ -140,10 +140,13 @@ func test_g2_countdown_shows_only_after_the_reactor_dies() -> String:
 func test_escaping_in_g2_shows_escaped() -> String:
 	var main: Node = _main("g2")
 	_ticks(main, 1)
-	# The ship is still at its start, inside the exit: the next tick escapes.
+	# In front of the iris behind the start (#1957), inside the exit: the next
+	# tick escapes.
+	var session: LocalSession = main.get("session")
+	session.sim.ships[0].position = session.sim.exit_point(0) + Vector3(0.0, 0.0, -1.5)
+	session.sim.ships[0].velocity = Vector3.ZERO
 	_destroy_reactor(main)
 	_ticks(main, 2)
-	var session: LocalSession = main.get("session")
 	var outcome: int = session.sim.outcome()
 	var visible: bool = _panel(main).outcome_visible()
 	var text: String = str(_panel(main).texts().get(StatusPanel.OUTCOME_NAME, ""))

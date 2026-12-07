@@ -16,7 +16,7 @@ extends RefCounted
 ## meltdown searches once per interval, not twice, and the arrow and the map
 ## can never disagree. The map searches before this runs each frame. Without a
 ## route wiring (tests that build the cue alone) it searches as before:
-## `EscapePath.known_route` from the ship to the exit through its own explored
+## `EscapePath.known_route` from the ship to the exit iris (#1957) through its own explored
 ## boxes, on the same inputs as `MapRouteWiring`.
 ##
 ## It sits beside `main.gd` because it reads the `net/` session. It reads
@@ -205,8 +205,7 @@ func _search(session: LocalSession, grew: bool) -> void:
 	_solid = solid
 	searches += 1
 	var ship: ShipState = session.current_ship()
-	route = EscapePath.known_route(_union, _drawn, ship.position,
-		ReplayStartLine.position(session.replay, 0),
+	route = EscapePath.known_route(_union, _drawn, ship.position, iris_point(session.replay),
 		MapRouteWiring.debris_copy(session.sim.debris), ship.radius)
 
 
