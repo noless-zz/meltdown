@@ -6,6 +6,11 @@ method is in `docs/skins.md`.
 - Size: **1024 x 1024 pixels** (`texture_px` in `data/skins/slots.json`).
 - Tiling: **seamless in both directions**, 2 m of wall per repeat.
 - Where it is seen: Every tunnel and room wall of the rock-themed mines, seen up close at speed and from across a room.
+- How it lies (#1955): seen from inside the tunnel or room, **the image's top is up and left
+  to right runs left to right** on every wall, so it is never upside down or mirrored. On
+  floors and ceilings the image's top points one fixed way through the whole mine (the
+  level's +Z), so it may lie turned to the way the pilot flies. One repeat covers 2 m each
+  way. `docs/skins.md` has the details.
 
 ## Readability
 
