@@ -29,7 +29,11 @@ A run that was given no lane behaves as `lane-a`.
    milestone that has one. Among those, take an issue labelled `playtest` before any
    other: the owner's headset feedback outranks other work (DEV-7, issue #1742). Lowest
    issue number decides within the `playtest` issues, and within the rest once no
-   `playtest` issue is left. If there is none, write a devlog entry saying so and stop.
+   `playtest` issue is left. Skip an issue, `playtest` or not, whose body has a line
+   `After #<n>` while issue #<n> is still open: the Planner uses that line to order
+   work without holding `ready` back (issue #1943). A `May stack on #<n>` line still
+   lets you start it as step 6 describes. If there is none, write a devlog entry
+   saying so and stop.
 5. Add the `in-progress` label and comment "Builder run started".
 6. Create branch `issue-<number>-<short-slug>` from the latest `main`.
    - **Stacking (issue #1642).** If the issue says `May stack on #<n>` and #<n>'s pull
