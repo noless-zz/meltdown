@@ -2,8 +2,9 @@ extends RefCounted
 
 ## The exit's pressure iris in the main scene (#1887, RUN-3, CMF-3, MP-2,
 ## ARC-3): G2 has it in its exit ring and the test tunnel none; it opens over
-## the first seconds, stands open through the meltdown and closes after the
-## escape, before the fade is dark; on preset 1 it stays open until the fade
+## the first seconds, is shut in the meltdown while the ship is far (#1958),
+## opens as the ship comes near and closes after the escape, before the fade
+## is dark; on preset 1 it stays open until the fade
 ## is dark and is shut then; and a level flown with and without it ends on the
 ## same state hash.
 
@@ -39,8 +40,9 @@ func _centre(box: BoxBounds) -> Vector3:
 
 
 ## Flies G2 `open_ticks` ticks, kills the reactor with the ship in its room,
-## flies a little of the meltdown, then puts the ship at the exit so the next
-## tick escapes. Returns [openness at the start, after opening, in the meltdown].
+## flies a little of the meltdown, puts the ship 5 m from the iris for its
+## opening time, then at the exit so the next tick escapes. Returns [openness
+## at the start, after opening, in the meltdown, near the iris].
 func _to_the_exit(main: Node, open_ticks: int) -> Array[float]:
 	var session: LocalSession = _session(main)
 	var iris: ExitIris = _escape(main).exit_iris
@@ -51,8 +53,14 @@ func _to_the_exit(main: Node, open_ticks: int) -> Array[float]:
 	session.sim.ships[0].position = _centre(session.replay.walls().boxes[REACTOR_BOX])
 	session.sim.ships[0].velocity = Vector3.ZERO
 	session.sim.reactor.apply_damage(session.sim.reactor.hull)
-	_ticks(main, 30)
+	# Past the launch's closing, so the iris stands shut for the level (#1958).
+	_ticks(main, ceili(ExitIris.launch_seconds(ExitIrisLook.shared()) * 60.0))
 	seen.append(iris.openness if iris != null and iris.phase == ExitIris.Phase.ESCAPING else -1.0)
+	var out: Vector3 = (ReplayStartLine.position(session.replay, 0) - session.sim.exit_point(0)).normalized()
+	session.sim.ships[0].position = session.sim.exit_point(0) + out * 5.0
+	session.sim.ships[0].velocity = Vector3.ZERO
+	_ticks(main, ceili(float(ExitIrisLook.shared()["open_seconds"]) * 60.0) + 1)
+	seen.append(iris.openness if iris != null else -1.0)
 	# In front of the iris in the wall behind the start (#1957), inside the exit.
 	session.sim.ships[0].position = session.sim.exit_point(0) + Vector3(0.0, 0.0, -1.5)
 	session.sim.ships[0].velocity = Vector3.ZERO
@@ -86,8 +94,9 @@ func test_it_opens_stands_open_and_closes_before_the_fade_is_dark() -> String:
 	var look: Dictionary = iris.look
 	var seen: Array[float] = _to_the_exit(main, ceili(float(look["open_seconds"]) * 60.0))
 	var problem: String = ""
-	if not is_equal_approx(seen[0], float(look["launch_openness"])) or seen[1] != 1.0 or seen[2] != 1.0:
-		problem = "the iris stood %s open at the start, after opening and in the meltdown" % [seen]
+	if not is_equal_approx(seen[0], float(look["launch_openness"])) or seen[1] != 1.0 or seen[2] != 0.0 \
+			or seen[3] != 1.0:
+		problem = "the iris stood %s open at the start, after opening, in the meltdown far off and near" % [seen]
 	var last: float = 1.0
 	var shut_dark: Array[bool] = [false, false]
 	for i: int in 90:

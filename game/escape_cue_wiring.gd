@@ -24,7 +24,9 @@ extends RefCounted
 ## session's snapshot, the exit from the replay and the debris through
 ## `MapRouteWiring.debris_copy`. Nothing here writes simulation state (MP-2).
 ##
-## The iris is handed the session's phase and times every frame, and from the
+## The iris is handed the session's phase and times every frame (#1958): shut
+## through the level, it opens once the reactor is dead and a ship (a
+## `SessionSnapshots` copy) comes within the look's `open_distance_m`. From the
 ## main scene (the world node) whether the fade is dark and whether the active
 ## comfort preset is one that sees the iris close only through that fade
 ## (`exit_iris.json`'s `fade_close_presets`, CMF-3). Both are read, never set.
@@ -39,6 +41,18 @@ var exit_iris: ExitIris = null
 var iris_shown: bool = true
 ## The tick the run was first seen escaped, or -1 before; the iris closes from it.
 var escape_tick: int = -1
+## The tick the reactor was first seen dead, or -1 before (#1958).
+var objective_tick: int = -1
+## The tick the iris began to open for the escape, or -1 before, and how far
+## the nearest ship was from it then, metres (-1 before).
+var opening_tick: int = -1
+var opening_distance_m: float = -1.0
+## The most open the iris stood between the launch's closing and the
+## objective, or -1 while no such frame was shown; the acceptance check
+## reads it (#1958).
+var level_peak_openness: float = -1.0
+## How open the iris stood on the escape tick, or -1 before.
+var escape_openness: float = -1.0
 ## The route the arrow follows, or null outside the meltdown; tests read it.
 var route: KnownRoute = null
 ## How often this wiring searched for the route itself; tests read it.
@@ -58,6 +72,8 @@ var _tick: int = 0
 var _solid: int = 0
 ## The tick the reactor was first seen dead, or -1 before.
 var _death_tick: int = -1
+## Where the iris stands, metres.
+var _iris_at: Vector3 = Vector3.ZERO
 
 
 ## Remembers `world`, the node whose space is the simulation's, and starts
@@ -133,6 +149,12 @@ func _start(session: LocalSession) -> void:
 	route = null
 	_death_tick = -1
 	escape_tick = -1
+	objective_tick = -1
+	opening_tick = -1
+	opening_distance_m = -1.0
+	level_peak_openness = -1.0
+	escape_openness = -1.0
+	_iris_at = Vector3.ZERO
 	for old: Node3D in [exit_marker, exit_iris]:
 		if old != null:
 			old.get_parent().remove_child(old)
@@ -141,6 +163,7 @@ func _start(session: LocalSession) -> void:
 	exit_iris = null
 	if session.replay.reactor != null and _world != null:
 		var at: Vector3 = iris_point(session.replay)
+		_iris_at = at
 		var facing: Basis = ReplayStartLine.orientation(session.replay, 0)
 		exit_marker = ExitMarker.new()
 		exit_marker.place(at, facing)
@@ -160,8 +183,9 @@ static func iris_point(replay: Replay) -> Vector3:
 
 
 ## Hands the iris the session's phase: started, escaping once the reactor is
-## dead, escaped once the run is; with the seconds since the level began and
-## since the escape, counted in simulation ticks so a pause holds it still.
+## dead, escaped once the run is; with the seconds since the level began,
+## since it began to open for the escape and since the escape, counted in
+## simulation ticks so a pause holds it still.
 func _show_iris(session: LocalSession) -> void:
 	if exit_iris == null:
 		return
@@ -171,12 +195,33 @@ func _show_iris(session: LocalSession) -> void:
 		phase = ExitIris.Phase.ESCAPED
 		if escape_tick < 0:
 			escape_tick = tick
-	elif MapRouteWiring.meltdown_running(session):
+	elif MapRouteWiring.reactor_destroyed(session):
 		phase = ExitIris.Phase.ESCAPING
+	if phase != ExitIris.Phase.STARTED and objective_tick < 0:
+		objective_tick = tick
+	if phase == ExitIris.Phase.ESCAPING and opening_tick < 0:
+		var near: float = nearest_ship_m(session, _iris_at)
+		if near <= float(exit_iris.look["open_distance_m"]) or float(exit_iris.look["open_distance_m"]) <= 0.0:
+			opening_tick = tick
+			opening_distance_m = near
 	var per_second: float = float(ReactorState.TICKS_PER_SECOND)
 	var escaped: float = float(tick - escape_tick) / per_second if escape_tick >= 0 else -1.0
+	var opening: float = float(tick - opening_tick) / per_second if opening_tick >= 0 else -1.0
 	exit_iris.close_in_fade = closes_in_fade(_world, exit_iris.look)
-	exit_iris.show_phase(phase, float(tick) / per_second, escaped, view_dark(_world))
+	exit_iris.show_phase(phase, float(tick) / per_second, opening, escaped, view_dark(_world))
+	if phase == ExitIris.Phase.STARTED and float(tick) / per_second >= ExitIris.launch_seconds(exit_iris.look):
+		level_peak_openness = maxf(level_peak_openness, exit_iris.openness)
+	if tick == escape_tick:
+		escape_openness = exit_iris.openness
+
+
+## How far the nearest ship of `session` is from `point`, metres, read from
+## copies (MP-2); INF without a ship.
+static func nearest_ship_m(session: LocalSession, point: Vector3) -> float:
+	var nearest: float = INF
+	for ship: ShipState in session.sim.ships:
+		nearest = minf(nearest, SessionSnapshots.ship(ship).position.distance_to(point))
+	return nearest
 
 
 ## Whether the active comfort preset of `world`, the main scene, is one that

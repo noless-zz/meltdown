@@ -9,13 +9,17 @@ extends RefCounted
 ##      "blade_gap_m": 0..0.05, "closed_deg": -40..-5, "open_deg": 90,
 ##      "launch_openness": 0.55..0.95, "open_seconds": 1..10,
 ##      "close_seconds": 0.3..3, "blade_color": [r, g, b], "metallic": 0..1,
-##      "roughness": 0..1, "fade_close_presets": [preset numbers]}
+##      "roughness": 0..1, "fade_close_presets": [preset numbers],
+##      "open_distance_m": 0..200}
 ##
 ## Lengths and widths are fractions of the exit ring's radius, which is the
 ## iris's opening (`EscapeCueLook`). A blade turns about a pin on the rim from
 ## `closed_deg` (past the centre, so the blades overlap there) to `open_deg`,
 ## where it lies along the rim outside the opening; 90 is the only angle at
 ## which no part of a blade is inside the ring.
+##
+## Once the level's objective is done the iris opens as a ship comes within
+## `open_distance_m` of it; 0 opens it as soon as the objective is done (#1958).
 ##
 ## The blades must turn slowly (CMF-3): at most `MAX_BLADE_DEG_PER_S` at the
 ## fastest moment of the eased motion, so a file that would swing them faster
@@ -43,6 +47,7 @@ const RANGES: Dictionary[String, Array] = {
 	"close_seconds": [0.3, 3.0],
 	"metallic": [0.0, 1.0],
 	"roughness": [0.0, 1.0],
+	"open_distance_m": [0.0, 200.0],
 }
 const INTEGER_KEYS: Array[String] = ["blade_count"]
 
@@ -62,6 +67,7 @@ const FALLBACK: Dictionary = {
 	"metallic": 0.85,
 	"roughness": 0.4,
 	"fade_close_presets": [1],
+	"open_distance_m": 30.0,
 }
 
 static var _shared: Dictionary = {}
@@ -134,8 +140,8 @@ static func parse(text: String) -> Dictionary:
 	look["fade_close_presets"] = numbers
 	var swing: float = float(look["open_deg"]) - float(look["closed_deg"])
 	for key: String in ["open_seconds", "close_seconds"]:
-		var part: float = 1.0 - float(look["launch_openness"]) if key == "open_seconds" else 1.0
-		var peak: float = EASE_PEAK * swing * part / float(look[key])
+		# Both swing the whole way: it opens for the escape from shut (#1958).
+		var peak: float = EASE_PEAK * swing / float(look[key])
 		if peak > MAX_BLADE_DEG_PER_S:
 			return _rejected("\"%s\" turns the blades at %.0f degrees a second at their fastest, more than %.0f" % [
 				key, peak, MAX_BLADE_DEG_PER_S])
