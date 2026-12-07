@@ -6,6 +6,9 @@ method is in `docs/skins.md`.
 - Size: **512 x 512 pixels** (`texture_px` in `data/skins/slots.json`).
 - Tiling: **seamless in both directions**, 2 m of wall per repeat.
 - Where it is seen: The walls of the home base room between runs, where the workbench, cradle and crew stand.
+- How it lies (#1954): seen from inside the room, **the image's top is up and left to right
+  runs left to right** on every wall, so it is never upside down or mirrored. One repeat
+  covers 2 m each way. `docs/skins.md` has the details.
 
 ## Readability
 
