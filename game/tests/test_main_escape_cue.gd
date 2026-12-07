@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## The escape cues in the main scene (#617, RUN-2, RUN-3, MAP-2, CMF-8, MP-2):
-## G2 has an exit sign at its entrance and the test tunnel none; the cockpit
+## G2 has an exit sign at its entrance, set into the wall behind the start
+## (#1956), and the test tunnel none; the cockpit
 ## countdown shows when the reactor dies and hides after the first show time;
 ## the arrow follows the same route the held map draws; the cue rides with the
 ## status panel; and the run's state hash is the same without the cues.
@@ -64,15 +65,19 @@ func test_g2_has_an_exit_sign_at_the_entrance_and_the_tunnel_none() -> String:
 	var marker: ExitMarker = _escape(main).exit_marker
 	var in_world: bool = marker != null and marker.get_parent() == main
 	var at: Vector3 = Vector3.INF if marker == null else marker.position
-	var want: Vector3 = ReplayStartLine.position(_session(main).replay, 0)
+	var replay: Replay = _session(main).replay
+	var want: Vector3 = EscapeCueWiring.iris_point(replay)
+	var start: Vector3 = ReplayStartLine.position(replay, 0)
+	var walled: bool = want == ExitIrisPoint.find(replay.walls(), start, -ReplayStartLine.orientation(replay, 0).z)
 	main.free()
 	var tunnel: Node = _main()
 	var none: bool = _escape(tunnel).exit_marker == null
 	tunnel.free()
 	if not in_world:
 		return "G2 has no exit sign in the world"
-	if at != want:
-		return "the exit sign is at %s, the entrance at %s" % [at, want]
+	# Set into the wall behind the start, not floating at it (#1956).
+	if at != want or not walled or at.is_equal_approx(start):
+		return "the exit sign is at %s, the wall behind the start %s at %s" % [at, start, want]
 	if not none:
 		return "the test tunnel, which has no reactor, has an exit sign"
 	return ""

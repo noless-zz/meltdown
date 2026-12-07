@@ -2,8 +2,9 @@ class_name GeneratedLevel
 extends RefCounted
 
 ## Turns a `MineGenerator`'s output into a `LevelDef` the game can fly (#317,
-## #356, #378): its boxes, the start `MineGenerator.START_INSET_MM` inside the
-## oldest open connector facing in, with a `ReactorPlan` a reactor, and with a
+## #356, #378): its boxes, the start `MineGenerator.start_inset_mm` inside the
+## oldest open connector facing in, so the exit iris sits on that connector's
+## wall face behind it (`ExitIrisPoint`, #1956), with a `ReactorPlan` a reactor, and with a
 ## `RobotPlan` robots (none without one).
 ##
 ## The reactor goes where `ReactorFar` says (#912): of the modules at least
@@ -65,7 +66,7 @@ static func build(generator: MineGenerator, plan: ReactorPlan, ship_radius: floa
 	var opening: ModuleConnector = generator.open_connectors[0]
 	var inward: Vector3i = -ModuleTurns.outward(opening)
 	level.union = BoxUnion.new(generator.union.boxes.duplicate())
-	level.start_position_mm = opening.position_mm + inward * MineGenerator.START_INSET_MM
+	level.start_position_mm = opening.position_mm + inward * generator.start_inset_mm
 	level.start_facing_mm = inward * RobotSpawn.SCALE
 	level.box_modules = box_modules(generator)
 	if plan != null:
