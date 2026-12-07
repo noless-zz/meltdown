@@ -66,6 +66,10 @@ var dead_end_min_open: int = DEAD_END_MIN_OPEN
 ## Thinnest wall a placement may leave (`WallClearance`): from `bridges` when
 ## given one without an `error`, else `MIN_WALL_MM`.
 var min_wall_mm: int = MIN_WALL_MM
+## How far in front of its opening's wall face `to_level_def` starts the ship,
+## where the exit iris sits (#1956): `START_INSET_MM`, or `exit_iris.json`'s
+## `start_distance_m` when `SeedLevel` sets it.
+var start_inset_mm: int = START_INSET_MM
 ## Set by `to_level_def`: why a requested reactor was left out, else empty.
 var reactor_note: String = ""
 ## Set by `to_level_def`: the placement holding the reactor, or -1.
