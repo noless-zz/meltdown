@@ -12,5 +12,6 @@
 	"blade_color": [0.42, 0.45, 0.48],
 	"metallic": 0.85,
 	"roughness": 0.4,
-	"fade_close_presets": [1]
+	"fade_close_presets": [1],
+	"open_distance_m": 30.0
 }

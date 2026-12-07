@@ -131,7 +131,7 @@
 			"checks": ["level_hash", "outcome", "exit_iris", "no_script_errors"],
 			"expected_level_hash": 1257485783,
 			"expected_outcome": "ESCAPED",
-			"screenshot_at_ticks": [60, 150, 4646, 4706],
+			"screenshot_at_ticks": [60, 150, 4646, 4780],
 			"screenshot_at_end": true
 		},
 		{
