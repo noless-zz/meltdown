@@ -101,6 +101,10 @@ static func hits(sim: Sim, walls: BoxUnion, robot: RobotState, point: Vector3) -
 		return false
 	if sim.reactor != null and sim.reactor.segment_entry(robot.position, point) >= 0.0:
 		return false
+	# A lip stops the shot as a wall does (#1894), so a robot behind one is no
+	# threat; counting it would keep the bot hiding from a robot it cannot hit.
+	if sim.lips.segment_entry(robot.position, point) >= 0.0:
+		return false
 	return BotFlank.reaches_walls(walls, robot.position, point, robot.weapon.projectile_speed)
 
 
