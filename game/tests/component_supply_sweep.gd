@@ -5,6 +5,11 @@ extends SceneTree
 ##
 ##     godot --headless --path game -s res://tests/component_supply_sweep.gd -- --runs=50 --first=1
 ##
+## Each run is as long as a player's run along the depth curve in
+## `data/run/run.json` (`finished_runs_at` in `component_supply_flight.gd`,
+## #1933): the first won run of `first_levels`, then the longer runs along the
+## curve up to the cap, and again from the start.
+##
 ## With `--model` nothing is flown: the runs are worked out as the unit test
 ## works them out (`component_supply_model.gd`, every robot's drop and the
 ## target's `taken_share` of it), so the two can be set side by side.
