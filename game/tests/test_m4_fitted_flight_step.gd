@@ -85,8 +85,12 @@ func test_the_step_flies_fitted_start_s_ship_on_run_advances_inputs() -> String:
 
 
 ## Both ships on the same replay, each as the headset flies it: each passes its
-## pinned hash and outcome, the hashes differ, and the fitted ship ends with at
-## least the plain ship's shield (lattice shield and two shield technicians).
+## pinned hash and outcome, the hashes differ, and the fitted ship carries more
+## shield than the plain one (lattice shield and two shield technicians). The
+## shield left at the end is not compared since #1894: the fitted ship flies the
+## plain ship's inputs with another gun and does not escape, so what it has left
+## when the inputs run out is chance (15.81 against 50 after the lips turned
+## solid).
 ## The plain flight is shared with the other m4 tests (`m4_plain_flight.gd`, #1483).
 func test_the_fitted_flight_differs_from_the_plain_one() -> String:
 	var runner: AcceptanceRunner = _run(step())
@@ -96,7 +100,7 @@ func test_the_fitted_flight_differs_from_the_plain_one() -> String:
 		return failed
 	var session: LocalSession = runner.main.get("session")
 	var fitted: Dictionary = {"hash": session.sim.state_hash(), "shield": session.sim.ships[0].shield,
-		"outcome": session.sim.outcome()}
+		"max_shield": session.sim.ships[0].max_shield, "outcome": session.sim.outcome()}
 	_done(runner)
 	if M4Plain.problem() != "":
 		return M4Plain.problem()
@@ -105,9 +109,9 @@ func test_the_fitted_flight_differs_from_the_plain_one() -> String:
 		fitted["hash"], fitted["shield"], fitted["outcome"], plain["hash"], plain["shield"], plain["outcome"]])
 	if fitted["hash"] == plain["hash"]:
 		return "the fitted and plain flights both end on hash %d" % plain["hash"]
-	if float(fitted["shield"]) < float(plain["shield"]):
-		return "the fitted ship ends with shield %.2f, below the plain ship's %.2f" % [fitted["shield"],
-			plain["shield"]]
+	if float(fitted["max_shield"]) <= float(plain["max_shield"]):
+		return "the fitted ship carries shield %.2f, not above the plain ship's %.2f" % [
+			fitted["max_shield"], plain["max_shield"]]
 	return ""
 
 

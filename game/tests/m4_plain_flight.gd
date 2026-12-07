@@ -49,7 +49,7 @@ static func problem() -> String:
 	return _problem
 
 
-## Where the flight ended: "hash", "shield", "outcome" (an `ExitRule.Outcome`),
+## Where the flight ended: "hash", "shield", "max_shield", "outcome" (an `ExitRule.Outcome`),
 ## "hits" (ROBOT_HIT events, read once per tick), "level_rules" and "banked"
 ## (the run's rules switch and its profile's bank). A copy.
 static func measured() -> Dictionary:
@@ -93,6 +93,7 @@ static func _fly() -> void:
 		var flown: LocalSession = main.get("session")
 		var run: RunWiring = (main.get("level_start") as LevelStart).run
 		_measured = {"hash": flown.sim.state_hash(), "shield": flown.sim.ships[0].shield,
+				"max_shield": flown.sim.ships[0].max_shield,
 				"outcome": flown.sim.outcome(), "hits": hits, "level_rules": run.level_rules,
 				"banked": run.profile.banked.duplicate(true)}
 	for path: String in runner.report_paths:
