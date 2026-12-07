@@ -32,6 +32,17 @@ static func requested(user_args: PackedStringArray, intent_value: String) -> Pac
 	return split(asked if asked.strip_edges() != "" else intent_value)
 
 
+## The names from this launch: the command line, then the headset's intent extra on `runtime`.
+static func from_launch(runtime: Object) -> PackedStringArray:
+	var extra: String = InstallerProbe.intent_extra(runtime, INTENT_EXTRA) if runtime != null else ""
+	return requested(OS.get_cmdline_user_args(), extra)
+
+
+## The suite to load: the one asked for, or `all` when only step names were given.
+static func suite_for(suite_name: String, names: PackedStringArray) -> String:
+	return AcceptanceSuite.ALL if suite_name == "" and not names.is_empty() else suite_name
+
+
 ## `text` split at commas, spaces trimmed, empty pieces and repeats left out.
 static func split(text: String) -> PackedStringArray:
 	var names: PackedStringArray = PackedStringArray()
@@ -45,8 +56,10 @@ static func split(text: String) -> PackedStringArray:
 ## `found` with only the steps in `names`, each suite's steps in its own order, and the suites
 ## left with none dropped. With no names, `found` as it is. When a suite could not be read,
 ## `found` as it is too, so the runner reports that suite's error. When a name is in no suite,
-## one suite whose `error` names it and the suites searched.
-static func keep(found: Array[AcceptanceSuite], names: PackedStringArray) -> Array[AcceptanceSuite]:
+## one suite whose `error` names it and the suites searched. `say`, when given, hears `announce` first.
+static func keep(found: Array[AcceptanceSuite], names: PackedStringArray, say: Callable = Callable()) -> Array[AcceptanceSuite]:
+	if say.is_valid():
+		announce(names, say)
 	if names.is_empty() or found.is_empty() or AcceptanceSuite.unreadable(found) != "":
 		return found
 	var missing: PackedStringArray = PackedStringArray()
@@ -74,6 +87,12 @@ static func describe(names: PackedStringArray) -> String:
 	if names.is_empty():
 		return ""
 	return "only steps %s, in suite order" % ", ".join(names)
+
+
+## Says `describe` through `say` (the runner's log) when the run is limited, before anything loads.
+static func announce(names: PackedStringArray, say: Callable) -> void:
+	if not names.is_empty():
+		say.call("%s: %s" % [AcceptanceRunner.LOG_PREFIX, describe(names)])
 
 
 static func _any_has(found: Array[AcceptanceSuite], step_name: String) -> bool:

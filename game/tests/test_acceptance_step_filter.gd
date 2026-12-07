@@ -36,6 +36,16 @@ func _on_quit(code: int) -> void:
 	_quit_codes.append(code)
 
 
+func test_named_steps_alone_load_all_and_nothing_is_said_without_names() -> String:
+	if AcceptanceStepFilter.suite_for("", PackedStringArray(["a"])) != AcceptanceSuite.ALL:
+		return "named steps with no suite did not load all"
+	if AcceptanceStepFilter.suite_for("m6", PackedStringArray(["a"])) != "m6" or AcceptanceStepFilter.suite_for("", PackedStringArray()) != "":
+		return "the suite asked for was changed"
+	var said: Array[String] = []  # An Array, not a PackedStringArray: the lambda must append to this one.
+	AcceptanceStepFilter.announce(PackedStringArray(), func(line: String) -> void: said.append(line))
+	return "" if said.is_empty() else "a run with no names said %s" % said
+
+
 func test_names_come_from_the_argument_then_the_intent_extra() -> String:
 	var cases: Array[Array] = [
 		[PackedStringArray(), "", ""],
@@ -105,8 +115,9 @@ func test_runner_stops_before_any_step_on_an_unknown_name() -> String:
 	var runner: AcceptanceRunner = AcceptanceRunner.new()
 	runner.quit_callback = _on_quit
 	_quit_codes.clear()
-	runner.step_names = PackedStringArray(["nope"])
-	runner.setup(null, AcceptanceStepFilter.keep(_suites(), runner.step_names), null)
+	var names: PackedStringArray = PackedStringArray(["nope"])
+	AcceptanceStepFilter.announce(names, runner._say)
+	runner.setup(null, AcceptanceStepFilter.keep(_suites(), names), null)
 	runner.process_frame()
 	var said: String = "\n".join(runner.messages)
 	var problem: String = ""
@@ -123,9 +134,9 @@ func test_runner_stops_before_any_step_on_an_unknown_name() -> String:
 func test_runner_flies_and_reports_only_the_named_steps() -> String:
 	var runner: AcceptanceRunner = AcceptanceRunner.new()
 	runner.quit_callback = _on_quit
-	runner.step_names = PackedStringArray(["d", "b"])
+	var names: PackedStringArray = PackedStringArray(["d", "b"])
 	var scene: Node = (load("res://main.tscn") as PackedScene).instantiate()
-	runner.setup(scene, AcceptanceStepFilter.keep(_suites(), runner.step_names), null)
+	runner.setup(scene, AcceptanceStepFilter.keep(_suites(), names, runner._say), null)
 	var frames: int = 0
 	while not runner.finished and frames < 2000:
 		runner.process_frame()

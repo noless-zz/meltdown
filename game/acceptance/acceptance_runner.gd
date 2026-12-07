@@ -41,8 +41,6 @@ var clock_msec: Callable = Callable(Time, "get_ticks_msec")
 var messages: PackedStringArray = PackedStringArray()
 ## Data file text by `res://` path, used in place of the file for a seed step; tests change one.
 var seed_overrides: Dictionary = {}
-## The steps the run is limited to (`AcceptanceStepFilter`, #1937), said once at the start; none for whole suites.
-var step_names: PackedStringArray = PackedStringArray()
 var finished: bool = false
 var exit_code: int = -1
 ## Read by `AcceptanceChecks`: the script error log, whether the OpenXR session began and how many
@@ -78,17 +76,12 @@ static func requested_suite(user_args: PackedStringArray, intent_value: String) 
 static func start_if_requested(scene: Node) -> AcceptanceRunner:
 	var runtime: Object = InstallerProbe.android_runtime()
 	var intent_value: String = InstallerProbe.intent_extra(runtime, INTENT_EXTRA) if runtime != null else ""
-	var steps_value: String = InstallerProbe.intent_extra(runtime, AcceptanceStepFilter.INTENT_EXTRA) if runtime != null else ""
-	var step_names: PackedStringArray = AcceptanceStepFilter.requested(OS.get_cmdline_user_args(), steps_value)
-	var suite_name: String = requested_suite(OS.get_cmdline_user_args(), intent_value)
-	if suite_name == "" and not step_names.is_empty():
-		suite_name = AcceptanceSuite.ALL  # Named steps alone are looked up in every suite (#1937).
+	var step_names: PackedStringArray = AcceptanceStepFilter.from_launch(runtime)  # #1937
+	var suite_name: String = AcceptanceStepFilter.suite_for(requested_suite(OS.get_cmdline_user_args(), intent_value), step_names)
 	if suite_name == "":
 		return null
 	var runner: AcceptanceRunner = AcceptanceRunner.new()
-	runner.step_names = step_names
-	runner.setup(scene, AcceptanceStepFilter.keep(AcceptanceSuite.load_named(suite_name), step_names),
-		XRServer.find_interface("OpenXR"))
+	runner.setup(scene, AcceptanceStepFilter.keep(AcceptanceSuite.load_named(suite_name), step_names, runner._say), XRServer.find_interface("OpenXR"))
 	scene.add_child(runner)
 	return runner
 
@@ -124,8 +117,6 @@ func process_frame(frame_seconds: float = 0.0) -> void:
 			_say("%s: %s" % [LOG_PREFIX, unreadable])
 			_finish(EXIT_FAIL)
 			return
-		if not step_names.is_empty() and reports.is_empty():
-			_say("%s: %s" % [LOG_PREFIX, AcceptanceStepFilter.describe(step_names)])
 	if _suite_index >= suites.size():
 		_finish(EXIT_PASS if AcceptanceReport.all_passed(reports) else EXIT_FAIL)
 		return
