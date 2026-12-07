@@ -39,6 +39,8 @@ var hit_haptics: HitHaptics = HitHaptics.load_shipped()
 var hit_overlay: HitFlashOverlay = null
 ## Where the guns point, on every preset (#923, #1211), beside the bolts once `attach` has run.
 var aim_reticle: AimReticle = null
+## The console's comparison of a nearby dropped gun with the fitted one (#1919).
+var drop_compare: DropCompare = DropCompare.new()
 ## The slot popup's input step (#1263): the stick chooses while it is open.
 var slot_popup_input: SlotPopupInput = SlotPopupInput.from_look(SlotPopupLook.load_file())
 ## The popup above the choosing hand's stick, once `attach` found the hands.
@@ -83,7 +85,8 @@ func attach(world: Node3D) -> void:
 ## Shows this frame's projectiles, robots and salvage, blended by the session's interpolation
 ## fraction like the rig. The bolts nearest `camera` get the lights (#187).
 ## The console's instruments show the ship's gauges (#1461), and its read-outs
-## the slots, the hold, the tally and the countdown (#1462). `panel`, if given,
+## the slots, the hold, the tally and the countdown (#1462), and a nearby
+## dropped gun against the fitted one (#1919). `panel`, if given,
 ## shows them too (#1216), and the weapon slots and the part in its
 ## hold, and what just happened to the hold. The hit flashes run by `delta`.
 ## The aim reticle shows along the ship's gun direction on every preset
@@ -119,6 +122,8 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 		panel.show_hold_message(message)
 		console_cues.take(hold_messages, panel.tally_row.tally, delta)
 	ConsoleReadouts.feed(frame, ConsoleReadoutValues.take(ship, panel, gauges, console_cues))
+	drop_compare.update(ship, session.current_salvage(), session.sim.part, session.sim.tick)  # Read only (#1919).
+	DropCompareView.feed(frame, drop_compare)
 	if projectile_view == null:
 		return
 	if camera != null:
