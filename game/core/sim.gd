@@ -294,6 +294,11 @@ func set_start_pose(index: int, position: Vector3, orientation: Basis) -> void:
 		ships[index].orientation = orientation
 
 
+## Where ship `index` escapes once the reactor dies; see `ShipReset.exit_point`.
+func exit_point(index: int) -> Vector3:
+	return _reset.exit_point(index, walls)
+
+
 ## Hash of the whole simulation state; see `SimHash`.
 func state_hash() -> int:
 	return SimHash.of(self)

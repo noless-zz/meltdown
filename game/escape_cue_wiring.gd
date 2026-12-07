@@ -3,7 +3,8 @@ extends RefCounted
 
 ## Joins the meltdown to its escape cues (#617, RUN-2, RUN-3, RUN-5, MAP-2,
 ## CMF-8): the large countdown and the arrow in the cockpit (`MeltdownCue`)
-## and the sign at the exit (`ExitMarker`).
+## and the sign at the exit (`ExitMarker`), set into the wall behind the start
+## with the iris (#1956).
 ##
 ## `MeltdownWiring` owns it, so `main.gd` (lane-b) stays as it is. The cue
 ## hangs beside the status panel, under the rig at the cockpit's eye point,
@@ -15,7 +16,7 @@ extends RefCounted
 ## meltdown searches once per interval, not twice, and the arrow and the map
 ## can never disagree. The map searches before this runs each frame. Without a
 ## route wiring (tests that build the cue alone) it searches as before:
-## `EscapePath.known_route` from the ship to the exit through its own explored
+## `EscapePath.known_route` from the ship to the exit iris (#1957) through its own explored
 ## boxes, on the same inputs as `MapRouteWiring`.
 ##
 ## It sits beside `main.gd` because it reads the `net/` session. It reads
@@ -139,7 +140,7 @@ func _start(session: LocalSession) -> void:
 	exit_marker = null
 	exit_iris = null
 	if session.replay.reactor != null and _world != null:
-		var at: Vector3 = ReplayStartLine.position(session.replay, 0)
+		var at: Vector3 = iris_point(session.replay)
 		var facing: Basis = ReplayStartLine.orientation(session.replay, 0)
 		exit_marker = ExitMarker.new()
 		exit_marker.place(at, facing)
@@ -148,6 +149,14 @@ func _start(session: LocalSession) -> void:
 			exit_iris = ExitIris.new()
 			exit_iris.place(at, facing)
 			_world.add_child(exit_iris)
+
+
+## Where the exit's sign and iris stand (#1956): set into the wall straight
+## behind ship 0's start, the point the generator and the validator find from
+## the same walls and start (`ExitIrisPoint`), turned as the ship started.
+static func iris_point(replay: Replay) -> Vector3:
+	return ExitIrisPoint.find(replay.walls(), ReplayStartLine.position(replay, 0),
+		-ReplayStartLine.orientation(replay, 0).z)
 
 
 ## Hands the iris the session's phase: started, escaping once the reactor is
@@ -196,8 +205,7 @@ func _search(session: LocalSession, grew: bool) -> void:
 	_solid = solid
 	searches += 1
 	var ship: ShipState = session.current_ship()
-	route = EscapePath.known_route(_union, _drawn, ship.position,
-		ReplayStartLine.position(session.replay, 0),
+	route = EscapePath.known_route(_union, _drawn, ship.position, iris_point(session.replay),
 		MapRouteWiring.debris_copy(session.sim.debris), ship.radius)
 
 

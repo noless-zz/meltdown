@@ -8,7 +8,7 @@ extends RefCounted
 
 const CHECK_SCRIPT: String = "res://acceptance/checks/wall_calm_check.gd"
 const SUITE: String = "res://acceptance/suites/m6/look.json"
-const STEPS: Dictionary = {"wall_calm": 1960961122, "wall_calm_g2": 3126983713}
+const STEPS: Dictionary = {"wall_calm": 1960961122, "wall_calm_g2": 3933338129}
 
 
 static func _check() -> GDScript:

@@ -27,7 +27,7 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/crew_joins.replay",
 			"checks": ["final_hash", "outcome", "no_script_errors", "tally_counts", "end_screen_lists", "map_reveal", "crew_joins"],
-			"expected_hash": 3645494447,
+			"expected_hash": 1308739446,
 			"expected_outcome": "ESCAPED",
 			"expected_crew": 1,
 			"screenshot_at_ticks": [360, 990, 1230, 5670, 7230]
@@ -86,6 +86,13 @@
 			"checks": ["final_hash", "no_script_errors", "accel_vignette"],
 			"expected_hash": 319791679,
 			"screenshot_at_ticks": [385]
+		},
+		{
+			"id": "drop_compare",
+			"replay": "res://acceptance/replays/rolled_drop.replay",
+			"checks": ["final_hash", "no_script_errors", "drop_compare"],
+			"expected_hash": 2080452771,
+			"screenshot_at_ticks": [80]
 		}
 	]
 }

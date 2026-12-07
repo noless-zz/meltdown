@@ -10,7 +10,8 @@ extends RefCounted
 ## reactor far from the start (`ReactorFar`, #912), and robots with room around them in
 ## reachable boxes outside the start module (`RobotChecks`, #399), and trapped
 ## miners in reachable boxes (`MinerChecks`, #938), and no wall thinner than
-## `min_wall_m` between tunnels that do not connect (`WallClearance`, #1285). `validate` returns one message per failure, each starting
+## `min_wall_m` between tunnels that do not connect (`WallClearance`, #1285), and with
+## `exit_iris` set, the exit iris on a solid wall behind the start (`ExitIrisWall`, #1956). `validate` returns one message per failure, each starting
 ## with the check's name (`CHECKS`) and naming the box or boxes; an empty list
 ## means the level passes.
 ##
@@ -48,7 +49,7 @@ const RANGES: Dictionary[String, Array] = {
 	"escape_margin": [0.1, 1.0],
 }
 ## Every check's name, in the order `validate` reports them.
-const CHECKS: Array[String] = ["piece", "passage", WallClearance.CHECK, "start", "reachable", "reactor", "escape",
+const CHECKS: Array[String] = ["piece", "passage", WallClearance.CHECK, "start", ExitIrisWall.CHECK, "reachable", "reactor", "escape",
 		"debris_escape", ReactorFar.CHECK, "robots", MinerChecks.CHECK]
 
 ## Narrowest opening allowed, in ship collision diameters.
@@ -67,6 +68,9 @@ var min_escape_fraction: float = 0.0
 ## `min_wall_m` (`generator.json`), which `SeedLevel` hands over, so the
 ## generator and its check cannot disagree (#1285).
 var min_wall_m: float = 0.0
+## The exit iris check (#1956), or null to skip it, as for hand-built levels.
+## Not in this file: `SeedLevel` hands over `exit_iris.json`'s rules.
+var exit_iris: ExitIrisWall = null
 ## Set by `parse_json` when the text was rejected; empty otherwise.
 var error: String = ""
 
@@ -129,7 +133,7 @@ func min_passage(ship_radius: float) -> float:
 ## empty (a hand-built level has no modules) the box holding the start stands
 ## for it. `on_check`, when valid, is called with a check's name each time that
 ## check is done ("piece" also covers "passage" and "wall", "reachable" also
-## "start" and "escape" also "reactor" and "reactor_far", "robots" also "miners_reachable",
+## "start" and "exit_iris", and "escape" also "reactor" and "reactor_far", "robots" also "miners_reachable",
 ## which are worked out together), so a sweep can time
 ## each one (#513); the validator itself never reads a clock (ARC-1).
 func validate(level: LevelDef, ship_radius: float, check_reactor: bool = true,
@@ -181,6 +185,10 @@ func validate(level: LevelDef, ship_radius: float, check_reactor: bool = true,
 		failures.append("start: position %s is not held by any box with %s m to spare"
 				% [level.start_position(), ship_radius])
 		return failures
+	if exit_iris != null:
+		var iris: String = exit_iris.failure(level)
+		if iris != "":
+			failures.append(iris)
 	var unreached: Array[int] = LevelValidator._unreached(start_box, passable)
 	for index: int in unreached:
 		failures.append("reachable: box %d cannot be reached from start box %d" % [index, start_box])

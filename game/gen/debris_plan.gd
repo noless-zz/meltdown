@@ -194,11 +194,11 @@ func _fall_limit(countdown: int) -> int:
 
 
 ## The meltdown countdown `level` gets when its reactor dies (RUN-5): the one
-## for its escape path from the reactor to the start, or the unscaled countdown
+## for its escape path from the reactor to the exit iris, or the unscaled countdown
 ## without a route.
 static func countdown_ticks(level: LevelDef) -> int:
 	var path_mm: int = EscapePath.length_mm(level.union, level.reactor.position(),
-			level.start_position())
+			ExitIrisPoint.of_level(level))
 	return level.reactor.meltdown_ticks() if path_mm == EscapePath.UNREACHABLE \
 			else level.reactor.meltdown_ticks_for_path(path_mm)
 

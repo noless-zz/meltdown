@@ -9,7 +9,10 @@ extends RefCounted
 ## drew as `<step id>_<view>_<lighting>.png` under `m6/`, with the checks panel
 ## hidden. Then two more on the first view (#1816): `<step id>_toggled_default`
 ## after T switched the pack to `default`, and `<step id>_panel` with the
-## candidate back and the pass / fail panel shown. On a headless display
+## candidate back and the pass / fail panel shown. Last, every home base view
+## again with the test picture (`SkinTestImage`, #1954) as the candidate,
+## `<step id>_test_image_<view>`, so which way a pack's image lies on the
+## walls and floor is seen at a glance. On a headless display
 ## nothing is drawn: no file is written and every shot says skipped.
 ## The scene is freed and `default` put back when the step ends, whatever
 ## happened.
@@ -22,6 +25,7 @@ const SHOT_SIZE: Vector2i = Vector2i(1280, 720)
 const SETTLE_FRAMES: int = 4
 const TOGGLED: String = "toggled_default"
 const PANEL: String = "panel"
+const TEST_IMAGE: String = "test_image"
 
 ## Why the work could not be done, or "".
 var error: String = ""
@@ -31,7 +35,7 @@ var drawn: bool = false
 ## Each shot taken: {"shot", "problem", "screenshot"}.
 var shown: Array[Dictionary] = []
 ## Every shot to take: "<view>_<lighting>" for each view and lighting the data
-## lists, then `TOGGLED` and `PANEL`.
+## lists, then `TOGGLED` and `PANEL`, then "test_image_<view>" for each base view.
 var wanted: Array[String] = []
 
 var _preview: SkinPreview = null
@@ -40,7 +44,8 @@ var _runner: AcceptanceRunner = null
 var _step_id: String = ""
 var _index: int = 0
 var _frames: int = 0
-## Per entry of `wanted`: {"view": index, "lighting", "toggled": bool, "panel": bool}.
+## Per entry of `wanted`: {"view": index, "lighting", "toggled": bool, "panel": bool,
+## "test_image": bool}.
 var _plan: Array[Dictionary] = []
 
 
@@ -93,11 +98,16 @@ func _make_plan() -> void:
 	for index: int in views.size():
 		for lighting: String in views[index]["lightings"]:
 			wanted.append("%s_%s" % [views[index]["id"], lighting])
-			_plan.append({"view": index, "lighting": lighting, "toggled": false, "panel": false})
+			_plan.append({"view": index, "lighting": lighting, "toggled": false, "panel": false, "test_image": false})
 	wanted.append(TOGGLED)
-	_plan.append({"view": 0, "lighting": SkinPreviewViews.NORMAL, "toggled": true, "panel": false})
+	_plan.append({"view": 0, "lighting": SkinPreviewViews.NORMAL, "toggled": true, "panel": false, "test_image": false})
 	wanted.append(PANEL)
-	_plan.append({"view": 0, "lighting": SkinPreviewViews.NORMAL, "toggled": false, "panel": true})
+	_plan.append({"view": 0, "lighting": SkinPreviewViews.NORMAL, "toggled": false, "panel": true, "test_image": false})
+	for index: int in views.size():
+		if views[index]["place"] == SkinPreviewViews.PLACE_BASE:
+			wanted.append("%s_%s" % [TEST_IMAGE, views[index]["id"]])
+			_plan.append({"view": index, "lighting": SkinPreviewViews.NORMAL, "toggled": false, "panel": false,
+				"test_image": true})
 
 
 func _show_next() -> void:
@@ -108,7 +118,13 @@ func _show_next() -> void:
 	_preview.show_panel(shot["panel"])
 	if _preview.showing_default != bool(shot["toggled"]):
 		_preview.toggle_default()
-	var problem: String = _preview.show_view(int(shot["view"]), shot["lighting"])
+	var problem: String = ""
+	if shot["test_image"] and _preview.asked_skin != SkinTestImage.ID:
+		problem = _preview.use_test_image()
+	if problem == "":
+		problem = _preview.show_view(int(shot["view"]), shot["lighting"])
+	if problem == "" and shot["test_image"] and Skins.active_id() != SkinTestImage.ID:
+		problem = "the test image is not in use: %s is" % Skins.active_id()
 	if problem == "" and _preview.stage().lighting != shot["lighting"]:
 		problem = "%s showed %s lighting, not %s" % [wanted[_index], _preview.stage().lighting, shot["lighting"]]
 	if problem == "" and shot["toggled"] and Skins.active_id() != Skins.DEFAULT_ID:

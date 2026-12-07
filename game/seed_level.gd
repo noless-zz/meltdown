@@ -36,6 +36,7 @@ const VALIDATOR_FILE: String = "res://data/gen/validator.json"
 const ROBOTS_FILE: String = "res://data/gen/robots.json"
 const DEBRIS_FILE: String = "res://data/gen/debris.json"
 const MINERS_FILE: String = "res://data/gen/miners.json"
+const EXIT_IRIS_FILE: String = "res://data/gen/exit_iris.json"
 const ROBOTS_DIR: String = "res://data/robots/"
 const SHIP_FILE: String = "res://data/ships/default_ship.json"
 
@@ -46,6 +47,8 @@ var bridges: LoopBridges = null
 var robot_plan: RobotPlan = null
 var debris_plan: DebrisPlan = null
 var miner_plan: MinerPlan = null
+## Where the start stands from its wall and how the iris there is checked (#1956).
+var exit_iris: ExitIrisWall = null
 var tuning: ShipTuning = null
 var robot_radii: Dictionary[String, int] = {}
 ## The first broken data file as "<file name>: <its message>"; empty when all
@@ -67,13 +70,15 @@ static func load_inputs(validator_text: String = "", overrides: Dictionary = {})
 	inputs.robot_plan = RobotPlan.parse_json(read_text(ROBOTS_FILE, overrides), robot_texts(overrides))
 	inputs.debris_plan = DebrisPlan.parse_json(read_text(DEBRIS_FILE, overrides))
 	inputs.miner_plan = MinerPlan.parse_json(read_text(MINERS_FILE, overrides))
+	inputs.exit_iris = ExitIrisWall.parse_json(read_text(EXIT_IRIS_FILE, overrides))
 	inputs.tuning = ShipTuning.parse_json(read_text(SHIP_FILE, overrides))
 	# A broken data file must not quietly give a level without a reactor,
 	# loops, robots or debris, nor let a sweep pass every seed on defaults.
 	for problem: Array in [[VALIDATOR_FILE, inputs.validator.error],
 			[REACTOR_FILE, inputs.reactor_plan.error], [GENERATOR_FILE, inputs.bridges.error],
 			[ROBOTS_FILE, inputs.robot_plan.error], [DEBRIS_FILE, inputs.debris_plan.error],
-			[MINERS_FILE, inputs.miner_plan.error], [SHIP_FILE, inputs.tuning.error]]:
+			[MINERS_FILE, inputs.miner_plan.error], [EXIT_IRIS_FILE, inputs.exit_iris.error],
+			[SHIP_FILE, inputs.tuning.error]]:
 		if problem[1] != "":
 			inputs.error = "%s: %s" % [(problem[0] as String).get_file(), problem[1]]
 			return inputs
@@ -82,6 +87,8 @@ static func load_inputs(validator_text: String = "", overrides: Dictionary = {})
 	inputs.validator.min_escape_fraction = inputs.reactor_plan.min_escape_fraction
 	# And its walls against the generator's own minimum (#1285).
 	inputs.validator.min_wall_m = inputs.bridges.min_wall_mm / float(RobotSpawn.SCALE)
+	# And the iris behind the start against the distance the start is put at (#1956).
+	inputs.validator.exit_iris = inputs.exit_iris
 	# Debris is placed so the escape still fits this validator's margin (#493).
 	inputs.debris_plan.escape_validator = inputs.validator
 	return inputs
@@ -114,7 +121,10 @@ static func load_level(level_seed: int, defaults_path: String = LevelSwitch.DEFA
 
 ## `MineGenerator` for `level_seed` with these modules and loop bridges.
 func generate(level_seed: int, module_count: int = MODULE_COUNT) -> MineGenerator:
-	return MineGenerator.generate(level_seed, modules, module_count, bridges)
+	var generator: MineGenerator = MineGenerator.generate(level_seed, modules, module_count, bridges)
+	if exit_iris != null:
+		generator.start_inset_mm = exit_iris.start_distance_mm
+	return generator
 
 
 ## The generated level with its reactor, robots, debris and miners, not yet

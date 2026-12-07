@@ -163,6 +163,7 @@ static func _draw(runner: AcceptanceRunner, scene: Dictionary, camera: Camera3D,
 		var global_pose: Transform3D = root.global_transform * to_level
 		view.cull(to_level.origin, to_level.basis)
 		RenderingServer.camera_set_transform(camera.get_camera_rid(), global_pose)
+		AcceptanceEyeImage.pose_mirror(camera, global_pose)  # The eye mirror sees the same pose (#1935).
 		if lamp != null:
 			RenderingServer.instance_set_transform(lamp.get_instance(), global_pose.translated_local(Vector3(0.0, -0.25, 0.0)))
 		RenderingServer.force_draw(true, 0.0)
@@ -175,6 +176,7 @@ static func _draw(runner: AcceptanceRunner, scene: Dictionary, camera: Camera3D,
 	if lamp != null:
 		RenderingServer.instance_set_transform(lamp.get_instance(), lamp.global_transform)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), kept_camera)
+	AcceptanceEyeImage.pose_mirror(camera, kept_camera)  # The eye mirror sees the same pose (#1935).
 	var back: Transform3D = root.global_transform.affine_inverse() * kept_camera
 	view.cull(back.origin, back.basis)
 	return shots

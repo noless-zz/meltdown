@@ -17,6 +17,7 @@ const UNKNOWN_CHECK: String = "unknown check"
 ## step samples here, or null when the step does not list it or it cannot run here.
 var frames: AcceptanceFrameBudgetCheck = null
 var cpu_parts: AcceptanceCpuParts = null  # A frame_budget step's CPU split, on every platform (#1855).
+var warm: AcceptanceFrameWarm = null  # A frame_budget step's shader warm-up in its settle frames (#1953).
 var comfort: AcceptanceComfortCheck = null
 var view: AcceptanceViewFlatCheck = null
 var flight: AcceptanceFlightTestCheck = null
@@ -69,6 +70,7 @@ func begin_scene(step: AcceptanceStep, main: Node) -> void:
 	AcceptanceRunStep.begin(main, step)  # A run step's run, or none (#989).
 	map_place = AcceptanceMapPlace.apply(main, step)
 	if cpu_parts != null: cpu_parts.begin(main)
+	warm = AcceptanceFrameWarm.for_step(step)
 
 
 ## After the step's checks ran: the scene gets back what the step changed.
@@ -76,6 +78,7 @@ func end_step(main: Node) -> void:
 	if frames != null:
 		frames.times.end(main.get_tree() if main != null and main.is_inside_tree() else null)
 	if cpu_parts != null: cpu_parts.end()
+	if warm != null: warm.end()
 	if drawn != null:
 		drawn.end()
 	if refresh_120 != null:
@@ -131,6 +134,7 @@ func after_tick(main: Node) -> void:
 		pause.after_frame(main)
 	if lights != null:
 		lights.sample_main(main)
+	if warm != null: warm.after_tick(main)
 
 
 ## True while a sampler still needs frames.
@@ -248,6 +252,8 @@ func _escape_screen(_step: AcceptanceStep, runner: AcceptanceRunner, measurement
 func _frame_budget(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
 	var verdict: Array = AcceptanceFrameBudgetCheck.run(runner.main, runner.xr_available(), runner.on_headset,
 		step, frames, measurements)
+	if warm != null: warm.report(measurements)
+	if cpu_parts != null: cpu_parts.over_budget.log_step(step, runner.main, measurements)  # #1953.
 	return verdict if cpu_parts == null else [verdict[0], "%s; %s" % [verdict[1], cpu_parts.report(measurements)]]
 
 

@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The map's exit and reactor markers in the main scene (#380, MAP-1, RUN-2,
-## RUN-3, MP-2): the exit sits where the ship starts, and the reactor shows
+## RUN-3, MP-2): the exit sits at the iris behind the ship's start (#1957), and the reactor shows
 ## only once the ship has been in a box that holds the reactor's centre.
 ## The state hash with and without the wiring is compared in
 ## `test_main_map.gd`, which now runs the marker code too.
@@ -46,19 +46,24 @@ func _fly_into_shaft(main: Node) -> Dictionary:
 		"exit": hologram.exit_marker_shown(), "z": session.current_ship().position.z}
 
 
-func test_g2_exit_marker_sits_at_the_fitted_start() -> String:
+## The exit is the iris set into the wall behind the start (#1957): G2's start
+## room ends 6 m behind its start, at z 6.
+func test_g2_exit_marker_sits_at_the_iris_behind_the_start() -> String:
 	var main: Node = _main("g2")
+	var session: LocalSession = main.get("session")
 	main.call("advance_frame", 0.0)
 	var hologram: MapHologram = (main.get("map") as MapWiring).hologram
 	var shown: bool = hologram.exit_marker_shown()
 	var exit_at: Vector3 = hologram.exit_marker_position()
-	var ship_at: Vector3 = hologram.marker_position()
+	var fit: Transform3D = hologram.get("_fit")
+	var iris: Vector3 = EscapeCueWiring.iris_point(session.replay)
 	main.free()
 	if not shown:
 		return "the exit marker is hidden at tick 0"
-	# At tick 0 the ship is at its start, so its marker is the fitted start.
-	if not exit_at.is_equal_approx(ship_at):
-		return "the exit marker is at %s, the ship's start at %s" % [exit_at, ship_at]
+	if iris != Vector3(0.0, 0.0, 6.0):
+		return "G2's iris is at %s, expected the start room's back wall at (0, 0, 6)" % iris
+	if not exit_at.is_equal_approx(fit * iris):
+		return "the exit marker is at %s, the fitted iris at %s" % [exit_at, fit * iris]
 	return ""
 
 
@@ -72,8 +77,10 @@ func test_the_exit_follows_the_replay_start_line() -> String:
 	var fit: Transform3D = hologram.get("_fit")
 	var exit_at: Vector3 = hologram.exit_marker_position()
 	main.free()
-	if not exit_at.is_equal_approx(fit * start):
-		return "the exit marker is at %s, the fitted start line at %s" % [exit_at, fit * start]
+	# Facing -z from (2, 1, -5), the wall behind is the start room's at z 6.
+	var iris: Vector3 = Vector3(2.0, 1.0, 6.0)
+	if not exit_at.is_equal_approx(fit * iris):
+		return "the exit marker is at %s, the fitted iris behind the start line at %s" % [exit_at, fit * iris]
 	return ""
 
 
