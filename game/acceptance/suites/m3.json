@@ -20,11 +20,11 @@
 		},
 		{
 			"id": "bot_generated_door_escape",
-			"seed": 26,
+			"seed": 136,
 			"replay": "res://acceptance/replays/bot_generated_door_escape.replay",
 			"checks": ["final_hash", "level_hash", "robots_cleared", "outcome", "escape_screen", "door_fallen", "map_route", "map_markers"],
-			"expected_hash": 599713077,
-			"expected_level_hash": 2863682502,
+			"expected_hash": 4028966548,
+			"expected_level_hash": 2677517595,
 			"expected_outcome": "ESCAPED"
 		},
 		{

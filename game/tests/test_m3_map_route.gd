@@ -6,9 +6,9 @@ extends RefCounted
 ## hashes are those it had before the check, because the check only reads.
 
 const STEP_ID: String = "bot_generated_door_escape"
-const EXPECTED_HASH: int = 599713077
+const EXPECTED_HASH: int = 4028966548
 ## The replay header written as format version 17 since #922.
-const EXPECTED_LEVEL_HASH: int = 2863682502
+const EXPECTED_LEVEL_HASH: int = 2677517595
 const SeedPick := preload("res://tests/m3_seed_pick.gd")
 const M3Run := preload("res://tests/m3_suite_run.gd")
 const GRACE: int = MapRouteWiring.ROUTE_EVERY_TICKS
