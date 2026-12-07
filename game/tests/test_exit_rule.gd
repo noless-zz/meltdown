@@ -1,10 +1,12 @@
 extends RefCounted
 
 ## The exit is the entrance (#311, RUN-3, RUN-7, ARC-1, ARC-2): during the
-## meltdown a ship that ends a tick inside the exit sphere at its start escapes
-## and is out of play; when the countdown runs out a ship still inside is lost;
-## before the reactor dies the start is just the start. The outcome joins the
-## hash only for levels with a reactor, and replays reproduce it.
+## meltdown a ship that ends a tick inside the exit sphere escapes and is out of
+## play; when the countdown runs out a ship still inside is lost; before the
+## reactor dies the start is just the start. The outcome joins the hash only for
+## levels with a reactor, and replays reproduce it. Here the room's back wall,
+## where the iris sits (#1957), is 2 m behind the start, so the start lies
+## inside the 3 m sphere; `test_exit_at_iris.gd` covers where the iris is.
 
 const PULSE: String = "res://data/weapons/pulse_cannon.json"
 const PINNED_REPLAYS: Array[String] = ["res://tests/replays/basic_flight.replay",
@@ -18,7 +20,7 @@ const REACTOR_NO_EXIT: String = '{"position": [0, 0, -60], "radius": 2, "hull": 
 
 
 func _sim() -> Sim:
-	var sim: Sim = Sim.new(311, 1, BoxBounds.new(Vector3(-10, -10, -100), Vector3(10, 10, 10)))
+	var sim: Sim = Sim.new(311, 1, BoxBounds.new(Vector3(-10, -10, -100), Vector3(10, 10, 2)))
 	sim.set_reactor(ReactorState.parse_json(REACTOR_JSON))
 	return sim
 
@@ -50,7 +52,7 @@ func _out_and_meltdown() -> Sim:
 
 func _replay(come_back: bool) -> Replay:
 	var replay: Replay = Replay.new(311, 1)
-	replay.set_box(Vector3i(-10000, -10000, -100000), Vector3i(10000, 10000, 10000))
+	replay.set_box(Vector3i(-10000, -10000, -100000), Vector3i(10000, 10000, 2000))
 	replay.reactor = ReactorState.parse_json(REACTOR_JSON)
 	var loadout: ShipLoadout = ShipLoadout.new()
 	loadout.set_slot("primary", 0, "pulse_cannon",

@@ -9,14 +9,15 @@ const PULSE: String = "res://data/weapons/pulse_cannon.json"
 ## Five seconds of meltdown (300 ticks), an 8 hull reactor and a 3 m exit.
 const REACTOR_JSON: String = '{"position": [0, 0, -60], "radius": 2, "hull": 8,' \
 	+ ' "meltdown_seconds": 5, "exit_radius": 3}'
-## Where the ship flies while the meltdown runs: 20 m from its start and exit.
+## Where the ship flies while the meltdown runs: 20 m from its start.
 const AWAY: Vector3 = Vector3(0, 0, -20)
 
 
-## One armed ship whose start (and exit) is the origin, moved 20 m out of the
-## exit, with the reactor destroyed between ticks so the countdown is running.
+## One armed ship whose start is the origin, 2 m in front of the exit iris in
+## the wall behind it (#1957), so the start lies inside the 3 m exit; moved 20 m
+## out, with the reactor destroyed between ticks so the countdown is running.
 func _melting(ship_count: int = 1) -> Sim:
-	var sim: Sim = Sim.new(750, ship_count, BoxBounds.new(Vector3(-10, -10, -100), Vector3(10, 10, 10)))
+	var sim: Sim = Sim.new(750, ship_count, BoxBounds.new(Vector3(-10, -10, -100), Vector3(10, 10, 2)))
 	sim.set_reactor(ReactorState.parse_json(REACTOR_JSON))
 	var loadout: ShipLoadout = ShipLoadout.new()
 	loadout.set_slot("primary", 0, "pulse_cannon",

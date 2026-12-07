@@ -41,7 +41,7 @@ const MEMO_LIMIT: int = 4096
 var _by_box: Array[Array] = []
 ## The centre of each opening's shared region.
 var _centres: Array[Vector3i] = []
-## The reactor and the start, rounded to millimetres.
+## The reactor and the exit iris behind the start (#1957), rounded to millimetres.
 var _from_mm: Vector3i = Vector3i.ZERO
 var _to_mm: Vector3i = Vector3i.ZERO
 ## Each box's own points, which a split must separate to count.
@@ -68,7 +68,7 @@ func _init(level: LevelDef, ship_radius: float) -> void:
 				_centres.append((low + high) / 2)
 	# The points are rounded to millimetres first, as `KnownRoute` does.
 	_from_mm = EscapePath.to_mm(level.reactor.position())
-	_to_mm = EscapePath.to_mm(level.start_position())
+	_to_mm = EscapePath.to_mm(ExitIrisPoint.of_level(level))
 	var from: Vector3 = Vector3(_from_mm) / float(RobotSpawn.SCALE)
 	var to: Vector3 = Vector3(_to_mm) / float(RobotSpawn.SCALE)
 	for i: int in boxes.size():

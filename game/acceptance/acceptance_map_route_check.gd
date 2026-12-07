@@ -67,7 +67,7 @@ func sample_main(main: Node) -> void:
 	var route: KnownRoute = wiring.route
 	var reactor: ReactorState = SessionSnapshots.reactor(session.sim.reactor)
 	var ship: ShipState = session.current_ship()
-	var exit_at: Vector3 = ReplayStartLine.position(session.replay, 0)
+	var exit_at: Vector3 = EscapeCueWiring.iris_point(session.replay)
 	var known: bool = route != null and route.points_mm.size() >= 2
 	var sample: Dictionary = {
 		KEY_TICK: session.sim.tick,

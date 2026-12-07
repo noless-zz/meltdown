@@ -106,7 +106,7 @@ static func _evaluate(level: LevelDef, debris: MeltdownDebris, ship_radius: floa
 	if not closed.has(true) and splits.is_empty():
 		return {}
 	var clear_mm: int = EscapePath.length_mm(level.union, level.reactor.position(),
-			level.start_position())
+			ExitIrisPoint.of_level(level))
 	if clear_mm == EscapePath.UNREACHABLE:
 		return {}
 	var countdown: float = level.reactor.meltdown_ticks_for_path(clear_mm) \
@@ -206,14 +206,14 @@ static func _solid(debris: MeltdownDebris, falling: Array[int], leave_out: int) 
 	return solid
 
 
-## Length of the route from the reactor to the start with the entries of
+## Length of the route from the reactor to the exit iris (#1957) with the entries of
 ## `debris` listed in `falling` solid, `leave_out` excepted.
 static func _route_mm(level: LevelDef, debris: MeltdownDebris, falling: Array[int],
 		leave_out: int, ship_radius: float) -> int:
 	var all: Array[int] = []
 	for box: int in level.union.boxes.size():
 		all.append(box)
-	return KnownRoute.find(level.union, all, level.reactor.position(), level.start_position(),
+	return KnownRoute.find(level.union, all, level.reactor.position(), ExitIrisPoint.of_level(level),
 			_solid(debris, falling, leave_out), ship_radius).length_mm
 
 

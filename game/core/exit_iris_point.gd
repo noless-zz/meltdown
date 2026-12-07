@@ -57,6 +57,16 @@ static func find(union: BoxUnion, start: Vector3, facing: Vector3) -> Vector3:
 	return Vector3(find_mm(union, start_mm, facing_mm)) / float(RobotSpawn.SCALE)
 
 
+## The exit of `level` (#1957): its iris point, in metres, as `Sim.exit_point`
+## finds it for a ship started at the level's start. The generator aims its
+## escape routes and countdowns here, like the simulation's exit rule.
+static func of_level(level: LevelDef) -> Vector3:
+	if level.union == null:
+		return level.start_position()
+	return Vector3(find_mm(level.union, level.start_position_mm, level.start_facing_mm)) \
+		/ float(RobotSpawn.SCALE)
+
+
 static func _holds(low: Vector3, high: Vector3, point: Vector3) -> bool:
 	for axis: int in 3:
 		if point[axis] < low[axis] - SLACK_MM or point[axis] > high[axis] + SLACK_MM:

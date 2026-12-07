@@ -11,8 +11,8 @@ extends RefCounted
 ## The view follows the simulated ship only (CMF-8); nothing here moves the rig.
 ##
 ## It also marks the exit and the reactor (#380, RUN-2, RUN-3). The exit is
-## where ship 0 starts, read from the replay's start line, because the exit is
-## the entrance. The reactor is marked from the first frame the ship has been
+## the iris behind ship 0's start (`EscapeCueWiring.iris_point`, #1957), read
+## from the replay's walls and start line, because the exit is the entrance. The reactor is marked from the first frame the ship has been
 ## in a box that holds the reactor's centre or had a clear line to that centre
 ## (`LineOfSight.clear` over the replay's copy of the walls), and always once
 ## the reactor is destroyed (#913, Planner decisions of 2026-11-17 and
@@ -225,7 +225,7 @@ func _scan(session: LocalSession) -> void:
 ## Hands the exit, the reactor and whether it is known to the hologram. Both
 ## positions are read from the replay, which the run only copies from.
 func _mark(session: LocalSession) -> void:
-	var exit_at: Vector3 = ReplayStartLine.position(session.replay, 0)
+	var exit_at: Vector3 = EscapeCueWiring.iris_point(session.replay)
 	var reactor: ReactorState = session.replay.reactor
 	var reactor_at: Vector3 = Vector3.ZERO if reactor == null else _centre(reactor)
 	hologram.set_markers(exit_at, reactor_at, _reactor_known, _reactor_destroyed)

@@ -11,7 +11,7 @@ const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const CHECK: GDScript = preload("res://acceptance/checks/exit_iris_check.gd")
 const REPLAY: String = "res://acceptance/replays/bot_generated_escape.replay"
 ## `bot_generated_escape`'s final hash in m3, on the tick it escapes (`test_m3_escape_cue.gd`).
-const ESCAPE_HASH: int = 1097064352
+const ESCAPE_HASH: int = 2520178667
 const FRAME_LIMIT: int = 30000
 
 

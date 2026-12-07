@@ -98,7 +98,7 @@ func test_g2_route_with_every_box_explored_matches_length_mm() -> String:
 	var wiring: MapRouteWiring = _wiring(main)
 	var route: KnownRoute = wiring.route
 	var from: Vector3 = session.current_ship().position
-	var exit_at: Vector3 = ReplayStartLine.position(session.replay, 0)
+	var exit_at: Vector3 = EscapeCueWiring.iris_point(session.replay)
 	var want: int = EscapePath.length_mm(session.replay.walls(), from, exit_at)
 	var drawn: int = _map(main).hologram.route().segment_count()
 	main.free()
@@ -214,10 +214,12 @@ func test_no_route_once_the_run_is_lost() -> String:
 
 
 func test_no_route_once_the_ship_escapes() -> String:
-	# The ship stays at its start, inside the exit, so it escapes on the first tick.
+	# The ship is put at the iris behind its start (#1957), inside the exit, so
+	# it escapes on the first tick.
 	var main: Node = _main("g2")
 	main.call("advance_frame", 0.0)
 	var session: LocalSession = _session(main)
+	session.sim.ships[0].position = session.sim.exit_point(0) + Vector3(0.0, 0.0, -1.5)
 	session.sim.reactor.apply_damage(session.sim.reactor.hull)
 	_ticks(main, 2)
 	var outcome: ExitRule.Outcome = session.sim.outcome()
@@ -226,7 +228,7 @@ func test_no_route_once_the_ship_escapes() -> String:
 	var drawn: int = _map(main).hologram.route().segment_count()
 	main.free()
 	if outcome != ExitRule.Outcome.ESCAPED:
-		return "the ship at its start did not escape"
+		return "the ship at the iris did not escape"
 	if has_route or drawn != 0:
 		return "after the escape a route is drawn"
 	return ""

@@ -53,8 +53,8 @@ static func lengths_mm(walls: BoxUnion, to: Vector3, sources_mm: Array[Vector3i]
 
 
 ## The longest of the live ships' escape paths in millimetres: from each ship that
-## has neither escaped nor been destroyed to its own start, which is its exit
-## (RUN-3). Without walls the path is the straight line. A ship outside every box
+## has neither escaped nor been destroyed to its own exit, the iris behind its
+## start (`Sim.exit_point`, RUN-3). Without walls the path is the straight line. A ship outside every box
 ## is skipped; with no path at all the result is 0.
 static func longest_for_ships(sim: Sim) -> int:
 	var longest: int = 0
@@ -64,9 +64,9 @@ static func longest_for_ships(sim: Sim) -> int:
 			continue
 		var length: int = UNREACHABLE
 		if sim.walls == null:
-			length = edge_mm(to_mm(ship.position), to_mm(sim.start_positions[i]))
+			length = edge_mm(to_mm(ship.position), to_mm(sim.exit_point(i)))
 		else:
-			length = length_mm(sim.walls, ship.position, sim.start_positions[i])
+			length = length_mm(sim.walls, ship.position, sim.exit_point(i))
 		longest = maxi(longest, length)
 	return longest
 

@@ -252,7 +252,7 @@ func _covers_openings(generator: MineGenerator, debris: MeltdownDebris, doors: A
 func _meltdown(level: LevelDef, radius: float, skipped: Array[int]) -> String:
 	var sim: Sim = Sim.new(0, 1)
 	sim.set_walls(level.union)
-	sim.set_start_pose(0, level.start_position(), Basis())
+	sim.set_start_pose(0, level.start_position(), RobotSpawn.facing_basis(level.start_facing_mm))
 	sim.ships[0].radius = radius
 	sim.ships[0].position = level.reactor.position()
 	var reactor: ReactorState = level.reactor.fresh_copy()
@@ -272,7 +272,7 @@ func _meltdown(level: LevelDef, radius: float, skipped: Array[int]) -> String:
 		sim.debris.elapsed_ticks = ticks - 1
 		DebrisRouteGuard.advance(sim, events)
 		var route: KnownRoute = KnownRoute.find(level.union, all, level.reactor.position(),
-				level.start_position(), sim.debris, radius)
+				ExitIrisPoint.of_level(level), sim.debris, radius)
 		if route.length_mm == EscapePath.UNREACHABLE:
 			return "debris %d ticks in closed every route out: %s" % [ticks, sim.debris.to_json()]
 	for index: int in sim.debris.size():
