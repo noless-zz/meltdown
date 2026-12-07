@@ -106,8 +106,9 @@ static func _measure(runner: AcceptanceRunner, camera: Camera3D, values: Diction
 	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
 	var missing: String = AcceptanceEyeImage.missing_reason(got)
 	if missing != "":
-		# A source with no picture fails the sampling (#1847), not "target not in the picture".
-		return {"error": missing} if AcceptanceEyeImage.is_no_picture(missing) else {"skipped": missing}
+		# A source with no picture is not "target not in the picture" (#1847): the step
+		# is skipped and says it is a human check, never passed (#1935).
+		return {"skipped": AcceptanceEyeImage.skip_message(missing)}
 	var image: Image = got
 	var centre_world: Vector3 = camera.global_transform * Vector3(0.0, 0.0, -float(values["distance_m"]))
 	var projection: Projection = camera.get_camera_projection()
@@ -124,7 +125,8 @@ static func _measure(runner: AcceptanceRunner, camera: Camera3D, values: Diction
 	var centre: Vector3 = eye.affine_inverse() * centre_world
 	var expected: Rect2 = AcceptanceMagnify.expected_rect(projection, centre, float(values["half_size_m"]), image.get_size())
 	return {"expected": expected, "measured": AcceptanceMagnify.measure(image, expected), "source": source,
-		"picture_px": [image.get_width(), image.get_height()], "image_source": AcceptanceEyeImage.source_of(image), "render_scale": RenderScaler.in_use,
+		"picture_px": [image.get_width(), image.get_height()], "image_source": AcceptanceEyeImage.source_of(image), "read_from": AcceptanceEyeImage.read_from(image),
+		"render_scale": RenderScaler.in_use,
 		"tolerance": float(values["tolerance"])}
 
 
@@ -146,4 +148,6 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	measurements["render_scale"] = found["render_scale"]
 	var result: Array = AcceptanceMagnify.judge(found["expected"], found["measured"], float(found["tolerance"]),
 		measurements)
-	return [result[0], "%s (%s, render scale %.2f)" % [result[1], found["source"], float(found["render_scale"])]]
+	var read_from: String = str(found.get("read_from", ""))
+	return [result[0], "%s (%s, render scale %.2f)%s" % [result[1], found["source"], float(found["render_scale"]),
+		"; %s" % read_from if read_from != "" else ""]]
