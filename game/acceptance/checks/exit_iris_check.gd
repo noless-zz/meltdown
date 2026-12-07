@@ -21,7 +21,10 @@ extends RefCounted
 ##
 ## - the iris stands in the exit ring: the sign and its ring are there, and the
 ##   iris has the sign's place and turn;
-## - the escape came after the iris had finished opening;
+## - after the launch it stood shut until the reactor died (#1958);
+## - it began to open only after the reactor died, with a ship within the
+##   look's `open_distance_m` (or at once for 0), and stood open on the escape
+##   tick far enough to let the ship through;
 ## - after the escape it only closed, never opened, and was shut before the
 ##   fade was dark; on a preset that closes it in the fade (CMF-3) it stood
 ##   still until the view was dark and only then was shut;
@@ -29,8 +32,10 @@ extends RefCounted
 ##   left more than the ship's radius clear, so the ship launched through it;
 ## - its cost: one multimesh, at most `MAX_TRIANGLES` triangles, and no light.
 ##
-## The step's tick screenshots show it at launch and open ahead of the ship
-## during the escape.
+## The step's tick screenshots show it at launch, shut ahead of the ship on
+## the way back before it is near, and opening ahead of it once it is. The
+## flight never faces the iris before the reactor dies, so the shut state then
+## is judged from the wiring's record (`level_peak_openness`), not a picture.
 
 const CHECK: String = "exit_iris"
 const SHOT_NAME: String = "iris_closing"
@@ -128,6 +133,11 @@ static func judge(wiring: EscapeCueWiring, samples: Array[Dictionary], ship_radi
 	measurements["exit_iris_launch_aperture_m"] = snappedf(launch_aperture, 0.001)
 	measurements["exit_iris_triangles"] = iris.triangle_count()
 	measurements["exit_iris_escape_tick"] = wiring.escape_tick
+	measurements["exit_iris_objective_tick"] = wiring.objective_tick
+	measurements["exit_iris_opening_tick"] = wiring.opening_tick
+	measurements["exit_iris_opening_distance_m"] = snappedf(wiring.opening_distance_m, 0.01)
+	measurements["exit_iris_level_peak_openness"] = snappedf(wiring.level_peak_openness, 0.001)
+	measurements["exit_iris_escape_openness"] = snappedf(wiring.escape_openness, 0.001)
 	if open_aperture < iris.radius - SLACK_M:
 		return [AcceptanceReport.RESULT_FAIL, "open, the blades come %.3f m from the axis, inside the %.3f m ring"
 			% [open_aperture, iris.radius]]
@@ -139,9 +149,9 @@ static func judge(wiring: EscapeCueWiring, samples: Array[Dictionary], ship_radi
 		return [AcceptanceReport.RESULT_FAIL, cost]
 	if wiring.escape_tick < 0:
 		return [AcceptanceReport.RESULT_FAIL, "the flight did not escape"]
-	if float(wiring.escape_tick) / per_second < float(look["open_seconds"]):
-		return [AcceptanceReport.RESULT_FAIL, "the escape came at %.2f s, before the iris had opened (%.2f s)"
-			% [float(wiring.escape_tick) / per_second, float(look["open_seconds"])]]
+	var opening: String = opening_problem(wiring, iris, ship_radius)
+	if opening != "":
+		return [AcceptanceReport.RESULT_FAIL, opening]
 	var closing: String = closing_problem(samples, iris.close_in_fade)
 	if closing != "":
 		return [AcceptanceReport.RESULT_FAIL, closing]
@@ -152,9 +162,32 @@ static func judge(wiring: EscapeCueWiring, samples: Array[Dictionary], ship_radi
 			break
 	var seconds: float = float(shut_tick - wiring.escape_tick) / per_second
 	measurements["exit_iris_shut_seconds"] = snappedf(seconds, 0.01)
-	return [AcceptanceReport.RESULT_PASS, "in the ring, %.2f m clear at launch and %.2f m open; escaped at tick %d, shut %.2f s later%s; %d triangles"
-		% [launch_aperture, open_aperture, wiring.escape_tick, seconds, " in the fade" if iris.close_in_fade else "",
+	return [AcceptanceReport.RESULT_PASS, ("in the ring, %.2f m clear at launch and %.2f m open; shut until the reactor died"
+		+ " at tick %d, opened at tick %d %.1f m away, %.2f open at the escape on tick %d, shut %.2f s later%s; %d triangles")
+		% [launch_aperture, open_aperture, wiring.objective_tick, wiring.opening_tick, wiring.opening_distance_m,
+			wiring.escape_openness, wiring.escape_tick, seconds, " in the fade" if iris.close_in_fade else "",
 			iris.triangle_count()]]
+
+
+## Why `wiring`'s record breaks the opening rules (#1958), or "": shut from the
+## launch's closing until the reactor died; opened only after that, with a
+## ship within `open_distance_m` (any distance for 0); and on the escape tick
+## open wider than `ship_radius`.
+static func opening_problem(wiring: EscapeCueWiring, iris: ExitIris, ship_radius: float) -> String:
+	var reach: float = float(iris.look["open_distance_m"])
+	if wiring.level_peak_openness < 0.0:
+		return "no frame was shown between the launch's closing and the reactor's death"
+	if wiring.level_peak_openness > 0.0:
+		return "before the reactor died the iris stood up to %.2f open" % wiring.level_peak_openness
+	if wiring.objective_tick < 0 or wiring.opening_tick < wiring.objective_tick:
+		return "the iris began to open at tick %d, the reactor died at tick %d" % [wiring.opening_tick, wiring.objective_tick]
+	if reach > 0.0 and wiring.opening_distance_m > reach + SLACK_M:
+		return "the iris began to open with the ship %.2f m away, beyond %.2f m" % [wiring.opening_distance_m, reach]
+	var aperture: float = iris.aperture_m(ExitIris.angle_for(wiring.escape_openness, iris.look))
+	if aperture <= ship_radius:
+		return "on the escape tick the iris stood %.2f open, %.3f m clear, not more than the ship's %.3f m" % [
+			wiring.escape_openness, aperture, ship_radius]
+	return ""
 
 
 ## Why the frames after the escape break the closing rules, or "": the iris
