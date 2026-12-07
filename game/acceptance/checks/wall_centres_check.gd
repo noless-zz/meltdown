@@ -199,6 +199,7 @@ static func _draw_all(runner: AcceptanceRunner, scene: Dictionary, camera: Camer
 	if view != null:
 		view.cull(to_level.origin, to_level.basis)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), pose)
+	AcceptanceEyeImage.pose_mirror(camera, pose)  # The eye mirror sees the same pose (#1935).
 	var shots: Dictionary = {"pose": to_level}
 	for plain: bool in [false, true]:
 		for index: int in materials.size():
@@ -225,6 +226,7 @@ static func _draw_all(runner: AcceptanceRunner, scene: Dictionary, camera: Camer
 	RenderingServer.instance_set_visible(lamp.get_instance(), lamp.is_visible_in_tree())
 	RenderingServer.instance_set_transform(lamp.get_instance(), lamp.global_transform)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), kept_camera)
+	AcceptanceEyeImage.pose_mirror(camera, kept_camera)  # The eye mirror sees the same pose (#1935).
 	if view != null:
 		view.guide_lights.set_on(strips_on)
 		var back: Transform3D = root.global_transform.affine_inverse() * kept_camera
