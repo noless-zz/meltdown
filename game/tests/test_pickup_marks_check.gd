@@ -32,6 +32,32 @@ static func _free(played: Array) -> void:
 	(played[1] as Node).free()
 
 
+## A hull patch heap leaves a mark but mends the hull rather than adding to
+## `sim.collected` (#1894, whose `crew_joins` flight first took one): its mark
+## counts as a heap taken; a mark of another kind does not.
+func test_a_hull_patch_heap_is_counted_from_its_mark() -> String:
+	var marks: PickupMarks = PickupMarks.new()
+	marks.start(Vector3(1, 0, -4), Color.WHITE, [], "hull_patch")
+	marks.start(Vector3(2, 0, -4), Color.WHITE, [], "cell_salts")
+	marks.start(Vector3(3, 0, -4), Color.WHITE)
+	var sim: Sim = Sim.new(1, 1)
+	var none: int = PickupMarksCheck.repairs_marked(marks, sim)
+	sim.component_rules = ComponentPickup.new()
+	sim.component_rules.repairs["hull_patch"] = 25.0
+	var counted: int = PickupMarksCheck.repairs_marked(marks, sim)
+	var kinds: Dictionary = marks.started_kinds.duplicate()
+	AcceptancePickupCounts.restart_marks(marks)
+	var cleared: bool = marks.started_kinds.is_empty()
+	marks.free()
+	if none != 0 or counted != 1:
+		return "repair marks %d without rules, %d with the patch a repair" % [none, counted]
+	if kinds != {"hull_patch": 1, "cell_salts": 1}:
+		return "kinds %s" % kinds
+	if not cleared:
+		return "a step start kept the kinds"
+	return ""
+
+
 func test_marks_and_a_boarding_that_ran_their_course_pass() -> String:
 	var played: Array = _played()
 	var verdict: Array = PickupMarksCheck.judge(played[0], played[1], 2, 1)

@@ -44,7 +44,8 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	measurements["pickup_marks_longest_s"] = snappedf(marks.longest_drawn_seconds, 0.001)
 	measurements["miner_leaves_started"] = leave.started_count
 	measurements["miner_leave_longest_s"] = snappedf(leave.longest_drawn_seconds, 0.001)
-	return judge(marks, leave, components_taken(session.sim), RunWiring.rescued_in(session.sim))
+	var taken: int = components_taken(session.sim) + repairs_marked(marks, session.sim)
+	return judge(marks, leave, taken, RunWiring.rescued_in(session.sim))
 
 
 ## Components the flight took, by count. A heap holds at least one, so the
@@ -54,6 +55,19 @@ static func components_taken(sim: Sim) -> int:
 	for kind: Variant in sim.collected:
 		taken += int(sim.collected[kind])
 	return taken
+
+
+## Marks started for heaps of a repair kind (the hull patch): taking one mends
+## the hull instead of adding to `sim.collected`, so those heaps are counted
+## from their marks (#1894, whose flight first took one).
+static func repairs_marked(marks: PickupMarks, sim: Sim) -> int:
+	if sim.component_rules == null:
+		return 0
+	var count: int = 0
+	for kind: String in marks.started_kinds:
+		if sim.component_rules.repairs.has(kind):
+			count += marks.started_kinds[kind]
+	return count
 
 
 ## [result, why] for the views after a flight that took up to `collected`
