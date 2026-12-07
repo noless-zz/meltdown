@@ -9,7 +9,7 @@ extends Node
 ## A step past its time limit fails and the next starts (#1444); the exit code also goes to a file.
 ## After each step the scene is put back; a level step stuck at tick 0 fails fast, and a run of them stops it (#1846).
 
-## Desktop: `godot --path game -- --acceptance=m1`.
+## Desktop: `godot --path game -- --acceptance=m1`; add `--acceptance-steps=a,b` for only those steps (#1937).
 const ARG_PREFIX: String = "--acceptance="
 ## Headset: `adb shell am start ... --es meltdown_acceptance m1`.
 const INTENT_EXTRA: String = "meltdown_acceptance"
@@ -41,6 +41,8 @@ var clock_msec: Callable = Callable(Time, "get_ticks_msec")
 var messages: PackedStringArray = PackedStringArray()
 ## Data file text by `res://` path, used in place of the file for a seed step; tests change one.
 var seed_overrides: Dictionary = {}
+## The steps the run is limited to (`AcceptanceStepFilter`, #1937), said once at the start; none for whole suites.
+var step_names: PackedStringArray = PackedStringArray()
 var finished: bool = false
 var exit_code: int = -1
 ## Read by `AcceptanceChecks`: the script error log, whether the OpenXR session began and how many
@@ -76,11 +78,17 @@ static func requested_suite(user_args: PackedStringArray, intent_value: String) 
 static func start_if_requested(scene: Node) -> AcceptanceRunner:
 	var runtime: Object = InstallerProbe.android_runtime()
 	var intent_value: String = InstallerProbe.intent_extra(runtime, INTENT_EXTRA) if runtime != null else ""
+	var steps_value: String = InstallerProbe.intent_extra(runtime, AcceptanceStepFilter.INTENT_EXTRA) if runtime != null else ""
+	var step_names: PackedStringArray = AcceptanceStepFilter.requested(OS.get_cmdline_user_args(), steps_value)
 	var suite_name: String = requested_suite(OS.get_cmdline_user_args(), intent_value)
+	if suite_name == "" and not step_names.is_empty():
+		suite_name = AcceptanceSuite.ALL  # Named steps alone are looked up in every suite (#1937).
 	if suite_name == "":
 		return null
 	var runner: AcceptanceRunner = AcceptanceRunner.new()
-	runner.setup(scene, AcceptanceSuite.load_named(suite_name), XRServer.find_interface("OpenXR"))
+	runner.step_names = step_names
+	runner.setup(scene, AcceptanceStepFilter.keep(AcceptanceSuite.load_named(suite_name), step_names),
+		XRServer.find_interface("OpenXR"))
 	scene.add_child(runner)
 	return runner
 
@@ -116,6 +124,8 @@ func process_frame(frame_seconds: float = 0.0) -> void:
 			_say("%s: %s" % [LOG_PREFIX, unreadable])
 			_finish(EXIT_FAIL)
 			return
+		if not step_names.is_empty() and reports.is_empty():
+			_say("%s: %s" % [LOG_PREFIX, AcceptanceStepFilter.describe(step_names)])
 	if _suite_index >= suites.size():
 		_finish(EXIT_PASS if AcceptanceReport.all_passed(reports) else EXIT_FAIL)
 		return
