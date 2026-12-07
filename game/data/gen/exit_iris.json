@@ -1,0 +1,5 @@
+{
+	"start_distance_m": 3.0,
+	"wall_tolerance_m": 0.05,
+	"disc_radius_m": 3.0
+}
