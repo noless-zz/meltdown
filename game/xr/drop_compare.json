@@ -1,0 +1,30 @@
+{
+	"open_distance_m": 8,
+	"close_distance_m": 11,
+	"yaw_deg": -30,
+	"pitch_deg": -31,
+	"width_m": 0.16,
+	"lift_m": 0.03,
+	"text_limit": 14,
+	"rows": [
+		{"key": "damage", "label": "Damage", "better": "higher"},
+		{"key": "fire_interval_ticks", "label": "Shots/s", "per_second": true, "better": "higher"},
+		{"key": "projectile_speed", "label": "Speed", "better": "higher"},
+		{"key": "energy_cost", "label": "Energy", "better": "lower"},
+		{"key": "shot_radius", "label": "Size", "better": "higher"}
+	],
+	"slot_text": "vs PRI {slot}",
+	"none_text": "none",
+	"same_text": "Same numbers",
+	"text_color": [0.85, 0.95, 1.0],
+	"better_color": [0.45, 1.0, 0.55],
+	"worse_color": [1.0, 0.45, 0.3],
+	"better_mark": {
+		"color": [0.45, 1.0, 0.55],
+		"parts": [{"shape": "tri", "size": [0.8, 0.8], "at": [0.0, 0.05]}]
+	},
+	"worse_mark": {
+		"color": [1.0, 0.45, 0.3],
+		"parts": [{"shape": "tri", "size": [0.8, 0.8], "at": [0.0, -0.05], "turn_deg": 180.0}]
+	}
+}
