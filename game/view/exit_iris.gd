@@ -7,21 +7,26 @@ extends Node3D
 ## each turning about its own pin on the rim.
 ##
 ## At a level's start it is already open far enough that the ship has passed
-## it, and finishes opening behind the ship over the first seconds; it stands
-## open through the escape; once the run has escaped it closes. Where the
-## comfort preset asks for it (`close_in_fade`, set by whoever owns the preset;
-## the view cannot read comfort settings), it does not swing shut in view: it
-## stays open until the escape's fade is dark and is shut behind it.
+## it, finishes opening behind the ship over the first seconds, then closes
+## behind it and stays shut while the level is played (#1958). Once the
+## level's objective is done (the reactor destroyed) it opens as a ship comes
+## within `open_distance_m`, or at once when that is 0, and stays open through
+## the escape; once the run has escaped it closes. Where the comfort preset
+## asks for it (`close_in_fade`, set by whoever owns the preset; the view
+## cannot read comfort settings), it does not swing shut in view after the
+## escape: it stands still until the escape's fade is dark and is shut behind
+## it. At launch it closes behind the ship, out of the pilot's view.
 ##
-## It is handed a pose and the session's phase with its times, and reads and
+## It is handed a pose, the session's phase and its times, and reads and
 ## writes nothing of the simulation (MP-2). Every blade is one instance of one
 ## box in a single `MultiMesh`: one draw call, a hundred-odd triangles and no
 ## light (PRF-2). Its look and times come from `exit_iris.json` (ARC-4).
 
 enum Phase {
-	## The level is being flown and the reactor lives.
+	## The level is being flown and the reactor lives: shut after the launch.
 	STARTED,
-	## The meltdown runs: the pilot is escaping.
+	## The objective is done (the reactor destroyed): the pilot is escaping,
+	## and the iris opens once a ship comes near.
 	ESCAPING,
 	## The run escaped: the ship is home.
 	ESCAPED,
@@ -73,12 +78,14 @@ func place(at: Vector3, facing: Basis) -> void:
 	transform = Transform3D(facing, at)
 
 
-## Shows `p_phase`: `level_seconds` since the level began and, once escaped,
+## Shows `p_phase`: `level_seconds` since the level began; `opening_seconds`
+## since it began to open for the escape (-1 before); once escaped,
 ## `escaped_seconds` since the escape (-1 before); `view_dark` is whether the
 ## fade covers the view.
-func show_phase(p_phase: Phase, level_seconds: float, escaped_seconds: float, view_dark: bool) -> void:
+func show_phase(p_phase: Phase, level_seconds: float, opening_seconds: float, escaped_seconds: float,
+		view_dark: bool) -> void:
 	phase = p_phase
-	show_openness(openness_at(p_phase, level_seconds, escaped_seconds, look, close_in_fade, view_dark))
+	show_openness(openness_at(level_seconds, opening_seconds, escaped_seconds, look, close_in_fade, view_dark))
 
 
 ## Turns every blade to the angle for `p_openness`, 0 closed to 1 open.
@@ -150,19 +157,43 @@ static func angle_for(p_openness: float, p_look: Dictionary) -> float:
 	return lerpf(float(p_look["closed_deg"]), float(p_look["open_deg"]), clampf(p_openness, 0.0, 1.0))
 
 
-## How open the iris stands in `p_phase`, from the level's and the escape's
-## seconds: it opens from `launch_openness` over `open_seconds` from the
-## level's start, and closes over `close_seconds` from the escape, or at once
-## when `fade_close` and the view is dark (and not before).
-static func openness_at(p_phase: Phase, level_seconds: float, escaped_seconds: float, p_look: Dictionary,
-		fade_close: bool = false, view_dark: bool = false) -> float:
-	var start: float = float(p_look["launch_openness"])
-	var opened: float = start + (1.0 - start) * _ease(level_seconds / float(p_look["open_seconds"]))
-	if p_phase != Phase.ESCAPED:
-		return opened
+## How open the iris stands from its times: `level_seconds` since the level
+## began, `opening_seconds` since it began to open for the escape and
+## `escaped_seconds` since the escape (-1 for either before it).
+##
+## At launch it opens from `launch_openness` over `open_seconds`, then closes
+## over `close_seconds` and stays shut. Asked to open for the escape, it opens
+## from where it stands over `open_seconds`. After the escape it closes over
+## `close_seconds` from where it stood at the escape, so it never opens again;
+## with `fade_close` it stands still until the view is dark and is shut then.
+static func openness_at(level_seconds: float, opening_seconds: float, escaped_seconds: float,
+		p_look: Dictionary, fade_close: bool = false, view_dark: bool = false) -> float:
+	if escaped_seconds < 0.0:
+		return _before_escape(level_seconds, opening_seconds, p_look)
+	var at_escape: float = _before_escape(level_seconds - escaped_seconds,
+		opening_seconds - escaped_seconds if opening_seconds >= 0.0 else -1.0, p_look)
 	if fade_close:
-		return 0.0 if view_dark else opened
-	return minf(opened, 1.0 - _ease(maxf(escaped_seconds, 0.0) / float(p_look["close_seconds"])))
+		return 0.0 if view_dark else at_escape
+	return at_escape * (1.0 - _ease(escaped_seconds / float(p_look["close_seconds"])))
+
+
+## How open the iris stands before any escape: the launch's opening and
+## closing, or the opening for the escape once asked, whichever is more open.
+static func _before_escape(level_seconds: float, opening_seconds: float, p_look: Dictionary) -> float:
+	var open_s: float = float(p_look["open_seconds"])
+	var start: float = float(p_look["launch_openness"])
+	var launch: float = start + (1.0 - start) * _ease(level_seconds / open_s)
+	if level_seconds > open_s:
+		launch = 1.0 - _ease((level_seconds - open_s) / float(p_look["close_seconds"]))
+	if opening_seconds < 0.0:
+		return launch
+	return maxf(launch, _ease(opening_seconds / open_s))
+
+
+## Seconds from the level's start until the launch's closing is done and the
+## iris stands shut.
+static func launch_seconds(p_look: Dictionary) -> float:
+	return float(p_look["open_seconds"]) + float(p_look["close_seconds"])
 
 
 ## Eased in and out, so the blades start and stop gently (CMF-3).
