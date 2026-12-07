@@ -69,10 +69,48 @@ func test_without_circuit_shards_in_any_table_the_target_fails() -> String:
 func test_every_won_run_in_the_target_has_its_levels_and_robots() -> String:
 	var target: Dictionary = _target()
 	var swept: Dictionary = Model.sweep(int(target["first_seed"]), 3, float(target["taken_share"]))
+	var plan: RunPlan = RunPlan.build(0, FileAccess.get_file_as_string(Flight.RUN_FILE))
 	for run: Flight.RunSupply in swept["runs"]:
-		if not run.won or run.levels < 3 or run.spawned < run.levels * 4:
-			return "run %d: won %s, %d levels, %d robots" % [run.run_seed, run.won, run.levels, run.spawned]
+		var expected: int = plan.levels_for(run.run_seed - int(target["first_seed"]))
+		if not run.won or run.levels != expected or run.spawned < run.levels * 4:
+			return "run %d: won %s, %d levels (expected %d), %d robots" % [run.run_seed, run.won,
+					run.levels, expected, run.spawned]
 	return "" if swept["runs"].size() == 3 else "%s" % [swept["errors"]]
+
+
+## #1933: the target's runs are the lengths a player flies, the first won run
+## at `first_levels` and every longer one along the curve up to the cap, read
+## from `data/run/run.json`.
+func test_the_target_judges_every_run_length_a_player_flies() -> String:
+	var target: Dictionary = _target()
+	var run_text: String = FileAccess.get_file_as_string(Flight.RUN_FILE)
+	var plan: RunPlan = RunPlan.build(0, run_text)
+	var first: int = int(target["first_seed"])
+	var lengths: Dictionary = {}
+	for run_seed: int in range(first, first + int(target["runs"])):
+		var count: int = plan.levels_for(Flight.finished_runs_at(run_seed - first, run_text))
+		lengths[count] = int(lengths.get(count, 0)) + 1
+	if plan.levels_for(Flight.finished_runs_at(0, run_text)) != plan.first_levels:
+		return "the target's first run is not a first run of %d levels" % plan.first_levels
+	for count: int in range(plan.first_levels, plan.cap + 1):
+		if int(lengths.get(count, 0)) == 0:
+			return "no run of %d levels in the target (lengths %s)" % [count, lengths]
+	for count: int in lengths:
+		if count < plan.first_levels or count > plan.cap:
+			return "a run of %d levels, outside %d..%d" % [count, plan.first_levels, plan.cap]
+	return ""
+
+
+func test_the_sweep_walks_the_curve_and_starts_again() -> String:
+	var text: String = '{"first_levels": 2, "cap": 5, "curve": "plus_one_every_two", "seed_salt": 7}'
+	var walked: Array[int] = []
+	for index: int in 9:
+		walked.append(Flight.finished_runs_at(index, text))
+	if walked != [0, 1, 2, 3, 4, 5, 6, 0, 1]:
+		return "the walk is %s" % [walked]
+	if Flight.finished_runs_at(4, "not json") != 0:
+		return "a refused run file walks %d" % Flight.finished_runs_at(4, "not json")
+	return ""
 
 
 func test_a_level_rolls_each_robot_as_the_core_does() -> String:
@@ -127,7 +165,7 @@ func test_a_flown_run_banks_only_what_its_escapes_carried() -> String:
 		return level
 	var shafts: ShaftOffer = ShaftOffer.build(FileAccess.get_file_as_string(Flight.SHAFTS_FILE))
 	var run: Flight.RunSupply = Flight.fly_run(1, FileAccess.get_file_as_string(Flight.RUN_FILE),
-			shafts, fly)
+			2, shafts, fly)
 	if run.error != "" or run.won or run.levels != 3 or run.banked.get(SHARDS, 0) != 3:
 		return "the run reads won %s, %d levels, banked %s, error %s" % [run.won, run.levels,
 				run.banked, run.error]

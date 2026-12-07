@@ -2,8 +2,9 @@ extends RefCounted
 
 ## What a won run banks when its pilot takes a share of every drop (#1655,
 ## CRF-1, CRF-2, CRF-7), worked out without flying, so the unit test can judge
-## many runs in seconds. Each run seed builds its `RunPlan` and takes the first
-## shaft offered, as the run sweep does; each level is built as the run sweep
+## many runs in seconds. Each run seed builds its `RunPlan` at a length a
+## player flies (`Flight.finished_runs_at`, #1933) and takes the first shaft
+## offered, as the run sweep does; each level is built as the run sweep
 ## builds it (`bot_sweep_levels.gd`: its depth's robot types, scaled by the
 ## shaft); every robot it spawns is rolled with the core's own
 ## `ComponentPickup.roll`, under the level's run rules (the shaft's tier
@@ -54,18 +55,15 @@ static func level_drops(level: LevelDef, texts: Dictionary, rules: ComponentPick
 	return dropped
 
 
-## One run as `Flight.RunSupply`: every level escaped, so the run is won,
-## `dropped` every robot's roll and `banked` `taken_share` of it plus the
-## reactor grants. `texts` gives the robot types, so a test can hand in tables
-## of its own.
-static func run(run_seed: int, run_text: String, shafts: ShaftOffer, levels: Levels,
-		texts: Dictionary, taken_share: float) -> Flight.RunSupply:
+## One run as `Flight.RunSupply`, the run after `finished_runs` finished ones:
+## every level escaped, so the run is won, `dropped` every robot's roll and
+## `banked` `taken_share` of it plus the reactor grants. `texts` gives the
+## robot types, so a test can hand in tables of its own.
+static func run(run_seed: int, run_text: String, finished_runs: int, shafts: ShaftOffer,
+		levels: Levels, texts: Dictionary, taken_share: float) -> Flight.RunSupply:
 	var result: Flight.RunSupply = Flight.RunSupply.new()
 	result.run_seed = run_seed
-	# The seeded 3-5 draw runs had before #1889 (`RunPlan.legacy_count`), so the
-	# supply target keeps judging the runs it was tuned on; following the depth
-	# curve is a follow-up.
-	var plan: RunPlan = RunPlan.build_saved(run_seed, run_text, 0)
+	var plan: RunPlan = RunPlan.build(run_seed, run_text, finished_runs)
 	if plan.error != "":
 		result.error = "run.json: %s" % plan.error
 		return result
@@ -106,7 +104,8 @@ static func run(run_seed: int, run_text: String, shafts: ShaftOffer, levels: Lev
 	return result
 
 
-## Runs `first_seed` to `first_seed + count - 1`. Returns "runs" and "errors".
+## Runs `first_seed` to `first_seed + count - 1`, each as long as
+## `Flight.finished_runs_at` makes it. Returns "runs" and "errors".
 static func sweep(first_seed: int, count: int, taken_share: float,
 		texts: Dictionary = {}) -> Dictionary:
 	var result: Dictionary = {"runs": [] as Array[Flight.RunSupply], "errors": [] as Array[String]}
@@ -120,7 +119,9 @@ static func sweep(first_seed: int, count: int, taken_share: float,
 		texts = robot_texts()
 	var run_text: String = FileAccess.get_file_as_string(Flight.RUN_FILE)
 	for run_seed: int in range(first_seed, first_seed + count):
-		var flown: Flight.RunSupply = run(run_seed, run_text, shafts, levels, texts, taken_share)
+		var flown: Flight.RunSupply = run(run_seed, run_text,
+				Flight.finished_runs_at(run_seed - first_seed, run_text), shafts, levels, texts,
+				taken_share)
 		if flown.error != "":
 			result["errors"].append("run seed %d: %s" % [run_seed, flown.error])
 		else:
