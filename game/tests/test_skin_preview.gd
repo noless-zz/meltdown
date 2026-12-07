@@ -78,10 +78,13 @@ func test_a_bad_view_is_refused_naming_its_field() -> String:
 func test_the_command_line_names_the_pack_and_its_folder() -> String:
 	var asked: Dictionary = SkinPreview.parse_args(PackedStringArray(["--acceptance=m6", "--skin=rust",
 		"--skin-root=C:/packs"]))
-	if asked != {"skin": "rust", "root": "C:/packs"}:
+	if asked != {"skin": "rust", "root": "C:/packs", "test_image": false}:
 		return "parsed %s" % [asked]
+	var test: Dictionary = SkinPreview.parse_args(PackedStringArray(["--test-image"]))
+	if not test["test_image"]:
+		return "--test-image parsed as %s" % [test]
 	var bare: Dictionary = SkinPreview.parse_args(PackedStringArray([]))
-	return "" if bare == {"skin": Skins.DEFAULT_ID, "root": ""} else "without arguments: %s" % [bare]
+	return "" if bare == {"skin": Skins.DEFAULT_ID, "root": "", "test_image": false} else "without arguments: %s" % [bare]
 
 
 ## Shows every view under every lighting it lists; "" or the first problem.

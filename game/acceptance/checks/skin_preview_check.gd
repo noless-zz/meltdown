@@ -9,7 +9,8 @@ extends RefCounted
 ##
 ## Its frame work (`SkinPreviewShots`) opens the skin preview scene with
 ## `default` and saves one screenshot per view and lighting, one with T
-## toggled to `default` and one of the pass / fail panel (#1816). Every view must
+## toggled to `default` and one of the pass / fail panel (#1816), then each home
+## base view with the test picture on the walls and floor (#1954). Every view must
 ## build; a display that draws nothing reports the check skipped, never
 ## passed. The preview is presentation only, so `final_hash` shows the flight
 ## is untouched.
@@ -54,4 +55,4 @@ static func judge(work: SkinPreviewShots, measurements: Dictionary) -> Array:
 			return [AcceptanceReport.RESULT_FAIL, "%s: %s" % [each["shot"], each["problem"]]]
 	if not work.drawn:
 		return [AcceptanceReport.RESULT_SKIPPED, "%d shots built; headless display: nothing is drawn" % work.shown.size()]
-	return [AcceptanceReport.RESULT_PASS, "%d shots of views, toggle and panel drawn with default and saved" % work.shown.size()]
+	return [AcceptanceReport.RESULT_PASS, "%d shots of views, toggle, panel and the base test image drawn and saved" % work.shown.size()]

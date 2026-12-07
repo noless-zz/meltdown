@@ -6,6 +6,9 @@ method is in `docs/skins.md`.
 - Size: **512 x 512 pixels** (`texture_px` in `data/skins/slots.json`).
 - Tiling: **seamless in both directions**, 2 m of floor per repeat.
 - Where it is seen: The home base floor under the ship's cradle, seen from standing and seated height.
+- How it lies (#1954): **the image's top points to the back wall with the hangar door**.
+  Standing on the floor facing the door, the image reads the right way up and not mirrored.
+  One repeat covers 2 m each way. `docs/skins.md` has the details.
 
 ## Readability
 
