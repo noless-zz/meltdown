@@ -41,9 +41,10 @@ const RIGHT_WAY: Array[Vector3] = [Vector3(8, 0, -60), Vector3(8, 0, -8), Vector
 ## hashed part catalogue took in the two secondaries, and after #1729, when it
 ## took in the flare (both times the flight is unchanged), and after #1957,
 ## when the exit moved to the iris in the wall behind the start and the bot
-## brakes before it.
-const NO_FIRE_FINAL_HASH: int = 1363739696
-const NO_FIRE_FINAL_TICK: int = 1330
+## brakes before it, and after #1894, when the lips turned solid and the bot
+## crosses openings square-on (escaped at tick 1330 before).
+const NO_FIRE_FINAL_HASH: int = 2226058149
+const NO_FIRE_FINAL_TICK: int = 1246
 
 
 class BotSource extends ShipInputSource:

@@ -32,7 +32,7 @@
 			"seed": 31,
 			"replay": "res://acceptance/replays/bot_generated_sight.replay",
 			"checks": ["final_hash", "level_hash", "outcome", "escape_screen", "no_hidden_hits", "map_markers"],
-			"expected_hash": 3927645349,
+			"expected_hash": 3902140015,
 			"expected_level_hash": 339681898,
 			"expected_outcome": "ESCAPED"
 		},
@@ -60,7 +60,7 @@
 			"seed": 136,
 			"replay": "res://acceptance/replays/bot_generated_door_marked.replay",
 			"checks": ["final_hash", "level_hash", "outcome", "map_route"],
-			"expected_hash": 3399848344,
+			"expected_hash": 4028966548,
 			"expected_level_hash": 2677517595,
 			"expected_outcome": "ESCAPED"
 		}
