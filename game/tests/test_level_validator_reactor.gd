@@ -34,9 +34,10 @@ func _level(reactor: Dictionary, more: Array[Vector3] = []) -> LevelDef:
 	return level
 
 
-## The reactor 60 m down the tunnel from the start: a 6 s escape at 10 m/s.
+## The reactor 60 m down the tunnel from the exit, the iris in the back wall
+## 3 m behind the start (#1957): a 6 s escape at 10 m/s.
 func _sixty_metres() -> Dictionary:
-	return {"position": [0, 0, -63]}
+	return {"position": [0, 0, -60]}
 
 
 func _has(failures: Array[String], check: String, names: String) -> bool:
