@@ -8,6 +8,30 @@ owner's `quest-pc` runner (#154, DEV-6, decision record 0005). The workflow
 powershell -ExecutionPolicy Bypass -File tools\device_acceptance.ps1 -Suite m1
 ```
 
+## Only some steps
+
+`-Steps` runs only the steps named, by their `id` in the suite files, in suite order (#1937).
+They are looked up in `-Suite`, or in `all` without it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\device_acceptance.ps1 -Steps steep_view_frames
+powershell -ExecutionPolicy Bypass -File tools\device_acceptance.ps1 -Suite m6 -Steps base_layout_frames,tavern_crowd_frames
+```
+
+The names go to the game as the intent extra `meltdown_acceptance_steps` (on the desktop,
+`--acceptance-steps=a,b`). A name in none of those suites fails the run before anything is
+installed or started, and the game refuses it too. The wait counts only the named steps, and the
+summary table and the reports show only them.
+
+A named step starts as it does in the full suite: its own preset, level, run or seed and
+replay, with the scene put back after the step before. Steps that name no replay, level,
+run or seed look at whatever scene the runner holds, so in a full suite they can see what
+an earlier step left. Run alone they see the scene as the game started it: m1's
+`refresh_rate`, `view_not_flat`, `no_stale_overlay`, `eyes_same_frame` and
+`view_not_magnified`; m6's `map_places`, `ship_model`, `checklist`, `control_labels_clear`
+and `controller_labels`. `no_stale_overlay` exists to catch what earlier steps left, so
+alone it proves little.
+
 ## Recording the headset, a clip per failed step
 
 `-Record` records the headset with scrcpy while the suite runs and, at the end, cuts one clip
