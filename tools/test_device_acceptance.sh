@@ -408,6 +408,9 @@ source "$tools/device_acceptance_progress_checks.sh"
 # The wait for the exit line, from the suites asked for (#1504).
 # shellcheck source=tools/device_acceptance_wait_checks.sh
 source "$tools/device_acceptance_wait_checks.sh"
+# Only the named steps (#1937).
+# shellcheck source=tools/device_acceptance_steps_checks.sh
+source "$tools/device_acceptance_steps_checks.sh"
 
 # shellcheck source=tools/device_acceptance_record_checks.sh
 source "$tools/device_acceptance_record_checks.sh"
