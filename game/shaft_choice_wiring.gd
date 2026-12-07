@@ -16,8 +16,9 @@ extends RefCounted
 ##
 ## A confirm calls `RunWiring.choose` and answers the restart that flies the
 ## chosen shaft's level; the view stays dark until then, so the level changes
-## behind the fade (CMF-8). Comfort settings are neither read nor changed. It
-## sits beside `main.gd` because it reads `RunWiring`.
+## behind the fade (CMF-8). Comfort settings are never changed; only the
+## preset's number is read, to pick the dig scene's still hangar. It sits
+## beside `main.gd` because it reads `RunWiring`.
 ##
 ## Each shaft is drawn as a thing with gauges from `ShaftPanelShapes` (#1320),
 ## and pointing the aiming hand's controller at a shaft or row highlights it, as
@@ -31,6 +32,13 @@ extends RefCounted
 ##
 ## Pointing, choosing, a refused press and leaving play sounds from the panel
 ## (`ShaftChoiceSounds`, #1455), presentation only like the panel itself.
+##
+## Behind the panel the carrier drills down to the next section (#1959,
+## `DigScene`): it starts on the press that opens the panel, with the depth
+## of the level escaped and of the next one, plays at least its least time
+## and ends when the panel closes. On the presets in its `still_presets` the
+## hangar holds still and only the rock moves; the camera is never moved
+## (CMF-3, ARC-3). It reads the run's depth and writes nothing (MP-2).
 
 var look: Dictionary = ShaftPanelLook.load_file()
 ## How the shafts are drawn; a refused file leaves today's text rows.
@@ -46,8 +54,14 @@ var sounds: ShaftChoiceSounds = null
 
 ## The hand whose aim picks the shaft (#1470); its rig is set by `attach`.
 var aiming: AimHand = AimHand.new()
+## The carrier's dig behind the panel (#1959); under the panel once `attach` has run.
+var dig: DigScene = null
+## Read for the preset's number only; null counts as preset 1, the still one.
+var comfort: ComfortWiring = null
 
 var _actions: Dictionary = {}
+## Set by `open`, so the dig starts on the first update.
+var _dig_depths: Vector2i = Vector2i.ZERO
 
 
 ## Hangs the panel under `rig`. Calling it again adds nothing.
@@ -58,6 +72,8 @@ func attach(rig: Node3D) -> void:
 	rig.add_child(panel)
 	sounds = ShaftChoiceSounds.new()
 	panel.add_child(sounds)
+	dig = DigScene.new()
+	panel.add_child(dig)  # Stands where the panel stands, at the head point, and hides with it.
 	aiming.rig = rig
 
 
@@ -76,9 +92,25 @@ func open(run: RunWiring, collected: Dictionary, rescued: int = 0) -> bool:
 	if run.saves != null:
 		model.add_row(RunSuspend.ROW_KIND, suspend_words["row_text"], suspend_words["detail_text"])
 	_actions = {}
+	_dig_depths = depths(run)
 	if sounds != null:
 		sounds.opened()
 	return true
+
+
+## The depth of the level `run` just escaped and of the one the dig goes down
+## to, as `Vector2i(from, to)`; 1 to 2 without a run. Called after the escape
+## moved the run on, so its current level is already the next one.
+static func depths(run: RunWiring) -> Vector2i:
+	if run == null or run.state == null:
+		return Vector2i(1, 2)
+	var next: int = run.state.current_depth()
+	return Vector2i(maxi(next - 1, 1), next)
+
+
+## The comfort preset's number, 1 without a comfort wiring.
+func preset_number() -> int:
+	return comfort.number if comfort != null else 1
 
 
 ## Once per frame, after the dev menu, with the sampled `values`. Returns them
@@ -108,6 +140,7 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 		panel.transform = head_point
 		if not paused:
 			_point()
+	_show_dig(0.0 if paused else delta_seconds)
 	if sounds != null:
 		sounds.hear(before, model.highlight, kind, taken, delta_seconds)
 	if taken:
@@ -135,8 +168,23 @@ static func point_in(shown: ShaftPanel, aim: Transform3D, radius: float) -> Stri
 	return HubStations.pick(to_panel * aim.origin, to_panel.basis * -aim.basis.z, shown.entry_points(), radius)
 
 
+## Starts the dig on the first update after `open`, in the panel's place, then moves it on.
+func _show_dig(seconds: float) -> void:
+	if dig == null:
+		return
+	if _dig_depths != Vector2i.ZERO:
+		dig.start(preset_number(), Transform3D.IDENTITY, _dig_depths.x, _dig_depths.y)
+		_dig_depths = Vector2i.ZERO
+	else:
+		dig.advance(seconds)
+	dig.show_frame()
+
+
 func close() -> void:
 	model = null
 	_actions = {}
+	_dig_depths = Vector2i.ZERO
+	if dig != null:
+		dig.finish()
 	if panel != null:
 		panel.show_model(null, false)

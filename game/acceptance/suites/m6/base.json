@@ -16,6 +16,13 @@
 			]
 		},
 		{
+			"id": "dig_scene",
+			"run": 12345,
+			"replay": "res://acceptance/replays/run_advances.replay",
+			"checks": ["outcome", "no_script_errors", "dig_scene"],
+			"expected_outcome": "ESCAPED"
+		},
+		{
 			"id": "hub_stations",
 			"run": 12345,
 			"preset": 2,

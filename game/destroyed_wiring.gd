@@ -59,6 +59,7 @@ var _restart_held: bool = false
 func attach(rig: Node3D, left: XRController3D, right: XRController3D, p_level_start: LevelStart = null) -> void:
 	if p_level_start != null:
 		level_start = p_level_start
+		escape.choice.comfort = p_level_start.comfort  # The dig scene's still preset (#1959).
 	haptics.left_controller = left
 	haptics.right_controller = right
 	hull_warning.attach(rig)
