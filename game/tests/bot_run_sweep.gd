@@ -91,14 +91,16 @@ class RunResult extends RefCounted:
 ## Flies one run, taking the shaft at `shaft_index` in each offer. `fly_level`
 ## takes (run seed, level index, level seed, robot scale) and returns an
 ## `EscapeSweep.SeedResult`; the sweep passes the bot, a test a stub.
+## `saved_levels` above 0 flies a run of that many levels instead (#1932, the
+## capped-length sweep in `bot_capped_run_sweep.gd`).
 static func fly_run(run_seed: int, run_text: String, shafts: ShaftOffer,
-		fly_level: Callable, shaft_index: int = 0) -> RunResult:
+		fly_level: Callable, shaft_index: int = 0, saved_levels: int = 0) -> RunResult:
 	var result: RunResult = RunResult.new()
 	result.run_seed = run_seed
 	# The seeded 3-5 draw runs had before #1889 (`RunPlan.legacy_count`): a first
 	# run is now 3 levels for every seed, and the sweep and gate G4's pinned run
 	# keep flying levels 4 and 5 this way.
-	var plan: RunPlan = RunPlan.build_saved(run_seed, run_text, 0)
+	var plan: RunPlan = RunPlan.build_saved(run_seed, run_text, saved_levels)
 	if plan.error != "":
 		result.error = "run.json: %s" % plan.error
 		return result
@@ -148,9 +150,11 @@ static func bot_flies(levels: Levels, tuning: ShipTuning = null) -> Callable:
 ## file's when null. The result holds "runs", "completed", "rate",
 ## "levels_flown", "levels_escaped", "level1_escapes", "level1_hull" (summed
 ## over the runs), "lost_by_level" and "lost_by_outcome" (`Losses`), "lines" (one `MELTDOWN_BOT_RUN` line per run, or `tag`'s)
-## and "errors" (why a run seed or a data file could not be built).
+## and "errors" (why a run seed or a data file could not be built). `saved_levels`
+## is passed to `fly_run`.
 static func run(first_seed: int, count: int, fly_level: Callable = Callable(),
-		tuning: ShipTuning = null, tag: String = RUN_TAG, shaft_index: int = 0) -> Dictionary:
+		tuning: ShipTuning = null, tag: String = RUN_TAG, shaft_index: int = 0,
+		saved_levels: int = 0) -> Dictionary:
 	var result: Dictionary = {"runs": count, "completed": 0, "rate": 0.0, "levels_flown": 0,
 			"levels_escaped": 0, "level1_escapes": 0, "level1_hull": 0.0,
 			"lines": [] as Array[String], "errors": [] as Array[String]}
@@ -168,7 +172,8 @@ static func run(first_seed: int, count: int, fly_level: Callable = Callable(),
 			return result
 		fly_level = bot_flies(levels, tuning)
 	for run_seed: int in range(first_seed, first_seed + count):
-		var flown: RunResult = fly_run(run_seed, run_text, shafts, fly_level, shaft_index)
+		var flown: RunResult = fly_run(run_seed, run_text, shafts, fly_level, shaft_index,
+				saved_levels)
 		if flown.error != "":
 			result["errors"].append("run seed %d: %s" % [run_seed, flown.error])
 			continue
