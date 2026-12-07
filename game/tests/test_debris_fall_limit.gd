@@ -23,11 +23,11 @@ func _plan(data: Dictionary) -> DebrisPlan:
 	return DebrisPlan.parse_json(JSON.stringify(data))
 
 
-## The countdown in ticks for `level`'s reactor-to-start escape, worked out
-## apart from `DebrisPlan.fall_limit_ticks`.
+## The countdown in ticks for `level`'s escape from the reactor to the exit iris
+## (#1957), worked out apart from `DebrisPlan.fall_limit_ticks`.
 func _countdown(level: LevelDef) -> int:
 	var path_mm: int = EscapePath.length_mm(level.union, level.reactor.position(),
-			level.start_position())
+			ExitIrisPoint.of_level(level))
 	return level.reactor.meltdown_ticks_for_path(path_mm)
 
 

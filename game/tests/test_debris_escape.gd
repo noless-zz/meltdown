@@ -13,14 +13,15 @@ extends RefCounted
 const SeedSweep := preload("res://tests/seed_sweep.gd")
 const SeedLevelCache := preload("res://tests/seed_level_cache.gd")
 const SHIP_RADIUS: float = 1.0
-## `test_box_debris_route.gd`'s two-route level: the short way runs down the
-## corridor from z -6 to -60 (104.5 m from the reactor to the start), the long
-## way round on the +x side (120.1 m). Entry 0 is a door across the corridor's
+## `test_box_debris_route.gd`'s two-route level, with the start room's back
+## wall moved to z 3 so the exit iris behind the start (#1957) is 3 m from it:
+## the short way runs down the corridor from z -6 to -60 (107.5 m from the
+## reactor to the exit), the long way round on the +x side (121.3 m). Entry 0 is a door across the corridor's
 ## near opening; entry 1 a rock in the far room's corner that blocks nothing.
 ## The countdown is a flat 60 s.
 const TWO_ROUTE_LEVEL: String = """{
 	"boxes": [
-		{"min": [-10.0, -6.0, -10.0], "max": [10.0, 6.0, 10.0]},
+		{"min": [-10.0, -6.0, -10.0], "max": [10.0, 6.0, 3.0]},
 		{"min": [-4.0, -4.0, -60.0], "max": [4.0, 4.0, -6.0]},
 		{"min": [-10.0, -6.0, -120.0], "max": [30.0, 6.0, -56.0]},
 		{"min": [6.0, -6.0, -10.0], "max": [30.0, 6.0, 10.0]},
@@ -39,7 +40,7 @@ const ROCK: int = 1
 const SPEED: float = 10.0
 ## 11.4 s of the 60 s countdown: 114 m, enough for the short way only.
 const TIGHT_MARGIN: float = 0.19
-## 6 s: too little even for the clear short way (104.5 m).
+## 6 s: too little even for the clear short way (107.5 m).
 const SLOW_MARGIN: float = 0.1
 ## The shipped margin: 48 s, enough for the long way too.
 const SHIPPED_MARGIN: float = 0.8
@@ -162,7 +163,7 @@ func test_held_entries_match_the_route_guard() -> String:
 func _held_by_the_guard(level: LevelDef, radius: float) -> Array[bool]:
 	var sim: Sim = Sim.new(0, 1)
 	sim.set_walls(level.union)
-	sim.set_start_pose(0, level.start_position(), Basis())
+	sim.set_start_pose(0, level.start_position(), RobotSpawn.facing_basis(level.start_facing_mm))
 	sim.ships[0].radius = radius
 	sim.ships[0].position = level.reactor.position()
 	var reactor: ReactorState = level.reactor.fresh_copy()

@@ -6,10 +6,11 @@ extends RefCounted
 ## fractions of their own countdowns, so the long level's fire lights later in
 ## seconds and neither lights after the escape is long over.
 
-## A straight tunnel from the start to a reactor `%s` metres away, with the
-## generated levels' countdown scaling (`data/gen/reactor.json`).
+## A straight tunnel from its back wall, where the exit iris sits 3 m behind the
+## start (#1957), to a reactor, with the generated levels' countdown scaling
+## (`data/gen/reactor.json`). `_level(metres)` puts the reactor `metres` from the iris.
 const TUNNEL: String = """{
-	"boxes": [{"min": [-5.0, -5.0, -%s], "max": [5.0, 5.0, 5.0]}],
+	"boxes": [{"min": [-5.0, -5.0, -%s], "max": [5.0, 5.0, 3.0]}],
 	"start": {"position": [0.0, 0.0, 0.0], "facing": [0.0, 0.0, -1.0]},
 	"robots": [],
 	"reactor": {"position": [0, 0, -%s], "radius": 2, "hull": 40, "meltdown_seconds": 90,
@@ -21,7 +22,7 @@ const LONG_M: int = 600
 
 
 static func _level(metres: int) -> LevelDef:
-	return LevelDef.parse_json(TUNNEL % [str(metres + 5), str(metres)])
+	return LevelDef.parse_json(TUNNEL % [str(metres + 5), str(metres - 3)])
 
 
 static func _plan(fraction: Array) -> DebrisPlan:

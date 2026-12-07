@@ -17,7 +17,7 @@
 				"final_hash",
 				"room_reverb_changed"
 			],
-			"expected_hash": 3126983713
+			"expected_hash": 3933338129
 		},
 		{
 			"id": "music_follows_alarm",
@@ -26,7 +26,7 @@
 				"final_hash",
 				"music_follows_alarm"
 			],
-			"expected_hash": 2803663058
+			"expected_hash": 2117591122
 		},
 		{
 			"id": "robot_voices",
@@ -35,7 +35,7 @@
 				"final_hash",
 				"robot_voices_heard"
 			],
-			"expected_hash": 3126983713
+			"expected_hash": 3933338129
 		},
 		{
 			"id": "engine_sound",
@@ -44,7 +44,7 @@
 				"final_hash",
 				"engine_follows_thrust"
 			],
-			"expected_hash": 3126983713
+			"expected_hash": 3933338129
 		},
 		{
 			"id": "room_tones",
@@ -53,7 +53,7 @@
 				"final_hash",
 				"room_tones_change"
 			],
-			"expected_hash": 2803663058
+			"expected_hash": 2117591122
 		},
 		{
 			"id": "shaft_sounds",

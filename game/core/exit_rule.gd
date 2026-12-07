@@ -2,7 +2,9 @@ class_name ExitRule
 extends RefCounted
 
 ## The level's exit and how a run ends (RUN-3, RUN-7). The exit is the entrance:
-## a sphere around each ship's start position, `ReactorState.exit_radius_mm` wide.
+## a sphere `ReactorState.exit_radius_mm` wide around the iris set into the wall
+## behind each ship's start (`Sim.exit_point`, #1957), small enough that the
+## ship is at the ring when it escapes. In open space it is around the start.
 ## It does nothing until the reactor dies. While the meltdown countdown runs, a
 ## ship whose centre ends a tick inside it escapes; when the countdown reaches
 ## zero, every ship still in the level is lost. In any level, with or without a
@@ -64,7 +66,7 @@ static func _apply_exit(sim: Sim, events: Array[SimEvent]) -> void:
 		if reactor.meltdown_ticks_left <= 0:
 			ship.hull = 0.0
 			events.append(SimEvent.new(SimEvent.Kind.SHIP_LOST_IN_MELTDOWN, i))
-		elif ship.position.distance_squared_to(sim.start_positions[i]) <= radius * radius:
+		elif ship.position.distance_squared_to(sim.exit_point(i)) <= radius * radius:
 			ship.escaped = true
 			# Parked where it left, so nothing reading velocity sees it drift.
 			ship.velocity = Vector3.ZERO

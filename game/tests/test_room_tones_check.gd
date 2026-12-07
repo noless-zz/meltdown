@@ -7,7 +7,7 @@ extends RefCounted
 
 const CHECK_SCRIPT: String = "res://acceptance/checks/room_tones_check.gd"
 const REPLAY: String = "res://acceptance/replays/bot_g2_escape_alarm.replay"
-const PINNED_HASH: int = 2803663058
+const PINNED_HASH: int = 2117591122
 
 
 static func _check() -> GDScript:

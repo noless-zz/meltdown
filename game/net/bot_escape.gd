@@ -3,8 +3,8 @@ extends RefCounted
 
 ## The bot pilot's last two steps in a level with a reactor (RUN-2, RUN-3,
 ## DEV-6, #360): once no live robot is in reach it routes to the reactor and
-## shoots it down, and once the reactor is destroyed it races back to its
-## start position, the exit, before the meltdown countdown runs out.
+## shoots it down, and once the reactor is destroyed it races back to the
+## exit iris behind its start, before the meltdown countdown runs out.
 ##
 ## Kept apart from `BotPilot`, which is at its size limit. Only reads the sim
 ## and answers with a `ShipInput`, as a pilot's controllers would (MP-2). No
@@ -116,7 +116,7 @@ func _reactor_input(ship: ShipState) -> ShipInput:
 
 ## Races along the route to the exit: full thrust, the afterburner while the
 ## ship is short of the speed wanted and energy allows (the sim locks it out
-## when the pool runs dry), braking before each corner. A robot in sight gets
+## when the pool runs dry), braking before each corner and before the exit. A robot in sight gets
 ## the nose and a shot when in the cone; thrust is in ship space, so that
 ## never slows the run.
 func _escape_input(ship: ShipState, target: RobotState, in_sight: bool) -> ShipInput:
@@ -127,9 +127,9 @@ func _escape_input(ship: ShipState, target: RobotState, in_sight: bool) -> ShipI
 	var wanted: Vector3 = Vector3.ZERO
 	var speed: float = ESCAPE_SPEED
 	if distance > 0.0:
-		if waypoint != exit:
-			# Slow enough at the opening to turn without striking the wall.
-			speed = minf(ESCAPE_SPEED, BotPilot.CORNER_SPEED + sqrt(2.0 * BRAKING * distance))
+		# Slow enough at an opening to turn without striking the wall, and at
+		# the exit, which is set into a wall (#1957), to reach it unhurt.
+		speed = minf(ESCAPE_SPEED, BotPilot.CORNER_SPEED + sqrt(2.0 * BRAKING * distance))
 		wanted = offset / distance * speed
 	var push: Vector3 = ((wanted - ship.velocity) * ESCAPE_THRUST_GAIN).limit_length(1.0)
 	var along: float = ship.velocity.dot(offset / distance) if distance > 0.0 else 0.0
@@ -171,9 +171,9 @@ func _weigh_fire() -> void:
 			return
 
 
-## The exit: this ship's start position (`ExitRule`).
+## The exit: the iris behind this ship's start (`Sim.exit_point`, #1957).
 func exit_point() -> Vector3:
-	return _sim.start_positions[_ship_index]
+	return _sim.exit_point(_ship_index)
 
 
 ## Whether a shot from `ship`'s longest-reaching primary weapon, fired at the intact

@@ -36,7 +36,7 @@ static func failures(level: LevelDef, ship_radius: float, start_box: int,
 	if reached.is_empty():
 		found.append("reactor: box %d holds it but cannot be reached from start box %d" % [holding[0], start_box])
 		return found
-	var path_mm: int = EscapePath.length_mm(level.union, reactor.position(), level.start_position())
+	var path_mm: int = EscapePath.length_mm(level.union, reactor.position(), ExitIrisPoint.of_level(level))
 	if path_mm == EscapePath.UNREACHABLE:
 		found.append("escape: no path from the reactor in box %d to the exit" % reached[0])
 		return found

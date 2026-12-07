@@ -7,7 +7,8 @@ extends RefCounted
 ## and a 4 m tunnel off it, with and without a loop round the tunnel's middle.
 
 const SHIP_RADIUS: float = 1.0
-## The start in the room, the reactor deep in the tunnel.
+## The start in the room, 2 m in front of the exit iris in its back wall
+## (#1957), the reactor deep in the tunnel.
 const ENDS: String = """
 	"start": {"position": [0.0, 0.0, -2.0], "facing": [0.0, 0.0, -1.0]},
 	"robots": [],
@@ -53,7 +54,7 @@ func _known_route(level: LevelDef) -> bool:
 	for box: int in level.union.boxes.size():
 		all.append(box)
 	var route: KnownRoute = KnownRoute.find(level.union, all, level.reactor.position(),
-			level.start_position(), level.debris, SHIP_RADIUS)
+			ExitIrisPoint.of_level(level), level.debris, SHIP_RADIUS)
 	return route.length_mm != EscapePath.UNREACHABLE
 
 
@@ -125,7 +126,7 @@ func test_the_guard_rule_holds_the_slab_only_on_the_dead_end() -> String:
 func test_a_split_that_lengthens_the_escape_fails_the_check() -> String:
 	var level: LevelDef = _level(ROOM + ", " + TUNNEL + ", " + LOOP, SLAB)
 	var clear_mm: int = EscapePath.length_mm(level.union, level.reactor.position(),
-			level.start_position())
+			ExitIrisPoint.of_level(level))
 	var countdown: float = level.reactor.meltdown_ticks_for_path(clear_mm) \
 			/ float(ReactorState.TICKS_PER_SECOND)
 	# Just over the clear escape at 10 m/s.

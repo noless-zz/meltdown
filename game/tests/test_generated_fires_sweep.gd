@@ -186,7 +186,7 @@ func _meltdown(level: LevelDef, radius: float, fires: Array[int]) -> String:
 		return ""
 	var sim: Sim = Sim.new(0, 1)
 	sim.set_walls(level.union)
-	sim.set_start_pose(0, level.start_position(), Basis())
+	sim.set_start_pose(0, level.start_position(), RobotSpawn.facing_basis(level.start_facing_mm))
 	sim.ships[0].radius = radius
 	sim.ships[0].position = level.reactor.position()
 	var reactor: ReactorState = level.reactor.fresh_copy()

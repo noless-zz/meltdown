@@ -54,7 +54,7 @@ static func _ship_losing_route(sim: Sim, explored: Array[int], index: int) -> in
 		var ship: ShipState = sim.ships[i]
 		if ship.hull <= 0.0 or ship.escaped:
 			continue
-		var exit: Vector3 = sim.start_positions[i]
+		var exit: Vector3 = sim.exit_point(i)
 		if not _has_route(sim, explored, ship, exit, now):
 			continue
 		if not _has_route(sim, explored, ship, exit, then):

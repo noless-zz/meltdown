@@ -8,10 +8,14 @@ extends RefCounted
 ## the hash. Pure data and arithmetic (ARC-1, ARC-2).
 
 ## Start position and orientation of each ship, by ship index. `Sim` exposes
-## these as `start_positions` and `start_orientations`; the exit rule and the
-## escape path read them, since the exit is the entrance.
+## these as `start_positions` and `start_orientations`; each ship's exit is
+## worked out from them (`exit_point`), since the exit is the entrance.
 var positions: Array[Vector3] = []
 var orientations: Array[Basis] = []
+## Each ship's exit, found once from `_exits_walls` and the start poses; emptied
+## whenever a pose changes. Derived from the walls and starts, so never hashed.
+var _exits: Array[Vector3] = []
+var _exits_walls: BoxUnion = null
 
 
 ## Takes every ship's current pose as its start. Called when the ships are
@@ -20,6 +24,7 @@ var orientations: Array[Basis] = []
 func record(ships: Array[ShipState]) -> void:
 	positions.clear()
 	orientations.clear()
+	_exits.clear()
 	for ship: ShipState in ships:
 		positions.append(ship.position)
 		orientations.append(ship.orientation)
@@ -28,10 +33,26 @@ func record(ships: Array[ShipState]) -> void:
 func set_pose(index: int, position: Vector3, orientation: Basis) -> void:
 	positions[index] = position
 	orientations[index] = orientation
+	_exits.clear()
 
 
-## False only while the meltdown countdown runs: the start is then the exit, so
-## a reset would be an instant escape instead of the flight back RUN-3 asks for.
+## Where ship `index` escapes (RUN-3, #1957): the iris set into the wall straight
+## behind its start (`ExitIrisPoint`), which the generator, the validator and
+## the view find from the same walls and start. In open space, or with a start
+## that has no wall behind it, the start itself, as before #1957.
+func exit_point(index: int, walls: BoxUnion) -> Vector3:
+	if walls == null:
+		return positions[index]
+	if _exits.size() != positions.size() or _exits_walls != walls:
+		_exits.clear()
+		_exits_walls = walls
+		for i: int in positions.size():
+			_exits.append(ExitIrisPoint.find(walls, positions[i], -orientations[i].z))
+	return _exits[index]
+
+
+## False only while the meltdown countdown runs: the start is then a few metres
+## from the exit, so a reset would skip the flight back RUN-3 asks for.
 static func allowed(reactor: ReactorState) -> bool:
 	return reactor == null or not reactor.destroyed or reactor.meltdown_ticks_left <= 0
 

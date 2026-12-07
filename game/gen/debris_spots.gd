@@ -8,7 +8,7 @@ extends RefCounted
 
 
 ## The spots an entry may be centred on: the centre of every box of every module
-## the shortest route from the reactor to the start passes through, then the
+## the shortest route from the reactor to the exit iris passes through, then the
 ## centre of every opening between two such boxes, each in box order and each
 ## spot once. Empty without a reactor or a route.
 static func escape_spots(generator: MineGenerator, level: LevelDef,
@@ -20,7 +20,7 @@ static func escape_spots(generator: MineGenerator, level: LevelDef,
 	for box: int in generator.min_mm.size():
 		all.append(box)
 	var route: KnownRoute = KnownRoute.find(level.union, all, level.reactor.position(),
-		level.start_position(), null, ship_radius)
+		ExitIrisPoint.of_level(level), null, ship_radius)
 	if route.length_mm == EscapePath.UNREACHABLE:
 		return spots
 	var on_route: Array[bool] = route_boxes(generator, route.points_mm)

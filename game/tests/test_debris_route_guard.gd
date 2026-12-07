@@ -25,8 +25,10 @@ func _tunnel_replay() -> Replay:
 	var boxes: Array = _tunnel_boxes()
 	replay.set_boxes(boxes[0], boxes[1])
 	replay.set_start_pose(0, Vector3(0, 0, -2), Vector3(0, 0, -1))
+	# The exit iris is in the room's back wall at z 0 (#1957); a 1.5 m exit
+	# holds a ship of 1 m pressed against it.
 	replay.reactor = ReactorState.parse_json('{"position": [0, 0, -66], "radius": 2,'
-		+ ' "hull": 8, "meltdown_seconds": 60, "exit_radius": 1}')
+		+ ' "hull": 8, "meltdown_seconds": 60, "exit_radius": 1.5}')
 	replay.debris = MeltdownDebris.parse_json('[{"position": [0, 0, -9], "radius": 1.5,'
 		+ ' "after_seconds": 0.1}]')
 	var loadout: ShipLoadout = ShipLoadout.new()
@@ -56,8 +58,9 @@ func _ring() -> BoxUnion:
 	return BoxUnion.new(boxes)
 
 
-## One tick in, on the ring: the start (and exit) at (0, 0, -1), the ship parked
-## in the far room and the reactor already dead, with `debris_text`.
+## One tick in, on the ring: the start at (0, 0, -1) and the exit iris behind
+## it at (0, 0, 0), the ship parked in the far room and the reactor already
+## dead, with `debris_text`.
 func _ring_sim(debris_text: String) -> Sim:
 	var sim: Sim = Sim.new(397, 1)
 	sim.set_walls(_ring())
@@ -95,7 +98,7 @@ func _all_boxes(walls: BoxUnion) -> Array[int]:
 
 func _route(sim: Sim) -> KnownRoute:
 	return KnownRoute.find(sim.walls, _all_boxes(sim.walls), sim.ships[0].position,
-		sim.start_positions[0], sim.debris, SHIP_RADIUS)
+		sim.exit_point(0), sim.debris, SHIP_RADIUS)
 
 
 func test_an_entry_sealing_the_only_tunnel_is_skipped_and_the_ship_escapes() -> String:
@@ -113,7 +116,7 @@ func test_an_entry_sealing_the_only_tunnel_is_skipped_and_the_ship_escapes() -> 
 	var sealed: MeltdownDebris = sim.debris.fresh_copy()
 	sealed.elapsed_ticks = 60
 	var route: KnownRoute = KnownRoute.find(sim.walls, _all_boxes(sim.walls), Vector3(0, 0, -40),
-		sim.start_positions[0], sealed, SHIP_RADIUS)
+		sim.exit_point(0), sealed, SHIP_RADIUS)
 	if route.length_mm != EscapePath.UNREACHABLE:
 		return "the entry would not have sealed the tunnel, the test proves nothing"
 	# One held event, for this ship and this entry, on the tick it fell due.

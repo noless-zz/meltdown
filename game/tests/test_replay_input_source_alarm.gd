@@ -9,7 +9,7 @@ extends RefCounted
 
 const ALARM_REPLAY: String = "res://acceptance/replays/bot_g2_escape_alarm.replay"
 ## The hash m6's `music_follows_alarm` step pins (suites/m6/sound.json).
-const PINNED_HASH: int = 2803663058
+const PINNED_HASH: int = 2117591122
 
 
 static func _fly(replay: Replay) -> LocalSession:
