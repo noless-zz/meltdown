@@ -109,6 +109,7 @@ static func draw_looks(runner: AcceptanceRunner, scene: Dictionary, camera: Came
 		if view != null:
 			view.cull(to_level.origin, to_level.basis)
 		RenderingServer.camera_set_transform(camera.get_camera_rid(), global_pose)
+		AcceptanceEyeImage.pose_mirror(camera, global_pose)  # The eye mirror sees the same pose (#1935).
 		if lamp != null and pose != "flight":
 			RenderingServer.instance_set_transform(lamp.get_instance(), global_pose.translated_local(Vector3(0.0, -0.25, 0.0)))
 		for look: String in LOOKS:
@@ -128,6 +129,7 @@ static func draw_looks(runner: AcceptanceRunner, scene: Dictionary, camera: Came
 	if lamp != null:
 		RenderingServer.instance_set_transform(lamp.get_instance(), lamp.global_transform)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), kept_camera)
+	AcceptanceEyeImage.pose_mirror(camera, kept_camera)  # The eye mirror sees the same pose (#1935).
 	if view != null:
 		var back: Transform3D = root.global_transform.affine_inverse() * kept_camera
 		view.cull(back.origin, back.basis)
