@@ -57,9 +57,12 @@ var measure_seconds: float = 0.0
 var samples: Dictionary[String, Array] = {}
 var draw_calls: Array[float] = []
 var clock: Clock = Clock.new()
+## Each measured frame as a row, for the over-budget lines (#1953).
+var over_budget: AcceptanceOverBudgetLog = AcceptanceOverBudgetLog.load_file()
 
 var _main: Node = null
 var _seen_seconds: float = 0.0
+var _seen_frames: int = 0
 var _times: RenderFrameTimes = RenderFrameTimes.new()
 ## The last finished frame's [script, tick, robots] ms, taken when it was drawn.
 var _last: Array[float] = []
@@ -95,27 +98,35 @@ func add_frame(frame_seconds: float) -> void:
 	if not frame_seconds > 0.0 or _seen_seconds >= settle_seconds + measure_seconds:
 		return
 	_seen_seconds += frame_seconds
+	_seen_frames += 1
+	var counted: Array = over_budget.read_counters()  # Every frame, so a measured frame's counts are its own.
 	if _seen_seconds <= settle_seconds or _last.is_empty():
 		return
 	var draw_ms: float = 0.0
 	if _viewport.is_valid():
 		draw_ms = RenderFrameTimes.cpu_ms_of(0.0, 0.0, RenderingServer.get_frame_setup_time_cpu(),
 			RenderingServer.viewport_get_measured_render_time_cpu(_viewport))
-	add(_last[1], _last[2], _last[0], draw_ms)
+	var parts: Dictionary = add(_last[1], _last[2], _last[0], draw_ms)
 	var calls: float = RenderStats.read_draw_calls()
 	if calls >= 0.0:
 		draw_calls.append(calls)
+	var gpu: float = RenderFrameTimes.read_gpu_ms(_viewport) if _viewport.is_valid() else 0.0
+	over_budget.add(_seen_frames, _seen_seconds, frame_seconds * 1000.0, parts,
+		gpu if AcceptanceCpuGpuTimes.reported(gpu) else AcceptanceOverBudgetLog.NOT_READ, calls, counted[0], counted[1])
 
 
 ## Records one frame's parts in ms. `script_ms` is every script's `_process`,
 ## the simulation included; 0 or less means it was not read, as for `draw_ms`.
-func add(tick_ms: float, robots_ms: float, script_ms: float, draw_ms: float) -> void:
-	(samples[PART_TICK] as Array).append(maxf(tick_ms, 0.0))
-	(samples[PART_ROBOTS] as Array).append(maxf(robots_ms, 0.0))
+## Returns the parts recorded, by part name.
+func add(tick_ms: float, robots_ms: float, script_ms: float, draw_ms: float) -> Dictionary:
+	var parts: Dictionary = {PART_TICK: maxf(tick_ms, 0.0), PART_ROBOTS: maxf(robots_ms, 0.0)}
 	if AcceptanceCpuGpuTimes.reported(script_ms):
-		(samples[PART_VIEW] as Array).append(maxf(script_ms - maxf(tick_ms, 0.0), 0.0))
+		parts[PART_VIEW] = maxf(script_ms - maxf(tick_ms, 0.0), 0.0)
 	if AcceptanceCpuGpuTimes.reported(draw_ms):
-		(samples[PART_DRAW] as Array).append(draw_ms)
+		parts[PART_DRAW] = draw_ms
+	for part: String in parts:
+		(samples[part] as Array).append(parts[part])
+	return parts
 
 
 ## Stops timing: the simulation loses its clock and the signals are let go.
