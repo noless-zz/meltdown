@@ -1,5 +1,5 @@
 class_name HubText
-extends RefCounted
+extends HubTextState
 
 ## The hub as lines of text with a selected row (CRW-2, CRF-3, CRF-4, #1058), so
 ## a hub panel only draws lines: stick up and down calls `move`, left and right
@@ -17,51 +17,8 @@ extends RefCounted
 ## does. The Workbench has two faces, its tree and the Parts Locker (`face`, #1413).
 ##
 ## Fewer words on a screen (#1300): see `HubTextRows`. Pointing at a station's
-## drawing: see `HubTextAim`.
-
-const ACTION_CRAFT: String = "craft"
-const ACTION_FIT: String = "fit"
-## Takes an upgrade fitted elsewhere into the row's slot (#1336).
-const ACTION_MOVE: String = "move"
-const ACTION_LAUNCH: String = "launch"
-## Launch while a run waits: asks before scrapping it (#1547); a second confirm launches.
-const ACTION_LAUNCH_ASK: String = "launch_ask"
-const ACTION_RESUME: String = "resume"
-## Unmounts every fitted upgrade at once (#1357).
-const ACTION_STRIP: String = "strip"
-## Switches the Workbench between its tree and its Parts Locker (#1413).
-const ACTION_FACE: String = "face"
-## The actions whose press only changes what a station shows, never the model:
-## a Fitting Bay slot's item list and the Workbench's other face.
-const VIEW_ACTIONS: Array[String] = ["slot", ACTION_FACE]
-## Upgrade kind that fits each slot kind; a kind not listed offers no upgrade.
-## A part slot (#1094) takes only upgrades of its own kind.
-const FITS: Dictionary[String, String] = {"primary": "weapon", "secondary": "secondary", "utility": "module",
-	"shield": "shield", "hull": "hull", "engine": "engine"}
-
-var model: HubModel
-## Index into `model.pages()` of the page shown.
-var page: int = 0
-## Index among the current page's selectable rows; -1 when it has none.
-var row: int = 0
-## The station in use (a key of `HubStationPages.STATIONS`), or "" for the pages.
-var station: String = ""
-## The loadout section the last successful launch press gave; {} before one.
-var launched: Dictionary = {}
-## The action the last successful resume press gave (`{"resume": true}`); {} before one.
-var resumed: Dictionary = {}
-## Index into the rows (`lines()` without the title) of the first one shown.
-var top: int = 0
-## The Fitting Bay's chosen slot (`HubFitBay`, #1366), or "" while picking one.
-var fit_slot: String = ""
-## The Workbench's face (`HubLocker.TREE` or `LOCKER`); view state, never saved.
-var face: String = HubLocker.TREE
-## The station's rows and the tree's layout between steps (#1537, #1568).
-var keep: HubTextKeep = HubTextKeep.new()
-## The node the Workbench tree's window stays on while the aim selects (#1710),
-## or null to follow the selection: a window that scrolled to each node the aim
-## reached slid the next node under the ray, and the selection with it.
-var window_on: Variant = null
+## drawing: see `HubTextAim`. The view state and the actions' names:
+## `HubTextState`. Where the selection lands on a change: `HubTextChoose`.
 
 
 func _init(p_model: HubModel) -> void:
@@ -76,19 +33,8 @@ func page_id() -> String:
 
 ## Uses station `id`'s rows from now on and selects its first row; an unknown id
 ## goes back to the pages.
-## The rows already read are kept (`HubTextKeep`): choosing changes no model.
 func choose_station(id: String) -> void:
-	if model.launch_asking:
-		keep.forget()  # The Launch rows stop asking.
-	model.launch_asking = false  # Coming back to Launch asks again from the first step.
-	station = id if HubStationPages.STATIONS.has(id) else ""
-	fit_slot = ""
-	face = HubLocker.TREE
-	_first_row()
-	if shows_tree() and not keep.bench_pages(model).is_empty():
-		HubBenchPages.turn_to(self, keep.bench_pages(model)[0])  # The first branch's page (#1771).
-	elif HubLocker.shows(model, station):
-		move(1)  # On the first upgrade; the face switch is one row up.
+	HubTextChoose.station(self, id)
 
 
 ## Back from a station to the pages, on the page shown before.
@@ -198,11 +144,7 @@ func page_shown() -> int:
 ## Shows Workbench face `p_face` with node or Locker item `id` selected (else
 ## the first row), the tree's window on `window` (`HubCraftTree.drawing`) or following it.
 func show_on(p_face: String, id: String, window: Variant = null) -> void:
-	face = p_face
-	_first_row()
-	row = maxi(row, HubBenchPages.selectable_index(rows(), id))
-	window_on = window
-	scroll()
+	HubTextChoose.show_face(self, p_face, id, window)
 
 
 ## Pointing at Locker item `id` (a tile) selects its row (`HubTextAim.point_item`).
@@ -218,10 +160,7 @@ func selected_row() -> Dictionary:
 
 ## Stick left with a bay slot chosen: back to the ship, on that slot; false otherwise.
 func back() -> bool:
-	if fit_slot == "":
-		return false
-	select_slot("", fit_slot)
-	return true
+	return HubTextChoose.back(self)
 
 
 ## The bay slot or tree node at `at`, or "" (`HubTextAim.slot_at`).
@@ -263,12 +202,7 @@ func door() -> Array[Dictionary]:
 
 ## Chooses bay slot `chosen` ("" for none) and selects slot `slot`'s row, or the first.
 func select_slot(chosen: String, slot: String) -> void:
-	fit_slot = chosen
-	_first_row()
-	var index: int = HubFitBay.selectable_index(rows(), slot)
-	if index >= 0:
-		row = index
-		scroll()
+	HubTextChoose.select_slot(self, chosen, slot)
 
 
 ## Every row of the current page or station (`HubTextRows.listed`).
@@ -292,10 +226,7 @@ func _selectable() -> Array[int]:
 
 ## Selects the first selectable row and shows the top of the rows.
 func _first_row() -> void:
-	window_on = null
-	row = 0 if not _selectable().is_empty() else -1
-	top = 0
-	scroll()
+	HubTextChoose.first_row(self)
 
 
 ## Index into the rows (`lines()` without the title) of the selection's last
