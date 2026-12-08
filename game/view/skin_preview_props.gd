@@ -8,16 +8,19 @@ extends RefCounted
 ## mine view of `preview_views.json`:
 ##
 ##     "props": [{"kind": "robot" | "pickup" | "hazard", "id": "<name>",
-##       "position": [x, y, z], "radius": metres (hazards only, optional)}]
+##       "position": [x, y, z], "radius": metres (hazards only, optional),
+##       "turn_deg": degrees (robots only, optional)}]
 ##
 ## A robot's id is a robot data file (`data/robots/<id>.json`) and it faces
-## the camera, awake and unhurt. A pickup's id is a part of the salvage look
+## the camera, awake and unhurt; `turn_deg` turns it that far to its left
+## about its up from there (90 shows its right side, 180 its back), so a
+## skin pack can be judged on every side of it (#1984). A pickup's id is a part of the salvage look
 ## (`view/salvage_look.json`). A hazard's id is one of `HAZARDS`, meltdown
 ## debris in the look it has in the game. Presentation only (ARC-3, MP-2): the
 ## states built here belong to no simulation and nothing reads them back.
 
 const KINDS: Array[String] = ["robot", "pickup", "hazard"]
-const KEYS: Array[String] = ["kind", "id", "position", "radius"]
+const KEYS: Array[String] = ["kind", "id", "position", "radius", "turn_deg"]
 const ROBOT_DIR: String = "res://data/robots"
 ## Hazard id to the debris entry drawn for it: a fire burning since its fall,
 ## or a rock in its warning look, about to fall.
@@ -29,7 +32,7 @@ const DEFAULT_RADIUS_M: float = 0.8
 
 
 ## The checked props of a view (`raw` is its "props" value, or null for none):
-## [{"kind", "id", "position": Vector3, "radius": float}], or a String naming
+## [{"kind", "id", "position": Vector3, "radius": float, "turn_deg": float}], or a String naming
 ## the problem.
 static func parse(raw: Variant) -> Variant:
 	var props: Array[Dictionary] = []
@@ -66,6 +69,7 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3) -> Str
 					return "robot %s: %s" % [prop["id"], def.error]
 				var facing: Basis = Basis.IDENTITY if eye.is_equal_approx(position) \
 						else Basis.looking_at(eye - position, Vector3.UP)
+				facing = facing * Basis(Vector3.UP, deg_to_rad(float(prop["turn_deg"])))
 				var robot: RobotState = RobotState.new(def, position, facing)
 				robot.awake = true  # Awake, so its eye is lit as when it hunts the ship.
 				robots.append(robot)
@@ -129,5 +133,12 @@ static func _prop(raw: Variant, pickup_parts: Dictionary) -> Variant:
 		if not (data["radius"] is float or data["radius"] is int) or float(data["radius"]) <= 0.0:
 			return "\"radius\" must be a number above 0"
 		radius = float(data["radius"])
+	var turn: float = 0.0
+	if data.has("turn_deg"):
+		if kind != "robot":
+			return "\"turn_deg\" is only for a robot"
+		if not (data["turn_deg"] is float or data["turn_deg"] is int):
+			return "\"turn_deg\" must be a number"
+		turn = float(data["turn_deg"])
 	return {"kind": kind, "id": id, "position": Vector3(float(position[0]), float(position[1]), float(position[2])),
-		"radius": radius}
+		"radius": radius, "turn_deg": turn}
