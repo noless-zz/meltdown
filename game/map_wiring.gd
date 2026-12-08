@@ -137,6 +137,7 @@ func update(session: LocalSession, delta_seconds: float, shared: ClickHold = nul
 	if comfort_preset > 0:
 		hologram.sweep().set_preset(comfort_preset)
 		hologram.draw_in().set_preset(comfort_preset)
+		hologram.shimmer().set_preset(comfort_preset)
 	hologram.advance_effects(delta_seconds)
 
 

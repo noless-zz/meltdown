@@ -9,7 +9,7 @@ extends RefCounted
 const LEVEL_FILE: String = "res://data/levels/g2_level.json"
 const FRAME: float = 1.0 / 60.0
 const SWITCHES: String = "{\"1\": true, \"2\": true, \"3\": true, \"4\": true, \"custom\": true}"
-const GOOD: String = "{\"sweep_seconds\": 0.6, \"sweep_band\": 0.2, \"sweep_strength\": 0.8, \"preset_1_strength\": 0.4, \"draw_in_seconds\": 0.8, \"sweep_on\": %s, \"draw_in_on\": %s}" % [SWITCHES, SWITCHES]
+const GOOD: String = "{\"sweep_seconds\": 0.6, \"sweep_band\": 0.2, \"sweep_strength\": 0.8, \"preset_1_strength\": 0.4, \"draw_in_seconds\": 0.8, \"shimmer_depth\": 0.05, \"shimmer_hz\": 0.6, \"sweep_on\": %s, \"draw_in_on\": %s, \"shimmer_on\": %s}" % [SWITCHES, SWITCHES, SWITCHES]
 
 
 func _g2() -> BoxUnion:
