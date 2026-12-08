@@ -176,6 +176,7 @@ static func _check_shaft_choice(rig: Node3D, hand: String) -> String:
 	var run: RunWiring = RunWiring.new(RUN_SEED, null, func() -> int: return 77)
 	var choice: ShaftChoiceWiring = ShaftChoiceWiring.new()
 	choice.attach(rig)
+	choice.dig = null  # Drives the panel alone, without the dig before it (#1959, test_dig_scene.gd).
 	if not choice.open(run, {}) or choice.model.kinds != PINNED_OFFER:
 		return "the panel did not open on the pinned offer"
 	_shaft_frame(choice, run, _values(hand))

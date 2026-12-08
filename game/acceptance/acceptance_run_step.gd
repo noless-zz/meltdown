@@ -42,6 +42,8 @@ const CHECK_MENU_AT_SHAFT: String = "menu_at_shaft"
 const CHECK_AIM_RAY_TARGETS: String = "aim_ray_targets"
 ## The hangar door's first-mine step picks among the next run's first offer (#1920).
 const CHECK_DOOR_FIRST_MINE: String = "door_first_mine"
+## The check file's check that watches the carrier dig behind the shaft choice (#1959).
+const CHECK_DIG_SCENE: String = "dig_scene"
 ## The checks that press on to the run's next level; a step lists at most one.
 const MOVING_CHECKS: Array[String] = [AcceptanceStep.CHECK_RUN_ADVANCES, AcceptanceStep.CHECK_SHAFT_CHOICE,
 	AcceptanceStep.CHECK_COMPONENTS_BANK, AcceptanceStep.CHECK_CREW_JOINS,
@@ -120,10 +122,10 @@ static func plan_for(run_seed: int) -> RunPlan:
 ## Before a step flies: a run step's run becomes the scene's, kept in memory
 ## only (no profile is read or saved); any other step flies without a run.
 ## The run has the shipped shafts only for a shaft_choice, suspend_resume,
-## shaft_choice_look, shaft_sounds, menu_at_shaft, aim_ray_targets or
-## door_first_mine step (#990, #1107, #1320, #1455, #1450, #1520, #1920); the
-## run_advances step pins the run's own level order, as a run without a shaft
-## file flies it. A step with `next_replay` (#1065) has the shafts and flies
+## shaft_choice_look, shaft_sounds, menu_at_shaft, aim_ray_targets,
+## door_first_mine or dig_scene step (#990, #1107, #1320, #1455, #1450, #1520,
+## #1920, #1959); the run_advances step pins the run's own level order, as a
+## run without a shaft file flies it. A step with `next_replay` (#1065) has the shafts and flies
 ## with drops on, as does a step with the collected check.
 static func begin(main: Node, step: AcceptanceStep) -> void:
 	AcceptancePickupCounts.begin(main)  # Each step counts only its own pickups and rescues (#1861).
@@ -136,7 +138,7 @@ static func begin(main: Node, step: AcceptanceStep) -> void:
 		step.has_check(AcceptanceStep.CHECK_SHAFT_CHOICE) or step.has_check(AcceptanceStep.CHECK_SUSPEND_RESUME)
 		or step.has_check(CHECK_SHAFT_CHOICE_LOOK) or step.has_check(CHECK_SHAFT_SOUNDS)
 		or step.has_check(CHECK_MENU_AT_SHAFT) or step.has_check(CHECK_AIM_RAY_TARGETS)
-		or step.has_check(CHECK_DOOR_FIRST_MINE) or flies_on) \
+		or step.has_check(CHECK_DOOR_FIRST_MINE) or step.has_check(CHECK_DIG_SCENE) or flies_on) \
 		if step.run_seed != AcceptanceStep.NO_SEED else null
 	if level_start.run != null and level_start.run.shafts != null:
 		# Every replay was recorded on the plain first level, from before the

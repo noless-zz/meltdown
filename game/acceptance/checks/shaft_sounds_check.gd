@@ -51,6 +51,8 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	var choice: ShaftChoiceWiring = destroyed.escape.choice
 	if not choice.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "A on the escape screen did not open the shaft choice"]
+	if not AcceptanceShaftChoiceCheck.wait_for_panel(main, choice):
+		return [AcceptanceReport.RESULT_FAIL, "the shaft panel never showed after the dig"]
 	if choice.sounds == null:
 		return [AcceptanceReport.RESULT_FAIL, "the shaft choice has no sounds"]
 	if choice.sounds.table.error != "":
