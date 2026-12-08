@@ -5,7 +5,7 @@ extends RefCounted
 ## higher than the others, each preset can be switched off in data, and a bad
 ## value is refused with the field named and every effect off.
 
-const GOOD: String = "{\"sweep_seconds\": 0.6, \"sweep_band\": 0.2, \"sweep_strength\": 0.8, \"preset_1_strength\": 0.4, \"draw_in_seconds\": 0.8, \"sweep_on\": {\"1\": true, \"2\": true, \"3\": true, \"4\": true, \"custom\": true}, \"draw_in_on\": {\"1\": true, \"2\": true, \"3\": true, \"4\": true, \"custom\": true}}"
+const GOOD: String = "{\"sweep_seconds\": 0.6, \"sweep_band\": 0.2, \"sweep_strength\": 0.8, \"preset_1_strength\": 0.4, \"draw_in_seconds\": 0.8, \"shimmer_depth\": 0.05, \"shimmer_hz\": 0.6, \"sweep_on\": {\"1\": true, \"2\": true, \"3\": true, \"4\": true, \"custom\": true}, \"draw_in_on\": {\"1\": true, \"2\": true, \"3\": true, \"4\": true, \"custom\": true}, \"shimmer_on\": {\"1\": false, \"2\": false, \"3\": true, \"4\": true, \"custom\": false}}"
 
 
 func test_the_shipped_file_loads_with_preset_1_on_and_lower() -> String:
@@ -109,4 +109,43 @@ func test_the_draw_in_time_and_switches_are_read_and_checked() -> String:
 			return "a refused file still draws in"
 	if not is_equal_approx(MapEffects.parse(GOOD.replace("\"draw_in_seconds\": 0.8", "\"draw_in_seconds\": 0")).draw_in_seconds_for(2), 0.0):
 		return "0 s is refused"
+	return ""
+
+
+## #1998: the shimmer's depth, speed and per-preset switch are data, held to
+## a slight, slow shimmer: at most a tenth of the brightness, at most 2 Hz.
+func test_the_shimmer_is_off_on_presets_1_and_2_and_its_limits_are_held() -> String:
+	var shipped: MapEffects = MapEffects.load_file()
+	if shipped.error != "":
+		return shipped.error
+	for number: int in [1, 2]:
+		if shipped.shimmer_depth_for(number) != 0.0:
+			return "the shipped shimmer is on preset %d; the issue wants it off there" % number
+	for number: int in [3, 4]:
+		if shipped.shimmer_depth_for(number) <= 0.0:
+			return "the shipped shimmer is off on preset %d; the issue wants it on there" % number
+	if shipped.shimmer_depth > 0.1 or shipped.shimmer_hz > 2.0:
+		return "the shipped shimmer is %s deep at %s Hz, past 0.1 or 2 Hz" % [shipped.shimmer_depth, shipped.shimmer_hz]
+	var good: MapEffects = MapEffects.parse(GOOD)
+	if good.error != "" or not is_equal_approx(good.shimmer_depth_for(3), 0.05) \
+			or not is_equal_approx(good.shimmer_hz, 0.6) or good.shimmer_depth_for(5) != 0.0:
+		return "GOOD read as %s deep on 3, %s Hz, %s on custom (%s)" \
+				% [good.shimmer_depth_for(3), good.shimmer_hz, good.shimmer_depth_for(5), good.error]
+	var cases: Dictionary = {
+		GOOD.replace("\"shimmer_depth\": 0.05", "\"shimmer_depth\": 0.2"): "\"shimmer_depth\" is 0.2",
+		GOOD.replace("\"shimmer_depth\": 0.05", "\"shimmer_depth\": -0.01"): "\"shimmer_depth\" is -0.01",
+		GOOD.replace("\"shimmer_hz\": 0.6", "\"shimmer_hz\": 5"): "\"shimmer_hz\" is 5",
+		GOOD.replace("\"shimmer_hz\": 0.6", "\"shimmer_hz\": 0"): "\"shimmer_hz\" is 0",
+		GOOD.replace("\"shimmer_hz\": 0.6", "\"shimmer_hz\": false"): "\"shimmer_hz\" must be a number",
+		GOOD.replace("\"shimmer_depth\": 0.05, ", ""): "missing key \"shimmer_depth\"",
+		GOOD.replace("\"shimmer_on\": {\"1\": false, ", "\"shimmer_on\": {"): "\"shimmer_on\" is missing preset \"1\"",
+		GOOD.replace("\"shimmer_on\": {\"1\": false", "\"shimmer_on\": {\"1\": 0"): "\"shimmer_on.1\" must be true or false",
+	}
+	for text: String in cases:
+		var effects: MapEffects = MapEffects.parse(text)
+		if not effects.error.contains(cases[text]):
+			return "%s gave '%s', expected '%s'" % [text, effects.error, cases[text]]
+		for number: int in [1, 2, 3, 4, 5]:
+			if effects.shimmer_depth_for(number) != 0.0:
+				return "a refused file still shimmers on preset %d" % number
 	return ""

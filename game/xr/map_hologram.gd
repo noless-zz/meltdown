@@ -2,20 +2,15 @@ class_name MapHologram
 extends Node3D
 
 ## The explored mine as a small hologram held in the hand (MAP-1, #314): the
-## `MapWireframe` outline of the explored boxes as one emissive line mesh fitted
-## into a cube of `size_m`. It hangs under a controller; a click of `show_map`
-## opens it and the next closes it (#914); sharing the label button, a hold toggles
-## the labels (#335). It is handed copies and holds no session, so it never writes
-## simulation state or comfort settings (ARC-3, CMF-6, MP-2).
-##
-## The ship dart, exit, reactor, route, fires and miners are `MapOverlays` (#1120),
-## fitted like the lines. `set_zoom` scales it all about the hand (#549). The look
-## is `res://xr/map_look.json` (ARC-4), parsed by `MapLook`.
-##
-## Since #1321 it may be mounted in the cockpit (`mount_on`, `MapPlacement`) at the
-## mount's size, and may follow the ship: turned against its orientation, so ahead
-## on the map is ahead of the nose. Both only move this node (ARC-3, CMF-6).
-## Its effects (#614) are `MapSweep` and `MapDrawIn`, run by `advance_effects`.
+## `MapWireframe` outline of the explored boxes as one emissive line mesh in a
+## cube of `size_m`. A click of `show_map` opens and closes it (#914); a hold of
+## the shared label button toggles the labels (#335). It holds no session, so it
+## never writes simulation state or comfort settings (ARC-3, CMF-6, MP-2).
+## Ship dart, exit, reactor, route, fires and miners are `MapOverlays` (#1120);
+## `set_zoom` scales all about the hand (#549); the look is `MapLook` data (ARC-4).
+## It may be mounted in the cockpit (`mount_on`, #1321) and turn against the ship,
+## so ahead on the map is ahead of the nose; both only move this node (ARC-3).
+## Its effects (#614) are `MapSweep`, `MapDrawIn` and `MapShimmer` (`advance_effects`).
 
 const NODE_NAME: String = "MapHologram"
 const LINES_NAME: String = "Lines"
@@ -48,6 +43,7 @@ var _follows_ship: bool = false
 var _mount_scale: float = 1.0
 var _sweep: MapSweep = MapSweep.new()
 var _draw_in: MapDrawIn = MapDrawIn.new()
+var _shimmer: MapShimmer = MapShimmer.new()
 
 
 func _init() -> void:
@@ -91,7 +87,7 @@ func build(union: BoxUnion, explored: Array[int], revealed: Array[int] = []) -> 
 	_place_route()
 
 
-## Number of explored line segments drawn by the last `build`.
+## Explored line segments drawn by the last `build`.
 func segment_count() -> int:
 	return MapShapes.segments_in(_lines.mesh as ArrayMesh, MapShapes.EXPLORED_SURFACE)
 
@@ -214,10 +210,11 @@ func close() -> void:
 	visible = false
 
 
-## Runs the open sweep (#1996) and the draw-in (#1997) by `delta` seconds, once a frame after the open state is set.
+## Runs the sweep (#1996), draw-in (#1997) and shimmer (#1998) by `delta` seconds, once a frame after the open state is set.
 func advance_effects(delta: float) -> void:
 	if _draw_in.advance(visible, delta):
 		_lines.mesh = _draw_in.mesh(float(_look["size_m"]), _look, _fit)
+	_shimmer.apply(_lines, visible, delta, _look)
 	_sweep.apply(_lines, visible, delta, _look)
 
 
@@ -227,6 +224,10 @@ func sweep() -> MapSweep:
 
 func draw_in() -> MapDrawIn:
 	return _draw_in
+
+
+func shimmer() -> MapShimmer:
+	return _shimmer
 
 
 ## One frame of `show_map` down or up, when no label toggle shares it; see `MapToggle.press`.
