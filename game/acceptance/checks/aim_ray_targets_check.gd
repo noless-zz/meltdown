@@ -113,6 +113,8 @@ static func _at_the_shaft_choice(main: Node, rig: Node, mapping: ThumbstickMappi
 	var choice: ShaftChoiceWiring = destroyed.escape.choice
 	if not choice.is_open() or choice.panel == null:
 		return [AcceptanceReport.RESULT_FAIL, "A on the escape screen did not open the shaft choice"]
+	if not AcceptanceShaftChoiceCheck.wait_for_panel(main, choice):
+		return [AcceptanceReport.RESULT_FAIL, "the shaft panel never showed after the dig"]
 	AcceptanceAimProbe.frame(main)
 	for hand: String in HANDS:
 		mapping.left_handed = hand == AimHand.LEFT

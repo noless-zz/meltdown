@@ -45,6 +45,7 @@ static func _open(rig: Node3D) -> Array:
 	var run: RunWiring = RunWiring.new(RUN_SEED, null, func() -> int: return 77)
 	var choice: ShaftChoiceWiring = ShaftChoiceWiring.new()
 	choice.attach(rig)
+	choice.dig = null  # Drives the panel alone, without the dig before it (#1959, test_dig_scene.gd).
 	choice.sounds.enabled = false
 	choice.open(run, {})
 	_frame(choice, run, A)  # The press that opened it, still held.

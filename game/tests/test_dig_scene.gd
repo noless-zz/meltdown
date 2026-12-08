@@ -168,7 +168,7 @@ func test_the_shaft_choice_plays_the_dig_from_the_escaped_depth_and_hides_it_on_
 	else:
 		choice.update(run, false, Transform3D.IDENTITY, true, FRAME)
 		if not choice.dig.playing() or not choice.dig.visible:
-			result = "the dig is not playing behind the open panel"
+			result = "the dig is not playing after the escape press"
 		elif choice.dig.motion.from_depth != 1 or choice.dig.motion.to_depth != 2:
 			result = "the dig goes from %d to %d, not 1 to 2" % [choice.dig.motion.from_depth, choice.dig.motion.to_depth]
 		elif not choice.dig.motion.still:
@@ -197,3 +197,65 @@ func test_the_dig_takes_the_preset_from_the_comfort_wiring() -> String:
 	var still: bool = choice.dig.motion.still
 	rig.free()
 	return "" if not still else "preset 2 got the still hangar"
+
+
+## One frame of the shaft choice with A held or not; returns update's answer.
+static func _press(choice: ShaftChoiceWiring, run: RunWiring, a: bool) -> bool:
+	var values: Dictionary = ControllerSampler.idle_values()
+	values["buttons"] = {DestroyedWiring.RESTART_BUTTON: true} if a else {}
+	choice.read(values)
+	return choice.update(run, false, Transform3D.IDENTITY, true, FRAME)
+
+
+func test_the_dig_plays_before_the_panel_which_takes_no_press_until_the_least_time() -> String:
+	var run: RunWiring = RunWiring.new(12345)
+	var choice: ShaftChoiceWiring = ShaftChoiceWiring.new()
+	var rig: Node3D = Node3D.new()
+	choice.attach(rig)
+	var result: String = ""
+	if not choice.open(run, {}):
+		result = "run 12345 offers no shaft after its first level"
+	else:
+		var least: float = choice.dig.motion.min_seconds
+		var frames: int = 0
+		while result == "" and not choice.choosing() and frames < 1000:
+			# A pressed and released every other frame: none of it may confirm during the dig.
+			if _press(choice, run, frames % 2 == 1):
+				result = "a confirm %.2f s into the dig restarted the level" % choice.dig.motion.elapsed
+			elif not choice.choosing() and choice.panel.visible:
+				result = "the shaft panel shows %.2f s into the dig, before its least time" % choice.dig.motion.elapsed
+			elif not choice.dig.visible:
+				result = "the dig is not in view before the panel"
+			frames += 1
+		if result == "" and not choice.choosing():
+			result = "the panel never opened after the dig"
+		elif result == "" and choice.dig.motion.elapsed < least - 0.0001:
+			result = "the panel opened after %.2f s of dig, least %.2f s" % [choice.dig.motion.elapsed, least]
+		elif result == "" and run.state.current_shaft() != "":
+			result = "a shaft was taken during the dig"
+		if result == "":
+			_press(choice, run, false)
+			if not choice.panel.visible or not choice.dig.visible:
+				result = "after the dig the panel (%s) and dig (%s) must both show" % [choice.panel.visible, choice.dig.visible]
+			elif not _press(choice, run, true):
+				result = "A after the dig did not take the shaft"
+	rig.free()
+	return result
+
+
+func test_a_held_through_the_dig_does_not_confirm_when_the_panel_appears() -> String:
+	var run: RunWiring = RunWiring.new(12345)
+	var choice: ShaftChoiceWiring = ShaftChoiceWiring.new()
+	var rig: Node3D = Node3D.new()
+	choice.attach(rig)
+	choice.open(run, {})
+	var result: String = ""
+	var frames: int = 0
+	# Well past the least time, so the panel has been open for many frames too.
+	var count: int = ceili(choice.dig.motion.min_seconds / FRAME) * 2
+	while result == "" and frames < count:
+		if _press(choice, run, true):
+			result = "A held since the escape press confirmed after %d frames" % frames
+		frames += 1
+	rig.free()
+	return result

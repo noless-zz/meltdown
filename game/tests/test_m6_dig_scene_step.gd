@@ -2,8 +2,8 @@ extends RefCounted
 
 ## The m6 `dig_scene` step (#1959, RUN-1, CRW-2, CMF-8, DEV-6, decision record
 ## 0005): run 12345's first level escapes on the `run_advances` replay, A on
-## the escape screen opens the shaft choice, and the carrier digs from depth 1
-## to 2 behind it. Headless, the screenshots are noted as skipped.
+## the escape screen starts the carrier's dig from depth 1 to 2, and the shaft
+## panel shows once it has played. Headless, the screenshots are noted as skipped.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"

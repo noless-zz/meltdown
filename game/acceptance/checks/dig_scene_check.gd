@@ -11,11 +11,11 @@ extends RefCounted
 ## replay escapes the run's first level, scripted controller values go
 ## through the scene's own `apply_controls` and `advance_frame` until the
 ## escape screen's prompt shows, then A opens the shaft choice. The carrier's
-## dig (`DigScene`) must then be playing behind the panel from depth 1 to 2,
-## its rock must move on every frame, and after the dig's least time the
-## readout must show the next depth. Pictures are saved beside the replay
+## dig (`DigScene`) must then be playing from depth 1 to 2 with the shaft
+## panel still hidden, its rock must move on every frame, and after the dig's
+## least time the readout must show the next depth and the panel must show. Pictures are saved beside the replay
 ## screenshots for the reviewer (decision record 0005):
-## `<step id>_dig_start.png` as the panel opens and `<step id>_dig_arrived.png`
+## `<step id>_dig_start.png` as the dig starts and `<step id>_dig_arrived.png`
 ## once the dig has arrived. A screenshot that cannot be taken is noted and
 ## never fails the step. The panel is closed again without choosing. Whether
 ## the carrier reads as digging deeper, and comfort on preset 1, stay the
@@ -64,7 +64,9 @@ static func judge_dig(runner: AcceptanceRunner, step_id: String, choice: ShaftCh
 	measurements["still"] = motion.still
 	measurements["depths"] = "%d,%d" % [motion.from_depth, motion.to_depth]
 	if not dig.playing() or not dig.visible:
-		return [AcceptanceReport.RESULT_FAIL, "the dig is not playing behind the open shaft choice"]
+		return [AcceptanceReport.RESULT_FAIL, "the dig is not playing after the escape"]
+	if choice.choosing() or choice.panel.visible:
+		return [AcceptanceReport.RESULT_FAIL, "the shaft panel shows at the start of the dig, not after it"]
 	if motion.from_depth != 1 or motion.to_depth != 2:
 		return [AcceptanceReport.RESULT_FAIL, "the dig goes from depth %d to %d, not 1 to 2" % [motion.from_depth,
 			motion.to_depth]]
@@ -85,8 +87,10 @@ static func judge_dig(runner: AcceptanceRunner, step_id: String, choice: ShaftCh
 			dig.readout_text()]]
 	if not motion.done(false):
 		return [AcceptanceReport.RESULT_FAIL, "the dig has not played its %.1f s" % motion.min_seconds]
+	if not choice.choosing() or not choice.panel.visible:
+		return [AcceptanceReport.RESULT_FAIL, "the shaft panel did not show once the dig had played"]
 	measurements["screenshot_arrived"] = _screenshot(runner, "%s_dig_arrived" % step_id)
-	return [AcceptanceReport.RESULT_PASS, "the %s dig went from depth 1 to 2 behind the shaft choice" % [
+	return [AcceptanceReport.RESULT_PASS, "the %s dig went from depth 1 to 2 before the shaft choice" % [
 		"still" if motion.still else "juddering"]]
 
 

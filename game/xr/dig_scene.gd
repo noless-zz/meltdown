@@ -8,13 +8,15 @@ extends Node3D
 ## counts to the next level and a gauge filling under it. Simple original
 ## shapes made here, no art from anywhere (NAM-3). `DigMotion` times it;
 ## `ShaftChoiceWiring` starts it on the escape screen's press, when the run
-## moves on, and the shaft panel stands in front of it.
+## moves on, and shows the shaft panel in front of it once it has played its
+## least time.
 ##
 ## It is drawn over the escape's fade quad as the panel is: unshaded, without
 ## the depth test, at the panel's priority. Its pieces all lie farther than
 ## the panel, so the panel is drawn over them, and the rock farther than the
 ## hangar's front wall, so the wall hides the rock outside the port. It
-## stands under the shaft panel at the head point, turned only about the vertical;
+## stands beside the shaft panel under the rig, at the head point it starts at,
+## turned only about the vertical;
 ## only its own pieces move, and the camera is never touched (ARC-3). It
 ## reads the run's depths it is handed and writes no simulation state (MP-2).
 ##

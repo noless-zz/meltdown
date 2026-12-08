@@ -117,6 +117,7 @@ func test_enter_confirms_at_the_shaft_choice() -> String:
 		var run: RunWiring = RunWiring.new(Pointing.RUN_SEED, null, func() -> int: return 77)
 		var choice: ShaftChoiceWiring = ShaftChoiceWiring.new()
 		choice.attach(rig)
+		choice.dig = null  # Drives the panel alone, without the dig before it (#1959, test_dig_scene.gd).
 		var problem: String = ""
 		if not choice.open(run, {}):
 			problem = "the shaft choice did not open"
