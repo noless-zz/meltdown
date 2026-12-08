@@ -12,9 +12,9 @@ extends RefCounted
 ## and the wreck's flames are not drawn with these materials and never read
 ## the pack. View only: nothing here reads or writes simulation state (ARC-3).
 
-const SHADER: Shader = preload("res://view/reactor_skin.gdshader")
+const SHADER: Shader = preload("res://view/skin_object.gdshader")
 ## The instance uniforms holding a part's rest transform in the machine's unit space.
-const PART_PARAMS: Array[String] = ["machine_x", "machine_y", "machine_z", "machine_origin"]
+const PART_PARAMS: Array[String] = ["rest_x", "rest_y", "rest_z", "rest_origin"]
 
 
 ## A material of look material `values` (`ReactorMachineLook`: colour,

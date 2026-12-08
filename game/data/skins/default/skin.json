@@ -29,7 +29,11 @@
 		"reactor.albedo": "",
 		"reactor.normal": "",
 		"reactor.roughness": "",
-		"reactor.emission": ""
+		"reactor.emission": "",
+		"weapons.albedo": "",
+		"weapons.normal": "",
+		"weapons.roughness": "",
+		"weapons.emission": ""
 	},
 	"values": {
 		"mine_wall_rock": {
@@ -66,6 +70,7 @@
 		"base_walls": {},
 		"base_floor": {},
 		"robots": {},
-		"reactor": {}
+		"reactor": {},
+		"weapons": {}
 	}
 }

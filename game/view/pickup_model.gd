@@ -18,6 +18,10 @@ extends RefCounted
 ## takes the glowing material its view hands in (the part's or kind's colour),
 ## so the core reads in the dark with no light on it (LGT-1); body pieces are
 ## lit only by the level's lights. The model adds no light of its own (GFX-4).
+##
+## With `guns` set (`SalvageView`'s dropped guns, #1986) the body takes a skin
+## pack's `weapons` target (`WeaponSkin`), laid in the model's own space, the
+## muzzle towards -Z; the glow pieces never read the pack (SKN-2).
 
 const NODE_NAME: String = "Model"
 const KEYS: Array[String] = ["body", "pieces"]
@@ -35,9 +39,12 @@ const MAX_PIECES: int = 8
 ## only when it is handed a different look.
 const BUILT_FOR: String = "built_for"
 
+## Whether the models are guns, whose bodies a skin pack dresses (#1986).
+var guns: bool = false
+
 ## One shared mesh per shape and one body material per look key.
 var _meshes: Dictionary[String, PrimitiveMesh] = {}
-var _bodies: Dictionary[String, StandardMaterial3D] = {}
+var _bodies: Dictionary[String, Material] = {}
 
 
 ## Parses `value` as a model; `{"body": {...}, "pieces": [...]}` with colours
@@ -96,6 +103,8 @@ func dress(holder: Node3D, key: String, model: Dictionary, glow: Material) -> vo
 		var turn: Vector3 = piece["turn"] * (PI / 180.0)
 		part.transform = Transform3D(Basis.from_euler(turn) * Basis.from_scale(piece["size"]), piece["offset"])
 		part.material_override = glow if piece["glow"] else _body(key, model["body"])
+		if guns and not piece["glow"]:
+			WeaponSkin.lay(part, part.transform)
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		built.add_child(part)
 	holder.add_child(built)
@@ -122,7 +131,9 @@ func _mesh(shape: String) -> PrimitiveMesh:
 	return _meshes[shape]
 
 
-func _body(key: String, body: Dictionary) -> StandardMaterial3D:
+func _body(key: String, body: Dictionary) -> Material:
+	if not _bodies.has(key) and guns:
+		_bodies[key] = WeaponSkin.make_material(body)
 	if not _bodies.has(key):
 		var material: StandardMaterial3D = StandardMaterial3D.new()
 		material.albedo_color = body["albedo"]
