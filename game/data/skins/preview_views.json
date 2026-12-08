@@ -18,6 +18,24 @@
 			]
 		},
 		{
+			"id": "robots",
+			"place": "mine",
+			"targets": ["robots"],
+			"camera": {"position": [0.0, 0.0, -21.0], "look_at": [0.0, -0.5, -27.0], "fov_deg": 80.0},
+			"lightings": ["normal", "emergency"],
+			"props": [
+				{"kind": "robot", "id": "glider", "position": [-2.6, 0.9, -26.5]},
+				{"kind": "robot", "id": "hauler", "position": [0.0, 0.9, -26.5]},
+				{"kind": "robot", "id": "warden", "position": [2.8, 0.9, -26.5]},
+				{"kind": "robot", "id": "drone", "position": [-2.6, -1.1, -26.5]},
+				{"kind": "robot", "id": "needler", "position": [0.0, -1.1, -26.5]},
+				{"kind": "robot", "id": "skimmer", "position": [2.6, -1.1, -26.5]},
+				{"kind": "robot", "id": "drone", "position": [-1.5, -2.7, -25.5], "turn_deg": 90.0},
+				{"kind": "robot", "id": "drone", "position": [0.0, -2.7, -25.5], "turn_deg": 180.0},
+				{"kind": "robot", "id": "drone", "position": [1.5, -2.7, -25.5], "turn_deg": -90.0}
+			]
+		},
+		{
 			"id": "mine_room",
 			"place": "mine",
 			"targets": ["mine_wall_rock"],

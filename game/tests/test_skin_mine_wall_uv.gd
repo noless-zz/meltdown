@@ -128,9 +128,9 @@ func test_the_test_pack_fills_the_mine_walls() -> String:
 	return "" if images.size() == SkinTestImage.TARGETS.size() else "the test pack fills %s" % [images.keys()]
 
 
-## Which preview views the test picture is seen on: the mine tunnel and room
-## and the base views, never the cockpit or the ship.
-func test_the_test_picture_shows_on_the_mine_and_base_views_only() -> String:
+## Which preview views the test picture is seen on: the mine tunnel and room,
+## the robots (#1984) and the base views, never the cockpit or the ship.
+func test_the_test_picture_shows_on_the_mine_robot_and_base_views_only() -> String:
 	var views: Dictionary = SkinPreviewViews.load_file(SkinPreviewViews.DEFAULT_FILE)
 	if views.has("error"):
 		return views["error"]
@@ -138,7 +138,8 @@ func test_the_test_picture_shows_on_the_mine_and_base_views_only() -> String:
 	for view: Dictionary in views["views"]:
 		if SkinTestImage.shows_on(view):
 			shown.append(String(view["id"]))
-	var wanted: Array[String] = ["mine_tunnel", "mine_room", "base_walls_and_floor", "base_door_walls_and_floor"]
+	var wanted: Array[String] = ["mine_tunnel", "robots", "mine_room", "base_walls_and_floor",
+			"base_door_walls_and_floor"]
 	return "" if shown == wanted else "the test picture shows on %s, expected %s" % [shown, wanted]
 
 

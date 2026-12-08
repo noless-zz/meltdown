@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks tools/skin_workbench.ps1 and its helpers (#1866, SKN-5, SKN-4, DEV-10)
 # against a stand-in ComfyUI (fixtures/skin_workbench/standin.py), so no GPU,
-# model or Windows is needed: all five slots and one slot with own words, the
+# model or Windows is needed: every slot and one slot with own words, the
 # graphs it posts (built-in boxes only), the files it saves and the pack it
 # builds; a picture that fails make_skin's seam check passes after the two
 # repaint jobs; a failed job, a server that dies mid-job, a missing model and an
@@ -71,27 +71,28 @@ run_bench() {
 
 builtin='["CheckpointLoaderSimple","CLIPTextEncode","EmptyLatentImage","KSampler","VAEDecode","SaveImage","LoadImage","LoadImageMask","VAEEncode","SetLatentNoiseMask"]'
 
-# --- all five slots ---
+# --- every slot of the fixture list (one per target, three jobs each) ---
+targets="$(jq '.targets | length' "$slots")"
 start_server all
 run_bench all rock1
 manifest="$out/rock1/skin.json"
 run_output="$output"
-if [ "$status" -eq 0 ] && [ "$(wc -l < "$log")" -eq 15 ] \
-	&& [ "$(find "$out/rock1_images" -name '*.albedo.png' | wc -l)" -eq 5 ] \
-	&& [ "$(jq '[.slots[] | select(type == "object")] | length' "$manifest")" -eq 5 ] \
-	&& [ "$(jq '[.slots[] | select(type == "object") | select(.source | test("seed [0-9]+, 64 px, 28 steps"))] | length' "$manifest")" -eq 5 ] \
+if [ "$status" -eq 0 ] && [ "$(wc -l < "$log")" -eq $((targets * 3)) ] \
+	&& [ "$(find "$out/rock1_images" -name '*.albedo.png' | wc -l)" -eq "$targets" ] \
+	&& [ "$(jq '[.slots[] | select(type == "object")] | length' "$manifest")" -eq "$targets" ] \
+	&& [ "$(jq '[.slots[] | select(type == "object") | select(.source | test("seed [0-9]+, 64 px, 28 steps"))] | length' "$manifest")" -eq "$targets" ] \
 	&& [ "$(jq -r '.slots["cockpit.albedo"].generator' "$manifest")" = 'sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py' ] \
 	&& jq -e '.slots["cockpit.albedo"].licence | contains("RAIL++-M")' "$manifest" > /dev/null; then
-	pass "all five: three jobs a slot, five albedo images, a pack naming each image's seed, model and licence"
+	pass "every slot: three jobs a slot, one albedo image each, a pack naming each image's seed, model and licence"
 else
-	fail "all five: three jobs a slot, five albedo images, a pack naming each image's seed, model and licence"
+	fail "every slot: three jobs a slot, one albedo image each, a pack naming each image's seed, model and licence"
 fi
 
 if jq -s -e --argjson builtin "$builtin" '[.[] | .[] | .class_type] | all(. as $type | $builtin | index($type) != null)' "$log" > /dev/null 2>&1 \
 	&& [ "$(jq -s '[.[] | to_entries[] | .value | select(.class_type == "EmptyLatentImage") | .inputs.width] | unique' "$log" | jq -c .)" = '[64]' ] \
 	&& jq -s -e '[.[] | to_entries[] | .value | select(.class_type == "KSampler") | .inputs.denoise] | unique == [0.9, 1]' "$log" > /dev/null \
 	&& [ "$(jq -s '[.[] | to_entries[] | .value | select(.class_type == "CheckpointLoaderSimple") | .inputs.ckpt_name] | unique' "$log" | jq -c .)" = '["sd_xl_base_1.0.safetensors"]' ] \
-	&& [ "$(jq -s '[.[] | to_entries[] | .value | select(.class_type == "LoadImageMask")] | length' "$log")" -eq 10 ] \
+	&& [ "$(jq -s '[.[] | to_entries[] | .value | select(.class_type == "LoadImageMask")] | length' "$log")" -eq $((targets * 2)) ] \
 	&& head -n 1 "$log" | jq -e '.["2"].inputs.text | startswith("seamless tileable texture, rough dark grey-brown rock face")' > /dev/null \
 	&& head -n 1 "$log" | jq -e '.["3"].inputs.text | startswith("text, letters, logo")' > /dev/null; then
 	pass "graphs: built-in boxes only, the prompt file's prompt and negative, the size, model and repaint denoise from the settings"
@@ -102,10 +103,10 @@ fi
 
 seams="$(grep -o 'seam [0-9.]*' <<< "$run_output" | cut -d' ' -f2 | sort -u | tr '\n' ' ' || true)"
 if [ "$status" -eq 0 ] && [ "$seams" = '0.000 ' ]; then
-	pass "all five: make_skin measures no seam on any image"
+	pass "every slot: make_skin measures no seam on any image"
 else
 	output="seams: $seams"$'\n'"$output"
-	fail "all five: make_skin measures no seam on any image"
+	fail "every slot: make_skin measures no seam on any image"
 fi
 
 output="$(python3 - "$tools" "$fixtures" "$out/rock1_images/mine_wall_rock.albedo.png" "$slots" <<'PY' 2>&1

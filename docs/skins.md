@@ -7,8 +7,10 @@ Requirements SKN-1 to SKN-5, DEV-10 and NAM-3 apply.
 ## What a pack is
 
 A skin pack is a folder named after its id, holding `skin.json` and PNG textures. It
-changes how surfaces look and nothing else: no simulation state, and hazards, pickups and
-robots are never skinned, so they stay readable under every pack (SKN-2). The look the game
+changes how surfaces look and nothing else: no simulation state. Hazards and pickups are not
+skinned, and on a robot a pack dresses only the bare metal: each type's glowing lines, face
+plate, eye and thrusters are drawn over it, so every type stays readable and told apart
+under every pack (SKN-2). The look the game
 ships with is the pack `default`, in `game/data/skins/default`.
 
 `skin.json` names the pack and, for every slot it fills, the file and where it came from:
@@ -45,6 +47,7 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `ship_hull` | the own ship's hull | 512 x 512 | 1 m |
 | `base_walls` | home base walls | 512 x 512 | 2 m |
 | `base_floor` | home base floor | 512 x 512 | 2 m |
+| `robots` | every robot type's hull | 512 x 512 | 0.5 m |
 
 ### How the image lies on the home base walls and floor
 
@@ -105,9 +108,36 @@ room or tunnel (above). The ship's hull is rounded, so its image is laid along t
 - Near the very nose and tail the lines running nose to tail draw together, as lines of
   longitude do at a globe's poles; those tips sit under the nose cone and engine.
 
+### How the image lies on the robots
+
+Robots are seen from outside and from every side, so their image is laid on the robot
+itself, in the robot's own space, and turns with it (#1984). The same rule will dress the
+other things seen from outside (the reactor, guns, pickups, hazards, the exit and the
+base's props) as they gain slots:
+
+- **On its front, back and sides, the image's top is the robot's up** and it reads
+  unmirrored as you look at that side. A word or an arrow drawn on the image reads
+  correctly on all four sides.
+- **On its top and bottom, the image's top points the way the robot faces.** Seen from
+  above, an arrow drawn up the image points where the robot is heading.
+- A rounded robot takes the side it leans most towards, as a box around it would, so the
+  image lies square on each of the six sides and meets itself at an angle where two join.
+- **One repeat covers 0.5 m each way**, counted from the robot's centre. Robots are about
+  0.7 to 1.8 m across, so the image repeats one to four times across a side.
+- One image dresses every robot type. The pack replaces only the bare metal: each type's
+  accent lines, face plate, eye, thrusters and the flash, dimming and glow it shows when
+  hit, hurt or about to fire are drawn over it and never taken from it. The emission
+  image glows on the bare metal only. A pack may give `robots` no colour values
+  (`"values": {"robots": {}}` or nothing); one that does is refused.
+
+`game/view/skin_object_uv.gdshaderinc` holds the rule (`SkinObjectUV` in GDScript for the
+tests). The skin preview's `robots` view shows all six types facing you and a drone turned
+to show its right side, back and left side, with the test picture on them under
+`--test-image`.
+
 Each target takes four textures: `albedo` (colour), `normal` (a tangent-space normal map),
 `roughness` (greyscale, black glossy, white matt) and `emission` (black except what
-glows). A pack that fills all twenty slots at these sizes uses about 45 MB of the 64 MB
+glows). A pack that fills all twenty-four slots at these sizes uses about 50 MB of the 64 MB
 budget (`max_pack_bytes`).
 
 ## Make a pack on your PC
@@ -250,9 +280,9 @@ new to the project, its own licence goes in a row too.
 ## 4. Look at it on the PC
 
 Before the pack goes to the headset, open it in the skin preview scene. It shows the pack
-on the game's own assets and lighting, one view at a time: a mine tunnel, a mine room, the
-cockpit (seated in the tunnel), the ship on its cradle and the home base walls and floor
-from two corners (between them they show all four walls).
+on the game's own assets and lighting, one view at a time: a mine tunnel, every robot type
+in a mine room, the mine room, the cockpit (seated in the tunnel), the ship on its cradle
+and the home base walls and floor from two corners (between them they show all four walls).
 From the repository, with Godot 4 on the PATH:
 
 ```powershell
@@ -264,14 +294,15 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   script wrote `rust` into). Without it the pack is looked for in the build, then in the
   game's storage, as on the headset.
 - `--test-image` shows a test picture instead of a pack: a red arrow pointing up on the
-  left and a blue letter F on the right, on the mine walls and the home base walls and
-  floor. Where it lies right, every arrow on a wall points up and every F reads normally; on
+  left and a blue letter F on the right, on the mine walls, the home base walls and
+  floor, and the robots. Where it lies right, every arrow on a wall points up and every F reads normally; on
   the base floor the arrows point to the hangar door, and on the mine's floors and ceilings
-  to the level's +Z (in the tunnel view, back towards the camera). It is drawn by the game
+  to the level's +Z (in the tunnel view, back towards the camera). On the robots every
+  arrow on a side points up, and on a robot's top it points the way the robot faces. It is drawn by the game
   (`game/view/skin_test_image.gd`) and saved as the pack `test_image` in the game's own
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
-  acceptance step shows it on the mine tunnel, the mine room and both home base views
-  (`skin_preview_test_image_*` screenshots).
+  acceptance step shows it on the mine tunnel, the robots, the mine room and both home base
+  views (`skin_preview_test_image_*` screenshots).
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
   emergency lighting, because the game draws none there.
@@ -283,7 +314,9 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   robots stay as the game draws them), and whether the game's loader takes the pack. P
   hides and shows it.
 - The tunnel view has a hazard (a fire), a pickup and a robot in it, drawn as in a run, so
-  you can see by eye that they still stand out against your walls (SKN-2).
+  you can see by eye that they still stand out against your walls (SKN-2). The robots view
+  has every type in it, so you can check each is still known by its lights and shape under
+  your pack. A robot prop may take `"turn_deg"` to show its side or back.
 
 The pack is loaded exactly as the game loads it, so a pack the game would refuse is refused
 here too: the caption shows the reason and the preview carries on with `default` (SKN-3).

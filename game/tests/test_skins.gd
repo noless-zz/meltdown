@@ -144,22 +144,26 @@ func test_a_wall_with_its_own_theme_keeps_its_values_under_a_pack() -> String:
 
 
 ## SKN-2, GFX-5: a pack can only reach the listed surfaces (mine walls, the
-## cockpit, the own ship's hull, the base walls and floor, #1648); hazards,
-## pickups, robots and icons have no slot, and a pack naming one is refused.
+## cockpit, the own ship's hull, the base walls and floor, #1648, and the
+## robots' hulls, #1984); hazards, pickups and icons have no slot, and a pack
+## naming one is refused. Only the robot material's target reaches a robot.
 func test_only_the_listed_surfaces_are_reachable() -> String:
 	var expected: Array[String] = []
 	for target: String in [WALL, Skins.COCKPIT_TARGET, Skins.SHIP_TARGET, Skins.BASE_WALLS_TARGET,
-			Skins.BASE_FLOOR_TARGET]:
+			Skins.BASE_FLOOR_TARGET, Skins.ROBOTS_TARGET]:
 		for kind: String in SkinSlots.TEXTURE_KINDS:
 			expected.append("%s.%s" % [target, kind])
 	var slots: Array = Skins.slot_list()["slots"]
 	if slots != expected:
 		return "slots are %s, expected %s" % [slots, expected]
-	for target: String in Skins.slot_list()["targets"]:
-		if not SkinSlots.MATERIALS.has(Skins.slot_list()["targets"][target]["material"]):
-			return "target %s dresses %s" % [target, Skins.slot_list()["targets"][target]["material"]]
+	var targets: Dictionary = Skins.slot_list()["targets"]
+	for target: String in targets:
+		if not SkinSlots.MATERIALS.has(targets[target]["material"]):
+			return "target %s dresses %s" % [target, targets[target]["material"]]
+		if target.contains("robot") != (targets[target]["material"] == "robot"):
+			return "target %s reaches a robot through material %s" % [target, targets[target]["material"]]
 	for slot: String in slots:
-		for word: String in ["hazard", "pickup", "robot", "icon"]:
+		for word: String in ["hazard", "pickup", "icon"]:
 			if slot.contains(word):
 				return "slot %s reaches a %s" % [slot, word]
 	return ""
