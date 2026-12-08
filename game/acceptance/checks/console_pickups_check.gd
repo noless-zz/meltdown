@@ -20,7 +20,9 @@ extends RefCounted
 ##
 ## The cues and the tally's confirmations count from the step's start
 ## (`AcceptancePickupCounts`, #1861): on the headset an earlier step's rescue
-## once made this step's cues read "Miner aboard: 1" twice.
+## once made this step's cues read "Miner aboard: 1" twice. The cue log is
+## bounded (#1994), so the check reads from the step's mark and fails, saying
+## so, when the step started more cues than the log keeps.
 
 const CHECK: String = "console_pickups"
 
@@ -37,11 +39,15 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	if combat == null or panel == null:
 		return [AcceptanceReport.RESULT_FAIL, "the scene has no combat wiring or no status panel"]
 	var tally: StatusPanelTally = panel.tally_row.tally
-	measurements["cues"] = ", ".join(PackedStringArray(combat.console_cues.started))
+	var cues: ConsoleCues = combat.console_cues
+	var own: Array[String] = cues.since(cues.step_mark)
+	measurements["cues"] = ", ".join(PackedStringArray(own))
 	measurements["miner_confirmations"] = tally.miner_confirmations
 	measurements["collected_confirmations"] = tally.collected_confirmations
-	return judge(combat.console_cues.started, combat.console_cues.look, tally.miner_confirmations,
-		tally.collected_confirmations)
+	var too_many: String = overflow(cues)
+	if too_many != "":
+		return [AcceptanceReport.RESULT_FAIL, too_many]
+	return judge(own, cues.look, tally.miner_confirmations, tally.collected_confirmations)
 
 
 ## [result, why] for the cues `started` in `look`'s words, against the tally's
@@ -74,6 +80,16 @@ static func judge(started: Array[String], look: ConsoleCueLook, rescues: int, ri
 			return [AcceptanceReport.RESULT_FAIL, "the Held line said \"%s\", not a reason of the hold" % words]
 	return [AcceptanceReport.RESULT_PASS, "%d rescues on Miners, %d pickups on Carried, %d hold moments on Held"
 		% [miners.size(), carried.size(), held.size()]]
+
+
+## Why the step's own cues cannot all be read, or "" when the log still
+## holds every cue started since the step's mark (#1994).
+static func overflow(cues: ConsoleCues) -> String:
+	var missed: int = cues.missed_since(cues.step_mark)
+	if missed == 0:
+		return ""
+	return "the step started %d cues, more than the %d the log keeps; raise max_logged" \
+		% [cues.since(cues.step_mark).size() + missed, cues.look.max_logged]
 
 
 ## Whether `words` could be `template` with its `{tags}` filled in.
