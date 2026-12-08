@@ -18,6 +18,8 @@ extends RefCounted
 static func listed(text: HubText) -> Array[Dictionary]:
 	var all: Array[Dictionary] = HubStationPages.page_rows(text.model, text.page_id()) if text.station == "" \
 		else text.keep.rows(text.model, text.station, text.fit_slot, text.shows_locker())
+	if text.station == HubCraftTree.STATION and not text.keep.stale_nodes.is_empty() and not text.shows_locker():
+		all = text.keep.fresh_near(text.model, all, text.row, text.rows_shown() - 1)  # Nothing shown is stale (#1993).
 	var owner: String = ""
 	var selectable: int = 0
 	for entry: Dictionary in all:

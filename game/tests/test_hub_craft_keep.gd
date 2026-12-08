@@ -101,8 +101,10 @@ func test_the_drawing_after_a_craft_matches_a_fresh_build() -> String:
 	var id: String = _buildable(hub.model)
 	var before: int = HubCraftTree.layouts_made
 	var result: String = "" if Bench._craft(stations, hub, id) else "nothing could be built"
-	if result == "" and HubCraftTree.layouts_made == before:
-		result = "a craft did not work the layout out again"
+	if result == "" and HubCraftTree.layouts_made != before:
+		result = "a craft worked the layout out again; it only takes the new states (#1993)"
+	if result == "" and not hub.keep.reads.has("states"):
+		result = "a craft did not read the layout's node states again: %s" % [hub.keep.reads]
 	if result == "" and (hub.drawing()["nodes"] as Array).filter(func(node: Dictionary) -> bool:
 			return node["id"] == id and node["state"] == HubCraftTree.BUILT).is_empty():
 		result = "the drawing after building %s does not show it built" % id

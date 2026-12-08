@@ -79,25 +79,12 @@ static func state(model: HubModel, id: String) -> String:
 	return READY if model.tree.missing(id, model.profile.crafted, model.profile.banked) == "" else LOCKED
 
 
-## The station's rows: one per node, with its detail rows under it.
+## The station's rows: one per node, with its detail rows under it
+## (`HubCraftRows.tree_node`).
 static func rows(model: HubModel) -> Array[Dictionary]:
-	var words: HubWords = model.config.words
 	var out: Array[Dictionary] = []
 	for id: String in order(model):
-		var name: String = HubCraftRows.upgrade_name(model, id)
-		var row: Dictionary = {}
-		match state(model, id):
-			BUILT:
-				row = HubRows.info(words.row("built_row", {"name": name}))
-			READY:
-				row = HubRows.acting(words.row("ready_row", {"name": name}), {"action": HubText.ACTION_CRAFT, "id": id})
-			_:
-				row = HubRows.acting(words.row("locked_row", {"name": name}), {"action": HubText.ACTION_CRAFT, "id": id})
-				row["note"] = words.row("locked_note", {"reason": HubCraftRows.reason(model, id)})
-		row["owns"] = id
-		row["node"] = id
-		out.append(row)
-		out.append_array(HubCraftRows.details(model, id))
+		out.append_array(HubCraftRows.tree_node(model, id))
 	return out
 
 

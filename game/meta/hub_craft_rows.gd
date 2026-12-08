@@ -37,6 +37,28 @@ static func rows(model: HubModel) -> Array[Dictionary]:
 	return out
 
 
+## Tree node `id`'s rows on the Workbench's tree face (`HubCraftTree.rows`):
+## the node's row by its state, then its detail rows. How many there are never
+## depends on the profile, so a build can renew one node's rows in place (#1993).
+static func tree_node(model: HubModel, id: String) -> Array[Dictionary]:
+	var words: HubWords = model.config.words
+	var name: String = upgrade_name(model, id)
+	var row: Dictionary = {}
+	match HubCraftTree.state(model, id):
+		HubCraftTree.BUILT:
+			row = HubRows.info(words.row("built_row", {"name": name}))
+		HubCraftTree.READY:
+			row = HubRows.acting(words.row("ready_row", {"name": name}), {"action": HubText.ACTION_CRAFT, "id": id})
+		_:
+			row = HubRows.acting(words.row("locked_row", {"name": name}), {"action": HubText.ACTION_CRAFT, "id": id})
+			row["note"] = words.row("locked_note", {"reason": reason(model, id)})
+	row["owns"] = id
+	row["node"] = id
+	var out: Array[Dictionary] = [row]
+	out.append_array(details(model, id))
+	return out
+
+
 ## Why upgrade `id` cannot be built now, in words, one fact (#1367): the first
 ## upgrade it needs built first, else the first component it is short of; its
 ## cost lines say the rest. "" when it can be built.

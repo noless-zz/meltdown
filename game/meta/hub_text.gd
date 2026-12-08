@@ -42,7 +42,9 @@ func leave_station() -> void:
 	choose_station("")
 
 
-## The current page (or station): its title, then one line per row.
+## The current page (or station): its title, then one line per row. For a
+## few frames after a build, a Workbench row out of any window's reach may
+## still read as before it (#1993); every row a window can show is fresh.
 func lines() -> Array[String]:
 	var title_page: String = page_id() if station == "" else str(HubStationPages.STATIONS[station]["pages"][0])
 	var out: Array[String] = [model.page_title(title_page)]
@@ -118,11 +120,21 @@ func press() -> String:
 	if VIEW_ACTIONS.has(str(action.get("action", ""))):
 		_reselect(0)  # Only the view changed: the rows kept still hold (#1863).
 		return reason
+	if reason == "" and action.get("action", "") == ACTION_CRAFT and shows_tree() \
+			and keep.after_build(model, str(action["id"])):
+		_reselect(0)  # Only the page shown was read again; the rest over later frames (#1993).
+		return reason
 	keep.forget()  # The press may have changed the model.
 	if reason == "" and fit_slot != "" and action.get("action", "") in [ACTION_FIT, ACTION_MOVE]:
 		select_slot("", fit_slot)  # Fitted: back on the ship, on the slot just filled.
 	move(0)  # The rows may have changed; keep the selection on one.
 	return reason
+
+
+## Reads one set a build left stale (`HubTextKeep.renew_next`, #1993); the
+## stations call it on a frame with no press. What it read, or "".
+func renew_next() -> String:
+	return keep.renew_next(model)
 
 
 ## Whether the stick flips pages here and only the aim selects (#1771): the

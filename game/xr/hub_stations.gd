@@ -183,16 +183,17 @@ func highlighted_id() -> String:
 	return ids[highlighted] if has_stations() else ""
 
 
-## One frame of named actions, as `HubPanel.update`, through the stepper: a
-## push counts on its frame, and a held step repeats (the rows inside a
-## station, the stations while choosing; never stick left's way back, nor a
-## page flip). What it does is `HubStationSteps.act`'s, and so is the result.
+## One frame of named actions, as `HubPanel.update`, through the stepper: a push counts on
+## its frame, a held step repeats (never stick left's way back, nor a page flip); the act
+## and result are `HubStationSteps.act`'s. A frame with no press reads one set a build left stale (#1993).
 func update(held: Dictionary) -> Dictionary:
 	if not visible or hub == null or not has_stations() or opening():
 		return {}
 	var acted: String = stepper.read(held, HubPanel.ROW_STEPS.keys() if in_use != "" else HubPanel.PAGE_STEPS.keys())
 	last_acted = acted
 	if acted == "":
+		if hub.has_method("renew_next"):
+			hub.call("renew_next")
 		return {}
 	var result: Dictionary = HubStationSteps.act(self, acted)
 	_reason = str(result.get("reason", ""))  # Any input clears the last refusal.
@@ -200,9 +201,8 @@ func update(held: Dictionary) -> Dictionary:
 	return result
 
 
-## The aim ray in the room's space, from `origin` along `direction`, while
-## choosing: the station it newly points at becomes the highlighted one, so a
-## still hand does not undo a stick step. Returns the station pointed at, or "".
+## The aim ray in the room's space, from `origin` along `direction`, while choosing: the station it
+## newly points at becomes highlighted, so a still hand does not undo a stick step; the station or "".
 ## Inside a station it picks the slot (or mount, #1776) it points at and returns that.
 func point(origin: Vector3, direction: Vector3) -> String:
 	if opening():

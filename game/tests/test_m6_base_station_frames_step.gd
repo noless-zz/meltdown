@@ -7,7 +7,7 @@ extends RefCounted
 ## fails a round that made something anywhere, and a frame over budget only
 ## where frame times count. It also times the opening, over which the
 ## stations' pictures are built (#1567), and judges its longest frame on the
-## headset only.
+## headset only. The build's frames go to the over-budget log (#1993).
 
 const TreeStep: GDScript = preload("res://tests/test_m6_workbench_tree_step.gd")
 const Check: GDScript = preload("res://acceptance/checks/base_station_frames_check.gd")
@@ -129,6 +129,8 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 				or str(measured.get("built", "")) == "":
 			problem = "worst frames for %d station moments, not %d with the Workbench's build (built \"%s\"): %s" % [
 				worst.size(), stations * BaseStationFrames.MOMENTS.size() + 1, measured.get("built", ""), worst.keys()]
+		elif float(measured.get("build_frame_ms", 0.0)) <= 0.0 or not measured.has(AcceptanceOverBudgetLog.MEASUREMENT_KEY):
+			problem = "the build's frame was not logged (#1993): %s" % measured
 		elif int(measured.get("opening_frames", 0)) < 2:
 			problem = "the opening was timed over %s frames; its walk is spread over several" % measured.get("opening_frames")
 		elif (main.get("hub") as HubWiring).is_open():
@@ -142,3 +144,23 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 		runner.main.free()
 	runner.free()
 	return problem
+
+
+func test_the_build_frames_go_to_the_over_budget_log() -> String:
+	var found: AcceptanceStep = _step()
+	if found == null:
+		return "m6 base has no %s step" % STEP_ID
+	var frames: Array[Dictionary] = _frames(6.0)
+	frames.append({"station": "craft", "moment": BaseStationFrames.BUILD, "cycle": 0, "seconds": 0.019})
+	frames.append({"station": "craft", "moment": BaseStationFrames.BUILD, "cycle": 0, "seconds": 0.005})
+	frames.append({"station": "craft", "moment": BaseStationFrames.BUILD, "cycle": 0, "seconds": 0.03})
+	var measured: Dictionary = {"budget_ms": 12.11}
+	Check.log_build(found, null, frames, measured)
+	var lines: Array = measured.get(AcceptanceOverBudgetLog.MEASUREMENT_KEY, [])
+	if float(measured.get("build_frame_ms", 0.0)) != 19.0:
+		return "A's frame was logged as %s ms, not 19" % measured.get("build_frame_ms")
+	if lines.size() != 2 or not str(lines[0]).contains("19.00 ms") or not str(lines[1]).contains("30.00 ms"):
+		return "the build's over-budget frames were logged as %s" % [lines]
+	if str(lines[0]).contains("over budget frame %d " % (frames.size() - 3)) == false:
+		return "the line does not name the frame's index: %s" % lines[0]
+	return ""
