@@ -18,6 +18,9 @@ extends RefCounted
 ## The glowing pieces (the gun's core, in its weapon's colour) are not drawn
 ## with this material and never read the pack (SKN-2). View only: nothing here
 ## reads or writes simulation state (ARC-3).
+##
+## The component heaps' bodies (#1987) are made and laid the same way, under
+## the `pickups` target: `make_material(body, Skins.PICKUPS_TARGET)`.
 
 const SHADER: Shader = preload("res://view/skin_object.gdshader")
 ## The instance uniforms holding a piece's rest transform in the gun's space.
@@ -27,9 +30,9 @@ const MUZZLE: Vector3 = Vector3(0.0, 0.0, -1.0)
 
 
 ## A gun body material of `body` (`PickupModel`'s: "albedo", "roughness",
-## "metallic"), dressed by the pack in use and kept dressed when another is
-## applied.
-static func make_material(body: Dictionary) -> ShaderMaterial:
+## "metallic"), dressed by `target` of the pack in use (the guns' by default)
+## and kept dressed when another is applied.
+static func make_material(body: Dictionary, target: String = Skins.WEAPONS_TARGET) -> ShaderMaterial:
 	var material: ShaderMaterial = ShaderMaterial.new()
 	material.shader = SHADER
 	var color: Color = body["albedo"]
@@ -38,7 +41,7 @@ static func make_material(body: Dictionary) -> ShaderMaterial:
 	material.set_shader_parameter("roughness", float(body["roughness"]))
 	# A gun shows the whole pack; only the reactor's wreck dims it.
 	material.set_shader_parameter("skin_shade", 1.0)
-	Skins.dress(material, Skins.WEAPONS_TARGET)
+	Skins.dress(material, target)
 	return material
 
 

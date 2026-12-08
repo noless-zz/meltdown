@@ -33,7 +33,7 @@ func test_a_reactor_prop_is_live_or_a_wreck_and_never_turned() -> String:
 	if not (bad is String and String(bad).contains("reactor \"melted\" is not one of")):
 		return "an unknown reactor was taken: %s" % [bad]
 	bad = SkinPreviewProps.parse([{"kind": "reactor", "id": "live", "position": [0, 0, 0], "turn_deg": 90}])
-	return "" if bad is String and String(bad).contains("\"turn_deg\" is only for a robot or a pickup") else "a turned reactor was taken: %s" % [bad]
+	return "" if bad is String and String(bad).contains("\"turn_deg\" is only for a robot, a pickup or a component") else "a turned reactor was taken: %s" % [bad]
 
 
 ## `--test-image` puts the test picture on the live reactor and the wreck in

@@ -48,6 +48,10 @@
 		"weapons.albedo": "",
 		"weapons.normal": "",
 		"weapons.roughness": "",
-		"weapons.emission": ""
+		"weapons.emission": "",
+		"pickups.albedo": "",
+		"pickups.normal": "",
+		"pickups.roughness": "",
+		"pickups.emission": ""
 	}
 }

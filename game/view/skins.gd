@@ -8,14 +8,16 @@ extends RefCounted
 ## base walls and floor (`HubRoom`), every robot's body (`RobotView`, #1984)
 ## the reactor machine and its wreck (`ReactorMachine`, #1985), and the
 ## dropped guns' bodies and the shots' cores (`WeaponSkin`, `ShotSkin`,
-## #1986). So `apply`
+## #1986), and the component heaps' bodies and the salvage ring
+## (`PickupModel` under `ComponentView`, `RingSkin`, #1987). So `apply`
 ## changes the ones already drawn as well as the ones built later.
 ## Presentation only: nothing here reads or writes simulation state (ARC-3,
-## SKN-2), and only targets in the slot list are reachable, never hazards or
-## pickups; on a robot only the bare metal (`robot_skin.gdshader`), on the
+## SKN-2), and only targets in the slot list are reachable, never hazards; on a robot only the bare metal (`robot_skin.gdshader`), on the
 ## reactor only its housing and pipes, never its core, glow or flames
 ## (`skin_object.gdshader`); on a gun only its body, and on a shot only the
-## brightness along its core, never its colour, trail or flash (`skin_shot.gdshader`).
+## brightness along its core, never its colour, trail or flash (`skin_shot.gdshader`);
+## on a component heap only its body, never its kind's glowing pieces, and on
+## the salvage ring only its metal, never its glow (`skin_ring.gdshader`).
 ##
 ## `default` is the look shipped before skins (no textures, the walls' values
 ## as in `level_wall_material.json`, no value overrides on the other surfaces),
@@ -36,6 +38,9 @@ const REACTOR_TARGET: String = "reactor"
 ## The gun bodies, dropped (`PickupModel` under `SalvageView`), and the
 ## pattern along the shots' cores (`ShotSkin`), #1986.
 const WEAPONS_TARGET: String = "weapons"
+## The component heaps' bodies (`PickupModel` under `ComponentView`) and the
+## salvage ring round a dropped part (`RingSkin`), #1987.
+const PICKUPS_TARGET: String = "pickups"
 ## The material whose meshes carry UVs laid along the ship (`ShipHullUV`, #1905).
 const LAID_MATERIAL: String = "ship_hull"
 ## The tile size when the slot list gives none.

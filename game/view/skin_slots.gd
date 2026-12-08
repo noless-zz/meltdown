@@ -4,8 +4,9 @@ extends RefCounted
 ## Parses `res://data/skins/slots.json`, the list of surfaces a skin pack may
 ## fill (SKN-1, ARC-4, #1561): the mine walls, the cockpit, the own ship's
 ## hull and the home base walls and floor (#1648), the robots' hulls
-## (#1984, part 3a of #1945), the reactor machine (#1985, part 3b) and the
-## guns and shots (#1986, part 3c).
+## (#1984, part 3a of #1945), the reactor machine (#1985, part 3b), the
+## guns and shots (#1986, part 3c) and the other pickups, the component heaps
+## and the salvage ring (#1987, part 3d).
 ##
 ##     {"max_pack_bytes": int, "min_texture_px": int, "max_texture_px": int,
 ##      "max_tile_seam_excess": float,
@@ -24,7 +25,7 @@ extends RefCounted
 ## (`SkinValues`).
 ##
 ## A slot is "<target>.<texture>", for example `mine_wall_rock.albedo`. Hazards
-## and pickups other than guns are not a target yet. A `robot` target dresses only a robot's
+## are not a target yet. A `robot` target dresses only a robot's
 ## bare metal: each type's accent lines, face plate, eye, thrusters and tells
 ## are drawn over the pack and never taken from it, and a pack may give a
 ## robot target no values, so no pack can make one type look like another
@@ -35,28 +36,33 @@ extends RefCounted
 ## guns' bodies and the brightness along a shot's core: each gun's glow, each
 ## shot's colour, trail and muzzle flash are its weapon's look data, so every
 ## gun's shot is still known under any pack, and a pack may give it no values
-## (#1986).
+## (#1986). The `pickups` target dresses only the component heaps' bodies and
+## the salvage ring's metal: each component kind's glowing pieces and the
+## ring's glow are the look data's, so kinds are told apart without reading
+## under any pack, and a pack may give it no values (#1987).
 
 const DEFAULT_FILE: String = "res://data/skins/slots.json"
 
 ## The texture kinds a skinned surface can take, each with a `skin_<kind>`
 ## sampler and a `skin_use_<kind>` flag in its shader (`level_wall`,
-## `cockpit_surface`, `hub_room_wear`, `robot_skin`, `skin_object`, `skin_shot`), or a texture of a plain material
+## `cockpit_surface`, `hub_room_wear`, `robot_skin`, `skin_object`, `skin_shot`, `skin_ring`), or a texture of a plain material
 ## (`SkinStandard`).
 const TEXTURE_KINDS: Array[String] = ["albedo", "normal", "roughness", "emission"]
 
 ## The materials a target may dress: the mine walls (#1561), the cockpit
 ## frame and console surfaces, the own ship's hull, the home base room's
 ## walls and floor (#1648), every robot type's body (#1984), the reactor
-## machine's housing and pipes (#1985) and the guns and shots (#1986).
-const MATERIALS: Array[String] = ["mine_wall", "cockpit", "ship_hull", "base_room", "robot", "reactor", "weapon"]
+## machine's housing and pipes (#1985), the guns and shots (#1986) and the
+## component heaps and the salvage ring (#1987).
+const MATERIALS: Array[String] = ["mine_wall", "cockpit", "ship_hull", "base_room", "robot", "reactor", "weapon",
+		"pickup"]
 ## The material whose targets take a whole wall theme as their values.
 const VALUES_MATERIAL: String = "mine_wall"
 ## The materials whose targets take textures only, never values: their
 ## colours are what tells one kind of thing from another (SKN-2): a robot
-## type's, the reactor's live metal against its scorched wreck, and each
-## gun's and its shot's own colours.
-const TEXTURES_ONLY: Array[String] = ["robot", "reactor", "weapon"]
+## type's, the reactor's live metal against its scorched wreck, each gun's
+## and its shot's own colours, and each component kind's and the ring's glow.
+const TEXTURES_ONLY: Array[String] = ["robot", "reactor", "weapon", "pickup"]
 
 const LIMIT_KEYS: Array[String] = ["max_pack_bytes", "min_texture_px", "max_texture_px"]
 
