@@ -40,6 +40,10 @@
 		"robots.albedo": "",
 		"robots.normal": "",
 		"robots.roughness": "",
-		"robots.emission": ""
+		"robots.emission": "",
+		"reactor.albedo": "",
+		"reactor.normal": "",
+		"reactor.roughness": "",
+		"reactor.emission": ""
 	}
 }

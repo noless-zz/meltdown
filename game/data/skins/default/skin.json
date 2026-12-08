@@ -25,7 +25,11 @@
 		"robots.albedo": "",
 		"robots.normal": "",
 		"robots.roughness": "",
-		"robots.emission": ""
+		"robots.emission": "",
+		"reactor.albedo": "",
+		"reactor.normal": "",
+		"reactor.roughness": "",
+		"reactor.emission": ""
 	},
 	"values": {
 		"mine_wall_rock": {
@@ -61,6 +65,7 @@
 		"ship_hull": {},
 		"base_walls": {},
 		"base_floor": {},
-		"robots": {}
+		"robots": {},
+		"reactor": {}
 	}
 }

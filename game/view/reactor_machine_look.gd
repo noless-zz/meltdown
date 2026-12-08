@@ -18,8 +18,13 @@ extends RefCounted
 ##      "wreck_cap_tilt_deg": .., "flame_amount": n, "flame_lifetime": s,
 ##      "flame_height_r": .., "flame_size_r": .., "ember_amount": n,
 ##      "flame_hot_color": [r, g, b], "flame_cool_color": [r, g, b],
-##      "housing_material": {"color": [r, g, b], "metallic": 0..1, "roughness": 0..1},
+##      "housing_material": {"color": [r, g, b], "metallic": 0..1, "roughness": 0..1,
+##        "skin_shade": 0..1},
 ##      "pipe_material": {..}, "scorched_material": {..}}
+##
+## `skin_shade` is how much of a skin pack's colour and glow shows on that
+## material (`reactor_skin.gdshader`, #1985): 1 on the live housing and pipes,
+## low on the scorched wreck, so a wreck stays dark under every pack (SKN-2).
 
 ## Inclusive ranges; a key listed in `WHOLE_KEYS` must also be a whole number.
 const RANGES: Dictionary[String, Array] = {
@@ -49,7 +54,7 @@ const RANGES: Dictionary[String, Array] = {
 const WHOLE_KEYS: Array[String] = ["ribs", "pipes", "breached_ribs", "flame_amount", "ember_amount"]
 const COLOR_KEYS: Array[String] = ["flame_hot_color", "flame_cool_color"]
 const MATERIAL_KEYS: Array[String] = ["housing_material", "pipe_material", "scorched_material"]
-const MATERIAL_FIELDS: Array[String] = ["color", "metallic", "roughness"]
+const MATERIAL_FIELDS: Array[String] = ["color", "metallic", "roughness", "skin_shade"]
 
 ## The look used for every key the file leaves out; matches the shipped file.
 const DEFAULTS: Dictionary = {
@@ -75,9 +80,9 @@ const DEFAULTS: Dictionary = {
 	"ember_amount": 24,
 	"flame_hot_color": Color(1.0, 0.85, 0.4),
 	"flame_cool_color": Color(0.9, 0.25, 0.05),
-	"housing_material": {"color": Color(0.32, 0.34, 0.36), "metallic": 0.85, "roughness": 0.45},
-	"pipe_material": {"color": Color(0.45, 0.38, 0.3), "metallic": 0.7, "roughness": 0.6},
-	"scorched_material": {"color": Color(0.08, 0.07, 0.06), "metallic": 0.3, "roughness": 0.95},
+	"housing_material": {"color": Color(0.32, 0.34, 0.36), "metallic": 0.85, "roughness": 0.45, "skin_shade": 1.0},
+	"pipe_material": {"color": Color(0.45, 0.38, 0.3), "metallic": 0.7, "roughness": 0.6, "skin_shade": 1.0},
+	"scorched_material": {"color": Color(0.08, 0.07, 0.06), "metallic": 0.3, "roughness": 0.95, "skin_shade": 0.25},
 }
 
 
@@ -151,7 +156,7 @@ static func _material(data: Variant, fallback: Dictionary) -> Variant:
 		if color == null:
 			return "colour must be [red, green, blue] within 0..1"
 		material["color"] = color
-	for field: String in ["metallic", "roughness"]:
+	for field: String in ["metallic", "roughness", "skin_shade"]:
 		if given.has(field):
 			var value: Variant = given[field]
 			if (typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT) or float(value) < 0.0 or float(value) > 1.0:

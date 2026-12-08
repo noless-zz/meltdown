@@ -145,12 +145,13 @@ func test_a_wall_with_its_own_theme_keeps_its_values_under_a_pack() -> String:
 
 ## SKN-2, GFX-5: a pack can only reach the listed surfaces (mine walls, the
 ## cockpit, the own ship's hull, the base walls and floor, #1648, and the
-## robots' hulls, #1984); hazards, pickups and icons have no slot, and a pack
-## naming one is refused. Only the robot material's target reaches a robot.
+## robots' hulls, #1984, and the reactor machine, #1985); hazards, pickups and
+## icons have no slot, and a pack naming one is refused. Only the robot
+## material's target reaches a robot.
 func test_only_the_listed_surfaces_are_reachable() -> String:
 	var expected: Array[String] = []
 	for target: String in [WALL, Skins.COCKPIT_TARGET, Skins.SHIP_TARGET, Skins.BASE_WALLS_TARGET,
-			Skins.BASE_FLOOR_TARGET, Skins.ROBOTS_TARGET]:
+			Skins.BASE_FLOOR_TARGET, Skins.ROBOTS_TARGET, Skins.REACTOR_TARGET]:
 		for kind: String in SkinSlots.TEXTURE_KINDS:
 			expected.append("%s.%s" % [target, kind])
 	var slots: Array = Skins.slot_list()["slots"]

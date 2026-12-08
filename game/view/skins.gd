@@ -5,11 +5,14 @@ extends RefCounted
 ## #1648). Materials register here when built: the mine walls
 ## (`LevelLookMaterials.wall_material`), the cockpit's surfaces
 ## (`CockpitMaterials`), the ship on its cradle (`HubRoomShip`), the home
-## base walls and floor (`HubRoom`) and every robot's body (`RobotView`,
-## #1984). So `apply` changes the ones already drawn as well as the ones built
-## later. Presentation only: nothing here reads or writes simulation state
-## (ARC-3, SKN-2), and only targets in the slot list are reachable, never
-## hazards or pickups; on a robot only the bare metal (`robot_skin.gdshader`).
+## base walls and floor (`HubRoom`), every robot's body (`RobotView`, #1984)
+## and the reactor machine and its wreck (`ReactorMachine`, #1985). So `apply`
+## changes the ones already drawn as well as the ones built later.
+## Presentation only: nothing here reads or writes simulation state (ARC-3,
+## SKN-2), and only targets in the slot list are reachable, never hazards or
+## pickups; on a robot only the bare metal (`robot_skin.gdshader`), on the
+## reactor only its housing and pipes, never its core, glow or flames
+## (`reactor_skin.gdshader`).
 ##
 ## `default` is the look shipped before skins (no textures, the walls' values
 ## as in `level_wall_material.json`, no value overrides on the other surfaces),
@@ -25,6 +28,8 @@ const BASE_WALLS_TARGET: String = "base_walls"
 const BASE_FLOOR_TARGET: String = "base_floor"
 ## Every robot type's hull; one target shared by all types (#1984).
 const ROBOTS_TARGET: String = "robots"
+## The reactor machine's housing and pipes, live and wrecked (#1985).
+const REACTOR_TARGET: String = "reactor"
 ## The material whose meshes carry UVs laid along the ship (`ShipHullUV`, #1905).
 const LAID_MATERIAL: String = "ship_hull"
 ## The tile size when the slot list gives none.

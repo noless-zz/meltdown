@@ -97,7 +97,8 @@ func _build_mine(view: Dictionary) -> String:
 	var boxes: Array[BoxBounds] = []
 	boxes.assign(_views["mine_boxes"])
 	_level = LevelView.new()
-	_level.build(BoxUnion.new(boxes))
+	var walls: BoxUnion = BoxUnion.new(boxes)
+	_level.build(walls)
 	_content.add_child(_level)
 	var lamp: Headlight = Headlight.new()
 	_content.add_child(lamp)
@@ -107,7 +108,7 @@ func _build_mine(view: Dictionary) -> String:
 	_level.meltdown_walls.show(seconds)
 	var props: Array[Dictionary] = []
 	props.assign(view["props"])
-	return SkinPreviewProps.build(props, _content, (view["camera"] as Transform3D).origin)
+	return SkinPreviewProps.build(props, _content, (view["camera"] as Transform3D).origin, walls)
 
 
 func _build_base() -> String:
