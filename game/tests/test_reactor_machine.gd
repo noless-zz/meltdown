@@ -24,9 +24,9 @@ func _signature(look: Dictionary) -> String:
 		if node is MeshInstance3D:
 			var mesh_node: MeshInstance3D = node
 			parts.append("%s %s %s %s" % [node.name, mesh_node.visible, mesh_node.transform, _mesh_text(mesh_node.mesh)])
-			var material: StandardMaterial3D = mesh_node.material_override
+			var material: ShaderMaterial = mesh_node.material_override
 			if material != null:
-				parts.append("%s %s %s" % [material.albedo_color, material.metallic, material.roughness])
+				parts.append(str(ReactorSkin.values_of(material)))
 		elif node is GPUParticles3D:
 			var particles: GPUParticles3D = node
 			var process: ParticleProcessMaterial = particles.process_material
@@ -38,9 +38,9 @@ func _signature(look: Dictionary) -> String:
 	machine.set_destroyed(false)
 	for node: Node in machine.get_children():
 		if node is MeshInstance3D:
-			var material_intact: StandardMaterial3D = (node as MeshInstance3D).material_override
+			var material_intact: ShaderMaterial = (node as MeshInstance3D).material_override
 			if material_intact != null:
-				parts.append("%s %s %s" % [material_intact.albedo_color, material_intact.metallic, material_intact.roughness])
+				parts.append(str(ReactorSkin.values_of(material_intact)))
 	machine.free()
 	return "\n".join(parts)
 
@@ -60,7 +60,7 @@ func _other_value(key: String, look: Dictionary) -> Variant:
 	if value is Color:
 		return [0.1, 0.9, 0.5]
 	if value is Dictionary:
-		return {"color": [0.6, 0.1, 0.2], "metallic": 0.1, "roughness": 0.2}
+		return {"color": [0.6, 0.1, 0.2], "metallic": 0.1, "roughness": 0.2, "skin_shade": 0.5}
 	var bounds: Array = ReactorMachineLook.RANGES[key]
 	var low: float = float(bounds[0])
 	var high: float = float(bounds[1])
@@ -158,7 +158,8 @@ func test_a_look_without_a_machine_is_the_bare_sphere_of_before() -> String:
 func test_rejects_bad_machine_values_and_names_them() -> String:
 	var cases: Dictionary[String, Variant] = {
 		"ribs": 2, "pipes": 1.5, "flame_amount": true, "flame_hot_color": [1.0, 0.5],
-		"housing_material": {"shine": 1.0}, "pipe_material": {"metallic": 2.0}, "unknown": 1,
+		"housing_material": {"shine": 1.0}, "pipe_material": {"metallic": 2.0},
+		"scorched_material": {"skin_shade": -0.1}, "unknown": 1,
 	}
 	for key: String in cases:
 		var look: Dictionary = ReactorMachineLook.parse({key: cases[key]})
@@ -192,7 +193,7 @@ func test_wreck_is_breached_scorched_and_burning() -> String:
 		result = "the top cap did not move"
 	elif result == "" and not (machine.flames().emitting and machine.embers().emitting):
 		result = "the wreck does not burn"
-	elif result == "" and (machine.ribs()[-1].material_override as StandardMaterial3D).albedo_color != ReactorMachineLook.DEFAULTS["scorched_material"]["color"]:
+	elif result == "" and ReactorSkin.values_of(machine.ribs()[-1].material_override as ShaderMaterial)["color"] != ReactorMachineLook.DEFAULTS["scorched_material"]["color"]:
 		result = "the remaining ribs are not scorched"
 	machine.free()
 	return result

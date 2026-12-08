@@ -70,6 +70,17 @@
 				"roughness",
 				"emission"
 			]
+		},
+		"reactor": {
+			"material": "reactor",
+			"tile_m": 1.0,
+			"texture_px": 8,
+			"textures": [
+				"albedo",
+				"normal",
+				"roughness",
+				"emission"
+			]
 		}
 	}
 }

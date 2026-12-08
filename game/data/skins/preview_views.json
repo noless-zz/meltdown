@@ -36,6 +36,17 @@
 			]
 		},
 		{
+			"id": "reactor",
+			"place": "mine",
+			"targets": ["reactor"],
+			"camera": {"position": [0.0, 1.5, -21.5], "look_at": [0.0, -1.0, -31.0], "fov_deg": 80.0},
+			"lightings": ["normal", "emergency"],
+			"props": [
+				{"kind": "reactor", "id": "live", "position": [-3.4, -1.0, -31.0], "radius": 1.5},
+				{"kind": "reactor", "id": "wreck", "position": [3.4, -1.0, -31.0], "radius": 1.5}
+			]
+		},
+		{
 			"id": "mine_room",
 			"place": "mine",
 			"targets": ["mine_wall_rock"],

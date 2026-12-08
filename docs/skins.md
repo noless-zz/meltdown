@@ -10,7 +10,9 @@ A skin pack is a folder named after its id, holding `skin.json` and PNG textures
 changes how surfaces look and nothing else: no simulation state. Hazards and pickups are not
 skinned, and on a robot a pack dresses only the bare metal: each type's glowing lines, face
 plate, eye and thrusters are drawn over it, so every type stays readable and told apart
-under every pack (SKN-2). The look the game
+under every pack (SKN-2). On the reactor a pack dresses only the machine's metal: its core,
+pulse, light and the wreck's flames are drawn by the game, and its wreck stays dark under
+any pack. The look the game
 ships with is the pack `default`, in `game/data/skins/default`.
 
 `skin.json` names the pack and, for every slot it fills, the file and where it came from:
@@ -48,6 +50,7 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `base_walls` | home base walls | 512 x 512 | 2 m |
 | `base_floor` | home base floor | 512 x 512 | 2 m |
 | `robots` | every robot type's hull | 512 x 512 | 0.5 m |
+| `reactor` | the reactor machine and its wreck | 256 x 256 | 1 m |
 
 ### How the image lies on the home base walls and floor
 
@@ -135,9 +138,34 @@ tests). The skin preview's `robots` view shows all six types facing you and a dr
 to show its right side, back and left side, with the test picture on them under
 `--test-image`.
 
+### How the image lies on the reactor
+
+The reactor is seen from outside too, so its image follows the robots' rule, laid in the
+reactor's own space (#1985):
+
+- **On its ribs, the caps' rims and the pipes, the image's top is the reactor's up** and
+  it reads unmirrored as you look at that side, from any side of the room.
+- **On the caps' tops and bottoms, the image's top points to the reactor's -Z.**
+- A rounded part takes the side it leans most towards, as a box around it would.
+- **One repeat covers 1 m each way**, counted from the reactor's centre. Reactors are 1.5
+  to 3 m in radius, so the image repeats a few times around one.
+- The image belongs to the part it lies on: when the reactor dies and its top cap is
+  knocked askew, the cap keeps its picture and tilts with it.
+- One image dresses the live machine and its wreck. The core, its pulse, glow and light,
+  and the wreck's flames and embers are drawn by the game and never taken from the image.
+  On the wreck's scorched metal the image's colour and glow are darkened to a quarter and
+  its roughness drawn towards the scorch's matt (`skin_shade` in
+  `game/view/reactor_look.json`), so a dead reactor never looks like a live one. A pack may
+  give `reactor` no colour values (`"values": {"reactor": {}}` or nothing); one that does is
+  refused.
+
+`game/view/reactor_skin.gdshader` lays it (`ReactorSkin` in GDScript). The skin preview's
+`reactor` view shows a live reactor and a wreck side by side, with the test picture on
+them under `--test-image`.
+
 Each target takes four textures: `albedo` (colour), `normal` (a tangent-space normal map),
 `roughness` (greyscale, black glossy, white matt) and `emission` (black except what
-glows). A pack that fills all twenty-four slots at these sizes uses about 50 MB of the 64 MB
+glows). A pack that fills all twenty-eight slots at these sizes uses about 52 MB of the 64 MB
 budget (`max_pack_bytes`).
 
 ## Make a pack on your PC
@@ -281,7 +309,8 @@ new to the project, its own licence goes in a row too.
 
 Before the pack goes to the headset, open it in the skin preview scene. It shows the pack
 on the game's own assets and lighting, one view at a time: a mine tunnel, every robot type
-in a mine room, the mine room, the cockpit (seated in the tunnel), the ship on its cradle
+in a mine room, a live reactor beside a wreck, the mine room, the cockpit (seated in the
+tunnel), the ship on its cradle
 and the home base walls and floor from two corners (between them they show all four walls).
 From the repository, with Godot 4 on the PATH:
 
@@ -295,14 +324,15 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   game's storage, as on the headset.
 - `--test-image` shows a test picture instead of a pack: a red arrow pointing up on the
   left and a blue letter F on the right, on the mine walls, the home base walls and
-  floor, and the robots. Where it lies right, every arrow on a wall points up and every F reads normally; on
+  floor, the robots and the reactor. Where it lies right, every arrow on a wall points up and every F reads normally; on
   the base floor the arrows point to the hangar door, and on the mine's floors and ceilings
   to the level's +Z (in the tunnel view, back towards the camera). On the robots every
-  arrow on a side points up, and on a robot's top it points the way the robot faces. It is drawn by the game
+  arrow on a side points up, and on a robot's top it points the way the robot faces; on
+  the reactor's ribs and pipes every arrow points up. It is drawn by the game
   (`game/view/skin_test_image.gd`) and saved as the pack `test_image` in the game's own
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
-  acceptance step shows it on the mine tunnel, the robots, the mine room and both home base
-  views (`skin_preview_test_image_*` screenshots).
+  acceptance step shows it on the mine tunnel, the robots, the reactor, the mine room and
+  both home base views (`skin_preview_test_image_*` screenshots).
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
   emergency lighting, because the game draws none there.
@@ -316,7 +346,10 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
 - The tunnel view has a hazard (a fire), a pickup and a robot in it, drawn as in a run, so
   you can see by eye that they still stand out against your walls (SKN-2). The robots view
   has every type in it, so you can check each is still known by its lights and shape under
-  your pack. A robot prop may take `"turn_deg"` to show its side or back.
+  your pack. A robot prop may take `"turn_deg"` to show its side or back. The reactor view
+  has a live reactor and a wreck (props of kind `reactor`, id `live` or `wreck`, with an
+  optional `radius`), so you can check the core still glows through your pack and the
+  wreck still reads as burnt out.
 
 The pack is loaded exactly as the game loads it, so a pack the game would refuse is refused
 here too: the caption shows the reason and the preview carries on with `default` (SKN-3).

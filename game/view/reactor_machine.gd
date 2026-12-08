@@ -12,6 +12,12 @@ extends Node3D
 ## Pipe lengths are in metres, from `set_pipe_reach`. It adds no light (GFX-4)
 ## and no collision, reads no simulation state and writes none (MP-2). The
 ## look is a parsed `ReactorMachineLook` (ARC-4).
+##
+## The housing, pipes and scorched wreck are drawn with `ReactorSkin`'s
+## materials, so a skin pack's `reactor` target dresses them, live and
+## wrecked, laid in the reactor's own space (#1985). The core, its glow and
+## the flames never read the pack, and the scorched metal stays dark under
+## it, so a live reactor and a wreck read apart under every pack (SKN-2).
 
 const NODE_NAME: String = "Machine"
 const RIB_PREFIX: String = "Rib"
@@ -27,9 +33,9 @@ var _top: MeshInstance3D
 var _bottom: MeshInstance3D
 var _flames: GPUParticles3D
 var _embers: GPUParticles3D
-var _housing: StandardMaterial3D
-var _pipe_material: StandardMaterial3D
-var _scorched: StandardMaterial3D
+var _housing: ShaderMaterial
+var _pipe_material: ShaderMaterial
+var _scorched: ShaderMaterial
 var _radius: float = 1.0
 var _reach_m: PackedFloat32Array = PackedFloat32Array()
 var _destroyed: bool = false
@@ -39,9 +45,9 @@ var _destroyed: bool = false
 func _init(look: Dictionary) -> void:
 	name = NODE_NAME
 	_look = look
-	_housing = _material(look["housing_material"])
-	_pipe_material = _material(look["pipe_material"])
-	_scorched = _material(look["scorched_material"])
+	_housing = ReactorSkin.make_material(look["housing_material"])
+	_pipe_material = ReactorSkin.make_material(look["pipe_material"])
+	_scorched = ReactorSkin.make_material(look["scorched_material"])
 	_build_cage()
 	_build_pipes()
 	_flames = ReactorFlames.flames(look)
@@ -83,8 +89,7 @@ func set_destroyed(destroyed: bool) -> void:
 	_top.material_override = _scorched if destroyed else _housing
 	_bottom.material_override = _scorched if destroyed else _housing
 	var tilt: float = deg_to_rad(float(_look["wreck_cap_tilt_deg"])) if destroyed else 0.0
-	var top_y: float = float(_look["housing_height_r"]) * 0.5
-	_top.transform = Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0.0, top_y, sin(tilt) * float(_look["cap_radius_r"]) * 0.5))
+	_top.transform = Transform3D(Basis(Vector3.RIGHT, tilt), _top_rest().origin + Vector3(0.0, 0.0, sin(tilt) * float(_look["cap_radius_r"]) * 0.5))
 	_flames.emitting = destroyed and int(_flames.get_meta("amount_wanted")) > 0
 	_embers.emitting = destroyed and int(_embers.get_meta("amount_wanted")) > 0
 
@@ -168,6 +173,7 @@ func _build_cage() -> void:
 		var rib: MeshInstance3D = _instance("%s%d" % [RIB_PREFIX, index], rib_mesh)
 		var outward: Vector3 = Vector3(cos(angle), 0.0, sin(angle))
 		rib.transform = Transform3D(Basis(Vector3.UP, -angle + PI * 0.5), outward * ring)
+		ReactorSkin.lay(rib, rib.transform)
 		_ribs.append(rib)
 	var cap: CylinderMesh = CylinderMesh.new()
 	cap.top_radius = float(_look["cap_radius_r"])
@@ -179,6 +185,9 @@ func _build_cage() -> void:
 	_top = _instance("TopCap", cap)
 	_bottom = _instance("BottomCap", cap)
 	_bottom.position = Vector3(0.0, -float(_look["housing_height_r"]) * 0.5, 0.0)
+	ReactorSkin.lay(_bottom, _bottom.transform)
+	# The knocked cap keeps the picture it had in place (`set_destroyed`).
+	ReactorSkin.lay(_top, _top_rest())
 
 
 func _build_pipes() -> void:
@@ -216,6 +225,12 @@ func _fit_pipes() -> void:
 		var basis: Basis = Basis(direction.cross(Vector3.UP).normalized(), -PI * 0.5) * Basis.from_scale(Vector3(1.0, length, 1.0))
 		var middle: Vector3 = direction * (start + length * 0.5) + Vector3(0.0, height, 0.0)
 		pipe.transform = Transform3D(basis, middle)
+		ReactorSkin.lay(pipe, pipe.transform)
+
+
+## Where the top cap sits on the intact machine.
+func _top_rest() -> Transform3D:
+	return Transform3D(Basis.IDENTITY, Vector3(0.0, float(_look["housing_height_r"]) * 0.5, 0.0))
 
 
 func _instance(node_name: String, mesh: Mesh) -> MeshInstance3D:
@@ -226,10 +241,3 @@ func _instance(node_name: String, mesh: Mesh) -> MeshInstance3D:
 	add_child(node)
 	return node
 
-
-static func _material(values: Dictionary) -> StandardMaterial3D:
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = values["color"]
-	material.metallic = float(values["metallic"])
-	material.roughness = float(values["roughness"])
-	return material
