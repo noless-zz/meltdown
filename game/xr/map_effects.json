@@ -4,6 +4,9 @@
 	"sweep_strength": 0.8,
 	"preset_1_strength": 0.4,
 	"draw_in_seconds": 0.8,
+	"shimmer_depth": 0.05,
+	"shimmer_hz": 0.6,
 	"sweep_on": {"1": true, "2": true, "3": true, "4": true, "custom": true},
-	"draw_in_on": {"1": true, "2": true, "3": true, "4": true, "custom": true}
+	"draw_in_on": {"1": true, "2": true, "3": true, "4": true, "custom": true},
+	"shimmer_on": {"1": false, "2": false, "3": true, "4": true, "custom": false}
 }
