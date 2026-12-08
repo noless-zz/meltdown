@@ -95,3 +95,30 @@ func test_a_template_matches_its_filled_words_only() -> String:
 		if bool(check.matches(pair[0], pair[1])) != pair[2]:
 			return "\"%s\" against \"%s\" was not %s" % [pair[1], pair[0], pair[2]]
 	return ""
+
+
+## A step that starts more cues than the log keeps is told so rather than
+## judged on a part of them (#1994).
+func test_a_step_past_the_log_is_told_so() -> String:
+	var check: GDScript = load(CHECK_SCRIPT)
+	var look: ConsoleCueLook = ConsoleCueLook.new()
+	look.max_logged = 16
+	var cues: ConsoleCues = ConsoleCues.new(look)
+	var tally: StatusPanelTally = StatusPanelTally.new(StatusPanelLook.FALLBACK, {})
+	tally.update({}, 0, {}, true)
+	for rescued: int in range(1, 6):
+		tally.update({}, rescued, {}, true)
+		cues.take(null, tally, 1.0 / 60.0)
+	cues.step_mark = cues.started_count
+	for rescued: int in range(6, 22):
+		tally.update({}, rescued, {}, true)
+		cues.take(null, tally, 1.0 / 60.0)
+	var within: String = check.overflow(cues)
+	tally.update({}, 22, {}, true)
+	cues.take(null, tally, 1.0 / 60.0)
+	var past: String = check.overflow(cues)
+	if within != "":
+		return "16 cues in a log of 16 gave \"%s\"" % within
+	if not past.contains("started 17 cues") or not past.contains("16"):
+		return "17 cues in a log of 16 gave \"%s\"" % past
+	return ""
