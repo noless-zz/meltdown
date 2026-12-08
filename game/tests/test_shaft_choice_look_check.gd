@@ -53,6 +53,7 @@ func test_the_open_choice_fails_without_things() -> String:
 		.replace("\"steady\": \"lift\"", "\"other\": \"lift\""))
 	var rig: Node3D = Node3D.new()
 	choice.attach(rig)
+	choice.dig = null  # Drives the panel alone, without the dig before it (#1959, test_dig_scene.gd).
 	choice.open(run, {})
 	choice.update(run, false, Transform3D.IDENTITY, true)
 	var verdict: Array = CHECK.judge_open(choice, {})
