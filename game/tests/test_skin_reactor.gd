@@ -13,7 +13,7 @@ extends RefCounted
 
 const ObjectUVTest := preload("res://tests/test_skin_object_uv.gd")
 const ROOT: String = "user://skin_tests_reactor"
-const SHADER: String = "res://view/reactor_skin.gdshader"
+const SHADER: String = "res://view/skin_object.gdshader"
 const PX: int = 16
 const RADIUS_M: float = 2.5
 
@@ -169,7 +169,7 @@ func test_the_core_glow_and_flames_are_the_same_under_any_pack() -> String:
 func test_the_shader_lays_the_pack_by_the_object_rule_and_shades_the_wreck() -> String:
 	var shader: String = FileAccess.get_file_as_string(SHADER)
 	for line: String in ["#include \"%s\"" % SkinObjectUV.SHADER_INCLUDE,
-			"object_metres = (part * VERTEX + machine_origin) * length(world_x);",
+			"object_metres = (part * VERTEX + rest_origin) * length(world_x);",
 			"object_normal = transpose(to_part) * NORMAL;",
 			"vec2 skin_uv = skin_object_uv(object_metres, outward) / skin_tile;",
 			"texture(skin_albedo, skin_uv).rgb * skin_shade : albedo_color;",
@@ -289,6 +289,7 @@ func test_a_full_pack_with_the_reactor_fits_the_budget() -> String:
 	var reactor: int = SkinPack.texture_bytes(256) * 4
 	if total > int(list["max_pack_bytes"]):
 		return "a full pack needs %d bytes, over %d" % [total, list["max_pack_bytes"]]
-	# 49.3 MiB of the 64 MiB budget; the reactor's four 256 px images are 1.3 MiB.
-	return "" if total == 51729740 and reactor == 1398100 \
+	# 50.7 MiB of the 64 MiB budget with the guns (#1986); the reactor's four
+	# 256 px images are 1.3 MiB.
+	return "" if total == 53127840 and reactor == 1398100 \
 			else "a full pack needs %d bytes (reactor %d); update the pinned figures and docs/skins.md" % [total, reactor]

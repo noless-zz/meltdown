@@ -4,24 +4,27 @@ extends RefCounted
 ## What a skin preview view places beside the skinned surfaces so SKN-2's
 ## "hazards, pickups and robots stay readable under every pack" can be judged
 ## by eye (#1816): each is drawn by the game's own view (`RobotView`,
-## `SalvageView`, `DebrisView`, `ReactorView`), so it looks exactly as it does
-## in a run. In a mine view of `preview_views.json`:
+## `SalvageView`, `DebrisView`, `ReactorView`, `ProjectileView`'s bolts), so
+## it looks exactly as it does in a run. In a mine view of `preview_views.json`:
 ##
-##     "props": [{"kind": "robot" | "pickup" | "hazard" | "reactor", "id": "<name>",
+##     "props": [{"kind": "robot" | "pickup" | "hazard" | "reactor" | "shot", "id": "<name>",
 ##       "position": [x, y, z], "radius": metres (hazards and reactors, optional),
-##       "turn_deg": degrees (robots only, optional)}]
+##       "turn_deg": degrees (robots and pickups, optional)}]
 ##
 ## A robot's id is a robot data file (`data/robots/<id>.json`) and it faces
 ## the camera, awake and unhurt; `turn_deg` turns it that far to its left
 ## about its up from there (90 shows its right side, 180 its back), so a
 ## skin pack can be judged on every side of it (#1984). A pickup's id is a part of the salvage look
-## (`view/salvage_look.json`). A hazard's id is one of `HAZARDS`, meltdown
+## (`view/salvage_look.json`); `turn_deg` turns it about its up from where a
+## drop's spin starts (90 shows a gun's left side, -90 its right, #1986). A
+## shot's id is a weapon row of `view/projectile_look.json`: its head and a
+## full trail, flying to the viewer's right (#1986). A hazard's id is one of `HAZARDS`, meltdown
 ## debris in the look it has in the game. A reactor's id is one of `REACTORS`:
 ## `live`, at full hull and pulsing, or `wreck`, destroyed and burning with
 ## its meltdown running (#1985); its pipes run to the view's walls. Presentation only (ARC-3, MP-2): the
 ## states built here belong to no simulation and nothing reads them back.
 
-const KINDS: Array[String] = ["robot", "pickup", "hazard", "reactor"]
+const KINDS: Array[String] = ["robot", "pickup", "hazard", "reactor", "shot"]
 const KEYS: Array[String] = ["kind", "id", "position", "radius", "turn_deg"]
 const ROBOT_DIR: String = "res://data/robots"
 ## Hazard id to the debris entry drawn for it: a fire burning since its fall,
@@ -49,8 +52,9 @@ static func parse(raw: Variant) -> Variant:
 	if typeof(raw) != TYPE_ARRAY:
 		return "\"props\" must be a list"
 	var pickups: Dictionary = SalvageView.parse_look(FileAccess.get_file_as_string(SalvageView.DEFAULT_LOOK_FILE))
+	var shots: Dictionary = ProjectileLook.parse(FileAccess.get_file_as_string(ProjectileLook.DEFAULT_FILE))
 	for index: int in (raw as Array).size():
-		var prop: Variant = _prop(raw[index], pickups.get("parts", {}))
+		var prop: Variant = _prop(raw[index], pickups.get("parts", {}), shots.get(ProjectileLook.WEAPONS_KEY, {}))
 		if prop is String:
 			return "props[%d]: %s" % [index, prop]
 		props.append(prop)
@@ -61,7 +65,9 @@ static func parse(raw: Variant) -> Variant:
 ## to `walls` when given. Returns "" or why one could not be drawn.
 static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls: BoxUnion = null) -> String:
 	var robots: Array[RobotState] = []
-	var pickups: Array[SalvageItem] = []
+	## Turn in degrees to the pickups drawn at it.
+	var pickups: Dictionary[float, Array] = {}
+	var shots: Array[Dictionary] = []
 	var at: Array[Vector3] = []
 	var radii: Array[float] = []
 	var never: Array[bool] = []
@@ -82,7 +88,12 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 				robot.awake = true  # Awake, so its eye is lit as when it hunts the ship.
 				robots.append(robot)
 			"pickup":
-				pickups.append(SalvageItem.new(String(prop["id"]), position))
+				var turn: float = float(prop["turn_deg"])
+				if not pickups.has(turn):
+					pickups[turn] = []
+				pickups[turn].append(SalvageItem.new(String(prop["id"]), position))
+			"shot":
+				shots.append(prop)
 			"hazard":
 				var hazard: Dictionary = HAZARDS[prop["id"]]
 				at.append(position)
@@ -103,10 +114,16 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 		var robot_view: RobotView = RobotView.new()
 		parent.add_child(robot_view)
 		robot_view.show_robots(robots, robots, 1.0)
-	if not pickups.is_empty():
+	for turn: float in pickups:
 		var salvage_view: SalvageView = SalvageView.new()
 		parent.add_child(salvage_view)
-		salvage_view.show_salvage(pickups, pickups, 1.0)
+		salvage_view.spin_angle = deg_to_rad(turn)
+		salvage_view.set_process(false)  # Held still, so each side can be judged.
+		var items: Array[SalvageItem] = []
+		items.assign(pickups[turn])
+		salvage_view.show_salvage(items, items, 1.0)
+	if not shots.is_empty():
+		_build_shots(shots, parent)
 	if not at.is_empty():
 		var debris_view: DebrisView = DebrisView.new()
 		parent.add_child(debris_view)
@@ -115,11 +132,33 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 	return ""
 
 
+## Each shot's head and full trail, as `ProjectileView` draws a bolt in flight,
+## flying along +X.
+static func _build_shots(shots: Array[Dictionary], parent: Node3D) -> void:
+	var bolts: ProjectileView = ProjectileView.new()
+	parent.add_child(bolts)
+	for prop: Dictionary in shots:
+		var id: String = prop["id"]
+		var look: Dictionary = bolts.meshes.look(id)
+		var head: MeshInstance3D = MeshInstance3D.new()
+		head.name = "Shot_%s" % id
+		head.mesh = bolts.meshes.head(id)
+		head.transform = Transform3D(ProjectileView.bolt_basis(Vector3.RIGHT), prop["position"])
+		var trail: MeshInstance3D = MeshInstance3D.new()
+		trail.mesh = bolts.meshes.trail(id)
+		var length: float = float(look["trail_length_m"])
+		var radius: float = float(look["bolt_radius_m"]) * BoltMeshes.TRAIL_RADIUS_SHARE
+		trail.transform = Transform3D(Basis.from_scale(Vector3(radius, length, radius)),
+				Vector3(0.0, -(float(look["bolt_length_m"]) + length) * 0.5, 0.0))
+		head.add_child(trail)
+		bolts.add_child(head)
+
+
 static func _robot_file(id: String) -> String:
 	return ROBOT_DIR.path_join("%s.json" % id)
 
 
-static func _prop(raw: Variant, pickup_parts: Dictionary) -> Variant:
+static func _prop(raw: Variant, pickup_parts: Dictionary, shot_rows: Dictionary) -> Variant:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return "must be an object"
 	var data: Dictionary = raw
@@ -140,6 +179,8 @@ static func _prop(raw: Variant, pickup_parts: Dictionary) -> Variant:
 		return "hazard \"%s\" is not one of %s" % [id, HAZARDS.keys()]
 	if kind == "reactor" and not REACTORS.has(id):
 		return "reactor \"%s\" is not one of %s" % [id, REACTORS.keys()]
+	if kind == "shot" and not shot_rows.has(id):
+		return "\"%s\" is not a weapon row of %s" % [id, ProjectileLook.DEFAULT_FILE]
 	var position: Variant = data.get("position")
 	if typeof(position) != TYPE_ARRAY or (position as Array).size() != 3 \
 			or not (position as Array).all(func(part: Variant) -> bool: return part is float or part is int):
@@ -153,8 +194,8 @@ static func _prop(raw: Variant, pickup_parts: Dictionary) -> Variant:
 		radius = float(data["radius"])
 	var turn: float = 0.0
 	if data.has("turn_deg"):
-		if kind != "robot":
-			return "\"turn_deg\" is only for a robot"
+		if kind != "robot" and kind != "pickup":
+			return "\"turn_deg\" is only for a robot or a pickup"
 		if not (data["turn_deg"] is float or data["turn_deg"] is int):
 			return "\"turn_deg\" must be a number"
 		turn = float(data["turn_deg"])

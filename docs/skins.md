@@ -7,12 +7,14 @@ Requirements SKN-1 to SKN-5, DEV-10 and NAM-3 apply.
 ## What a pack is
 
 A skin pack is a folder named after its id, holding `skin.json` and PNG textures. It
-changes how surfaces look and nothing else: no simulation state. Hazards and pickups are not
-skinned, and on a robot a pack dresses only the bare metal: each type's glowing lines, face
+changes how surfaces look and nothing else: no simulation state. Hazards and pickups other
+than dropped guns are not skinned, and on a robot a pack dresses only the bare metal: each type's glowing lines, face
 plate, eye and thrusters are drawn over it, so every type stays readable and told apart
 under every pack (SKN-2). On the reactor a pack dresses only the machine's metal: its core,
 pulse, light and the wreck's flames are drawn by the game, and its wreck stays dark under
-any pack. The look the game
+any pack. On the guns a pack dresses only their metal bodies, and on a shot only the
+brightness along its core: every gun's glow and every shot's colour, trail and muzzle flash
+are drawn by the game, so each gun's shot is still known. The look the game
 ships with is the pack `default`, in `game/data/skins/default`.
 
 `skin.json` names the pack and, for every slot it fills, the file and where it came from:
@@ -51,6 +53,7 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `base_floor` | home base floor | 512 x 512 | 2 m |
 | `robots` | every robot type's hull | 512 x 512 | 0.5 m |
 | `reactor` | the reactor machine and its wreck | 256 x 256 | 1 m |
+| `weapons` | the dropped guns' bodies and the shots' cores | 256 x 256 | 0.25 m |
 
 ### How the image lies on the home base walls and floor
 
@@ -159,13 +162,48 @@ reactor's own space (#1985):
   give `reactor` no colour values (`"values": {"reactor": {}}` or nothing); one that does is
   refused.
 
-`game/view/reactor_skin.gdshader` lays it (`ReactorSkin` in GDScript). The skin preview's
+`game/view/skin_object.gdshader` lays it (`ReactorSkin` in GDScript). The skin preview's
 `reactor` view shows a live reactor and a wreck side by side, with the test picture on
 them under `--test-image`.
 
+### How the image lies on the guns and shots
+
+A dropped gun floats and turns, so it is seen from every side; its image follows the
+robots' rule too, laid in the gun's own space with the muzzle at the gun's front (#1986):
+
+- **On its sides, the image's top is the gun's top** and it reads unmirrored as you look
+  at that side. So seen from the gun's left the image's left-to-right runs muzzle to
+  breech, and seen from its right it runs breech to muzzle: the picture is never mirrored
+  to make both sides run the same way.
+- **On its top and underside, the image's top points to the muzzle.**
+- A rounded part takes the side it leans most towards, as a box around it would.
+- **One repeat covers 25 cm each way**, counted from the gun's centre. A dropped gun is
+  about half a metre long, so the image shows about twice along it.
+- The pack replaces only the body's metal. Each gun's glowing core (in its weapon's
+  colour) and the ring round a drop are drawn by the game and never taken from the image.
+- **On a shot the image only sets the brightness along its core.** The middle row of the
+  colour image runs back from the shot's nose, 25 cm per repeat; where it is black the core
+  is dimmed to six tenths, where it is white it is at full brightness. Its colour, its
+  trail, its muzzle flash, its sparks and its light are the weapon's own
+  (`game/view/projectile_look.json`) and never taken from the pack, so every gun's shot
+  is told apart under any pack. The normal, roughness and emission images do not reach a
+  shot.
+- A pack may give `weapons` no colour values (`"values": {"weapons": {}}` or nothing); one
+  that does is refused.
+
+The guns on the ship at the home base do not take the image yet: they are drawn with the
+hull's trim and accent and follow the `ship_hull` target until a later part gives them
+their own material (#2012).
+
+`game/view/skin_object.gdshader` lays the image on a gun (`WeaponSkin` in GDScript) and
+`game/view/skin_shot.gdshader` on a shot (`ShotSkin`). The skin preview's `weapons` view
+shows dropped guns, a pulse cannon turned to show its left and its right side, and the
+shots of six guns flying to the right, with the test picture on them under
+`--test-image`.
+
 Each target takes four textures: `albedo` (colour), `normal` (a tangent-space normal map),
 `roughness` (greyscale, black glossy, white matt) and `emission` (black except what
-glows). A pack that fills all twenty-eight slots at these sizes uses about 52 MB of the 64 MB
+glows). A pack that fills all thirty-two slots at these sizes uses about 53 MB of the 64 MB
 budget (`max_pack_bytes`).
 
 ## Make a pack on your PC
@@ -309,7 +347,7 @@ new to the project, its own licence goes in a row too.
 
 Before the pack goes to the headset, open it in the skin preview scene. It shows the pack
 on the game's own assets and lighting, one view at a time: a mine tunnel, every robot type
-in a mine room, a live reactor beside a wreck, the mine room, the cockpit (seated in the
+in a mine room, a live reactor beside a wreck, dropped guns and shots, the mine room, the cockpit (seated in the
 tunnel), the ship on its cradle
 and the home base walls and floor from two corners (between them they show all four walls).
 From the repository, with Godot 4 on the PATH:
@@ -324,14 +362,16 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   game's storage, as on the headset.
 - `--test-image` shows a test picture instead of a pack: a red arrow pointing up on the
   left and a blue letter F on the right, on the mine walls, the home base walls and
-  floor, the robots and the reactor. Where it lies right, every arrow on a wall points up and every F reads normally; on
+  floor, the robots, the reactor and the guns and shots. Where it lies right, every arrow on a wall points up and every F reads normally; on
   the base floor the arrows point to the hangar door, and on the mine's floors and ceilings
   to the level's +Z (in the tunnel view, back towards the camera). On the robots every
   arrow on a side points up, and on a robot's top it points the way the robot faces; on
-  the reactor's ribs and pipes every arrow points up. It is drawn by the game
+  the reactor's ribs and pipes and on a gun's sides every arrow points up and every F reads
+  normally; along a shot only light and dark stripes show. It is drawn by the game
   (`game/view/skin_test_image.gd`) and saved as the pack `test_image` in the game's own
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
-  acceptance step shows it on the mine tunnel, the robots, the reactor, the mine room and
+  acceptance step shows it on the mine tunnel, the robots, the reactor, the guns and
+  shots, the mine room and
   both home base views (`skin_preview_test_image_*` screenshots).
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
@@ -349,7 +389,10 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   your pack. A robot prop may take `"turn_deg"` to show its side or back. The reactor view
   has a live reactor and a wreck (props of kind `reactor`, id `live` or `wreck`, with an
   optional `radius`), so you can check the core still glows through your pack and the
-  wreck still reads as burnt out.
+  wreck still reads as burnt out. The weapons view has dropped guns (a pickup prop may
+  take `"turn_deg"` too: 90 shows a gun's left side, -90 its right) and shots (props of
+  kind `shot`, id a weapon row of `game/view/projectile_look.json`), so you can check every
+  gun's glow and every shot's colour still show through your pack.
 
 The pack is loaded exactly as the game loads it, so a pack the game would refuse is refused
 here too: the caption shows the reason and the preview carries on with `default` (SKN-3).
