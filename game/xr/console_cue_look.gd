@@ -5,7 +5,7 @@ extends RefCounted
 ## SLV-1, SLV-3, ARC-4): for how long, in which colour, and in which words.
 ## Read from `res://xr/console_cues.json`, one JSON object holding every key:
 ##
-##     {"cue_seconds": 2.5, "cue_color": [r, g, b],
+##     {"cue_seconds": 2.5, "cue_color": [r, g, b], "max_logged": 256,
 ##      "carried_text": "+{rise} {name}: {count}", "miners_text": "Miner aboard: {count}",
 ##      "picked_up_text": "Picked up {part}", "slotted_text": "Slotted {part}",
 ##      "replaced_text": "{part} replaced {old}", "dumped_text": "Dumped {part}"}
@@ -16,6 +16,10 @@ extends RefCounted
 const DEFAULT_FILE: String = "res://xr/console_cues.json"
 const MIN_SECONDS: float = 0.5
 const MAX_SECONDS: float = 10.0
+## Bounds of `max_logged`: enough for any acceptance step's flight, small
+## enough that a long session's log stays a few kilobytes (#1994, PRF-6).
+const MIN_LOGGED: int = 16
+const MAX_LOGGED: int = 65536
 ## Every text key and the tags it must hold.
 const TAGS: Dictionary[String, Array] = {
 	"carried_text": ["{rise}", "{name}", "{count}"],
@@ -30,6 +34,8 @@ const TAGS: Dictionary[String, Array] = {
 var cue_seconds: float = 2.5
 ## The colour a cued read-out's value is drawn in. It never blinks (CMF-3).
 var cue_color: Color = Color(0.35, 1.0, 0.45)
+## How many started cues `ConsoleCues.started` keeps; older ones drop off.
+var max_logged: int = 256
 ## The words by text key, as in the file.
 var texts: Dictionary[String, String] = {
 	"carried_text": "+{rise} {name}: {count}",
@@ -53,7 +59,7 @@ static func parse_json(text: String) -> ConsoleCueLook:
 	if typeof(json.data) != TYPE_DICTIONARY:
 		return _rejected("top level must be a JSON object")
 	var data: Dictionary = json.data
-	var known: Array[String] = ["cue_seconds", "cue_color"]
+	var known: Array[String] = ["cue_seconds", "cue_color", "max_logged"]
 	known.append_array(TAGS.keys())
 	for key: Variant in data:
 		if not known.has(str(key)):
@@ -74,6 +80,12 @@ static func parse_json(text: String) -> ConsoleCueLook:
 		if (typeof(part) != TYPE_FLOAT and typeof(part) != TYPE_INT) or float(part) < 0.0 or float(part) > 1.0:
 			return _rejected("\"cue_color\" parts must be numbers within 0..1")
 	look.cue_color = Color(float(parts[0]), float(parts[1]), float(parts[2]))
+	var logged: Variant = data["max_logged"]
+	# JSON numbers arrive as floats; a whole number within the bounds is taken.
+	if (typeof(logged) != TYPE_FLOAT and typeof(logged) != TYPE_INT) or float(logged) != floorf(float(logged)) \
+			or float(logged) < MIN_LOGGED or float(logged) > MAX_LOGGED:
+		return _rejected("\"max_logged\" must be a whole number within %d..%d" % [MIN_LOGGED, MAX_LOGGED])
+	look.max_logged = int(logged)
 	for key: String in TAGS:
 		var words: Variant = data[key]
 		if typeof(words) != TYPE_STRING or (words as String).strip_edges().is_empty():
