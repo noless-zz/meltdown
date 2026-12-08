@@ -65,10 +65,31 @@ tests). The skin preview's `--test-image` switch (step 4 below) shows a test pic
 arrow pointing up and a blue F, on the walls and floor, so you can see at a glance which way
 an image lies.
 
+### How the image lies on the mine walls
+
+The mine walls lay the image by the same rule, seen from inside the tunnel or room, where
+the pilot is (#1955):
+
+- **On every wall, the image's top is up** and its left-to-right runs left to right as you
+  face the wall from inside the tunnel or room. A word or an arrow drawn on the image reads
+  correctly on every wall, whichever way the tunnel runs.
+- **On floors and ceilings, the image's top points the same fixed way in the whole mine,
+  towards the level's +Z.** The mine has no front, and a tunnel can run any way, so the
+  image keeps one direction everywhere rather than turning with each tunnel; that way it
+  runs on unbroken where one tunnel or room meets the next. Seen from inside, a floor or
+  ceiling image is never mirrored, but it can lie turned a quarter or half way to the way
+  you fly.
+- One repeat covers 2 m each way (`tile_m`), counted from the level's origin, so the image
+  lines up across neighbouring tunnels and rooms. The plating, seams and wear of the mine
+  look do not move with it: under `default` the walls look exactly as before.
+- A normal image leans the surface towards the image's right with its red and towards the
+  image's top with its green (Godot's convention), so bumps light the way they are drawn.
+
 ### How the image lies on the ship's hull
 
-The mine walls and cockpit lay their images straight on from whichever side faces you.
-The home base walls and floor do too, the right way up from inside the room (above). The ship's hull is rounded, so its image is laid along the ship instead (#1905):
+The cockpit lays its images straight on from whichever side faces you.
+The home base walls and floor and the mine walls lay theirs the right way up from inside the
+room or tunnel (above). The ship's hull is rounded, so its image is laid along the ship instead (#1905):
 
 - **Left to right in the image runs nose to tail.** A line drawn across the image from
   left to right becomes a straight line along the ship; draw panel seams that should run
@@ -243,12 +264,14 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   script wrote `rust` into). Without it the pack is looked for in the build, then in the
   game's storage, as on the headset.
 - `--test-image` shows a test picture instead of a pack: a red arrow pointing up on the
-  left and a blue letter F on the right, on the home base walls and floor. Where it lies
-  right, every arrow on a wall points up and every F reads normally; on the floor the arrows
-  point to the hangar door. It is drawn by the game (`game/view/skin_test_image.gd`) and
-  saved as the pack `test_image` in the game's own `user://meltdown_skin_test` folder, which
-  the dev menu does not list. The `skin_preview` acceptance step shows it on both home base
-  views (`skin_preview_test_image_*` screenshots).
+  left and a blue letter F on the right, on the mine walls and the home base walls and
+  floor. Where it lies right, every arrow on a wall points up and every F reads normally; on
+  the base floor the arrows point to the hangar door, and on the mine's floors and ceilings
+  to the level's +Z (in the tunnel view, back towards the camera). It is drawn by the game
+  (`game/view/skin_test_image.gd`) and saved as the pack `test_image` in the game's own
+  `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
+  acceptance step shows it on the mine tunnel, the mine room and both home base views
+  (`skin_preview_test_image_*` screenshots).
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
   emergency lighting, because the game draws none there.

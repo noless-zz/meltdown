@@ -9,10 +9,11 @@ extends RefCounted
 ## drew as `<step id>_<view>_<lighting>.png` under `m6/`, with the checks panel
 ## hidden. Then two more on the first view (#1816): `<step id>_toggled_default`
 ## after T switched the pack to `default`, and `<step id>_panel` with the
-## candidate back and the pass / fail panel shown. Last, every home base view
-## again with the test picture (`SkinTestImage`, #1954) as the candidate,
+## candidate back and the pass / fail panel shown. Last, every view the test
+## picture (`SkinTestImage`) shows on again with it as the candidate, the mine
+## tunnel and room (#1955) and the home base views (#1954),
 ## `<step id>_test_image_<view>`, so which way a pack's image lies on the
-## walls and floor is seen at a glance. On a headless display
+## walls and floors is seen at a glance. On a headless display
 ## nothing is drawn: no file is written and every shot says skipped.
 ## The scene is freed and `default` put back when the step ends, whatever
 ## happened.
@@ -35,7 +36,8 @@ var drawn: bool = false
 ## Each shot taken: {"shot", "problem", "screenshot"}.
 var shown: Array[Dictionary] = []
 ## Every shot to take: "<view>_<lighting>" for each view and lighting the data
-## lists, then `TOGGLED` and `PANEL`, then "test_image_<view>" for each base view.
+## lists, then `TOGGLED` and `PANEL`, then "test_image_<view>" for each view
+## the test picture shows on.
 var wanted: Array[String] = []
 
 var _preview: SkinPreview = null
@@ -104,7 +106,7 @@ func _make_plan() -> void:
 	wanted.append(PANEL)
 	_plan.append({"view": 0, "lighting": SkinPreviewViews.NORMAL, "toggled": false, "panel": true, "test_image": false})
 	for index: int in views.size():
-		if views[index]["place"] == SkinPreviewViews.PLACE_BASE:
+		if SkinTestImage.shows_on(views[index]):
 			wanted.append("%s_%s" % [TEST_IMAGE, views[index]["id"]])
 			_plan.append({"view": index, "lighting": SkinPreviewViews.NORMAL, "toggled": false, "panel": false,
 				"test_image": true})

@@ -108,7 +108,7 @@ func test_the_shader_uses_the_face_rule() -> String:
 	if wear.contains("p.zy"):
 		return "the old shared face layout is still in %s" % WEAR
 	for line: String in ["up = vec3(0.0, 0.0, 1.0);", "up = vec3(0.0, 1.0, 0.0);",
-			"return vec2(dot(p, cross(up, face)), -dot(p, up));"]:
+			"right = cross(up, face);", "return vec2(dot(p, right), -dot(p, up));"]:
 		if not rule.contains(line):
 			return "%s lacks \"%s\", which SkinFaceUV follows" % [SkinFaceUV.SHADER_INCLUDE, line]
 	return ""
