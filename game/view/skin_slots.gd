@@ -3,8 +3,8 @@ extends RefCounted
 
 ## Parses `res://data/skins/slots.json`, the list of surfaces a skin pack may
 ## fill (SKN-1, ARC-4, #1561): the mine walls, the cockpit, the own ship's
-## hull and the home base walls and floor (#1648), and the robots' hulls
-## (#1984, part 3a of #1945).
+## hull and the home base walls and floor (#1648), the robots' hulls
+## (#1984, part 3a of #1945) and the reactor machine (#1985, part 3b).
 ##
 ##     {"max_pack_bytes": int, "min_texture_px": int, "max_texture_px": int,
 ##      "max_tile_seam_excess": float,
@@ -27,25 +27,30 @@ extends RefCounted
 ## bare metal: each type's accent lines, face plate, eye, thrusters and tells
 ## are drawn over the pack and never taken from it, and a pack may give a
 ## robot target no values, so no pack can make one type look like another
-## (SKN-2, CMB-3, GFX-5); tests pin both.
+## (SKN-2, CMB-3, GFX-5); tests pin both. The `reactor` target likewise
+## dresses only the machine's housing and pipes: its core, glow, light and
+## flames are never taken from the pack, its scorched wreck stays dark, and a
+## pack may give it no values (#1985).
 
 const DEFAULT_FILE: String = "res://data/skins/slots.json"
 
 ## The texture kinds a skinned surface can take, each with a `skin_<kind>`
 ## sampler and a `skin_use_<kind>` flag in its shader (`level_wall`,
-## `cockpit_surface`, `hub_room_wear`, `robot_skin`), or a texture of a plain material
+## `cockpit_surface`, `hub_room_wear`, `robot_skin`, `reactor_skin`), or a texture of a plain material
 ## (`SkinStandard`).
 const TEXTURE_KINDS: Array[String] = ["albedo", "normal", "roughness", "emission"]
 
 ## The materials a target may dress: the mine walls (#1561), the cockpit
 ## frame and console surfaces, the own ship's hull, the home base room's
-## walls and floor (#1648), and every robot type's body (#1984).
-const MATERIALS: Array[String] = ["mine_wall", "cockpit", "ship_hull", "base_room", "robot"]
+## walls and floor (#1648), every robot type's body (#1984) and the reactor
+## machine's housing and pipes (#1985).
+const MATERIALS: Array[String] = ["mine_wall", "cockpit", "ship_hull", "base_room", "robot", "reactor"]
 ## The material whose targets take a whole wall theme as their values.
 const VALUES_MATERIAL: String = "mine_wall"
 ## The materials whose targets take textures only, never values: their
-## colours are what tells one kind of thing from another (SKN-2).
-const TEXTURES_ONLY: Array[String] = ["robot"]
+## colours are what tells one kind of thing from another (SKN-2): a robot
+## type's, and the reactor's live metal against its scorched wreck.
+const TEXTURES_ONLY: Array[String] = ["robot", "reactor"]
 
 const LIMIT_KEYS: Array[String] = ["max_pack_bytes", "min_texture_px", "max_texture_px"]
 

@@ -4,11 +4,11 @@ extends RefCounted
 ## What a skin preview view places beside the skinned surfaces so SKN-2's
 ## "hazards, pickups and robots stay readable under every pack" can be judged
 ## by eye (#1816): each is drawn by the game's own view (`RobotView`,
-## `SalvageView`, `DebrisView`), so it looks exactly as it does in a run. In a
-## mine view of `preview_views.json`:
+## `SalvageView`, `DebrisView`, `ReactorView`), so it looks exactly as it does
+## in a run. In a mine view of `preview_views.json`:
 ##
-##     "props": [{"kind": "robot" | "pickup" | "hazard", "id": "<name>",
-##       "position": [x, y, z], "radius": metres (hazards only, optional),
+##     "props": [{"kind": "robot" | "pickup" | "hazard" | "reactor", "id": "<name>",
+##       "position": [x, y, z], "radius": metres (hazards and reactors, optional),
 ##       "turn_deg": degrees (robots only, optional)}]
 ##
 ## A robot's id is a robot data file (`data/robots/<id>.json`) and it faces
@@ -16,10 +16,12 @@ extends RefCounted
 ## about its up from there (90 shows its right side, 180 its back), so a
 ## skin pack can be judged on every side of it (#1984). A pickup's id is a part of the salvage look
 ## (`view/salvage_look.json`). A hazard's id is one of `HAZARDS`, meltdown
-## debris in the look it has in the game. Presentation only (ARC-3, MP-2): the
+## debris in the look it has in the game. A reactor's id is one of `REACTORS`:
+## `live`, at full hull and pulsing, or `wreck`, destroyed and burning with
+## its meltdown running (#1985); its pipes run to the view's walls. Presentation only (ARC-3, MP-2): the
 ## states built here belong to no simulation and nothing reads them back.
 
-const KINDS: Array[String] = ["robot", "pickup", "hazard"]
+const KINDS: Array[String] = ["robot", "pickup", "hazard", "reactor"]
 const KEYS: Array[String] = ["kind", "id", "position", "radius", "turn_deg"]
 const ROBOT_DIR: String = "res://data/robots"
 ## Hazard id to the debris entry drawn for it: a fire burning since its fall,
@@ -29,6 +31,12 @@ const HAZARDS: Dictionary[String, Dictionary] = {
 	"falling_rock": {"kind": "", "seconds_to_fall": 0.5},
 }
 const DEFAULT_RADIUS_M: float = 0.8
+## Reactor id to whether it is the wreck.
+const REACTORS: Dictionary[String, bool] = {"live": false, "wreck": true}
+const DEFAULT_REACTOR_RADIUS_M: float = 1.5
+## Seconds left of the wreck's meltdown: past the urgent last half minute, so
+## the light flickers as it does for most of a meltdown.
+const WRECK_SECONDS_LEFT: float = 60.0
 
 
 ## The checked props of a view (`raw` is its "props" value, or null for none):
@@ -49,9 +57,9 @@ static func parse(raw: Variant) -> Variant:
 	return props
 
 
-## Draws `props` under `parent`, robots facing `eye`. Returns "" or why one
-## could not be drawn.
-static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3) -> String:
+## Draws `props` under `parent`, robots facing `eye` and reactors' pipes run
+## to `walls` when given. Returns "" or why one could not be drawn.
+static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls: BoxUnion = null) -> String:
 	var robots: Array[RobotState] = []
 	var pickups: Array[SalvageItem] = []
 	var at: Array[Vector3] = []
@@ -83,6 +91,14 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3) -> Str
 				falls.append(float(hazard["seconds_to_fall"]))
 				sizes.append(Vector3.ZERO)
 				kinds.append(String(hazard["kind"]))
+			"reactor":
+				var reactor: ReactorView = ReactorView.new()
+				parent.add_child(reactor)
+				var wreck: bool = REACTORS[prop["id"]]
+				reactor.show_state(position, float(prop["radius"]), 0.0 if wreck else 1.0, wreck,
+						WRECK_SECONDS_LEFT if wreck else 0.0)
+				if walls != null:
+					reactor.fit_pipes(walls)
 	if not robots.is_empty():
 		var robot_view: RobotView = RobotView.new()
 		parent.add_child(robot_view)
@@ -122,14 +138,16 @@ static func _prop(raw: Variant, pickup_parts: Dictionary) -> Variant:
 		return "\"%s\" is not a part of %s" % [id, SalvageView.DEFAULT_LOOK_FILE]
 	if kind == "hazard" and not HAZARDS.has(id):
 		return "hazard \"%s\" is not one of %s" % [id, HAZARDS.keys()]
+	if kind == "reactor" and not REACTORS.has(id):
+		return "reactor \"%s\" is not one of %s" % [id, REACTORS.keys()]
 	var position: Variant = data.get("position")
 	if typeof(position) != TYPE_ARRAY or (position as Array).size() != 3 \
 			or not (position as Array).all(func(part: Variant) -> bool: return part is float or part is int):
 		return "\"position\" must be three numbers"
-	var radius: float = DEFAULT_RADIUS_M
+	var radius: float = DEFAULT_REACTOR_RADIUS_M if kind == "reactor" else DEFAULT_RADIUS_M
 	if data.has("radius"):
-		if kind != "hazard":
-			return "\"radius\" is only for a hazard"
+		if kind != "hazard" and kind != "reactor":
+			return "\"radius\" is only for a hazard or a reactor"
 		if not (data["radius"] is float or data["radius"] is int) or float(data["radius"]) <= 0.0:
 			return "\"radius\" must be a number above 0"
 		radius = float(data["radius"])

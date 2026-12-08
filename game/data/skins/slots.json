@@ -40,6 +40,12 @@
 			"tile_m": 0.5,
 			"texture_px": 512,
 			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"reactor": {
+			"material": "reactor",
+			"tile_m": 1.0,
+			"texture_px": 256,
+			"textures": ["albedo", "normal", "roughness", "emission"]
 		}
 	}
 }
