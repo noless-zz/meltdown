@@ -5,7 +5,7 @@ extends RefCounted
 ## higher than the others, each preset can be switched off in data, and a bad
 ## value is refused with the field named and every effect off.
 
-const GOOD: String = "{\"sweep_seconds\": 0.6, \"sweep_band\": 0.2, \"sweep_strength\": 0.8, \"preset_1_strength\": 0.4, \"sweep_on\": {\"1\": true, \"2\": true, \"3\": true, \"4\": true, \"custom\": true}}"
+const GOOD: String = "{\"sweep_seconds\": 0.6, \"sweep_band\": 0.2, \"sweep_strength\": 0.8, \"preset_1_strength\": 0.4, \"draw_in_seconds\": 0.8, \"sweep_on\": {\"1\": true, \"2\": true, \"3\": true, \"4\": true, \"custom\": true}, \"draw_in_on\": {\"1\": true, \"2\": true, \"3\": true, \"4\": true, \"custom\": true}}"
 
 
 func test_the_shipped_file_loads_with_preset_1_on_and_lower() -> String:
@@ -78,4 +78,35 @@ func test_a_missing_file_names_its_path_and_turns_everything_off() -> String:
 	for number: int in [1, 2, 3, 4, 5]:
 		if effects.sweep_strength_for(number) != 0.0:
 			return "a missing file still sweeps on preset %d" % number
+	return ""
+
+
+## #1997: the draw-in's time and per-preset switch are data too.
+func test_the_draw_in_time_and_switches_are_read_and_checked() -> String:
+	var shipped: MapEffects = MapEffects.load_file()
+	if shipped.error != "":
+		return shipped.error
+	for number: int in [1, 2, 3, 4, 5]:
+		if shipped.draw_in_seconds_for(number) < 0.5 or shipped.draw_in_seconds_for(number) > 1.2:
+			return "the shipped draw-in takes %s s on preset %d; the issue asks about 0.8" \
+					% [shipped.draw_in_seconds_for(number), number]
+	var off: MapEffects = MapEffects.parse(GOOD.replace("\"draw_in_on\": {\"1\": true", "\"draw_in_on\": {\"1\": false"))
+	if off.error != "" or off.draw_in_seconds_for(1) != 0.0 or off.draw_in_seconds_for(2) != 0.8 \
+			or off.sweep_strength_for(1) <= 0.0:
+		return "switching the draw-in off on preset 1 gave %s s there, %s s on 2 (%s)" \
+				% [off.draw_in_seconds_for(1), off.draw_in_seconds_for(2), off.error]
+	var cases: Dictionary = {
+		GOOD.replace("\"draw_in_seconds\": 0.8", "\"draw_in_seconds\": 5"): "\"draw_in_seconds\" is 5",
+		GOOD.replace("\"draw_in_seconds\": 0.8", "\"draw_in_seconds\": -1"): "\"draw_in_seconds\" is -1",
+		GOOD.replace("\"draw_in_seconds\": 0.8, ", ""): "missing key \"draw_in_seconds\"",
+		GOOD.replace("\"draw_in_on\": {\"1\": true, ", "\"draw_in_on\": {"): "\"draw_in_on\" is missing preset \"1\"",
+	}
+	for text: String in cases:
+		var effects: MapEffects = MapEffects.parse(text)
+		if not effects.error.contains(cases[text]):
+			return "%s gave '%s', expected '%s'" % [text, effects.error, cases[text]]
+		if effects.draw_in_seconds_for(2) != 0.0:
+			return "a refused file still draws in"
+	if not is_equal_approx(MapEffects.parse(GOOD.replace("\"draw_in_seconds\": 0.8", "\"draw_in_seconds\": 0")).draw_in_seconds_for(2), 0.0):
+		return "0 s is refused"
 	return ""
