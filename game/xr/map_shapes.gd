@@ -102,6 +102,26 @@ static func outline(points: PackedVector3Array, edge_m: float, look: Dictionary,
 	return mesh
 
 
+## Surface of the lines still drawing in (#1997, `MapDrawIn`), in the explored lines' look.
+const DRAWING_SURFACE: String = "drawing"
+
+
+## As `outline`, but fitted by `fit` (level -> hologram, from every line the map
+## will hold), so the map keeps its size while some lines are still to come, and
+## with the partly drawn lines `drawing` as a third surface (#1997).
+static func outline_fitted(fit: Transform3D, points: PackedVector3Array, look: Dictionary,
+		revealed: PackedVector3Array, drawing: PackedVector3Array) -> ArrayMesh:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var explored: Material = glow(look["line_color"], float(look["line_energy"]))
+	if not points.is_empty():
+		_add_lines(mesh, fit * points, EXPLORED_SURFACE, explored)
+	if not revealed.is_empty():
+		_add_lines(mesh, fit * revealed, REVEALED_SURFACE, dim(look))
+	if not drawing.is_empty():
+		_add_lines(mesh, fit * drawing, DRAWING_SURFACE, explored)
+	return mesh
+
+
 ## Segments in the surface `surface` of `mesh` (0 when it has none), so a
 ## test or check can count explored and revealed lines apart.
 static func segments_in(mesh: ArrayMesh, surface: String) -> int:
