@@ -111,12 +111,21 @@ func test_the_drawing_changes_nothing_the_hub_text_does() -> String:
 			plain = {"pressed": picked, "reason": bare.press()}
 		elif HubPanel.PAGE_STEPS.has(action):
 			bare.flip(HubPanel.PAGE_STEPS[action])
-		if result != plain or drawn.selected_line() != bare.selected_line() or drawn.lines() != bare.lines() \
+		# The lines a window shows: after a build the rows out of reach are read again over later frames (#1993).
+		if result != plain or drawn.selected_line() != bare.selected_line() or _shown(drawn) != _shown(bare) \
 				or drawn.model.profile.crafted != bare.model.profile.crafted \
 				or drawn.model.profile.banked != bare.model.profile.banked:
 			return _done(stations, "after %s the station gave %s on line %d, the bare hub text %s on line %d" % [
 				action, result, drawn.selected_line(), plain, bare.selected_line()])
 	return _done(stations, "")
+
+
+## The title and the rows `hub`'s window shows.
+static func _shown(hub: HubText) -> Array[String]:
+	var lines: Array[String] = hub.lines()
+	var out: Array[String] = [lines[0]]
+	out.append_array(lines.slice(1 + hub.first_shown(), 1 + hub.first_shown() + hub.rows_shown()))
+	return out
 
 
 func test_a_refusal_takes_the_titles_line_off_the_picture() -> String:

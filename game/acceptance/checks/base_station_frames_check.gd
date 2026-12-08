@@ -27,7 +27,8 @@ extends RefCounted
 ## stations' pictures are built over those frames, #1567), took longer than
 ## the frame time plus `opening_slack_ms`. The worst frame of each station and moment is in the
 ## measurements either way. Off the headset the times are reported and not
-## judged: they are another machine's, and headless draws nothing.
+## judged: they are another machine's, and headless draws nothing. The build's
+## frames go to the over-budget log as well (`log_build`, #1993).
 
 const CHECK: String = "base_station_frames"
 ## The rate the budget is taken at where the scene reports none.
@@ -47,7 +48,7 @@ static func _start(_step: AcceptanceStep, runner: AcceptanceRunner, frames: Acce
 	frames.results[CHECK] = BaseStationFrames.start(runner.main, frames)
 
 
-static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
 	var hook: AcceptanceFrameHook = runner.frame_hook() if runner != null else null
 	var work: BaseStationFrames = hook.results.get(CHECK) as BaseStationFrames if hook != null else null
 	if work == null:
@@ -63,7 +64,26 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	measurements["built"] = work.built
 	if work.built == "":
 		return [AcceptanceReport.RESULT_FAIL, "no upgrade could be built at the Workbench: the profile banks too little"]
-	return judge(work.frames, work.made, work.data, hz, here, measurements, work.opening)
+	var verdict: Array = judge(work.frames, work.made, work.data, hz, here, measurements, work.opening)
+	log_build(step, runner.main, work.frames, measurements)
+	return verdict
+
+
+## The build's frames on the over-budget log (#1953, #1993): each `build`
+## frame over the budget gets its line in the run log, and A's frame, the
+## first, is `build_frame_ms` in `measurements` whatever its time. Reported,
+## never judged. Needs `judge`'s `budget_ms` in `measurements`.
+static func log_build(step: AcceptanceStep, main: Node, frames: Array[Dictionary], measurements: Dictionary) -> void:
+	var over: AcceptanceOverBudgetLog = AcceptanceOverBudgetLog.load_file()
+	var at: float = 0.0
+	for index: int in frames.size():
+		var ms: float = float(frames[index]["seconds"]) * 1000.0
+		if frames[index]["moment"] == BaseStationFrames.BUILD:
+			if not measurements.has("build_frame_ms"):
+				measurements["build_frame_ms"] = snappedf(ms, DECIMALS)
+			over.add(index, at, ms, {}, AcceptanceOverBudgetLog.NOT_READ, AcceptanceOverBudgetLog.NOT_READ)
+		at += float(frames[index]["seconds"])
+	over.log_step(step, main, measurements)
 
 
 ## [result, message] for the timed `frames` (`BaseStationFrames.frames`) and
