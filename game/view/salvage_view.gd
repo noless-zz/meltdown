@@ -57,7 +57,7 @@ var _meshes: Dictionary[String, PrimitiveMesh] = {}
 ## The boxes drawn this frame (#1382); null draws everything.
 var boxes: VisibleBoxes = null
 var _nodes: Array[MeshInstance3D] = []
-var _models: PickupModel = PickupModel.new()
+var _models: PickupModel = SalvageView._gun_models()
 
 
 func _init() -> void:
@@ -119,7 +119,7 @@ func load_look(path: String = DEFAULT_LOOK_FILE) -> String:
 		values = _rejected("file not found")
 	_looks.clear()
 	_meshes.clear()
-	_models = PickupModel.new()
+	_models = _gun_models()
 	for instance: MeshInstance3D in _nodes:
 		_models.dress(instance, "", {}, null)
 	_default_look = FALLBACK_LOOK
@@ -191,6 +191,14 @@ static func is_same_item(before: SalvageItem, item: SalvageItem) -> bool:
 ## Number of mesh nodes in the pool, shown or hidden.
 func node_count() -> int:
 	return _nodes.size()
+
+
+## Models whose bodies a skin pack dresses: every part dropped here is a gun
+## (#1986).
+static func _gun_models() -> PickupModel:
+	var models: PickupModel = PickupModel.new()
+	models.guns = true
+	return models
 
 
 ## The pooled mesh node at `index`, for tests.

@@ -6,7 +6,9 @@ extends RefCounted
 ## and a trail behind it that tapers to nothing. Both are primitive meshes
 ## made in code with unshaded materials, so no model or image file is shipped
 ## and the dark mine is lit only by what glows (LGT-1). Built once per weapon
-## and shared by all its bolts.
+## and shared by all its bolts. The head's core takes a skin pack's pattern
+## along its length as brightness only (`ShotSkin`, #1986); its colour and the
+## trail are always the weapon's own, so every gun's shot is still known.
 
 ## The head shapes a look may name: a rod, a rod with round ends, a stretched
 ## ball and a dart pointed along its flight.
@@ -44,7 +46,8 @@ func trail(weapon: String) -> PrimitiveMesh:
 	return _entry(weapon)[1]
 
 
-## The head mesh for `shape`, `length_m` long and `radius_m` round, glowing in `color`.
+## The head mesh for `shape`, `length_m` long and `radius_m` round, glowing
+## in `color` (`ShotSkin`).
 static func build_head(shape: String, length_m: float, radius_m: float, color: Color) -> PrimitiveMesh:
 	var mesh: PrimitiveMesh = null
 	match shape:
@@ -71,7 +74,7 @@ static func build_head(shape: String, length_m: float, radius_m: float, color: C
 			rod.radial_segments = SIDES
 			rod.rings = 1
 			mesh = rod
-	mesh.material = glow_material(color)
+	mesh.material = ShotSkin.make_material(color)
 	return mesh
 
 

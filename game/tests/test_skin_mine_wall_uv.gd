@@ -129,8 +129,8 @@ func test_the_test_pack_fills_the_mine_walls() -> String:
 
 
 ## Which preview views the test picture is seen on: the mine tunnel and room,
-## the robots (#1984), the reactor (#1985) and the base views, never the
-## cockpit or the ship.
+## the robots (#1984), the reactor (#1985), the guns and shots (#1986) and
+## the base views, never the cockpit or the ship.
 func test_the_test_picture_shows_on_the_mine_robot_and_base_views_only() -> String:
 	var views: Dictionary = SkinPreviewViews.load_file(SkinPreviewViews.DEFAULT_FILE)
 	if views.has("error"):
@@ -139,7 +139,7 @@ func test_the_test_picture_shows_on_the_mine_robot_and_base_views_only() -> Stri
 	for view: Dictionary in views["views"]:
 		if SkinTestImage.shows_on(view):
 			shown.append(String(view["id"]))
-	var wanted: Array[String] = ["mine_tunnel", "robots", "reactor", "mine_room", "base_walls_and_floor",
+	var wanted: Array[String] = ["mine_tunnel", "robots", "reactor", "weapons", "mine_room", "base_walls_and_floor",
 			"base_door_walls_and_floor"]
 	return "" if shown == wanted else "the test picture shows on %s, expected %s" % [shown, wanted]
 

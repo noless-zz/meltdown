@@ -167,10 +167,11 @@ func test_look_file_loads_and_shapes_the_bolts() -> String:
 			or not is_equal_approx(bolt_mesh.top_radius, view.bolt_radius_m)):
 		result = "the mesh does not follow the look file"
 	if result == "":
-		var material: StandardMaterial3D = bolt_mesh.material as StandardMaterial3D
-		if material == null or material.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED \
-				or not material.emission_enabled or material.emission != view.emission_color:
-			result = "the bolt material is not unshaded and emissive in the look's colour"
+		# The core's material takes a skin pack's pattern as brightness only (#1986).
+		var material: ShaderMaterial = bolt_mesh.material as ShaderMaterial
+		if material == null or material.shader != ShotSkin.SHADER \
+				or ShotSkin.color_of(material) != view.emission_color:
+			result = "the bolt material is not the unshaded shot core in the look's colour"
 	if result == "" and view.bolt(0).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 		result = "bolts cast shadows"
 	view.free()

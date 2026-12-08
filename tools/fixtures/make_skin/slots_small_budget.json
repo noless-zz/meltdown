@@ -81,6 +81,17 @@
 				"roughness",
 				"emission"
 			]
+		},
+		"weapons": {
+			"material": "weapon",
+			"tile_m": 0.25,
+			"texture_px": 8,
+			"textures": [
+				"albedo",
+				"normal",
+				"roughness",
+				"emission"
+			]
 		}
 	}
 }

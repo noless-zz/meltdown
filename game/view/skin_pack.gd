@@ -24,8 +24,8 @@ extends RefCounted
 ## A refusal also names the check that failed (`CHECK_*`), so the skin preview's
 ## panel (#1816) shows this loader's own verdicts rather than a copy of them:
 ## `surfaces` when the pack names a slot or target outside the slot list (the
-## SKN-2 readability check: hazards and pickups have none, and a robot or reactor target
-## takes only its hull's textures), `budget`
+## SKN-2 readability check: hazards have none, and a robot, reactor or
+## weapons target takes only textures, never colours), `budget`
 ## with the measured `bytes` when the textures are over the budget, `pack` for
 ## anything else.
 

@@ -23,7 +23,7 @@ extends RefCounted
 ##      "pipe_material": {..}, "scorched_material": {..}}
 ##
 ## `skin_shade` is how much of a skin pack's colour and glow shows on that
-## material (`reactor_skin.gdshader`, #1985): 1 on the live housing and pipes,
+## material (`skin_object.gdshader`, #1985): 1 on the live housing and pipes,
 ## low on the scorched wreck, so a wreck stays dark under every pack (SKN-2).
 
 ## Inclusive ranges; a key listed in `WHOLE_KEYS` must also be a whole number.
