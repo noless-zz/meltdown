@@ -54,6 +54,7 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `robots` | every robot type's hull | 512 x 512 | 0.5 m |
 | `reactor` | the reactor machine and its wreck | 256 x 256 | 1 m |
 | `weapons` | the dropped guns' bodies and the shots' cores | 256 x 256 | 0.25 m |
+| `pickups` | the component heaps' bodies and the salvage ring | 256 x 256 | 0.25 m |
 
 ### How the image lies on the home base walls and floor
 
@@ -201,10 +202,44 @@ shows dropped guns, a pulse cannon turned to show its left and its right side, a
 shots of six guns flying to the right, with the test picture on them under
 `--test-image`.
 
+### How the image lies on the component heaps and the salvage ring
+
+A component heap lies in the mine slowly turning, so it is seen from every side; its
+image follows the robots' rule too, laid in the heap's own space (#1987):
+
+- **On its sides, the image's top is the heap's top** and it reads unmirrored as you look
+  at that side, from any side.
+- **On its top and underside, the image's top points to the heap's front** (its -Z).
+- A rounded part takes the side it leans most towards, as a box around it would.
+- **One repeat covers 25 cm each way**, counted from the heap's centre. A heap is about
+  35 cm across, so the image shows a little more than once on it.
+- The pack replaces only the body. Each component kind's glowing pieces, their shape and
+  their colour (`game/view/component_look.json`), are drawn by the game and never taken
+  from the image, so the kinds are told apart without reading under any pack (#1308).
+- **The salvage ring round a dropped gun** takes the same image by the same rule in the
+  ring's own space, its axis turned to the ship, but **only as brightness**, as a shot
+  does: where the colour image is black the ring's own colour is dimmed to six tenths,
+  where it is white it is at full brightness, and its hue never changes. Its tube is a
+  few centimetres thick, so the image shows there as light and dark flecks. The
+  roughness and normal images lie on it too; the emission image does not reach it. Its
+  glow, the ring's colour at the brightness that shows how near the part is to being
+  pulled in (`ring` in `game/view/salvage_look.json`), is always the game's: a ring far
+  out of reach glows only faintly, and a coloured picture would hide its colour.
+- A pack may give `pickups` no colour values (`"values": {"pickups": {}}` or nothing); one
+  that does is refused.
+
+The miners' pods do not take this image; they wait for the `miners` target (#1990).
+
+`game/view/skin_object.gdshader` lays the image on a heap (`WeaponSkin`'s material under the
+`pickups` target) and `game/view/skin_ring.gdshader` on the ring (`RingSkin`), one material
+shared by every ring. The skin preview's `pickups` view shows a heap of every kind, a
+cell salts heap turned to show its left and its right side, and a ring out of reach and
+one within it, with the test picture on them under `--test-image`.
+
 Each target takes four textures: `albedo` (colour), `normal` (a tangent-space normal map),
 `roughness` (greyscale, black glossy, white matt) and `emission` (black except what
-glows). A pack that fills all thirty-two slots at these sizes uses about 53 MB of the 64 MB
-budget (`max_pack_bytes`).
+glows). A pack that fills all thirty-six slots at these sizes uses about 52 MiB of
+the 64 MiB budget (`max_pack_bytes`).
 
 ## Make a pack on your PC
 
@@ -371,7 +406,7 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   (`game/view/skin_test_image.gd`) and saved as the pack `test_image` in the game's own
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
   acceptance step shows it on the mine tunnel, the robots, the reactor, the guns and
-  shots, the mine room and
+  shots, the component heaps and rings, the mine room and
   both home base views (`skin_preview_test_image_*` screenshots).
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
@@ -392,7 +427,11 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   wreck still reads as burnt out. The weapons view has dropped guns (a pickup prop may
   take `"turn_deg"` too: 90 shows a gun's left side, -90 its right) and shots (props of
   kind `shot`, id a weapon row of `game/view/projectile_look.json`), so you can check every
-  gun's glow and every shot's colour still show through your pack.
+  gun's glow and every shot's colour still show through your pack. The pickups view has a
+  heap of every component kind (props of kind `component`, id a kind of
+  `game/view/component_look.json`, with an optional `"turn_deg"`) and two salvage rings
+  (kind `ring`, id `far` or `near`), so you can check each kind is still known by its
+  glowing shape and colour and the near ring still outshines the far one.
 
 The pack is loaded exactly as the game loads it, so a pack the game would refuse is refused
 here too: the caption shows the reason and the preview carries on with `default` (SKN-3).

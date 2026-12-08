@@ -197,7 +197,7 @@ func node_count() -> int:
 ## (#1986).
 static func _gun_models() -> PickupModel:
 	var models: PickupModel = PickupModel.new()
-	models.guns = true
+	models.skin_target = Skins.WEAPONS_TARGET
 	return models
 
 

@@ -273,10 +273,10 @@ func test_the_preview_has_a_robots_view_with_every_type() -> String:
 	return "no preview view shows the robots target"
 
 
-## Robots and, since #1986, pickups turn; a hazard does not.
+## Robots and, since #1986, pickups (and components, #1987) turn; a hazard does not.
 func test_turn_deg_is_for_robots_and_pickups_only() -> String:
 	var bad: Variant = SkinPreviewProps.parse([{"kind": "hazard", "id": "fire", "position": [0, 0, 0], "turn_deg": 90}])
-	return "" if bad is String and String(bad).contains("\"turn_deg\" is only for a robot or a pickup") else "a turned hazard was taken: %s" % [bad]
+	return "" if bad is String and String(bad).contains("\"turn_deg\" is only for a robot, a pickup or a component") else "a turned hazard was taken: %s" % [bad]
 
 
 ## `--test-image` puts the test picture on the robots in the preview's robots

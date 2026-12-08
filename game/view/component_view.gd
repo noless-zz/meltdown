@@ -16,6 +16,9 @@ extends Node3D
 ## glowing softly in the kind's colour, so kinds differ before any colour or
 ## label is read. A kind without a model keeps the single glowing shape.
 ## A heap the local ship takes leaves a short fading mark (#1375, `PickupMarks`).
+## A model's body takes a skin pack's `pickups` target, laid in the heap's own
+## space; its glowing pieces, in the kind's colour, never read the pack, so
+## kinds are told apart under any pack (#1987, SKN-2).
 
 const NODE_NAME: String = "ComponentView"
 const MESH_PREFIX: String = "Heap"
@@ -44,7 +47,7 @@ var _materials: Dictionary[String, StandardMaterial3D] = {}
 ## The boxes drawn this frame (#1382); null draws everything.
 var boxes: VisibleBoxes = null
 var _nodes: Array[MeshInstance3D] = []
-var _models: PickupModel = PickupModel.new()
+var _models: PickupModel = ComponentView._skinned_models()
 ## Where heaps were drawn on the last `show_heaps`, so a mark is placed where
 ## the pilot saw the heap.
 var _drawn_at: Array[Vector3] = []
@@ -133,7 +136,7 @@ func load_look(path: String = DEFAULT_LOOK_FILE) -> String:
 		_look = look
 	_materials.clear()
 	_mesh = SalvageView.build_mesh(_look["shape"])
-	_models = PickupModel.new()
+	_models = _skinned_models()
 	for instance: MeshInstance3D in _nodes:
 		instance.mesh = _mesh
 		_models.dress(instance, "", {}, null)
@@ -170,10 +173,16 @@ func feed(events: Array[SimEvent]) -> void:
 ## `delta` seconds, kept clear of `viewer`, the eye in this node's space.
 func show_heaps(sim: Sim, delta: float = 0.0, viewer: Vector3 = Vector3.INF) -> void:
 	marks.advance(delta, viewer)
-	_drawn_at.clear()
 	var heaps: Array[ComponentItem] = []
 	if sim.component_rules != null:
 		heaps = sim.components
+	draw_heaps(heaps)
+
+
+## Draws one node per heap of `heaps`, as `show_heaps` does for a sim's; the
+## skin preview draws its own heaps with it (#1987).
+func draw_heaps(heaps: Array[ComponentItem]) -> void:
+	_drawn_at.clear()
 	var size: float = _look["size"]
 	var turn: Basis = Basis(Vector3.UP, spin_angle).scaled(Vector3.ONE * size)
 	while _nodes.size() < heaps.size():
@@ -208,6 +217,13 @@ func node_count() -> int:
 ## The pooled node at `index`, for tests.
 func node(index: int) -> MeshInstance3D:
 	return _nodes[index]
+
+
+## Models whose bodies a skin pack dresses (#1987).
+static func _skinned_models() -> PickupModel:
+	var models: PickupModel = PickupModel.new()
+	models.skin_target = Skins.PICKUPS_TARGET
+	return models
 
 
 func _material_for(id: String) -> StandardMaterial3D:

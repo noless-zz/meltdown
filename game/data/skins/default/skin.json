@@ -33,7 +33,11 @@
 		"weapons.albedo": "",
 		"weapons.normal": "",
 		"weapons.roughness": "",
-		"weapons.emission": ""
+		"weapons.emission": "",
+		"pickups.albedo": "",
+		"pickups.normal": "",
+		"pickups.roughness": "",
+		"pickups.emission": ""
 	},
 	"values": {
 		"mine_wall_rock": {
@@ -71,6 +75,7 @@
 		"base_floor": {},
 		"robots": {},
 		"reactor": {},
-		"weapons": {}
+		"weapons": {},
+		"pickups": {}
 	}
 }

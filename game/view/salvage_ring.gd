@@ -10,6 +10,11 @@ extends Node3D
 ## reads the items, the ship copy and the rules it is given and never writes to
 ## them (MP-2). The look lives under the `ring` key of `salvage_look.json`, so
 ## it is tuned without code (ARC-4).
+##
+## Every ring shares one material (`RingSkin`), which a skin pack's `pickups`
+## target dresses; each ring's brightness is its own instance value, and the
+## glow is always the look's colour at that brightness, never the pack's
+## (#1987, SKN-2).
 
 const NODE_NAME: String = "SalvageRing"
 const MESH_PREFIX: String = "Ring"
@@ -25,6 +30,8 @@ const FALLBACK_LOOK: Dictionary = {
 var look_error: String = ""
 var _look: Dictionary = FALLBACK_LOOK
 var _mesh: TorusMesh = null
+## The one material every ring draws with, made with the look.
+var _material: ShaderMaterial = null
 ## The boxes drawn this frame (#1382); null draws everything.
 var boxes: VisibleBoxes = null
 var _nodes: Array[MeshInstance3D] = []
@@ -91,6 +98,10 @@ func load_look(path: String = SalvageView.DEFAULT_LOOK_FILE) -> String:
 	_mesh.outer_radius = float(_look["radius"])
 	_mesh.rings = 24
 	_mesh.ring_segments = 6
+	_material = RingSkin.make_material(_look["color"])
+	for node: MeshInstance3D in _nodes:
+		node.mesh = _mesh
+		node.material_override = _material
 	return look_error
 
 
@@ -125,8 +136,7 @@ func show_rings(previous: Array[SalvageItem], current: Array[SalvageItem], alpha
 			before = item
 		var at: Vector3 = before.position.lerp(item.position, blend)
 		node.transform = Transform3D(_facing(at, ship), at)
-		var material: StandardMaterial3D = node.material_override as StandardMaterial3D
-		material.emission_energy_multiplier = energy_for(item, ship, rules)
+		RingSkin.set_energy(node, energy_for(item, ship, rules))
 		node.visible = VisibleBoxes.allows(boxes, at, float(_look["radius"]))
 	for index: int in range(current.size(), _nodes.size()):
 		_nodes[index].visible = false
@@ -139,6 +149,11 @@ func node_count() -> int:
 ## The pooled ring node at `index`, for tests.
 func node(index: int) -> MeshInstance3D:
 	return _nodes[index]
+
+
+## The ring look in use: {"radius", "color", "far_energy", "near_energy"}.
+func look() -> Dictionary:
+	return _look
 
 
 ## A basis turning the torus's axis (+Y) towards the ship, so the ring is
@@ -157,13 +172,9 @@ func _add_node() -> void:
 	instance.name = "%s%d" % [MESH_PREFIX, _nodes.size()]
 	instance.mesh = _mesh
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	var color: Color = _look["color"]
-	# Emissive so it reads in the dark with no light on it (LGT-1).
-	material.albedo_color = color
-	material.emission_enabled = true
-	material.emission = color
-	instance.material_override = material
+	# Glowing, so it reads in the dark with no light on it (LGT-1).
+	instance.material_override = _material
+	RingSkin.set_energy(instance, float(_look["far_energy"]))
 	instance.visible = false
 	add_child(instance)
 	_nodes.append(instance)

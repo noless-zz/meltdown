@@ -68,6 +68,25 @@
 			]
 		},
 		{
+			"id": "pickups",
+			"place": "mine",
+			"targets": ["pickups"],
+			"camera": {"position": [0.0, 0.0, -21.0], "look_at": [0.0, -0.5, -24.0], "fov_deg": 70.0},
+			"lightings": ["normal", "emergency"],
+			"props": [
+				{"kind": "component", "id": "cell_salts", "position": [-1.2, 0.0, -23.4]},
+				{"kind": "component", "id": "circuit_shards", "position": [-0.6, 0.0, -23.4]},
+				{"kind": "component", "id": "core_glass", "position": [0.0, 0.0, -23.4]},
+				{"kind": "component", "id": "hull_patch", "position": [0.6, 0.0, -23.4]},
+				{"kind": "component", "id": "scrap_alloy", "position": [1.2, 0.0, -23.4]},
+				{"kind": "component", "id": "cell_salts", "position": [-0.6, -0.6, -23.4], "turn_deg": 90.0},
+				{"kind": "component", "id": "cell_salts", "position": [0.0, -0.6, -23.4], "turn_deg": -90.0},
+				{"kind": "component", "id": "scrap_alloy", "position": [0.6, -0.6, -23.4], "turn_deg": 90.0},
+				{"kind": "ring", "id": "far", "position": [-1.1, -2.0, -25.0]},
+				{"kind": "ring", "id": "near", "position": [1.1, -2.0, -25.0]}
+			]
+		},
+		{
 			"id": "mine_room",
 			"place": "mine",
 			"targets": ["mine_wall_rock"],

@@ -205,7 +205,7 @@ func test_a_shot_takes_the_pack_as_brightness_only() -> String:
 		if shader.contains(banned):
 			return "the shot shader uses \"%s\"; a pack may only change its brightness" % banned
 	for file: String in ["res://view/bolt_flashes.gd", "res://view/bolt_impacts.gd", "res://view/bolt_lights.gd",
-			"res://view/projectile_view.gd", "res://view/salvage_ring.gd"]:
+			"res://view/projectile_view.gd"]:
 		if FileAccess.get_file_as_string(file).contains("Skins."):
 			return "%s reads the skin pack" % file
 	return ""
@@ -261,9 +261,10 @@ func test_the_test_picture_reads_right_on_both_sides_of_a_dropped_pulse_cannon()
 	return problem
 
 
-## Other pickups' bodies (component heaps, miners' pods) stay plain materials
-## no pack reaches: only `SalvageView`'s guns are dressed.
-func test_only_dropped_guns_take_the_pack() -> String:
+## A model given no skin target (the miners' pods) keeps a plain material no
+## pack reaches; the component heaps take the `pickups` target (#1987,
+## `test_skin_pickups.gd`), never the guns'.
+func test_a_model_without_a_skin_target_takes_no_pack() -> String:
 	var models: PickupModel = PickupModel.new()
 	var holder: Node3D = Node3D.new()
 	var model: Dictionary = PickupModel.parse("m", {"body": {"albedo": [0.3, 0.3, 0.3], "roughness": 0.5,
