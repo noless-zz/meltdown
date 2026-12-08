@@ -47,6 +47,7 @@ var _ship_turn: Basis = Basis.IDENTITY
 var _follows_ship: bool = false
 ## This node's scale: 1 in the hand, the mount's size over the look's in the cockpit.
 var _mount_scale: float = 1.0
+var _sweep: MapSweep = MapSweep.new()
 
 
 func _init() -> void:
@@ -217,6 +218,15 @@ func reactor_marker_shown() -> bool:
 ## destroyed ship, so the map never greets a new level open (#914).
 func close() -> void:
 	visible = false
+
+
+## Runs the open sweep (#1996, `MapSweep`) by `delta` seconds, once a frame after the open state is set.
+func advance_effects(delta: float) -> void:
+	_sweep.apply(_lines, visible, delta, _look)
+
+
+func sweep() -> MapSweep:
+	return _sweep
 
 
 ## One frame of `show_map` down or up, when no label toggle shares it; see `MapToggle.press`.

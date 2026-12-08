@@ -16,7 +16,8 @@ const FIRE_FALL_TICKS: int = Markers.FIRE_FALL_TICKS
 class NoWiring:
 	extends MapWiring
 
-	func update(_session: LocalSession, _delta_seconds: float, _shared: ClickHold = null) -> void:
+	func update(_session: LocalSession, _delta_seconds: float, _shared: ClickHold = null,
+			_comfort_preset: int = 0) -> void:
 		pass
 
 
