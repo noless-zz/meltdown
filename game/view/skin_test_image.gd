@@ -17,8 +17,9 @@ const ID: String = "test_image"
 const ROOT: String = "user://meltdown_skin_test"
 const SIZE_PX: int = 512
 ## The targets whose colour image the pack fills: the home base walls and
-## floor (#1954) and the mine walls (#1955).
-const TARGETS: Array[String] = [Skins.WALL_TARGET, Skins.BASE_WALLS_TARGET, Skins.BASE_FLOOR_TARGET]
+## floor (#1954), the mine walls (#1955) and the robots (#1984).
+const TARGETS: Array[String] = [Skins.WALL_TARGET, Skins.BASE_WALLS_TARGET, Skins.BASE_FLOOR_TARGET,
+		Skins.ROBOTS_TARGET]
 const GROUND: Color = Color(0.85, 0.85, 0.82)
 const ARROW: Color = Color(0.8, 0.1, 0.08)
 const LETTER: Color = Color(0.08, 0.15, 0.75)

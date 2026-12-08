@@ -4,11 +4,12 @@ extends RefCounted
 ## The skin pack in use and the materials it dresses (SKN-1, SKN-3, #1561,
 ## #1648). Materials register here when built: the mine walls
 ## (`LevelLookMaterials.wall_material`), the cockpit's surfaces
-## (`CockpitMaterials`), the ship on its cradle (`HubRoomShip`) and the home
-## base walls and floor (`HubRoom`). So `apply` changes the ones already drawn
-## as well as the ones built later. Presentation only: nothing here reads or
-## writes simulation state (ARC-3, SKN-2), and only targets in the slot list
-## are reachable, never hazards, pickups or robots.
+## (`CockpitMaterials`), the ship on its cradle (`HubRoomShip`), the home
+## base walls and floor (`HubRoom`) and every robot's body (`RobotView`,
+## #1984). So `apply` changes the ones already drawn as well as the ones built
+## later. Presentation only: nothing here reads or writes simulation state
+## (ARC-3, SKN-2), and only targets in the slot list are reachable, never
+## hazards or pickups; on a robot only the bare metal (`robot_skin.gdshader`).
 ##
 ## `default` is the look shipped before skins (no textures, the walls' values
 ## as in `level_wall_material.json`, no value overrides on the other surfaces),
@@ -22,6 +23,8 @@ const COCKPIT_TARGET: String = "cockpit"
 const SHIP_TARGET: String = "ship_hull"
 const BASE_WALLS_TARGET: String = "base_walls"
 const BASE_FLOOR_TARGET: String = "base_floor"
+## Every robot type's hull; one target shared by all types (#1984).
+const ROBOTS_TARGET: String = "robots"
 ## The material whose meshes carry UVs laid along the ship (`ShipHullUV`, #1905).
 const LAID_MATERIAL: String = "ship_hull"
 ## The tile size when the slot list gives none.

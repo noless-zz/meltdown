@@ -34,6 +34,12 @@
 			"tile_m": 2.0,
 			"texture_px": 512,
 			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"robots": {
+			"material": "robot",
+			"tile_m": 0.5,
+			"texture_px": 512,
+			"textures": ["albedo", "normal", "roughness", "emission"]
 		}
 	}
 }

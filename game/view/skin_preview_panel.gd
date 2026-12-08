@@ -8,8 +8,9 @@ extends RefCounted
 ##
 ## - `memory`: the textures' memory against the slot list's `max_pack_bytes`,
 ##   the same number `SkinPack` refuses an over-budget pack with (SKN-3).
-## - `surfaces`: the pack names only surfaces of the slot list, so hazards,
-##   pickups and robots stay as the game draws them (SKN-2).
+## - `surfaces`: the pack names only surfaces of the slot list and gives the
+##   robots no colours of its own, so hazards and pickups stay as the game
+##   draws them and every robot type keeps its own lines, face and lights (SKN-2).
 ## - `loader`: the loader takes the pack as a whole, or its reason why not.
 ##
 ## A check the loader never reached, because an earlier one refused the pack,
@@ -20,7 +21,7 @@ const SURFACES: String = "surfaces"
 const LOADER: String = "loader"
 const LABELS: Dictionary[String, String] = {
 	MEMORY: "Texture memory",
-	SURFACES: "Hazards, pickups, robots untouched",
+	SURFACES: "Hazards, pickups, robot colours untouched",
 	LOADER: "Pack loads",
 }
 const MIB: float = 1024.0 * 1024.0
