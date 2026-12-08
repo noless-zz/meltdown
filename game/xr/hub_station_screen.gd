@@ -12,7 +12,8 @@ extends Node3D
 ## The station in use comes towards the eye and grows (`focus_scale`,
 ## `focus_forward_m`) over `focus_seconds`, so its rows read at the size the
 ## look file asks for; leaving it sends it back. Only this node moves, never
-## the camera (CMF-8). Looks are `HubScreenLook`'s and `HubPanelLook`'s.
+## the camera (CMF-8). Looks are `HubScreenLook`'s and `HubPanelLook`'s; making
+## and measuring the words is `HubScreenWords`'s (#1992).
 
 const NODE_NAME: String = "Words"
 ## Just in front of the screen box's face (`HubRoomParts.SCREEN_SIZE_M.z` / 2).
@@ -74,7 +75,7 @@ func set_eye(eye_in_parent: Vector3) -> void:
 
 ## The station not in use: its title alone, framed when `highlighted`.
 func show_title(title: String, highlighted: bool) -> void:
-	_put(_title, (_look["mark_text"] + title) if highlighted else title,
+	HubScreenWords.put(_title, (_look["mark_text"] + title) if highlighted else title,
 		_screen["selected_color"] if highlighted else _screen["title_color"])
 	_title.font_size = int(_screen["title_font_size"])
 	_title.position = Vector3(0.0, 0.0, TEXT_LIFT_M)
@@ -93,7 +94,7 @@ func show_title(title: String, highlighted: bool) -> void:
 ## face, the ones furthest from the selected row are left off (#1359: fewer
 ## rows, not smaller words), so the selected row and its note always show.
 func show_rows(title: String, rows: Array[String], selected: int, note: String, reason: String) -> void:
-	_put(_title, title, _screen["title_color"])
+	HubScreenWords.put(_title, title, _screen["title_color"])
 	_title.font_size = int(_screen["open_title_font_size"])
 	_title.position = Vector3(0.0, float(_screen["title_y_m"]), TEXT_LIFT_M)
 	_reason.text = reason
@@ -119,17 +120,17 @@ func show_rows(title: String, rows: Array[String], selected: int, note: String, 
 				keep += 1
 	_make_lines(texts.size())
 	var start: int = 0
-	while keep > start and _fits(texts, start, keep + 1, bottom) <= keep - start:
+	while keep > start and HubScreenWords.fits(_screen, _rows[0], texts, start, keep + 1, bottom) <= keep - start:
 		start += 1  # Wrapped lines above push the selected one off the face.
-	var count: int = _fits(texts, start, texts.size(), bottom)
-	var top: float = _first_top()
+	var count: int = HubScreenWords.fits(_screen, _rows[0], texts, start, texts.size(), bottom)
+	var top: float = HubScreenWords.first_top(_screen)
 	_shown.clear()
 	for i: int in _rows.size():
 		var index: int = start + i
 		_rows[i].visible = i < count
 		if not _rows[i].visible:
 			continue
-		_put(_rows[i], texts[index], colors[index])
+		HubScreenWords.put(_rows[i], texts[index], colors[index])
 		_rows[i].position = Vector3(_row_middle(), top, TEXT_LIFT_M)
 		if origin[index] >= 0:
 			_shown.append({"row": origin[index], "y": top - _line_m() * 0.5})
@@ -137,19 +138,6 @@ func show_rows(title: String, rows: Array[String], selected: int, note: String, 
 	_reason.position = Vector3(_row_middle(), top, TEXT_LIFT_M)
 	_frame.visible = true
 	_focus_target = 1.0
-
-
-## How many of `texts` from `start` (up to `end`) fit on the face above `bottom`.
-func _fits(texts: Array[String], start: int, end: int, bottom: float) -> int:
-	var top: float = _first_top()
-	var count: int = 0
-	for index: int in range(start, end):
-		var height: float = _lines(texts[index], _rows[0]) * _line_m()
-		if top - height < bottom and count > 0:
-			break
-		top -= height + float(_screen["row_step_m"]) - _line_m()
-		count += 1
-	return count
 
 
 ## Rows and the reason from now on wrap between `left` and `right` (metres
@@ -243,30 +231,13 @@ func _make_lines(count: int) -> void:
 		_rows.append(_wrapping(_label("Row%d" % _rows.size(), int(_screen["row_font_size"]), _layers)))
 
 
-## The top of the first row: `first_row_y_m` is its first line's middle.
-func _first_top() -> float:
-	return float(_screen["first_row_y_m"]) + _line_m() * 0.5
-
-
 ## One line of a row's font, in metres.
 func _line_m() -> float:
-	return _font().get_height(int(_screen["row_font_size"])) * float(_screen["pixel_size"])
-
-
-## The lines `text` takes in `label`'s wrap width.
-func _lines(text: String, label: Label3D) -> int:
-	var size: Vector2 = _font().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, label.width,
-		label.font_size, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
-	return maxi(1, roundi(size.y / _font().get_height(label.font_size)))
+	return HubScreenWords.line_m(_screen)
 
 
 func _height(label: Label3D) -> float:
-	return _lines(label.text, label) * _line_m()
-
-
-## Label3D draws with the theme's fallback font when it is given none.
-func _font() -> Font:
-	return ThemeDB.fallback_font
+	return HubScreenWords.lines(label.text, label) * _line_m()
 
 
 func _row_middle() -> float:
@@ -281,24 +252,7 @@ func _wrapping(label: Label3D) -> Label3D:
 	return label
 
 
-func _put(label: Label3D, text: String, color: Color) -> void:
-	label.visible = true
-	if label.text != text:
-		label.text = text  # Label3D rebuilds its glyphs on every assignment.
-	label.modulate = color
-
-
 func _label(label_name: String, font_size: int, layers: int) -> Label3D:
-	var label: Label3D = Label3D.new()
-	label.name = label_name
-	label.pixel_size = float(_screen["pixel_size"])
-	label.font_size = font_size
-	label.outline_size = 0
-	label.shaded = false
-	label.double_sided = false
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	label.layers = layers
-	label.visible = false
+	var label: Label3D = HubScreenWords.label(label_name, font_size, layers, _screen)
 	add_child(label)
 	return label
