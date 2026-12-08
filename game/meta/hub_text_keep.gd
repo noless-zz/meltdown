@@ -13,6 +13,14 @@ extends RefCounted
 ## reads them all (`HubStationKeep`), and opening a station afterwards only
 ## shows them. Reading the Workbench's afresh at its opening took 7 to 10 ms
 ## of script on the desktop and a 57 ms frame on the headset (#1863).
+##
+## A build from the Workbench's tree face (`after_build`, #1993) is the one
+## press that does not forget everything: in its frame only the built node's
+## branch (the page shown) and the layout's node states are read again; the
+## rest is read on later frames, one set a frame (`renew_next`), or when it is
+## next asked for. A tree row a screen can show is never left stale (`fresh_near`).
+
+const TREE_KEY: String = "craft||false"
 
 ## Each set of rows by station, bay slot and face; the values are `Array[Dictionary]`,
 ## kept untyped here so they are handed out as they were made, not copied.
@@ -20,6 +28,15 @@ var _rows: Dictionary = {}
 var _layout: Dictionary = {}
 ## The Workbench's pages (`HubBenchPages.pages`), or null before they are read.
 var _pages: Variant = null
+## What was read or renewed since the last build or `forget`, in order, for the
+## tests that count a build's frame (#1993): "rows:<key>" for a whole set,
+## "layout", "pages", "node:<id>" for one tree node's rows, "states".
+var reads: Array[String] = []
+## Tree nodes whose kept rows a build made stale (#1993).
+var stale_nodes: Dictionary[String, bool] = {}
+## What a build made stale and was not read again yet, in the order
+## `renew_next` reads it: ["pages"], ["branch", branch], ["rows", key].
+var _queue: Array[Array] = []
 
 
 ## Reads everything afresh on the next ask.
@@ -27,13 +44,19 @@ func forget() -> void:
 	_rows.clear()
 	_layout = {}
 	_pages = null
+	reads.clear()
+	stale_nodes.clear()
+	_queue.clear()
 
 
 ## Station `station`'s rows for bay slot `fit_slot`; the Parts Locker's with
 ## `locker` (the Workbench's other face).
 func rows(model: HubModel, station: String, fit_slot: String, locker: bool) -> Array[Dictionary]:
-	var wanted: String = "%s|%s|%s" % [station, fit_slot, locker]
+	var wanted: String = _key(station, fit_slot, locker)
 	if not _rows.has(wanted):
+		reads.append("rows:" + wanted)
+		if wanted == TREE_KEY:
+			stale_nodes.clear()
 		if station == HubFitBay.STATION:
 			_rows[wanted] = HubFitBay.rows(model, fit_slot)
 		else:
@@ -44,6 +67,7 @@ func rows(model: HubModel, station: String, fit_slot: String, locker: bool) -> A
 ## The Workbench tree's layout as of the last `forget`.
 func tree_layout(model: HubModel) -> Dictionary:
 	if _layout.is_empty():
+		reads.append("layout")
 		_layout = HubCraftTree.layout_of(model)
 	return _layout
 
@@ -52,6 +76,7 @@ func tree_layout(model: HubModel) -> Dictionary:
 ## stick flip asks for them several times.
 func bench_pages(model: HubModel) -> Array[Dictionary]:
 	if _pages == null:
+		reads.append("pages")
 		_pages = HubBenchPages.pages(model)
 	return _pages
 
@@ -59,3 +84,102 @@ func bench_pages(model: HubModel) -> Array[Dictionary]:
 ## How many sets of rows are kept now.
 func kept_rows() -> int:
 	return _rows.size()
+
+
+## After upgrade `built` was built from the Workbench's tree face (#1993,
+## PRF-2): renews the rows of `built`'s branch, the page shown, and the
+## layout's node states; drops every other set kept and queues it for
+## `renew_next`. False, having forgotten everything, when the tree's rows were
+## not kept or a node's rows changed in number.
+func after_build(model: HubModel, built: String) -> bool:
+	if not _rows.has(TREE_KEY) or not model.tree.has_upgrade(built):
+		forget()
+		return false
+	reads.clear()
+	_queue.clear()
+	if _pages != null:
+		_pages = null  # The Locker's tile lines follow what is held.
+		_queue.append(["pages"])
+	var dropped: Array[Array] = []
+	for wanted: String in _rows.keys():
+		if wanted != TREE_KEY:
+			_rows.erase(wanted)
+			dropped.append(["rows", wanted])
+	if not _layout.is_empty():
+		_layout = HubTreeRenew.with_states(model, _layout)
+		reads.append("states")
+	stale_nodes = HubTreeRenew.nodes(_rows[TREE_KEY])
+	if not renew_nodes(model, HubTreeRenew.in_branch(model, stale_nodes.keys(), model.tree.get_upgrade(built).branch)):
+		forget()
+		return false
+	for other: String in HubTreeRenew.branches(model, stale_nodes.keys()):
+		_queue.append(["branch", other])
+	_queue.append_array(dropped)
+	return true
+
+
+## Reads tree nodes `ids`' rows afresh in the Workbench's kept rows; false,
+## dropping those rows to be read whole, when their rows changed in number.
+func renew_nodes(model: HubModel, ids: Array[String]) -> bool:
+	if ids.is_empty() or not _rows.has(TREE_KEY):
+		return true
+	var fresh: Variant = HubTreeRenew.spliced(model, _rows[TREE_KEY], ids)
+	if fresh == null:
+		_rows.erase(TREE_KEY)
+		stale_nodes.clear()
+		return false
+	_rows[TREE_KEY] = fresh
+	for id: String in ids:
+		stale_nodes.erase(id)
+		reads.append("node:" + id)
+	return true
+
+
+## The Workbench tree's rows `all` with every stale node a window of `reach` +
+## 1 rows around selectable row `row` can show renewed (#1993), so nothing
+## shown is stale; `all` itself when none was.
+func fresh_near(model: HubModel, all: Array[Dictionary], row: int, reach: int) -> Array[Dictionary]:
+	if stale_nodes.is_empty():
+		return all
+	var stale: Array[String] = []
+	for id: String in HubTreeRenew.near(all, row, reach):
+		if stale_nodes.has(id):
+			stale.append(id)
+	if stale.is_empty():
+		return all
+	renew_nodes(model, stale)
+	return rows(model, HubCraftTree.STATION, "", false)
+
+
+## One frame's share of what the last build made stale (#1993): reads the next
+## queued set not read again yet. What it read ("rows:<key>", "pages",
+## "branch:<branch>"), or "" with nothing left.
+func renew_next(model: HubModel) -> String:
+	while not _queue.is_empty():
+		var next: Array = _queue.pop_front()
+		match str(next[0]):
+			"pages":
+				if _pages == null:
+					bench_pages(model)
+					return "pages"
+			"branch":
+				var ids: Array[String] = HubTreeRenew.in_branch(model, stale_nodes.keys(), str(next[1]))
+				if not ids.is_empty():
+					renew_nodes(model, ids)
+					return "branch:" + str(next[1])
+			"rows":
+				var wanted: String = str(next[1])
+				if not _rows.has(wanted):
+					var parts: PackedStringArray = wanted.split("|")
+					rows(model, parts[0], parts[1], parts[2] == "true")
+					return "rows:" + wanted
+	return ""
+
+
+## Whether a build left anything to read again.
+func renewing() -> bool:
+	return not _queue.is_empty()
+
+
+static func _key(station: String, fit_slot: String, locker: bool) -> String:
+	return "%s|%s|%s" % [station, fit_slot, locker]
