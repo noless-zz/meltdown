@@ -1,0 +1,7 @@
+{
+	"sweep_seconds": 0.6,
+	"sweep_band": 0.2,
+	"sweep_strength": 0.8,
+	"preset_1_strength": 0.4,
+	"sweep_on": {"1": true, "2": true, "3": true, "4": true, "custom": true}
+}

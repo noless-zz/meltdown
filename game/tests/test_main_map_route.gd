@@ -22,7 +22,8 @@ const SIDE_DEBRIS: Array = [{"position": [20.0, -32.0, -72.0], "radius": 1.0, "a
 class NoWiring:
 	extends MapWiring
 
-	func update(_session: LocalSession, _delta_seconds: float, _shared: ClickHold = null) -> void:
+	func update(_session: LocalSession, _delta_seconds: float, _shared: ClickHold = null,
+			_comfort_preset: int = 0) -> void:
 		pass
 
 
