@@ -29,6 +29,11 @@ static func _lit_and_glowing(holder: Node3D, glow: Color) -> String:
 	var bodies: int = 0
 	var glows: int = 0
 	for piece: MeshInstance3D in pieces:
+		# A dropped gun's body is `WeaponSkin`'s lit shader material (#1986).
+		if piece.material_override is ShaderMaterial:
+			var values: Dictionary = WeaponSkin.values_of(piece.material_override as ShaderMaterial)
+			bodies += 1 if float(values["metallic"]) + (1.0 - float(values["roughness"])) > 0.0 else 0
+			continue
 		var material: StandardMaterial3D = piece.material_override as StandardMaterial3D
 		if material.emission_enabled and material.emission.is_equal_approx(glow):
 			glows += 1

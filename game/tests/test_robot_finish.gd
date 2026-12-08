@@ -201,7 +201,9 @@ func test_the_lit_body_glows_only_on_its_lines() -> String:
 	var code: String = RobotSkin.SHADER.code
 	if not code.contains("uniform float lit_body"):
 		return "the shader has no lit body"
-	if not code.contains("emission = mix(base_color * lines"):
+	# The type's glow is on its lines; a skin pack's glow is only added off
+	# them (#1984, `test_skin_robots.gd`).
+	if not code.contains("tells = mix(base_color * lines") or not code.contains("emission = tells + hull_glow;"):
 		return "the lit body's glow is not limited to its accent lines"
 	if not code.contains("METALLIC = metallic") or not code.contains("ROUGHNESS = roughness"):
 		return "the lit body does not take its metalness and roughness"

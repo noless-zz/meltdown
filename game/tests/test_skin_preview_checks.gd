@@ -184,7 +184,8 @@ func test_bad_props_are_refused_naming_the_field() -> String:
 
 ## The acceptance step's frame work takes every view and lighting, then one
 ## shot with T toggled to `default` and one of the panel (criterion 5), then
-## every base view with the test image (#1954).
+## every view the test image shows on (#1954): the mine tunnel and room
+## (#1955) and both home base views.
 func test_the_step_adds_a_toggled_shot_and_a_panel_shot() -> String:
 	var preview: SkinPreview = _preview()
 	preview.open(PackedStringArray([]))
@@ -193,11 +194,17 @@ func test_the_step_adds_a_toggled_shot_and_a_panel_shot() -> String:
 	work._make_plan()
 	var views: int = 0
 	var base: Array[String] = []
+	var mine: int = 0
 	for view: Dictionary in preview.views():
 		views += (view["lightings"] as Array).size()
-		if view["place"] == SkinPreviewViews.PLACE_BASE:
+		if SkinTestImage.shows_on(view):
 			base.append("%s_%s" % [SkinPreviewShots.TEST_IMAGE, view["id"]])
+			mine += 1 if view["place"] == SkinPreviewViews.PLACE_MINE else 0
 	preview.free()
+	if mine < 2:
+		return "the test image is shot on %d mine views, not the tunnel and the room" % mine
+	if base.has("%s_cockpit" % SkinPreviewShots.TEST_IMAGE):
+		return "the test image is shot on the cockpit, which it does not fill"
 	if work.wanted.size() != views + 2 + base.size():
 		return "%d shots planned for %d views and lightings and %d base views" % [work.wanted.size(), views, base.size()]
 	if work.wanted.slice(views, views + 2) != [SkinPreviewShots.TOGGLED, SkinPreviewShots.PANEL]:

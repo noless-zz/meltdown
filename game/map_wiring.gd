@@ -111,8 +111,9 @@ func attach(rig: Node, mapping: ThumbstickMapping, p_crew_totals: Callable = Cal
 ## `show_map` (#914). `shared` is the label button's `ClickHold` when that button
 ## also toggles the map, else null (`ComfortWiring.shared_click_hold`). A new
 ## session (a restart or a level switch) and a destroyed ship close the map.
-## `delta_seconds` is unused since the map stopped timing a hold (#914).
-func update(session: LocalSession, _delta_seconds: float, shared: ClickHold = null) -> void:
+## `delta_seconds` runs the map's effects (#1996) at the strengths of
+## `comfort_preset`, the active preset's number (a copy); 0 keeps the last one.
+func update(session: LocalSession, delta_seconds: float, shared: ClickHold = null, comfort_preset: int = 0) -> void:
 	if hologram == null or session == null:
 		return
 	var grew: bool = begin(session) if session != _session else _refresh()
@@ -133,6 +134,11 @@ func update(session: LocalSession, _delta_seconds: float, shared: ClickHold = nu
 	hologram.read(_mapping, buttons, shared)
 	if session.current_ship().is_destroyed():
 		hologram.close()  # Closed through the end screen and the restart (#914).
+	if comfort_preset > 0:
+		hologram.sweep().set_preset(comfort_preset)
+		hologram.draw_in().set_preset(comfort_preset)
+		hologram.shimmer().set_preset(comfort_preset)
+	hologram.advance_effects(delta_seconds)
 
 
 ## Starts the map for `session` as its first frame does: the level's boxes,

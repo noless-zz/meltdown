@@ -42,6 +42,13 @@ the by-name-only ones (foveation, #1524), `nightly` also leaves out the
 manual-only soak (#812). Each runs to its end in
 one command: the wait for the exit line comes from the suites asked for.
 
+.PARAMETER Steps
+Only these steps, by id, in suite order (#1937): `-Steps steep_view_frames` or
+`-Steps base_layout_frames,tavern_crowd_frames`. They are looked up in -Suite
+(`all` when not given) and passed as the intent extra meltdown_acceptance_steps.
+A name in none of those suites fails the run before anything is installed or
+started. The wait and the summary table cover only the named steps.
+
 .PARAMETER Foveation
 A foveation level, 0 to 3, for this launch (#1524): passed as the intent extra
 meltdown_foveation, which the game reads at start (FoveationSwitch, #738). Not
@@ -72,6 +79,9 @@ suites asked for: the sum of their steps' time limits plus a margin
 [CmdletBinding()]
 param(
 	[string]$Suite = 'all',
+	# Only these step ids, in suite order (#1937); none: every step of the suites.
+	# PowerShell names are case-blind: no other variable here may be called $steps.
+	[string[]]$Steps = @(),
 	[string]$OutDir = 'build/device-acceptance/headset',
 	# 0: the sum of the suites' step time limits plus a margin (#1504).
 	[int]$TimeoutSeconds = 0,
@@ -132,12 +142,17 @@ $package = 'io.github.nolesszz.meltdown'
 $fallbackActivity = "$package/com.godot.game.GodotAppLauncher"
 $intentExtra = 'meltdown_acceptance'
 
-# A fixed 900 s cut the nightly suite off in m3 (#1504): the wait follows the suites asked for.
-if ($TimeoutSeconds -le 0) {
-	$wait = Get-AcceptanceWait -Suite $Suite -GameDir (Join-Path (Split-Path -Parent $PSScriptRoot) 'game')
-	$TimeoutSeconds = $wait.Seconds
-	Write-Host (Format-AcceptanceWaitLine $wait)
+# A fixed 900 s cut the nightly suite off in m3 (#1504): the wait follows the suites asked for,
+# and with -Steps the steps named (#1937), which are checked here even when -TimeoutSeconds is given.
+$stepNames = ConvertTo-StepNames $Steps
+if ($TimeoutSeconds -le 0 -or $stepNames.Count -gt 0) {
+	$wait = Get-AcceptanceWait -Suite $Suite -GameDir (Join-Path (Split-Path -Parent $PSScriptRoot) 'game') -Steps $stepNames
+	if ($TimeoutSeconds -le 0) {
+		$TimeoutSeconds = $wait.Seconds
+		Write-Host (Format-AcceptanceWaitLine $wait)
+	}
 }
+$asked = if ($stepNames.Count -gt 0) { "Suite ``$Suite``, steps ``$($stepNames -join ',')``" } else { "Suite ``$Suite``" }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $OutDir = (Resolve-Path -LiteralPath $OutDir).Path
@@ -152,7 +167,7 @@ function Stop-Run {
 		$extra = @{ recorded = $true; clips = @($script:recordDone.Clips | ForEach-Object { $_.Path }) }
 	}
 	Write-RunResult -OutDir $OutDir -Target 'headset' -Status $Status -Reason $Reason -Reports $Reports -Extra $extra
-	$lines = @('### Device acceptance: headset', '', "Suite ``$Suite``: **$Status**. $Reason")
+	$lines = @('### Device acceptance: headset', '', "${asked}: **$Status**. $Reason")
 	if ($Table) {
 		$lines += ''
 		$lines += $Table
@@ -181,6 +196,10 @@ function Stop-Run {
 	exit 0
 }
 
+$unknownSteps = if ($stepNames.Count -gt 0) { Get-UnknownStepsProblem $wait } else { $null }
+if ($unknownSteps) {
+	Stop-Run 'failed' "Nothing ran: $unknownSteps. The step ids are the ``id`` fields in game/acceptance/suites."
+}
 if (-not (Get-Command adb -ErrorAction SilentlyContinue)) {
 	Stop-Run 'failed' 'adb is not on the runner''s PATH (install Android platform-tools)'
 }
@@ -214,6 +233,10 @@ if ($choice.Note) {
 # Said in the PR for #1436: a scheduled workflow run or the nightly suite has nobody wearing the headset.
 $unattendedRun = $Unattended -or $env:GITHUB_EVENT_NAME -eq 'schedule' -or $Suite -eq 'nightly'
 $startExtras = @('--es', $intentExtra, $Suite)
+if ($stepNames.Count -gt 0) {
+	$startExtras += @('--es', 'meltdown_acceptance_steps', ($stepNames -join ','))
+	Write-Host "Only steps $($stepNames -join ', ') of $Suite, in suite order."
+}
 if ($unattendedRun) {
 	$startExtras += @('--es', 'meltdown_unattended', '1')
 	Write-Host 'Unattended run: controllers asleep in m0/controllers_bound are reported skipped.'
@@ -343,12 +366,12 @@ try {
 			break
 		}
 		$elapsed = $clock.Elapsed.TotalSeconds
-		$steps = @($godotLines | Where-Object { $_ -match 'Meltdown: acceptance: step ' }).Count
+		$stepCount = @($godotLines | Where-Object { $_ -match 'Meltdown: acceptance: step ' }).Count
 		$foreground = Test-GameForeground -Package $package
 		if ($foreground) {
 			$seenForeground = $true
 		}
-		if ($shots -lt $MaxScreenshots -and ($steps -gt $stepLines -or $elapsed -ge $nextShot)) {
+		if ($shots -lt $MaxScreenshots -and ($stepCount -gt $stepLines -or $elapsed -ge $nextShot)) {
 			$suffix = if ($foreground) { '' } else { '-background' }
 			if (Save-Screenshot (Join-Path $shotDir ('{0:D2}-{1:D4}s{2}.png' -f ($shots + 1), [int]$elapsed, $suffix))) {
 				$shots += 1
@@ -356,7 +379,7 @@ try {
 			}
 			$nextShot = $elapsed + $ScreenshotEverySeconds
 		}
-		$stepLines = $steps
+		$stepLines = $stepCount
 		if ($elapsed -ge $TimeoutSeconds) {
 			break
 		}
@@ -368,7 +391,7 @@ try {
 			if ($dropped = Resume-AfterDrop $ReconnectSeconds $ReconnectPollSeconds $clock) { break }
 			continue
 		}
-		if ($elapsed -ge $ForegroundGraceSeconds -and -not $seenForeground -and $steps -eq 0) {
+		if ($elapsed -ge $ForegroundGraceSeconds -and -not $seenForeground -and $stepCount -eq 0) {
 			$blocked = Get-HeadsetLockReason
 			if (-not $blocked) {
 				$blocked = 'the headset is probably locked or showing a system dialog'
@@ -409,11 +432,11 @@ if ($foregroundShots -eq 0) {
 $outcome = Get-HeadsetOutcome -Lines $godotLines -ExitCode $exitCode -Dropped $dropped -Crashed $crashed `
 	-Package $package -OutDir $OutDir -Suite $Suite -TimeoutSeconds $TimeoutSeconds -ReconnectSeconds $ReconnectSeconds
 if ($recording) {
-	$steps = @()
+	$stepRows = @()
 	if ($progress) {
-		$steps = $progress.Steps
+		$stepRows = $progress.Steps
 	}
-	$script:recordDone = Complete-Recording -Recording $recording -Steps $steps -OutDir $OutDir -KeepPassing:$KeepPassing -KeepFull:$KeepFull
+	$script:recordDone = Complete-Recording -Recording $recording -Steps $stepRows -OutDir $OutDir -KeepPassing:$KeepPassing -KeepFull:$KeepFull
 	Set-RecordedReports -Reports $outcome.Reports -Clips $script:recordDone.Clips
 }
 $table = $null

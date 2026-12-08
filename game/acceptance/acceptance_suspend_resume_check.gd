@@ -56,6 +56,8 @@ static func _run(step: AcceptanceStep, main: Node, flown: bool, measurements: Di
 	_frames(main, {DestroyedWiring.RESTART_BUTTON: true}, 1)
 	if not choice.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "A on the escape screen did not open the shaft panel"]
+	if not AcceptanceShaftChoiceCheck.wait_for_panel(main, choice):
+		return [AcceptanceReport.RESULT_FAIL, "the shaft panel never showed after the dig"]
 	var first: String = run.state.offer()[0]
 	var last: int = choice.model.kinds.size() - 1
 	if choice.model.kinds[last] != RunSuspend.ROW_KIND:

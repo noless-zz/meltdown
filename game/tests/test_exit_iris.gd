@@ -2,8 +2,9 @@ extends RefCounted
 
 ## The exit's pressure iris on its own (#1887, RUN-3, CMF-3, GFX-2, PRF-2,
 ## ARC-4): the blades' angles closed, half open and open; the times read from
-## `exit_iris.json`; an open iris leaves the whole ring clear for the ship;
-## the closing through the fade; and what it costs to draw.
+## `exit_iris.json`; shut after the launch, opening for the escape and closing
+## after it (#1958); an open iris leaves the whole ring clear for the ship; the
+## closing through the fade; and what it costs to draw.
 
 const RADIUS: float = 2.0
 const SLACK: float = 0.0001
@@ -92,33 +93,65 @@ func _clear(iris: ExitIris) -> String:
 
 func test_the_times_come_from_the_data_file() -> String:
 	var look: Dictionary = ExitIrisLook.shared()
-	var start: float = ExitIris.openness_at(ExitIris.Phase.STARTED, 0.0, -1.0, look)
+	var open_s: float = float(look["open_seconds"])
+	var shut_s: float = ExitIris.launch_seconds(look)
+	var start: float = ExitIris.openness_at(0.0, -1.0, -1.0, look)
 	if not is_equal_approx(start, float(look["launch_openness"])):
 		return "at the start the iris stands %.2f open, not %.2f" % [start, look["launch_openness"]]
-	var opening: float = ExitIris.openness_at(ExitIris.Phase.STARTED, float(look["open_seconds"]) / 2.0, -1.0, look)
+	var opening: float = ExitIris.openness_at(open_s / 2.0, -1.0, -1.0, look)
 	if opening <= start or opening >= 1.0:
 		return "half way through opening it stands %.2f open" % opening
-	if ExitIris.openness_at(ExitIris.Phase.STARTED, float(look["open_seconds"]), -1.0, look) != 1.0 \
-			or ExitIris.openness_at(ExitIris.Phase.ESCAPING, 300.0, -1.0, look) != 1.0:
-		return "the iris is not open after its opening time or during the escape"
+	var launch: Array[float] = [ExitIris.openness_at(open_s, -1.0, -1.0, look),
+		ExitIris.openness_at(open_s + float(look["close_seconds"]) / 2.0, -1.0, -1.0, look),
+		ExitIris.openness_at(shut_s, -1.0, -1.0, look), ExitIris.openness_at(300.0, -1.0, -1.0, look)]
+	if not _all_near(launch, [1.0, 0.5, 0.0, 0.0]):
+		return "after the launch it stands %s open, not open, closing, then shut for the level" % [launch]
+	var escape: Array[float] = []
+	for part: float in [0.0, 0.5, 1.0]:
+		escape.append(ExitIris.openness_at(300.0, part * open_s, -1.0, look))
+	if not _all_near(escape, [0.0, 0.5, 1.0]):
+		return "opening for the escape, it stands %s open at the start, middle and end of its time" % [escape]
 	var closed: Array[float] = []
 	for part: float in [0.0, 0.5, 1.0]:
-		closed.append(ExitIris.openness_at(ExitIris.Phase.ESCAPED, 300.0, part * float(look["close_seconds"]), look))
-	if closed != [1.0, 0.5, 0.0]:
+		var after: float = part * float(look["close_seconds"])
+		closed.append(ExitIris.openness_at(300.0 + after, 10.0 + after, after, look))
+	if not _all_near(closed, [1.0, 0.5, 0.0]):
 		return "closing, it stands %s open at the start, middle and end of its time" % [closed]
 	var slow: Dictionary = _look_with("open_seconds", 6.0)
-	if slow.has("error") or ExitIris.openness_at(ExitIris.Phase.STARTED, 3.0, -1.0, slow) >= 1.0:
+	if slow.has("error") or ExitIris.openness_at(300.0, 3.0, -1.0, slow) >= 1.0:
 		return "a longer opening time in the file did not slow the opening: %s" % [slow]
 	var later: Dictionary = _look_with("close_seconds", 2.0)
-	if later.has("error") or ExitIris.openness_at(ExitIris.Phase.ESCAPED, 300.0, 1.0, later) != 0.5:
+	if later.has("error") or not is_equal_approx(ExitIris.openness_at(301.0, 11.0, 1.0, later), 0.5):
 		return "a longer closing time in the file did not slow the closing"
+	return ""
+
+
+func _all_near(got: Array[float], want: Array) -> bool:
+	for i: int in want.size():
+		if absf(got[i] - float(want[i])) > SLACK:
+			return false
+	return true
+
+
+func test_after_an_escape_mid_opening_it_only_closes() -> String:
+	var look: Dictionary = ExitIrisLook.shared()
+	var at_escape: float = ExitIris.openness_at(300.0, 1.0, -1.0, look)
+	var last: float = at_escape
+	for step: int in 61:
+		var after: float = float(step) / 60.0
+		var now: float = ExitIris.openness_at(300.0 + after, 1.0 + after, after, look)
+		if now > last + 0.000001:
+			return "%.2f s after the escape the iris opened again, %.3f to %.3f" % [after, last, now]
+		last = now
+	if at_escape <= 0.0 or at_escape >= 1.0 or last != 0.0:
+		return "escaping mid opening it stood %.2f, then %.2f after its closing time" % [at_escape, last]
 	return ""
 
 
 func test_the_closing_through_the_fade_waits_for_the_dark() -> String:
 	var look: Dictionary = ExitIrisLook.shared()
-	var lit: float = ExitIris.openness_at(ExitIris.Phase.ESCAPED, 300.0, 5.0, look, true, false)
-	var dark: float = ExitIris.openness_at(ExitIris.Phase.ESCAPED, 300.0, 0.1, look, true, true)
+	var lit: float = ExitIris.openness_at(305.0, 15.0, 5.0, look, true, false)
+	var dark: float = ExitIris.openness_at(300.1, 10.1, 0.1, look, true, true)
 	if lit != 1.0 or dark != 0.0:
 		return "through the fade the iris stood %.2f open while lit and %.2f once dark" % [lit, dark]
 	if not (look["fade_close_presets"] as Array).has(1):
@@ -126,12 +159,24 @@ func test_the_closing_through_the_fade_waits_for_the_dark() -> String:
 	return ""
 
 
+func test_the_open_distance_is_in_the_file() -> String:
+	var look: Dictionary = ExitIrisLook.shared()
+	if float(look["open_distance_m"]) <= 0.0:
+		return "the shipped iris opens at any distance: %s" % look["open_distance_m"]
+	if _look_with("open_distance_m", 0).has("error"):
+		return "a distance of 0, open as soon as the reactor dies, was rejected"
+	if not str(_look_with("open_distance_m", -1).get("error", "")).contains("open_distance_m"):
+		return "a negative distance was not rejected"
+	return ""
+
+
 func test_the_blades_turn_slowly_and_fast_files_are_rejected() -> String:
 	var look: Dictionary = ExitIrisLook.shared()
 	var swing: float = float(look["open_deg"]) - float(look["closed_deg"])
-	var peak: float = ExitIrisLook.EASE_PEAK * swing / float(look["close_seconds"])
-	if peak > ExitIrisLook.MAX_BLADE_DEG_PER_S:
-		return "the shipped close turns the blades at %.0f degrees a second" % peak
+	for key: String in ["open_seconds", "close_seconds"]:
+		var peak: float = ExitIrisLook.EASE_PEAK * swing / float(look[key])
+		if peak > ExitIrisLook.MAX_BLADE_DEG_PER_S:
+			return "the shipped %s turns the blades at %.0f degrees a second" % [key, peak]
 	for case: Array in [["close_seconds", 0.4, "turns the blades"], ["open_deg", 80, "open_deg"],
 			["blade_count", 8.5, "whole number"], ["fade_close_presets", [0], "fade_close_presets"],
 			["blade_color", [1, 0, 2], "blade_color"]]:
@@ -164,11 +209,11 @@ func test_it_costs_one_mesh_no_light_and_does_not_flash() -> String:
 func test_the_phase_is_shown_and_the_iris_writes_nothing_back() -> String:
 	var iris: ExitIris = _iris()
 	iris.place(Vector3(1.0, 2.0, 3.0), Basis(Vector3.UP, 0.5))
-	iris.show_phase(ExitIris.Phase.STARTED, 0.0, -1.0, false)
+	iris.show_phase(ExitIris.Phase.STARTED, 0.0, -1.0, -1.0, false)
 	var problem: String = ""
 	if not is_equal_approx(iris.openness, float(iris.look["launch_openness"])):
 		problem = "at the start it stands %.2f open" % iris.openness
-	iris.show_phase(ExitIris.Phase.ESCAPED, 300.0, 10.0, false)
+	iris.show_phase(ExitIris.Phase.ESCAPED, 300.0, 20.0, 10.0, false)
 	if problem == "" and (iris.phase != ExitIris.Phase.ESCAPED or iris.openness != 0.0):
 		problem = "long after the escape it stands %.2f open" % iris.openness
 	if problem == "" and iris.position != Vector3(1.0, 2.0, 3.0):

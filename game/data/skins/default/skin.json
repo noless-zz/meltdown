@@ -21,7 +21,19 @@
 		"base_floor.albedo": "",
 		"base_floor.normal": "",
 		"base_floor.roughness": "",
-		"base_floor.emission": ""
+		"base_floor.emission": "",
+		"robots.albedo": "",
+		"robots.normal": "",
+		"robots.roughness": "",
+		"robots.emission": "",
+		"reactor.albedo": "",
+		"reactor.normal": "",
+		"reactor.roughness": "",
+		"reactor.emission": "",
+		"weapons.albedo": "",
+		"weapons.normal": "",
+		"weapons.roughness": "",
+		"weapons.emission": ""
 	},
 	"values": {
 		"mine_wall_rock": {
@@ -56,6 +68,9 @@
 		"cockpit": {},
 		"ship_hull": {},
 		"base_walls": {},
-		"base_floor": {}
+		"base_floor": {},
+		"robots": {},
+		"reactor": {},
+		"weapons": {}
 	}
 }

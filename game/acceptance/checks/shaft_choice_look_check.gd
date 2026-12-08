@@ -48,6 +48,8 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	var choice: ShaftChoiceWiring = destroyed.escape.choice
 	if not choice.is_open() or choice.panel == null:
 		return [AcceptanceReport.RESULT_FAIL, "A on the escape screen did not open the shaft choice"]
+	if not AcceptanceShaftChoiceCheck.wait_for_panel(main, choice):
+		return [AcceptanceReport.RESULT_FAIL, "the shaft panel never showed after the dig"]
 	_frame(main, {})
 	var verdict: Array = judge_open(choice, measurements)
 	measurements["screenshot"] = _screenshot(runner, step.id)

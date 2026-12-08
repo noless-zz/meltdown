@@ -155,7 +155,8 @@ func test_the_shipped_look_loads_and_a_bad_one_is_rejected() -> String:
 	if shipped.error != "":
 		return shipped.error
 	var defaults: ConsoleCueLook = ConsoleCueLook.new()
-	if shipped.texts != defaults.texts or shipped.cue_seconds != defaults.cue_seconds:
+	if shipped.texts != defaults.texts or shipped.cue_seconds != defaults.cue_seconds \
+			or shipped.max_logged != defaults.max_logged:
 		return "the shipped look %s differs from the defaults %s" % [shipped.texts, defaults.texts]
 	var text: String = FileAccess.get_file_as_string(ConsoleCueLook.DEFAULT_FILE)
 	var bad: Dictionary[String, String] = {
@@ -164,6 +165,10 @@ func test_the_shipped_look_loads_and_a_bad_one_is_rejected() -> String:
 		text.replace("2.5", "true"): "cue_seconds",
 		text.replace("[0.35, 1.0, 0.45]", "[0.35, 1.0]"): "cue_color",
 		text.replace("\"dumped_text\"", "\"dropped_text\""): "dropped_text",
+		text.replace("\"max_logged\": 256", "\"max_logged\": 4"): "max_logged",
+		text.replace("\"max_logged\": 256", "\"max_logged\": 100000"): "max_logged",
+		text.replace("\"max_logged\": 256", "\"max_logged\": 256.5"): "max_logged",
+		text.replace("\"max_logged\": 256", "\"max_logged\": true"): "max_logged",
 	}
 	for wrong: String in bad:
 		var look: ConsoleCueLook = ConsoleCueLook.parse_json(wrong)
@@ -172,6 +177,54 @@ func test_the_shipped_look_loads_and_a_bad_one_is_rejected() -> String:
 	if ConsoleCueLook.load_file("res://no/such/file.json").error == "":
 		return "a missing file was taken"
 	return ""
+
+
+## A long session keeps only the newest `max_logged` cues (#1994, PRF-6).
+func test_ten_thousand_cues_leave_the_newest_max_logged() -> String:
+	var cues: ConsoleCues = ConsoleCues.new()
+	var logged: int = cues.look.max_logged
+	if logged != 256:
+		return "the shipped log keeps %d cues, not 256" % logged
+	var tally: StatusPanelTally = StatusPanelTally.new(StatusPanelLook.FALLBACK, {})
+	tally.update({}, 0, {}, true)  # The tally's first frame only remembers.
+	for rescued: int in range(1, 10001):
+		tally.update({}, rescued, {}, true)
+		cues.take(null, tally, 1.0 / 60.0)
+	if cues.started_count != 10000 or cues.started.size() != logged:
+		return "10,000 cues left %d entries and counted %d" % [cues.started.size(), cues.started_count]
+	if cues.started[-1] != _miner(cues, 10000) or cues.started[0] != _miner(cues, 10000 - logged + 1):
+		return "the log runs from \"%s\" to \"%s\"" % [cues.started[0], cues.started[-1]]
+	return ""
+
+
+## A mark taken before the log trims still reads exactly the cues after it,
+## and one whose cues have dropped off says how many.
+func test_a_mark_reads_its_own_cues_across_trimming() -> String:
+	var look: ConsoleCueLook = ConsoleCueLook.new()
+	look.max_logged = 16
+	var cues: ConsoleCues = ConsoleCues.new(look)
+	var tally: StatusPanelTally = StatusPanelTally.new(StatusPanelLook.FALLBACK, {})
+	tally.update({}, 0, {}, true)  # The tally's first frame only remembers.
+	for rescued: int in range(1, 11):
+		tally.update({}, rescued, {}, true)
+		cues.take(null, tally, 1.0 / 60.0)
+	var mark: int = cues.started_count
+	for rescued: int in range(11, 23):
+		tally.update({}, rescued, {}, true)
+		cues.take(null, tally, 1.0 / 60.0)
+	var own: Array[String] = cues.since(mark)
+	var want: Array[String] = []
+	for rescued: int in range(11, 23):
+		want.append(_miner(cues, rescued))
+	if cues.started.size() != 16 or own != want or cues.missed_since(mark) != 0:
+		return "after trimming the mark read %s, missed %d" % [own, cues.missed_since(mark)]
+	if cues.missed_since(0) != 6 or cues.since(0).size() != 16 or not cues.since(cues.started_count).is_empty():
+		return "a mark at 0 read %d and missed %d" % [cues.since(0).size(), cues.missed_since(0)]
+	return ""
+
+
+static func _miner(cues: ConsoleCues, count: int) -> String:
+	return "%s: %s" % [CockpitReadout.MINERS, cues.look.texts["miners_text"].replace("{count}", str(count))]
 
 
 static func _strings(list: Array) -> Array[String]:

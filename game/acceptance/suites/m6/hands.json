@@ -24,6 +24,36 @@
 			"controls": "res://acceptance/replays/headlight_switch.controls.json",
 			"left_handed": false,
 			"checks": ["no_script_errors", "headlight_switch"]
+		},
+		{
+			"id": "map_sweep",
+			"level": "g2",
+			"replay": "res://acceptance/replays/bot_g2_level.replay",
+			"preset": 1,
+			"map_place": "cockpit",
+			"checks": ["final_hash", "no_script_errors"],
+			"expected_hash": 3933338129,
+			"screenshot_at_ticks": [10, 19, 28, 90]
+		},
+		{
+			"id": "map_draw_in",
+			"level": "g2",
+			"replay": "res://acceptance/replays/bot_g2_level.replay",
+			"preset": 1,
+			"map_place": "cockpit",
+			"checks": ["final_hash", "no_script_errors"],
+			"expected_hash": 3933338129,
+			"screenshot_at_ticks": [1534, 1546, 1558, 1570, 1600]
+		},
+		{
+			"id": "map_shimmer",
+			"level": "g2",
+			"replay": "res://acceptance/replays/bot_g2_level.replay",
+			"preset": 3,
+			"map_place": "cockpit",
+			"checks": ["final_hash", "no_script_errors"],
+			"expected_hash": 3933338129,
+			"screenshot_at_ticks": [60, 85, 110, 135]
 		}
 	]
 }

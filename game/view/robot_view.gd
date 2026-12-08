@@ -9,7 +9,9 @@ extends Node3D
 ## half hull, a glow that grows over the wind-up before a burst of fire and a
 ## burst where one is destroyed (#604). With a `finish` the body is lit metal
 ## and only its accent lines glow, and thruster parts glow with its speed
-## (`RobotFinish`, #1307).
+## (`RobotFinish`, #1307). A skin pack's `robots` target dresses the lit
+## body's bare metal (`Skins`, #1984); the type's lines, face, eye, thrusters
+## and tells are drawn over it.
 ##
 ## It only reads the robots it is given and never writes to them, so the view
 ## cannot change what the authoritative simulation decided (MP-2). Nodes are
@@ -264,7 +266,11 @@ func _add_node() -> void:
 	_nodes.append(instance)
 	_node_ids.append("")
 	_node_roles.append([])
-	_body_materials.append(RobotSkin.make_material())
+	var body: ShaderMaterial = RobotSkin.make_material()
+	# The pack in use dresses the body's metal, on this material: no new
+	# material or draw per robot (#1984, PRF-4).
+	Skins.dress(body, Skins.ROBOTS_TARGET)
+	_body_materials.append(body)
 	var eye: StandardMaterial3D = StandardMaterial3D.new()
 	eye.emission_enabled = true
 	_eye_materials.append(eye)

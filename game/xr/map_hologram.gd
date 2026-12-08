@@ -2,21 +2,15 @@ class_name MapHologram
 extends Node3D
 
 ## The explored mine as a small hologram held in the hand (MAP-1, #314): the
-## `MapWireframe` outline of the explored boxes as one emissive line mesh fitted
-## into a cube of `size_m`. It hangs
-## under a controller; a click of `show_map` opens it and the next closes it
-## (#914). Sharing the label button, a click toggles the map and a hold the
-## labels (#335). It is handed copies and holds no session, so it never writes
-## simulation state or comfort settings (ARC-3, CMF-6, MP-2).
-##
-## The ship dart, exit, reactor, route, fires and miners are `MapOverlays` (#1120),
-## fitted like the lines. `set_zoom` scales it all about the hand (#549). The look
-## is `res://xr/map_look.json` (ARC-4), parsed by `MapLook`.
-##
-## Since #1321 the pilot may mount it in the cockpit instead (`mount_on`, placed
-## by `MapPlacement`), shrunk to the cockpit's `map_mount` size, and may have it
-## follow the ship: turned against the ship's orientation, so ahead on the map
-## is always ahead of the nose. Both only move this node (ARC-3, CMF-6).
+## `MapWireframe` outline of the explored boxes as one emissive line mesh in a
+## cube of `size_m`. A click of `show_map` opens and closes it (#914); a hold of
+## the shared label button toggles the labels (#335). It holds no session, so it
+## never writes simulation state or comfort settings (ARC-3, CMF-6, MP-2).
+## Ship dart, exit, reactor, route, fires and miners are `MapOverlays` (#1120);
+## `set_zoom` scales all about the hand (#549); the look is `MapLook` data (ARC-4).
+## It may be mounted in the cockpit (`mount_on`, #1321) and turn against the ship,
+## so ahead on the map is ahead of the nose; both only move this node (ARC-3).
+## Its effects (#614) are `MapSweep`, `MapDrawIn` and `MapShimmer` (`advance_effects`).
 
 const NODE_NAME: String = "MapHologram"
 const LINES_NAME: String = "Lines"
@@ -47,6 +41,9 @@ var _ship_turn: Basis = Basis.IDENTITY
 var _follows_ship: bool = false
 ## This node's scale: 1 in the hand, the mount's size over the look's in the cockpit.
 var _mount_scale: float = 1.0
+var _sweep: MapSweep = MapSweep.new()
+var _draw_in: MapDrawIn = MapDrawIn.new()
+var _shimmer: MapShimmer = MapShimmer.new()
 
 
 func _init() -> void:
@@ -82,15 +79,15 @@ func build(union: BoxUnion, explored: Array[int], revealed: Array[int] = []) -> 
 	var dim: PackedVector3Array = MapWireframe.segments(union, revealed) if not revealed.is_empty() \
 		else PackedVector3Array()
 	_overlays.set_explored(union, explored)
-	var size: float = float(_look["size_m"])
-	_fit = fit_transform(points + dim, size)
-	_lines.mesh = MapShapes.outline(points, size, _look, dim)
+	_draw_in.note(union, explored, revealed, points, dim)
+	_fit = fit_transform(points + dim, float(_look["size_m"]))
+	_lines.mesh = _draw_in.mesh(float(_look["size_m"]), _look, _fit)
 	_overlays.rebuild_meshes(_look)
 	_overlays.place_markers(_view())
 	_place_route()
 
 
-## Number of explored line segments drawn by the last `build`.
+## Explored line segments drawn by the last `build`.
 func segment_count() -> int:
 	return MapShapes.segments_in(_lines.mesh as ArrayMesh, MapShapes.EXPLORED_SURFACE)
 
@@ -102,10 +99,10 @@ func revealed_segment_count() -> int:
 
 ## Moves the marker to the ship's level-space `position` (a copy), fitted like the lines.
 func set_ship_position(position: Vector3) -> void:
+	_draw_in.ship_at = position
 	_overlays.set_ship_position(position, _view())
 
 
-## The marker's position in the hologram.
 func marker_position() -> Vector3:
 	return _overlays.marker.position
 
@@ -133,9 +130,8 @@ func mount_scale() -> float:
 	return _mount_scale
 
 
-## Hangs this map under `holder` (the cockpit frame, eye at its origin) with
-## its centre at `at`, fitted into a cube of `edge_m` rather than the look's
-## `size_m` (#1321).
+## Hangs this map under `holder` (the cockpit frame, eye at its origin) with its
+## centre at `at`, fitted into a cube of `edge_m`, not the look's `size_m` (#1321).
 func mount_on(holder: Node3D, at: Vector3, edge_m: float) -> void:
 	if get_parent() != holder:
 		if get_parent() != null:
@@ -158,12 +154,10 @@ func marker_nodes() -> Array[MeshInstance3D]:
 	return [_overlays.exit, _overlays.reactor]
 
 
-## The exit marker's position in the hologram.
 func exit_marker_position() -> Vector3:
 	return _overlays.exit.position
 
 
-## The reactor marker's position in the hologram.
 func reactor_marker_position() -> Vector3:
 	return _overlays.reactor.position
 
@@ -180,7 +174,6 @@ func clear_route() -> void:
 	show_route(PackedVector3Array(), PackedVector3Array())
 
 
-## The route's node, for reading what it drew.
 func route() -> MapRoute:
 	return _overlays.route
 
@@ -192,7 +185,6 @@ func show_fires(centres_m: PackedVector3Array, radii_m: PackedFloat32Array) -> v
 	_place_route()
 
 
-## The node drawing the fire markers, for reading what it drew.
 func fires() -> MapFires:
 	return _overlays.fires
 
@@ -213,10 +205,29 @@ func reactor_marker_shown() -> bool:
 	return _overlays.reactor.visible
 
 
-## Closes the map; the wiring calls it on a restart, a level switch and a
-## destroyed ship, so the map never greets a new level open (#914).
+## Closes the map on a restart, a level switch and a destroyed ship, so it never greets a new level open (#914).
 func close() -> void:
 	visible = false
+
+
+## Runs the sweep (#1996), draw-in (#1997) and shimmer (#1998) by `delta` seconds, once a frame after the open state is set.
+func advance_effects(delta: float) -> void:
+	if _draw_in.advance(visible, delta):
+		_lines.mesh = _draw_in.mesh(float(_look["size_m"]), _look, _fit)
+	_shimmer.apply(_lines, visible, delta, _look)
+	_sweep.apply(_lines, visible, delta, _look)
+
+
+func sweep() -> MapSweep:
+	return _sweep
+
+
+func draw_in() -> MapDrawIn:
+	return _draw_in
+
+
+func shimmer() -> MapShimmer:
+	return _shimmer
 
 
 ## One frame of `show_map` down or up, when no label toggle shares it; see `MapToggle.press`.

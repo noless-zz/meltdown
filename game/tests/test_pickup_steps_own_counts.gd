@@ -68,12 +68,12 @@ func test_an_earlier_flight_is_not_counted() -> String:
 		tally.collected_confirmations)
 	var stale_marks: Array = PickupMarksCheck.judge(marks, leave, 1, 1)
 	# What `AcceptancePickupCounts.begin` does to the scene's views as a step starts.
-	cues.started.clear()
+	cues.step_mark = cues.started_count
 	AcceptancePickupCounts.restart_tally(tally)
 	AcceptancePickupCounts.restart_marks(marks)
 	AcceptancePickupCounts.restart_leave(leave)
 	_fly(tally, cues, marks, leave)
-	var fresh: Array = ConsolePickupsCheck.judge(cues.started, cues.look, tally.miner_confirmations,
+	var fresh: Array = ConsolePickupsCheck.judge(cues.since(cues.step_mark), cues.look, tally.miner_confirmations,
 		tally.collected_confirmations)
 	var fresh_marks: Array = PickupMarksCheck.judge(marks, leave, 1, 1)
 	marks.free()
@@ -100,11 +100,12 @@ func test_a_step_start_zeroes_the_scene_read_outs() -> String:
 	combat.component_view.marks.drawn_count = 3
 	combat.miner_view.leave.started_count = 2
 	combat.console_cues.started.append("miners: Miner aboard: 1")
+	combat.console_cues.started_count += 1
 	panel.tally_row.tally.miner_confirmations = 2
 	panel.tally_row.tally.collected_confirmations = 4
 	AcceptanceRunStep.begin(main, AcceptanceStep.new())
 	var left: Array = [combat.component_view.marks.started_count, combat.component_view.marks.drawn_count,
-		combat.miner_view.leave.started_count, combat.console_cues.started.size(),
+		combat.miner_view.leave.started_count, combat.console_cues.since(combat.console_cues.step_mark).size(),
 		panel.tally_row.tally.miner_confirmations, panel.tally_row.tally.collected_confirmations]
 	main.free()
 	if left != [0, 0, 0, 0, 0, 0]:

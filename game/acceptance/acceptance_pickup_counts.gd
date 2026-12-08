@@ -28,7 +28,8 @@ static func begin(main: Node) -> void:
 		if combat.miner_view != null:
 			restart_leave(combat.miner_view.leave)
 		if combat.console_cues != null:
-			combat.console_cues.started.clear()
+			# A mark, not a clear: the log keeps only its newest cues (#1994).
+			combat.console_cues.step_mark = combat.console_cues.started_count
 	var panel: StatusPanel = main.get("status_panel") as StatusPanel
 	if panel != null and panel.tally_row != null:
 		restart_tally(panel.tally_row.tally)

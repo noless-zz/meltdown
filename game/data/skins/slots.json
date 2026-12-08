@@ -34,6 +34,24 @@
 			"tile_m": 2.0,
 			"texture_px": 512,
 			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"robots": {
+			"material": "robot",
+			"tile_m": 0.5,
+			"texture_px": 512,
+			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"reactor": {
+			"material": "reactor",
+			"tile_m": 1.0,
+			"texture_px": 256,
+			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"weapons": {
+			"material": "weapon",
+			"tile_m": 0.25,
+			"texture_px": 256,
+			"textures": ["albedo", "normal", "roughness", "emission"]
 		}
 	}
 }

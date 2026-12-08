@@ -9,7 +9,7 @@ extends Node
 ## A step past its time limit fails and the next starts (#1444); the exit code also goes to a file.
 ## After each step the scene is put back; a level step stuck at tick 0 fails fast, and a run of them stops it (#1846).
 
-## Desktop: `godot --path game -- --acceptance=m1`.
+## Desktop: `godot --path game -- --acceptance=m1`; add `--acceptance-steps=a,b` for only those steps (#1937).
 const ARG_PREFIX: String = "--acceptance="
 ## Headset: `adb shell am start ... --es meltdown_acceptance m1`.
 const INTENT_EXTRA: String = "meltdown_acceptance"
@@ -76,11 +76,12 @@ static func requested_suite(user_args: PackedStringArray, intent_value: String) 
 static func start_if_requested(scene: Node) -> AcceptanceRunner:
 	var runtime: Object = InstallerProbe.android_runtime()
 	var intent_value: String = InstallerProbe.intent_extra(runtime, INTENT_EXTRA) if runtime != null else ""
-	var suite_name: String = requested_suite(OS.get_cmdline_user_args(), intent_value)
+	var step_names: PackedStringArray = AcceptanceStepFilter.from_launch(runtime)  # #1937
+	var suite_name: String = AcceptanceStepFilter.suite_for(requested_suite(OS.get_cmdline_user_args(), intent_value), step_names)
 	if suite_name == "":
 		return null
 	var runner: AcceptanceRunner = AcceptanceRunner.new()
-	runner.setup(scene, AcceptanceSuite.load_named(suite_name), XRServer.find_interface("OpenXR"))
+	runner.setup(scene, AcceptanceStepFilter.keep(AcceptanceSuite.load_named(suite_name), step_names, runner._say), XRServer.find_interface("OpenXR"))
 	scene.add_child(runner)
 	return runner
 

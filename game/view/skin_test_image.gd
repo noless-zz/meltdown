@@ -16,8 +16,11 @@ extends RefCounted
 const ID: String = "test_image"
 const ROOT: String = "user://meltdown_skin_test"
 const SIZE_PX: int = 512
-## The targets whose colour image the pack fills. Part 2 of #1945 adds the mine walls.
-const TARGETS: Array[String] = [Skins.BASE_WALLS_TARGET, Skins.BASE_FLOOR_TARGET]
+## The targets whose colour image the pack fills: the home base walls and
+## floor (#1954), the mine walls (#1955), the robots (#1984), the reactor
+## (#1985) and the guns and shots (#1986).
+const TARGETS: Array[String] = [Skins.WALL_TARGET, Skins.BASE_WALLS_TARGET, Skins.BASE_FLOOR_TARGET,
+		Skins.ROBOTS_TARGET, Skins.REACTOR_TARGET, Skins.WEAPONS_TARGET]
 const GROUND: Color = Color(0.85, 0.85, 0.82)
 const ARROW: Color = Color(0.8, 0.1, 0.08)
 const LETTER: Color = Color(0.08, 0.15, 0.75)
@@ -38,6 +41,15 @@ static func image(size: int = SIZE_PX) -> Image:
 	picture.fill_rect(_scaled(Rect2i(300, 80, 160, 48), k), LETTER)
 	picture.fill_rect(_scaled(Rect2i(300, 230, 120, 48), k), LETTER)
 	return picture
+
+
+## Whether a skin preview view (`SkinPreviewViews`) shows a target the
+## pack fills, so the test picture is seen on it.
+static func shows_on(view: Dictionary) -> bool:
+	for target: Variant in view.get("targets", []):
+		if TARGETS.has(String(target)):
+			return true
+	return false
 
 
 ## Writes the pack `ID` into `root` (its folder `root/ID`, `skin.json` and one

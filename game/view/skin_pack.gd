@@ -24,7 +24,8 @@ extends RefCounted
 ## A refusal also names the check that failed (`CHECK_*`), so the skin preview's
 ## panel (#1816) shows this loader's own verdicts rather than a copy of them:
 ## `surfaces` when the pack names a slot or target outside the slot list (the
-## SKN-2 readability check: hazards, pickups and robots have none), `budget`
+## SKN-2 readability check: hazards have none, and a robot, reactor or
+## weapons target takes only textures, never colours), `budget`
 ## with the measured `bytes` when the textures are over the budget, `pack` for
 ## anything else.
 
@@ -81,8 +82,9 @@ static func texture_bytes(px: int) -> int:
 
 
 ## SKN-2: "" when manifest `data` names only slots and value targets of the
-## slot list, else the first one it names outside it. Hazards, pickups and
-## robots are never in the list, so a pack that passes cannot reach them.
+## slot list, else the first one it names outside it. Hazards and pickups are
+## not in the list, so a pack that passes cannot reach them; a robot target
+## reaches only the robots' bare metal (`SkinSlots`).
 static func reach_problem(data: Dictionary, slots_list: Dictionary) -> String:
 	var slots: Variant = data.get("slots", {})
 	if typeof(slots) == TYPE_DICTIONARY:
@@ -94,6 +96,10 @@ static func reach_problem(data: Dictionary, slots_list: Dictionary) -> String:
 		for target: Variant in values:
 			if not (slots_list["targets"] as Dictionary).has(target):
 				return "values for unknown target \"%s\"" % str(target)
+			var material: String = String(slots_list["targets"][target]["material"])
+			var given: Variant = values[target]
+			if SkinSlots.TEXTURES_ONLY.has(material) and (typeof(given) != TYPE_DICTIONARY or not (given as Dictionary).is_empty()):
+				return "values for \"%s\" must be {}: its colours are the game's own (SKN-2)" % str(target)
 	return ""
 
 
@@ -145,7 +151,11 @@ static func _values(raw: Variant, slots_list: Dictionary) -> Variant:
 		return "\"values\" must be an object"
 	var values: Dictionary = {}
 	for target: Variant in raw:
-		if (slots_list["targets"] as Dictionary)[target]["material"] != SkinSlots.VALUES_MATERIAL:
+		var material: String = String((slots_list["targets"] as Dictionary)[target]["material"])
+		if SkinSlots.TEXTURES_ONLY.has(material):
+			values[target] = {}
+			continue
+		if material != SkinSlots.VALUES_MATERIAL:
 			var overrides: Variant = SkinValues.check(raw[target], str(target))
 			if typeof(overrides) == TYPE_STRING:
 				return overrides

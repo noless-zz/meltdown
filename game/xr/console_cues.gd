@@ -23,8 +23,15 @@ var look: ConsoleCueLook
 var texts: Dictionary[String, String] = {}
 ## Seconds each line's cue has left, by the same kinds; 0 or absent when none.
 var seconds_left: Dictionary[String, float] = {}
-## Every cue started, "<kind>: <words>" in order; acceptance and tests read it.
+## The newest cues started, "<kind>: <words>" in order, at most
+## `look.max_logged` of them: a 25-minute run (PRF-3), or several without a
+## restart, would otherwise grow it for the whole session (#1994, PRF-6).
+## Readers take what they need through `since`.
 var started: Array[String] = []
+## Every cue ever started, dropped or not; a reader's mark is a value of it.
+var started_count: int = 0
+## Where the acceptance step now flying began (`AcceptancePickupCounts`).
+var step_mark: int = 0
 
 
 ## `p_look` defaults to the shipped file.
@@ -51,6 +58,20 @@ func take(messages: HoldMessages, tally: StatusPanelTally, delta: float) -> void
 			.replace("{count}", str(tally.carried.get(kind, 0))))
 
 
+## The cues started after `mark` (an earlier `started_count`) that the log
+## still holds, oldest first.
+func since(mark: int) -> Array[String]:
+	var wanted: int = clampi(started_count - mark, 0, started.size())
+	var found: Array[String] = []
+	found.assign(started.slice(started.size() - wanted))
+	return found
+
+
+## How many cues started after `mark` have already dropped off the log.
+func missed_since(mark: int) -> int:
+	return maxi(started_count - mark - started.size(), 0)
+
+
 ## Whether the line showing `kind` has a cue up.
 func is_cued(kind: String) -> bool:
 	return seconds_left.get(kind, 0.0) > 0.0
@@ -65,6 +86,9 @@ func _start(kind: String, words: String) -> void:
 	texts[kind] = words
 	seconds_left[kind] = look.cue_seconds
 	started.append("%s: %s" % [kind, words])
+	started_count += 1
+	while started.size() > look.max_logged:
+		started.remove_at(0)
 
 
 func _held_words(messages: HoldMessages) -> String:

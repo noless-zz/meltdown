@@ -51,13 +51,13 @@ can be split with suspend (RUN-8). A run ends in escape or loss of the ship.
 | RUN-4 | During meltdown the mine changes (cave-ins, failed blast doors, fire, debris). A route to the exit always exists. | M |
 | RUN-5 | The timer scales with the shortest escape path at the moment the reactor dies. | M |
 | RUN-6 | An alarm level rises with time and noise; robots seal doors, reroute and call reinforcements. | S |
-| RUN-7 | Losing the ship ends the run; salvage is lost, crew, unlocks and banked components (CRF-2) are kept. | M |
+| RUN-7 | Losing the ship ends the run; salvage is lost, the hold included (LOT-4); crew, unlocks, banked components (CRF-2) and rolled weapons and parts kept at an escape (LOT-5) are kept. | M |
 | RUN-8 | A run can be suspended between levels and resumed later. | M |
 | RUN-9 | A daily seed gives every player the same mines. | C |
-| SLV-1 | Destroyed robots drop the weapon or part they used; the player pulls it into the cockpit and slots it by hand. | M |
+| SLV-1 | Destroyed robots drop the weapon or part they used, with its roll (LOT-1); the player pulls it into the cockpit and slots it by hand, or puts it in the hold (LOT-4). | M |
 | SLV-2 | At least 30 parts at release across weapons, shields, engines and utilities. | M |
 | SLV-3 | Trapped miners can be rescued on most levels; each is lost if the player does not escape. | M |
-| CRF-1 | Destroyed robots also drop components, a small number of resource kinds collected by flying through them. Kinds and drop tables are data. | M |
+| CRF-1 | Destroyed robots also drop components, a small number of resource kinds collected by flying through them. Each component carries an element (LOT-3). Kinds, elements and drop tables are data. | M |
 | CRF-2 | Components are banked each time the player escapes a level. Components picked up on a level the player does not escape are lost with the ship. | M |
 | CRF-3 | At the hub the player crafts upgrades from banked components: weapons, shields, hull, engines and utility modules. A crafted upgrade is permanent. | M |
 | CRF-4 | Before a run the player fits crafted upgrades to the ship at the hub: weapons into the weapon slots, modules into the utility slots (CRF-5). | M |
@@ -76,6 +76,34 @@ can be split with suspend (RUN-8). A run ends in escape or loss of the ship.
 | LGT-2 | Some robots detect light and sound, so flying dark and slow is a valid stealth approach. | S |
 | MAP-1 | A 3D wireframe map of explored tunnels appears as a hologram the player holds, turns and scales by hand. | M |
 | MAP-2 | During meltdown the map marks blocked passages and suggests the shortest known route. | S |
+
+### Random loot
+
+Words used in this file, defined once:
+
+- **Roll:** the random values a weapon or ship part gets when it drops or is crafted: its
+  maker and its traits. Rolls are drawn from the run's seed, so the same seed and inputs
+  give the same rolls on every device (GEN-2, ARC-2).
+- **Maker:** the made-up manufacturer of a weapon or ship part, one of 3 to 5. Each maker
+  gives its own kind of random effect.
+- **Element:** a property a component carries, one of 4 to 6. Each element gives its own
+  random effect to what is crafted from the component.
+- **Trait:** a rolled change to one number a weapon or ship part already has.
+- **Hold:** the ship's store of spare weapons and parts during a run, apart from the weapon
+  and utility slots.
+
+The first slice, seeded modifiers on dropped primary weapons and the cockpit comparison of
+a drop with what is fitted, is built beside M6 and nothing in it outlives the run (#1886).
+The rest of this group is built after gate G6 (section 9).
+
+| ID | Requirement | P |
+| --- | --- | --- |
+| LOT-1 | A dropped (SLV-1) or crafted (CRF-3) weapon or ship part carries a roll, so two drops of the same weapon or part can differ. | S |
+| LOT-2 | A trait changes only a number the weapon or part already has: fire rate, shot size, damage, shot speed, energy, shield or hull. Makers' and elements' effects are given as traits. New effects (for example burn, chain or slow) are later work, not required here. | S |
+| LOT-3 | Components carry an element (CRF-1), whose effect goes into what is crafted from them at the base (CRF-3). | S |
+| LOT-4 | During a run the ship carries spare weapons and parts in its hold. In the mine the player puts items in the hold, drops them from it, and compares any of them with what is fitted. Nothing is crafted in the mine; crafting stays at the base (CRF-3). The hold's size is data, 8 items to start. | S |
+| LOT-5 | Rolled weapons and parts the ship carries when it escapes a level, fitted or in the hold, are kept, as components are banked (CRF-2), and wait in the base's inventory to be fitted (CRF-4). Those picked up on a level the player does not escape are lost with the ship (RUN-7). | S |
+| LOT-6 | Makers, elements, traits, their effects and ranges, the hold's size and the roll tables are data files (ARC-4). Makers and elements have invented names, nothing from the original games (NAM-3), and are renamed in data without code changes. | S |
 
 ## 3. Comfort
 
@@ -155,11 +183,12 @@ Quest 3: 2064 x 2208 per eye, Snapdragon XR2 Gen 2, 8 GB RAM, 72/90/120 Hz. Fram
 | GFX-5 | Baked ambient light per module. | S |
 | GFX-6 | Meltdown effects without full-screen passes. | S |
 | GFX-7 | Dynamic resolution scaling. | M |
-| SKN-1 | Ship, cockpit, mine themes and home base take their textures and material values from a skin pack: a folder with a manifest and its textures. The default look is the pack `default`. | S |
+| SKN-1 | Every 3D asset in the game takes its textures and material values from a skin pack, a folder with a manifest and its textures: ship, cockpit, mine themes, home base, robots, reactor, exit iris and exit, weapons and their shots, pickups, hazards, trapped and rescued miners (in their pods in the mine and as crew in the home base) and props. The default look is the pack `default`. | S |
 | SKN-2 | A skin changes presentation only. It cannot change simulation state, and hazards, pickups and robots stay readable under every pack. | S |
 | SKN-3 | A pack that is broken or over the texture memory budget is refused with the reason, and the default stays. | S |
 | SKN-4 | A developer can load a new pack onto the headset without a new build and switch packs from the dev menu. | C |
 | SKN-5 | A PC tool previews a pack on the game's own assets and lighting, packs it and sends it to the headset. Images come from a local model on the PC or from files; no service and no key in the repository or the build. | C |
+| SKN-6 | Every skinnable asset lays a pack's picture one known way: UVs in the object's own space, in metres, with the direction written in `docs/skins.md` and the asset's prompt file. Text in a picture reads the right way up and not mirrored on every face where the player sees it. | S |
 | AUD-1 | Head-tracked spatial audio with reverb that changes with room size. | M |
 | AUD-2 | Robots are identifiable by sound before they are seen. | S |
 | AUD-3 | Adaptive music that escalates with the alarm and switches at meltdown. | S |
@@ -225,13 +254,15 @@ benchmark; human playtests.
 ## 9. Milestones
 
 Milestones keep their numbers, but M6 is worked before M5 (decision record 0008): the
-order is M0 to M4, then M6, M5, M7, M8, M9. Gate G6 is closed before work on M5 starts.
+order is M0 to M4, then M6, M4b, M5, M7, M8, M9. Gate G6 is closed before work on M4b and
+M5 starts.
 
 - **M0 Pipeline.** Repository, CI for three build targets, scheduled roles, first APK. Gate G0.
 - **M1 Flight and comfort.** Flight model, both control schemes, cockpit, four presets, test tunnel, on-device benchmark. Gate G1.
 - **M2 Combat.** Weapons, shields, damage, six robots, salvage pickup, two-client network smoke test. Gate G2.
 - **M3 Mine and escape.** One theme's module kit, generator, validators, reactor, meltdown, map. Gate G3.
 - **M4 Roguelike layer.** Multi-level runs, shaft choice, 30 parts, components, crafting and tech tree, utility slots, miners and crew, hub, profiles, suspend and resume. Gate G4.
+- **M4b Random loot.** Worked after gate G6, before M5 (#1886). The rest of the roguelike loot beyond M6's first slice: makers, elements, traits, the hold, rolls kept after an escape (LOT-1 to LOT-6). No gate of its own: the owner checks it in the headset before M5 starts.
 - **M5 Co-op.** Worked after M6. Room codes, host and server modes, prediction, voice, pods, rejoin. Gate G5.
 - **M6 Look, sound, speed.** Worked before M5. Materials, lighting, effects, audio, music, optimisation, skins (developer feature). Gate G6.
 - **M7 Content and balance.** Remaining themes, 12 robots, bosses, onboarding, alarm tuning. Gate G7.

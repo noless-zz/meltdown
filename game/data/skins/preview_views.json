@@ -18,6 +18,56 @@
 			]
 		},
 		{
+			"id": "robots",
+			"place": "mine",
+			"targets": ["robots"],
+			"camera": {"position": [0.0, 0.0, -21.0], "look_at": [0.0, -0.5, -27.0], "fov_deg": 80.0},
+			"lightings": ["normal", "emergency"],
+			"props": [
+				{"kind": "robot", "id": "glider", "position": [-2.6, 0.9, -26.5]},
+				{"kind": "robot", "id": "hauler", "position": [0.0, 0.9, -26.5]},
+				{"kind": "robot", "id": "warden", "position": [2.8, 0.9, -26.5]},
+				{"kind": "robot", "id": "drone", "position": [-2.6, -1.1, -26.5]},
+				{"kind": "robot", "id": "needler", "position": [0.0, -1.1, -26.5]},
+				{"kind": "robot", "id": "skimmer", "position": [2.6, -1.1, -26.5]},
+				{"kind": "robot", "id": "drone", "position": [-1.5, -2.7, -25.5], "turn_deg": 90.0},
+				{"kind": "robot", "id": "drone", "position": [0.0, -2.7, -25.5], "turn_deg": 180.0},
+				{"kind": "robot", "id": "drone", "position": [1.5, -2.7, -25.5], "turn_deg": -90.0}
+			]
+		},
+		{
+			"id": "reactor",
+			"place": "mine",
+			"targets": ["reactor"],
+			"camera": {"position": [0.0, 1.5, -21.5], "look_at": [0.0, -1.0, -31.0], "fov_deg": 80.0},
+			"lightings": ["normal", "emergency"],
+			"props": [
+				{"kind": "reactor", "id": "live", "position": [-3.4, -1.0, -31.0], "radius": 1.5},
+				{"kind": "reactor", "id": "wreck", "position": [3.4, -1.0, -31.0], "radius": 1.5}
+			]
+		},
+		{
+			"id": "weapons",
+			"place": "mine",
+			"targets": ["weapons"],
+			"camera": {"position": [0.0, 0.0, -21.0], "look_at": [0.0, -0.5, -24.0], "fov_deg": 70.0},
+			"lightings": ["normal", "emergency"],
+			"props": [
+				{"kind": "pickup", "id": "pulse_cannon", "position": [-0.8, 0.1, -23.2], "turn_deg": 90.0},
+				{"kind": "pickup", "id": "pulse_cannon", "position": [0.0, 0.1, -23.2], "turn_deg": -90.0},
+				{"kind": "pickup", "id": "slug_thrower", "position": [0.8, 0.1, -23.2], "turn_deg": 90.0},
+				{"kind": "pickup", "id": "needle_gun", "position": [-0.8, -0.55, -23.2], "turn_deg": 90.0},
+				{"kind": "pickup", "id": "arc_lance", "position": [0.0, -0.55, -23.2], "turn_deg": 90.0},
+				{"kind": "pickup", "id": "wisp_seeker", "position": [0.8, -0.55, -23.2], "turn_deg": 90.0},
+				{"kind": "shot", "id": "pulse_cannon", "position": [-0.3, -1.9, -25.5]},
+				{"kind": "shot", "id": "needle_gun", "position": [-0.3, -2.25, -25.5]},
+				{"kind": "shot", "id": "slug_thrower", "position": [-0.3, -2.6, -25.5]},
+				{"kind": "shot", "id": "arc_lance", "position": [2.4, -1.9, -25.5]},
+				{"kind": "shot", "id": "lumen_dart", "position": [2.4, -2.25, -25.5]},
+				{"kind": "shot", "id": "wisp_seeker", "position": [2.4, -2.6, -25.5]}
+			]
+		},
+		{
 			"id": "mine_room",
 			"place": "mine",
 			"targets": ["mine_wall_rock"],

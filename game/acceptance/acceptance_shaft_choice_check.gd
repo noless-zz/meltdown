@@ -7,7 +7,8 @@ extends RefCounted
 ## `advance_frame`, one tick per frame, as a pilot's would:
 ##
 ## 1. idle until the escape screen's prompt shows, and one frame more;
-## 2. A pressed: the shaft panel must open in place of the restart;
+## 2. A pressed: the shaft panel must open in place of the restart, and show
+##    once the carrier's dig before it has played (#1959);
 ## 3. A released, then right stick down and released `PICK` times: the shaft
 ##    at `PICK` is highlighted;
 ## 4. A pressed: the shaft is taken and the next level flies.
@@ -52,6 +53,8 @@ static func run(step: AcceptanceStep, main: Node, flown: bool, measurements: Dic
 	_frames(main, {DestroyedWiring.RESTART_BUTTON: true}, 1)
 	if not choice.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "A on the escape screen did not open the shaft panel"]
+	if not wait_for_panel(main, choice):
+		return [AcceptanceReport.RESULT_FAIL, "the shaft panel never showed after the dig"]
 	var offered: Array[String] = choice.model.kinds.duplicate()
 	measurements["offered"] = ",".join(offered)
 	if offered != run.state.offer() or offered.size() <= PICK:
@@ -80,6 +83,16 @@ static func run(step: AcceptanceStep, main: Node, flown: bool, measurements: Dic
 		return [AcceptanceReport.RESULT_FAIL, "next level hash %d, expected %d: the level's data changed" % [
 			actual, step.expected_next_level_hash]]
 	return [AcceptanceReport.RESULT_PASS, "shaft %s flies %s, level hash %d" % [kind, want, actual]]
+
+
+## Idle frames while the carrier's dig plays before the shaft panel (#1959),
+## until the panel shows and takes presses. False when it never does.
+static func wait_for_panel(main: Node, choice: ShaftChoiceWiring) -> bool:
+	var waited: int = 0
+	while choice.is_open() and not choice.choosing() and waited < WAIT_FRAMES:
+		_frames(main, {}, 1)
+		waited += 1
+	return choice.choosing()
 
 
 ## `count` frames with `buttons` held and the right stick at `stick`.

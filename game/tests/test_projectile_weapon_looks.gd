@@ -68,7 +68,7 @@ func test_shape_length_radius_and_colour_change_the_head_mesh() -> String:
 	var bluer: CylinderMesh = BoltMeshes.build_head("cylinder", 0.6, 0.03, Color.BLUE) as CylinderMesh
 	if not is_equal_approx(longer.height, 1.2) or not is_equal_approx(wider.bottom_radius, 0.06):
 		return "length or radius did not reach the mesh"
-	if (bluer.material as StandardMaterial3D).emission != Color.BLUE:
+	if ShotSkin.color_of(bluer.material as ShaderMaterial) != Color.BLUE:
 		return "the colour did not reach the material"
 	return ""
 

@@ -13,6 +13,10 @@ seconds it is told to wait (`settle_seconds`, `measure_seconds`, `view_seconds`,
 `measure_seconds`, already counted. The runner fails a step at its limit, so
 the whole run cannot take longer than the sum, apart from what the margin covers.
 
+With -Steps (#1937) only the named steps count, looked up in the suites asked
+for as the game looks them up (AcceptanceStepFilter); a name in none of them is
+returned in Unknown, so the run can stop before anything starts.
+
 The suites are read from this checkout's game/acceptance/suites, as the game
 picks them (AcceptanceSuite.load_named): one suite, `all` (every suite not marked
 `by_name_only`), or `nightly` (every suite marked neither `by_name_only` nor
@@ -131,9 +135,27 @@ function Get-StepLimitSeconds {
 	return $seconds + $ticks / $script:ReplaySlowestHz
 }
 
-# The sum of the step limits of one suite file and the parts it includes.
+# The step names -Steps was given, as the game reads `--acceptance-steps=`
+# (AcceptanceStepFilter.split): split at commas, trimmed, blanks and repeats left out.
+function ConvertTo-StepNames {
+	param([string[]]$Steps)
+	$names = @()
+	foreach ($item in @($Steps)) {
+		foreach ($piece in ([string]$item).Split(',')) {
+			$name = $piece.Trim()
+			if ($name -and $names -notcontains $name) {
+				$names += $name
+			}
+		}
+	}
+	return , $names
+}
+
+# The sum of the step limits of one suite file and the parts it includes; with
+# $Only, of those step ids only. The ids counted are added to $Found when given.
 function Get-SuiteLimitSeconds {
-	param([string]$Path, [string]$SuitesDir, [string]$GameDir)
+	param([string]$Path, [string]$SuitesDir, [string]$GameDir, [string[]]$Only = @(),
+		[System.Collections.Generic.List[string]]$Found = $null)
 	$data = Read-JsonFile $Path
 	$default = $script:StepDefaultLimitSeconds
 	if (Test-JsonField $data 'default_time_limit_seconds') {
@@ -153,30 +175,47 @@ function Get-SuiteLimitSeconds {
 	}
 	$sum = 0.0
 	foreach ($step in $steps) {
-		if ($null -ne $step) {
-			$sum += Get-StepLimitSeconds -Step $step -SuiteDefault $default -GameDir $GameDir
+		if ($null -eq $step) {
+			continue
+		}
+		if ($Only.Count -gt 0 -and $Only -notcontains [string]$step.id) {
+			continue
+		}
+		$sum += Get-StepLimitSeconds -Step $step -SuiteDefault $default -GameDir $GameDir
+		if ($null -ne $Found) {
+			$Found.Add([string]$step.id)
 		}
 	}
 	return $sum
 }
 
 # The wait for `-Suite $Suite`: Seconds (the sum plus the margin, whole seconds
-# up), Sum, Margin, Suites (the names counted) and Problem (why the suites could
-# not be read; Seconds is then the fallback).
+# up), Sum, Margin, Suites (the names counted), Steps (the step names asked
+# for, or none), Searched (every suite looked in), Unknown (names in no suite
+# asked for) and Problem (why the suites could not be read; Seconds is then the
+# fallback). With -Steps only those steps count, and Suites names only the
+# suites that hold one.
 function Get-AcceptanceWait {
-	param([string]$Suite, [string]$GameDir)
+	param([string]$Suite, [string]$GameDir, [string[]]$Steps = @())
 	$suitesDir = Join-Path $GameDir 'acceptance/suites'
+	$asked = ConvertTo-StepNames $Steps
 	try {
 		if (-not (Test-Path -LiteralPath $suitesDir -PathType Container)) {
 			throw "no suites folder at $suitesDir"
 		}
 		$sum = 0.0
 		$names = @()
+		$searched = @()
+		$found = New-Object System.Collections.Generic.List[string]
 		foreach ($file in (Get-AcceptanceSuiteFiles -Name $Suite -SuitesDir $suitesDir)) {
-			$sum += Get-SuiteLimitSeconds -Path $file -SuitesDir $suitesDir -GameDir $GameDir
-			$names += [IO.Path]::GetFileNameWithoutExtension($file)
+			$before = $found.Count
+			$sum += Get-SuiteLimitSeconds -Path $file -SuitesDir $suitesDir -GameDir $GameDir -Only $asked -Found $found
+			$searched += [IO.Path]::GetFileNameWithoutExtension($file)
+			if ($asked.Count -eq 0 -or $found.Count -gt $before) {
+				$names += [IO.Path]::GetFileNameWithoutExtension($file)
+			}
 		}
-		if ($names.Count -eq 0) {
+		if ($searched.Count -eq 0) {
 			throw "no suite files in $suitesDir"
 		}
 		return [pscustomobject]@{
@@ -184,6 +223,9 @@ function Get-AcceptanceWait {
 			Sum = $sum
 			Margin = $script:AcceptanceWaitMarginSeconds
 			Suites = $names
+			Steps = $asked
+			Searched = $searched
+			Unknown = @($asked | Where-Object { -not $found.Contains($_) })
 			Problem = $null
 		}
 	} catch {
@@ -192,9 +234,23 @@ function Get-AcceptanceWait {
 			Sum = 0.0
 			Margin = $script:AcceptanceWaitMarginSeconds
 			Suites = @()
+			Steps = $asked
+			Searched = @()
+			Unknown = @()
 			Problem = $_.Exception.Message
 		}
 	}
+}
+
+# Why the step names cannot run, or $null: said before anything starts (#1937),
+# in the words the game uses for the same mistake.
+function Get-UnknownStepsProblem {
+	param($Wait)
+	if (@($Wait.Unknown).Count -eq 0) {
+		return $null
+	}
+	$quoted = @($Wait.Unknown | ForEach-Object { "'$_'" })
+	return "no step named $($quoted -join ', ') in $($Wait.Searched -join ', ')"
 }
 
 # The line that says how long the run waits and why.
@@ -203,6 +259,10 @@ function Format-AcceptanceWaitLine {
 	if ($Wait.Problem) {
 		return "Waiting up to $($Wait.Seconds) s for the exit line: the step time limits could not be read ($($Wait.Problem)). -TimeoutSeconds sets the wait."
 	}
+	$counted = $Wait.Suites -join ', '
+	if (@($Wait.Steps).Count -gt 0) {
+		$counted = "$($Wait.Steps -join ', ') in $counted"
+	}
 	return ("Waiting up to {0} s for the exit line: the step time limits of {1} add up to {2} s, plus {3} s margin. -TimeoutSeconds overrides." `
-		-f $Wait.Seconds, ($Wait.Suites -join ', '), [int][Math]::Ceiling($Wait.Sum), $Wait.Margin)
+		-f $Wait.Seconds, $counted, [int][Math]::Ceiling($Wait.Sum), $Wait.Margin)
 }

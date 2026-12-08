@@ -91,17 +91,31 @@ static func _note_drops(before: Array[RobotState], sim: Sim, into: Dictionary[St
 				into[item.kind_id] = into.get(item.kind_id, 0) + item.count
 
 
-## Flies run `run_seed` through `fly(level_seed, depth, robot_scale, reward,
-## alarm_risk, drop_seed) -> LevelSupply`, taking the first shaft offered each time as
-## the run sweep does.
-static func fly_run(run_seed: int, run_text: String, shafts: ShaftOffer,
+## Finished runs a player has behind the run at `index` (0-based) of a sweep
+## (#1933, RUN-1): the sweep walks the run lengths a player flies along the
+## depth curve of `run_text`, from the first won run (`first_levels`) up to the
+## first run at `cap`, then starts that walk again. So every length a player
+## meets on the way up is judged, the short first run as often as the capped
+## one, and the target is not met by long runs hiding a bare first one. 0 when
+## the text is refused, which `fly_run` then reports.
+static func finished_runs_at(index: int, run_text: String) -> int:
+	var plan: RunPlan = RunPlan.build(0, run_text, 0)
+	if plan.error != "":
+		return 0
+	var steps: int = 0
+	while plan.levels_for(steps) < plan.cap and steps < 2 * RunPlan.MOST_LEVELS:
+		steps += 1
+	return posmod(index, steps + 1)
+
+
+## Flies run `run_seed`, the run after `finished_runs` finished ones, through
+## `fly(level_seed, depth, robot_scale, reward, alarm_risk, drop_seed) ->
+## LevelSupply`, taking the first shaft offered each time as the run sweep does.
+static func fly_run(run_seed: int, run_text: String, finished_runs: int, shafts: ShaftOffer,
 		fly: Callable) -> RunSupply:
 	var result: RunSupply = RunSupply.new()
 	result.run_seed = run_seed
-	# The seeded 3-5 draw runs had before #1889 (`RunPlan.legacy_count`), so the
-	# supply target keeps judging the runs it was tuned on; following the depth
-	# curve is a follow-up.
-	var plan: RunPlan = RunPlan.build_saved(run_seed, run_text, 0)
+	var plan: RunPlan = RunPlan.build(run_seed, run_text, finished_runs)
 	if plan.error != "":
 		result.error = "run.json: %s" % plan.error
 		return result
@@ -135,8 +149,9 @@ static func bot_flies(levels: Levels) -> Callable:
 		return fly_level(level, depth, reward, alarm_risk, levels.tuning, drop_seed)
 
 
-## Run seeds `first_seed` to `first_seed + count - 1`, flown by `fly`, or by
-## the bot when `fly` is not valid. Returns the runs and "errors".
+## Run seeds `first_seed` to `first_seed + count - 1`, each as long as
+## `finished_runs_at` makes it, flown by `fly`, or by the bot when `fly` is not
+## valid. Returns the runs and "errors".
 static func sweep(first_seed: int, count: int, fly: Callable = Callable()) -> Dictionary:
 	var result: Dictionary = {"runs": [] as Array[RunSupply], "errors": [] as Array[String]}
 	var shafts: ShaftOffer = ShaftOffer.build(FileAccess.get_file_as_string(SHAFTS_FILE))
@@ -152,7 +167,8 @@ static func sweep(first_seed: int, count: int, fly: Callable = Callable()) -> Di
 		fly = bot_flies(levels)
 	var run_text: String = FileAccess.get_file_as_string(RUN_FILE)
 	for run_seed: int in range(first_seed, first_seed + count):
-		var flown: RunSupply = fly_run(run_seed, run_text, shafts, fly)
+		var flown: RunSupply = fly_run(run_seed, run_text,
+				finished_runs_at(run_seed - first_seed, run_text), shafts, fly)
 		if flown.error != "":
 			result["errors"].append("run seed %d: %s" % [run_seed, flown.error])
 		else:
