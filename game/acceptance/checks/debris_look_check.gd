@@ -51,11 +51,11 @@ static func judge_view(view: DebrisView, measurements: Dictionary) -> Array:
 	if flaming != burning:
 		return [AcceptanceReport.RESULT_FAIL, "%d of %d burning fires have no particle flames" % [burning - flaming, burning]]
 	var walls: Dictionary = LevelLook.load_or_fallback()
-	var rock: StandardMaterial3D = view.material_for(DebrisView.EntryState.SOLID)
+	var rock: HazardSkin = view.material_for(DebrisView.EntryState.SOLID)
 	if absf(rock.roughness - float(walls["roughness"])) > 1e-4:
 		return [AcceptanceReport.RESULT_FAIL, "the rock is not the walls' rock (roughness %.2f)" % rock.roughness]
 	var theme: Dictionary = LevelWallMaterial.load_theme()
-	var slab: StandardMaterial3D = view.slab_material_for(DebrisView.EntryState.SOLID)
+	var slab: HazardSkin = view.slab_material_for(DebrisView.EntryState.SOLID)
 	if absf(slab.metallic - float(theme["metallic"])) > 1e-4:
 		return [AcceptanceReport.RESULT_FAIL, "the slabs are not the walls' metal (metallic %.2f)" % slab.metallic]
 	if lights != 0:

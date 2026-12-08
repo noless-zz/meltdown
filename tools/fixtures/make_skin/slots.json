@@ -103,6 +103,17 @@
 				"roughness",
 				"emission"
 			]
+		},
+		"hazards": {
+			"material": "hazard",
+			"tile_m": 1.0,
+			"texture_px": 8,
+			"textures": [
+				"albedo",
+				"normal",
+				"roughness",
+				"emission"
+			]
 		}
 	}
 }

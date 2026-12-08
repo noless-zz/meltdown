@@ -5,22 +5,27 @@ extends RefCounted
 ## dictionary (ARC-4). Every material glows by itself because the mine is dark
 ## (LGT-1); none adds a light (GFX-4). The see-through ones show both faces, so
 ## the glow still shows with the ship inside it.
+##
+## The fallen rock, the fallen slab and the burning fire are `HazardSkin`s,
+## which a skin pack's `hazards` target dresses (#1988); the warnings and the
+## held shell stay plain materials no pack reaches, so a coming danger and a
+## cave-in that did not come down look the same under every pack (SKN-2).
 
-var solid: StandardMaterial3D
+var solid: HazardSkin
 var warn: StandardMaterial3D
 var held: StandardMaterial3D
-var slab: StandardMaterial3D
+var slab: HazardSkin
 var slab_warn: StandardMaterial3D
-var fire: StandardMaterial3D
+var fire: HazardSkin
 
 
 func _init() -> void:
-	solid = _new_material(false)
+	solid = HazardSkin.new()
 	warn = _new_material(true)
 	held = _new_material(true)
-	slab = _new_material(false)
+	slab = HazardSkin.new()
 	slab_warn = _new_material(true)
-	fire = _new_material(true)
+	fire = HazardSkin.new(true)
 
 
 ## Paints every material from `look`, with the fire glow as at `fire_tick`.
@@ -33,6 +38,7 @@ func paint(look: Dictionary, fire_tick: int) -> void:
 		float(look["slab_warn_alpha"]))
 	_paint(fire, look["fire_color"], DebrisLook.fire_energy_at(look, fire_tick),
 		float(look["fire_alpha"]))
+	fire.energy_floor = DebrisLook.fire_energy_floor(look)
 
 
 ## Sets the fire glow for `tick` only; the flicker follows the simulation tick,
@@ -51,7 +57,8 @@ func _new_material(see_through: bool) -> StandardMaterial3D:
 	return material
 
 
-func _paint(material: StandardMaterial3D, color: Color, energy: float, alpha: float) -> void:
-	material.albedo_color = Color(color.r, color.g, color.b, alpha)
-	material.emission = color
-	material.emission_energy_multiplier = energy
+## `material` is a `StandardMaterial3D` or a `HazardSkin`, which share these names.
+func _paint(material: Material, color: Color, energy: float, alpha: float) -> void:
+	material.set("albedo_color", Color(color.r, color.g, color.b, alpha))
+	material.set("emission", color)
+	material.set("emission_energy_multiplier", energy)

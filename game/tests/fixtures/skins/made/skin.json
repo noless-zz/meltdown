@@ -52,6 +52,10 @@
 		"pickups.albedo": "",
 		"pickups.normal": "",
 		"pickups.roughness": "",
-		"pickups.emission": ""
+		"pickups.emission": "",
+		"hazards.albedo": "",
+		"hazards.normal": "",
+		"hazards.roughness": "",
+		"hazards.emission": ""
 	}
 }

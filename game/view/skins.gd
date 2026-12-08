@@ -9,15 +9,19 @@ extends RefCounted
 ## the reactor machine and its wreck (`ReactorMachine`, #1985), and the
 ## dropped guns' bodies and the shots' cores (`WeaponSkin`, `ShotSkin`,
 ## #1986), and the component heaps' bodies and the salvage ring
-## (`PickupModel` under `ComponentView`, `RingSkin`, #1987). So `apply`
+## (`PickupModel` under `ComponentView`, `RingSkin`, #1987), and the meltdown
+## debris and fire (`HazardSkin` under `DebrisView`, #1988). So `apply`
 ## changes the ones already drawn as well as the ones built later.
 ## Presentation only: nothing here reads or writes simulation state (ARC-3,
-## SKN-2), and only targets in the slot list are reachable, never hazards; on a robot only the bare metal (`robot_skin.gdshader`), on the
+## SKN-2), and only targets in the slot list are reachable; on a robot only the bare metal (`robot_skin.gdshader`), on the
 ## reactor only its housing and pipes, never its core, glow or flames
 ## (`skin_object.gdshader`); on a gun only its body, and on a shot only the
 ## brightness along its core, never its colour, trail or flash (`skin_shot.gdshader`);
 ## on a component heap only its body, never its kind's glowing pieces, and on
-## the salvage ring only its metal, never its glow (`skin_ring.gdshader`).
+## the salvage ring only its metal, never its glow (`skin_ring.gdshader`); on
+## fallen debris only its surface, never a warning or a held shell, and on a
+## fire only the brightness pattern of its glow, never its colour or below its
+## flicker's floor (`skin_hazard.gdshader`, `skin_flame.gdshader`).
 ##
 ## `default` is the look shipped before skins (no textures, the walls' values
 ## as in `level_wall_material.json`, no value overrides on the other surfaces),
@@ -41,6 +45,9 @@ const WEAPONS_TARGET: String = "weapons"
 ## The component heaps' bodies (`PickupModel` under `ComponentView`) and the
 ## salvage ring round a dropped part (`RingSkin`), #1987.
 const PICKUPS_TARGET: String = "pickups"
+## The fallen rock and slabs of cave-ins and debris, and the pattern on a
+## burning fire (`HazardSkin` under `DebrisView`), #1988.
+const HAZARDS_TARGET: String = "hazards"
 ## The material whose meshes carry UVs laid along the ship (`ShipHullUV`, #1905).
 const LAID_MATERIAL: String = "ship_hull"
 ## The tile size when the slot list gives none.

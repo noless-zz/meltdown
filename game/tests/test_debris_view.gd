@@ -65,7 +65,7 @@ func test_three_states_give_three_nodes_with_radius_place_and_material() -> Stri
 		if result != "":
 			break
 	if result == "":
-		var solid: StandardMaterial3D = view.material_for(DebrisView.EntryState.SOLID)
+		var solid: HazardSkin = view.material_for(DebrisView.EntryState.SOLID)
 		var warn: StandardMaterial3D = view.material_for(DebrisView.EntryState.WARNING)
 		var held: StandardMaterial3D = view.material_for(DebrisView.EntryState.HELD)
 		if solid == warn or solid == held or warn == held:

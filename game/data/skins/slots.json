@@ -58,6 +58,12 @@
 			"tile_m": 0.25,
 			"texture_px": 256,
 			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"hazards": {
+			"material": "hazard",
+			"tile_m": 1.0,
+			"texture_px": 256,
+			"textures": ["albedo", "normal", "roughness", "emission"]
 		}
 	}
 }
