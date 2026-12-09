@@ -26,6 +26,12 @@ var _explored: Array[int] = []
 var _revealed: Array[int] = []
 var _points: PackedVector3Array = PackedVector3Array()
 var _dim: PackedVector3Array = PackedVector3Array()
+## Each explored box -> its own outline, worked out once by the last `note`'s build.
+var _outlines: Dictionary = {}
+## The last draw-in frame's mesh and what its settled and dim surfaces were made
+## for (the drawing boxes, fit and look); only its drawing surface changes per frame.
+var _frame: ArrayMesh = null
+var _frame_for: Array = []
 ## Boxes the pilot has seen fully drawn (or that showed at once): box -> true.
 var _shown: Dictionary = {}
 ## Boxes found since the map was last shown: box -> where the ship was then.
@@ -61,11 +67,12 @@ func progress(box: int) -> float:
 
 
 ## Called by every `MapHologram.build` with the `explored` and `revealed` boxes
-## of `union` and their segments `points` and `dim`. A new union, an empty set
-## or a first set starts over with every box shown at once; otherwise each box
-## not seen before waits, entered at `ship_at`.
+## of `union`, their segments `points` and `dim` and each explored box's own
+## `outlines` (`MapWireframe.outlines`). A new union, an empty set or a first set
+## starts over with every box shown at once; otherwise each box not seen before
+## waits, entered at `ship_at`.
 func note(union: BoxUnion, explored: Array[int], revealed: Array[int], points: PackedVector3Array,
-		dim: PackedVector3Array) -> void:
+		dim: PackedVector3Array, outlines: Dictionary) -> void:
 	var fresh: bool = union != _union or explored.is_empty() or _shown.is_empty()
 	for box: Variant in _shown:
 		fresh = fresh or not explored.has(box)
@@ -74,6 +81,8 @@ func note(union: BoxUnion, explored: Array[int], revealed: Array[int], points: P
 	_revealed = revealed.duplicate()
 	_points = points
 	_dim = dim
+	_outlines = outlines
+	_frame = null
 	if fresh:
 		_shown.clear()
 		_entry.clear()
@@ -113,16 +122,24 @@ func advance(open: bool, delta: float) -> bool:
 ## The map's lines for the last `note` on a map of edge `size_m` in `look`,
 ## fitted by `fit`: today's `MapShapes.outline` while nothing draws in, else the
 ## settled boxes, the drawn parts of the rest and, on a revealed map, their dim
-## outline beneath.
+## outline beneath. The settled and dim lines are joined from the build's
+## outlines when the drawing boxes change, not every frame (#2032; PRF-2).
 func mesh(size_m: float, look: Dictionary, fit: Transform3D) -> ArrayMesh:
 	if not drawing():
+		_frame = null
 		return MapShapes.outline(_points, size_m, look, _dim)
-	var under: Array[int] = _revealed.duplicate()
-	if not _revealed.is_empty():
-		under.append_array(_drawing.keys())
-	return MapShapes.outline_fitted(fit, MapWireframe.segments(_union, settled(_explored)), look,
-		MapWireframe.segments(_union, under) if not under.is_empty() else PackedVector3Array(),
-		partial_segments())
+	var boxes: Array = _drawing.keys()
+	boxes.sort()
+	var made_for: Array = [boxes, fit, look]
+	if _frame == null or not _same(made_for, _frame_for):
+		var under: PackedVector3Array = PackedVector3Array()
+		if not _revealed.is_empty():
+			under = MapWireframe.joined(_outlines, boxes, _dim)
+		_frame = MapShapes.outline_fitted(fit, MapWireframe.joined(_outlines, settled(_explored)), look, under,
+			PackedVector3Array())
+		_frame_for = made_for
+	MapShapes.set_drawing(_frame, fit, partial_segments(), look)
+	return _frame
 
 
 ## The boxes of `explored` that are fully drawn now.
@@ -140,8 +157,7 @@ func partial_segments() -> PackedVector3Array:
 	var boxes: Array = _drawing.keys()
 	boxes.sort()
 	for box: int in boxes:
-		var own: Array[int] = [box]
-		result.append_array(cut(MapWireframe.segments(_union, own), _union.boxes[box], _entry[box], progress(box)))
+		result.append_array(cut(_outlines[box], _union.boxes[box], _entry[box], progress(box)))
 	return result
 
 
@@ -174,6 +190,11 @@ static func cut(segments: PackedVector3Array, box: BoxBounds, entered: Vector3, 
 		result.append(a)
 		result.append(b)
 	return result
+
+
+## Whether a frame made for `made_for` ([drawing boxes, fit, look]) still fits `old`.
+static func _same(made_for: Array, old: Array) -> bool:
+	return old.size() == 3 and made_for[0] == old[0] and made_for[1] == old[1] and is_same(made_for[2], old[2])
 
 
 func _settle(boxes: Array) -> void:

@@ -14,32 +14,51 @@ extends RefCounted
 const EPSILON_M: float = LevelFaces.EPSILON_M
 
 
+## Boxes whose outline `segments` and `outlines` have worked out since the
+## game started. Counting only: the draw-in's cost test reads it (#2032).
+static var outlined: int = 0
+
+
 ## Outline segments of the boxes in `explored` (indices into `union.boxes`).
 ## Openings are cut against the whole union, so a passage into a box not yet
 ## explored still reads as an opening.
 static func segments(union: BoxUnion, explored: Array[int]) -> PackedVector3Array:
-	var wanted: Dictionary = {}
-	for index: int in explored:
-		wanted[index] = true
-	# Wall quads of each wanted face, keyed by [box, axis, side].
-	var faces: Dictionary = {}
-	for quad: Dictionary in LevelFaces.quads(union):
-		var box: int = quad["box"]
-		if not wanted.has(box):
-			continue
-		var axis: int = quad["axis"]
-		var side: int = 0 if (quad["normal"] as Vector3)[axis] > 0.0 else 1
-		var key: Vector3i = Vector3i(box, axis, side)
-		if not faces.has(key):
-			var fresh: Array[Dictionary] = []
-			faces[key] = fresh
-		var list: Array[Dictionary] = faces[key]
-		list.append(quad)
+	outlined += explored.size()
+	var faces: Dictionary = _faces(union, explored)
 	# Pieces of lines, keyed by the line: [direction axis, the two fixed coordinates].
 	var lines: Dictionary = {}
 	for key: Vector3i in faces:
 		var quads: Array[Dictionary] = faces[key]
 		_face_outline(union.boxes[key.x], key.y, key.z, quads, lines)
+	return _join(lines)
+
+
+## Each box of `boxes` -> its own outline, as `segments(union, [box])` gives it,
+## from one pass over the union's walls. `joined` of several of them is their
+## `segments`, so the held map's draw-in works each box out once a build (#2032).
+static func outlines(union: BoxUnion, boxes: Array[int]) -> Dictionary:
+	outlined += boxes.size()
+	var faces: Dictionary = _faces(union, boxes)
+	var lines: Dictionary = {}
+	for box: int in boxes:
+		lines[box] = {}
+	for key: Vector3i in faces:
+		var quads: Array[Dictionary] = faces[key]
+		_face_outline(union.boxes[key.x], key.y, key.z, quads, lines[key.x])
+	var result: Dictionary = {}
+	for box: int in boxes:
+		result[box] = _join(lines[box])
+	return result
+
+
+## The `outlines` of `boxes` and the segments `extra` joined as `segments`
+## joins them: the same segments in the same order as `segments` of all those
+## boxes, without walking the union's walls again.
+static func joined(outlines: Dictionary, boxes: Array, extra: PackedVector3Array = PackedVector3Array()) -> PackedVector3Array:
+	var lines: Dictionary = {}
+	_add_segments(lines, extra)
+	for box: Variant in boxes:
+		_add_segments(lines, outlines[box])
 	return _join(lines)
 
 
@@ -62,6 +81,40 @@ static func fit_to_cube(points: PackedVector3Array, edge_m: float) -> PackedVect
 	for i: int in points.size():
 		result[i] = (points[i] - centre) * scale
 	return result
+
+
+## The wall quads of each face of the boxes in `boxes`, keyed by [box, axis, side].
+static func _faces(union: BoxUnion, boxes: Array[int]) -> Dictionary:
+	var wanted: Dictionary = {}
+	for index: int in boxes:
+		wanted[index] = true
+	var faces: Dictionary = {}
+	for quad: Dictionary in LevelFaces.quads(union):
+		var box: int = quad["box"]
+		if not wanted.has(box):
+			continue
+		var axis: int = quad["axis"]
+		var side: int = 0 if (quad["normal"] as Vector3)[axis] > 0.0 else 1
+		var key: Vector3i = Vector3i(box, axis, side)
+		if not faces.has(key):
+			var fresh: Array[Dictionary] = []
+			faces[key] = fresh
+		var list: Array[Dictionary] = faces[key]
+		list.append(quad)
+	return faces
+
+
+## Adds finished segments (endpoint pairs, each along one axis) back to `lines`
+## as pieces, keyed as `_face_outline` keys them; the keys are already snapped.
+static func _add_segments(lines: Dictionary, points: PackedVector3Array) -> void:
+	for i: int in range(0, points.size(), 2):
+		var a: Vector3 = points[i]
+		var b: Vector3 = points[i + 1]
+		var direction: int = (b - a).abs().max_axis_index()
+		var fixed_a: int = (direction + 1) % 3
+		var fixed_b: int = (direction + 2) % 3
+		_add(lines, direction, fixed_a, a[fixed_a], fixed_b, a[fixed_b], minf(a[direction], b[direction]),
+			maxf(a[direction], b[direction]))
 
 
 ## Adds the outline of one face's wall to `lines`: every grid edge with wall on
