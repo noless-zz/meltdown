@@ -22,8 +22,14 @@
 // value neutral the surface draws exactly as before.
 //
 // A skin pack (`Skins`, SKN-1, #1648) may give the surfaces a colour, normal,
-// roughness and emission texture, laid out in metres across each face and
-// repeating every `skin_tile` metres. The colour texture stands in for the base
+// roughness and emission texture, repeating every `skin_tile` metres. Since
+// #2026 (SKN-6) it lies one known way seen from the seat: the object rule
+// (`skin_object_uv`, `SkinObjectUV`) in the cockpit's own space, the eye at the
+// origin and -Z ahead, with each face's normal taken towards the seat. Beside
+// or ahead of the pilot the image's top is the cockpit's up and it reads
+// unmirrored from the seat; on the roof and floor its top points ahead (-Z).
+// `CockpitMaterials.skin_uv` holds the same choice in GDScript for the tests.
+// The colour texture stands in for the base
 // colour (the dash's tint and the panel pattern still apply), the roughness
 // texture's green channel for the roughness, and the emission texture adds to
 // the glow. Each is read only when its `skin_use_` flag is set; with none set,
@@ -71,6 +77,8 @@ uniform sampler2D skin_normal : hint_normal, filter_linear_mipmap, repeat_enable
 uniform sampler2D skin_roughness : filter_linear_mipmap, repeat_enable;
 uniform sampler2D skin_emission : source_color, filter_linear_mipmap, repeat_enable;
 uniform float skin_tile = 0.5;
+
+#include "res://view/skin_object_uv.gdshaderinc"
 
 // How bright a dash lamp glows; it lights nothing else (GFX-4).
 const float LAMP_ENERGY = 1.5;
@@ -159,7 +167,26 @@ void fragment() {
 	}
 	float tone = 1.0 - contrast * line + contrast * rivet * (1.0 - line);
 
-	vec2 skin_uv = metres / skin_tile;
+	vec2 skin_uv = vec2(0.0);
+	vec3 seat_normal = vec3(0.0, 0.0, 1.0);
+	// The cockpit's frame in view space, to lean the normal map along the
+	// image's own axes.
+	mat3 cockpit_to_view = mat3(1.0);
+	if (skin_use_albedo || skin_use_normal || skin_use_roughness || skin_use_emission) {
+		// In fragment() MODEL_MATRIX is the part node's own transform, without
+		// its multimesh instance's (unlike in vertex(), in all three
+		// renderers). Each part sits at the frame's origin, so this is the
+		// cockpit's frame: the eye point, -Z ahead, +Y up (`CockpitFrame`).
+		mat4 view_to_cockpit = inverse(MODEL_MATRIX) * INV_VIEW_MATRIX;
+		vec3 seat_metres = (view_to_cockpit * vec4(VERTEX, 1.0)).xyz;
+		seat_normal = normalize(mat3(view_to_cockpit) * NORMAL);
+		// Towards the seat, so the image reads right from inside the cockpit.
+		if (dot(seat_normal, seat_metres) > 0.0) {
+			seat_normal = -seat_normal;
+		}
+		skin_uv = skin_object_uv(seat_metres, seat_normal) / skin_tile;
+		cockpit_to_view = mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX);
+	}
 	vec3 base = skin_use_albedo ? texture(skin_albedo, skin_uv).rgb : base_color;
 	vec3 color = base * tint * tone;
 	float rough = skin_use_roughness ? texture(skin_roughness, skin_uv).g : roughness;
@@ -204,7 +231,14 @@ void fragment() {
 		color = mix(color, edge_color, edge);
 	}
 	if (skin_use_normal) {
-		NORMAL_MAP = texture(skin_normal, skin_uv).rgb;
+		// A tangent-space normal (Godot's, green up) leans the face towards
+		// the image's right by x and towards its top by y.
+		vec3 skin_right;
+		vec3 skin_up;
+		skin_object_axes(seat_normal, skin_right, skin_up);
+		vec2 lean = texture(skin_normal, skin_uv).xy * 2.0 - 1.0;
+		NORMAL = normalize(NORMAL + lean.x * normalize(cockpit_to_view * skin_right)
+			+ lean.y * normalize(cockpit_to_view * skin_up));
 	}
 	ALBEDO = color;
 	ROUGHNESS = rough;

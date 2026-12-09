@@ -6,6 +6,12 @@ method is in `docs/skins.md`.
 - Size: **512 x 512 pixels** (`texture_px` in `data/skins/slots.json`).
 - Tiling: **seamless in both directions**, 0.5 m of panel per repeat.
 - Where it is seen: The frame around the canopy and the console surfaces round the pilot, seen at arm's length the whole flight.
+- How it lies (#2026, SKN-6): **read from the pilot's seat**. On the dash ledge, the
+  canopy rim, the pillars and the shell beside you, the image's top is the cockpit's up
+  and it reads unmirrored from the seat; on the roof and the floor the image's top points
+  ahead, the way the ship flies. One repeat covers 0.5 m each way, from the eye point.
+  The panel lines, bolts and edge highlights are drawn over the image. See "How the image
+  lies on the cockpit" in `docs/skins.md`.
 
 ## Readability
 
