@@ -109,11 +109,39 @@ the pilot is (#1955):
 - A normal image leans the surface towards the image's right with its red and towards the
   image's top with its green (Godot's convention), so bumps light the way they are drawn.
 
+### How the image lies on the cockpit
+
+The cockpit is seen from the pilot's seat, from inside, so its image is laid in the
+cockpit's own space and read from the seat (#2026, SKN-6). It uses the robots' rule (below),
+with each face's side taken as the one towards the seat:
+
+- **On a face ahead of or beside the pilot, the image's top is the cockpit's up** and it
+  reads unmirrored from the seat. A word or an arrow drawn on the image reads correctly on
+  the dash ledge, the canopy rim, the pillars and the shell beside you.
+- **On the roof and the floor, the image's top points ahead** (the cockpit's -Z). Looking
+  down at the floor, an arrow drawn up the image points the way the ship flies. Overhead it
+  points ahead too, so a pilot facing forward who tips the head back sees the roof's image
+  upside down; it reads upright when you look up with the top of your head towards the nose.
+- A curved piece takes the side it leans most towards, so the image lies square on each and
+  turns where the shell's curve passes 45 degrees between a front or side face and the roof
+  or floor. Wide-window cockpits (presets 3 and 4) have no face ahead that leans more to
+  the front than up or down: there the shell ahead takes the roof and floor rule.
+- **One repeat covers 0.5 m each way** (`tile_m`), counted from the eye point. The panel
+  lines, bolts, wear and edge highlights of each cockpit are drawn over the image and do not
+  move with it: under `default` all four cockpits look exactly as before.
+- The canopy glass, labels, console screens, read-outs and the status panel never take the
+  image. One material per cockpit surface, as before (PRF-4).
+- A normal image leans the surface towards the image's right with its red and towards its
+  top with its green (Godot's convention).
+
+`game/xr/cockpit_surface.gdshader` lays it with `game/view/skin_object_uv.gdshaderinc`
+(`CockpitMaterials.skin_uv` in GDScript for the tests). The skin preview's `cockpit` view
+seats preset 1's cockpit, with the test picture on it under `--test-image`.
+
 ### How the image lies on the ship's hull
 
-The cockpit lays its images straight on from whichever side faces you.
-The home base walls and floor and the mine walls lay theirs the right way up from inside the
-room or tunnel (above). The ship's hull is rounded, so its image is laid along the ship instead (#1905):
+The home base walls and floor and the mine walls lay their images the right way up from
+inside the room or tunnel (above); the cockpit from the seat (above). The ship's hull is rounded, so its image is laid along the ship instead (#1905):
 
 - **Left to right in the image runs nose to tail.** A line drawn across the image from
   left to right becomes a straight line along the ship; draw panel seams that should run

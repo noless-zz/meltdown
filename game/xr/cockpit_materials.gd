@@ -58,6 +58,24 @@ static func surface(part_name: String, base: Color, look: CockpitLook, overlap: 
 	return material
 
 
+## The normal at `point` on a cockpit surface, `normal` or its reverse,
+## whichever points towards the seat: the frame's origin, the eye point
+## (`CockpitFrame`). Both in the frame's own space. The surface shader takes the
+## same side (#2026, SKN-6), so a skin pack's image reads right from inside.
+static func seat_normal(point: Vector3, normal: Vector3) -> Vector3:
+	return -normal if normal.dot(point) > 0.0 else normal
+
+
+## Where a skin pack's image lies at `point` (metres in the frame's own space)
+## on a face of normal `normal`, as the surface shader lays it (#2026, SKN-6):
+## the object rule (`SkinObjectUV`) with the normal taken towards the seat, so
+## beside or ahead of the pilot the image's top is the cockpit's up and it
+## reads unmirrored from the seat, and on the roof and floor its top points
+## ahead (-Z). In metres; the shader divides by the target's `tile_m`.
+static func skin_uv(point: Vector3, normal: Vector3) -> Vector2:
+	return SkinObjectUV.uv(point, seat_normal(point, normal))
+
+
 ## The material of the dash pieces of part `part_name` (#1306): the surface's
 ## finish with no panel pattern, seams or edge highlight, since a piece is far
 ## smaller than a panel; each instance carries its tone and lamp.
