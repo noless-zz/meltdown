@@ -68,10 +68,6 @@ var look_aim: LookAim:
 	get: return rules.look_aim
 var aim_assist: AimAssist:
 	get: return rules.aim_assist
-## This tick's projectile hit events, found before the ships move but reported after.
-var _hit_events: Array[SimEvent] = []
-## Robot index to the ship whose shot destroyed it, for the tick being stepped.
-var _killers: Dictionary = {}
 ## True only while `step` runs, so a spawn cannot land part-way through a tick.
 var _stepping: bool = false
 var _reset: ShipReset = ShipReset.new()
@@ -93,68 +89,16 @@ func _init(p_run_seed: int = 0, ship_count: int = 1, p_bounds: BoxBounds = null)
 ## Advances every ship by one tick. `inputs[i]` drives `ships[i]`.
 ## Returns false and changes no state if there is not exactly one input per
 ## ship: guessing a missing input would silently fork the simulation. A refused
-## step still empties `last_events`, because no tick happened.
+## step still empties `last_events`, because no tick happened. The tick's
+## order is `SimTick`'s (#1995).
 func step(inputs: Array[ShipInput]) -> bool:
 	last_events = []
 	if inputs.size() != ships.size():
 		return false
 	if phase_marks != null:
 		phase_marks.begin(SimPhaseMarks.Phase.TICK)
-	_hit_events = []
-	_killers = {}
 	_stepping = true
-	var live_before: Array[bool] = ExitRule.live_ships(self)
-	var asleep: Array[RobotState] = Alarm.sleeping(self)
-	if tick == 0:
-		_reset.record(ships)
-	ExitRule.count_down(self)
-	if debris != null:
-		DebrisRouteGuard.advance(self, last_events)
-	Flare.burn(self)
-	# Projectiles already in flight move before any new shot, so a shot
-	# spawns where its ship is at the end of the tick it was fired on.
-	ProjectileHits.advance(self, _hit_events, _killers)
-	var shots_before: int = projectiles.size()
-	var from: Array[Vector3] = []
-	var slot_drops: Array[SalvageItem] = []
-	for i: int in ships.size():
-		var ship: ShipState = ships[i]
-		from.append(ship.position)
-		if ship.escaped:
-			continue
-		# The rest of the input applies even when the meltdown refuses the reset.
-		if inputs[i].reset_to_start and _reset.apply(ship, i, reactor):
-			from[i] = ship.position
-		var was_active: bool = ship.afterburner_active
-		var was_locked: bool = ship.afterburner_locked
-		ship.step(inputs[i].thrust(), inputs[i].turn(), inputs[i].afterburner)
-		if ship.afterburner_active and not was_active:
-			last_events.append(SimEvent.new(SimEvent.Kind.AFTERBURNER_STARTED, i))
-		elif was_active and not ship.afterburner_active:
-			last_events.append(SimEvent.new(SimEvent.Kind.AFTERBURNER_STOPPED, i))
-		if ship.afterburner_locked and not was_locked:
-			last_events.append(SimEvent.new(SimEvent.Kind.ENERGY_DEPLETED, i))
-		HeadlightSwitch.apply(ship, inputs[i].headlight_toggle)
-		ShipContact.apply(self, i, last_events)
-		PartSlotting.apply(self, i, inputs[i], slot_drops)
-		look_aim.turn_gun(ship, inputs[i].aim())
-		ProjectileHits.fire(self, i, inputs[i].fire_primary)
-		SecondaryFire.fire(self, i, inputs[i].fire_secondary, last_events)
-	var shots: int = projectiles.size() - shots_before
-	last_events.append_array(_hit_events)
-	SalvagePickup.collect(self, from)
-	ComponentPickup.collect(self, from)
-	MinerRescue.step(self)
-	if phase_marks != null:
-		phase_marks.begin(SimPhaseMarks.Phase.ROBOTS)
-	RobotTick.advance(self)
-	if phase_marks != null:
-		phase_marks.end(SimPhaseMarks.Phase.ROBOTS)
-	Alarm.step(self, shots, asleep)
-	SalvagePickup.drift(self, slot_drops)
-	ComponentPickup.drop(self)
-	RobotTick.remove_destroyed(self, _killers)
-	ExitRule.apply(self, last_events, live_before)
+	SimTick.run(self, inputs, _reset)
 	_stepping = false
 	tick += 1
 	if phase_marks != null:
