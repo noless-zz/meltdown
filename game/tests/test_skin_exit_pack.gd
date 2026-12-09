@@ -60,6 +60,6 @@ func test_a_full_pack_with_the_exit_fits_the_budget() -> String:
 	var exit_bytes: int = SkinPack.texture_bytes(256) * 4
 	if total > int(list["max_pack_bytes"]):
 		return "a full pack needs %d bytes, over %d" % [total, list["max_pack_bytes"]]
-	# 54.7 MiB of the 64 MiB budget; the exit's four 256 px images are 1.3 MiB.
-	return "" if total == 57322140 and exit_bytes == 1398100 \
+	# 56.0 MiB of the 64 MiB budget with the miners (#1990); the exit's four 256 px images are 1.3 MiB.
+	return "" if total == 58720240 and exit_bytes == 1398100 \
 			else "a full pack needs %d bytes (exit %d); update the pinned figures and docs/skins.md" % [total, exit_bytes]

@@ -125,6 +125,17 @@
 				"roughness",
 				"emission"
 			]
+		},
+		"miners": {
+			"material": "miner",
+			"tile_m": 0.25,
+			"texture_px": 8,
+			"textures": [
+				"albedo",
+				"normal",
+				"roughness",
+				"emission"
+			]
 		}
 	}
 }
