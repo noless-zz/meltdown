@@ -20,7 +20,8 @@ extends Node3D
 ## It is handed a pose, the session's phase and its times, and reads and
 ## writes nothing of the simulation (MP-2). Every blade is one instance of one
 ## box in a single `MultiMesh`: one draw call, a hundred-odd triangles and no
-## light (PRF-2). Its look and times come from `exit_iris.json` (ARC-4).
+## light (PRF-2). Its look and times come from `exit_iris.json` (ARC-4). A
+## skin pack's `exit` target dresses the blades' metal (`ExitSkin`, #1989).
 
 enum Phase {
 	## The level is being flown and the reactor lives: shut after the launch.
@@ -53,10 +54,9 @@ func _init(ring_radius: float = float(EscapeCueLook.shared()["exit_ring_radius_m
 	name = NODE_NAME
 	radius = ring_radius
 	look = p_look
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = look["blade_color"]
-	material.metallic = float(look["metallic"])
-	material.roughness = float(look["roughness"])
+	# Lit metal a skin pack's `exit` target dresses in each blade's own space
+	# (#1989); how open the iris stands is the blades' turn, never the pack's.
+	var material: ShaderMaterial = ExitSkin.blade_material(look)
 	var box: BoxMesh = BoxMesh.new()
 	box.size = Vector3(blade_length(), blade_width(), float(look["blade_thickness_m"]))
 	box.material = material

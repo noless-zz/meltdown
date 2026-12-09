@@ -102,6 +102,17 @@
 			]
 		},
 		{
+			"id": "exit",
+			"place": "mine",
+			"targets": ["exit"],
+			"camera": {"position": [0.0, 0.3, -28.0], "look_at": [0.0, 0.3, -37.0], "fov_deg": 80.0},
+			"lightings": ["normal", "emergency"],
+			"props": [
+				{"kind": "exit", "id": "shut", "position": [-4.3, 0.0, -37.0]},
+				{"kind": "exit", "id": "open", "position": [4.3, 0.0, -37.0]}
+			]
+		},
+		{
 			"id": "mine_room",
 			"place": "mine",
 			"targets": ["mine_wall_rock"],
