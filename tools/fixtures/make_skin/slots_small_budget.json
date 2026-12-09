@@ -136,6 +136,17 @@
 				"roughness",
 				"emission"
 			]
+		},
+		"base_props": {
+			"material": "base_prop",
+			"tile_m": 0.5,
+			"texture_px": 8,
+			"textures": [
+				"albedo",
+				"normal",
+				"roughness",
+				"emission"
+			]
 		}
 	}
 }

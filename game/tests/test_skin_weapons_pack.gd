@@ -56,8 +56,8 @@ func test_a_full_pack_with_the_guns_fits_the_budget() -> String:
 	var guns: int = SkinPack.texture_bytes(256) * 4
 	if total > int(list["max_pack_bytes"]):
 		return "a full pack needs %d bytes, over %d" % [total, list["max_pack_bytes"]]
-	# 56.0 MiB of the 64 MiB budget with the other pickups (#1987), the
+	# 57.3 MiB of the 64 MiB budget with the other pickups (#1987), the
 	# hazards (#1988) and the exit (#1989); the guns' four 256 px images are
 	# 1.3 MiB.
-	return "" if total == 58720240 and guns == 1398100 \
+	return "" if total == 60118340 and guns == 1398100 \
 			else "a full pack needs %d bytes (guns %d); update the pinned figures and docs/skins.md" % [total, guns]

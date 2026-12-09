@@ -49,7 +49,11 @@
 		"miners.albedo": "",
 		"miners.normal": "",
 		"miners.roughness": "",
-		"miners.emission": ""
+		"miners.emission": "",
+		"base_props.albedo": "",
+		"base_props.normal": "",
+		"base_props.roughness": "",
+		"base_props.emission": ""
 	},
 	"values": {
 		"mine_wall_rock": {
@@ -91,6 +95,7 @@
 		"pickups": {},
 		"hazards": {},
 		"exit": {},
-		"miners": {}
+		"miners": {},
+		"base_props": {}
 	}
 }

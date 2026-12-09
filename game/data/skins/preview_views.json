@@ -160,6 +160,13 @@
 			"targets": ["base_walls", "base_floor"],
 			"camera": {"position": [-2.6, 0.8, -4.4], "look_at": [3.0, -1.0, 1.4], "fov_deg": 85.0},
 			"lightings": ["normal"]
+		},
+		{
+			"id": "base_props",
+			"place": "base",
+			"targets": ["base_props"],
+			"camera": {"position": [0.6, 0.5, 0.4], "look_at": [-0.6, -0.8, -3.8], "fov_deg": 90.0},
+			"lightings": ["normal"]
 		}
 	]
 }
