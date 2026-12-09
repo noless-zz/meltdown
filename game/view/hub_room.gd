@@ -59,6 +59,7 @@ func _init(p_spec: HubRoomSpec = HubRoomSpec.load_shipped()) -> void:
 	var looks: Dictionary = {}
 	for material_name: String in spec.materials:
 		looks[material_name] = HubRoomParts.material(spec.materials[material_name])
+	HubRoomSkin.dress_looks(spec, looks)
 	for wall: MeshInstance3D in HubRoomShell.build(spec, looks, LAYER_BIT):
 		add_child(wall)
 	for prop: Dictionary in spec.props:
@@ -66,7 +67,7 @@ func _init(p_spec: HubRoomSpec = HubRoomSpec.load_shipped()) -> void:
 			add_child(HubRoomShell.frame(prop, HubRoomParts.material(spec.materials[prop["material"]], true), LAYER_BIT))
 			continue
 		add_child(HubRoomParts.part("Prop_%s" % prop["id"], prop["shape"], prop["size"], HubRoomDetails.placed(prop),
-			looks[prop["material"]], LAYER_BIT))
+			looks[prop["material"]], LAYER_BIT, HubRoomSkin.rule(prop)))
 	for detail: MeshInstance3D in HubRoomDetails.build(spec, LAYER_BIT):
 		add_child(detail)
 	crowd = HubTavernCrowd.build(spec, LAYER_BIT)

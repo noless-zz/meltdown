@@ -76,6 +76,12 @@
 			"tile_m": 0.25,
 			"texture_px": 256,
 			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"base_props": {
+			"material": "base_prop",
+			"tile_m": 0.5,
+			"texture_px": 256,
+			"textures": ["albedo", "normal", "roughness", "emission"]
 		}
 	}
 }

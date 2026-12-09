@@ -35,7 +35,7 @@
 	"ship": {"position_m": [0.0, -0.33, -3.3], "facing_deg": 35.0, "scale": 1.3},
 	"props": [
 		{"id": "cradle_pad", "shape": "box", "size_m": [2.4, 0.02, 3.0], "position_m": [0.0, -1.19, -3.3], "rotation_deg": [0.0, 35.0, 0.0], "material": "pad"},
-		{"id": "rack_left_far", "shape": "box", "size_m": [0.5, 2.2, 1.8], "position_m": [-3.2, -0.1, -3.6], "material": "rack"},
+		{"id": "rack_left_far", "shape": "box", "size_m": [0.5, 2.2, 1.8], "position_m": [-3.2, -0.1, -3.6], "material": "rack", "skin": true},
 		{"id": "workbench_bench", "shape": "box", "size_m": [0.8, 0.06, 1.8], "position_m": [3.0, -0.3, -2.2], "material": "bench"},
 		{"id": "workbench_base", "shape": "box", "size_m": [0.7, 0.84, 1.6], "position_m": [3.0, -0.75, -2.2], "material": "rack"},
 		{"id": "log_billboard", "shape": "box", "size_m": [0.04, 1.4, 1.8], "position_m": [-3.47, 0.3, -1.6], "material": "board"},
@@ -73,9 +73,9 @@
 		{"id": "gantry_hoist_line", "shape": "cylinder", "size_m": [0.03, 0.7, 0.03], "position_m": [0.0, 0.76, -3.3], "material": "cable"},
 		{"id": "gantry_hook", "shape": "box", "size_m": [0.12, 0.1, 0.05], "position_m": [0.0, 0.37, -3.3], "material": "tool"},
 		{"id": "shaft_recess", "shape": "box", "size_m": [2.0, 1.7, 0.04], "position_m": [-1.4, -0.35, -5.28], "material": "shaft"},
-		{"id": "shaft_post_left", "shape": "box", "size_m": [0.18, 1.9, 0.2], "position_m": [-2.49, -0.25, -5.2], "material": "beam"},
-		{"id": "shaft_post_right", "shape": "box", "size_m": [0.18, 1.9, 0.2], "position_m": [-0.31, -0.25, -5.2], "material": "beam"},
-		{"id": "shaft_lintel", "shape": "box", "size_m": [2.36, 0.2, 0.2], "position_m": [-1.4, 0.6, -5.2], "material": "beam"},
+		{"id": "shaft_post_left", "shape": "box", "size_m": [0.18, 1.9, 0.2], "position_m": [-2.49, -0.25, -5.2], "material": "beam", "skin": true},
+		{"id": "shaft_post_right", "shape": "box", "size_m": [0.18, 1.9, 0.2], "position_m": [-0.31, -0.25, -5.2], "material": "beam", "skin": true},
+		{"id": "shaft_lintel", "shape": "box", "size_m": [2.36, 0.2, 0.2], "position_m": [-1.4, 0.6, -5.2], "material": "beam", "skin": true},
 		{"id": "shaft_rim_left", "shape": "box", "size_m": [0.04, 1.7, 0.03], "position_m": [-2.37, -0.35, -5.25], "material": "shaft_light"},
 		{"id": "shaft_rim_right", "shape": "box", "size_m": [0.04, 1.7, 0.03], "position_m": [-0.43, -0.35, -5.25], "material": "shaft_light"},
 		{"id": "shaft_rim_top", "shape": "box", "size_m": [1.98, 0.04, 0.03], "position_m": [-1.4, 0.48, -5.25], "material": "shaft_light"},
@@ -97,8 +97,8 @@
 		{"id": "cable_far_drop", "shape": "cylinder", "size_m": [0.04, 2.7, 0.04], "position_m": [-2.65, 0.15, -5.22], "material": "cable"},
 		{"id": "cable_floor", "shape": "cylinder", "size_m": [0.05, 2.1, 0.05], "position_m": [2.25, -1.175, -3.9], "rotation_deg": [0, 0, 90], "material": "cable"},
 		{"id": "cable_floor_box", "shape": "box", "size_m": [0.2, 0.12, 0.16], "position_m": [1.15, -1.14, -3.9], "material": "tool"},
-		{"id": "toolrack_board", "shape": "box", "size_m": [0.04, 0.9, 1.4], "position_m": [3.48, 0.45, -2.2], "material": "beam"},
-		{"id": "toolrack_shelf", "shape": "box", "size_m": [0.25, 0.03, 1.4], "position_m": [3.33, 0.05, -2.2], "material": "beam"},
+		{"id": "toolrack_board", "shape": "box", "size_m": [0.04, 0.9, 1.4], "position_m": [3.48, 0.45, -2.2], "material": "beam", "skin": true},
+		{"id": "toolrack_shelf", "shape": "box", "size_m": [0.25, 0.03, 1.4], "position_m": [3.33, 0.05, -2.2], "material": "beam", "skin": true},
 		{"id": "tool_wrench_long", "shape": "box", "size_m": [0.03, 0.35, 0.05], "position_m": [3.44, 0.55, -2.75], "material": "tool"},
 		{"id": "tool_wrench_short", "shape": "box", "size_m": [0.03, 0.28, 0.05], "position_m": [3.44, 0.58, -2.62], "material": "tool"},
 		{"id": "tool_hammer_handle", "shape": "cylinder", "size_m": [0.035, 0.32, 0.035], "position_m": [3.43, 0.45, -2.4], "material": "tool"},
@@ -111,8 +111,8 @@
 		{"id": "seat_pan", "shape": "box", "size_m": [0.55, 0.12, 0.55], "position_m": [0.0, -0.8, 0.12], "material": "seat"},
 		{"id": "seat_back", "shape": "box", "size_m": [0.55, 0.85, 0.1], "position_m": [0.0, -0.33, 0.42], "rotation_deg": [-10.0, 0.0, 0.0], "material": "seat"},
 		{"id": "seat_post", "shape": "cylinder", "size_m": [0.14, 0.34, 0.14], "position_m": [0.0, -1.03, 0.12], "material": "beam"},
-		{"id": "cradle_left", "shape": "box", "size_m": [0.25, 0.5, 1.8], "position_m": [-0.41, -0.95, -3.013], "rotation_deg": [0.0, 35.0, 0.0], "material": "cradle"},
-		{"id": "cradle_right", "shape": "box", "size_m": [0.25, 0.5, 1.8], "position_m": [0.41, -0.95, -3.587], "rotation_deg": [0.0, 35.0, 0.0], "material": "cradle"},
+		{"id": "cradle_left", "shape": "box", "size_m": [0.25, 0.5, 1.8], "position_m": [-0.41, -0.95, -3.013], "rotation_deg": [0.0, 35.0, 0.0], "material": "cradle", "skin": true},
+		{"id": "cradle_right", "shape": "box", "size_m": [0.25, 0.5, 1.8], "position_m": [0.41, -0.95, -3.587], "rotation_deg": [0.0, 35.0, 0.0], "material": "cradle", "skin": true},
 		{"id": "crate_a", "shape": "box", "size_m": [0.5, 0.4, 0.5], "position_m": [-2.4, -1.0, -4.4], "material": "crate"},
 		{"id": "crate_b", "shape": "box", "size_m": [0.4, 0.35, 0.4], "position_m": [-2.35, -0.62, -4.35], "rotation_deg": [0.0, 20.0, 0.0], "material": "crate"},
 		{"id": "beam_near", "shape": "box", "size_m": [7.0, 0.2, 0.25], "position_m": [0.0, 1.85, -0.4], "material": "beam"},
@@ -150,11 +150,11 @@
 		{"id": "tavern", "room": "tavern", "rect_m": [-7.6, -2.7, -3.6, 1.7]}
 	],
 	"stations": [
-		{"id": "crew", "label": "Crew", "position_m": [-0.996, -0.55, -0.836]},
-		{"id": "logbook", "label": "Logbook", "position_m": [-0.65, -0.55, -1.126]},
-		{"id": "craft", "label": "Workbench", "position_m": [-0.226, -0.55, -1.28]},
-		{"id": "fit", "label": "Fitting", "position_m": [0.226, -0.55, -1.28]},
-		{"id": "resume", "label": "Resume", "position_m": [0.65, -0.55, -1.126]},
-		{"id": "launch", "label": "Launch", "position_m": [0.996, -0.55, -0.836], "screen": "screen_launch"}
+		{"id": "crew", "label": "Crew", "position_m": [-0.996, -0.55, -0.836], "skin": true},
+		{"id": "logbook", "label": "Logbook", "position_m": [-0.65, -0.55, -1.126], "skin": true},
+		{"id": "craft", "label": "Workbench", "position_m": [-0.226, -0.55, -1.28], "skin": true},
+		{"id": "fit", "label": "Fitting", "position_m": [0.226, -0.55, -1.28], "skin": true},
+		{"id": "resume", "label": "Resume", "position_m": [0.65, -0.55, -1.126], "skin": true},
+		{"id": "launch", "label": "Launch", "position_m": [0.996, -0.55, -0.836], "screen": "screen_launch", "skin": true}
 	]
 }

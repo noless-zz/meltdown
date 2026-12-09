@@ -21,7 +21,10 @@ the iris's blades and only the brightness of the sign's ring: the ring's colour,
 text and how far the iris stands open are the game's (#1989). On the miners a pack
 dresses the trapped miners' pods and the crew's suits: the rescue beacon, its ring, the
 pod's lit windows and the label are the game's, and a suit keeps its crew role's colour,
-the pack setting only its light and dark (#1990). The look the game
+the pack setting only its light and dark (#1990). On the home base's props a pack
+dresses the ship's cradle, the tool racks, the stations' pedestals and the shaft mouth's
+frame: the station screens and their words, the shaft mouth's amber rim and everything
+else in the room are the game's (#1991). The look the game
 ships with is the pack `default`, in `game/data/skins/default`.
 
 `skin.json` names the pack and, for every slot it fills, the file and where it came from:
@@ -65,6 +68,7 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `hazards` | fallen rock and slabs of cave-ins and debris, the pattern on a fire | 256 x 256 | 1 m |
 | `exit` | the exit iris's blades, the pattern on the exit sign's ring | 256 x 256 | 0.5 m |
 | `miners` | the trapped miners' pods, the crew figures' suits at the base | 256 x 256 | 0.25 m |
+| `base_props` | the home base's props: the ship's cradle, the tool racks, the stations' pedestals, the shaft mouth's frame | 256 x 256 | 0.5 m |
 
 ### How the image lies on the home base walls and floor
 
@@ -352,9 +356,43 @@ shared by every ring. The skin preview's `pickups` view shows a heap of every ki
 cell salts heap turned to show its left and its right side, and a ring out of reach and
 one within it, with the test picture on them under `--test-image`.
 
+### How the image lies on the home base props
+
+The home base's props stand around the seated pilot: the cradle the ship rests on, the
+tool racks on the right wall and the tall rack on the far left, the pedestal under each
+station's screen, and the posts and lintel framing the shaft mouth (#1991, proposed
+SKN-6):
+
+- **The image follows the robots' rule, laid on each piece from outside in its own
+  space.** On a side the image's top is the piece's up and it reads unmirrored from
+  outside; on a top or bottom its top points to the piece's front (-Z). A piece's space
+  is its own box, centred, turned as the room file turns it, so the cradle's arms carry
+  the image along their 35 degree turn. A station's pedestal faces the seat: on the side
+  the pilot sees, the image reads the right way up and unmirrored. One repeat covers
+  50 cm each way, counted from the piece's centre.
+- **Only the marked pieces take it.** The pieces are marked `"skin": true` in
+  `game/data/hub/room.json` (props, details and stations); a piece of the same material
+  that is not marked, such as a wall rib beside the shaft's posts or the workbench's base,
+  which shares the tall rack's green, draws as before. Marked pieces must use a worn material (one with
+  `wear`, `edge` or `panel_m`), and a doorway frame takes no mark.
+- **What you read stays the game's.** The station screens, their words and the frame
+  that marks the chosen station, the shaft mouth's amber rim, the tools on the rack, the
+  cradle's glowing pad and the floor markings never take the pack, so the stations are
+  still the easiest thing in the room to read (SKN-2). Wear, seams and bare edges still
+  show over the image, as on the walls.
+- A pack may give `base_props` no colour values (`"values": {"base_props": {}}` or
+  nothing); one that does is refused, since a value would reach every piece of that
+  material, marked or not.
+
+`game/view/hub_room_wear.gdshaderinc` lays the image (the worn surface the room already
+draws with), so the props add no material and no draw call (PRF-4). The skin preview's
+`base_props` view looks from beside the seat over the station pedestals to the cradle,
+the shaft mouth and the racks, with the test picture on them under `--test-image`; it is
+lit normally only, as the base has no emergency light.
+
 Each target takes four textures: `albedo` (colour), `normal` (a tangent-space normal map),
 `roughness` (greyscale, black glossy, white matt) and `emission` (black except what
-glows). A pack that fills all forty-eight slots at these sizes uses about 56.0 MiB of
+glows). A pack that fills all fifty-two slots at these sizes uses about 57.3 MiB of
 the 64 MiB budget (`max_pack_bytes`).
 
 ## Make a pack on your PC
@@ -527,7 +565,8 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
   acceptance step shows it on the mine tunnel, the robots, the reactor, the guns and
   shots, the component heaps and rings, the hazards, the exit, the miners, the mine room and
-  both home base views (`skin_preview_test_image_*` screenshots).
+  the home base views (`skin_preview_test_image_*` screenshots). On the base props' sides
+  every arrow points up and every F reads normally.
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
   emergency lighting, because the game draws none there.

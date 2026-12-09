@@ -10,6 +10,9 @@ shader_type spatial;
 // band is measured from its faces, which only a box's are.
 instance uniform vec3 part_size = vec3(1.0);
 instance uniform float edge_on = 0.0;
+// Whether and how a skin pack reaches the part (`HubRoomSkin`): the walls'
+// and floor's rule unless the part says otherwise.
+instance uniform float skin_rule = 1.0;
 
 #include "res://view/hub_room_wear.gdshaderinc"
 
@@ -18,4 +21,8 @@ void vertex() {
 	local_normal = NORMAL;
 	piece_size = part_size;
 	piece_box = edge_on;
+	piece_skin = skin_rule;
+	piece_view_x = (MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz;
+	piece_view_y = (MODELVIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	piece_view_z = (MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
 }
