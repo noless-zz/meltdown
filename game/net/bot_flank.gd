@@ -111,7 +111,7 @@ func good_point(ship: ShipState, point: Vector3, target: Vector3, speed: float) 
 		return false
 	if not line_clears_reactor(point, target):
 		return false
-	if not reaches_walls(_walls, point, target, speed):
+	if not reaches_walls(_walls, point, target, speed) or _sim.lips.segment_entry(point, target) >= 0.0:
 		return false
 	return not _route.chain(ship.position, point, ship.radius).is_empty()
 

@@ -247,12 +247,15 @@ func _target_in_level(ship: ShipState, nearest: RobotState) -> RobotState:
 ## `point`, would reach it inside the walls: a shot ends where it leaves open
 ## space (`ProjectileHits`, `LineOfSight`), so this checks the same line. An
 ## intact reactor in the way takes the shot, so a robot behind it is out of
-## reach too. An empty slot never reaches anything.
+## reach too, and so is one behind a lip, which stops shots (#1894). An empty
+## slot never reaches anything.
 func shot_reaches(ship: ShipState, point: Vector3) -> bool:
 	var weapon: WeaponDef = ship.aim_primary()
 	if weapon == null:
 		return false
 	if _sim.reactor != null and _sim.reactor.segment_entry(ship.position, point) >= 0.0:
+		return false
+	if _sim.lips.segment_entry(ship.position, point) >= 0.0:
 		return false
 	return BotFlank.reaches_walls(_walls, ship.position, point, weapon.projectile_speed)
 

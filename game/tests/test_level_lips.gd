@@ -3,7 +3,7 @@ extends RefCounted
 ## Solid lips around the openings (#1859, FLT-3, GFX-2, MP-2, ARC-1, ARC-2): the
 ## lip the view draws is a core box, built from the same plan and the same
 ## sizes; a ship bounces off it as off a wall and a shot stops on it. The
-## simulation's tick does not use them yet (follow-up of #1859).
+## simulation's tick uses them too (#1894, `test_lips_in_tick.gd`).
 
 const SeedSweep := preload("res://tests/seed_sweep.gd")
 

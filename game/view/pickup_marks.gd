@@ -40,6 +40,9 @@ var look_error: String = ""
 ## Marks started since this view was built, and the most seconds one was drawn
 ## for; acceptance and tests read them.
 var started_count: int = 0
+## Marks started per component kind id, for those started with one (#1894: a
+## hull patch leaves a mark but mends the hull, so acceptance tells it apart).
+var started_kinds: Dictionary[String, int] = {}
 var longest_drawn_seconds: float = 0.0
 ## Marks drawn on at least one frame.
 var drawn_count: int = 0
@@ -113,9 +116,9 @@ func look() -> Dictionary:
 
 ## Starts a mark at `at` in `color`. `heaps` are where heaps were drawn before
 ## this one was taken, to record how far the mark is from where the pilot saw
-## it. With every mark in use, the oldest is reused. It shows from the next
-## `advance`.
-func start(at: Vector3, color: Color, heaps: Array[Vector3] = []) -> void:
+## it. `kind` is the heap's component kind id, counted in `started_kinds`. With
+## every mark in use, the oldest is reused. It shows from the next `advance`.
+func start(at: Vector3, color: Color, heaps: Array[Vector3] = [], kind: String = "") -> void:
 	var index: int = _free_index()
 	var instance: MeshInstance3D = _nodes[index]
 	instance.position = at
@@ -124,6 +127,8 @@ func start(at: Vector3, color: Color, heaps: Array[Vector3] = []) -> void:
 	_ages[index] = 0.0
 	_drawn[index] = false
 	started_count += 1
+	if kind != "":
+		started_kinds[kind] = started_kinds.get(kind, 0) + 1
 	if not heaps.is_empty():
 		var nearest: float = INF
 		for heap: Vector3 in heaps:

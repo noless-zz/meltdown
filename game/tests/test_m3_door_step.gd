@@ -13,9 +13,12 @@ extends RefCounted
 ##     MELTDOWN_RECORD_M3=bot_generated_door_escape godot --headless --path game -s res://tests/run_tests.gd
 ##
 ## It keeps the step's seed while the bot still escapes it with a door down,
-## otherwise picks the lowest seed in 1..300 that does (`m3_seed_pick.gd`).
+## otherwise picks the lowest seed in 1..1000 that does (`m3_seed_pick.gd`),
+## never the seed `bot_generated_door_marked` flies, so the suite keeps two
+## door levels (#1894).
 
 const STEP_ID: String = "bot_generated_door_escape"
+const MARKED_STEP_ID: String = "bot_generated_door_marked"
 const REPLAY_PATH: String = "res://acceptance/replays/bot_generated_door_escape.replay"
 const RECORD_SWITCH: String = "MELTDOWN_RECORD_M3"
 const RecordSwitch := preload("res://tests/record_switch.gd")
@@ -39,7 +42,8 @@ const DEBRIS: String = """[{"position": [0, 0, -10], "radius": 1, "after_seconds
 func test_record_when_asked() -> String:
 	if not RecordSwitch.asks_for(RECORD_SWITCH, STEP_ID):
 		return ""
-	return SeedPick.record(STEP_ID, REPLAY_PATH, REPLAY_HEADER, SeedPick.NEED_DOOR)
+	return SeedPick.record(STEP_ID, REPLAY_PATH, REPLAY_HEADER, SeedPick.NEED_DOOR,
+		SeedPick.seeds_of([MARKED_STEP_ID] as Array[String]))
 
 
 func test_the_step_names_its_seed_and_checks() -> String:

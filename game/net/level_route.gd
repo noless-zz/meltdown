@@ -25,12 +25,19 @@ extends RefCounted
 ## Once `weigh_fire` is called (the bot's escape, #498), a route through fire
 ## that burns before the ship gets there gives way to a fire-free one that is
 ## not much longer (`FireDetour`). Until then fire changes nothing.
+##
+## The lips around the openings are solid (`LevelLips`, #1894): a straight
+## segment must miss them too, and an opening is crossed square-on through the
+## points `LipPassage.opening_points` gives, skipping ahead while a straight
+## line is clear (`LipPassage.pull`).
 
 ## Slack on the segment test, as a fraction of the segment, so that legs
 ## ending exactly on a shrunk wall still count as held.
 const EPSILON: float = 0.000001
 
 var _union: BoxUnion = null
+## The solid lips of `_union`, built from it as the simulation builds them.
+var _lips: LevelLips = null
 ## `_neighbours[i]` lists the boxes joined to box i, lowest first.
 var _neighbours: Array = []
 ## Openings shut by debris, as `_pair_key(i, j)` for joined boxes i < j.
@@ -52,6 +59,7 @@ var _detour_factor: float = 1.0
 
 func _init(level: LevelDef) -> void:
 	_union = level.union
+	_lips = LevelLips.build(_union)
 	for index: int in _union.boxes.size():
 		_neighbours.append(level.neighbours(index))
 		_cuts.append([] as Array[Vector3i])
@@ -106,7 +114,8 @@ func close_blocked(debris: MeltdownDebris, ship_radius: float) -> void:
 				continue
 			var b: BoxBounds = _union.boxes[j]
 			if OpeningClearance.blocked(EscapePath.to_mm(a.min_corner), EscapePath.to_mm(a.max_corner),
-					EscapePath.to_mm(b.min_corner), EscapePath.to_mm(b.max_corner), debris, radius_mm):
+					EscapePath.to_mm(b.min_corner), EscapePath.to_mm(b.max_corner), debris, radius_mm,
+					_lips):
 				_closed[_pair_key(i, j)] = true
 
 
@@ -140,13 +149,19 @@ func waypoints(from: Vector3, to: Vector3, radius: float) -> Array[Vector3]:
 
 ## `waypoints` without regard to fire.
 func _plain_waypoints(from: Vector3, to: Vector3, radius: float) -> Array[Vector3]:
-	var points: Array[Vector3] = []
-	if not segment_held(_union, from, to, radius) or _meets_debris(from, to, radius):
-		var boxes: Array[int] = chain(from, to, radius)
-		for i: int in boxes.size() - 1:
-			points.append(opening_centre(_union.boxes[boxes[i]], _union.boxes[boxes[i + 1]]))
-	points.append(to)
-	return points
+	if _clear(from, to, radius):
+		return [to]
+	var clear: Callable = func(a: Vector3, b: Vector3) -> bool: return _clear(a, b, radius)
+	var points: Array[Vector3] = LipPassage.route_points(_union, chain(from, to, radius), to,
+		radius, clear)
+	return LipPassage.pull(from, points, clear)
+
+
+## Whether a sphere of `radius` flies straight from `from` to `to` held by the
+## walls and clear of solid debris and the lips.
+func _clear(from: Vector3, to: Vector3, radius: float) -> bool:
+	return segment_held(_union, from, to, radius) and not _meets_debris(from, to, radius) \
+		and not LipPassage.meets(_lips, from, to, radius)
 
 
 ## The first point of `waypoints`: where to fly next.

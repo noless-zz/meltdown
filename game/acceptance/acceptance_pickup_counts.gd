@@ -39,6 +39,7 @@ static func restart_marks(marks: PickupMarks) -> void:
 	if marks == null:
 		return
 	marks.started_count = 0
+	marks.started_kinds.clear()
 	marks.drawn_count = 0
 	marks.longest_drawn_seconds = 0.0
 	marks.largest_offset_m = 0.0
