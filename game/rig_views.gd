@@ -43,6 +43,23 @@ static func place(recentre: HeadRecentre, frame: CockpitFrame, panel: StatusPane
 	place_at(head_point(recentre), frame, panel)
 
 
+## Puts `rig` at `session`'s ship pose, offset so the head sits at the ship's centre; the
+## tracked camera and controllers ride along. A requested recentre takes the head pose here.
+## The hit shake goes on after the pose; the cockpit frame and `panel` follow the head point.
+## `main.gd`'s `place_rig` (#2029); reads copies of the ship only (MP-2).
+static func place_rig(rig: Node3D, recentre: HeadRecentre, comfort: ComfortWiring, panel: StatusPanel,
+		session: LocalSession, xr_running: bool) -> void:
+	if rig == null:
+		return
+	var camera: Node3D = rig.get_node_or_null("Camera") as Node3D
+	if camera != null:
+		recentre.update(camera.transform, xr_running)
+	var pose: Transform3D = ComfortWiring.interpolated_pose(session.previous_ship(),
+		session.current_ship(), session.interpolation_fraction, comfort.latest_tick_snapped)
+	rig.transform = recentre.rig_transform(pose * comfort.shake_offset)
+	place_guarded(recentre, comfort, panel, camera, session.current_ship(), xr_running)
+
+
 ## Puts `frame` and `panel` (either may be null) at `at`, in the rig's space.
 static func place_at(at: Transform3D, frame: CockpitFrame, panel: StatusPanel) -> void:
 	if frame != null:

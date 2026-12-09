@@ -54,23 +54,7 @@ var checklist: ChecklistWiring = ChecklistWiring.new()  # In-headset test checkl
 
 
 func _ready() -> void:
-	var xr: XRInterface = XRServer.find_interface("OpenXR")
-	if xr != null and xr.is_initialized():
-		# The headset compositor paces frames; desktop vsync would fight it.
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-		get_viewport().use_xr = true
-		var openxr: OpenXRInterface = xr as OpenXRInterface
-		if openxr != null:
-			openxr.session_begun.connect(_on_session_begun.bind(openxr))
-			openxr.session_visible.connect(on_session_visible)
-			openxr.session_focussed.connect(on_session_focussed)
-			openxr.session_loss_pending.connect(on_session_loss_pending)
-			openxr.session_stopping.connect(on_session_stopping)
-			openxr.pose_recentered.connect(head_recentre.request)
-		print("Meltdown: OpenXR session active")
-	else:
-		head_recentre.request()
-		print("Meltdown: running flat (no OpenXR session)")
+	MainDevice.start(self, head_recentre)  # OpenXR when a runtime is present, else flat (#2029).
 	var args: PackedStringArray = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	set_comfort_preset(ComfortSwitch.number_from_launch(args))  # --comfort=custom too (#806).
 	_smoke_probe = XrSmokeProbe.new(XrSmokeProbe.frames_from_args(OS.get_cmdline_user_args()))
@@ -117,16 +101,7 @@ func _process(delta: float) -> void:
 
 ## This frame's raw values: the controllers while an XR session runs, else the keyboard (PLT-4).
 func sample_controls() -> Dictionary:
-	if _xr_running and controllers != null:
-		return controllers.sample()
-	var pressed: Array[int] = []
-	for key: int in keyboard.used_keys():
-		if Input.is_physical_key_pressed(key):
-			pressed.append(key)
-	var values: Dictionary = keyboard.sample(pressed)
-	if Input.is_physical_key_pressed(ResetHold.KEYBOARD_KEY):
-		values["buttons"][ResetHold.KEYBOARD_BUTTON] = true
-	return values
+	return MainDevice.sample(_xr_running, controllers, keyboard)
 
 
 ## Maps raw values through the comfort filter to the input ticks fly until the next frame; public for tests.
@@ -162,13 +137,9 @@ func advance_frame(delta_seconds: float) -> void:
 		_end_one_tick_if_flown()
 	# A paused view holds still (CMF-8), shake included.
 	comfort.advance_hit_shake(0.0 if session.paused else delta_seconds)
-	if hub.update(session.paused, RigViews.head_point(head_recentre), delta_seconds):  # End screens wait behind it.
-		destroyed.reset()  # Their fade is done: the hub's own fades the mine in (#1396).
-		restart_level(true)
-	elif not hub.is_open() and destroyed.update(session, delta_seconds, head_recentre, _xr_running) \
-			and not hub.open_after(level_start, session):
-		restart_level()
-	if fade_overlay != null: fade_overlay.set_alpha(maxf(maxf(reset_hold.alpha, destroyed.fade_alpha()), maxf(dev_menu.alpha, hub.alpha())))
+	var change: int = LevelChange.due(hub, destroyed, level_start, session, head_recentre, delta_seconds, _xr_running)
+	if change != LevelChange.NONE: restart_level(change == LevelChange.LAUNCH)  # The hub's launch moved the run on.
+	if fade_overlay != null: fade_overlay.set_alpha(LevelChange.fade_alpha(reset_hold, destroyed, dev_menu, hub))
 	boost_haptics.follow(session, mapping, _xr_running, ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # #170, #1611.
 	place_rig()
 	vignette.update(comfort, session, delta_seconds, get_node_or_null("XRRig"), hub.walk_motion())  # View only (ARC-3).
@@ -212,11 +183,7 @@ func use_level(path: String) -> bool:
 ## Flies the level, or a run's next one, from its start (#616) through the launch's loading path (MP-2).
 ## `moved_on` when the run already moved on from the ended session (the hub's launch, #1093).
 func restart_level(moved_on: bool = false) -> void:
-	var paused: bool = session.paused_by(LocalSession.PAUSE_FOCUS)  # The menu holds its own (#1245).
-	session = level_start.fresh_session(self, input_source, null if moved_on else session)  # A run moves on first (#989).
-	session.paused = paused
-	meltdown.attach(self, session)
-	head_recentre.request()
+	session = LevelChange.restart(self, level_start, input_source, session, meltdown, head_recentre, moved_on)  # #2029.
 
 
 func place_tunnel() -> void:
@@ -253,20 +220,9 @@ func update_status_panel(delta_seconds: float) -> void:
 			comfort.preset.display_name, refresh_rate.beside(build_info.describe()), delta_seconds, level_start.source)
 
 
-## Puts the rig at the ship's pose, offset so the head sits at the ship's centre; the tracked
-## camera and controllers ride along. A requested recentre takes the head pose here. The hit
-## shake goes on after the pose; the cockpit frame and panel follow the head point.
+## Puts the rig at the ship's pose with the head at the ship's centre (`RigViews.place_rig`).
 func place_rig() -> void:
-	var rig: Node3D = get_node_or_null("XRRig") as Node3D
-	if rig == null:
-		return
-	var camera: Node3D = rig.get_node_or_null("Camera") as Node3D
-	if camera != null:
-		head_recentre.update(camera.transform, _xr_running)
-	var pose: Transform3D = ComfortWiring.interpolated_pose(session.previous_ship(),
-		session.current_ship(), session.interpolation_fraction, comfort.latest_tick_snapped)
-	rig.transform = head_recentre.rig_transform(pose * comfort.shake_offset)
-	RigViews.place_guarded(head_recentre, comfort, status_panel, camera, session.current_ship(), _xr_running)
+	RigViews.place_rig(get_node_or_null("XRRig") as Node3D, head_recentre, comfort, status_panel, session, _xr_running)
 
 
 func _on_session_begun(openxr: OpenXRInterface) -> void:
