@@ -133,25 +133,33 @@ static func begin(main: Node, step: AcceptanceStep) -> void:
 	var destroyed: DestroyedWiring = main.get("destroyed") as DestroyedWiring
 	if level_start == null:
 		return
-	var flies_on: bool = step.next_replay_path != ""  # Into a chosen shaft's level (#1065).
-	level_start.run = RunWiring.new(step.run_seed, null, Callable(), "",
-		step.has_check(AcceptanceStep.CHECK_SHAFT_CHOICE) or step.has_check(AcceptanceStep.CHECK_SUSPEND_RESUME)
-		or step.has_check(CHECK_SHAFT_CHOICE_LOOK) or step.has_check(CHECK_SHAFT_SOUNDS)
-		or step.has_check(CHECK_MENU_AT_SHAFT) or step.has_check(CHECK_AIM_RAY_TARGETS)
-		or step.has_check(CHECK_DOOR_FIRST_MINE) or step.has_check(CHECK_DIG_SCENE) or flies_on) \
-		if step.run_seed != AcceptanceStep.NO_SEED else null
-	if level_start.run != null and level_start.run.shafts != null:
-		# Every replay was recorded on the plain first level, from before the
-		# first level had a shaft (#1837); the hangar door's step picks one (#1920).
-		level_start.run.state = RunState.new(level_start.run.state.plan, level_start.run.shafts, null,
-			RunState.NO_FIRST_SHAFT)
+	level_start.run = run_for(step)
 	if level_start.run != null:
-		level_start.run.level_rules = RULES_CHECKS.has(moving_check(step)) \
-			or step.has_check(AcceptanceStep.CHECK_COLLECTED) or flies_on  # #1028, #1065, #1084.
-		AcceptanceFittedStart.begin(level_start.run, step)  # Scratch stores or the plain ship (#1057).
 		level_start.source = level_start.run.level_source()
 	if destroyed != null:
 		destroyed.escape.run = level_start.run
+
+
+## The run `begin` hands the scene for `step`, as the paragraph above it says,
+## or null for a step that flies no run. Its recorders build their run here
+## too, so a pinned next-level hash is worked out on the run the step flies (#2030).
+static func run_for(step: AcceptanceStep) -> RunWiring:
+	if step.run_seed == AcceptanceStep.NO_SEED:
+		return null
+	var flies_on: bool = step.next_replay_path != ""  # Into a chosen shaft's level (#1065).
+	var run: RunWiring = RunWiring.new(step.run_seed, null, Callable(), "",
+		step.has_check(AcceptanceStep.CHECK_SHAFT_CHOICE) or step.has_check(AcceptanceStep.CHECK_SUSPEND_RESUME)
+		or step.has_check(CHECK_SHAFT_CHOICE_LOOK) or step.has_check(CHECK_SHAFT_SOUNDS)
+		or step.has_check(CHECK_MENU_AT_SHAFT) or step.has_check(CHECK_AIM_RAY_TARGETS)
+		or step.has_check(CHECK_DOOR_FIRST_MINE) or step.has_check(CHECK_DIG_SCENE) or flies_on)
+	if run.shafts != null:
+		# Every replay was recorded on the plain first level, from before the
+		# first level had a shaft (#1837); the hangar door's step picks one (#1920).
+		run.state = RunState.new(run.state.plan, run.shafts, null, RunState.NO_FIRST_SHAFT)
+	run.level_rules = RULES_CHECKS.has(moving_check(step)) \
+		or step.has_check(AcceptanceStep.CHECK_COLLECTED) or flies_on  # #1028, #1065, #1084.
+	AcceptanceFittedStart.begin(run, step)  # Scratch stores or the plain ship (#1057).
+	return run
 
 
 ## [result, message] for the run_advances check: presses on from the flown
@@ -174,10 +182,9 @@ static func run(step: AcceptanceStep, main: Node, flown: bool, measurements: Dic
 		if stats[key] != STATS_AFTER_ESCAPE[key]:
 			return [AcceptanceReport.RESULT_FAIL, "the statistics count %s %d, expected %d" % [key, stats[key],
 				STATS_AFTER_ESCAPE[key]]]
-	var plan: RunPlan = plan_for(step.run_seed)
-	var want: String = LevelSwitch.seed_source(plan.level_seed(1), 1.0, plan.depth(1))  # Depth 2 (#1540).
+	var want: String = AcceptanceRunLevel.source(plan_for(step.run_seed), 1)  # Depth 2 (#1540).
 	var session: LocalSession = main.get("session")
-	var actual: int = AcceptanceStepLevel.level_hash(session.replay)
+	var actual: int = AcceptanceRunLevel.of_session(session)  # #2030.
 	measurements["next_level_source"] = level_start.source
 	measurements["next_level_hash"] = actual
 	if level_start.source != want:

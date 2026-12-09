@@ -27,15 +27,14 @@ static func step() -> AcceptanceStep:
 	return null
 
 
-## The level hash of level 2 of `run_seed` through the `PICK` shaft offered
-## after level 1, built busier by that shaft's `risk.robot_count` (#1011).
-static func next_level_hash(run_seed: int) -> int:
-	var run: RunWiring = RunWiring.new(run_seed)
+## The level hash of level 2 of the step's run through the `PICK` shaft offered
+## after level 1, built busier by that shaft's `risk.robot_count` (#1011), on
+## the run the step flies and as the runner's restart builds it (#2030).
+static func next_level_hash(found: AcceptanceStep) -> int:
+	var run: RunWiring = AcceptanceRunStep.run_for(found)
 	var kind: String = run.escape_for_choice({})[AcceptanceShaftChoiceCheck.PICK]
 	run.choose(kind)
-	var next: LocalSession = LocalSession.for_level(LevelSwitch.load_level(run.level_source()), run.level_drop_seed(), null,
-		LocalSession.load_tuning(LevelStart.SHIP_TUNING_PATH))
-	return AcceptanceStepLevel.level_hash(next.replay)
+	return AcceptanceRunLevel.of_run(run)
 
 
 ## Off unless the switch is `1` or lists the step; see the top of this file.
@@ -48,7 +47,7 @@ func test_record_when_asked() -> String:
 	var text: String = SeedLevel.read_text(SUITE_PATH)
 	var pattern: RegEx = RegEx.create_from_string(
 		"(\"id\": \"%s\"[^}]*\"expected_next_level_hash\": )-?\\d+" % STEP_ID)
-	text = pattern.sub(text, "${1}%d" % next_level_hash(found.run_seed))
+	text = pattern.sub(text, "${1}%d" % next_level_hash(found))
 	var file: FileAccess = FileAccess.open(ProjectSettings.globalize_path(SUITE_PATH), FileAccess.WRITE)
 	if file == null:
 		return "could not write %s" % SUITE_PATH
@@ -70,7 +69,7 @@ func test_the_step_chooses_a_shaft_in_run_12345() -> String:
 	var shafts: ShaftOffer = ShaftOffer.build(FileAccess.get_file_as_string(RunWiring.SHAFTS_FILE))
 	if float(shafts.risks[kind]["robot_count"]) <= 1.0:
 		return "the step picks %s, which does not scale the robots, so no busier level is pinned (#1011)" % kind
-	if found.expected_next_level_hash != next_level_hash(12345):
+	if found.expected_next_level_hash != next_level_hash(found):
 		return "the pinned hash %d is not level 2's through the picked shaft" % found.expected_next_level_hash
 	return ""
 
