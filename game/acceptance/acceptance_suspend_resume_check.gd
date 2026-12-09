@@ -91,7 +91,7 @@ static func _run(step: AcceptanceStep, main: Node, flown: bool, measurements: Di
 	var want: String = LevelSwitch.seed_source(plan.level_seed_through(1, run.shafts, first),
 		float(run.shafts.risks[first]["robot_count"]), plan.depth(1))
 	var session: LocalSession = main.get("session")
-	var actual: int = AcceptanceStepLevel.level_hash(session.replay)
+	var actual: int = AcceptanceRunLevel.of_session(session)  # #2030.
 	measurements["next_level_source"] = level_start.source
 	measurements["next_level_hash"] = actual
 	if level_start.source != want:

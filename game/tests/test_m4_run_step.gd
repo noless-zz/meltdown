@@ -37,6 +37,15 @@ static func step() -> AcceptanceStep:
 	return null
 
 
+## The level hash of level `index` (0 is the first) of `found`'s run, built on
+## the run the step flies and as the runner's restart builds it (#2030): its
+## depth (#1540), drop stream (#1697) and ship come from that run.
+static func next_level_hash(found: AcceptanceStep, index: int) -> int:
+	var run: RunWiring = AcceptanceRunStep.run_for(found)
+	AcceptanceRunLevel.escape(run, index)
+	return AcceptanceRunLevel.of_run(run)
+
+
 ## Off unless the switch is `1` or lists the step; see the top of this file.
 func test_record_when_asked() -> String:
 	if not RecordSwitch.asks_for(RECORD_SWITCH, STEP_ID):
@@ -52,14 +61,9 @@ func test_record_when_asked() -> String:
 	inputs.frames = flown.session.replay.frames
 	inputs.expected_hash = flown.session.sim.state_hash()
 	var level_hash: int = AcceptanceStepLevel.level_hash(flown.session.replay)
-	# Level 2 as the run builds it: its depth (#1540) and its drop stream (#1697).
-	var world: Node3D = Node3D.new()
-	var next: LocalSession = LevelStart.level_session(world,
-		LevelSwitch.seed_source(plan.level_seed(1), 1.0, plan.depth(1)), null, null, null, plan.drop_seed(1))
-	world.free()
 	var text: String = SeedLevel.read_text(SUITE_PATH)
 	for pair: Array in [["expected_hash", inputs.expected_hash], ["expected_level_hash", level_hash],
-			["expected_next_level_hash", AcceptanceStepLevel.level_hash(next.replay)]]:
+			["expected_next_level_hash", next_level_hash(found, 1)]]:
 		text = RegEx.create_from_string("\"%s\": -?\\d+" % pair[0]).sub(text, "\"%s\": %d" % pair, false)
 	for written: Array in [[REPLAY_PATH, REPLAY_HEADER + inputs.to_text()], [SUITE_PATH, text]]:
 		var file: FileAccess = FileAccess.open(ProjectSettings.globalize_path(written[0]), FileAccess.WRITE)
