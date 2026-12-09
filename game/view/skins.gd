@@ -10,7 +10,8 @@ extends RefCounted
 ## dropped guns' bodies and the shots' cores (`WeaponSkin`, `ShotSkin`,
 ## #1986), and the component heaps' bodies and the salvage ring
 ## (`PickupModel` under `ComponentView`, `RingSkin`, #1987), and the meltdown
-## debris and fire (`HazardSkin` under `DebrisView`, #1988). So `apply`
+## debris and fire (`HazardSkin` under `DebrisView`, #1988), and the exit
+## iris's blades and the exit sign's ring (`ExitSkin`, #1989). So `apply`
 ## changes the ones already drawn as well as the ones built later.
 ## Presentation only: nothing here reads or writes simulation state (ARC-3,
 ## SKN-2), and only targets in the slot list are reachable; on a robot only the bare metal (`robot_skin.gdshader`), on the
@@ -21,7 +22,10 @@ extends RefCounted
 ## the salvage ring only its metal, never its glow (`skin_ring.gdshader`); on
 ## fallen debris only its surface, never a warning or a held shell, and on a
 ## fire only the brightness pattern of its glow, never its colour or below its
-## flicker's floor (`skin_hazard.gdshader`, `skin_flame.gdshader`).
+## flicker's floor (`skin_hazard.gdshader`, `skin_flame.gdshader`); on the
+## exit only the iris's blades and the brightness of the sign's ring, never
+## the ring's colour, the sign's text or how open the iris stands
+## (`skin_exit_ring.gdshader`).
 ##
 ## `default` is the look shipped before skins (no textures, the walls' values
 ## as in `level_wall_material.json`, no value overrides on the other surfaces),
@@ -48,6 +52,9 @@ const PICKUPS_TARGET: String = "pickups"
 ## The fallen rock and slabs of cave-ins and debris, and the pattern on a
 ## burning fire (`HazardSkin` under `DebrisView`), #1988.
 const HAZARDS_TARGET: String = "hazards"
+## The exit iris's blades (`ExitIris`) and the ring of the exit sign it stands
+## in (`ExitMarker`), #1989.
+const EXIT_TARGET: String = "exit"
 ## The material whose meshes carry UVs laid along the ship (`ShipHullUV`, #1905).
 const LAID_MATERIAL: String = "ship_hull"
 ## The tile size when the slot list gives none.
