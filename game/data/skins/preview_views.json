@@ -113,6 +113,19 @@
 			]
 		},
 		{
+			"id": "miners",
+			"place": "mine",
+			"targets": ["miners"],
+			"camera": {"position": [0.0, 0.3, -21.0], "look_at": [0.0, -0.3, -25.0], "fov_deg": 70.0},
+			"lightings": ["normal", "emergency"],
+			"props": [
+				{"kind": "miner", "id": "trapped", "position": [-1.7, -0.4, -25.5]},
+				{"kind": "crew", "id": "surveyor", "position": [0.3, -1.6, -25.0]},
+				{"kind": "crew", "id": "reactor_hand", "position": [1.2, -1.6, -25.0], "turn_deg": 90.0},
+				{"kind": "crew", "id": "cargo_rigger", "position": [2.1, -1.6, -25.0], "turn_deg": 180.0}
+			]
+		},
+		{
 			"id": "mine_room",
 			"place": "mine",
 			"targets": ["mine_wall_rock"],

@@ -22,8 +22,9 @@ extends RefCounted
 ## With `skin_target` set the body takes that target of a skin pack
 ## (`WeaponSkin`'s material), laid in the model's own space: `weapons` for
 ## `SalvageView`'s dropped guns, the muzzle towards -Z (#1986), and `pickups`
-## for `ComponentView`'s heaps (#1987). The glow pieces never read the pack
-## (SKN-2). Without it (the miners' pods) the body is a plain material.
+## for `ComponentView`'s heaps (#1987), `miners` for `MinerPod`'s pods
+## (#1990). The glow pieces never read the pack (SKN-2). Without it the body
+## is a plain material.
 
 const NODE_NAME: String = "Model"
 const KEYS: Array[String] = ["body", "pieces"]

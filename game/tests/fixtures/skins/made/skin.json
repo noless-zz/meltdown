@@ -60,6 +60,10 @@
 		"exit.albedo": "",
 		"exit.normal": "",
 		"exit.roughness": "",
-		"exit.emission": ""
+		"exit.emission": "",
+		"miners.albedo": "",
+		"miners.normal": "",
+		"miners.roughness": "",
+		"miners.emission": ""
 	}
 }

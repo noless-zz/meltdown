@@ -7,11 +7,23 @@ extends RefCounted
 ## round piece may be wider than deep; every vertex carries its paint in UV.x
 ## and its part in UV.y for `hub_tavern_figure.gdshader`, which reads the
 ## miner's role colour and seat from the instance's custom data.
+##
+## The material takes a skin pack's `miners` target on the suit (#1990, SKN-1):
+## the role-coloured pieces and those painted one of `SUIT_PAINTS`. The
+## picture lies by `SkinObjectUV` in the standing figure's own space (feet at
+## the origin, facing -Z), so it reads upright and unmirrored on the figure's
+## front, back and sides; on a role-coloured piece it sets only the brightness
+## of the role's colour, never its hue (CRW-1). Still one material for the
+## crowd (PRF-4).
 
 const SHADER: Shader = preload("res://view/hub_tavern_figure.gdshader")
 ## Few sides: sixty figures stand in one draw call on the headset.
 const ROUND_SIDES: int = 8
 const ROUND_RINGS: int = 4
+## The named paints of the suit besides the role's own colour.
+const SUIT_PAINTS: Array[String] = ["trousers"]
+## The share of the role's colour a black spot of the pack leaves.
+const SUIT_FLOOR: float = 0.5
 
 
 static func build(spec: HubTavernCrowdSpec) -> ArrayMesh:
@@ -61,7 +73,21 @@ static func material(spec: HubTavernCrowdSpec) -> ShaderMaterial:
 	made.set_shader_parameter("hip_m", spec.hip)
 	made.set_shader_parameter("thigh_m", spec.thigh)
 	made.set_shader_parameter("sit_lift_m", spec.sit_lift)
+	made.set_shader_parameter("suit_paints", suit_mask(spec))
+	made.set_shader_parameter("suit_floor", SUIT_FLOOR)
+	Skins.dress(made, Skins.MINERS_TARGET)
 	return made
+
+
+## The paints of the suit as bits of paint indices: the role's always, and
+## each of `SUIT_PAINTS` the spec names.
+static func suit_mask(spec: HubTavernCrowdSpec) -> int:
+	var mask: int = 1 << HubTavernCrowdSpec.MAX_PAINTS
+	for name: String in SUIT_PAINTS:
+		var index: int = spec.paint_names.find(name)
+		if index >= 0:
+			mask |= 1 << index
+	return mask
 
 
 ## A primitive one metre across and tall (the capsule two tall), centred on its origin.

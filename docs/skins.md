@@ -18,7 +18,10 @@ any pack. On the guns a pack dresses only their metal bodies, and on a shot only
 brightness along its core: every gun's glow and every shot's colour, trail and muzzle flash
 are drawn by the game, so each gun's shot is still known. On the exit a pack dresses
 the iris's blades and only the brightness of the sign's ring: the ring's colour, the EXIT
-text and how far the iris stands open are the game's (#1989). The look the game
+text and how far the iris stands open are the game's (#1989). On the miners a pack
+dresses the trapped miners' pods and the crew's suits: the rescue beacon, its ring, the
+pod's lit windows and the label are the game's, and a suit keeps its crew role's colour,
+the pack setting only its light and dark (#1990). The look the game
 ships with is the pack `default`, in `game/data/skins/default`.
 
 `skin.json` names the pack and, for every slot it fills, the file and where it came from:
@@ -61,6 +64,7 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `pickups` | the component heaps' bodies and the salvage ring | 256 x 256 | 0.25 m |
 | `hazards` | fallen rock and slabs of cave-ins and debris, the pattern on a fire | 256 x 256 | 1 m |
 | `exit` | the exit iris's blades, the pattern on the exit sign's ring | 256 x 256 | 0.5 m |
+| `miners` | the trapped miners' pods, the crew figures' suits at the base | 256 x 256 | 0.25 m |
 
 ### How the image lies on the home base walls and floor
 
@@ -308,6 +312,40 @@ one material per iris) and `game/view/skin_exit_ring.gdshader` on the ring
 shut and an open iris in their signs on the mine room's far wall, with the test picture on
 them under `--test-image`.
 
+### How the image lies on the miners
+
+A trapped miner sits in a small escape pod under its green rescue beacon; once rescued,
+miners stand and sit in the home base's tavern as the crew, each in a work suit of their
+crew role's colour (#1990, proposed SKN-6):
+
+- **The image follows the robots' rule, laid on each pod and each figure from outside in
+  its own space.** On a side the image's top is the pod's or the figure's up and it reads
+  unmirrored from outside; on the pod's top its top points to the pod's front, the side
+  with the lit window (-Z). A pod's space is the miner's position with the level's axes,
+  so every pod shows the same face to the same side. A figure's space is the figure
+  standing, feet at the origin, facing the way it looks; a seated figure's thighs carry
+  the image they had standing. One repeat covers 25 cm each way, counted from the pod's
+  centre or the figure's feet.
+- **On the pod the image dresses the body.** The beacon, its rescue ring, the pod's lit
+  windows and the label that names a miner when first seen are drawn by the game from
+  `game/view/miner_look.json` and `miner_label_look.json`, so a trapped miner still reads
+  as someone to rescue under any pack (SKN-2, #1308).
+- **On the suits only the role's colour is kept.** The suit is the role-coloured jacket
+  and sleeves and the trousers (`HubTavernFigureMesh.SUIT_PAINTS`). On the role-coloured
+  pieces the colour image sets only the brightness, from half the role's colour at black
+  to all of it at white, so a crew role is still told by its colour (CRW-1); on the
+  trousers the colour image is drawn as it is. Skin, helmet, boots and stools never take
+  the pack.
+- A pack may give `miners` no colour values (`"values": {"miners": {}}` or nothing); one
+  that does is refused.
+
+`game/view/skin_object.gdshader` lays the image on the pods (`WeaponSkin`'s material under
+the `miners` target, one material shared by every pod) and
+`game/view/hub_tavern_figure.gdshader` on the figures (still one material and one draw call
+for the whole crowd). The skin preview's `miners` view shows a trapped miner with its pod
+and label, and three crew figures standing, one facing the camera, one turned to show its
+side and one its back, with the test picture on them under `--test-image`.
+
 `game/view/skin_object.gdshader` lays the image on a heap (`WeaponSkin`'s material under the
 `pickups` target) and `game/view/skin_ring.gdshader` on the ring (`RingSkin`), one material
 shared by every ring. The skin preview's `pickups` view shows a heap of every kind, a
@@ -316,7 +354,7 @@ one within it, with the test picture on them under `--test-image`.
 
 Each target takes four textures: `albedo` (colour), `normal` (a tangent-space normal map),
 `roughness` (greyscale, black glossy, white matt) and `emission` (black except what
-glows). A pack that fills all forty-four slots at these sizes uses about 54.7 MiB of
+glows). A pack that fills all forty-eight slots at these sizes uses about 56.0 MiB of
 the 64 MiB budget (`max_pack_bytes`).
 
 ## Make a pack on your PC
@@ -482,11 +520,13 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   the reactor's ribs and pipes and on a gun's sides every arrow points up and every F reads
   normally; along a shot only light and dark stripes show. On the exit's blades every
   arrow points across the blade, and on the exit ring's top only light and dark flecks
-  show (the tube is narrower than the arrow). It is drawn by the game
+  show (the tube is narrower than the arrow). On a pod's sides and a crew figure's front,
+  back and sides every arrow points up and every F reads normally; on a suit's jacket
+  they show only as darker shapes in the role's colour. It is drawn by the game
   (`game/view/skin_test_image.gd`) and saved as the pack `test_image` in the game's own
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
   acceptance step shows it on the mine tunnel, the robots, the reactor, the guns and
-  shots, the component heaps and rings, the hazards, the exit, the mine room and
+  shots, the component heaps and rings, the hazards, the exit, the miners, the mine room and
   both home base views (`skin_preview_test_image_*` screenshots).
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
@@ -517,7 +557,11 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   `"radius"`), so you can check a fire still burns blue and a warning still glows
   through your pack. The exit view has the exit sign and its iris twice on the room's far
   wall (props of kind `exit`, id `shut` or `open`), so you can check the ring still glows
-  green and a shut iris still reads apart from an open one through your pack.
+  green and a shut iris still reads apart from an open one through your pack. The miners
+  view has a trapped miner (a prop of kind `miner`, id `trapped`) and crew figures (kind
+  `crew`, id a role of `game/view/hub_tavern_crowd.json`, with an optional `"turn_deg"`),
+  so you can check the beacon, the pod's window and the label still stand out and each
+  role still shows its colour through your pack.
 
 The pack is loaded exactly as the game loads it, so a pack the game would refuse is refused
 here too: the caption shows the reason and the preview carries on with `default` (SKN-3).
