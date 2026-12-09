@@ -3,8 +3,8 @@ extends RefCounted
 
 ## What the `base_station_frames` work presses in each of its moments (#1537,
 ## #1568, #1771), split from `BaseStationFrames` to keep that file short
-## (#1818). It reads the hub and its text and changes nothing: the press is
-## flown by the work, through the scene, as the pilot would.
+## (#1818, #2031). It reads the hub and its text and changes nothing; `fly`
+## flies the work's press through the scene, as the pilot would.
 ##
 ## The stick chooses stations only on comfort preset 1; on presets 2 to 4 it
 ## walks the pilot (#1774), and the work could only press on until the step's
@@ -74,3 +74,27 @@ static func buildable(text: HubText, station: String) -> String:
 		return ""
 	var id: String = action["id"]
 	return id if HubCraftTree.state(text.model, id) == HubCraftTree.READY else ""
+
+
+## Whether the screen of `station`, in `moment`, has stopped moving.
+static func settled(moment: String, hub: HubWiring, station: String) -> bool:
+	var screen: HubStationScreen = hub.stations.screen(station)
+	match moment:
+		BaseStationFrames.OPEN:
+			return screen.focus() >= 1.0
+		BaseStationFrames.CLOSE:
+			# Still in use after a page flipped back or a step back to the ship: press again (#1863).
+			return hub.stations.in_use != "" or screen.focus() <= 0.0
+		BaseStationFrames.BUILD:
+			var view: HubTreeView = hub.stations.tree_view(station)
+			return view == null or not view.moment.running()
+	return true
+
+
+## One frame of `main`'s scene with `buttons` and `stick` held. In the scene tree
+## the stations move their screens themselves; outside it (the unit tests) they
+## are moved here, so a screen still comes forward.
+static func fly(main: Node, hub: HubWiring, buttons: Dictionary, stick: Vector2) -> void:
+	AcceptanceCraftAndFitCheck._frame(main, buttons, stick)
+	if not hub.stations.is_inside_tree():
+		hub.stations.advance(BaseStationFrames.FRAME)
