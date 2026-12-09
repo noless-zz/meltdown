@@ -289,7 +289,7 @@ func test_a_full_pack_with_the_reactor_fits_the_budget() -> String:
 	var reactor: int = SkinPack.texture_bytes(256) * 4
 	if total > int(list["max_pack_bytes"]):
 		return "a full pack needs %d bytes, over %d" % [total, list["max_pack_bytes"]]
-	# 52.0 MiB of the 64 MiB budget with the guns (#1986) and the other
-	# pickups (#1987); the reactor's four 256 px images are 1.3 MiB.
-	return "" if total == 54525940 and reactor == 1398100 \
+	# 53.3 MiB of the 64 MiB budget with the guns (#1986), the other pickups
+	# (#1987) and the hazards (#1988); the reactor's four 256 px images are 1.3 MiB.
+	return "" if total == 55924040 and reactor == 1398100 \
 			else "a full pack needs %d bytes (reactor %d); update the pinned figures and docs/skins.md" % [total, reactor]

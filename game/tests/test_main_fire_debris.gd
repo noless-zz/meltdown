@@ -55,7 +55,7 @@ func _melting() -> Node:
 
 ## The flicker energy the fire material shows, or -1 when entry `FIRE` has none.
 func _fire_energy(view: DebrisView) -> float:
-	var material: StandardMaterial3D = view.entry(FIRE).material_override as StandardMaterial3D
+	var material: HazardSkin = view.entry(FIRE).material_override as HazardSkin
 	return -1.0 if material == null else material.emission_energy_multiplier
 
 

@@ -103,7 +103,7 @@ func _check_stage(view: DebrisView, rock: DebrisView.EntryState, fire: DebrisVie
 		if view.entry(1).material_override != warn or view.entry(2).material_override != warn:
 			return "a fire warning does not use the sphere warning look"
 	if fire == DebrisView.EntryState.BURNING:
-		var burning: StandardMaterial3D = view.fire_material_for(fire)
+		var burning: HazardSkin = view.fire_material_for(fire)
 		if view.entry(1).material_override != burning or view.entry(2).material_override != burning:
 			return "a burning fire does not use the fire look"
 		if burning.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
@@ -120,7 +120,7 @@ func test_paused_snapshot_draws_the_same_frame() -> String:
 	var before: Dictionary = snapshot.duplicate(true)
 	var tick: int = debris.elapsed_ticks
 	_show(view, snapshot, tick)
-	var fire: StandardMaterial3D = view.fire_material_for(DebrisView.EntryState.BURNING)
+	var fire: HazardSkin = view.fire_material_for(DebrisView.EntryState.BURNING)
 	var energy: float = fire.emission_energy_multiplier
 	var transforms: Array[Transform3D] = []
 	for index: int in view.entry_count():
@@ -184,7 +184,7 @@ func test_without_kinds_every_entry_is_drawn_as_before() -> String:
 	for index: int in view.entry_count():
 		var want: DebrisView.EntryState = view.state_for(snapshot[SessionSnapshots.DEBRIS_RADII][index],
 			snapshot[SessionSnapshots.DEBRIS_SOLID][index], false, snapshot[SessionSnapshots.DEBRIS_SECONDS][index])
-		var material: StandardMaterial3D = view.material_for(want)
+		var material: Material = view.material_for(want)
 		if sizes[index] != Vector3.ZERO:
 			want = view.box_state_for(sizes[index], snapshot[SessionSnapshots.DEBRIS_SOLID][index], false,
 				snapshot[SessionSnapshots.DEBRIS_SECONDS][index])
@@ -215,7 +215,7 @@ func test_held_fire_is_not_drawn() -> String:
 func test_fire_look_keys_are_applied_and_checked() -> String:
 	var view: DebrisView = DebrisView.new()
 	var look: Dictionary = view.look()
-	var fire: StandardMaterial3D = view.fire_material_for(DebrisView.EntryState.BURNING)
+	var fire: HazardSkin = view.fire_material_for(DebrisView.EntryState.BURNING)
 	var result: String = ""
 	if not (fire.emission as Color).is_equal_approx(look["fire_color"]) \
 			or absf(fire.albedo_color.a - float(look["fire_alpha"])) > EPSILON:

@@ -24,8 +24,8 @@ extends RefCounted
 ## A refusal also names the check that failed (`CHECK_*`), so the skin preview's
 ## panel (#1816) shows this loader's own verdicts rather than a copy of them:
 ## `surfaces` when the pack names a slot or target outside the slot list (the
-## SKN-2 readability check: hazards have none, and a robot, reactor,
-## weapons or pickups target takes only textures, never colours), `budget`
+## SKN-2 readability check: a robot, reactor, weapons, pickups or hazards
+## target takes only textures, never colours), `budget`
 ## with the measured `bytes` when the textures are over the budget, `pack` for
 ## anything else.
 
@@ -82,10 +82,10 @@ static func texture_bytes(px: int) -> int:
 
 
 ## SKN-2: "" when manifest `data` names only slots and value targets of the
-## slot list, else the first one it names outside it. Hazards are not in the
-## list, so a pack that passes cannot reach them; a robot target reaches only
-## the robots' bare metal, and a pickups target only the pickups' bodies,
-## never their glow (`SkinSlots`).
+## slot list, else the first one it names outside it. A robot target reaches
+## only the robots' bare metal, a pickups target only the pickups' bodies,
+## never their glow, and a hazards target only fallen debris and a fire's
+## brightness pattern, never a warning or a fire's colour (`SkinSlots`).
 static func reach_problem(data: Dictionary, slots_list: Dictionary) -> String:
 	var slots: Variant = data.get("slots", {})
 	if typeof(slots) == TYPE_DICTIONARY:

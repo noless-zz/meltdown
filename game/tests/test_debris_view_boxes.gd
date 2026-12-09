@@ -161,7 +161,7 @@ func test_same_snapshot_leaves_the_view_still_and_unwritten() -> String:
 func test_slab_look_keys_are_applied_and_checked() -> String:
 	var view: DebrisView = DebrisView.new()
 	var result: String = ""
-	var solid: StandardMaterial3D = view.slab_material_for(DebrisView.EntryState.SOLID)
+	var solid: HazardSkin = view.slab_material_for(DebrisView.EntryState.SOLID)
 	var warn: StandardMaterial3D = view.slab_material_for(DebrisView.EntryState.WARNING)
 	var look: Dictionary = view.look()
 	if solid.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
