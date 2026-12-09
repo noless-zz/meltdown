@@ -74,10 +74,11 @@ static func longest_for_ships(sim: Sim) -> int:
 ## The shortest route the player knows from `from` to the exit `to` during the
 ## meltdown (MAP-2): only through the boxes in `explored` (box indices, as the
 ## map's `ExploredBoxes.explored` lists them) and only through openings that
-## solid `debris` leaves a ship of `ship_radius` room to cross. See `KnownRoute`.
+## solid `debris`, with the solid `lips` of `walls` when given, leaves a ship of
+## `ship_radius` room to cross. See `KnownRoute`.
 static func known_route(walls: BoxUnion, explored: Array[int], from: Vector3, to: Vector3,
-		debris: MeltdownDebris, ship_radius: float) -> KnownRoute:
-	return KnownRoute.find(walls, explored, from, to, debris, ship_radius)
+		debris: MeltdownDebris, ship_radius: float, lips: LevelLips = null) -> KnownRoute:
+	return KnownRoute.find(walls, explored, from, to, debris, ship_radius, lips)
 
 
 ## A point in metres as whole millimetres, the unit every path is measured in.

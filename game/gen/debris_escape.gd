@@ -100,7 +100,8 @@ static func _evaluate(level: LevelDef, debris: MeltdownDebris, ship_radius: floa
 	var falling: Array[int] = []
 	var closed: Array[bool] = []
 	var splits: Array[Vector4i] = []
-	_held(OpeningGraph.new(level, ship_radius), debris, falling, closed, splits)
+	var graph: OpeningGraph = OpeningGraph.new(level, ship_radius)
+	_held(graph, debris, falling, closed, splits)
 	# With no opening blocked and no box split the route is the clear one,
 	# which the `escape` check times.
 	if not closed.has(true) and splits.is_empty():
@@ -116,12 +117,12 @@ static func _evaluate(level: LevelDef, debris: MeltdownDebris, ship_radius: floa
 	# and no debris dropped could help it.
 	if not _fits(clear_mm, escape_speed_mps, allowed):
 		return {}
-	var route_mm: int = _route_mm(level, debris, falling, -1, ship_radius)
+	var route_mm: int = _route_mm(level, debris, falling, -1, ship_radius, graph.lips)
 	if _fits(route_mm, escape_speed_mps, allowed):
 		return {}
 	var entries: Array[int] = []
 	for index: int in falling:
-		var without: int = _route_mm(level, debris, falling, index, ship_radius)
+		var without: int = _route_mm(level, debris, falling, index, ship_radius, graph.lips)
 		if without != EscapePath.UNREACHABLE \
 				and (route_mm == EscapePath.UNREACHABLE or without < route_mm):
 			entries.append(index)
@@ -207,14 +208,15 @@ static func _solid(debris: MeltdownDebris, falling: Array[int], leave_out: int) 
 
 
 ## Length of the route from the reactor to the exit iris (#1957) with the entries of
-## `debris` listed in `falling` solid, `leave_out` excepted.
+## `debris` listed in `falling` solid, `leave_out` excepted, past the level's
+## solid `lips` (#1952).
 static func _route_mm(level: LevelDef, debris: MeltdownDebris, falling: Array[int],
-		leave_out: int, ship_radius: float) -> int:
+		leave_out: int, ship_radius: float, lips: LevelLips) -> int:
 	var all: Array[int] = []
 	for box: int in level.union.boxes.size():
 		all.append(box)
 	return KnownRoute.find(level.union, all, level.reactor.position(), ExitIrisPoint.of_level(level),
-			_solid(debris, falling, leave_out), ship_radius).length_mm
+			_solid(debris, falling, leave_out), ship_radius, lips).length_mm
 
 
 ## True when `route_mm` flown at `speed` takes no more than `allowed` seconds;

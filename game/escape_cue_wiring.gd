@@ -251,7 +251,7 @@ func _search(session: LocalSession, grew: bool) -> void:
 	searches += 1
 	var ship: ShipState = session.current_ship()
 	route = EscapePath.known_route(_union, _drawn, ship.position, iris_point(session.replay),
-		MapRouteWiring.debris_copy(session.sim.debris), ship.radius)
+		MapRouteWiring.debris_copy(session.sim.debris), ship.radius, session.sim.lips)
 
 
 ## Puts the cue beside `panel`, at the eye point the panel was placed from.

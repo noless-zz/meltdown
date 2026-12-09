@@ -96,7 +96,7 @@ func test_on_loop_agrees_with_a_route_search() -> String:
 			door.skipped.append(false)
 			door.elapsed_ticks = 1
 			var route: KnownRoute = KnownRoute.find(level.union, all, level.reactor.position(),
-					ExitIrisPoint.of_level(level), door, radius)
+					ExitIrisPoint.of_level(level), door, radius, graph.lips)
 			var open: bool = route.length_mm != EscapePath.UNREACHABLE
 			if doors.on_loop(generator, box, graph) != open:
 				return "seed %d opening box %d: on_loop %s, route search %s" \

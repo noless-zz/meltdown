@@ -260,7 +260,7 @@ static func debris_route_flown(level: LevelDef, radius: float, held: Array[int],
 		else:
 			sim.debris.advance(sim.reactor)
 		var route: KnownRoute = KnownRoute.find(level.union, all, level.reactor.position(),
-				ExitIrisPoint.of_level(level), sim.debris, radius)
+				ExitIrisPoint.of_level(level), sim.debris, radius, sim.lips)
 		if route.length_mm == EscapePath.UNREACHABLE:
 			closed = _closed(ticks)
 			break
