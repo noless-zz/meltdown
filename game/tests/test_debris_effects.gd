@@ -132,8 +132,8 @@ func test_rock_and_metal_take_the_walls_surface() -> String:
 	var effects: Dictionary = view.effects().look()
 	var rock: Color = (view.look()["solid_color"] as Color).lerp(walls["wall_color"], float(effects["rock"]["wall_mix"]))
 	var metal: Color = (view.look()["slab_color"] as Color).lerp(walls["wall_color"], float(effects["metal"]["wall_mix"]))
-	var solid: StandardMaterial3D = view.material_for(DebrisView.EntryState.SOLID)
-	var slab: StandardMaterial3D = view.slab_material_for(DebrisView.EntryState.SOLID)
+	var solid: HazardSkin = view.material_for(DebrisView.EntryState.SOLID)
+	var slab: HazardSkin = view.slab_material_for(DebrisView.EntryState.SOLID)
 	var result: String = ""
 	if not solid.albedo_color.is_equal_approx(Color(rock.r, rock.g, rock.b, 1.0)) \
 			or absf(solid.roughness - float(walls["roughness"])) > EPSILON or solid.metallic != 0.0:
@@ -219,7 +219,7 @@ func _fingerprint(data: Dictionary) -> Array:
 		values.append_array([particles.get_meta("amount_wanted"), particles.lifetime,
 			process.initial_velocity_max, process.scale_max, process.emission_sphere_radius,
 			ramp.get_color(0), ramp.get_color(1), material.albedo_color])
-	for material: StandardMaterial3D in [view.material_for(DebrisView.EntryState.SOLID),
+	for material: HazardSkin in [view.material_for(DebrisView.EntryState.SOLID),
 			view.slab_material_for(DebrisView.EntryState.SOLID)]:
 		values.append_array([material.albedo_color, material.roughness, material.metallic])
 	view.free()

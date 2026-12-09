@@ -7,8 +7,10 @@ Requirements SKN-1 to SKN-5, DEV-10 and NAM-3 apply.
 ## What a pack is
 
 A skin pack is a folder named after its id, holding `skin.json` and PNG textures. It
-changes how surfaces look and nothing else: no simulation state. Hazards and pickups other
-than dropped guns are not skinned, and on a robot a pack dresses only the bare metal: each type's glowing lines, face
+changes how surfaces look and nothing else: no simulation state. On the meltdown hazards
+a pack dresses only what has already fallen and the brightness of a fire's glow: the
+warnings, the held shell of a cave-in, a fire's colour and its flames are the game's
+(#1988). On a robot a pack dresses only the bare metal: each type's glowing lines, face
 plate, eye and thrusters are drawn over it, so every type stays readable and told apart
 under every pack (SKN-2). On the reactor a pack dresses only the machine's metal: its core,
 pulse, light and the wreck's flames are drawn by the game, and its wreck stays dark under
@@ -55,6 +57,7 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `reactor` | the reactor machine and its wreck | 256 x 256 | 1 m |
 | `weapons` | the dropped guns' bodies and the shots' cores | 256 x 256 | 0.25 m |
 | `pickups` | the component heaps' bodies and the salvage ring | 256 x 256 | 0.25 m |
+| `hazards` | fallen rock and slabs of cave-ins and debris, the pattern on a fire | 256 x 256 | 1 m |
 
 ### How the image lies on the home base walls and floor
 
@@ -230,6 +233,40 @@ image follows the robots' rule too, laid in the heap's own space (#1987):
 
 The miners' pods do not take this image; they wait for the `miners` target (#1990).
 
+### How the image lies on the meltdown hazards
+
+Fallen rock and the slabs of a collapsed ceiling or a blast door lie still in the tunnel,
+never turned, so their image is laid by the robots' rule in each piece's own space, which
+is the mine's (#1988, proposed SKN-6):
+
+- **On its sides, the image's top is up** and it reads unmirrored as you look at that side.
+- **On its top and underside, the image's top points to the mine's -Z.**
+- **One repeat covers 1 m each way on every side**, counted from the piece's centre. A
+  slab is stretched to its size on each axis on its own, and the image is laid in metres
+  of that stretched piece, so it is the same size on a slab's long side as on its end.
+- A rock takes the side it leans most towards, as a box around it would.
+- The pack's colour, roughness and normal images are the fallen piece's surface; its
+  emission image adds to the piece's own faint glow (`solid_energy`, `slab_energy` in
+  `game/view/debris_look.json`), which stays so a fallen piece is seen in the dark.
+- **A fire takes the image only as a pattern on its glow**, laid by the same rule in the
+  flame's own space: where the colour image is black the glow is dimmed to six tenths,
+  where it is white it is at full, and it never goes below the dimmest its own flicker
+  reaches (`fire_energy` less `fire_flicker`) nor above the glow of the moment. Its
+  colour (`fire_color`), its see-through alpha and its particle flames and embers
+  (`fire_flames` in `game/view/debris_effects_look.json`) are always the game's. The
+  normal, roughness and emission images do not reach it.
+- **A coming danger never takes the pack.** A rock about to fall keeps its orange warning
+  glow, a slab about to come down its yellow one, and a cave-in that held its see-through
+  shell, under every pack, so a hazard is seen at once (SKN-2).
+- A pack may give `hazards` no colour values (`"values": {"hazards": {}}` or nothing); one
+  that does is refused.
+
+`game/view/skin_hazard.gdshader` lays the image on fallen rock and slabs and
+`game/view/skin_flame.gdshader` on a fire (`HazardSkin`, one material for each state shared
+by every entry in it). The skin preview's `hazards` view shows two burning fires, a fallen
+rock and block and a rock and block about to fall, with the test picture on them under
+`--test-image`.
+
 `game/view/skin_object.gdshader` lays the image on a heap (`WeaponSkin`'s material under the
 `pickups` target) and `game/view/skin_ring.gdshader` on the ring (`RingSkin`), one material
 shared by every ring. The skin preview's `pickups` view shows a heap of every kind, a
@@ -238,7 +275,7 @@ one within it, with the test picture on them under `--test-image`.
 
 Each target takes four textures: `albedo` (colour), `normal` (a tangent-space normal map),
 `roughness` (greyscale, black glossy, white matt) and `emission` (black except what
-glows). A pack that fills all thirty-six slots at these sizes uses about 52 MiB of
+glows). A pack that fills all forty slots at these sizes uses about 53.3 MiB of
 the 64 MiB budget (`max_pack_bytes`).
 
 ## Make a pack on your PC
@@ -406,7 +443,7 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   (`game/view/skin_test_image.gd`) and saved as the pack `test_image` in the game's own
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
   acceptance step shows it on the mine tunnel, the robots, the reactor, the guns and
-  shots, the component heaps and rings, the mine room and
+  shots, the component heaps and rings, the hazards, the mine room and
   both home base views (`skin_preview_test_image_*` screenshots).
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
@@ -431,7 +468,11 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   heap of every component kind (props of kind `component`, id a kind of
   `game/view/component_look.json`, with an optional `"turn_deg"`) and two salvage rings
   (kind `ring`, id `far` or `near`), so you can check each kind is still known by its
-  glowing shape and colour and the near ring still outshines the far one.
+  glowing shape and colour and the near ring still outshines the far one. The hazards
+  view has fires and fallen and falling rock and blocks (props of kind `hazard`, id
+  `fire`, `rock`, `block`, `falling_rock` or `falling_block`; a block's side is twice its
+  `"radius"`), so you can check a fire still burns blue and a warning still glows
+  through your pack.
 
 The pack is loaded exactly as the game loads it, so a pack the game would refuse is refused
 here too: the caption shows the reason and the preview carries on with `default` (SKN-3).

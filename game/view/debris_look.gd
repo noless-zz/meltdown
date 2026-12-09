@@ -132,5 +132,11 @@ static func fire_energy_at(look: Dictionary, tick: int) -> float:
 	return float(look["fire_energy"]) * (1.0 + float(look["fire_flicker"]) * swing)
 
 
+## The lowest glow `fire_energy_at` reaches: `fire_energy` less all of its
+## `fire_flicker`. A skin pack's pattern never takes the fire below it (#1988).
+static func fire_energy_floor(look: Dictionary) -> float:
+	return float(look["fire_energy"]) * (1.0 - float(look["fire_flicker"]))
+
+
 static func _rejected(message: String) -> Dictionary:
 	return {"error": message}

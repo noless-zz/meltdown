@@ -33,6 +33,10 @@ extends Node3D
 ## On top of those shapes `DebrisEffects` (#1331) adds particle flames to a
 ## burning fire, a dust puff where a rock or slab lands, and rock and metal
 ## surfaces from the theme's walls, from `res://view/debris_effects_look.json`.
+##
+## A skin pack's `hazards` target dresses the fallen rock and slab and puts a
+## brightness pattern on the burning fire (`HazardSkin`, #1988), laid in each
+## entry's own space; the warnings and the held shell never read it.
 
 const NODE_NAME: String = "DebrisView"
 const ENTRY_PREFIX: String = "Debris"
@@ -211,7 +215,7 @@ func _falling_state(solid: bool, seconds_to_fall: float) -> EntryState:
 
 
 ## The material for a state; null for `HIDDEN`.
-func material_for(state: EntryState) -> StandardMaterial3D:
+func material_for(state: EntryState) -> Material:
 	match state:
 		EntryState.SOLID:
 			return _materials.solid
@@ -224,7 +228,7 @@ func material_for(state: EntryState) -> StandardMaterial3D:
 
 ## The material for a fire entry's state, whatever its shape: the sphere
 ## warning, the fire look once burning, null otherwise.
-func fire_material_for(state: EntryState) -> StandardMaterial3D:
+func fire_material_for(state: EntryState) -> Material:
 	match state:
 		EntryState.WARNING:
 			return _materials.warn
@@ -234,7 +238,7 @@ func fire_material_for(state: EntryState) -> StandardMaterial3D:
 
 
 ## The material for a box entry's state; null for `HIDDEN` and `HELD`.
-func slab_material_for(state: EntryState) -> StandardMaterial3D:
+func slab_material_for(state: EntryState) -> Material:
 	match state:
 		EntryState.SOLID:
 			return _materials.slab

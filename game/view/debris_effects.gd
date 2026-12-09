@@ -49,7 +49,7 @@ func look() -> Dictionary:
 ## materials were painted from. Without a section that material gets back
 ## the plain surface it had before #1331.
 func paint_surfaces(materials: DebrisMaterials, debris_look: Dictionary) -> void:
-	for material: StandardMaterial3D in [materials.solid, materials.slab]:
+	for material: HazardSkin in [materials.solid, materials.slab]:
 		material.roughness = 1.0
 		material.metallic = 0.0
 	if _look.has("rock"):

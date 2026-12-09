@@ -37,10 +37,14 @@ const RINGS: Dictionary[String, String] = {"far": "far_energy", "near": "near_en
 const KEYS: Array[String] = ["kind", "id", "position", "radius", "turn_deg"]
 const ROBOT_DIR: String = "res://data/robots"
 ## Hazard id to the debris entry drawn for it: a fire burning since its fall,
-## or a rock in its warning look, about to fall.
+## a rock in its warning look, about to fall, a fallen rock, and a block (a
+## slab whose side is twice the radius) fallen or about to fall (#1988).
 const HAZARDS: Dictionary[String, Dictionary] = {
-	"fire": {"kind": MeltdownFire.KIND_FIRE, "seconds_to_fall": 0.0},
-	"falling_rock": {"kind": "", "seconds_to_fall": 0.5},
+	"fire": {"kind": MeltdownFire.KIND_FIRE, "seconds_to_fall": 0.0, "solid": false, "box": false},
+	"falling_rock": {"kind": "", "seconds_to_fall": 0.5, "solid": false, "box": false},
+	"rock": {"kind": "", "seconds_to_fall": 0.0, "solid": true, "box": false},
+	"block": {"kind": "", "seconds_to_fall": 0.0, "solid": true, "box": true},
+	"falling_block": {"kind": "", "seconds_to_fall": 0.5, "solid": false, "box": true},
 }
 const DEFAULT_RADIUS_M: float = 0.8
 ## Reactor id to whether it is the wreck.
@@ -86,6 +90,7 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 	var at: Array[Vector3] = []
 	var radii: Array[float] = []
 	var never: Array[bool] = []
+	var fallen: Array[bool] = []
 	var falls: Array[float] = []
 	var sizes: Array[Vector3] = []
 	var kinds: Array[String] = []
@@ -121,8 +126,9 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 				at.append(position)
 				radii.append(float(prop["radius"]))
 				never.append(false)
+				fallen.append(bool(hazard["solid"]))
 				falls.append(float(hazard["seconds_to_fall"]))
-				sizes.append(Vector3.ZERO)
+				sizes.append(Vector3.ONE * 2.0 * float(prop["radius"]) if hazard["box"] else Vector3.ZERO)
 				kinds.append(String(hazard["kind"]))
 			"reactor":
 				var reactor: ReactorView = ReactorView.new()
@@ -159,8 +165,9 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 	if not at.is_empty():
 		var debris_view: DebrisView = DebrisView.new()
 		parent.add_child(debris_view)
-		# Neither solid nor held: a fire burns from its fall, a rock shows its warning.
-		debris_view.show_debris(at, radii, never, never, falls, sizes, kinds)
+		# Never held: a fire burns from its fall, a falling rock or block shows its
+		# warning, a fallen one lies solid.
+		debris_view.show_debris(at, radii, fallen, never, falls, sizes, kinds)
 	return ""
 
 
