@@ -25,7 +25,10 @@ extends RefCounted
 ## hand-made input without flying anything.
 
 const SEARCH_FIRST: int = 1
-const SEARCH_LAST: int = 300
+## 1000, not 300, since #1894: with the lips solid only seed 136 of 1..300 let
+## the bot escape with a blast door down, so the owner widened the search to
+## give the two door steps a chance of separate seeds.
+const SEARCH_LAST: int = 1000
 ## Ten minutes of flight, as `bot_escape_sweep.gd` allows.
 const TICK_LIMIT: int = 36000
 const BotSweep := preload("res://tests/bot_escape_sweep.gd")

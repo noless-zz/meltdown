@@ -165,7 +165,7 @@ func looked_kinds() -> Array[String]:
 func feed(events: Array[SimEvent]) -> void:
 	for event: SimEvent in events:
 		if event.ship == 0 and event.kind == SimEvent.Kind.COMPONENT_COLLECTED:
-			marks.start(event.vector, color_for(event.component), _drawn_at)
+			marks.start(event.vector, color_for(event.component), _drawn_at, event.component)
 
 
 ## Draws one node per heap of `sim.components`; none while component drops are

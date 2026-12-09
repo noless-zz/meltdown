@@ -13,7 +13,7 @@ extends RefCounted
 ##     MELTDOWN_RECORD_M3=bot_generated_fire_escape godot --headless --path game -s res://tests/run_tests.gd
 ##
 ## It keeps the step's seed while the bot still escapes it having been burnt,
-## otherwise picks the lowest seed in 1..300 that does (`m3_seed_pick.gd`).
+## otherwise picks the lowest seed in 1..1000 that does (`m3_seed_pick.gd`).
 
 const STEP_ID: String = "bot_generated_fire_escape"
 const REPLAY_PATH: String = "res://acceptance/replays/bot_generated_fire_escape.replay"

@@ -4,7 +4,7 @@ extends RefCounted
 ## 0005). `bot_generated_door_escape`'s door falls in boxes the bot never
 ## explores, so the map rightly draws no cross there and `map_route`'s door rule
 ## was only shown on a hand-built G2 state. This step flies the lowest seed in
-## 1..300 where the bot escapes and, before a door falls, has explored the boxes
+## 1..1000 where the bot escapes and, before a door falls, has explored the boxes
 ## on both sides of an opening it closes, so the running game must draw the
 ## cross. Like the other generated steps the replay holds only inputs and the
 ## seed and hashes live only in `m3.json`.
@@ -15,6 +15,7 @@ extends RefCounted
 ##     MELTDOWN_RECORD_M3=bot_generated_door_marked godot --headless --path game -s res://tests/run_tests.gd
 
 const STEP_ID: String = "bot_generated_door_marked"
+const DOOR_STEP_ID: String = "bot_generated_door_escape"
 const REPLAY_PATH: String = "res://acceptance/replays/bot_generated_door_marked.replay"
 const RECORD_SWITCH: String = "MELTDOWN_RECORD_M3"
 const RecordSwitch := preload("res://tests/record_switch.gd")
@@ -37,7 +38,8 @@ const REPLAY_HEADER: String = """# The bot pilot's escape from the m3 suite's do
 func test_record_when_asked() -> String:
 	if not RecordSwitch.asks_for(RECORD_SWITCH, STEP_ID):
 		return ""
-	return SeedPick.record(STEP_ID, REPLAY_PATH, REPLAY_HEADER, SeedPick.NEED_DOOR_MARKED)
+	return SeedPick.record(STEP_ID, REPLAY_PATH, REPLAY_HEADER, SeedPick.NEED_DOOR_MARKED,
+		SeedPick.seeds_of([DOOR_STEP_ID] as Array[String]))
 
 
 func test_the_step_names_its_seed_and_checks() -> String:
@@ -55,10 +57,14 @@ func test_the_step_names_its_seed_and_checks() -> String:
 	if found.level_seed < SeedPick.SEARCH_FIRST or found.level_seed > SeedPick.SEARCH_LAST:
 		return "%s flies seed %d, outside %d..%d" % [STEP_ID, found.level_seed, SeedPick.SEARCH_FIRST,
 			SeedPick.SEARCH_LAST]
-	# A separate step, so the door step keeps its own seed and hashes.
-	var door: AcceptanceStep = SeedPick.find_step("bot_generated_door_escape")
-	if door == null or door.level_seed != 26:
-		return "bot_generated_door_escape no longer flies seed 26"
+	# A separate step on a seed of its own, so the suite flies two door levels.
+	# Each door recorder leaves out the other's seed (#1894); this no longer pins
+	# the door step's seed, which moved 26 -> 136 -> 506 with the lips.
+	var door: AcceptanceStep = SeedPick.find_step(DOOR_STEP_ID)
+	if door == null:
+		return "m3 has no step %s" % DOOR_STEP_ID
+	if door.level_seed == found.level_seed:
+		return "%s and %s both fly seed %d" % [DOOR_STEP_ID, STEP_ID, found.level_seed]
 	return ""
 
 

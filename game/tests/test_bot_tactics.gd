@@ -14,6 +14,11 @@ const WEAPONS: String = "res://data/weapons/"
 const SHAFT_ROBOT: Vector3 = Vector3(0.0, -20.0, -42.0)
 
 
+## A robot near the corridor's far end, in sight of the origin, past the
+## reactor's edge and clear of the lips.
+const IN_SIGHT: Vector3 = Vector3(4.5, 3.5, -39.8)
+
+
 func _level() -> LevelDef:
 	return LevelDef.parse_json(FileAccess.get_file_as_string(LEVEL_FILE))
 
@@ -47,7 +52,9 @@ func test_a_shot_reaches_along_the_corridor_but_not_through_rock() -> String:
 func test_fires_at_the_robot_in_sight_before_a_nearer_one_behind_rock() -> String:
 	var level: LevelDef = _level()
 	var hidden: Vector3 = Vector3(0.0, -12.0, -38.0)
-	var in_sight: Vector3 = Vector3(5.0, 2.0, -39.9)
+	# Clear of the lips where the corridor meets the shaft (#1894): the old
+	# (5, 2, -39.9) lies inside one.
+	var in_sight: Vector3 = IN_SIGHT
 	if in_sight.length() <= hidden.length():
 		return "set-up: the robot in sight must be the farther one"
 	var sim: Sim = _sim(level, [hidden, in_sight])
@@ -104,6 +111,6 @@ func test_a_robot_behind_the_reactor_is_out_of_reach() -> String:
 	var bot: BotPilot = BotPilot.new(sim, 0, level)
 	if bot.shot_reaches(sim.ships[0], Vector3(0.0, 0.0, -30.0)):
 		return "a shot through the reactor reaches the robot behind it"
-	if not bot.shot_reaches(sim.ships[0], Vector3(5.0, 2.0, -39.9)):
+	if not bot.shot_reaches(sim.ships[0], IN_SIGHT):
 		return "a shot past the reactor does not reach"
 	return ""

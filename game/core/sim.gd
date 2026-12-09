@@ -22,6 +22,9 @@ var walls: BoxUnion:
 ## The first box of `walls`, or null, for older single-box callers. Read-only.
 var bounds: BoxBounds:
 	get: return rules.bounds
+## The solid lips around the openings of `walls` (#1859). Read-only.
+var lips: LevelLips:
+	get: return rules.lips
 ## What happened on the last tick only, in the order `SimEvent.Kind` describes.
 ## Output for haptics, shake and sound (PLT-6): not hashed, replaced every `step`.
 var last_events: Array[SimEvent] = []

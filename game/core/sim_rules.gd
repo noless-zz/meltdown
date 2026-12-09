@@ -14,6 +14,10 @@ extends RefCounted
 var walls: BoxUnion = null
 ## The first box of `walls`, or null, for older single-box callers.
 var bounds: BoxBounds = null
+## The solid lips around the openings of `walls` (#1859), built from them by
+## `set_walls`, so a replay gets them from its walls alone. Not hashed, like
+## the walls. Empty for open space and for a single box.
+var lips: LevelLips = LevelLips.new()
 ## How parts are picked up, pulled and dropped (#600). Not part of the hash:
 ## fixed for the run and recorded in the replay's header, like the walls; what
 ## they do to the parts shows in the parts' own state.
@@ -42,6 +46,7 @@ func set_walls(p_walls: BoxUnion, locked: bool) -> bool:
 		return false
 	walls = p_walls
 	bounds = null if p_walls == null else p_walls.boxes[0]
+	lips = LevelLips.build(p_walls)
 	return true
 
 

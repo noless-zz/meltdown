@@ -189,4 +189,7 @@ func reactor_shot_reaches(ship: ShipState) -> bool:
 	if entry < 0.0:
 		return false
 	var surface: Vector3 = ship.position.lerp(centre, entry)
+	# A lip stops the shot as a wall does (#1894).
+	if _sim.lips.segment_entry(ship.position, surface) >= 0.0:
+		return false
 	return BotFlank.reaches_walls(_walls, ship.position, surface, weapon.projectile_speed)

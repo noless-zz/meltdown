@@ -8,10 +8,9 @@ extends RefCounted
 ## `WIDTH_M`), so drawn and solid lips cannot drift apart (owner's decision on
 ## #1849: "make lip solid ... keep the lip on doors").
 ##
-## Built from the walls alone, so a replay can rebuild the same boxes from its
-## walls (ARC-2). The level validator and `OpeningClearance` already count them;
-## the tick (`ShipContact`, `ProjectileHits`) takes them up once the bot pilot
-## and the recorded replays fly past them (follow-up of #1859). The boxes are
+## Built once from the walls when a run fixes them (`SimRules.set_walls`, #1894),
+## so a replay rebuilds the same boxes from its walls alone (ARC-2); the level
+## validator and `OpeningClearance` count the same boxes. The boxes are
 ## kept in a coarse grid of `CELL_M` cubes, so a ship or a shot tests only the
 ## few lips near it; candidates are tested in box order, so the result never
 ## depends on the grid (ARC-1).
