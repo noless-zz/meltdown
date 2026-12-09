@@ -8,6 +8,8 @@ extends RefCounted
 const THEME_FILE: String = "res://view/level_wall_material.json"
 const SKIN_FILE: String = "res://data/skins/default/skin.json"
 const CALM_DATA: String = "res://acceptance/checks/wall_calm.json"
+## The wall shader declares the detail uniforms in this include (#2027).
+const WALL_DETAIL: String = "res://view/level_wall_detail.gdshaderinc"
 const NEW_KEYS: Array[String] = ["vein_width_m", "vein_stretch", "vein_share", "surface_glow",
 	"fine_fade_start_mps", "fine_fade_span_mps", "fine_fade_floor", "fine_fade_smooth_s"]
 
@@ -142,6 +144,9 @@ func test_wall_materials_are_tracked_and_follow_moves_them() -> String:
 
 func test_the_fade_lives_in_the_view_and_the_shader_reads_it() -> String:
 	var shader: String = FileAccess.get_file_as_string(LevelLook.WALL_SHADER)
+	if not shader.contains("#include \"%s\"" % WALL_DETAIL):
+		return "the wall shader does not include %s" % WALL_DETAIL
+	shader += FileAccess.get_file_as_string(WALL_DETAIL)
 	for needle: String in ["uniform float fine_detail = 1.0;", "vein_glow * on_vein * cluster * keep * fine_detail",
 			"* kind.y * fine_detail", "surface_glow", "vein_stretch", "vein_share", "vein_width"]:
 		if not shader.contains(needle):
