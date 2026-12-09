@@ -8,7 +8,7 @@ extends RefCounted
 ## `ProjectileView`'s bolts), so it looks exactly as it does in a run. In a
 ## mine view of `preview_views.json`:
 ##
-##     "props": [{"kind": "robot" | "pickup" | "component" | "ring" | "hazard" | "reactor" | "shot",
+##     "props": [{"kind": "robot" | "pickup" | "component" | "ring" | "hazard" | "reactor" | "shot" | "exit",
 ##       "id": "<name>", "position": [x, y, z], "radius": metres (hazards and reactors, optional),
 ##       "turn_deg": degrees (robots, pickups and components, optional)}]
 ##
@@ -26,10 +26,12 @@ extends RefCounted
 ## full trail, flying to the viewer's right (#1986). A hazard's id is one of `HAZARDS`, meltdown
 ## debris in the look it has in the game. A reactor's id is one of `REACTORS`:
 ## `live`, at full hull and pulsing, or `wreck`, destroyed and burning with
-## its meltdown running (#1985); its pipes run to the view's walls. Presentation only (ARC-3, MP-2): the
+## its meltdown running (#1985); its pipes run to the view's walls. An
+## exit's id is one of `EXITS`: the exit sign and its iris, shut or open,
+## facing the camera as they face the mine (#1989). Presentation only (ARC-3, MP-2): the
 ## states built here belong to no simulation and nothing reads them back.
 
-const KINDS: Array[String] = ["robot", "pickup", "component", "ring", "hazard", "reactor", "shot"]
+const KINDS: Array[String] = ["robot", "pickup", "component", "ring", "hazard", "reactor", "shot", "exit"]
 ## The kinds that may take `turn_deg`.
 const TURNED: Array[String] = ["robot", "pickup", "component"]
 ## Ring id to the look's brightness it glows at: out of reach, or within it.
@@ -53,6 +55,8 @@ const DEFAULT_REACTOR_RADIUS_M: float = 1.5
 ## Seconds left of the wreck's meltdown: past the urgent last half minute, so
 ## the light flickers as it does for most of a meltdown.
 const WRECK_SECONDS_LEFT: float = 60.0
+## Exit id to how far its iris stands open, 0 shut to 1 open.
+const EXITS: Dictionary[String, float] = {"shut": 0.0, "open": 1.0}
 
 
 ## The checked props of a view (`raw` is its "props" value, or null for none):
@@ -121,6 +125,8 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 				rings.append(prop)
 			"shot":
 				shots.append(prop)
+			"exit":
+				_build_exit(prop, parent, eye)
 			"hazard":
 				var hazard: Dictionary = HAZARDS[prop["id"]]
 				at.append(position)
@@ -169,6 +175,20 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 		# warning, a fallen one lies solid.
 		debris_view.show_debris(at, radii, fallen, never, falls, sizes, kinds)
 	return ""
+
+
+## The exit sign and its iris at the prop, facing `eye` as they face the mine
+## from the wall, the iris as open as the id says.
+static func _build_exit(prop: Dictionary, parent: Node3D, eye: Vector3) -> void:
+	var at: Vector3 = prop["position"]
+	var facing: Basis = Basis.IDENTITY if eye.is_equal_approx(at) else Basis.looking_at(eye - at, Vector3.UP)
+	var marker: ExitMarker = ExitMarker.new()
+	marker.name = "Exit_%s" % prop["id"]
+	parent.add_child(marker)
+	marker.place(at, facing)
+	var iris: ExitIris = ExitIris.new()
+	marker.add_child(iris)
+	iris.show_openness(EXITS[prop["id"]])
 
 
 ## Each shot's head and full trail, as `ProjectileView` draws a bolt in flight,
@@ -239,6 +259,8 @@ static func _prop(raw: Variant, known: Dictionary) -> Variant:
 		return "reactor \"%s\" is not one of %s" % [id, REACTORS.keys()]
 	if kind == "component" and not (known["component"] as Dictionary).has(id):
 		return "\"%s\" is not a kind of %s" % [id, ComponentView.DEFAULT_LOOK_FILE]
+	if kind == "exit" and not EXITS.has(id):
+		return "exit \"%s\" is not one of %s" % [id, EXITS.keys()]
 	if kind == "ring" and not RINGS.has(id):
 		return "ring \"%s\" is not one of %s" % [id, RINGS.keys()]
 	if kind == "shot" and not (known["shot"] as Dictionary).has(id):

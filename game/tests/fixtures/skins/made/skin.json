@@ -56,6 +56,10 @@
 		"hazards.albedo": "",
 		"hazards.normal": "",
 		"hazards.roughness": "",
-		"hazards.emission": ""
+		"hazards.emission": "",
+		"exit.albedo": "",
+		"exit.normal": "",
+		"exit.roughness": "",
+		"exit.emission": ""
 	}
 }
