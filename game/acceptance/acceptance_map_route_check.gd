@@ -85,7 +85,7 @@ func sample_main(main: Node) -> void:
 	if searched and route != null:
 		for door: int in sample[KEY_DOORS_FALLEN]:
 			var own: KnownRoute = EscapePath.known_route(_walls, map.explored.explored(), ship.position,
-				exit_at, _only(session.sim.debris, door), ship.radius)
+				exit_at, _only(session.sim.debris, door), ship.radius, session.sim.lips)
 			var due: int = own.blocked_openings.size() + own.blocked_splits.size()
 			sample[KEY_DOOR_MARKS] = int(sample[KEY_DOOR_MARKS]) + due
 			if not _holds_marks(route, own):

@@ -51,9 +51,12 @@ const EDGE_SLACK_MM: float = 0.000001
 ## True when the solid entries of `debris` (null for none), with `lips` when
 ## given, block the opening where boxes `low` and `high` (corners in mm, shared
 ## region `low`..`high`) meet, for a ship of `ship_radius_mm`. `first_min`..`first_max` and `second_min`..`second_max` are
-## the two boxes' corners, which decide the crossing axis.
+## the two boxes' corners, which decide the crossing axis. With `debris_needed`,
+## false at once when no solid entry of `debris` comes near enough to narrow the
+## opening, before the lips are counted (see `debris_closes`).
 static func blocked(first_min: Vector3i, first_max: Vector3i, second_min: Vector3i,
-		second_max: Vector3i, debris: MeltdownDebris, ship_radius_mm: int, lips: LevelLips = null) -> bool:
+		second_max: Vector3i, debris: MeltdownDebris, ship_radius_mm: int, lips: LevelLips = null,
+		debris_needed: bool = false) -> bool:
 	var has_lips: bool = lips != null and lips.size() > 0
 	if debris == null and not has_lips:
 		return false
@@ -72,8 +75,8 @@ static func blocked(first_min: Vector3i, first_max: Vector3i, second_min: Vector
 	# high v.
 	var discs: PackedFloat64Array = []
 	var boxes: PackedFloat64Array = []
-	if has_lips:
-		_add_lips(lips, low, high, depth, r, discs, boxes)
+	var touching: bool = false
+	var shapes: int = 0
 	var count: int = 0 if debris == null else debris.size()
 	for index: int in count:
 		if not debris.is_solid(index):
@@ -87,13 +90,31 @@ static func blocked(first_min: Vector3i, first_max: Vector3i, second_min: Vector
 			for axis: int in 3:
 				face_low.append(float(at[axis]) - float(extent[axis]) * 0.5)
 				face_high.append(float(at[axis]) + float(extent[axis]) * 0.5)
-			_add_box(face_low, face_high, low, high, depth, r, discs, boxes)
+			add_box(face_low, face_high, low, high, depth, r, discs, boxes)
+			touching = touching or boxes.size() > shapes and meets_rect(face_low[u] - r, face_low[v] - r,
+					face_high[u] + r, face_high[v] + r, rect)
+			shapes = boxes.size()
 			continue
 		var gap: float = float(maxi(0, maxi(low[depth] - at[depth], at[depth] - high[depth])))
 		var reach: float = float(debris.radii_mm[index]) + r
 		if gap >= reach:
 			continue
 		discs.append_array([float(at[u]), float(at[v]), reach * reach - gap * gap])
+		touching = touching or meets_rect(at[u] - reach, at[v] - reach, at[u] + reach, at[v] + reach, rect)
+	# Debris that reaches nowhere near the rectangle cannot narrow it: with
+	# `debris_needed` the lips are then not counted at all.
+	if debris_needed and not touching:
+		return false
+	# The lips go after the debris: which points are tested, and so the answer,
+	# does not depend on the order of the shapes.
+	if has_lips:
+		LipClearance.left(lips, low, high, depth, r, ship_radius_mm, rect, discs, boxes)
+		# Lips spanning the whole rectangle may have closed it outright.
+		if rect[0] > rect[2] + 2.0 * EDGE_SLACK_MM or rect[1] > rect[3] + 2.0 * EDGE_SLACK_MM:
+			return true
+		var kept: Array[PackedFloat64Array] = LipClearance.pruned(rect, discs, boxes)
+		discs = kept[0]
+		boxes = kept[1]
 	if discs.is_empty() and boxes.is_empty():
 		return false
 	var points: PackedFloat64Array = _candidates(rect, discs, boxes)
@@ -103,21 +124,27 @@ static func blocked(first_min: Vector3i, first_max: Vector3i, second_min: Vector
 	return true
 
 
-## Adds what the lips near the opening `low`..`high` keep the ship's line out
-## of, each as a box entry (#1859): a lip is solid like a blast door. Lip faces
-## are float metres; rounded to 0.01 mm, float noise in the last bit cannot
-## decide an answer.
-static func _add_lips(lips: LevelLips, low: Vector3i, high: Vector3i, depth: int, r: float,
-		discs: PackedFloat64Array, boxes: PackedFloat64Array) -> void:
-	var scale: float = float(RobotSpawn.SCALE)
-	var reach: Vector3 = Vector3.ONE * (r / scale)
-	for index: int in lips.near(Vector3(low) / scale - reach, Vector3(high) / scale + reach):
-		var face_low: PackedFloat64Array = []
-		var face_high: PackedFloat64Array = []
-		for axis: int in 3:
-			face_low.append(roundf(lips.lows[index][axis] * scale * 100.0) / 100.0)
-			face_high.append(roundf(lips.highs[index][axis] * scale * 100.0) / 100.0)
-		_add_box(face_low, face_high, low, high, depth, r, discs, boxes)
+## True when the solid entries of `debris` close the opening, the `lips` counted
+## with them (#1952): debris and lips together leave the ship no line through,
+## and the lips alone do. An opening the lips alone close was not closed by
+## debris, as an opening narrower than a ship is not (see the class comment);
+## the level validator never lets such an opening through ("passage"). Without
+## lips this is `blocked`. The lips are counted only when some solid entry
+## comes near the opening, and the second test runs only when the first closes
+## it, which is rare, so the route searches cost about what they did.
+static func debris_closes(first_min: Vector3i, first_max: Vector3i, second_min: Vector3i,
+		second_max: Vector3i, debris: MeltdownDebris, ship_radius_mm: int, lips: LevelLips) -> bool:
+	if debris == null:
+		return false
+	if not blocked(first_min, first_max, second_min, second_max, debris, ship_radius_mm, lips, true):
+		return false
+	if lips == null or lips.size() == 0:
+		return true
+	var key: Array = ["alone", first_min, first_max, second_min, second_max, ship_radius_mm]
+	if not lips.clearance_memo.has(key):
+		LevelLips.remember(lips.clearance_memo, key,
+				blocked(first_min, first_max, second_min, second_max, null, ship_radius_mm, lips))
+	return not lips.clearance_memo[key]
 
 
 ## Adds what a solid box with faces `face_low`..`face_high` (mm, per axis)
@@ -125,7 +152,7 @@ static func _add_lips(lips: LevelLips, low: Vector3i, high: Vector3i, depth: int
 ## `depth`: its cross-section grown by the reach left after its distance along
 ## `depth`, as two rectangles and four corner discs. Nothing when it is a
 ## ship's radius or more away along `depth`.
-static func _add_box(face_low: PackedFloat64Array, face_high: PackedFloat64Array, low: Vector3i,
+static func add_box(face_low: PackedFloat64Array, face_high: PackedFloat64Array, low: Vector3i,
 		high: Vector3i, depth: int, r: float, discs: PackedFloat64Array, boxes: PackedFloat64Array) -> void:
 	var u: int = (depth + 1) % 3
 	var v: int = (depth + 2) % 3
@@ -144,6 +171,12 @@ static func _add_box(face_low: PackedFloat64Array, face_high: PackedFloat64Array
 	for corner_u: float in [u0, u1]:
 		for corner_v: float in [v0, v1]:
 			discs.append_array([corner_u, corner_v, reach_squared])
+
+
+## True when the bounds `u0`..`u1`, `v0`..`v1` of a shape meet the rectangle
+## `rect` (low u, low v, high u, high v), with a millimetre of slack.
+static func meets_rect(u0: float, v0: float, u1: float, v1: float, rect: PackedFloat64Array) -> bool:
+	return u1 >= rect[0] - 1.0 and u0 <= rect[2] + 1.0 and v1 >= rect[1] - 1.0 and v0 <= rect[3] + 1.0
 
 
 ## The axis a ship crosses the shared region of two boxes along (see the class
@@ -176,9 +209,15 @@ static func _candidates(rect: PackedFloat64Array, discs: PackedFloat64Array,
 		boxes: PackedFloat64Array) -> PackedFloat64Array:
 	var at_u: PackedFloat64Array = [rect[0], rect[2]]
 	var at_v: PackedFloat64Array = [rect[1], rect[3]]
+	# A line outside the rectangle gives only points `_free` turns away, by
+	# the same test, so it is left out (#1952).
 	for first: int in range(0, boxes.size(), 4):
-		at_u.append_array([boxes[first], boxes[first + 2]])
-		at_v.append_array([boxes[first + 1], boxes[first + 3]])
+		for side: float in [boxes[first], boxes[first + 2]]:
+			if side >= rect[0] - EDGE_SLACK_MM and side <= rect[2] + EDGE_SLACK_MM:
+				at_u.append(side)
+		for side: float in [boxes[first + 1], boxes[first + 3]]:
+			if side >= rect[1] - EDGE_SLACK_MM and side <= rect[3] + EDGE_SLACK_MM:
+				at_v.append(side)
 	var points: PackedFloat64Array = []
 	for pv: float in at_v:
 		for pu: float in at_u:

@@ -64,8 +64,10 @@ static func _ship_losing_route(sim: Sim, explored: Array[int], index: int) -> in
 
 static func _has_route(sim: Sim, explored: Array[int], ship: ShipState, exit: Vector3,
 		debris: MeltdownDebris) -> bool:
+	# The lips count with the debris (#1952): a route kept open is one a ship
+	# fits through past both.
 	var route: KnownRoute = KnownRoute.find(sim.walls, explored, ship.position, exit, debris,
-		ship.radius)
+		ship.radius, sim.lips)
 	return route.length_mm != EscapePath.UNREACHABLE
 
 

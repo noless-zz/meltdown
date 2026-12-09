@@ -25,6 +25,13 @@ extends RefCounted
 ## change; their centres follow the openings' in `blocked_centres_mm`, so the map
 ## draws a cross at each with no change of its own. With nothing split every node
 ## and every length is what it was before.
+##
+## The lips around the openings are solid (`LevelLips`, #1952): given them, an
+## opening or a box is closed when debris and the lips together leave a ship no
+## room and the lips alone leave it some (`OpeningClearance.debris_closes`), so
+## a route kept open here is one a ship fits through past debris and lips. The
+## lips are built once from the walls by the caller (`Sim.lips` in the tick,
+## `LevelLips.build` elsewhere); with no debris they change nothing.
 
 ## The route's corners in whole millimetres: start, opening centres, exit.
 ## Empty when no route is known.
@@ -44,10 +51,11 @@ var blocked_centres_mm: Array[Vector3i] = []
 ## The route from `from` to the exit `to` through the boxes of `walls` listed in
 ## `explored` (in any order; repeats and indices that are not boxes are ignored),
 ## for a ship of `ship_radius` metres. Debris that is not yet solid blocks
-## nothing; `debris` may be null. No route is known when either point lies in no
+## nothing; `debris` may be null. `lips` are the solid lips of `walls`, or null
+## to test debris alone. No route is known when either point lies in no
 ## explored box or no open opening joins them.
 static func find(walls: BoxUnion, explored: Array[int], from: Vector3, to: Vector3,
-		debris: MeltdownDebris, ship_radius: float) -> KnownRoute:
+		debris: MeltdownDebris, ship_radius: float, lips: LevelLips = null) -> KnownRoute:
 	var route: KnownRoute = KnownRoute.new()
 	if walls == null:
 		return route
@@ -65,7 +73,7 @@ static func find(walls: BoxUnion, explored: Array[int], from: Vector3, to: Vecto
 		maxs.append(EscapePath.to_mm(box.max_corner))
 	var radius_mm: int = roundi(ship_radius * RobotSpawn.SCALE)
 	var points: Array[Vector3i] = [EscapePath.to_mm(from), EscapePath.to_mm(to)]
-	var cuts: Array[Array] = _cuts(mins, maxs, known, debris, radius_mm, points)
+	var cuts: Array[Array] = _cuts(mins, maxs, known, debris, radius_mm, points, lips)
 	var members: Array[Array] = [
 		_parts(cuts, _known_holding(walls, known, points[0]), points[0]),
 		_parts(cuts, _known_holding(walls, known, points[1]), points[1])]
@@ -86,7 +94,8 @@ static func find(walls: BoxUnion, explored: Array[int], from: Vector3, to: Vecto
 			if not known[i] or not known[j]:
 				continue
 			var centre: Vector3i = (low + high) / 2
-			if OpeningClearance.blocked(mins[i], maxs[i], mins[j], maxs[j], debris, radius_mm):
+			if OpeningClearance.debris_closes(mins[i], maxs[i], mins[j], maxs[j], debris, radius_mm,
+					lips):
 				route.blocked_openings.append(opening - 1)
 				route.blocked_centres_mm.append(centre)
 				continue
@@ -118,14 +127,14 @@ static func _known_holding(walls: BoxUnion, known: Array[bool], point_mm: Vector
 ## exit in `ends` when inside it. A door already sealing the box's one opening at
 ## the end of a corridor separates nothing, so it adds no second mark.
 static func _cuts(mins: Array[Vector3i], maxs: Array[Vector3i], known: Array[bool],
-		debris: MeltdownDebris, radius_mm: int, ends: Array[Vector3i]) -> Array[Array]:
+		debris: MeltdownDebris, radius_mm: int, ends: Array[Vector3i], lips: LevelLips) -> Array[Array]:
 	var cuts: Array[Array] = []
 	for i: int in mins.size():
 		var kept: Array[Vector3i] = []
 		cuts.append(kept)
 		if not known[i]:
 			continue
-		var found: Array[Vector3i] = BoxSplit.splits(mins[i], maxs[i], debris, radius_mm)
+		var found: Array[Vector3i] = BoxSplit.splits(mins[i], maxs[i], debris, radius_mm, lips)
 		if found.is_empty():
 			continue
 		var own: Array[Vector3i] = []

@@ -29,9 +29,12 @@ const SLICE_HALF_MM: int = 1
 
 ## The splits that the solid box entries of `debris` make in the box
 ## `box_min`..`box_max` (mm), for a ship of `ship_radius_mm`, by entry index then
-## axis. Empty when `debris` is null or nothing splits the box.
+## axis. Empty when `debris` is null or nothing splits the box. With `lips`, the
+## solid lips around the openings (#1952) count with each entry, as
+## `OpeningClearance.debris_closes` counts them: an entry splits the box when it
+## and the lips together leave no room across it and the lips alone do.
 static func splits(box_min: Vector3i, box_max: Vector3i, debris: MeltdownDebris,
-		ship_radius_mm: int) -> Array[Vector3i]:
+		ship_radius_mm: int, lips: LevelLips = null) -> Array[Vector3i]:
 	var found: Array[Vector3i] = []
 	if debris == null:
 		return found
@@ -42,19 +45,34 @@ static func splits(box_min: Vector3i, box_max: Vector3i, debris: MeltdownDebris,
 		var extent: Vector3i = debris.sizes_mm[index]
 		if not _overlaps(at, extent, box_min, box_max):
 			continue
-		var one: MeltdownDebris = _single(at, extent)
-		for axis: int in 3:
-			if box_max[axis] - box_min[axis] <= 2 * (SLICE_HALF_MM + 1):
-				continue
-			var place: int = _place(at, extent, box_min, box_max, axis)
-			var first_max: Vector3i = box_max
-			first_max[axis] = place + SLICE_HALF_MM
-			var second_min: Vector3i = box_min
-			second_min[axis] = place - SLICE_HALF_MM
-			if OpeningClearance.blocked(box_min, first_max, second_min, box_max, one,
-					ship_radius_mm):
-				found.append(Vector3i(index, axis, place))
+		for cut: Vector2i in _entry_splits(box_min, box_max, at, extent, ship_radius_mm, lips):
+			found.append(Vector3i(index, cut.x, cut.y))
 	return found
+
+
+## The splits one solid box entry centred on `at`, of full size `extent`, makes
+## in the box, as (axis, place), by axis. Remembered on `lips` when given.
+static func _entry_splits(box_min: Vector3i, box_max: Vector3i, at: Vector3i, extent: Vector3i,
+		ship_radius_mm: int, lips: LevelLips) -> Array[Vector2i]:
+	var key: Array = [box_min, box_max, at, extent, ship_radius_mm]
+	if lips != null and lips.split_memo.has(key):
+		return lips.split_memo[key]
+	var cuts: Array[Vector2i] = []
+	var one: MeltdownDebris = _single(at, extent)
+	for axis: int in 3:
+		if box_max[axis] - box_min[axis] <= 2 * (SLICE_HALF_MM + 1):
+			continue
+		var place: int = _place(at, extent, box_min, box_max, axis)
+		var first_max: Vector3i = box_max
+		first_max[axis] = place + SLICE_HALF_MM
+		var second_min: Vector3i = box_min
+		second_min[axis] = place - SLICE_HALF_MM
+		if OpeningClearance.debris_closes(box_min, first_max, second_min, box_max, one,
+				ship_radius_mm, lips):
+			cuts.append(Vector2i(axis, place))
+	if lips != null:
+		LevelLips.remember(lips.split_memo, key, cuts)
+	return cuts
 
 
 ## Which part of a split box `point_mm` lies in, per axis: how many of `cuts`
