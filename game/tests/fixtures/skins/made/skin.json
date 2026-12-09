@@ -64,6 +64,10 @@
 		"miners.albedo": "",
 		"miners.normal": "",
 		"miners.roughness": "",
-		"miners.emission": ""
+		"miners.emission": "",
+		"base_props.albedo": "",
+		"base_props.normal": "",
+		"base_props.roughness": "",
+		"base_props.emission": ""
 	}
 }

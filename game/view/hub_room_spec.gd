@@ -27,7 +27,8 @@ extends RefCounted
 ## A prop may also be a "frame" (#1767): two posts and a head, a doorway.
 ## `side_rooms` are `HubRoomSide`'s (the tavern), `floor_areas` `HubRoomFloor`'s
 ## (where the pilot may walk), and the ids other parts find props by are
-## checked by `HubRoomPlaces`.
+## checked by `HubRoomPlaces`. A prop, detail or station marked `"skin": true`
+## takes the skin pack's `base_props` target (#1991, `HubRoomSkin`).
 
 const DEFAULT_FILE: String = "res://data/hub/room.json"
 const STATION_IDS: Array[String] = ["craft", "fit", "crew", "logbook", "resume", "launch"]
@@ -160,6 +161,8 @@ func _read(data: Dictionary) -> String:
 	if problem == "":
 		problem = HubRoomSight.problem("details", details, stations)
 	if problem == "":
+		problem = HubRoomSkin.problem(materials, props, details, stations)
+	if problem == "":
 		problem = _read_layout(merged["side_rooms"], merged["floor_areas"])
 	return problem
 
@@ -234,11 +237,14 @@ func _read_pieces(key: String, raw: Variant, into: Array[Dictionary]) -> String:
 		if not HubRoomValues.is_vector(rotation, 3, -360.0, 360.0):
 			return "%s: \"rotation_deg\" must be [x, y, z] in degrees" % field
 		var problem: String = _known_material(field + ".material", prop.get("material"))
+		if problem == "" and typeof(prop.get("skin", false)) != TYPE_BOOL:
+			problem = "%s: \"skin\" must be true or false" % field
 		if problem != "":
 			return problem
 		into.append({"id": str(prop.get("id", field)), "shape": str(prop["shape"]),
 			"size": HubRoomValues.vector3(prop["size_m"]), "position": HubRoomValues.vector3(prop["position_m"]),
-			"rotation": HubRoomValues.vector3(rotation), "material": str(prop["material"]), "named": prop.has("id")})
+			"rotation": HubRoomValues.vector3(rotation), "material": str(prop["material"]), "named": prop.has("id"),
+			"skin": prop.get("skin", false)})
 	return ""
 
 
@@ -271,8 +277,11 @@ func _read_stations(raw: Variant) -> String:
 			var problem: String = _known_material("%s.%s" % [field, key], station.get(key, key))
 			if problem != "":
 				return problem
+		if typeof(station.get("skin", false)) != TYPE_BOOL:
+			return "%s: \"skin\" must be true or false" % field
 		stations.append({"id": id, "label": str(station.get("label", id.capitalize())), "position": position,
-			"screen": str(station.get("screen", DEFAULT_SCREEN)), "console": str(station.get("console", DEFAULT_CONSOLE))})
+			"screen": str(station.get("screen", DEFAULT_SCREEN)), "console": str(station.get("console", DEFAULT_CONSOLE)),
+			"skin": station.get("skin", false)})
 	for id: String in STATION_IDS:
 		if not seen.has(id):
 			return "\"stations\" has no \"%s\" station" % id

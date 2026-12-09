@@ -3,7 +3,7 @@
 // uniform) and `hub_room_detail.gdshader` (#1397: many parts merged into one
 // mesh, each vertex carrying its part's values), so a merged detail wears the
 // same way as a part of its own. The including shader's vertex() fills the
-// four varyings below.
+// varyings below.
 
 uniform vec3 albedo : source_color = vec3(0.5);
 uniform float metallic = 0.0;
@@ -22,7 +22,13 @@ uniform float panel_m = 0.0;
 // `albedo` (wear, seams and bare edges still apply), the roughness texture's
 // green channel for `roughness`, and the emission texture adds to the glow.
 // Each is read only when its `skin_use_` flag is set; with none set, as under
-// the pack `default` and on every merged detail, the surface draws as before.
+// the pack `default`, the surface draws as before.
+//
+// One material is shared by many parts, so the part says whether and how the
+// pack reaches it (`skin_rule`, `HubRoomSkin`, #1991): 0 not at all, 1 laid as
+// on a room's inside (`SkinFaceUV`: the walls and floor), 2 laid as on an
+// object seen from outside (`SkinObjectUV`: the props of `base_props`), in the
+// part's own space with its normals leant along the picture.
 uniform bool skin_use_albedo = false;
 uniform bool skin_use_normal = false;
 uniform bool skin_use_roughness = false;
@@ -37,6 +43,7 @@ const float EDGE_M = 0.025;
 const float SEAM_M = 0.008;
 
 #include "res://view/skin_face_uv.gdshaderinc"
+#include "res://view/skin_object_uv.gdshaderinc"
 
 // Position and normal on the part, in metres from its centre; the part's size;
 // 1 when it is a box, whose edges are worn bare.
@@ -44,6 +51,12 @@ varying vec3 local_position;
 varying vec3 local_normal;
 varying vec3 piece_size;
 varying float piece_box;
+// The part's `skin_rule`, and its own x, y and z axes in view space (for the
+// object rule's normal map).
+varying float piece_skin;
+varying vec3 piece_view_x;
+varying vec3 piece_view_y;
+varying vec3 piece_view_z;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + 0.1);
@@ -93,19 +106,37 @@ void fragment() {
 	}
 
 	// The face's own two axes, so a skin lies flat on it in metres, the right
-	// way up and unmirrored from the room's side (#1945, `SkinFaceUV`).
+	// way up and unmirrored from the room's side (#1945, `SkinFaceUV`), or
+	// from outside the part (`SkinObjectUV`).
+	bool skinned = piece_skin > 0.5;
+	bool outside = piece_skin > 1.5;
+	vec3 outward = normalize(local_normal);
 	vec2 skin_uv = skin_face_uv(p, local_normal) / skin_tile;
-	vec3 colour = skin_use_albedo ? texture(skin_albedo, skin_uv).rgb : albedo;
-	float rough = skin_use_roughness ? texture(skin_roughness, skin_uv).g : roughness;
+	if (outside) {
+		skin_uv = skin_object_uv(p, outward) / skin_tile;
+	}
+	vec3 colour = skinned && skin_use_albedo ? texture(skin_albedo, skin_uv).rgb : albedo;
+	float rough = skinned && skin_use_roughness ? texture(skin_roughness, skin_uv).g : roughness;
 	vec3 base = colour * mix(1.0, 0.8, worn) * (1.0 - 0.5 * seams);
 	ALBEDO = mix(base, max(colour * 1.7, vec3(0.55)), bare);
 	METALLIC = mix(metallic, 0.85, bare);
 	ROUGHNESS = clamp(mix(rough + 0.18 * worn, 0.3, bare), 0.05, 1.0);
 	EMISSION = emission_color * emission_energy;
-	if (skin_use_normal) {
+	if (skinned && skin_use_normal && !outside) {
 		NORMAL_MAP = texture(skin_normal, skin_uv).rgb;
 	}
-	if (skin_use_emission) {
+	if (outside && skin_use_normal) {
+		// As `skin_object.gdshader`: a tangent-space normal (green up) leans
+		// the face towards the picture's right by x and its top by y.
+		vec3 skin_right;
+		vec3 skin_up;
+		skin_object_axes(outward, skin_right, skin_up);
+		vec3 right_view = normalize(skin_right.x * piece_view_x + skin_right.y * piece_view_y + skin_right.z * piece_view_z);
+		vec3 up_view = normalize(skin_up.x * piece_view_x + skin_up.y * piece_view_y + skin_up.z * piece_view_z);
+		vec2 lean = texture(skin_normal, skin_uv).xy * 2.0 - 1.0;
+		NORMAL = normalize(NORMAL + lean.x * right_view + lean.y * up_view);
+	}
+	if (skinned && skin_use_emission) {
 		EMISSION += texture(skin_emission, skin_uv).rgb;
 	}
 }

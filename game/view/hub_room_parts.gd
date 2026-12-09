@@ -92,8 +92,11 @@ static func mesh(shape: String, size: Vector3) -> PrimitiveMesh:
 	return box
 
 
+## A part of `shape` filling `size`, placed at `at`. On the worn surface,
+## `skin_rule` says whether and how a pack dressing `look` reaches this part
+## (`HubRoomSkin`): the walls' and floor's rule unless told otherwise.
 static func part(part_name: String, shape: String, size: Vector3, at: Transform3D, look: Material,
-		layers: int) -> MeshInstance3D:
+		layers: int, skin_rule: float = HubRoomSkin.RULE_FACE) -> MeshInstance3D:
 	var instance: MeshInstance3D = MeshInstance3D.new()
 	instance.name = part_name
 	instance.mesh = mesh(shape, size)
@@ -104,6 +107,7 @@ static func part(part_name: String, shape: String, size: Vector3, at: Transform3
 	if look is ShaderMaterial:
 		instance.set_instance_shader_parameter("part_size", size)
 		instance.set_instance_shader_parameter("edge_on", 1.0 if shape == "box" else 0.0)
+		instance.set_instance_shader_parameter("skin_rule", skin_rule)
 	return instance
 
 
@@ -132,7 +136,7 @@ static func shell(spec: HubRoomSpec, surfaces: Dictionary, layers: int) -> Array
 		part("Floor", "box", Vector3(w.x, t, w.z), Transform3D(Basis(), mid - Vector3(0, half.y, 0)),
 			surfaces["floor"], layers),
 		part("Ceiling", "box", Vector3(w.x, t, w.z), Transform3D(Basis(), mid + Vector3(0, half.y, 0)),
-			surfaces["ceiling"], layers),
+			surfaces["ceiling"], layers, HubRoomSkin.RULE_NONE),
 		part("WallLeft", "box", Vector3(t, w.y, w.z), Transform3D(Basis(), mid - Vector3(half.x, 0, 0)), walls, layers),
 		part("WallRight", "box", Vector3(t, w.y, w.z), Transform3D(Basis(), mid + Vector3(half.x, 0, 0)), walls, layers),
 		part("WallFront", "box", Vector3(w.x, w.y, t), Transform3D(Basis(), mid - Vector3(0, 0, half.z)), walls, layers),
@@ -153,12 +157,13 @@ static func station(spec: HubRoomSpec, data: Dictionary, looks: Dictionary, laye
 		node.basis = Basis.looking_at(-to_eye)  # Its back to the eye, so +z faces the pilot.
 	var screen_basis: Basis = Basis(Vector3.RIGHT, deg_to_rad(-35.0))  # Tilted up towards a seated eye.
 	node.add_child(part("Screen", "box", SCREEN_SIZE_M, Transform3D(screen_basis, Vector3.ZERO),
-		looks[data["screen"]], layers))
+		looks[data["screen"]], layers, HubRoomSkin.RULE_NONE))
 	var pedestal_top: float = -PEDESTAL_GAP_M
 	var pedestal_bottom: float = -spec.eye_height - at.y
 	var height: float = maxf(pedestal_top - pedestal_bottom, 0.05)
 	node.add_child(part("Pedestal", "box", Vector3(PEDESTAL_SIZE_M.x, height, PEDESTAL_SIZE_M.y),
-		Transform3D(Basis(), Vector3(0.0, pedestal_bottom + height * 0.5, 0.0)), looks[data["console"]], layers))
+		Transform3D(Basis(), Vector3(0.0, pedestal_bottom + height * 0.5, 0.0)), looks[data["console"]], layers,
+		HubRoomSkin.rule(data)))
 	var label: Label3D = Label3D.new()
 	label.name = "Label"
 	label.text = data["label"]
