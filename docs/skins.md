@@ -195,9 +195,11 @@ robots' rule too, laid in the gun's own space with the muzzle at the gun's front
 - A pack may give `weapons` no colour values (`"values": {"weapons": {}}` or nothing); one
   that does is refused.
 
-The guns on the ship at the home base do not take the image yet: they are drawn with the
-hull's trim and accent and follow the `ship_hull` target until a later part gives them
-their own material (#2012).
+The guns fitted on the ship at the home base take the image too (#2012): each fitted
+primary and secondary is laid by the same rules, in its own space with its mount as the
+centre and the ship's nose as the muzzle. They are only a few centimetres across, so a
+repeat of 25 cm shows only a small part of the image on each. Utility pieces on the ship
+keep the hull's trim and take no image.
 
 `game/view/skin_object.gdshader` lays the image on a gun (`WeaponSkin` in GDScript) and
 `game/view/skin_shot.gdshader` on a shot (`ShotSkin`). The skin preview's `weapons` view
