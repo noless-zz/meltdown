@@ -21,7 +21,8 @@ extends RefCounted
 ## without a choice.
 ##
 ## The end-of-level bookkeeping (banking, settling a choice, a won or lost
-## run and the next seed) lives in `RunOutcome` (#1284).
+## run and the next seed) lives in `RunOutcome` (#1284), a run's start in
+## `RunStart` and its resume in `RunSuspend` (#2029).
 ##
 ## It sits beside `main.gd` because it reads the `net/` session's outcome and
 ## `collected` counts; it only hands back a level source for `main.gd` (MP-2).
@@ -94,25 +95,7 @@ func _init(run_seed: int, p_store: ProfileStore = null, p_pick_seed: Callable = 
 ## kind not offered is logged and the seeded pick flown. False, with `error`
 ## set and no run, when the run data file is rejected. `counted` false: #1920's restart.
 func start(run_seed: int, first: String = "", counted: bool = true) -> bool:
-	var plan: RunPlan = RunPlan.build(run_seed, run_text, profile.stats.runs_won if profile != null else 0)
-	if plan.error != "":
-		error = "%s rejected: %s" % [RUN_FILE, plan.error]
-		print("%s: %s" % [LOG_PREFIX, error])
-		state = null
-		return false
-	if plan.warning != "":
-		print("%s: %s: %s" % [LOG_PREFIX, RUN_FILE, plan.warning])
-	state = RunState.new(plan, shafts, null, first)
-	if state.error != "":
-		print("%s %d: %s" % [LOG_PREFIX, run_seed, state.error])
-		state.error = ""
-	error = ""
-	escape_taken = false
-	print("%s %d: %d levels, flying level 1 through %s (seed %d)" % [LOG_PREFIX, run_seed, plan.level_count(),
-		state.first_shaft() if state.first_shaft() != "" else "no shaft", state.current_level_seed()])
-	if counted:
-		stats.run_started(profile, store)
-	return true
+	return RunStart.start(self, run_seed, first, counted)  # #2029.
 
 
 ## Reads the crew roles from `text`, the roles file's text (tests hand in
@@ -217,22 +200,7 @@ static func ends_level(outcome: int, hull: float) -> bool:
 ## `collected` counts and `rescued` miners. Moves the run on as the class
 ## comment says and returns the level source to fly next.
 func after_level(outcome: int, hull: float, collected: Dictionary, rescued: int = 0) -> String:
-	if not active():
-		return ""
-	if outcome == ExitRule.Outcome.ESCAPED and escape_taken:
-		escape_taken = false
-		RunOutcome.settle_choice(self)
-	elif outcome == ExitRule.Outcome.ESCAPED:
-		RunOutcome.bank(self, collected, rescued)
-		RunOutcome.settle_choice(self)
-		if state.won:
-			RunOutcome.win(self)
-		else:
-			print("%s %d: level %d escaped, flying level %d (seed %d)" % [LOG_PREFIX, state.plan.run_seed,
-				state.level_index, state.current_depth(), state.current_level_seed()])
-	elif hull <= 0.0:
-		RunOutcome.lose(self, "lost")
-	return level_source()
+	return RunOutcome.after_level(self, outcome, hull, collected, rescued)  # #2029.
 
 
 ## The menu's "Return to base" (#1246, RUN-7, CRF-2): ends the run as a
@@ -271,17 +239,7 @@ func suspend() -> bool:
 ## before (#1107); its choice still due takes the first offered shaft. False,
 ## with `error` set, when the save does not fit the run file or shafts.
 func resume(saved: RunSave) -> bool:
-	var resumed: RunState = RunSuspend.rebuild(self, saved)
-	if resumed == null:
-		return false
-	state = resumed
-	error = ""
-	escape_taken = false
-	suspended = false
-	RunOutcome.settle_choice(self)
-	print("%s %d resumed on level %d (seed %d)" % [LOG_PREFIX, state.plan.run_seed, state.current_depth(),
-		state.current_level_seed()])
-	return true
+	return RunSuspend.resume(self, saved)  # #2029.
 
 
 ## Starts a new run with a newly picked seed: the hub's launch after a suspend.
