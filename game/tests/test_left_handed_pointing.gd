@@ -5,11 +5,11 @@ extends RefCounted
 ## read the pointing hand's stick, lower button and aim, which is the left
 ## hand's (left stick, X) in left-handed mode and the right hand's (right
 ## stick, A) otherwise; the other hand's twin does nothing there; and the menu
-## tap and the reset hold stay on the left menu button in both modes.
+## tap and the reset hold stay on the left menu button in both modes. The base
+## and end screen cases are in `test_left_handed_pointing_base.gd` (#2033); the
+## helpers here are shared with it and with other pointing tests.
 
 const Menu := preload("res://tests/test_dev_menu_wiring.gd")
-const Stations := preload("res://tests/test_hub_stations.gd")
-const HubMain := preload("res://tests/test_hub_wiring.gd")
 const RIG_SCENE: String = "res://xr/xr_rig.tscn"
 const RUN_SEED: int = 12345
 const PINNED_OFFER: Array[String] = ["crawl", "steady", "deep"]
@@ -211,93 +211,3 @@ static func _check_shaft_choice(rig: Node3D, hand: String) -> String:
 static func _hub_frame(hub: HubWiring, values: Dictionary) -> void:
 	hub.read(values)
 	hub.update(false, Transform3D.IDENTITY, 1.0 / 60.0)
-
-
-func test_the_base_is_stepped_pointed_and_confirmed_by_the_pointing_hand() -> String:
-	var problem: String = ""
-	for hand: String in HANDS:
-		var rig: Node3D = _rig(hand)
-		var hub: HubWiring = HubWiring.new()
-		hub.panel = HubPanel.new()
-		hub.text = Stations._hub(Stations._rich_profile())
-		hub.stations = Stations._open(hub.text)
-		hub.room = hub.stations.get_parent() as HubRoom
-		hub.aiming.rig = rig
-		problem = _check_base(hub, rig, hand)
-		Stations._free(hub.stations)
-		hub.panel.free()
-		rig.free()
-		if problem != "":
-			return "%s hand: %s" % [hand, problem]
-	return ""
-
-
-static func _check_base(hub: HubWiring, rig: Node3D, hand: String) -> String:
-	var stations: HubStations = hub.stations
-	var passed: Dictionary = hub.read(_values(hand, Vector2(1.0, 0.0), true))
-	if passed[hand + "_stick"] != Vector2.ZERO or not (passed["buttons"] as Dictionary).is_empty():
-		return "the open base passed %s on to the ship" % passed
-	_hub_frame(hub, _values(hand))
-	var first: String = stations.highlighted_id()
-	_hub_frame(hub, _values(_other(hand), Vector2(1.0, 0.0)))
-	_hub_frame(hub, _values(hand))
-	if stations.highlighted_id() != first:
-		return "the other hand's stick stepped the stations"
-	_hub_frame(hub, _values(hand, Vector2(1.0, 0.0)))
-	_hub_frame(hub, _values(hand))
-	if stations.highlighted_id() == first:
-		return "the pointing hand's stick did not step the stations"
-	# Each hand points at a different station: only the pointing hand's is picked.
-	var points: Dictionary[String, Vector3] = hub.room.station_points()
-	var side: float = -0.2 if hand == AimHand.LEFT else 0.2
-	AimHand.script_pose(rig, hand, _aim(Vector3(side, -0.4, -0.3), points["logbook"]))
-	AimHand.script_pose(rig, _other(hand), _aim(Vector3(-side, -0.4, -0.3), points["crew"]))
-	_hub_frame(hub, _values(hand))
-	if stations.highlighted_id() != "logbook":
-		return "pointing picked %s, not the pointing hand's logbook" % stations.highlighted_id()
-	_hub_frame(hub, _values(_other(hand), Vector2.ZERO, true))
-	_hub_frame(hub, _values(hand))
-	if stations.in_use != "":
-		return "the other hand's lower button took %s into use" % stations.in_use
-	_hub_frame(hub, _values(hand, Vector2.ZERO, true))
-	if stations.in_use != "logbook":
-		return "the pointing hand's lower button took '%s' into use, not the logbook" % stations.in_use
-	return ""
-
-
-func test_the_end_screens_press_is_the_pointing_hands_lower_button() -> String:
-	var wiring: DestroyedWiring = DestroyedWiring.new()
-	if wiring.restart_button() != DestroyedWiring.RESTART_BUTTON:
-		return "without a rig the restart button is %s" % wiring.restart_button()
-	var problem: String = ""
-	for hand: String in HANDS:
-		var runs: RefCounted = HubMain.new()
-		var main: Node = runs.call("_run_main")
-		(main.get("mapping") as ThumbstickMapping).left_handed = hand == AimHand.LEFT
-		problem = _check_end_screen(runs, main, hand)
-		runs.call("_done", main)
-		if problem != "":
-			return "%s hand: %s" % [hand, problem]
-	return ""
-
-
-## Loses the run's ship in the real main scene, then presses each hand's lower
-## button once the prompt shows: only the pointing hand's opens the base.
-static func _check_end_screen(runs: RefCounted, main: Node, hand: String) -> String:
-	var hub: HubWiring = main.get("hub")
-	var destroyed: DestroyedWiring = main.get("destroyed")
-	if destroyed.restart_button() != AimHand.confirm_button(hand):
-		return "the restart button is %s" % destroyed.restart_button()
-	runs.call("_fly", main, 0.1)
-	var lost: LocalSession = main.get("session")
-	lost.sim.ships[0].hull = 0.0
-	runs.call("_fly", main, 5.0)
-	runs.call("_fly", main, HubMain.FRAME, {AimHand.confirm_button(_other(hand)): true})
-	runs.call("_fly", main, HubMain.FRAME)
-	if hub.is_open() or not destroyed.end_screen_up():
-		return "the other hand's lower button answered the end screen"
-	runs.call("_fly", main, HubMain.FRAME, {AimHand.confirm_button(hand): true})
-	runs.call("_fly", main, HubMain.FRAME)
-	if not hub.is_open() or main.get("session") != lost:
-		return "the pointing hand's lower button did not open the base (open %s)" % hub.is_open()
-	return ""

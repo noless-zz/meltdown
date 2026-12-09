@@ -32,11 +32,12 @@ extends SceneTree
 
 const SeedSweep := preload("res://tests/seed_sweep.gd")
 const Losses := preload("res://tests/bot_sweep_losses.gd")
+const Summary := preload("res://tests/bot_escape_summary.gd")
 ## Reads the data files and builds the levels, shared with `bot_run_sweep.gd`.
 const Levels := preload("res://tests/bot_sweep_levels.gd")
 const SHIP_TUNING_PATH: String = Levels.SHIP_TUNING_PATH
 const DEBRIS_FILE: String = Levels.DEBRIS_FILE
-const SUMMARY_TAG: String = "MELTDOWN_BOT_ESCAPE"
+const SUMMARY_TAG: String = Summary.SUMMARY_TAG
 ## G3's bar (DEV-6).
 const REQUIRED_RATE: float = 0.95
 ## Ten minutes of flight: the countdown is at most a few minutes even scaled
@@ -52,35 +53,8 @@ class BotSource extends ShipInputSource:
 		return bot.next_input(tick) if bot != null else ShipInput.new()
 
 
-## How one seed went. `outcome` is an `ExitRule.Outcome` name, or "NO_LEVEL"
-## and "NO_REACTOR" for seeds that were never flown.
-class SeedResult extends RefCounted:
-	var level_seed: int = 0
-	var outcome: String = ""
-	var tick: int = 0
-	var cleared: bool = false
-	var escaped: bool = false
-	var reason: String = ""
-	## `Sim.state_hash` where the flight stopped; 0 for a seed never flown.
-	var state_hash: int = 0
-	## Robots the level spawned that were no longer alive where the flight stopped.
-	var robots_destroyed: int = 0
-	## Whether the flight stopped because the ship's hull reached zero.
-	var destroyed: bool = false
-	## Robots alive and awake where the flight stopped (#534).
-	var awake: int = 0
-	## The ship's hull where the flight stopped; the run sweep compares it
-	## between a plain and a fitted ship (#1091, CRW-3).
-	var hull: float = 0.0
-
-	func line() -> String:
-		return "seed %d: %s at tick %d: %s" % [level_seed, outcome, tick, reason]
-
-	## Where the flight ended, in full, so two flights of one seed can be
-	## compared without flying a whole sweep twice (#1483, ARC-2).
-	func describe() -> String:
-		return "seed %d: %s tick %d hash %d hull %.3f robots destroyed %d awake %d" % [level_seed,
-				outcome, tick, state_hash, hull, robots_destroyed, awake]
+## How one seed went; its own file since #2033, so the sweep stays under 300 lines.
+const SeedResult := preload("res://tests/bot_escape_seed_result.gd")
 
 
 ## Every seed `run` flew in this process, by `_key`, so a test that needs one
@@ -235,27 +209,9 @@ static func run(first_seed: int, count: int, with_robots: bool = false,
 	return result
 
 
-## `MELTDOWN_BOT_ESCAPE {"seeds":N,"cleared":C,"escaped":E,"looped":L,"rate":r}`,
-## the rate to four places so the line is the same on every machine. With
-## robots, `,"robots_destroyed":D,"lost_before_reactor":B,"timed_out":T,"robots":true`
-## follows the rate, so a robot run's line can never be read as the G3 number
-## and says how the uncleared seeds ended, then when the lost ones died and the
-## median of robots awake then (#534); `,"debris":true` follows when debris was
-## placed, and `,"preset_1":true` last when the bot flew in preset-1 mode (#1609).
+## The summary line, as `bot_escape_summary.gd` writes it (#2033).
 static func summary(result: Dictionary) -> String:
-	var line: String = '%s {"seeds":%d,"cleared":%d,"escaped":%d,"looped":%d,"rate":%.4f' % [
-			SUMMARY_TAG, result["seeds"], result["cleared"], result["escaped"],
-			result.get("looped", 0), result["rate"]]
-	if result.get("robots", false):
-		line += ',"robots_destroyed":%d,"lost_before_reactor":%d,"timed_out":%d,"robots":true' % [
-				result.get("robots_destroyed", 0), result.get("lost_before_reactor", 0),
-				result.get("timed_out", 0)]
-		line += Losses.summary_fields(result.get("lost", [] as Array[Dictionary]))
-	if result.get("debris", false):
-		line += ',"debris":true'
-	if result.get("preset_1", false):
-		line += ',"preset_1":true'
-	return line + "}"
+	return Summary.summary(result)
 
 
 ## The run's extras, which do not belong in the machine-read summary line.
