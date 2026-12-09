@@ -75,11 +75,12 @@ func look() -> Dictionary:
 ## Redraws the map from the boxes of `union` listed in `explored`, and the
 ## boxes in `revealed` (a Surveyor's reveal, #1393) dimmer, fitted together.
 func build(union: BoxUnion, explored: Array[int], revealed: Array[int] = []) -> void:
-	var points: PackedVector3Array = MapWireframe.segments(union, explored)
+	var outlines: Dictionary = MapWireframe.outlines(union, explored)
+	var points: PackedVector3Array = MapWireframe.joined(outlines, explored)
 	var dim: PackedVector3Array = MapWireframe.segments(union, revealed) if not revealed.is_empty() \
 		else PackedVector3Array()
 	_overlays.set_explored(union, explored)
-	_draw_in.note(union, explored, revealed, points, dim)
+	_draw_in.note(union, explored, revealed, points, dim, outlines)
 	_fit = fit_transform(points + dim, float(_look["size_m"]))
 	_lines.mesh = _draw_in.mesh(float(_look["size_m"]), _look, _fit)
 	_overlays.rebuild_meshes(_look)

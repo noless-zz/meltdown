@@ -122,6 +122,22 @@ static func outline_fitted(fit: Transform3D, points: PackedVector3Array, look: D
 	return mesh
 
 
+## Puts the partly drawn lines `drawing` (level space, fitted by `fit`) into
+## `mesh` from `outline_fitted` in place of its last ones, leaving its other
+## surfaces as they are, so a draw-in's frame only redoes the lines still
+## growing (#2032). They share the explored lines' material, as there.
+static func set_drawing(mesh: ArrayMesh, fit: Transform3D, drawing: PackedVector3Array, look: Dictionary) -> void:
+	var old: int = mesh.surface_find_by_name(DRAWING_SURFACE)
+	if old >= 0:
+		mesh.surface_remove(old)
+	if drawing.is_empty():
+		return
+	var explored: int = mesh.surface_find_by_name(EXPLORED_SURFACE)
+	var material: Material = mesh.surface_get_material(explored) if explored >= 0 \
+		else glow(look["line_color"], float(look["line_energy"]))
+	_add_lines(mesh, fit * drawing, DRAWING_SURFACE, material)
+
+
 ## Segments in the surface `surface` of `mesh` (0 when it has none), so a
 ## test or check can count explored and revealed lines apart.
 static func segments_in(mesh: ArrayMesh, surface: String) -> int:
