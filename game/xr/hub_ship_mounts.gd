@@ -13,10 +13,21 @@ extends Node3D
 ## It draws the hub text's `ship_mounts()` data and nothing else: it reads no
 ## profile, writes no simulation state (MP-2) and reads no comfort setting
 ## (ARC-3). Each mark and piece is made once and then only shown or hidden.
+##
+## A fitted primary or secondary is a gun, so its piece wears the gun body's
+## material (`WeaponSkin`) and a skin pack's `weapons` target dresses it, not
+## the hull's trim (#2012, SKN-1, SKN-6): one material per gun kind, made with
+## the mounts and shared by both slots of the kind (PRF-4), in the values of
+## the look's material for that kind, so under `default` it draws as before.
+## The picture is laid in the gun's own space: the mount's point is its
+## origin and the ship's axes its own, so the muzzle points to the nose (-Z).
+## Utility pieces keep the hull's material.
 
 const NODE_NAME: String = "Mounts"
 ## The selected slot's mark against the others'.
 const SELECTED_GROW: float = 1.6
+## The mount kinds whose fitted piece is a gun, dressed by the `weapons` target.
+const GUN_KINDS: Array[String] = ["primary", "secondary"]
 
 ## Slot name to its mark and to its fitted piece.
 var marks: Dictionary[String, MeshInstance3D] = {}
@@ -30,6 +41,8 @@ var _mounts: Dictionary
 var _layers: int
 var _mark: StandardMaterial3D
 var _chosen: StandardMaterial3D
+## Gun kind to the one body material its fitted pieces share.
+var _guns: Dictionary[String, ShaderMaterial] = {}
 
 
 ## The mounts hung on `room`'s ship, or null when the room has no ship or its
@@ -69,12 +82,28 @@ func _init(look: ShipLook, chosen_color: Color, layers: int) -> void:
 	_layers = layers
 	_mark = _flat(look.material(_mounts["mark"]).albedo_color)
 	_chosen = _flat(chosen_color)
+	for kind: String in GUN_KINDS:
+		if (_mounts["kinds"] as Dictionary).has(kind):
+			_guns[kind] = WeaponSkin.make_material(_body_of(look.material(_mounts["kinds"][kind]["material"])))
 
 
-## The materials the marks swap between, made with the mounts, so
-## `HubCensus` counts them before a mark first wears the chosen one.
+## The materials the marks swap between and the guns' bodies, made with the
+## mounts, so `HubCensus` counts them before a mark first wears the chosen
+## one or a gun is first fitted.
 func kept_materials() -> Array[Material]:
-	return [_mark, _chosen]
+	var kept: Array[Material] = [_mark, _chosen]
+	for kind: String in GUN_KINDS:
+		if _guns.has(kind):
+			kept.append(_guns[kind])
+	return kept
+
+
+## The body material the fitted pieces of `kind` wear: the guns' shared one
+## for a gun kind, the look's own otherwise.
+func material_of(kind: String) -> Material:
+	if _guns.has(kind):
+		return _guns[kind]
+	return _look.material(_mounts["kinds"][kind]["material"])
 
 
 ## Shows `drawing` (`HubFitMounts.drawing`): a mark per mount while marked,
@@ -148,7 +177,9 @@ func _piece_for(slot: String, mount: Dictionary) -> MeshInstance3D:
 		var piece: MeshInstance3D = _mesh("Fitted_%s" % _safe(slot), spec["shape"])
 		var turn: Vector3 = (spec["turn"] as Vector3) * (PI / 180.0)
 		piece.transform = Transform3D(Basis.from_euler(turn) * Basis.from_scale(spec["size"]), spec["offset"])
-		piece.material_override = _look.material(spec["material"])
+		piece.material_override = material_of(mount["kind"])
+		if _guns.has(mount["kind"]):
+			WeaponSkin.lay(piece, Transform3D(piece.transform.basis, Vector3.ZERO))
 		pieces[slot] = piece
 	return pieces[slot]
 
@@ -161,6 +192,11 @@ func _mesh(node_name: String, shape: String) -> MeshInstance3D:
 	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(made)
 	return made
+
+
+## A look material's values in `WeaponSkin`'s body form.
+static func _body_of(material: StandardMaterial3D) -> Dictionary:
+	return {"albedo": material.albedo_color, "roughness": material.roughness, "metallic": material.metallic}
 
 
 static func _safe(slot: String) -> String:

@@ -16,7 +16,9 @@ under every pack (SKN-2). On the reactor a pack dresses only the machine's metal
 pulse, light and the wreck's flames are drawn by the game, and its wreck stays dark under
 any pack. On the guns a pack dresses only their metal bodies, and on a shot only the
 brightness along its core: every gun's glow and every shot's colour, trail and muzzle flash
-are drawn by the game, so each gun's shot is still known. The look the game
+are drawn by the game, so each gun's shot is still known. On the exit a pack dresses
+the iris's blades and only the brightness of the sign's ring: the ring's colour, the EXIT
+text and how far the iris stands open are the game's (#1989). The look the game
 ships with is the pack `default`, in `game/data/skins/default`.
 
 `skin.json` names the pack and, for every slot it fills, the file and where it came from:
@@ -58,6 +60,7 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `weapons` | the dropped guns' bodies and the shots' cores | 256 x 256 | 0.25 m |
 | `pickups` | the component heaps' bodies and the salvage ring | 256 x 256 | 0.25 m |
 | `hazards` | fallen rock and slabs of cave-ins and debris, the pattern on a fire | 256 x 256 | 1 m |
+| `exit` | the exit iris's blades, the pattern on the exit sign's ring | 256 x 256 | 0.5 m |
 
 ### How the image lies on the home base walls and floor
 
@@ -195,9 +198,11 @@ robots' rule too, laid in the gun's own space with the muzzle at the gun's front
 - A pack may give `weapons` no colour values (`"values": {"weapons": {}}` or nothing); one
   that does is refused.
 
-The guns on the ship at the home base do not take the image yet: they are drawn with the
-hull's trim and accent and follow the `ship_hull` target until a later part gives them
-their own material (#2012).
+The guns fitted on the ship at the home base take the image too (#2012): each fitted
+primary and secondary is laid by the same rules, in its own space with its mount as the
+centre and the ship's nose as the muzzle. They are only a few centimetres across, so a
+repeat of 25 cm shows only a small part of the image on each. Utility pieces on the ship
+keep the hull's trim and take no image.
 
 `game/view/skin_object.gdshader` lays the image on a gun (`WeaponSkin` in GDScript) and
 `game/view/skin_shot.gdshader` on a shot (`ShotSkin`). The skin preview's `weapons` view
@@ -267,6 +272,42 @@ by every entry in it). The skin preview's `hazards` view shows two burning fires
 rock and block and a rock and block about to fall, with the test picture on them under
 `--test-image`.
 
+### How the image lies on the exit
+
+The way out is a pressure iris of metal blades standing in the wall behind the ship's
+start, inside the ring of the exit sign (#1989, proposed SKN-6):
+
+- **On the iris's blades the image follows the robots' rule, laid in each blade's own
+  space.** On a blade's broad faces the image's top runs across the blade's width and it
+  reads unmirrored from either side; it turns with the blade as the iris opens and shuts.
+  One repeat covers 50 cm each way, counted from the blade's centre; a blade is about
+  2.3 m long and 90 cm wide.
+- **On the sign's ring the image is laid round the ring, as on the hull round the
+  body.** Left to right in the image runs round the ring, clockwise as seen from inside the
+  mine, from its top; top to bottom runs over the tube from its outer edge, across its
+  face, to its inner edge. So at the ring's top, seen from the mine, the image stands
+  upright and reads unmirrored; at its bottom it stands on its head, as a picture wrapped
+  round a ring does. Round the ring it fits a whole number of times (25 on the 2 m ring),
+  so it meets itself without a seam; over the tube it meets itself at the back, in the
+  wall.
+- **On the ring the image only sets its brightness**, as on the salvage ring: where the
+  colour image is black the ring's green is dimmed to three quarters, where it is white it
+  is at full, and its colour never changes. The ring is the escape cue's light
+  (`exit_color` in `game/view/escape_cue_look.json`) and is unshaded, so the normal,
+  roughness and emission images do not reach it, and the EXIT text above it never takes
+  the pack. The tube is 8 cm thick, so the image shows there as light and dark flecks.
+- **Open and shut read apart under any pack.** How far the iris stands open is its blades'
+  turn, which no pack changes: shut, the blades close the ring; open, they lie round its
+  rim and leave it clear, with the lit ring round them either way.
+- A pack may give `exit` no colour values (`"values": {"exit": {}}` or nothing); one that
+  does is refused.
+
+`game/view/skin_object.gdshader` lays the image on the blades (`ExitSkin.blade_material`,
+one material per iris) and `game/view/skin_exit_ring.gdshader` on the ring
+(`ExitSkin.ring_uv` holds its rule in GDScript). The skin preview's `exit` view shows a
+shut and an open iris in their signs on the mine room's far wall, with the test picture on
+them under `--test-image`.
+
 `game/view/skin_object.gdshader` lays the image on a heap (`WeaponSkin`'s material under the
 `pickups` target) and `game/view/skin_ring.gdshader` on the ring (`RingSkin`), one material
 shared by every ring. The skin preview's `pickups` view shows a heap of every kind, a
@@ -275,7 +316,7 @@ one within it, with the test picture on them under `--test-image`.
 
 Each target takes four textures: `albedo` (colour), `normal` (a tangent-space normal map),
 `roughness` (greyscale, black glossy, white matt) and `emission` (black except what
-glows). A pack that fills all forty slots at these sizes uses about 53.3 MiB of
+glows). A pack that fills all forty-four slots at these sizes uses about 54.7 MiB of
 the 64 MiB budget (`max_pack_bytes`).
 
 ## Make a pack on your PC
@@ -439,11 +480,13 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   to the level's +Z (in the tunnel view, back towards the camera). On the robots every
   arrow on a side points up, and on a robot's top it points the way the robot faces; on
   the reactor's ribs and pipes and on a gun's sides every arrow points up and every F reads
-  normally; along a shot only light and dark stripes show. It is drawn by the game
+  normally; along a shot only light and dark stripes show. On the exit's blades every
+  arrow points across the blade, and on the exit ring's top only light and dark flecks
+  show (the tube is narrower than the arrow). It is drawn by the game
   (`game/view/skin_test_image.gd`) and saved as the pack `test_image` in the game's own
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
   acceptance step shows it on the mine tunnel, the robots, the reactor, the guns and
-  shots, the component heaps and rings, the hazards, the mine room and
+  shots, the component heaps and rings, the hazards, the exit, the mine room and
   both home base views (`skin_preview_test_image_*` screenshots).
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
@@ -472,7 +515,9 @@ godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\pat
   view has fires and fallen and falling rock and blocks (props of kind `hazard`, id
   `fire`, `rock`, `block`, `falling_rock` or `falling_block`; a block's side is twice its
   `"radius"`), so you can check a fire still burns blue and a warning still glows
-  through your pack.
+  through your pack. The exit view has the exit sign and its iris twice on the room's far
+  wall (props of kind `exit`, id `shut` or `open`), so you can check the ring still glows
+  green and a shut iris still reads apart from an open one through your pack.
 
 The pack is loaded exactly as the game loads it, so a pack the game would refuse is refused
 here too: the caption shows the reason and the preview carries on with `default` (SKN-3).

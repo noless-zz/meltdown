@@ -9,7 +9,9 @@ extends Node3D
 ## flies out through it the way they came in. Its look comes from
 ## `res://view/escape_cue_look.json` (ARC-4). It is handed a pose and reads
 ## nothing of the simulation (MP-2). The ring is unshaded and casts no light,
-## so it costs no more than a few hundred triangles (PRF-2).
+## so it costs no more than a few hundred triangles (PRF-2). A skin pack's
+## `exit` target lays a brightness pattern round the ring, never its colour,
+## and never reaches the text (`ExitSkin`, #1989).
 
 const NODE_NAME: String = "ExitMarker"
 const RING_NAME: String = "Ring"
@@ -27,9 +29,9 @@ func _init(look: Dictionary = EscapeCueLook.shared()) -> void:
 	name = NODE_NAME
 	var radius: float = float(look["exit_ring_radius_m"])
 	var thickness: float = float(look["exit_ring_thickness_m"])
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = look["exit_color"]
+	# Unshaded in the cue's colour; a skin pack's `exit` target only patterns
+	# its brightness, laid round the ring (#1989).
+	var material: ShaderMaterial = ExitSkin.ring_material(look["exit_color"], radius, thickness / 2.0)
 	var torus: TorusMesh = TorusMesh.new()
 	torus.inner_radius = radius - thickness / 2.0
 	torus.outer_radius = radius + thickness / 2.0

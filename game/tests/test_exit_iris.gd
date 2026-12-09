@@ -192,13 +192,17 @@ func test_it_costs_one_mesh_no_light_and_does_not_flash() -> String:
 	var iris: ExitIris = _iris()
 	var meshes: Array[Node] = iris.find_children("*", "GeometryInstance3D", true, false)
 	var lights: Array[Node] = iris.find_children("*", "Light3D", true, false)
-	var material: StandardMaterial3D = (iris.blades.multimesh.mesh as BoxMesh).material as StandardMaterial3D
+	# Lit metal a skin pack dresses (#1989): the object shader, which draws no
+	# glow of its own and is shaded per pixel.
+	var material: ShaderMaterial = (iris.blades.multimesh.mesh as BoxMesh).material as ShaderMaterial
+	var code: String = material.shader.code if material != null else ""
 	var problem: String = ""
 	if iris.triangle_count() > 400 or iris.blades.multimesh.mesh.get_faces().size() / 3 != ExitIris.TRIANGLES_PER_BLADE:
 		problem = "the iris draws %d triangles" % iris.triangle_count()
 	elif meshes.size() != 1 or not lights.is_empty():
 		problem = "the iris has %d meshes and %d lights" % [meshes.size(), lights.size()]
-	elif material.emission_enabled or material.shading_mode != BaseMaterial3D.SHADING_MODE_PER_PIXEL:
+	elif material.shader != WeaponSkin.SHADER or code.contains("unshaded") \
+			or material.get_shader_parameter("skin_use_emission") == true:
 		problem = "the blades glow or are unshaded instead of lit metal (GFX-2)"
 	elif iris.blades.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 		problem = "the iris casts shadows"

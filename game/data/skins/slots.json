@@ -64,6 +64,12 @@
 			"tile_m": 1.0,
 			"texture_px": 256,
 			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"exit": {
+			"material": "exit",
+			"tile_m": 0.5,
+			"texture_px": 256,
+			"textures": ["albedo", "normal", "roughness", "emission"]
 		}
 	}
 }
