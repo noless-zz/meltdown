@@ -52,6 +52,25 @@ func test_a_load_exactly_on_the_budget_passes() -> String:
 	return "" if outcome[0] == AcceptanceReport.RESULT_PASS else "judged %s" % [outcome]
 
 
+func test_the_confirm_to_first_frame_time_at_depth_8_is_logged() -> String:
+	var deep: Dictionary = _timing("run 4 level 8 seed 11", 1.0, 2.0, 0.1)
+	deep[LevelLoadTiming.DEPTH] = 8
+	var deeper: Dictionary = _timing("run 8 level 8 seed 12", 1.0, 3.0, 0.1)
+	deeper[LevelLoadTiming.DEPTH] = 8
+	var shallow: Dictionary = _timing("run 4 level 5 seed 13", 1.0, 5.0, 0.1)
+	shallow[LevelLoadTiming.DEPTH] = 5
+	var measurements: Dictionary = {}
+	var outcome: Array = _judge([deep, deeper, shallow] as Array[Dictionary], 8.0, measurements)
+	var want: float = snappedf(4.1 + 1.0 / 72.0, 0.001)  # The slowest depth-8 load and the confirm's dark frame.
+	if outcome[0] != AcceptanceReport.RESULT_PASS or measurements.get("confirm_to_first_frame_s") != want:
+		return "judged %s, measured %s, wanted %s" % [outcome, measurements, want]
+	if not str(outcome[1]).contains("confirm to first frame at depth 8") or not str(outcome[1]).contains("8.0 s"):
+		return "the message does not log the confirm time against PRF-7: %s" % outcome[1]
+	measurements = {}
+	_judge([shallow] as Array[Dictionary], 8.0, measurements)
+	return "" if not measurements.has("confirm_to_first_frame_s") else "logged with no depth-8 load: %s" % measurements
+
+
 func test_no_loads_fail() -> String:
 	var outcome: Array = _judge([] as Array[Dictionary], 8.0, {})
 	return "" if outcome[0] == AcceptanceReport.RESULT_FAIL else "judged %s" % [outcome]

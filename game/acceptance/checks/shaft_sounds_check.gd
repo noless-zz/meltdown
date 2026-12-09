@@ -66,6 +66,7 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	_frames(main, {}, HOLD_FRAMES)
 	_frames(main, {DestroyedWiring.RESTART_BUTTON: true}, 1)
 	var heard: Array[String] = choice.sounds.requested.duplicate()
+	AcceptanceShaftChoiceCheck.after_confirm(main)  # Lets the chosen level build, so no build waits past the step (#1980).
 	measurements["shaft_sounds"] = ",".join(heard)
 	if choice.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "A did not take the highlighted shaft; heard %s" % [heard]]

@@ -135,6 +135,7 @@ static func _at_the_shaft_choice(main: Node, rig: Node, mapping: ThumbstickMappi
 	AimHand.clear_scripted(rig)
 	if choice.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "the left hand's X on shaft %s took nothing, left-handed" % first]
+	AcceptanceShaftChoiceCheck.after_confirm(main)  # Lets the chosen level build, so no build waits past the step (#1980).
 	measurements["shaft_taken"] = first
 	return [AcceptanceReport.RESULT_PASS, ""]
 

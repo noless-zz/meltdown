@@ -15,6 +15,14 @@ extends RefCounted
 ## `main.gd`'s wirings (`meltdown`) after the scene is ready. It builds a new
 ## session through `LevelStart`'s loading path and never writes simulation
 ## state itself (MP-2).
+##
+## A shaft confirm does not build on its own frame (#1980). The headset's
+## compositor keeps the last frame sent while `_process` runs, so a level
+## built on the confirm frame left the dig and the panel frozen in view for
+## the whole build. The confirm frame instead hides both and holds the fade
+## fully dark (`CONFIRMED`); `main.gd` builds the level on the next frame,
+## behind that dark frame, and the end screen's fade-in starts on the frame
+## after the build, exactly as it did after a build on the confirm frame.
 
 ## No restart this frame.
 const NONE: int = 0
@@ -22,26 +30,46 @@ const NONE: int = 0
 const RESTART: int = 1
 ## The hub's launch: the run already moved on from the ended session.
 const LAUNCH: int = 2
+## A shaft confirm: the panel and the dig are hidden and the view is dark this
+## frame; the level is built on the next (#1980). Never built on this frame.
+const CONFIRMED: int = 3
 
 
 ## The restart this frame asks for, after the frame's ticks. The hub goes
 ## first; the end screens wait behind it, and an end screen that opens the
-## hub (`HubWiring.open_after`) asks for none.
+## hub (`HubWiring.open_after`) asks for none. A press that closes the shaft
+## panel asks for `CONFIRMED`, built a frame later; a suspend from the panel
+## opens the hub at once, as before.
 static func due(hub: HubWiring, destroyed: DestroyedWiring, level_start: LevelStart, session: LocalSession,
 		recentre: HeadRecentre, delta_seconds: float, xr_running: bool) -> int:
 	if hub.update(session.paused, RigViews.head_point(recentre), delta_seconds):
 		destroyed.reset()  # Their fade is done: the hub's own fades the mine in (#1396).
 		return LAUNCH
+	var choosing: bool = destroyed.escape.choice.is_open()
 	if not hub.is_open() and destroyed.update(session, delta_seconds, recentre, xr_running) \
 			and not hub.open_after(level_start, session):
-		return RESTART
+		return CONFIRMED if choosing else RESTART
 	return NONE
 
 
+## The restart this frame flies, given whether the last frame held a
+## confirm's build (`held`) and, if not, what `due` asked. A held build is
+## built now without asking `due`: the ended session's end screens stay as
+## the confirm left them, panel closed and fade dark. `CONFIRMED` flies
+## nothing yet.
+static func to_build(held: bool, asked: int) -> int:
+	if held:
+		return RESTART
+	return NONE if asked == CONFIRMED else asked
+
+
 ## The fade over the eyes: the darkest of the reset hold's, the end screens',
-## the menu's and the hub's.
+## the menu's and the hub's; fully dark while a confirm's build waits for
+## the next frame (`holding`, #1980), whatever the others say.
 static func fade_alpha(reset_hold: ResetHold, destroyed: DestroyedWiring, dev_menu: DevMenuWiring,
-		hub: HubWiring) -> float:
+		hub: HubWiring, holding: bool = false) -> float:
+	if holding:
+		return 1.0
 	return maxf(maxf(reset_hold.alpha, destroyed.fade_alpha()), maxf(dev_menu.alpha, hub.alpha()))
 
 
