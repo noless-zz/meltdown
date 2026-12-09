@@ -67,6 +67,7 @@ static func _run(step: AcceptanceStep, main: Node, flown: bool, measurements: Di
 		_frames(main, {}, AcceptanceShaftChoiceCheck.HOLD_FRAMES, AcceptanceShaftChoiceCheck.STICK_DOWN)
 	_frames(main, {}, AcceptanceShaftChoiceCheck.HOLD_FRAMES)
 	_frames(main, {DestroyedWiring.RESTART_BUTTON: true}, 1)
+	AcceptanceShaftChoiceCheck.after_confirm(main)  # A suspend builds nothing, so no frame (#1980).
 	if choice.is_open() or not hub.is_open() or not run.saves.has_save():
 		return [AcceptanceReport.RESULT_FAIL, "suspend: panel open %s, hub open %s, saved %s, error '%s'" % [
 			choice.is_open(), hub.is_open(), run.saves.has_save(), run.error]]

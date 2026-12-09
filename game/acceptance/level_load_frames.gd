@@ -79,6 +79,8 @@ func _on_frame(drawn: bool, drawn_usec: int) -> void:
 		_stop("%s: state hash %d when measured, %d without" % [entry["label"], timing["hash"], unmeasured])
 		return
 	timing["label"] = entry["label"]
+	if str(entry["shaft"]) != "":  # A run's level, reached by a shaft confirm (#1980).
+		timing[LevelLoadTiming.DEPTH] = SeedSource.depth_of(entry["source"])
 	timings.append(timing)
 	_index += 1
 	_next()

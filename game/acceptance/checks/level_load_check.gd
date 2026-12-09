@@ -18,6 +18,12 @@ extends RefCounted
 const CHECK: String = "level_load"
 ## Measurements are rounded to this many decimals, enough for milliseconds.
 const DECIMALS: float = 0.001
+## The depth whose confirm-to-first-frame time is logged (#1980): the run
+## file's cap, the deepest level a shaft confirm leads to.
+const CONFIRM_DEPTH: int = 8
+## The shaft confirm's own frame, drawn dark before the build starts (#1980,
+## `LevelChange.CONFIRMED`): one frame at 72 Hz, the slowest rate a preset runs.
+const CONFIRM_FRAME_S: float = 1.0 / 72.0
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -66,6 +72,11 @@ static func judge_timings(timings: Array[Dictionary], budget_seconds: float, mea
 	measurements["worst_total_s"] = snappedf(total, DECIMALS)
 	var detail: String = "%s: %.3f s, slowest phase %s %.3f s" \
 		% [worst["label"], total, phase, float(worst.get(phase, 0.0))]
+	var confirm: float = confirm_to_first_frame(timings)
+	if confirm >= 0.0:
+		measurements["confirm_to_first_frame_s"] = snappedf(confirm, DECIMALS)
+		detail += "; shaft confirm to first frame at depth %d %.3f s of PRF-7's %.1f s" \
+			% [CONFIRM_DEPTH, confirm, budget_seconds]
 	var drawn: bool = all_drawn(timings)
 	measurements["first_frame_drawn"] = drawn
 	if total > budget_seconds:
@@ -75,6 +86,17 @@ static func judge_timings(timings: Array[Dictionary], budget_seconds: float, mea
 		return [AcceptanceReport.RESULT_SKIPPED, "%s; no frame was really drawn here, so %s is not the GPU's" \
 			% [within, LevelLoadTiming.FIRST_FRAME]]
 	return [AcceptanceReport.RESULT_PASS, within]
+
+
+## From a shaft confirm at `CONFIRM_DEPTH`'s door to the level's first frame:
+## the confirm's dark frame and then the slowest load at that depth, its
+## build and first frame (#1980, PRF-7). -1 when no load is at that depth.
+static func confirm_to_first_frame(timings: Array[Dictionary]) -> float:
+	var slowest: float = -1.0
+	for timing: Dictionary in timings:
+		if int(timing.get(LevelLoadTiming.DEPTH, 0)) == CONFIRM_DEPTH:
+			slowest = maxf(slowest, float(timing[LevelLoadTiming.TOTAL]))
+	return slowest + CONFIRM_FRAME_S if slowest >= 0.0 else -1.0
 
 
 ## True when every load's first frame was really drawn; a timing without `drawn` counts as drawn.

@@ -11,7 +11,8 @@ extends RefCounted
 ##    once the carrier's dig before it has played (#1959);
 ## 3. A released, then right stick down and released `PICK` times: the shaft
 ##    at `PICK` is highlighted;
-## 4. A pressed: the shaft is taken and the next level flies.
+## 4. A pressed: the shaft is taken, and the next level flies after the one
+##    dark frame the confirm holds before its build (#1980, `after_confirm`).
 ##
 ## The next level's source must be `RunPlan.level_seed_through` level 2 and
 ## that shaft, scaled by the shaft's `risk.robot_count` (#1011), and its level
@@ -68,6 +69,9 @@ static func run(step: AcceptanceStep, main: Node, flown: bool, measurements: Dic
 	_frames(main, {DestroyedWiring.RESTART_BUTTON: true}, 1)
 	if choice.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "A did not take the highlighted shaft"]
+	if main.get("session") != ended or not bool(main.get("level_build_held")):
+		return [AcceptanceReport.RESULT_FAIL, "the confirm frame built the next level instead of holding the view dark"]
+	after_confirm(main)
 	var kind: String = offered[PICK]
 	var plan: RunPlan = AcceptanceRunStep.plan_for(step.run_seed)
 	var want: String = LevelSwitch.seed_source(plan.level_seed_through(1, run.shafts, kind),
@@ -93,6 +97,16 @@ static func wait_for_panel(main: Node, choice: ShaftChoiceWiring) -> bool:
 		_frames(main, {}, 1)
 		waited += 1
 	return choice.choosing()
+
+
+## The idle frame after a shaft confirm that builds the chosen level: the
+## confirm frame only hides the panel and holds the view dark (#1980,
+## `LevelChange.CONFIRMED`). No frame when no build waits, as after a
+## suspend, which opens the hub on the confirm frame. Every check that reads
+## the scene after a confirm press calls this, not a copy of it.
+static func after_confirm(main: Node) -> void:
+	if bool(main.get("level_build_held")):
+		_frames(main, {}, 1)
 
 
 ## `count` frames with `buttons` held and the right stick at `stick`.

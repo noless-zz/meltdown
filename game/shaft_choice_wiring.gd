@@ -37,9 +37,10 @@ extends RefCounted
 ## next section (#1959, `DigScene`): the escape screen's press starts the dig,
 ## with the depth of the level escaped and of the next one, and the panel
 ## stays hidden and takes no press until `DigMotion.done` says the dig has
-## played its least time (`min_seconds` in `xr/dig_scene.json`). The next
-## level is built on the confirm frame behind the fade, so nothing is loading
-## while the dig plays; a load that runs alongside it is #1980. The panel
+## played its least time (`min_seconds` in `xr/dig_scene.json`). Nothing is
+## loading while the dig plays: the confirm closes the panel and the dig and
+## the next level is built a frame later, behind a dark frame
+## (`LevelChange.CONFIRMED`, #1980). The panel
 ## then appears in front of the still-digging hangar, and the dig ends when
 ## the panel closes. On the presets in its `still_presets` the hangar holds
 ## still and only the rock moves; the camera is never moved (CMF-3, ARC-3).
@@ -199,7 +200,7 @@ func _dig_first(paused: bool, head_point: Transform3D, delta_seconds: float) -> 
 	_actions = {}
 	if panel != null:
 		panel.show_model(null, false)
-	if dig.motion.done(false):  # The next level is built on the confirm frame: nothing loads yet (#1980).
+	if dig.motion.done(false):  # The level is built after the dig has closed, behind the dark (#1980).
 		_digging = false
 		if sounds != null:
 			sounds.opened()
