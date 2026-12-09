@@ -6,6 +6,8 @@ extends RefCounted
 ## walls had before (the shader's own defaults), and nothing is an image.
 
 const FILE: String = "res://view/level_wall_material.json"
+## The wall shader declares the surface and detail uniforms in this include (#2027).
+const WALL_DETAIL: String = "res://view/level_wall_detail.gdshaderinc"
 
 
 func _theme_text(values: Dictionary) -> String:
@@ -28,7 +30,10 @@ func _material(values: Dictionary) -> ShaderMaterial:
 func _shader_defaults() -> Dictionary:
 	var defaults: Dictionary = {}
 	var pattern: RegEx = RegEx.create_from_string("uniform float (\\w+) = ([-0-9.]+);")
-	for found: RegExMatch in pattern.search_all(FileAccess.get_file_as_string(LevelLook.WALL_SHADER)):
+	var shader: String = FileAccess.get_file_as_string(LevelLook.WALL_SHADER)
+	if not shader.contains("#include \"%s\"" % WALL_DETAIL):
+		return defaults
+	for found: RegExMatch in pattern.search_all(shader + FileAccess.get_file_as_string(WALL_DETAIL)):
 		defaults[found.get_string(1)] = float(found.get_string(2))
 	return defaults
 
