@@ -51,6 +51,10 @@ var vignette: VignetteWiring = VignetteWiring.new()  # Comfort vignette from the
 var dev_menu: DevMenuWiring = DevMenuWiring.new(scheme, mapping, comfort, break_prompt, refresh_rate, foveation)  # #763, #852, #871.
 var hub: HubWiring = HubWiring.new()  # The hub between runs: craft, fit, launch (#1093).
 var checklist: ChecklistWiring = ChecklistWiring.new()  # In-headset test checklist, development builds (#1325).
+## True from a shaft confirm's dark frame until the next frame builds its level (#1980, `LevelChange.CONFIRMED`).
+var level_build_held: bool = false
+## Tests only, never set by shipped code: called inside a held build, just before it, to slow it (#1980).
+var level_build_hook: Callable = Callable()
 
 
 func _ready() -> void:
@@ -137,9 +141,13 @@ func advance_frame(delta_seconds: float) -> void:
 		_end_one_tick_if_flown()
 	# A paused view holds still (CMF-8), shake included.
 	comfort.advance_hit_shake(0.0 if session.paused else delta_seconds)
-	var change: int = LevelChange.due(hub, destroyed, level_start, session, head_recentre, delta_seconds, _xr_running)
+	var held: bool = level_build_held  # A shaft confirm's level is built a frame after it, behind the dark (#1980).
+	var asked: int = LevelChange.NONE if held else LevelChange.due(hub, destroyed, level_start, session, head_recentre, delta_seconds, _xr_running)
+	level_build_held = asked == LevelChange.CONFIRMED
+	var change: int = LevelChange.to_build(held, asked)
+	if held and level_build_hook.is_valid(): level_build_hook.call()
 	if change != LevelChange.NONE: restart_level(change == LevelChange.LAUNCH)  # The hub's launch moved the run on.
-	if fade_overlay != null: fade_overlay.set_alpha(LevelChange.fade_alpha(reset_hold, destroyed, dev_menu, hub))
+	if fade_overlay != null: fade_overlay.set_alpha(LevelChange.fade_alpha(reset_hold, destroyed, dev_menu, hub, level_build_held))
 	boost_haptics.follow(session, mapping, _xr_running, ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # #170, #1611.
 	place_rig()
 	vignette.update(comfort, session, delta_seconds, get_node_or_null("XRRig"), hub.walk_motion())  # View only (ARC-3).

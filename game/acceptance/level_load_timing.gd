@@ -25,6 +25,8 @@ const FIRST_FRAME: String = "first_frame_s"
 const DRAWN: String = "drawn"
 const WORLD_NAME: String = "LevelLoadTiming"
 const TOTAL: String = "total_s"
+## A run level's depth, added by `LevelLoadFrames`; a level file has none.
+const DEPTH: String = "depth"
 const SHIP_TUNING_PATH: String = LevelStart.SHIP_TUNING_PATH
 
 
