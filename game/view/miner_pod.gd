@@ -12,6 +12,12 @@ extends RefCounted
 ## pieces (the window) take `glow_color`. Without a `pod` the miner is the
 ## beacon and ring alone, as before. The window is never orange: an orange
 ## glow near the exit was taken for the reactor (#1208).
+##
+## The body takes a skin pack's `miners` target (#1990, SKN-1), laid by
+## `SkinObjectUV` in the pod's own space: the miner's position as origin, the
+## level's axes, its lit window to the front (-Z) and its hatch to the back.
+## The beacon, its ring, the window glow and the label are never the pack's,
+## so a trapped miner reads as someone to rescue under any pack (SKN-2).
 
 const KEY: String = "pod"
 const KEYS: Array[String] = ["glow_color", "glow_energy", "model"]
@@ -25,6 +31,7 @@ var _glow: StandardMaterial3D = null
 ## `pod` is a parsed entry from `parse`, or empty for no pod.
 func _init(pod: Dictionary = {}) -> void:
 	_pod = pod
+	_models.skin_target = Skins.MINERS_TARGET
 	if not pod.is_empty():
 		_glow = MinerView._glow(pod["glow_color"], pod["glow_energy"])
 

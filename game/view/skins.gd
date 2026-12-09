@@ -55,6 +55,9 @@ const HAZARDS_TARGET: String = "hazards"
 ## The exit iris's blades (`ExitIris`) and the ring of the exit sign it stands
 ## in (`ExitMarker`), #1989.
 const EXIT_TARGET: String = "exit"
+## The trapped miners' pods' bodies (`MinerPod`) and the crew figures' suits
+## in the base's tavern (`HubTavernFigureMesh`), #1990.
+const MINERS_TARGET: String = "miners"
 ## The material whose meshes carry UVs laid along the ship (`ShipHullUV`, #1905).
 const LAID_MATERIAL: String = "ship_hull"
 ## The tile size when the slot list gives none.

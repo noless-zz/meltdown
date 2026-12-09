@@ -8,7 +8,8 @@ extends RefCounted
 ## guns and shots (#1986, part 3c) and the other pickups, the component heaps
 ## and the salvage ring (#1987, part 3d), and the meltdown hazards, fallen
 ## debris and fire (#1988, part 3e), and the exit, the iris's blades and the
-## sign's ring (#1989, part 3f).
+## sign's ring (#1989, part 3f), and the miners, their pods in the mine and
+## the crew figures at the base (#1990, part 3g).
 ##
 ##     {"max_pack_bytes": int, "min_texture_px": int, "max_texture_px": int,
 ##      "max_tile_seam_excess": float,
@@ -49,12 +50,17 @@ extends RefCounted
 ## exit sign's ring: the ring's colour, the sign's text and how far the iris
 ## stands open are the look data's, so the way out reads open or shut under
 ## any pack, and a pack may give it no values (#1989).
+## The `miners` target dresses only the trapped miners' pods' bodies and the
+## crew figures' suits: the beacon, its ring, the pod's lit windows and the
+## label are the look data's, so a trapped miner still reads as someone to
+## rescue, and a role's suit keeps its role's colour, the pack setting only its
+## brightness; a pack may give it no values (#1990).
 
 const DEFAULT_FILE: String = "res://data/skins/slots.json"
 
 ## The texture kinds a skinned surface can take, each with a `skin_<kind>`
 ## sampler and a `skin_use_<kind>` flag in its shader (`level_wall`,
-## `cockpit_surface`, `hub_room_wear`, `robot_skin`, `skin_object`, `skin_shot`, `skin_ring`, `skin_hazard`, `skin_flame`, `skin_exit_ring`), or a texture of a plain material
+## `cockpit_surface`, `hub_room_wear`, `robot_skin`, `skin_object`, `skin_shot`, `skin_ring`, `skin_hazard`, `skin_flame`, `skin_exit_ring`, `hub_tavern_figure`), or a texture of a plain material
 ## (`SkinStandard`).
 const TEXTURE_KINDS: Array[String] = ["albedo", "normal", "roughness", "emission"]
 
@@ -63,17 +69,19 @@ const TEXTURE_KINDS: Array[String] = ["albedo", "normal", "roughness", "emission
 ## walls and floor (#1648), every robot type's body (#1984), the reactor
 ## machine's housing and pipes (#1985), the guns and shots (#1986) and the
 ## component heaps and the salvage ring (#1987), the meltdown debris and
-## fire (#1988) and the exit iris and sign (#1989).
+## fire (#1988), the exit iris and sign (#1989) and the miners' pods and the
+## crew's suits (#1990).
 const MATERIALS: Array[String] = ["mine_wall", "cockpit", "ship_hull", "base_room", "robot", "reactor", "weapon",
-		"pickup", "hazard", "exit"]
+		"pickup", "hazard", "exit", "miner"]
 ## The material whose targets take a whole wall theme as their values.
 const VALUES_MATERIAL: String = "mine_wall"
 ## The materials whose targets take textures only, never values: their
 ## colours are what tells one kind of thing from another (SKN-2): a robot
 ## type's, the reactor's live metal against its scorched wreck, each gun's
 ## and its shot's own colours, each component kind's and the ring's glow, and
-## a hazard's warning tint and a fire's colour, and the exit sign's colour.
-const TEXTURES_ONLY: Array[String] = ["robot", "reactor", "weapon", "pickup", "hazard", "exit"]
+## a hazard's warning tint and a fire's colour, the exit sign's colour, and a
+## crew role's suit colour.
+const TEXTURES_ONLY: Array[String] = ["robot", "reactor", "weapon", "pickup", "hazard", "exit", "miner"]
 
 const LIMIT_KEYS: Array[String] = ["max_pack_bytes", "min_texture_px", "max_texture_px"]
 

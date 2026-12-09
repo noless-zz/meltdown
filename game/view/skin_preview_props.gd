@@ -8,7 +8,7 @@ extends RefCounted
 ## `ProjectileView`'s bolts), so it looks exactly as it does in a run. In a
 ## mine view of `preview_views.json`:
 ##
-##     "props": [{"kind": "robot" | "pickup" | "component" | "ring" | "hazard" | "reactor" | "shot" | "exit",
+##     "props": [{"kind": "robot" | "pickup" | "component" | "ring" | "hazard" | "reactor" | "shot" | "exit" | "miner" | "crew",
 ##       "id": "<name>", "position": [x, y, z], "radius": metres (hazards and reactors, optional),
 ##       "turn_deg": degrees (robots, pickups and components, optional)}]
 ##
@@ -28,12 +28,14 @@ extends RefCounted
 ## `live`, at full hull and pulsing, or `wreck`, destroyed and burning with
 ## its meltdown running (#1985); its pipes run to the view's walls. An
 ## exit's id is one of `EXITS`: the exit sign and its iris, shut or open,
-## facing the camera as they face the mine (#1989). Presentation only (ARC-3, MP-2): the
+## facing the camera as they face the mine (#1989). Miners and crew are
+## `SkinPreviewMiners`' (#1990). Presentation only (ARC-3, MP-2): the
 ## states built here belong to no simulation and nothing reads them back.
 
-const KINDS: Array[String] = ["robot", "pickup", "component", "ring", "hazard", "reactor", "shot", "exit"]
+const KINDS: Array[String] = ["robot", "pickup", "component", "ring", "hazard", "reactor", "shot", "exit",
+		"miner", "crew"]
 ## The kinds that may take `turn_deg`.
-const TURNED: Array[String] = ["robot", "pickup", "component"]
+const TURNED: Array[String] = ["robot", "pickup", "component", "crew"]
 ## Ring id to the look's brightness it glows at: out of reach, or within it.
 const RINGS: Dictionary[String, String] = {"far": "far_energy", "near": "near_energy"}
 const KEYS: Array[String] = ["kind", "id", "position", "radius", "turn_deg"]
@@ -98,6 +100,7 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 	var falls: Array[float] = []
 	var sizes: Array[Vector3] = []
 	var kinds: Array[String] = []
+	var trapped: Array[Dictionary] = []
 	for prop: Dictionary in props:
 		var position: Vector3 = prop["position"]
 		match String(prop["kind"]):
@@ -127,6 +130,10 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 				shots.append(prop)
 			"exit":
 				_build_exit(prop, parent, eye)
+			"miner":
+				trapped.append(prop)
+			"crew":
+				SkinPreviewMiners.build_crew(prop, parent, eye)
 			"hazard":
 				var hazard: Dictionary = HAZARDS[prop["id"]]
 				at.append(position)
@@ -168,6 +175,8 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 		_build_rings(rings, parent, eye)
 	if not shots.is_empty():
 		_build_shots(shots, parent)
+	if not trapped.is_empty():
+		SkinPreviewMiners.build_trapped(trapped, parent, eye)
 	if not at.is_empty():
 		var debris_view: DebrisView = DebrisView.new()
 		parent.add_child(debris_view)
@@ -261,6 +270,8 @@ static func _prop(raw: Variant, known: Dictionary) -> Variant:
 		return "\"%s\" is not a kind of %s" % [id, ComponentView.DEFAULT_LOOK_FILE]
 	if kind == "exit" and not EXITS.has(id):
 		return "exit \"%s\" is not one of %s" % [id, EXITS.keys()]
+	if SkinPreviewMiners.KINDS.has(kind) and SkinPreviewMiners.check(kind, id) != "":
+		return SkinPreviewMiners.check(kind, id)
 	if kind == "ring" and not RINGS.has(id):
 		return "ring \"%s\" is not one of %s" % [id, RINGS.keys()]
 	if kind == "shot" and not (known["shot"] as Dictionary).has(id):
@@ -279,7 +290,7 @@ static func _prop(raw: Variant, known: Dictionary) -> Variant:
 	var turn: float = 0.0
 	if data.has("turn_deg"):
 		if not TURNED.has(kind):
-			return "\"turn_deg\" is only for a robot, a pickup or a component"
+			return "\"turn_deg\" is only for a robot, a pickup or a component, or a crew figure"
 		if not (data["turn_deg"] is float or data["turn_deg"] is int):
 			return "\"turn_deg\" must be a number"
 		turn = float(data["turn_deg"])
