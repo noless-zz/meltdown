@@ -146,8 +146,9 @@ func validate(level: LevelDef, ship_radius: float, check_reactor: bool = true,
 		return failures
 	var narrowest: float = min_passage(ship_radius)
 	# The lips around the openings are solid (#1859), so an opening must still
-	# fit a ship with them in place.
-	var lips: LevelLips = LevelLips.build(level.union)
+	# fit a ship with them in place. Built once per walls and shared with the
+	# debris checks' `OpeningGraph` (#1952).
+	var lips: LevelLips = LevelLipsMemo.of(level.union)
 	# For each box, the boxes it shares volume with, and those a ship can enter.
 	var touching: Array[Array] = []
 	var passable: Array[Array] = []

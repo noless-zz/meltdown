@@ -54,7 +54,7 @@ func _known_route(level: LevelDef) -> bool:
 	for box: int in level.union.boxes.size():
 		all.append(box)
 	var route: KnownRoute = KnownRoute.find(level.union, all, level.reactor.position(),
-			ExitIrisPoint.of_level(level), level.debris, SHIP_RADIUS)
+			ExitIrisPoint.of_level(level), level.debris, SHIP_RADIUS, LevelLips.build(level.union))
 	return route.length_mm != EscapePath.UNREACHABLE
 
 

@@ -272,7 +272,7 @@ func _meltdown(level: LevelDef, radius: float, skipped: Array[int]) -> String:
 		sim.debris.elapsed_ticks = ticks - 1
 		DebrisRouteGuard.advance(sim, events)
 		var route: KnownRoute = KnownRoute.find(level.union, all, level.reactor.position(),
-				ExitIrisPoint.of_level(level), sim.debris, radius)
+				ExitIrisPoint.of_level(level), sim.debris, radius, sim.lips)
 		if route.length_mm == EscapePath.UNREACHABLE:
 			return "debris %d ticks in closed every route out: %s" % [ticks, sim.debris.to_json()]
 	for index: int in sim.debris.size():

@@ -14,7 +14,11 @@ const SeedSweep := preload("res://tests/seed_sweep.gd")
 const SeedLevelCache := preload("res://tests/seed_level_cache.gd")
 const DEBRIS_FILE: String = "res://data/gen/debris.json"
 const SEEDS: int = 1000
-const TIME_LIMIT_MS: int = 30000
+## The sweep is usually the first in its CI shard to generate the 1000 shared
+## levels, and since #1952 the generator builds each level's solid lips (about
+## 5 ms a level) to count them with the debris, which the validator then reuses.
+## Main took about 23 s on CI; 36 s keeps the headroom 30 s gave it.
+const TIME_LIMIT_MS: int = 36000
 const CAVEINS: Dictionary = {"count": [1, 2], "thickness": 1.5, "after_seconds": [5, 40],
 		"min_start_distance": 10, "min_reactor_distance": 4, "min_robot_distance": 1}
 

@@ -63,7 +63,8 @@ func update(session: LocalSession, walls: BoxUnion, explored: Array[int], grew: 
 		searches += 1
 		var ship: ShipState = session.current_ship()
 		route = EscapePath.known_route(walls, explored, ship.position,
-			EscapeCueWiring.iris_point(session.replay), debris_copy(session.sim.debris), ship.radius)
+			EscapeCueWiring.iris_point(session.replay), debris_copy(session.sim.debris), ship.radius,
+			session.sim.lips)
 		hologram.show_route(metres(route.points_mm), metres(route.blocked_centres_mm))
 	_burning = burning
 	hologram.show_fires(fires[0], fires[1])

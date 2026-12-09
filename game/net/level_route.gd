@@ -108,7 +108,7 @@ func close_blocked(debris: MeltdownDebris, ship_radius: float) -> void:
 	for i: int in _union.boxes.size():
 		var a: BoxBounds = _union.boxes[i]
 		_cuts[i] = BoxSplit.splits(EscapePath.to_mm(a.min_corner), EscapePath.to_mm(a.max_corner),
-			debris, radius_mm)
+			debris, radius_mm, _lips)
 		for j: int in _neighbours[i]:
 			if j <= i:
 				continue

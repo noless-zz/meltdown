@@ -29,6 +29,23 @@ var lows: Array[Vector3] = []
 var highs: Array[Vector3] = []
 ## Grid cube to the indices of the boxes that reach into it, ascending.
 var _grid: Dictionary[Vector3i, PackedInt32Array] = {}
+## `BoxSplit`'s answers for these lips, by (box corners, entry centre and size,
+## ship radius in mm): the route searches ask the same of every box each time
+## (#1952), and with the walls fixed the answer depends on nothing else. A cache
+## only, never part of any state or hash; emptied past `SPLIT_MEMO_LIMIT`.
+var split_memo: Dictionary = {}
+const SPLIT_MEMO_LIMIT: int = 4096
+## `OpeningClearance`'s work on these lips, the same kind of cache: what the
+## lips leave of an opening and whether they alone close it, by the opening's
+## corners and the ship radius in mm. Emptied past `SPLIT_MEMO_LIMIT`.
+var clearance_memo: Dictionary = {}
+
+
+## `memo[key] = value`, emptying `memo` first when it is full.
+static func remember(memo: Dictionary, key: Variant, value: Variant) -> void:
+	if memo.size() >= SPLIT_MEMO_LIMIT:
+		memo.clear()
+	memo[key] = value
 
 
 ## The solid lips of `union` for lips `depth` deep and `width` wide; none for a

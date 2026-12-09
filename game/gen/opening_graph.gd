@@ -20,6 +20,12 @@ extends RefCounted
 ## inside it), and two points of a box are joined only when they lie in the same
 ## part of it. Without splits every point is in part zero, so the graph is what
 ## it was before.
+##
+## The lips around the openings are solid (`LevelLips`, #1952) and count with
+## the debris, as in `KnownRoute`: built once here from the level's walls, so
+## the generator never leaves an opening or a box that debris and a lip close
+## together (`OpeningClearance.debris_closes`). The set is shared per walls
+## (`LevelLipsMemo`).
 
 var _mins: Array[Vector3i] = []
 var _maxs: Array[Vector3i] = []
@@ -29,8 +35,10 @@ var _seconds: Array[int] = []
 var _from_boxes: Array[int] = []
 var _to_boxes: Array[int] = []
 var _radius_mm: int = 0
+## The solid lips of the level's walls, built once; `DebrisEscape` reuses them.
+var lips: LevelLips = null
 ## `BoxSplit.splits` answers by (box corners, entry centre and size, ship
-## radius), shared by every graph: each level builds a graph several times (the
+## radius, the lips near the box), shared by every graph: each level builds a graph several times (the
 ## generator's trimming, the validator, the sweep's guard check) and `BoxSplit`
 ## is the dearest step. The answer depends on nothing else, so a remembered one
 ## is the same on every device. Emptied when it grows past `MEMO_LIMIT`.
@@ -46,16 +54,22 @@ var _from_mm: Vector3i = Vector3i.ZERO
 var _to_mm: Vector3i = Vector3i.ZERO
 ## Each box's own points, which a split must separate to count.
 var _own: Array[Array] = []
+## Each box's `_lips_near`, filled the first time it is asked for.
+var _lip_keys: Array[PackedVector3Array] = []
+var _lip_keyed: Array[bool] = []
 
 
 ## The graph of `level` for a ship of `ship_radius`, from the reactor to the start.
 func _init(level: LevelDef, ship_radius: float) -> void:
 	_radius_mm = roundi(ship_radius * RobotSpawn.SCALE)
+	lips = LevelLipsMemo.of(level.union)
 	var boxes: Array[BoxBounds] = level.union.boxes
 	for box: BoxBounds in boxes:
 		_mins.append(EscapePath.to_mm(box.min_corner))
 		_maxs.append(EscapePath.to_mm(box.max_corner))
 		_by_box.append([])
+		_lip_keys.append(PackedVector3Array())
+		_lip_keyed.append(false)
 	for i: int in boxes.size():
 		for j: int in range(i + 1, boxes.size()):
 			var low: Vector3i = _mins[i].max(_mins[j])
@@ -113,11 +127,12 @@ func openings_near(debris: MeltdownDebris, index: int) -> Array[int]:
 	return found
 
 
-## True when the solid entries of `solid` block opening `k`.
+## True when the solid entries of `solid`, with the lips, close opening `k`.
 func blocks(k: int, solid: MeltdownDebris) -> bool:
 	var i: int = _firsts[k]
 	var j: int = _seconds[k]
-	return OpeningClearance.blocked(_mins[i], _maxs[i], _mins[j], _maxs[j], solid, _radius_mm)
+	return OpeningClearance.debris_closes(_mins[i], _maxs[i], _mins[j], _maxs[j], solid, _radius_mm,
+			lips)
 
 
 ## The splits entry `index` of `debris` makes once solid, as (box, entry, axis,
@@ -154,14 +169,32 @@ func splits_by(debris: MeltdownDebris, index: int) -> Array[Vector4i]:
 
 ## `BoxSplit.splits` of box `box` for the one entry of `one`, remembered.
 func _box_splits(box: int, one: MeltdownDebris) -> Array[Vector3i]:
-	var key: Array = [_mins[box], _maxs[box], one.positions_mm[0], one.sizes_mm[0], _radius_mm]
+	var key: Array = [_mins[box], _maxs[box], one.positions_mm[0], one.sizes_mm[0], _radius_mm,
+			_lips_near(box)]
 	if _split_memo.has(key):
 		return _split_memo[key]
 	if _split_memo.size() >= MEMO_LIMIT:
 		_split_memo.clear()
-	var cuts: Array[Vector3i] = BoxSplit.splits(_mins[box], _maxs[box], one, _radius_mm)
+	var cuts: Array[Vector3i] = BoxSplit.splits(_mins[box], _maxs[box], one, _radius_mm, lips)
 	_split_memo[key] = cuts
 	return cuts
+
+
+## The corners of every lip `BoxSplit` could count for box `box` (those whose
+## grid cubes meet the box grown by the ship's radius), in lip order: with the
+## box and the entry they decide its answer, so two levels that share them share
+## it.
+func _lips_near(box: int) -> PackedVector3Array:
+	if _lip_keyed[box]:
+		return _lip_keys[box]
+	var corners: PackedVector3Array = []
+	var scale: float = float(RobotSpawn.SCALE)
+	var reach: Vector3 = Vector3.ONE * (float(_radius_mm) / scale)
+	for index: int in lips.near(Vector3(_mins[box]) / scale - reach, Vector3(_maxs[box]) / scale + reach):
+		corners.append_array([lips.lows[index], lips.highs[index]])
+	_lip_keys[box] = corners
+	_lip_keyed[box] = true
+	return corners
 
 
 ## False when an entry spanning `low`..`high` (doubled mm) surely splits no box

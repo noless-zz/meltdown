@@ -108,7 +108,7 @@ class DoorMarks extends RefCounted:
 			_seen.append(door)
 			var own: KnownRoute = EscapePath.known_route(_walls, _explored.explored(), ship.position,
 				ReplayStartLine.position(_session.replay, 0),
-				AcceptanceMapRouteCheck._only(_session.sim.debris, door), ship.radius)
+				AcceptanceMapRouteCheck._only(_session.sim.debris, door), ship.radius, _session.sim.lips)
 			if own.blocked_openings.size() + own.blocked_splits.size() > 0:
 				marked += 1
 

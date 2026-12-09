@@ -263,7 +263,7 @@ func _meltdown(level: LevelDef, radius: float, fallen: Array[int]) -> String:
 	for box: int in level.union.boxes.size():
 		all.append(box)
 	var route: KnownRoute = KnownRoute.find(level.union, all, level.reactor.position(),
-			ExitIrisPoint.of_level(level), sim.debris, radius)
+			ExitIrisPoint.of_level(level), sim.debris, radius, sim.lips)
 	if route.length_mm == EscapePath.UNREACHABLE:
 		return "debris closed every route from the reactor to the start: %s" % sim.debris.to_json()
 	return ""
