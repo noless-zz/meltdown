@@ -1,5 +1,5 @@
 class_name HubStations
-extends Node3D
+extends HubStationsBase
 
 ## The hub's pages on the stations of the home base room (#1299, CRW-2, CRF-3,
 ## CRF-4, RUN-8, decision record 0012), in place of the flat `HubPanel`. The
@@ -14,7 +14,8 @@ extends Node3D
 ## (#1367, #1413), the boards (#1368); the aim picks on it (`HubStationPoint`).
 ## It names no meta class and calls the hub text by method name (`HUB_METHODS`),
 ## writes no simulation state (MP-2), reads no comfort setting (ARC-3) and
-## moves no camera (CMF-8; #1359, `HubStationScreen`).
+## moves no camera (CMF-8; #1359, `HubStationScreen`). What it holds and
+## shows (the ids, screens, drawings and their getters) is `HubStationsBase` (#2031).
 
 const NODE_NAME: String = "HubStations"
 ## The hub text's methods the stations call.
@@ -24,40 +25,6 @@ const HUB_METHODS: Array[String] = ["lines", "selected_line", "selected", "press
 const POINT_RADIUS_M: float = 0.2
 ## Longer than any screen takes to come forward or go back.
 const SETTLE_SECONDS: float = 10.0
-
-var hub: Object = null
-## Station ids in the room's order, the order the stick steps through.
-var ids: Array[String] = []
-## Index into `ids` of the station that A would use.
-var highlighted: int = 0
-## The station in use, or "" while choosing.
-var in_use: String = ""
-## The named action the last `update` pressed, or "" (for `HubStationSounds`).
-var last_acted: String = ""
-
-var _labels: Dictionary[String, String] = {}
-var _points: Dictionary[String, Vector3] = {}
-var _screens: Dictionary[String, HubStationScreen] = {}
-## Turns held actions into steps; time reaches it through `advance`.
-var stepper: HubStickRepeat
-var _reason: String = ""
-var _pointed: String = ""
-## The aim inside the station in use, held steady (#1710).
-var aim_point: HubStationPoint
-var _room: HubRoom
-var _screen_look: Dictionary = {}
-var _icons: HubIcons
-## Station id to its drawing (a `HubFittingView`, `HubTreeView`, ...), made at its first drawing.
-var _views: Dictionary[String, Node3D] = {}
-## Draws every station once as the base opens (#1537); null without stations.
-var keep: HubStationKeep = null
-## The station template a list keeps to (`HubStationList`, #1669).
-var _template: Dictionary = HubStationTemplate.load_file()
-## The room's name signs, hidden while a station is in use (#1713).
-var signs: HubStationSigns = HubStationSigns.new(null, [])
-## The Logbook's wall billboard (#1773) and the hangar door's buttons (#1775), drawn whatever station is in use; null without.
-var billboard: HubLogBillboard = null
-var door: HubDoorPanel = null
 
 
 ## Puts a screen on each station of `room`; a room that was not built gives none.
@@ -103,20 +70,6 @@ func advance(seconds: float) -> void:
 		_screens[id].advance(seconds)
 	if keep != null:
 		keep.advance(seconds)
-
-
-## The screen on station `id`, or null.
-func screen(id: String) -> HubStationScreen:
-	return _screens.get(id, null)
-
-
-## The room the stations hang in, whose space the aim is given in.
-func room() -> HubRoom:
-	return _room
-
-
-func has_stations() -> bool:
-	return not ids.is_empty()
 
 
 ## Shows `p_hub` (an object with every method in `HUB_METHODS`), choosing a
@@ -179,10 +132,6 @@ func close() -> void:
 	advance(SETTLE_SECONDS)  # Reopened, every screen starts at rest.
 
 
-func highlighted_id() -> String:
-	return ids[highlighted] if has_stations() else ""
-
-
 ## One frame of named actions, as `HubPanel.update`, through the stepper: a push counts on
 ## its frame, a held step repeats (never stick left's way back, nor a page flip); the act
 ## and result are `HubStationSteps.act`'s. A frame with no press reads one set a build left stale (#1993).
@@ -224,45 +173,10 @@ static func pick(origin: Vector3, direction: Vector3, points: Dictionary[String,
 	return HubStationAim.pick(origin, direction, points, radius)
 
 
-## The lines on the station in use (title first), or the titles while choosing.
-func texts() -> Array[String]:
-	if in_use != "":
-		return _screens[in_use].texts()
-	var titles: Array[String] = []
-	for id: String in ids:
-		titles.append_array(_screens[id].texts())
-	return titles
-
-
-## The refused press's reason on the station in use, or "".
-func reason_text() -> String:
-	return _reason
-
-
 ## Draws every screen again from the hub text and the hand mode, as a press would.
 func redraw() -> void:
 	if visible and hub != null and not opening():
 		_refresh()
-
-
-## The confirm and back cues on station `id` (#1663), or null before it was first used.
-func cues(id: String) -> HubStationCues:
-	return HubStationCues.of(_screens.get(id, null))
-
-
-## The Fitting Bay view on station `id`, or null when none was drawn there.
-func view(id: String) -> HubFittingView:
-	return _views.get(id, null) as HubFittingView
-
-
-## The tech tree view on station `id`, or null when none was drawn there.
-func tree_view(id: String) -> HubTreeView:
-	return _views.get(id, null) as HubTreeView
-
-
-## The board view on station `id` (Crew Quarters, Logbook; #1368), or null.
-func board_view(id: String) -> HubBoardView:
-	return _views.get(id, null) as HubBoardView
 
 
 ## `HubStationPoint` picks, holds and selects; a new selection is drawn.

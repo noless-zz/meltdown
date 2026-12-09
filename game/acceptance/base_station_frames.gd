@@ -29,11 +29,8 @@ extends RefCounted
 ## for each drawn frame, as the runner does for a replay. The profile and
 ## fitting are scratch files; the pilot's own are never touched.
 
-const DATA_PATH: String = "res://acceptance/checks/base_station_frames.json"
-const DATA_KEYS: Array[String] = ["cycles", "budget_slack_ms", "frames_over_allowed", "max_rows", "max_moment_frames",
-	"opening_slack_ms"]
-const PROFILE_FILE: String = "user://meltdown_acceptance_base_frames_profile.json"
-const FITTING_FILE: String = "user://meltdown_acceptance_base_frames_fitting.json"
+const PROFILE_FILE: String = BaseStationFramesData.PROFILE_FILE
+const FITTING_FILE: String = BaseStationFramesData.FITTING_FILE
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
 const CHOOSE: String = "choose"
 const OPEN: String = "open"
@@ -80,19 +77,9 @@ var _rows: int = 0
 var _repeats: int = 0
 
 
-## The check's numbers, or {"error"} naming the file's fault.
-static func load_data(path: String = DATA_PATH) -> Dictionary:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return {"error": "%s: not a JSON object" % path}
-	var read: Dictionary = parsed
-	for key: String in DATA_KEYS:
-		var value: Variant = read.get(key)
-		if (typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT) or float(value) < 0.0:
-			return {"error": "%s: \"%s\" must be a number, 0 or more" % [path, key]}
-	if read.size() != DATA_KEYS.size() or int(read["cycles"]) < 1:
-		return {"error": "%s: needs exactly %s, with cycles 1 or more" % [path, DATA_KEYS]}
-	return read
+## The check's numbers (`BaseStationFramesData.load_data`).
+static func load_data(path: String = BaseStationFramesData.DATA_PATH) -> Dictionary:
+	return BaseStationFramesData.load_data(path)
 
 
 ## Opens the hub in `main` on scratch files and starts the rounds on `hook`.
@@ -108,7 +95,7 @@ static func start(main: Node, hook: AcceptanceFrameHook) -> BaseStationFrames:
 	work._main = main
 	work._hub = hub
 	work._hook = hook
-	_remove_scratch()
+	BaseStationFramesData.remove_scratch()
 	level_start.run.store = ProfileStore.new(PROFILE_FILE)
 	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
 	work._was_processing = main.is_processing()
@@ -132,16 +119,12 @@ func cleanup() -> void:
 	_main = null
 	_hub = null
 	_hook = null  # The hook holds this work in its results; let go of it in turn.
-	_remove_scratch()
+	BaseStationFramesData.remove_scratch()
 
 
 ## The longest timed frame of each station and moment, in milliseconds: {"craft/open": 7.9}.
 func worst_ms() -> Dictionary[String, float]:
-	var worst: Dictionary[String, float] = {}
-	for frame: Dictionary in frames:
-		var where: String = "%s/%s" % [frame["station"], frame["moment"]]
-		worst[where] = maxf(worst.get(where, 0.0), float(frame["seconds"]) * 1000.0)
-	return worst
+	return BaseStationFramesData.worst_ms(frames)
 
 
 func _fail(why: String) -> BaseStationFrames:
@@ -167,7 +150,7 @@ func _arriving(was_drawn: bool, at_usec: int) -> void:
 			_held += 1
 		else:
 			_waited += 1
-		_fly({}, Vector2.ZERO)
+		BaseStationPress.fly(_main, _hub, {}, Vector2.ZERO)
 		_hook.next_drawn_frame(_arriving)
 		return
 	_before = HubCensus.take(_hub.room)
@@ -185,8 +168,9 @@ func _timed(was_drawn: bool, at_usec: int) -> void:
 	drawn = drawn and was_drawn
 	_last_usec = at_usec
 	_moment_frames += 1
-	if _moment_frames < MIN_MOMENT_FRAMES or (not _settled() and _moment_frames < int(data["max_moment_frames"])):
-		_fly({}, Vector2.ZERO)
+	if _moment_frames < MIN_MOMENT_FRAMES \
+			or (not BaseStationPress.settled(_moment, _hub, ids[_station]) and _moment_frames < int(data["max_moment_frames"])):
+		BaseStationPress.fly(_main, _hub, {}, Vector2.ZERO)
 	elif not _next_moment():
 		if error != "":
 			return
@@ -197,21 +181,6 @@ func _timed(was_drawn: bool, at_usec: int) -> void:
 	else:
 		_act()
 	_hook.next_drawn_frame(_timed)
-
-
-## Whether the moment's screen has stopped moving.
-func _settled() -> bool:
-	var screen: HubStationScreen = _hub.stations.screen(_hub.stations.ids[_station])
-	match _moment:
-		OPEN:
-			return screen.focus() >= 1.0
-		CLOSE:
-			# Still in use after a page flipped back or a step back to the ship: press again (#1863).
-			return _hub.stations.in_use != "" or screen.focus() <= 0.0
-		BUILD:
-			var view: HubTreeView = _hub.stations.tree_view(_hub.stations.ids[_station])
-			return view == null or not view.moment.running()
-	return true
 
 
 ## Moves on to the moment after this one; false when every round is done.
@@ -273,7 +242,7 @@ func _act() -> void:
 	elif _moment == BUILD:
 		built = _buildable()
 	var press: Dictionary = BaseStationPress.of(_moment, _hub, _hub.stations.ids[_station])
-	_fly(press["buttons"], press["stick"])
+	BaseStationPress.fly(_main, _hub, press["buttons"], press["stick"])
 
 
 ## The upgrade the selected Workbench row builds when it can be built now,
@@ -282,18 +251,3 @@ func _buildable() -> String:
 	if built != "" or _cycle != 0:
 		return ""
 	return BaseStationPress.buildable(_hub.text, _hub.stations.ids[_station])
-
-
-## One frame of the scene with `buttons` and `stick` held. In the scene tree
-## the stations move their screens themselves; outside it (the unit tests) they
-## are moved here, so a screen still comes forward.
-func _fly(buttons: Dictionary, stick: Vector2) -> void:
-	AcceptanceCraftAndFitCheck._frame(_main, buttons, stick)
-	if not _hub.stations.is_inside_tree():
-		_hub.stations.advance(FRAME)
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(path)
