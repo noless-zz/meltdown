@@ -74,6 +74,23 @@ static func rebuild(run: RunWiring, saved: RunSave) -> RunState:
 	return state
 
 
+## `RunWiring.resume` (#2029): flies `saved` on `run` from the level it was
+## suspended before; its choice still due takes the first offered shaft.
+## False, with `run.error` set, when `rebuild` refuses it.
+static func resume(run: RunWiring, saved: RunSave) -> bool:
+	var resumed: RunState = rebuild(run, saved)
+	if resumed == null:
+		return false
+	run.state = resumed
+	run.error = ""
+	run.escape_taken = false
+	run.suspended = false
+	RunOutcome.settle_choice(run)
+	print("%s %d resumed on level %d (seed %d)" % [RunWiring.LOG_PREFIX, run.state.plan.run_seed,
+		run.state.current_depth(), run.state.current_level_seed()])
+	return true
+
+
 ## The ship data id of the file at `path`: `default_ship` for `.../default_ship.json`.
 static func ship_id(path: String) -> String:
 	return path.get_file().get_basename()
