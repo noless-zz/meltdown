@@ -134,65 +134,10 @@ var error: String = ""
 ##
 ## Given `kinds`, every id in the component drop table must be one of them.
 ## Without it the table's ids are only checked for form; call
-## `check_components` before the drops are used.
+## `check_components` before the drops are used. The reading itself lives in
+## `RobotDefReader` (#2066).
 static func parse_json(text: String, kinds: ComponentList = null) -> RobotDef:
-	var json: JSON = JSON.new()
-	if json.parse(text) != OK:
-		return _failed("invalid JSON at line %d: %s" % [json.get_error_line(), json.get_error_message()])
-	if typeof(json.data) != TYPE_DICTIONARY:
-		return _failed("top level must be a JSON object")
-	var data: Dictionary = json.data
-	for key: Variant in data:
-		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or OPTIONAL_KEYS.has(key) or key in [COMPONENTS_KEY, NAME_KEY]):
-			return _failed("unknown key \"%s\"" % str(key))
-	var robot: RobotDef = RobotDef.new()
-	for key: String in KEYS:
-		if not data.has(key):
-			return _failed("missing key \"%s\"" % key)
-		var value: Variant = data[key]
-		var message: String = ""
-		if key == "movement":
-			message = _check_movement(value)
-		elif key == "salvage":
-			message = SalvageDrop.parse_key(value, robot.salvage_table)
-			value = SalvageDrop.main_id(value, robot.salvage_table)
-		elif ID_KEYS.has(key):
-			message = _check_id(key, value)
-		else:
-			message = _check_number(key, value)
-		if message != "":
-			return _failed(message)
-		if typeof(value) == TYPE_STRING:
-			robot.set(key, value)
-		else:
-			robot.set(key, float(value))
-	for key: String in OPTIONAL_KEYS:
-		if not data.has(key):
-			continue
-		var message: String = _check_number(key, data[key])
-		if message != "":
-			return _failed(message)
-		robot.set(key, float(data[key]))
-	# Whole millimetres, as spawn positions are, so every reader compares the
-	# same distance however the file wrote it.
-	robot.wake_range = roundf(robot.wake_range * MM_PER_M) / MM_PER_M
-	if robot.strafe_min_distance > robot.strafe_max_distance:
-		return _failed("key \"strafe_min_distance\" is %s, must not exceed \"strafe_max_distance\" %s" % [robot.strafe_min_distance, robot.strafe_max_distance])
-	if data.has(NAME_KEY):
-		var shown: Variant = data[NAME_KEY]
-		if typeof(shown) != TYPE_STRING or str(shown).strip_edges() == "" or str(shown).length() > NAME_MAX_LENGTH:
-			return _failed("key \"%s\" must be a string of 1 to %d characters" % [NAME_KEY, NAME_MAX_LENGTH])
-		robot.display_name = str(shown).strip_edges()
-	if data.has(COMPONENTS_KEY):
-		var problem: Array[String] = []
-		robot.components = ComponentDrop.parse_table(data[COMPONENTS_KEY], problem)
-		if not problem.is_empty():
-			return _failed(problem[0])
-	if kinds != null:
-		var unknown: String = robot.check_components(kinds)
-		if unknown != "":
-			return _failed(unknown)
-	return robot
+	return RobotDefReader.parse(text, kinds)
 
 
 ## Returns "" when every kind in the drop table is in `kinds`, or the first
@@ -258,6 +203,8 @@ func values_hash(with_components: bool = false) -> int:
 	return hash(values)
 
 
+## The number and id checks stay here: `set_wake_range` and `SalvageDrop` use
+## them as well as `RobotDefReader`.
 static func _check_number(key: String, value: Variant) -> String:
 	# JSON numbers arrive as floats. A bool must not pass as 0 or 1.
 	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
@@ -284,17 +231,3 @@ static func _check_id(key: String, value: Variant) -> String:
 		if not ok:
 			return "key \"%s\" is \"%s\", must use only a-z, 0-9 and _" % [key, text]
 	return ""
-
-
-static func _check_movement(value: Variant) -> String:
-	if typeof(value) != TYPE_STRING:
-		return "key \"movement\" must be a string"
-	if not MOVEMENTS.has(value):
-		return "key \"movement\" is \"%s\", must be one of %s" % [value, ", ".join(PackedStringArray(MOVEMENTS))]
-	return ""
-
-
-static func _failed(message: String) -> RobotDef:
-	var robot: RobotDef = RobotDef.new()
-	robot.error = message
-	return robot
