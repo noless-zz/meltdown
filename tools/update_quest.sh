@@ -57,16 +57,12 @@ for tool in curl adb; do
 	fi
 done
 
-sha256_of() {
-	if command -v sha256sum > /dev/null; then
-		sha256sum "$1" | cut -d' ' -f1
-	elif command -v shasum > /dev/null; then
-		shasum -a 256 "$1" | cut -d' ' -f1
-	else
-		echo "Missing required tool: sha256sum or shasum" >&2
-		exit 1
-	fi
-}
+# The functions live beside this script, split by subject (#2064).
+tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=tools/update_quest_build.sh
+source "$tools/update_quest_build.sh"
+# shellcheck source=tools/update_quest_adb.sh
+source "$tools/update_quest_adb.sh"
 
 # Checked before downloading so a forgotten cable fails in a second, not
 # after a large download.
@@ -89,25 +85,6 @@ trap 'rm -rf "$work"' EXIT
 tmp_base="${TMPDIR:-/tmp}"
 cache_root="${tmp_base%/}/meltdown-apk-cache"
 
-# The digest from the first non-empty line of `sha256sum` output on stdin,
-# lowercase, or nothing when that line does not start with one.
-sha_from_text() {
-	local line field
-	while IFS= read -r line || [ -n "$line" ]; do
-		line="${line//$'\r'/}"
-		read -r field _ <<< "$line" || true
-		if [ -z "$field" ]; then
-			continue
-		fi
-		# sha256sum prefixes the line with a backslash when it escapes the file name.
-		field="$(tr 'A-F' 'a-f' <<< "${field#\\}")"
-		if [[ "$field" =~ ^[0-9a-f]{64}$ ]]; then
-			echo "$field"
-		fi
-		return 0
-	done
-}
-
 # Only the checksum first: a few bytes, not the APK. Unreadable means every
 # headset is installed, as before.
 expected=""
@@ -127,164 +104,12 @@ if curl -fsSL -o "$work/release.json" "$release_api" 2> /dev/null; then
 	built="${built:-Built: unknown}"
 fi
 
-# The checksum of the build installed on the headset, or nothing when the
-# package is missing or anything about the answer is unclear.
-headset_sha() {
-	local serial="$1" paths base sum
-	paths="$(adb -s "$serial" shell pm path "$package" 2> /dev/null)" || return 0
-	base="$(tr -d '\r' <<< "$paths" | grep -E '^package:/[^[:space:]]*/base\.apk$' | head -n 1 || true)"
-	base="${base#package:}"
-	if [ -z "$base" ]; then
-		return 0
-	fi
-	sum="$(adb -s "$serial" shell sha256sum "$base" 2> /dev/null)" || return 0
-	sha_from_text <<< "$sum"
-}
-
-# Whether the headset holds exactly the release's build. Never true on doubt.
-has_build() {
-	local installed
-	[ -n "$expected" ] || return 1
-	installed="$(headset_sha "$1")"
-	[ -n "$installed" ] && [ "$installed" = "$expected" ]
-}
-
 skip_line() {
 	local build="this build"
 	if [[ "$commit" =~ ^[0-9a-f]{7,}$ ]]; then
 		build="build ${commit:0:7}"
 	fi
 	echo "Headset $1 already has $build (checksum ${expected:0:12} matches); skipping download and install."
-}
-
-# Sets $apk to the release APK, verified, at <cache>/<checksum>/. A cached copy
-# with the release's checksum is used without downloading. Older builds are
-# deleted, and so are downloads left over from a run over an hour ago.
-fetch_apk() {
-	local partial actual entry name
-	if [ -n "$expected" ] && [ -f "$cache_root/$expected/$apk_name" ] \
-		&& [ "$(sha256_of "$cache_root/$expected/$apk_name")" = "$expected" ]; then
-		echo "Using the copy already downloaded (${expected:0:12})."
-		actual="$expected"
-	else
-		mkdir -p "$cache_root"
-		partial="$(mktemp -d "$cache_root/partial-XXXXXX")"
-		echo "Downloading $apk_name from the main-latest release..."
-		if ! curl -fsSL -o "$partial/$apk_name" "$release_url/$apk_name" \
-			|| ! curl -fsSL -o "$partial/$apk_name.sha256" "$release_url/$apk_name.sha256"; then
-			rm -rf "$partial"
-			echo "Could not download the build. Nothing was installed." >&2
-			exit 1
-		fi
-		local release_sha
-		release_sha="$(cut -d' ' -f1 < "$partial/$apk_name.sha256" | tr 'A-F' 'a-f')"
-		actual="$(sha256_of "$partial/$apk_name")"
-		if [ "$release_sha" != "$actual" ]; then
-			rm -rf "$partial"
-			echo "Checksum mismatch: the release says $release_sha but the download is $actual." >&2
-			echo "Nothing was installed. Try again in a few minutes; the release may be mid-upload." >&2
-			exit 1
-		fi
-		echo "Checksum verified: $actual"
-		# Named by what was downloaded: the release may have moved on since
-		# $expected was read.
-		rm -rf "${cache_root:?}/$actual"
-		mv "$partial" "$cache_root/$actual"
-	fi
-	apk="$cache_root/$actual/$apk_name"
-	for entry in "$cache_root"/*/; do
-		[ -d "$entry" ] || continue
-		name="$(basename "$entry")"
-		if [ "$name" = "$actual" ]; then
-			continue
-		fi
-		if [[ "$name" == partial-* ]] && [ -n "$(find "$entry" -maxdepth 0 -mmin -60)" ]; then
-			continue
-		fi
-		rm -rf "$entry"
-	done
-}
-
-# Waits up to $device_wait_seconds for adb to list the headset again, then
-# runs a trivial shell command to wake the connection (#589). `adb
-# wait-for-device` has no timeout of its own, and macOS has no `timeout`, so
-# it runs in the background and is stopped when time is up.
-wait_for_device() {
-	local serial="$1"
-	local ticks=$((device_wait_seconds * 5))
-	local pid
-	adb -s "$serial" wait-for-device > /dev/null 2>&1 &
-	pid=$!
-	while kill -0 "$pid" 2> /dev/null; do
-		if [ "$ticks" -le 0 ]; then
-			kill "$pid" 2> /dev/null || true
-			wait "$pid" 2> /dev/null || true
-			return 1
-		fi
-		sleep 0.2
-		ticks=$((ticks - 1))
-	done
-	wait "$pid" || return 1
-	adb -s "$serial" shell true > /dev/null 2>&1
-}
-
-# adb's text when the headset was not on adb at that moment (#589).
-dropped_off() {
-	grep -qE "device( '[^']*')? not found|device offline|did not come back" <<< "$1"
-}
-
-# A failure with no `Failure [...]` part (#210), or with the headset `not
-# found` or `offline` (#589), is the headset dropping off adb for a moment
-# after being plugged in or woken. So the script waits for the headset and
-# retries without streaming, up to $install_retries times. A failure with a
-# reason is not retried: the reason will not change. Sets $output to the last
-# attempt's text.
-install_apk() {
-	local serial="$1"
-	local attempt=0
-	if output="$(adb -s "$serial" install -r "$apk" 2>&1)"; then
-		return 0
-	fi
-	while [ "$attempt" -lt "$install_retries" ]; do
-		if grep -q 'Failure \[' <<< "$output"; then
-			return 1
-		fi
-		attempt=$((attempt + 1))
-		if dropped_off "$output"; then
-			echo "  The headset dropped off USB for a moment; waiting for it, then trying again with --no-streaming..."
-		else
-			echo "  adb gave no reason; waiting for the headset, then trying again with --no-streaming..."
-		fi
-		if ! wait_for_device "$serial"; then
-			output="$output"$'\n'"The headset did not come back within $device_wait_seconds s."
-			return 1
-		fi
-		if output="$(adb -s "$serial" install -r --no-streaming "$apk" 2>&1)"; then
-			return 0
-		fi
-	done
-	return 1
-}
-
-# Always ends with adb's reason, or a plain statement that it gave none, and
-# the command to try by hand.
-report_failure() {
-	local serial="$1"
-	local reason line
-	echo "  Install failed on $serial:" >&2
-	while IFS= read -r line; do
-		echo "    $line" >&2
-	done <<< "$output"
-	reason="$(grep -o 'Failure \[.*\]' <<< "$output" | head -n 1 || true)"
-	if [ -n "$reason" ]; then
-		echo "  Reason: $reason" >&2
-	elif dropped_off "$output"; then
-		echo "  Reason: the headset dropped off USB for a moment and was not back in time." >&2
-		echo "  Check the cable and that the headset is awake, then run this again." >&2
-	else
-		echo "  adb gave no reason." >&2
-	fi
-	echo "  To try by hand: adb -s $serial install -r \"$apk\"" >&2
 }
 
 failed=0
