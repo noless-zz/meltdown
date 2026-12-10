@@ -130,6 +130,8 @@ $ProgressPreference = 'SilentlyContinue'
 . (Join-Path $PSScriptRoot 'acceptance_wait.ps1')
 . (Join-Path $PSScriptRoot 'acceptance_foveation.ps1')
 . (Join-Path $PSScriptRoot 'acceptance_record.ps1')
+. (Join-Path $PSScriptRoot 'acceptance_stop.ps1')
+. (Join-Path $PSScriptRoot 'acceptance_suite_run.ps1')
 $script:deviceWaitSeconds = $DeviceWaitSeconds
 $script:warnings = New-Object System.Collections.Generic.List[string]
 
@@ -159,42 +161,6 @@ $OutDir = (Resolve-Path -LiteralPath $OutDir).Path
 $shotDir = Join-Path $OutDir 'screenshots'
 # What -Record left for the summary and result.json, once the run is over (#1848).
 $script:recordDone = @{ Clips = @(); Lines = @(); Warnings = @() }
-
-function Stop-Run {
-	param([string]$Status, [string]$Reason, $Reports, [string[]]$Table)
-	$extra = $null
-	if ($Record) {
-		$extra = @{ recorded = $true; clips = @($script:recordDone.Clips | ForEach-Object { $_.Path }) }
-	}
-	Write-RunResult -OutDir $OutDir -Target 'headset' -Status $Status -Reason $Reason -Reports $Reports -Extra $extra
-	$lines = @('### Device acceptance: headset', '', "${asked}: **$Status**. $Reason")
-	if ($Table) {
-		$lines += ''
-		$lines += $Table
-	}
-	foreach ($line in @($script:recordDone.Lines)) {
-		$lines += ''
-		$lines += $line
-	}
-	foreach ($warning in @($script:recordDone.Warnings)) {
-		$script:warnings.Add($warning)
-	}
-	foreach ($warning in $script:warnings) {
-		$lines += ''
-		$lines += "Warning: $warning"
-		Write-Host "::warning title=Device acceptance::$warning"
-	}
-	Write-JobSummary $lines
-	if ($Status -eq 'skipped') {
-		Write-Host "::notice title=Device acceptance skipped::$Reason"
-		exit 0
-	}
-	if ($Status -eq 'failed') {
-		Write-Host "::error title=Device acceptance failed::$Reason"
-		exit 1
-	}
-	exit 0
-}
 
 $unknownSteps = if ($stepNames.Count -gt 0) { Get-UnknownStepsProblem $wait } else { $null }
 if ($unknownSteps) {
@@ -247,178 +213,21 @@ if ($foveationExtras.Count -gt 0) {
 	Write-Host "Foveation for this launch: $($foveationExtras -join ' ')"
 }
 
-# 2. The newest main build, unless the headset already holds it (#1437): only
-# the release's checksum is read first. Any doubt installs.
-$forceInstall = Test-ForceInstall ([bool]$Force)
-$expected = Get-ReleaseChecksum -ReleaseUrl $releaseUrl -LocalDir $env:MELTDOWN_APK_DIR -Name $apkName
-$current = $false
-if (-not $forceInstall -and $expected -and (Wait-Device)) {
-	$current = Test-HeadsetHasBuild -Serial $script:serial -Expected $expected
-}
-if ($current) {
-	Write-Host (Format-SkipLine -Serial $script:serial -Checksum $expected)
-} else {
-	if ($forceInstall) {
-		Write-Host 'Installing whatever the headset holds (-Force or MELTDOWN_FORCE_INSTALL=1).'
-	}
-	# Checked against its checksum, and kept for a rerun (see Get-CachedApk).
-	$apk = Get-CachedApk -Expected $expected -ReleaseUrl $releaseUrl -LocalDir $env:MELTDOWN_APK_DIR -Name $apkName
-	if ($apk.Problem) {
-		Stop-Run 'failed' $apk.Problem
-	}
-
-	# 3. Install over the existing copy, after the headset answers on adb. A
-	# failure with no reason or with the headset gone is waited out and retried
-	# (#210, #589); see Install-Apk.
-	$install = Install-Apk -Path $apk.Path
-	if (-not $install.Ok) {
-		Write-Host $install.Text
-		Stop-Run 'failed' "Install failed on ${script:serial}: $(Get-InstallFailureReason $install.Text). By hand: adb -s $script:serial install -r `"$($apk.Path)`""
-	}
-	Write-Host 'Installed.'
-}
+Install-ReleaseBuild
 
 # Said whenever the headset cannot show the game, with what an unattended run needs.
 $lockAdvice = 'Put the headset on and unlock it, then run again. An unattended nightly run needs the headset left unlocked on its charger; with a lock pattern set it skips (docs/device-acceptance.md).'
 
-# 4. Keep the headset awake for the run; the finally block below restores it.
-$stayOn = (Invoke-Device @('shell', 'settings', 'get', 'global', 'stay_on_while_plugged_in')).Text.Trim()
-if ($stayOn -notmatch '^\d+$') {
-	$stayOn = '0'
-}
-$deviceLogPath = Join-Path $OutDir 'device.log'
-$stream = $null
+# 4. to 7. in acceptance_suite_run.ps1: they fill these in script scope.
 $godotLines = @()
 $exitCode = $null
 $shots = 0
 $foregroundShots = 0
 $blocked = $null
 $dropped = $null
-try {
-	Invoke-Device @('shell', 'settings', 'put', 'global', 'stay_on_while_plugged_in', '7') | Out-Null
-	Invoke-Device @('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP') | Out-Null
-	# The proximity sensor would blank the display with nobody wearing the headset.
-	Invoke-Device @('shell', 'am', 'broadcast', '-a', 'com.oculus.vrpowermanager.prox_close') | Out-Null
-	Start-Sleep -Seconds $WakeSeconds
-
-	# A locked or sleeping headset never lets the game run (#599): skip, do not hang.
-	$lock = Get-HeadsetLockReason
-	if ($lock) {
-		Stop-Run 'skipped' "Nothing ran: $lock. $lockAdvice"
-	}
-
-	# 5. Start the game with the acceptance extra, the log cleared and streamed
-	# from before the start so the engine banner and start-up lines are kept.
-	$lookup = Resolve-GameActivity -Package $package -Fallback $fallbackActivity -RetrySeconds $ResolveRetrySeconds
-	$activity = $lookup.Activity
-	if ($lookup.Reason) {
-		Write-Host "Fell back to $activity because $($lookup.Reason)."
-	}
-	Invoke-Device @('shell', 'am', 'force-stop', $package) | Out-Null
-	if (-not (Invoke-Device @('logcat', '-G', $LogBufferSize)).Ok) {
-		Write-Host "The headset refused a $LogBufferSize log buffer; keeping its own size."
-	}
-	Invoke-Device @('logcat', '-c') | Out-Null
-	Clear-HeadsetReports -Package $package | Out-Null
-	$stream = Start-LogStream -Path $deviceLogPath
-	if ($Record) {
-		$recording = Start-Recording -Tools $recordTools -Serial $script:serial -OutDir $OutDir -Settings (Get-RecordSettings)
-	}
-	Write-Host "Starting $activity with $intentExtra=$Suite"
-	$started = Invoke-Device (@('shell', 'am', 'start', '-n', $activity) + $startExtras)
-	if ((Test-NotExported $started.Text) -and $activity -ne $fallbackActivity) {
-		Write-Host "Android refused $activity as not exported; trying $fallbackActivity once."
-		$activity = $fallbackActivity
-		$started = Invoke-Device (@('shell', 'am', 'start', '-n', $activity) + $startExtras)
-	}
-	if (-not $started.Ok -or $started.Text -match 'Error|Exception') {
-		Write-Host $started.Text
-		Stop-Run 'failed' "The game did not start: $(Format-Cell $started.Text)"
-	}
-
-	# 6. Wait for the exit line. Screenshots are taken while the suite runs:
-	# on each new step line and every $ScreenshotEverySeconds, never before the
-	# first poll or after the exit line (the owner's first run only caught the
-	# room after the game had exited, #599).
-	New-Item -ItemType Directory -Force -Path $shotDir | Out-Null
-	$clock = [Diagnostics.Stopwatch]::StartNew()
-	if ($recording) {
-		$recording.Offset = $recording.Clock.Elapsed.TotalSeconds
-	}
-	# A line as each step starts and ends, for whoever watches the headset picture (#1438).
-	$progress = New-ProgressState -Suite $Suite
-	$nextShot = $ScreenshotEverySeconds
-	$stepLines = 0
-	$seenForeground = $false
-	$crashed = $false
-	while ($true) {
-		$poll = Invoke-Device @('logcat', '-d', '-v', 'raw', 'godot:V', '*:S')
-		if ($poll.Ok) {
-			$godotLines = $poll.Text -split "`n"
-			Write-ProgressLines (Get-ProgressLines -State $progress -Lines $godotLines -Elapsed $clock.Elapsed.TotalSeconds)
-		} elseif (-not (Test-DeviceReachable)) {
-			# An adb that cannot reach the headset is not a crash (#1436): wait for it.
-			if ($dropped = Resume-AfterDrop $ReconnectSeconds $ReconnectPollSeconds $clock) { break }
-			continue
-		}
-		$exitCode = Get-AcceptanceExitCode $godotLines
-		if ($null -ne $exitCode) {
-			break
-		}
-		$elapsed = $clock.Elapsed.TotalSeconds
-		$stepCount = @($godotLines | Where-Object { $_ -match 'Meltdown: acceptance: step ' }).Count
-		$foreground = Test-GameForeground -Package $package
-		if ($foreground) {
-			$seenForeground = $true
-		}
-		if ($shots -lt $MaxScreenshots -and ($stepCount -gt $stepLines -or $elapsed -ge $nextShot)) {
-			$suffix = if ($foreground) { '' } else { '-background' }
-			if (Save-Screenshot (Join-Path $shotDir ('{0:D2}-{1:D4}s{2}.png' -f ($shots + 1), [int]$elapsed, $suffix))) {
-				$shots += 1
-				$foregroundShots += [int]$foreground
-			}
-			$nextShot = $elapsed + $ScreenshotEverySeconds
-		}
-		$stepLines = $stepCount
-		if ($elapsed -ge $TimeoutSeconds) {
-			break
-		}
-		if ($elapsed -ge $StartGraceSeconds -and -not (Invoke-Device @('shell', 'pidof', $package)).Ok) {
-			if (Test-DeviceReachable) {
-				$crashed = $true
-				break
-			}
-			if ($dropped = Resume-AfterDrop $ReconnectSeconds $ReconnectPollSeconds $clock) { break }
-			continue
-		}
-		if ($elapsed -ge $ForegroundGraceSeconds -and -not $seenForeground -and $stepCount -eq 0) {
-			$blocked = Get-HeadsetLockReason
-			if (-not $blocked) {
-				$blocked = 'the headset is probably locked or showing a system dialog'
-			}
-			$blocked = "the game never reached the foreground within $ForegroundGraceSeconds s ($blocked)"
-			break
-		}
-		Start-Sleep -Seconds $PollSeconds
-	}
-} finally {
-	# 7. Whatever happened: the full log, the game stopped, the headset as it was.
-	Stop-Recording $recording
-	Stop-LogStream -Process $stream -Path $deviceLogPath
-	if (-not (Test-Path -LiteralPath $deviceLogPath) -or (Get-Item -LiteralPath $deviceLogPath).Length -eq 0) {
-		# No stream (it could not start, or the run stopped before the game did):
-		# what the headset's buffer still holds.
-		$deviceLog = Invoke-Device @('logcat', '-d', '-v', 'threadtime')
-		Write-Utf8File -Path $deviceLogPath -Text $deviceLog.Text
-	} elseif ($script:drops -gt 0 -and -not $dropped) {
-		# The stream ended at the drop; the headset's buffer still holds the rest.
-		$rest = Invoke-Device @('logcat', '-d', '-v', 'threadtime')
-		Add-Utf8File -Path $deviceLogPath -Text ("`n--- the stream ended at an adb drop; the headset's log buffer at the end ---`n" + $rest.Text)
-	}
-	Invoke-Device @('shell', 'am', 'force-stop', $package) | Out-Null
-	Invoke-Device @('shell', 'am', 'broadcast', '-a', 'com.oculus.vrpowermanager.automation_disable') | Out-Null
-	Invoke-Device @('shell', 'settings', 'put', 'global', 'stay_on_while_plugged_in', $stayOn) | Out-Null
-}
+$crashed = $false
+$progress = $null
+Invoke-HeadsetSuite
 
 if ($blocked) {
 	Stop-Run 'skipped' "Nothing ran: $blocked. $lockAdvice"
