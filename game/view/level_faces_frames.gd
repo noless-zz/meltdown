@@ -31,20 +31,22 @@ static func quads(union: BoxUnion, depth: float, width: float) -> Array[Dictiona
 	var result: Array[Dictionary] = []
 	if depth <= EPSILON_M or width <= EPSILON_M:
 		return result
+	var near: Array[PackedInt32Array] = LipCells.neighbours(union)
 	for index: int in union.boxes.size():
 		var box: BoxBounds = union.boxes[index]
 		for axis: int in 3:
-			result.append_array(face_frame(union, index, axis, box.min_corner[axis], 1.0, depth, width))
-			result.append_array(face_frame(union, index, axis, box.max_corner[axis], -1.0, depth, width))
+			result.append_array(face_frame(union, index, axis, box.min_corner[axis], 1.0, depth, width, near))
+			result.append_array(face_frame(union, index, axis, box.max_corner[axis], -1.0, depth, width, near))
 	return result
 
 
 ## The frame quads of one face of box `index`: the face at `plane` on `axis`,
-## with `facing` +1 for the min side and -1 for the max side.
+## with `facing` +1 for the min side and -1 for the max side. `near`, when
+## given, is `LipCells.neighbours(union)`, which only makes the plan quicker.
 static func face_frame(union: BoxUnion, index: int, axis: int, plane: float, facing: float,
-		depth: float, width: float) -> Array[Dictionary]:
+		depth: float, width: float, near: Array[PackedInt32Array] = []) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	var plan: Dictionary = LipPlan.face_plan(union, index, axis, plane, facing, depth, width)
+	var plan: Dictionary = LipPlan.face_plan(union, index, axis, plane, facing, depth, width, near)
 	if plan.is_empty():
 		return result
 	var kinds: Array[Array] = plan["kinds"]
