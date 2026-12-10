@@ -54,11 +54,12 @@ static func build(union: BoxUnion, depth: float = DEPTH_M, width: float = WIDTH_
 	var lips: LevelLips = LevelLips.new()
 	if union == null or union.boxes.size() < 2:
 		return lips
+	var near: Array[PackedInt32Array] = LipCells.neighbours(union)
 	for index: int in union.boxes.size():
 		var box: BoxBounds = union.boxes[index]
 		for axis: int in 3:
-			lips._add_face(union, index, axis, box.min_corner[axis], 1.0, depth, width)
-			lips._add_face(union, index, axis, box.max_corner[axis], -1.0, depth, width)
+			lips._add_face(union, near, index, axis, box.min_corner[axis], 1.0, depth, width)
+			lips._add_face(union, near, index, axis, box.max_corner[axis], -1.0, depth, width)
 	return lips
 
 
@@ -127,9 +128,9 @@ func near(low: Vector3, high: Vector3) -> PackedInt32Array:
 	return unique
 
 
-func _add_face(union: BoxUnion, index: int, axis: int, plane: float, facing: float, depth: float,
-		width: float) -> void:
-	var plan: Dictionary = LipPlan.face_plan(union, index, axis, plane, facing, depth, width)
+func _add_face(union: BoxUnion, near: Array[PackedInt32Array], index: int, axis: int, plane: float,
+		facing: float, depth: float, width: float) -> void:
+	var plan: Dictionary = LipPlan.face_plan(union, index, axis, plane, facing, depth, width, near)
 	if plan.is_empty():
 		return
 	var u: int = (axis + 1) % 3
