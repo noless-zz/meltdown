@@ -1,14 +1,15 @@
 extends RefCounted
 
 ## Generated levels place cave-ins inside straight tunnels from the `caveins`
-## section of `debris.json` (#514, RUN-4, GEN-3, ARC-4, ARC-2): the section is
-## checked key by key; only straight tunnels other than the start's module are
-## offered; a cave-in is centred on the tunnel's line, square to it, covers its
-## whole cross-section and splits its box for the route model (#868, #869); and
+## section of `debris.json` (#514, RUN-4, GEN-3, ARC-4, ARC-2): only straight
+## tunnels other than the start's module are offered; a cave-in is centred on
+## the tunnel's line, square to it, covers its whole cross-section and splits its
+## box for the route model (#868, #869); and
 ## over seeds 0..999 the cave-ins leave `output_hash`, the reactor, the robots
 ## and every other entry as they were, every level with one passes
 ## `LevelValidator` (`debris_escape` included), and the guard keeps the way out
-## open. How many were placed, held and fell is printed.
+## open. How many were placed, held and fell is printed. How the section itself
+## reads is in `test_cavein_section.gd` (#2076).
 
 const SeedSweep := preload("res://tests/seed_sweep.gd")
 const SeedLevelCache := preload("res://tests/seed_level_cache.gd")
@@ -19,8 +20,6 @@ const SEEDS: int = 1000
 ## them with the debris, which the validator then reuses. #2041 halved what the
 ## lips cost, so the limit is back to the 30 s it was before #1952.
 const TIME_LIMIT_MS: int = 30000
-const CAVEINS: Dictionary = {"count": [1, 2], "thickness": 1.5, "after_seconds": [5, 40],
-		"min_start_distance": 10, "min_reactor_distance": 4, "min_robot_distance": 1}
 
 
 func _file() -> Dictionary:
@@ -36,75 +35,6 @@ func _without_caveins() -> DebrisPlan:
 	var data: Dictionary = _file()
 	data.erase(DebrisPlan.CAVEINS_KEY)
 	return _plan(data)
-
-
-func test_the_caveins_section_reads() -> String:
-	var plan: DebrisPlan = _plan(_file())
-	if plan.error != "" or plan.caveins == null:
-		return "debris.json: %s, caveins %s" % [plan.error, plan.caveins]
-	var shipped: DebrisCaveins = plan.caveins
-	if shipped.min_count != 0 or shipped.max_count != 1 or shipped.thickness_mm != 1000:
-		return "shipped caveins count %d..%d, thickness %d mm" % [shipped.min_count,
-				shipped.max_count, shipped.thickness_mm]
-	var data: Dictionary = _file()
-	data[DebrisPlan.CAVEINS_KEY] = CAVEINS.duplicate(true)
-	var parsed: DebrisPlan = _plan(data)
-	if parsed.error != "":
-		return "CAVEINS read as \"%s\"" % parsed.error
-	var read: DebrisCaveins = parsed.caveins
-	if read.min_count != 1 or read.max_count != 2 or read.thickness_mm != 1500 \
-			or read.min_after_ticks != 5 * MeltdownDebris.TICKS_PER_SECOND \
-			or read.max_after_ticks != 40 * MeltdownDebris.TICKS_PER_SECOND \
-			or read.min_start_distance_mm != 10000 or read.min_reactor_distance_mm != 4000 \
-			or read.min_robot_distance_mm != 1000:
-		return "CAVEINS read with the wrong values"
-	return "" if _without_caveins().caveins == null else "a file without caveins has cave-ins"
-
-
-func test_a_bad_caveins_section_is_rejected_naming_the_key() -> String:
-	var cases: Array = [
-		["count", [2, 1], "caveins.count"], ["count", [0.5, 1], "caveins.count"],
-		["count", 1, "caveins.count"], ["thickness", 0, "caveins.thickness"],
-		["thickness", 11, "caveins.thickness"], ["thickness", "thick", "caveins.thickness"],
-		["after_seconds", [0, 10], "caveins.after_seconds"],
-		["after_seconds", [20, 10], "caveins.after_seconds"],
-		["after_seconds", 10, "caveins.after_seconds"],
-		["min_start_distance", -1, "caveins.min_start_distance"],
-		["min_reactor_distance", "far", "caveins.min_reactor_distance"],
-		["min_robot_distance", [2], "caveins.min_robot_distance"],
-		["loop_weight", 2, "caveins.loop_weight"],
-	]
-	for case: Array in cases:
-		var section: Dictionary = CAVEINS.duplicate(true)
-		section[case[0]] = case[1]
-		var problem: String = _rejects(section, [case[2]])
-		if problem != "":
-			return problem
-	for key: String in CAVEINS:
-		var section: Dictionary = CAVEINS.duplicate(true)
-		section.erase(key)
-		var problem: String = _rejects(section, ["\"caveins.%s\"" % key])
-		if problem != "":
-			return problem
-	var names: Array = []
-	for key: String in DebrisCaveins.KEYS:
-		names.append("\"caveins.%s\"" % key)
-	var empty: String = _rejects({}, names)
-	if empty != "":
-		return empty
-	return _rejects([], ["caveins"])
-
-
-func _rejects(section: Variant, names: Array) -> String:
-	var data: Dictionary = _file()
-	data[DebrisPlan.CAVEINS_KEY] = section
-	var plan: DebrisPlan = _plan(data)
-	if plan.error == "":
-		return "caveins %s accepted" % JSON.stringify(section)
-	for name: String in names:
-		if not plan.error.contains(name):
-			return "error \"%s\" does not name %s" % [plan.error, name]
-	return ""
 
 
 ## Over seeds 0..49 exactly the straight tunnels other than the start's module
