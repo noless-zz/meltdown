@@ -1,0 +1,88 @@
+class_name HubWiringBase
+extends RefCounted
+
+## The hub's state and its small read, close and save helpers, split from
+## `HubWiring` (#2070, DEV-1) so the wiring that opens, steps and leaves the hub
+## stays under the line as the base grows. `HubWiring` extends it, so every
+## field, constant and function here is still reached through `HubWiring` and
+## through the tests that hold one. Like it, it changes only the profile and
+## fitting it was handed (MP-2) and reads no comfort setting (ARC-3).
+
+const LOG_PREFIX: String = "[meltdown run]"
+
+## Under the rig origin once `attach` has run; made unattached by `open_for` in
+## tests. Shown only when there are no stations (the room did not load).
+var panel: HubPanel = null
+## The pages on the room's stations; null when the room was not built.
+var stations: HubStations = null
+## The hops between the stations' places (#1772); null when the room or its places were not read.
+var hop: HubHop = null
+## The free walk's controls and preset (#1774); `attach` is handed it.
+var walking: HubWalking = HubWalking.new()
+## Their sounds (#1401); null without stations.
+var sounds: HubStationSounds = null
+## The home base room under the rig origin once `attach` has run; null in tests without it.
+var room: HubRoom = null
+## The open hub's text; null while closed.
+var text: HubText = null
+## The run the hub launches; kept after closing.
+var run: RunWiring = null
+## The fitting the hub changes, saved through `run.ship.fittings`.
+var fitting: Fitting = null
+## Where component files are read; tests may point it elsewhere.
+var components_dir: String = ComponentList.COMPONENTS_DIR
+
+## The scene's level start, kept by `open_after` so a launch or resume can
+## name the level to fly; null when opened by `open_for` alone (tests).
+var level_start: LevelStart = null
+var launching: HubLaunch = HubLaunch.new()  # The glow, sound and fades of leaving and arriving (#1396).
+## The hand whose aim picks stations and slots (#1470); its rig is set by `attach`.
+var aiming: AimHand = AimHand.new()
+
+var _actions: Dictionary = {}
+var _camera: Camera3D = null
+
+
+func is_open() -> bool:
+	return text != null
+
+
+## The walk's turn (rad/s) and speed (m/s) this frame, for the vignette (#1774).
+func walk_motion() -> Vector2:
+	return walking.motion(hop) if is_open() else Vector2.ZERO
+
+
+## The scene's fade's opacity: dark while the hub is open, then the fade in.
+func alpha() -> float:
+	return 1.0 if is_open() else launching.alpha()
+
+
+func close() -> void:
+	text = null
+	_actions = {}
+	if stations != null:
+		stations.close()
+	if panel != null:
+		panel.close()
+	if room != null:
+		room.hide_room()
+
+
+## The refused press's reason the hub shows, or "".
+func reason_text() -> String:
+	if stations != null:
+		return stations.reason_text()
+	return panel.reason_text() if panel != null else ""
+
+
+## Saves the run's profile; a failure is logged and the hub stays usable.
+func save_profile() -> void:
+	if run != null and run.store != null and not run.store.save(run.profile):
+		print("%s the profile was not saved: %s" % [LOG_PREFIX, run.store.message])
+
+
+## Saves the hub's fitting; a failure is logged and the hub stays usable.
+func save_fitting() -> void:
+	var store: FittingStore = run.ship.fittings if run != null else null
+	if store != null and fitting != null and not store.save(fitting):
+		print("%s the fitting was not saved: %s" % [LOG_PREFIX, store.message])
