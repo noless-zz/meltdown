@@ -1,15 +1,15 @@
 class_name LocalSession
-extends RefCounted
+extends LocalSessionFrames
 
 ## Runs one `Sim` at a fixed 60 Hz from variable frame times, for a single
 ## local ship (MP-3), plus any ships a replay flies beside it (`fly_ships`).
 ## The headset, the desktop and later the host all fly through this.
 ##
 ## Time arrives only through `advance`; nothing here reads the clock, nodes or
-## input devices (ARC-1). The view reads `previous_ship()`, `current_ship()`,
-## `current_projectiles()`, `previous_robots()`, `current_robots()`,
-## `previous_salvage()`, `current_salvage()` and `interpolation_fraction` and
-## never writes simulation state (MP-2).
+## input devices (ARC-1). The view reads the copies `LocalSessionFrames` keeps
+## (`previous_ship()`, `current_ship()`, `current_projectiles()`, the robots and
+## the floating parts) and `interpolation_fraction`, and never writes
+## simulation state (MP-2).
 
 ## A long hitch (a loading stall, the headset taken off) would otherwise make
 ## the next frame run hundreds of ticks, take longer than a frame, and fall
@@ -61,22 +61,8 @@ var _pause_reasons: Dictionary[String, bool] = {}
 var _input_source: ShipInputSource
 var _accumulator: float = 0.0
 var _resuming: bool = false
-var _previous_ship: ShipState
-var _current_ship: ShipState
 ## Events of every tick run by the latest `advance`, in tick order.
 var _frame_events: Array[SimEvent] = []
-## Copies of `sim.projectiles` after the latest tick, oldest first.
-var _current_projectiles: Array[Projectile] = []
-## The copy of each live projectile, by the simulation's projectile. A
-## projectile keeps one copy for its whole flight, so the view can tell a bolt
-## it already drew from a new one and blend it between ticks.
-var _projectile_copies: Dictionary[Projectile, Projectile] = {}
-## Copies of `sim.robots` after the tick before the latest one and after it.
-var _previous_robots: Array[RobotState] = []
-var _current_robots: Array[RobotState] = []
-## Copies of `sim.salvage` after the tick before the latest one and after it.
-var _previous_salvage: Array[SalvageItem] = []
-var _current_salvage: Array[SalvageItem] = []
 
 
 ## Builds the replay and sim from data; see `SessionLoader.build` for what
@@ -86,11 +72,7 @@ func _init(run_seed: int = 0, input_source: ShipInputSource = null, bounds: BoxB
 		parts: Dictionary[String, WeaponDef] = {}) -> void:
 	SessionLoader.build(self, run_seed, bounds, tuning, robots, loadout, parts)
 	_input_source = input_source if input_source != null else ShipInputSource.new()
-	reset_ship_snapshots()
-	_current_robots = SessionSnapshots.robots(sim.robots)
-	_previous_robots = _current_robots
-	_current_salvage = SessionSnapshots.salvage(sim.salvage)
-	_previous_salvage = _current_salvage
+	_take_start_snapshots(sim)
 
 
 ## Adds `delta_seconds` of frame time and runs every whole tick that fits, up to
@@ -176,8 +158,7 @@ func use_salvage_rules(rules: SalvageRules) -> LocalSession:
 ## before the first tick (a start pose), so the view does not draw it gliding
 ## from where it was built.
 func reset_ship_snapshots() -> void:
-	_current_ship = SessionSnapshots.ship(sim.ships[0])
-	_previous_ship = SessionSnapshots.ship(sim.ships[0])
+	_take_ship_snapshots(sim)
 
 
 ## The `SimEvent`s of every tick run by the latest `advance`, in order; empty
@@ -186,46 +167,6 @@ func reset_ship_snapshots() -> void:
 ## copy of the list: changing it leaves the session as it was.
 func frame_events() -> Array[SimEvent]:
 	return _frame_events.duplicate()
-
-
-## Ship state after the tick before the latest one. A copy: writing to it
-## changes nothing in the simulation.
-func previous_ship() -> ShipState:
-	return _previous_ship
-
-
-## Ship state after the latest tick. A copy, like `previous_ship()`.
-func current_ship() -> ShipState:
-	return _current_ship
-
-
-## Every live projectile after the latest tick, oldest first. A new array of
-## copies: changing the array or a projectile in it leaves the simulation as it
-## was (MP-2). The same projectile is the same copy from tick to tick.
-func current_projectiles() -> Array[Projectile]:
-	return _current_projectiles.duplicate()
-
-
-## Every robot after the tick before the latest one, in the simulation's
-## order. A new array of copies: changing it leaves the simulation as it was.
-func previous_robots() -> Array[RobotState]:
-	return _previous_robots.duplicate()
-
-
-## Every robot after the latest tick, like `previous_robots()`.
-func current_robots() -> Array[RobotState]:
-	return _current_robots.duplicate()
-
-
-## Every floating part after the tick before the latest one, in the
-## simulation's order. A new array of copies, like `previous_robots()`.
-func previous_salvage() -> Array[SalvageItem]:
-	return _previous_salvage.duplicate()
-
-
-## Every floating part after the latest tick, like `previous_salvage()`.
-func current_salvage() -> Array[SalvageItem]:
-	return _current_salvage.duplicate()
 
 
 ## Flies every ship of `header`, a replay with no ticks yet: ship 0 from this
@@ -241,11 +182,7 @@ func fly_ships(header: Replay, sources: Array[ShipInputSource]) -> String:
 	replay = header
 	sim = built
 	other_ships = OtherShips.new(sources, sim)
-	reset_ship_snapshots()
-	_current_robots = SessionSnapshots.robots(sim.robots)
-	_previous_robots = _current_robots
-	_current_salvage = SessionSnapshots.salvage(sim.salvage)
-	_previous_salvage = _current_salvage
+	_take_start_snapshots(sim)
 	return ""
 
 
@@ -271,13 +208,7 @@ func _run_tick() -> void:
 	_accumulator -= ShipState.TICK_DT
 	if other_ships != null:
 		other_ships.take(sim)
-	_previous_ship = _current_ship
-	_current_ship = SessionSnapshots.ship(sim.ships[0])
-	_snapshot_projectiles()
-	_previous_robots = _current_robots
-	_current_robots = SessionSnapshots.robots(sim.robots)
-	_previous_salvage = _current_salvage
-	_current_salvage = SessionSnapshots.salvage(sim.salvage)
+	_take_tick_snapshots(sim)
 
 
 ## Drops the whole ticks left in the accumulator and keeps the fraction, so the
@@ -288,11 +219,3 @@ func _drop_whole_ticks() -> void:
 	dropped_seconds += dropped
 	_accumulator = maxf(_accumulator - dropped, 0.0)
 
-
-## Refreshes `_current_projectiles` from `sim.projectiles`, keeping each
-## projectile's copy from tick to tick.
-func _snapshot_projectiles() -> void:
-	_projectile_copies = SessionSnapshots.projectiles(sim.projectiles, _projectile_copies)
-	var listed: Array[Projectile] = []
-	listed.assign(_projectile_copies.values())
-	_current_projectiles = listed
