@@ -144,71 +144,10 @@ var error: String = ""
 ## boolean, any of `TEXT_KEYS` as text, and nothing else. A missing
 ## required key is an error rather than a silent default, so a typo cannot
 ## leave a value untuned. On failure the
-## returned weapon has `error` set, naming the field, and default values.
+## returned weapon has `error` set, naming the field, and default values. The
+## reading itself lives in `WeaponDefReader` (#2066).
 static func parse_json(text: String) -> WeaponDef:
-	var json: JSON = JSON.new()
-	if json.parse(text) != OK:
-		return _failed("invalid JSON at line %d: %s" % [json.get_error_line(), json.get_error_message()])
-	if typeof(json.data) != TYPE_DICTIONARY:
-		return _failed("top level must be a JSON object")
-	var data: Dictionary = json.data
-	for key: Variant in data:
-		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or OPTIONAL_KEYS.has(key)
-				or FLAG_KEYS.has(key) or TEXT_KEYS.has(key) or SECONDARY_KEYS.has(key)
-				or key == SLOT_KIND_KEY or key == FLARE_KEY or key == SHOT_KEY):
-			return _failed("unknown key \"%s\"" % str(key))
-	var weapon: WeaponDef = WeaponDef.new()
-	for key: String in FLAG_KEYS:
-		if data.has(key):
-			if typeof(data[key]) != TYPE_BOOL:
-				return _failed("key \"%s\" must be true or false" % key)
-			weapon.set(key, data[key])
-	for key: String in TEXT_KEYS:
-		if data.has(key):
-			if typeof(data[key]) != TYPE_STRING or String(data[key]).strip_edges().is_empty() \
-					or String(data[key]).length() > MAX_NAME_LENGTH:
-				return _failed("key \"%s\" must be text of 1 to %d characters" % [key, MAX_NAME_LENGTH])
-			weapon.set(key, String(data[key]).strip_edges())
-	for key: String in KEYS + OPTIONAL_KEYS:
-		if not data.has(key):
-			if OPTIONAL_KEYS.has(key):
-				continue
-			return _failed("missing key \"%s\"" % key)
-		var message: String = _set_number(weapon, key, data[key])
-		if message != "":
-			return _failed(message)
-	if data.has(SHOT_KEY):
-		var shot_problem: String = _set_number(weapon, SHOT_KEY, data[SHOT_KEY])
-		if shot_problem != "":
-			return _failed(shot_problem)
-	var problem: String = _read_secondary(weapon, data)
-	if problem != "":
-		return _failed(problem)
-	return weapon
-
-
-## Reads `slot_kind` and the secondary keys of `data` into `weapon`; returns
-## the problem, naming the field, or "".
-static func _read_secondary(weapon: WeaponDef, data: Dictionary) -> String:
-	if data.has(SLOT_KIND_KEY):
-		if typeof(data[SLOT_KIND_KEY]) != TYPE_STRING or not SLOT_KINDS.has(data[SLOT_KIND_KEY]):
-			return "key \"%s\" must be one of %s" % [SLOT_KIND_KEY, SLOT_KINDS]
-		weapon.slot_kind = data[SLOT_KIND_KEY]
-	for key: String in SECONDARY_KEYS + [FLARE_KEY]:
-		if not data.has(key):
-			continue
-		if not weapon.is_secondary():
-			return "key \"%s\" needs \"%s\": \"%s\"" % [key, SLOT_KIND_KEY, SLOT_SECONDARY]
-		var message: String = _set_number(weapon, key, data[key])
-		if message != "":
-			return message
-	if weapon.ammo_start > weapon.ammo_max:
-		return "key \"ammo_start\" is %d, more than \"ammo_max\" %d" % [weapon.ammo_start, weapon.ammo_max]
-	if (weapon.seek_turn_rate > 0.0) != (weapon.seek_cone_degrees > 0.0):
-		return "key \"seek_turn_rate\" and key \"seek_cone_degrees\" must both be above 0 or both 0"
-	if weapon.is_flare() and (weapon.is_guided() or weapon.blast_radius > 0.0):
-		return "key \"%s\": a flare neither seeks nor bursts" % FLARE_KEY
-	return ""
+	return WeaponDefReader.parse(text)
 
 
 ## True for a weapon that fits the secondary slots (#1553).
@@ -269,30 +208,3 @@ func values_hash() -> int:
 	if shot_radius > 0.0:
 		values.append_array(["shot", shot_radius])
 	return hash(values)
-
-
-## Checks one number key and sets it on `weapon`; returns the problem or "".
-static func _set_number(weapon: WeaponDef, key: String, value: Variant) -> String:
-	# JSON numbers arrive as floats. A bool must not pass as 0 or 1.
-	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
-		return "key \"%s\" must be a number" % key
-	var number: float = float(value)
-	var low: float = RANGES[key][0]
-	var high: float = RANGES[key][1]
-	if number < low:
-		return "key \"%s\" is %s, must be at least %s" % [key, number, low]
-	if number > high:
-		return "key \"%s\" is %s, must be at most %s" % [key, number, high]
-	if WHOLE_KEYS.has(key):
-		if number != floorf(number):
-			return "key \"%s\" is %s, must be a whole number" % [key, number]
-		weapon.set(key, int(number))
-	else:
-		weapon.set(key, number)
-	return ""
-
-
-static func _failed(message: String) -> WeaponDef:
-	var weapon: WeaponDef = WeaponDef.new()
-	weapon.error = message
-	return weapon
