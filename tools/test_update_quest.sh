@@ -2,6 +2,8 @@
 # Checks tools/update_quest.sh against stub `curl` and `adb` commands, a
 # made-up APK and a trimmed copy of the real main-latest release, so no network or headset is
 # needed (playtest #104, DEV-8).
+# The checks are split by subject: update_quest_retry_checks.sh and
+# update_quest_skip_checks.sh, sourced below (#2064).
 # Usage: tools/test_update_quest.sh
 set -euo pipefail
 
@@ -171,90 +173,9 @@ else
 	fail "a failure with a reason prints it and the manual command (status $status)"
 fi
 
-# #210: adb fails with a blank reason on every attempt. Since #589 it is
-# retried twice, not once.
-BLANK=always run_scenario "$one"
-kept="$(find "$tmp" -name meltdown-quest-debug.apk)"
-if [ "$status" -ne 0 ] \
-	&& [ "$(count_lines "^-s QUEST3A install -r /")" -eq 1 ] \
-	&& [ "$(count_lines "^-s QUEST3A install -r --no-streaming /")" -eq 2 ] \
-	&& grep -qxF "  adb gave no reason." <<< "$output" \
-	&& ! grep -qxF "  Installed." <<< "$output"; then
-	pass "a blank failure is retried twice without streaming, then says adb gave no reason"
-else
-	fail "a blank failure is retried twice without streaming, then says adb gave no reason (status $status)"
-fi
-if [ -n "$kept" ] && grep -qxF "  To try by hand: adb -s QUEST3A install -r \"$kept\"" <<< "$output"; then
-	pass "a failed install prints the manual command and keeps the APK it names"
-else
-	fail "a failed install prints the manual command and keeps the APK it names"
-fi
-
-# #210: the streamed install fails blank, the unstreamed one works.
-BLANK=streamed run_scenario "$one"
-if [ "$status" -eq 0 ] \
-	&& [ "$(count_lines " install -r ")" -eq 2 ] \
-	&& [ "$(count_lines "install -r --no-streaming")" -eq 1 ] \
-	&& grep -qxF "  Installed." <<< "$output" \
-	&& ! grep -q "Install failed" <<< "$output" \
-	&& [ "$(ls -A "$tmp")" = "meltdown-apk-cache" ]; then
-	pass "a blank streamed failure that works without streaming reports Installed."
-else
-	fail "a blank streamed failure that works without streaming reports Installed. (status $status)"
-fi
-
-# #589: the connection is woken before the first install: wait, wake, install.
-# (The build check before it, #1437, wakes it the same way.)
-run_scenario "$one"
-order="$(sed -n '/ shell pm path /,$p' <<< "$log" | grep -E "^-s QUEST3A (wait-for-device|shell true|install)" | cut -d' ' -f3- | cut -d' ' -f1-2)"
-if [ "$status" -eq 0 ] && [ "$order" = $'wait-for-device\nshell true\ninstall -r' ]; then
-	pass "waits for the headset and wakes it before the first install"
-else
-	fail "waits for the headset and wakes it before the first install (order: ${order//$'\n'/, })"
-fi
-
-# #589: blank, then `not found`, then success, as on the owner's headset.
-SEQUENCE="blank notfound ok" run_scenario "$one"
-order="$(sed -n '/ shell pm path /,$p' <<< "$log" | grep -E "^-s QUEST3A (wait-for-device|install)" | cut -d' ' -f3)"
-if [ "$status" -eq 0 ] \
-	&& [ "$(count_lines " install -r ")" -eq 3 ] \
-	&& [ "$order" = $'wait-for-device\ninstall\nwait-for-device\ninstall\nwait-for-device\ninstall' ] \
-	&& grep -qxF "  Installed." <<< "$output" \
-	&& ! grep -q "Install failed" <<< "$output"; then
-	pass "a headset that drops off and comes back is waited for and installed"
-else
-	fail "a headset that drops off and comes back is waited for and installed (status $status)"
-fi
-
-# #589: the headset stays `not found`: the plain reason, the manual command
-# and the kept download; never more than two retries.
-for gone in notfound offline; do
-	SEQUENCE="$gone" run_scenario "$one"
-	kept="$(find "$tmp" -name meltdown-quest-debug.apk)"
-	if [ "$status" -ne 0 ] \
-		&& [ "$(count_lines " install -r ")" -eq 3 ] \
-		&& grep -q "the headset dropped off USB for a moment" <<< "$output" \
-		&& ! grep -q "adb gave no reason" <<< "$output" \
-		&& [ -n "$kept" ] \
-		&& grep -qxF "  To try by hand: adb -s QUEST3A install -r \"$kept\"" <<< "$output"; then
-		pass "a headset that stays $gone gets the plain reason and the manual command"
-	else
-		fail "a headset that stays $gone gets the plain reason and the manual command (status $status)"
-	fi
-done
-
-# #589: the wait is bounded; a headset that never comes back does not hang.
-started="$(date +%s)"
-SEQUENCE="notfound" WAIT=hang run_scenario "$one"
-took=$(($(date +%s) - started))
-if [ "$status" -ne 0 ] && [ "$took" -lt 10 ] \
-	&& [ "$(count_lines " install -r ")" -eq 1 ] \
-	&& grep -q "did not come back within 1 s" <<< "$output" \
-	&& grep -q "the headset dropped off USB for a moment" <<< "$output"; then
-	pass "the wait for the headset gives up after the named time"
-else
-	fail "the wait for the headset gives up after the named time (status $status, ${took} s)"
-fi
+# #210, #589: failed installs, retries and waiting for the headset.
+# shellcheck source=tools/update_quest_retry_checks.sh
+source "$tools/update_quest_retry_checks.sh"
 
 # No headset at all.
 run_scenario ""
@@ -292,105 +213,9 @@ else
 	fail "unknown option is refused (status $status)"
 fi
 
-# #1437: skip a headset that already holds the build; never skip on doubt.
-fixture_sha="$(printf '%s\n' "Not a real APK: a fixture for tools/test_update_quest.sh." | sha256sum | cut -d' ' -f1)"
-other_sha="1111111111111111111111111111111111111111111111111111111111111111"
-for mode in sh ps; do
-	if [ "$mode" = "ps" ]; then
-		if ! command -v pwsh > /dev/null; then
-			echo "FAIL pwsh is missing, so update_quest.ps1 was not checked" >&2
-			failures=$((failures + 1))
-			break
-		fi
-		ps_mode
-		launch_arg="-Launch"
-		force_arg="-Force"
-		build_name="this build"
-	else
-		launch_arg="--launch"
-		force_arg="--force"
-		build_name="build ${release_commit:0:7}"
-	fi
-
-	HEADSET_SHA="$fixture_sha" run_scenario "$one" "$launch_arg"
-	if [ "$status" -eq 0 ] && [ "$(count_lines "install")" -eq 0 ] \
-		&& grep -qxF "Headset QUEST3A already has $build_name (checksum ${fixture_sha:0:12} matches); skipping download and install." <<< "$output" \
-		&& ! grep -q "Checksum verified" <<< "$output" \
-		&& ! grep -q "/meltdown-quest-debug.apk$" <<< "$downloads" \
-		&& [ "$(count_lines "shell monkey")" -eq 1 ]; then
-		pass "$mode: same checksum skips download and install, --launch still starts it"
-	else
-		fail "$mode: same checksum skips download and install, --launch still starts it (status $status)"
-	fi
-
-	for case in "other:$other_sha:" "missing::" "pmfail:$fixture_sha:fail" "nosum:$fixture_sha:nosum"; do
-		IFS=: read -r name sha pm <<< "$case"
-		HEADSET_SHA="$sha" PM="$pm" run_scenario "$one" "$launch_arg"
-		if [ "$status" -eq 0 ] && [ "$(count_lines " install -r ")" -eq 1 ] \
-			&& grep -q "Checksum verified" <<< "$output" && ! grep -q "skipping download" <<< "$output"; then
-			pass "$mode: headset build check '$name' installs"
-		else
-			fail "$mode: headset build check '$name' installs (status $status)"
-		fi
-	done
-
-	HEADSET_SHA="$fixture_sha" run_scenario "$one" "$launch_arg" "$force_arg"
-	if [ "$status" -eq 0 ] && [ "$(count_lines " install -r ")" -eq 1 ] && [ "$(count_lines "pm path")" -eq 0 ]; then
-		pass "$mode: $force_arg installs the same build"
-	else
-		fail "$mode: $force_arg installs the same build (status $status)"
-	fi
-	HEADSET_SHA="$fixture_sha" FORCE_ENV=1 run_scenario "$one" "$launch_arg"
-	if [ "$status" -eq 0 ] && [ "$(count_lines " install -r ")" -eq 1 ] && [ "$(count_lines "pm path")" -eq 0 ]; then
-		pass "$mode: MELTDOWN_FORCE_INSTALL=1 installs the same build"
-	else
-		fail "$mode: MELTDOWN_FORCE_INSTALL=1 installs the same build (status $status)"
-	fi
-
-	# Per headset: the current one is skipped, the other installed, one download.
-	HEADSET_SHA="QUEST3A=$fixture_sha 192.168.1.20:5555=$other_sha" run_scenario "$two" "$launch_arg"
-	if [ "$status" -eq 0 ] \
-		&& [ "$(count_lines "^-s QUEST3A install")" -eq 0 ] \
-		&& [ "$(count_lines "^-s 192.168.1.20:5555 install -r ")" -eq 1 ] \
-		&& [ "$(grep -c "Checksum verified" <<< "$output")" -eq 1 ] \
-		&& [ "$(count_lines "shell monkey")" -eq 2 ]; then
-		pass "$mode: two headsets, one current: only the other installs, one download"
-	else
-		fail "$mode: two headsets, one current: only the other installs, one download (status $status)"
-	fi
-
-	# Both need it: still one download.
-	run_scenario "$two" "$launch_arg"
-	if [ "$status" -eq 0 ] && [ "$(count_lines " install -r ")" -eq 2 ] \
-		&& [ "$(grep -c "Checksum verified" <<< "$output")" -eq 1 ]; then
-		pass "$mode: two headsets that both need it: one download"
-	else
-		fail "$mode: two headsets that both need it: one download (status $status)"
-	fi
-
-	# A rerun after a failed install takes the cached APK; older builds go.
-	BLANK=always run_scenario "$one" "$launch_arg"
-	first_tmp="$tmp"
-	mkdir -p "$first_tmp/meltdown-apk-cache/$other_sha"
-	CACHE_FROM="$first_tmp" run_scenario "$one" "$launch_arg"
-	if [ "$status" -eq 0 ] && [ "$(count_lines " install -r ")" -eq 1 ] \
-		&& grep -qxF "Using the copy already downloaded (${fixture_sha:0:12})." <<< "$output" \
-		&& ! grep -q "Checksum verified" <<< "$output" \
-		&& ! grep -q "/meltdown-quest-debug.apk$" <<< "$downloads" \
-		&& [ "$(ls "$tmp/meltdown-apk-cache")" = "$fixture_sha" ]; then
-		pass "$mode: rerun after a failed install uses the cached APK, older builds deleted"
-	else
-		fail "$mode: rerun after a failed install uses the cached APK, older builds deleted (status $status)"
-	fi
-
-	# The download is still checked against the release's checksum.
-	BAD_CHECKSUM=1 run_scenario "$one" "$launch_arg"
-	if [ "$status" -ne 0 ] && [ "$(count_lines "install")" -eq 0 ] && grep -q "Checksum mismatch" <<< "$output"; then
-		pass "$mode: checksum mismatch installs nothing"
-	else
-		fail "$mode: checksum mismatch installs nothing (status $status)"
-	fi
-done
+# #1437: the build check and the APK cache, bash and PowerShell.
+# shellcheck source=tools/update_quest_skip_checks.sh
+source "$tools/update_quest_skip_checks.sh"
 runner=("$script")
 APK_DIR_FOR_PS=""
 
