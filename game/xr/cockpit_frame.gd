@@ -1,5 +1,5 @@
 class_name CockpitFrame
-extends Node3D
+extends CockpitFrameShapes
 
 ## The cockpit frame around the eye point, built from a `CockpitSpec` with
 ## code-built meshes only: no imported models, no collision (CMF-1, NAM-3).
@@ -10,6 +10,7 @@ extends Node3D
 ## tinted glass inside it. In front of the shell sit a few large shapes that
 ## make it read as a ship (#607): a dashboard ledge below the window, a canopy
 ## pillar on each side and a rim above. Every piece lies outside the window.
+## Where those shapes sit is worked out in the base, `CockpitFrameShapes`.
 ## Each part is one `MultiMeshInstance3D`, one draw call on the headset. Since
 ## #659 the opaque parts are lit and patterned (`CockpitMaterials`) and the
 ## frame carries its own dim light, so it shows in a dark mine. Since #1306
@@ -21,15 +22,6 @@ extends Node3D
 ## The frame reads only its spec. It never reads or writes simulation state
 ## (ARC-3, MP-2); a preset change rebuilds it and touches nothing else.
 
-## Largest angle one shell panel or shape segment spans, degrees. Smaller
-## pieces follow the curve more closely and cost more instances.
-const CELL_DEG: float = 10.0
-## Opaque pieces are drawn this much larger than their cell so neighbours
-## overlap and no gap shows between them.
-const OVERLAP: float = 1.05
-## Nearest the shapes go to the poles, degrees: past it a yaw cell is too
-## thin to place a piece in.
-const MAX_SHAPE_PITCH_DEG: float = 80.0
 ## Every part a frame can build. Shapes with zero size are left out.
 const PARTS: Array[String] = ["Solid", "Glass", "Ledge", "Pillars", "Rim", "Dash", "Knobs"]
 ## The parts that are boxes, or fill their unit box; the others are flat.
@@ -37,7 +29,6 @@ const BOX_PARTS: Array[String] = ["Ledge", "Pillars", "Rim", "Dash", "Knobs"]
 ## Sides of a dash knob: enough to read round at arm's length.
 const KNOB_SIDES: int = 12
 
-var spec: CockpitSpec = null
 ## Instance transforms of each built part, by part name. Kept here because a
 ## headless renderer does not store multimesh transforms for reading back.
 var _transforms: Dictionary[String, Array] = {}
@@ -142,81 +133,6 @@ func _add_dash(part_name: String, mesh: Mesh) -> void:
 		lamps.append(piece.lamp_color)
 	var material: ShaderMaterial = CockpitMaterials.dash(part_name, spec.structure_color, spec.look, spec.finish)
 	_add_part(part_name, mesh, material, transforms, colors, lamps)
-
-
-## The pitch band the ledge covers, as (top, bottom) degrees below straight
-## ahead; (0, 0) when there is no ledge. Its top never rises into the window.
-func ledge_band() -> Vector2:
-	var top: float = maxf(spec.ledge_top_deg, spec.window_half_angle_v_deg)
-	var bottom: float = minf(top + spec.ledge_height_deg, MAX_SHAPE_PITCH_DEG)
-	return Vector2(top, bottom) if spec.ledge_height_deg > 0.0 and bottom > top else Vector2.ZERO
-
-
-## The pitch band the rim covers, as (bottom, top) degrees above straight
-## ahead; (0, 0) when there is no rim.
-func rim_band() -> Vector2:
-	var bottom: float = spec.window_half_angle_v_deg
-	var top: float = minf(bottom + spec.rim_height_deg, MAX_SHAPE_PITCH_DEG)
-	return Vector2(bottom, top) if spec.rim_height_deg > 0.0 and top > bottom else Vector2.ZERO
-
-
-## The yaw band each pillar covers, as (inner, outer) degrees from straight
-## ahead; (0, 0) when there are no pillars.
-func pillar_band() -> Vector2:
-	var inner: float = spec.window_half_angle_h_deg
-	var outer: float = minf(inner + spec.pillar_width_deg, 90.0)
-	return Vector2(inner, outer) if spec.pillar_width_deg > 0.0 and outer > inner else Vector2.ZERO
-
-
-func _ledge() -> Array[Transform3D]:
-	var band: Vector2 = ledge_band()
-	if band == Vector2.ZERO:
-		return []
-	var half: float = spec.ledge_half_width_deg
-	return _row(CockpitGeometry.breaks(-half, half, CELL_DEG), Vector2(-band.y, -band.x),
-		spec.ledge_distance_m, -1.0, band.x)
-
-
-func _rim() -> Array[Transform3D]:
-	var band: Vector2 = rim_band()
-	if band == Vector2.ZERO:
-		return []
-	var half: float = spec.window_half_angle_h_deg
-	if pillar_band() != Vector2.ZERO:
-		half = pillar_band().y
-	return _row(CockpitGeometry.breaks(-half, half, CELL_DEG), band, spec.rim_distance_m, 1.0, band.x)
-
-
-## One box across `pitch_span` (low, high) for each yaw cell, kept beyond
-## pitch `edge` on side `side`.
-func _row(yaw_breaks: PackedFloat32Array, pitch_span: Vector2, distance: float, side: float,
-		edge: float) -> Array[Transform3D]:
-	var pieces: Array[Transform3D] = []
-	for i: int in yaw_breaks.size() - 1:
-		var box: Transform3D = CockpitGeometry.cell_piece(Vector2(yaw_breaks[i], pitch_span.x),
-			Vector2(yaw_breaks[i + 1], pitch_span.y), distance, spec.part_depth_m, OVERLAP)
-		pieces.append(CockpitGeometry.keep_out(box, true, CockpitGeometry.Edge.PITCH, side, edge))
-	return pieces
-
-
-## Each pillar runs from the bottom of the ledge to the top of the rim, so the
-## shapes join into one frame round the window.
-func _pillars() -> Array[Transform3D]:
-	var band: Vector2 = pillar_band()
-	if band == Vector2.ZERO:
-		return []
-	var v: float = spec.window_half_angle_v_deg
-	var low: float = -minf(maxf(v, ledge_band().y), MAX_SHAPE_PITCH_DEG)
-	var high: float = minf(maxf(v, rim_band().y), MAX_SHAPE_PITCH_DEG)
-	var pitch_breaks: PackedFloat32Array = CockpitGeometry.breaks(low, high, CELL_DEG)
-	var pieces: Array[Transform3D] = []
-	for side: float in [-1.0, 1.0]:
-		for j: int in pitch_breaks.size() - 1:
-			var a: Vector2 = Vector2(minf(side * band.x, side * band.y), pitch_breaks[j])
-			var b: Vector2 = Vector2(maxf(side * band.x, side * band.y), pitch_breaks[j + 1])
-			var box: Transform3D = CockpitGeometry.cell_piece(a, b, spec.pillar_distance_m, spec.part_depth_m, OVERLAP)
-			pieces.append(CockpitGeometry.keep_out(box, true, CockpitGeometry.Edge.YAW, side, band.x))
-	return pieces
 
 
 ## `piece` of the shell cell centred on `middle`, turned clear of the window
