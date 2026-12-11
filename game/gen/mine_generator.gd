@@ -1,5 +1,5 @@
 class_name MineGenerator
-extends RefCounted
+extends MineGeneratorBoxes
 
 ## A first seeded mine generator (GEN-1, GEN-2, GEN-5): chains modules one by
 ## one, each joined to an open connector of a module already placed, connector
@@ -23,6 +23,8 @@ extends RefCounted
 ##
 ## Randomness comes only from a `RandomNumberGenerator` seeded with the given
 ## seed, read through `randi()` (ARC-2): no time, no global random calls.
+## The boxes, doorways and box geometry live in the base `MineGeneratorBoxes`
+## (#2075).
 
 ## Rejected placements in a row before the generator stops short.
 const MAX_TRIES: int = 64
@@ -33,9 +35,6 @@ const MAX_TRIES: int = 64
 ## openings are walled in (#395). The default; `generator.json` sets the value
 ## used with bridges (#421).
 const DEAD_END_MIN_OPEN: int = 6
-## How far a doorway box reaches into each of the two modules it joins. Above
-## `LevelDef.MIN_OVERLAP_M`, so the doorway counts as joined to both.
-const DOOR_DEPTH_MM: int = 3000
 ## How far inside its opening `to_level_def` puts the start: a ship's radius
 ## clear of the face for any ship up to 3 m across, while every shipped module
 ## is deeper than that at each opening.
@@ -46,12 +45,6 @@ const MIN_WALL_MM: int = 1000
 
 ## The placed modules, in placement order.
 var placements: Array[ModulePlacement] = []
-## The level's boxes in metres, in placement order: each module's boxes, then
-## its doorway.
-var union: BoxUnion = BoxUnion.new()
-## The same boxes' corners in millimetres, for exact checks.
-var min_mm: Array[Vector3i] = []
-var max_mm: Array[Vector3i] = []
 ## Connectors no module has been joined to, in level space, oldest first.
 var open_connectors: Array[ModuleConnector] = []
 ## Which placement each open connector belongs to, and its index there.
@@ -134,15 +127,6 @@ func to_level_def(reactor_plan: ReactorPlan = null, ship_radius: float = 1.0,
 		robot_plan: RobotPlan = null, debris_plan: DebrisPlan = null,
 		miner_plan: MinerPlan = null) -> LevelDef:
 	return GeneratedLevel.build(self, reactor_plan, ship_radius, robot_plan, debris_plan, miner_plan)
-
-
-## A module's connector `index`, turned by `turn` and moved by `offset_mm`.
-static func placed_connector(module: ModuleDef, index: int, turn: int, offset_mm: Vector3i) -> ModuleConnector:
-	var source: ModuleConnector = module.connectors[index]
-	return ModuleConnector.new(
-			ModuleTurns.apply(turn, source.position_mm) + offset_mm,
-			ModuleTurns.axis_name(ModuleTurns.apply(turn, ModuleTurns.outward(source))),
-			source.size_class)
 
 
 func _run(level_seed: int, modules: Array[ModuleDef], count: int) -> void:
@@ -259,34 +243,6 @@ func _place(module: ModuleDef, turn: int, offset: Vector3i, parent: int, parent_
 ## apart from the doorway reaching into the parent module (`PlacementFit`).
 func _fits(module: ModuleDef, turn: int, offset: Vector3i, door: Array[Vector3i], parent: int) -> bool:
 	return _fit.fits(self, module, turn, offset, door, parent)
-
-
-## True if two boxes share some volume; boxes that only touch do not. Per
-## axis, the smaller high must be above the larger low, written out as its
-## four comparisons so no call is made (#919).
-static func overlaps(a_min: Vector3i, a_max: Vector3i, b_min: Vector3i, b_max: Vector3i) -> bool:
-	return a_max.x > a_min.x and a_max.x > b_min.x and b_max.x > a_min.x and b_max.x > b_min.x \
-			and a_max.y > a_min.y and a_max.y > b_min.y and b_max.y > a_min.y and b_max.y > b_min.y \
-			and a_max.z > a_min.z and a_max.z > b_min.z and b_max.z > a_min.z and b_max.z > b_min.z
-
-
-## The doorway box for an opening: its square across the axis, `DOOR_DEPTH_MM`
-## either side of the face along it.
-static func door_for(connector: ModuleConnector) -> Array[Vector3i]:
-	var half: int = connector.size_mm() / 2
-	var low: Vector3i = connector.position_mm - Vector3i(half, half, half)
-	var high: Vector3i = connector.position_mm + Vector3i(half, half, half)
-	low[connector.axis()] = connector.position_mm[connector.axis()] - DOOR_DEPTH_MM
-	high[connector.axis()] = connector.position_mm[connector.axis()] + DOOR_DEPTH_MM
-	return [low, high]
-
-
-## Appends a box to the level, in millimetres and in `union`.
-func add_box(low: Vector3i, high: Vector3i) -> void:
-	min_mm.append(low)
-	max_mm.append(high)
-	var scale: float = float(RobotSpawn.SCALE)
-	union.boxes.append(BoxBounds.new(Vector3(low) / scale, Vector3(high) / scale))
 
 
 ## A whole number from 0 up to, not including, `size`, from the seeded generator.
