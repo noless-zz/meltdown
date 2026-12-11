@@ -1,5 +1,5 @@
 class_name SkinPreviewProps
-extends RefCounted
+extends SkinPreviewPropsDraw
 
 ## What a skin preview view places beside the skinned surfaces so SKN-2's
 ## "hazards, pickups and robots stay readable under every pack" can be judged
@@ -29,15 +29,14 @@ extends RefCounted
 ## its meltdown running (#1985); its pipes run to the view's walls. An
 ## exit's id is one of `EXITS`: the exit sign and its iris, shut or open,
 ## facing the camera as they face the mine (#1989). Miners and crew are
-## `SkinPreviewMiners`' (#1990). Presentation only (ARC-3, MP-2): the
+## `SkinPreviewMiners`' (#1990). `RINGS`, `EXITS` and the exit, shot and ring
+## drawing are `SkinPreviewPropsDraw`'s (#2068). Presentation only (ARC-3, MP-2): the
 ## states built here belong to no simulation and nothing reads them back.
 
 const KINDS: Array[String] = ["robot", "pickup", "component", "ring", "hazard", "reactor", "shot", "exit",
 		"miner", "crew"]
 ## The kinds that may take `turn_deg`.
 const TURNED: Array[String] = ["robot", "pickup", "component", "crew"]
-## Ring id to the look's brightness it glows at: out of reach, or within it.
-const RINGS: Dictionary[String, String] = {"far": "far_energy", "near": "near_energy"}
 const KEYS: Array[String] = ["kind", "id", "position", "radius", "turn_deg"]
 const ROBOT_DIR: String = "res://data/robots"
 ## Hazard id to the debris entry drawn for it: a fire burning since its fall,
@@ -57,8 +56,6 @@ const DEFAULT_REACTOR_RADIUS_M: float = 1.5
 ## Seconds left of the wreck's meltdown: past the urgent last half minute, so
 ## the light flickers as it does for most of a meltdown.
 const WRECK_SECONDS_LEFT: float = 60.0
-## Exit id to how far its iris stands open, 0 shut to 1 open.
-const EXITS: Dictionary[String, float] = {"shut": 0.0, "open": 1.0}
 
 
 ## The checked props of a view (`raw` is its "props" value, or null for none):
@@ -184,60 +181,6 @@ static func build(props: Array[Dictionary], parent: Node3D, eye: Vector3, walls:
 		# warning, a fallen one lies solid.
 		debris_view.show_debris(at, radii, fallen, never, falls, sizes, kinds)
 	return ""
-
-
-## The exit sign and its iris at the prop, facing `eye` as they face the mine
-## from the wall, the iris as open as the id says.
-static func _build_exit(prop: Dictionary, parent: Node3D, eye: Vector3) -> void:
-	var at: Vector3 = prop["position"]
-	var facing: Basis = Basis.IDENTITY if eye.is_equal_approx(at) else Basis.looking_at(eye - at, Vector3.UP)
-	var marker: ExitMarker = ExitMarker.new()
-	marker.name = "Exit_%s" % prop["id"]
-	parent.add_child(marker)
-	marker.place(at, facing)
-	var iris: ExitIris = ExitIris.new()
-	marker.add_child(iris)
-	iris.show_openness(EXITS[prop["id"]])
-
-
-## Each shot's head and full trail, as `ProjectileView` draws a bolt in flight,
-## flying along +X.
-static func _build_shots(shots: Array[Dictionary], parent: Node3D) -> void:
-	var bolts: ProjectileView = ProjectileView.new()
-	parent.add_child(bolts)
-	for prop: Dictionary in shots:
-		var id: String = prop["id"]
-		var look: Dictionary = bolts.meshes.look(id)
-		var head: MeshInstance3D = MeshInstance3D.new()
-		head.name = "Shot_%s" % id
-		head.mesh = bolts.meshes.head(id)
-		head.transform = Transform3D(ProjectileView.bolt_basis(Vector3.RIGHT), prop["position"])
-		var trail: MeshInstance3D = MeshInstance3D.new()
-		trail.mesh = bolts.meshes.trail(id)
-		var length: float = float(look["trail_length_m"])
-		var radius: float = float(look["bolt_radius_m"]) * BoltMeshes.TRAIL_RADIUS_SHARE
-		trail.transform = Transform3D(Basis.from_scale(Vector3(radius, length, radius)),
-				Vector3(0.0, -(float(look["bolt_length_m"]) + length) * 0.5, 0.0))
-		head.add_child(trail)
-		bolts.add_child(head)
-
-
-## Each salvage ring facing `eye`, glowing as far from or as near to the ship
-## as its id says.
-static func _build_rings(rings: Array[Dictionary], parent: Node3D, eye: Vector3) -> void:
-	var view: SalvageRing = SalvageRing.new()
-	parent.add_child(view)
-	var items: Array[SalvageItem] = []
-	for prop: Dictionary in rings:
-		items.append(SalvageItem.new("ring", prop["position"]))
-	view.show_rings(items, items, 1.0, null, null)
-	for index: int in rings.size():
-		var at: Vector3 = rings[index]["position"]
-		var facing: Basis = Basis.IDENTITY
-		if not eye.is_equal_approx(at):
-			facing = Basis(Quaternion(Vector3.UP, at.direction_to(eye)))
-		view.node(index).transform = Transform3D(facing, at)
-		RingSkin.set_energy(view.node(index), float(view.look()[RINGS[rings[index]["id"]]]))
 
 
 static func _robot_file(id: String) -> String:
