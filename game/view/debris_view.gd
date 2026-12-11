@@ -1,5 +1,5 @@
 class_name DebrisView
-extends Node3D
+extends DebrisViewEntries
 
 ## Draws meltdown debris (RUN-4): one sphere node per entry, in one of three
 ## looks. A solid entry is an opaque, rock-coloured faceted sphere. An entry
@@ -38,28 +38,9 @@ extends Node3D
 ## brightness pattern on the burning fire (`HazardSkin`, #1988), laid in each
 ## entry's own space; the warnings and the held shell never read it.
 
-const NODE_NAME: String = "DebrisView"
-const ENTRY_PREFIX: String = "Debris"
-
 enum EntryState { HIDDEN, WARNING, SOLID, HELD, BURNING }
 
-## Set when the last look file was rejected; empty otherwise.
-var look_error: String = ""
-## Times a mesh was built, for tests: meshes are built once, never per call.
-var mesh_builds: int = 0
-
-var _look: Dictionary = DebrisLook.FALLBACK
-var _meshes: DebrisMeshes
-var _materials: DebrisMaterials = DebrisMaterials.new()
-## The boxes drawn this frame (#1382); null draws everything.
-var boxes: VisibleBoxes = null
-var _entries: Array[MeshInstance3D] = []
 var _states: Array[EntryState] = []
-var _boxes: Array[bool] = []
-var _fires: Array[bool] = []
-## The tick the fire glow was last set for.
-var _fire_tick: int = 0
-var _effects: DebrisEffects = DebrisEffects.new({}, {}, {})
 
 
 func _init() -> void:
@@ -100,16 +81,6 @@ func load_effects(path: String = DebrisEffectsLook.DEFAULT_FILE) -> void:
 		LevelWallMaterial.load_theme())
 	_materials.paint(_look, _fire_tick)
 	_effects.paint_surfaces(_materials, _look)
-
-
-## The fire and debris effects in use.
-func effects() -> DebrisEffects:
-	return _effects
-
-
-## The look in use.
-func look() -> Dictionary:
-	return _look
 
 
 ## Shows every debris entry. The arrays run in parallel; extra values in a
@@ -247,38 +218,5 @@ func slab_material_for(state: EntryState) -> Material:
 	return null
 
 
-func entry_count() -> int:
-	return _entries.size()
-
-
-func entry(index: int) -> MeshInstance3D:
-	return _entries[index]
-
-
 func entry_state(index: int) -> EntryState:
 	return _states[index]
-
-
-func entry_is_box(index: int) -> bool:
-	return _boxes[index]
-
-
-func entry_is_fire(index: int) -> bool:
-	return _fires[index]
-
-
-## Radius of the drawn sphere (or a burning fire's flame) of entry `index`,
-## metres; zero for a box. Every round mesh is of unit radius, scaled.
-func entry_radius(index: int) -> float:
-	if _boxes[index]:
-		return 0.0
-	return _entries[index].scale.x
-
-
-## Full size of the drawn slab of entry `index`, metres; zero for a sphere.
-func entry_size(index: int) -> Vector3:
-	if not _boxes[index]:
-		return Vector3.ZERO
-	var slab: BoxMesh = _entries[index].mesh
-	return slab.size * _entries[index].scale
-
