@@ -1,78 +1,12 @@
-extends RefCounted
+extends "res://tests/reactor_checks.gd"
 
 ## The level's reactor in the simulation (#310, RUN-2, ARC-1, ARC-2, ARC-4): ship
 ## shots wear its hull down, robot shots stop at it without harm (#345), its destruction is reported
 ## once and starts the meltdown countdown on the next tick, and replays carry it.
-
-const G2_LEVEL: String = "res://data/levels/g2_level.json"
-const PULSE: String = "res://data/weapons/pulse_cannon.json"
-## 40 hull against the pulse cannon's 8 damage: five shots. Two seconds of meltdown.
-const REACTOR_JSON: String = '{"position": [0, 0, -30], "radius": 2, "hull": 40, "meltdown_seconds": 2}'
-const LEVEL_WITHOUT: String = '{"boxes": [{"min": [-10, -10, -100], "max": [10, 10, 10]}],' \
-	+ ' "start": {"position": [0, 0, 0], "facing": [0, 0, -1]}, "robots": []'
-
-
-func _reactor() -> ReactorState:
-	return ReactorState.parse_json(REACTOR_JSON)
-
-
-## One ship at the origin facing -z, in one box, with the reactor 30 m ahead.
-func _sim(armed: bool) -> Sim:
-	var sim: Sim = Sim.new(310, 1, BoxBounds.new(Vector3(-10, -10, -100), Vector3(10, 10, 10)))
-	sim.set_reactor(_reactor())
-	if armed:
-		var loadout: ShipLoadout = ShipLoadout.new()
-		loadout.set_slot("primary", 0, "pulse_cannon",
-			WeaponDef.parse_json(FileAccess.get_file_as_string(PULSE)))
-		sim.equip(loadout)
-	return sim
-
-
-## Like `_sim`, but the first tick records the exit 8 m behind the ship, so it
-## does not escape when the reactor dies and the countdown keeps running (#750).
-func _sim_away_from_exit() -> Sim:
-	var sim: Sim = _sim(true)
-	sim.ships[0].position = Vector3(0, 0, 8)
-	sim.step(_idle())
-	sim.ships[0].position = Vector3.ZERO
-	return sim
-
-
-func _fire() -> Array[ShipInput]:
-	var input: ShipInput = ShipInput.new()
-	input.fire_primary = true
-	return [input]
-
-
-func _idle() -> Array[ShipInput]:
-	return [ShipInput.new()]
-
-
-## Steps `sim` until its reactor is destroyed, at most `limit` ticks. Returns the
-## REACTOR_DESTROYED events seen over every tick.
-func _fire_until_destroyed(sim: Sim, limit: int) -> Array[SimEvent]:
-	var events: Array[SimEvent] = []
-	for i: int in limit:
-		sim.step(_fire())
-		for event: SimEvent in sim.last_events:
-			if event.kind == SimEvent.Kind.REACTOR_DESTROYED:
-				events.append(event)
-		if sim.reactor.destroyed:
-			break
-	return events
-
-
-func _replay(hull: float) -> Replay:
-	var replay: Replay = Replay.new(310, 1)
-	replay.set_box(Vector3i(-10000, -10000, -100000), Vector3i(10000, 10000, 10000))
-	replay.reactor = ReactorState.parse_json(REACTOR_JSON.replace('"hull": 40', '"hull": %s' % hull))
-	var loadout: ShipLoadout = ShipLoadout.new()
-	loadout.set_slot("primary", 0, "pulse_cannon",
-		WeaponDef.parse_json(FileAccess.get_file_as_string(PULSE)))
-	replay.loadout = loadout
-	for i: int in 120:
-		replay.add_tick(_fire())
-	return replay
+##
+## Replay cases have their own file, `test_reactor_replay.gd`, so each stays under
+## the 300-line limit as boss cases are added (issue #2122); the shared constants
+## and helpers are in `reactor_checks.gd`.
 
 
 func test_a_level_without_a_reactor_parses_as_before() -> String:
@@ -223,69 +157,4 @@ func test_the_reactor_is_set_only_before_the_first_tick() -> String:
 	sim.step(_idle())
 	if sim.set_reactor(_reactor()) or sim.reactor != null:
 		return "a reactor was added mid-run"
-	return ""
-
-
-func test_the_same_replay_twice_gives_the_same_hash() -> String:
-	var replay: Replay = _replay(40.0)
-	var first: Sim = replay.run()
-	var second: Sim = replay.run()
-	if first == null or second == null:
-		return replay.run_error
-	if not first.reactor.destroyed:
-		return "the replay never destroyed its reactor"
-	if first.state_hash() != second.state_hash():
-		return "two runs of one replay differ"
-	var read: Replay = Replay.from_text(replay.to_text())
-	if read.error != "":
-		return read.error
-	var third: Sim = read.run()
-	if third == null or third.state_hash() != first.state_hash():
-		return "the replay read back from text ends elsewhere"
-	return ""
-
-
-func test_changing_the_reactor_hull_in_the_replay_changes_the_hash() -> String:
-	var weak: Sim = _replay(40.0).run()
-	var strong: Sim = _replay(48.0).run()
-	if weak.state_hash() == strong.state_hash():
-		return "hull 40 and 48 end on the same hash"
-	return ""
-
-
-func test_the_reactor_line_follows_the_box_lines_and_reads_back() -> String:
-	var replay: Replay = _replay(40.0)
-	var lines: PackedStringArray = replay.to_text().split("\n")
-	if lines[0] != "meltdown-replay %d" % ReplayRulesLine.PLAIN_VERSION or not lines[3].begins_with("box ") \
-			or not lines[4].begins_with("reactor {"):
-		return "header %s" % str(lines.slice(0, 5))
-	var read: ReactorState = Replay.from_text(replay.to_text()).reactor
-	if read == null or read.position_mm != Vector3i(0, 0, -30000) or read.radius_mm != 2000 \
-			or read.max_hull != 40.0 or read.meltdown_seconds != 2.0:
-		return "read back as %s" % ("null" if read == null else read.to_json())
-	return ""
-
-
-func test_a_reactor_line_in_an_older_format_names_the_line() -> String:
-	var text: String = "meltdown-replay 12\nseed 1\nships 1\nbox 0 0 0 1 1 1\nreactor " \
-		+ REACTOR_JSON + "\ninputs\n"
-	var replay: Replay = Replay.from_text(text)
-	if replay.error != "line 5: a reactor line needs format version 13 or later":
-		return "got '%s'" % replay.error
-	var twice: Replay = Replay.from_text(text.replace("replay 12", "replay 13")
-		.replace("inputs", "reactor " + REACTOR_JSON + "\ninputs"))
-	if twice.error != "line 6: 'reactor' appears twice":
-		return "got '%s'" % twice.error
-	return ""
-
-
-func test_an_older_replay_still_reads_without_a_reactor() -> String:
-	var replay: Replay = Replay.from_text(
-		"meltdown-replay 12\nseed 1\nships 1\nbox -5000 -5000 -5000 5000 5000 5000\ninputs\n"
-		+ "0 0 -1000 0 0 0 0 0 0 0\n")
-	if replay.error != "":
-		return replay.error
-	var sim: Sim = replay.run()
-	if sim == null or sim.reactor != null:
-		return "an old replay ran with a reactor"
 	return ""
