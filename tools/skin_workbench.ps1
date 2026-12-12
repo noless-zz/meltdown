@@ -20,9 +20,18 @@ only to that address. The work is done by tools\skin_workbench.py (Python 3,
 standard library only). Runs in Windows PowerShell 5.1. By hand:
   powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Pack rock1
   powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Pack rock1 -Slot mine_wall_rock -Words "rusty red veins"
+  powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe winter_holiday
+
+With -Recipe (a file in tools\skin_recipes, #2196) each slot's prompt is the
+prompt file's prompt, then the recipe's shared words, then that slot's words in
+the recipe, then -Words; the pack is named after the recipe unless -Pack is given.
 
 .PARAMETER Pack
-The pack's id and folder name: letters, digits, _ and - only.
+The pack's id and folder name: letters, digits, _ and - only. The recipe's id when
+left out with -Recipe.
+
+.PARAMETER Recipe
+A pack recipe's id, the name of a file in tools\skin_recipes without .json.
 
 .PARAMETER Slot
 Only this slot (a prompt file's name, such as mine_wall_rock); every slot when left out.
@@ -44,18 +53,22 @@ The slot list; the game's own when left out (tests pass their own).
 
 .PARAMETER Prompts
 The prompt files' folder; the game's own when left out.
+
+.PARAMETER Recipes
+The recipes' folder; tools\skin_recipes when left out (tests pass their own).
 #>
 [CmdletBinding()]
 param(
-	[Parameter(Mandatory = $true)]
-	[string]$Pack,
+	[string]$Pack = '',
+	[string]$Recipe = '',
 	[string]$Slot = '',
 	[string]$Words = '',
 	[string]$Seed = '',
 	[string]$Settings = '',
 	[string]$OutDir = '',
 	[string]$Slots = '',
-	[string]$Prompts = ''
+	[string]$Prompts = '',
+	[string]$Recipes = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -91,7 +104,9 @@ if (-not $python) {
 }
 
 $helper = Join-Path $PSScriptRoot 'skin_workbench.py'
-$arguments = @($helper, $Pack)
+$arguments = @($helper)
+if ($Pack) { $arguments += $Pack }
+if ($Recipe) { $arguments += @('--recipe', $Recipe) }
 if ($Slot) { $arguments += @('--slot', $Slot) }
 if ($Words) { $arguments += @('--words', $Words) }
 if ($Seed) { $arguments += @('--seed', $Seed) }
@@ -99,6 +114,7 @@ if ($Settings) { $arguments += @('--settings', $Settings) }
 if ($OutDir) { $arguments += @('--out-dir', $OutDir) }
 if ($Slots) { $arguments += @('--slots', $Slots) }
 if ($Prompts) { $arguments += @('--prompts', $Prompts) }
+if ($Recipes) { $arguments += @('--recipes', $Recipes) }
 
 $launcher = $python[0]
 $extra = @($python | Select-Object -Skip 1)

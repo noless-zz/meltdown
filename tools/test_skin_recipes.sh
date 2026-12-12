@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# Checks the skin pack recipes and -Recipe on the workbench (#2196, SKN-1, SKN-2,
+# SKN-5, NAM-3, ARC-4, DEV-10): every shipped recipe covers every slot target of
+# the game's slots.json, names no other slot, has every field and no banned name
+# from game/tests/name_check.gd; a recipe that breaks any of these is refused.
+# Against the stand-in ComfyUI (fixtures/skin_workbench/standin.py) a recipe run
+# sends, for each slot, the prompt file's prompt, the recipe's shared words, the
+# slot's words and -Words in that order, names the pack after the recipe and
+# writes the recipe into skin.json; an unknown recipe ends with one line naming
+# the recipes there are. Runs without -Recipe are checked unchanged by
+# tools/test_skin_workbench.sh. Needs pwsh, python3 and jq.
+# Usage: tools/test_skin_recipes.sh
+set -euo pipefail
+
+tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+game_slots="$tools/../game/data/skins/slots.json"
+slots="$tools/fixtures/make_skin/slots.json"
+prompts="$tools/../game/data/skin_prompts"
+failures=0
+server_pid=""
+
+work="$(mktemp -d)"
+trap '[ -n "$server_pid" ] && kill "$server_pid" 2> /dev/null; rm -rf "$work"' EXIT
+
+pass() {
+	echo "ok   $1"
+}
+
+fail() {
+	echo "FAIL $1" >&2
+	echo "$output" >&2
+	failures=$((failures + 1))
+}
+
+# --- the recipe check ---
+status=0
+output="$(python3 "$tools/skin_recipes.py" --slots "$game_slots" 2>&1)" || status=$?
+if [ "$status" -eq 0 ] && grep -qx 'ok   winter_holiday' <<< "$output" && ! grep -q FAIL <<< "$output"; then
+	pass "shipped recipes: every slot target of slots.json, no unknown slot, every field, no banned name"
+else
+	fail "shipped recipes: every slot target of slots.json, no unknown slot, every field, no banned name"
+fi
+
+# Writes a broken copy of winter_holiday, changed by the jq filter, as $work/bad/<id>.json.
+broken() {
+	local id="$1" filter="$2"
+	rm -rf "$work/bad"
+	mkdir -p "$work/bad"
+	jq --arg id "$id" ".id = \$id | $filter" "$tools/skin_recipes/winter_holiday.json" > "$work/bad/$id.json"
+	status=0
+	output="$(python3 "$tools/skin_recipes.py" --slots "$game_slots" --recipes "$work/bad" 2>&1)" || status=$?
+}
+
+check_refused() {
+	local label="$1" expected="$2"
+	if [ "$status" -ne 0 ] && grep -qF -- "$expected" <<< "$output"; then
+		pass "refused: $label"
+	else
+		fail "refused: $label (expected: $expected)"
+	fi
+}
+
+broken missing 'del(.slots.base_walls)'
+check_refused "a recipe that misses a slot target" 'misses slot "base_walls"'
+broken extra '.slots.space_station = "glass"'
+check_refused "a recipe that names a slot slots.json does not have" 'names slot "space_station", which slots.json does not have'
+broken nofield 'del(.negative)'
+check_refused "a recipe without a required field" 'lacks "negative"'
+broken noread 'del(.readability.robots)'
+check_refused "a recipe without a readability line for robots" '"readability" needs a line for robots'
+broken banned '.slots.cockpit = "PyroShip style cockpit"'
+check_refused "a banned name from the original games in a slot's words" '"slots.cockpit" has the banned name "pyro" (NAM-3)'
+broken banned2 '.words = "descent mood"'
+check_refused "a banned name in the shared words" '"words" has the banned name "descent" (NAM-3)'
+broken wrongid '.id = "other"'
+check_refused "an id that is not the file's name" '"id" must be the file'"'"'s name, "wrongid"'
+
+# --- the workbench with -Recipe, against the stand-in ---
+start_server() {
+	local name="$1"
+	if [ -n "$server_pid" ]; then
+		kill "$server_pid" 2> /dev/null || true
+		wait "$server_pid" 2> /dev/null || true
+	fi
+	log="$work/$name.log"
+	: > "$log"
+	rm -f "$work/port"
+	python3 "$tools/fixtures/skin_workbench/standin.py" "$work/port" "$log" &
+	server_pid=$!
+	for _ in $(seq 1 100); do
+		[ -s "$work/port" ] && break
+		sleep 0.05
+	done
+	port="$(cat "$work/port")"
+}
+
+run_bench() {
+	local name="$1"
+	shift
+	out="$work/$name"
+	mkdir -p "$out"
+	jq --arg server "http://127.0.0.1:$port" --arg out "$out" \
+		'.server = $server | .out_dir = $out | .size = 64 | .poll_s = 0.01 | .job_timeout_s = 20' \
+		"$tools/skin_workbench.json" > "$work/$name.settings.json"
+	status=0
+	output="$(pwsh -NoProfile -NonInteractive -File "$tools/skin_workbench.ps1" \
+		-Settings "$work/$name.settings.json" -Slots "$slots" "$@" 2>&1)" || status=$?
+}
+
+# The prompt and negative each job of slot number i should carry, built here from
+# the files themselves rather than with skin_recipes.compose.
+expected_prompts() {
+	python3 - "$tools" "$prompts" "$tools/skin_recipes/winter_holiday.json" "$slots" "$1" <<'PY'
+import json, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+import skin_workbench
+recipe = json.load(open(sys.argv[3]))
+words = sys.argv[5]
+for slot in json.load(open(sys.argv[4]))["targets"]:
+	prompt, negative = skin_workbench.read_prompt("%s/%s.md" % (sys.argv[2], slot))
+	parts = [prompt, recipe["words"], recipe["slots"][slot], words]
+	print(json.dumps({"prompt": ", ".join(p for p in parts if p), "negative": negative + ", " + recipe["negative"]}, separators=(",", ":"), ensure_ascii=False))
+PY
+}
+
+# Every job's prompt and negative from the log, as the same JSON lines.
+sent_prompts() {
+	jq -c '{prompt: .["2"].inputs.text, negative: .["3"].inputs.text}' "$log"
+}
+
+targets="$(jq '.targets | length' "$slots")"
+start_server recipe
+run_bench recipe -Recipe winter_holiday -Words 'deep snow' -Seed 11
+manifest="$out/winter_holiday/skin.json"
+expected="$(expected_prompts 'deep snow' | while IFS= read -r line; do printf '%s\n%s\n%s\n' "$line" "$line" "$line"; done)"
+if [ "$status" -eq 0 ] && [ "$(wc -l < "$log")" -eq $((targets * 3)) ] && [ "$(sent_prompts)" = "$expected" ]; then
+	pass "-Recipe: each slot's prompt is the file's, the recipe's words, the slot's words, then -Words; the negative gains the recipe's"
+else
+	output="$output"$'\n'"sent:"$'\n'"$(sent_prompts | head -n 3)"$'\n'"expected:"$'\n'"$(head -n 3 <<< "$expected")"
+	fail "-Recipe: each slot's prompt is the file's, the recipe's words, the slot's words, then -Words; the negative gains the recipe's"
+fi
+
+if [ "$status" -eq 0 ] && [ "$(jq -r .id "$manifest")" = winter_holiday ] \
+	&& [ "$(jq '[.slots[] | select(type == "object") | select(.source | test("seed [0-9]+, .*recipe winter_holiday, own words: deep snow"))] | length' "$manifest")" -eq "$targets" ] \
+	&& jq -e 'keys == ["id", "name", "slots"]' "$manifest" > /dev/null; then
+	pass "-Recipe: the pack is named after the recipe and each slot's skin.json entry names the recipe beside its seed"
+else
+	output="$output"$'\n'"$(head -c 1500 "$manifest" 2> /dev/null || true)"
+	fail "-Recipe: the pack is named after the recipe and each slot's skin.json entry names the recipe beside its seed"
+fi
+
+start_server named
+run_bench named -Pack snowy -Recipe winter_holiday -Slot base_walls -Seed 5
+if [ "$status" -eq 0 ] && [ "$(wc -l < "$log")" -eq 3 ] && [ -f "$out/snowy/skin.json" ] && [ ! -e "$out/winter_holiday" ] \
+	&& head -n 1 "$log" | jq -e '.["2"].inputs.text | endswith("frost creeping in from the panel corners")' > /dev/null \
+	&& jq -e '.slots["base_walls.albedo"].source | contains("seed 5") and contains("recipe winter_holiday")' "$out/snowy/skin.json" > /dev/null; then
+	pass "-Pack with -Recipe: the pack takes the given name; -Slot and -Seed work as without a recipe"
+else
+	fail "-Pack with -Recipe: the pack takes the given name; -Slot and -Seed work as without a recipe"
+fi
+
+start_server unknown
+run_bench unknown -Recipe summer
+if [ "$status" -ne 0 ] && [ "$(wc -l <<< "$output")" -eq 1 ] \
+	&& grep -qx 'Stopped: no recipe "summer"; the recipes are winter_holiday' <<< "$output" && [ ! -s "$log" ]; then
+	pass "unknown recipe: one plain line naming the recipes there are, before any job"
+else
+	fail "unknown recipe: one plain line naming the recipes there are, before any job"
+fi
+
+# DEV-10, SKN-5: standard library only, no key or address, and nothing in the game reads a recipe.
+output="$(grep -nE '^(import|from) ' "$tools/skin_recipes.py" | grep -vE '^[0-9]+:import (argparse|json|os|re|sys)$' || true)"
+output="$output$(grep -niE 'token|api[_-]?key|password|secret|https?://' "$tools/skin_recipes.py" "$tools"/skin_recipes/*.json || true)"
+output="$output$(grep -rln 'skin_recipes' "$tools/../game" || true)"
+if [ -z "$output" ]; then
+	pass "standard library only, no key or address, and nothing under game/ reads the recipes"
+else
+	fail "standard library only, no key or address, and nothing under game/ reads the recipes"
+fi
+
+if [ "$failures" -gt 0 ]; then
+	echo "$failures check(s) failed" >&2
+	exit 1
+fi
+echo "All skin recipe checks passed"
