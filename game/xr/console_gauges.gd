@@ -1,5 +1,5 @@
 class_name ConsoleGauges
-extends Node3D
+extends ConsoleGaugeFace
 
 ## Hull, shield and energy as lit instruments on the ship's console (#1461,
 ## #1685, GFX-2, CMF-8, PLT-5, ARC-4). The cockpit frame builds one of these
@@ -27,23 +27,11 @@ const BEZEL_COLOR: Color = Color(0.03, 0.035, 0.04)
 const LABEL_COLOR: Color = Color(0.85, 0.95, 1.0)
 ## Bezel depth behind the face, metres.
 const BEZEL_DEPTH_M: float = 0.008
-## Gap round the shape inside the bezel, metres.
-const MARGIN_M: float = 0.006
-## The shape's area: its height and centre as shares of the face's height. Its
-## top stays where the old bar's was, so the caption's line clears it on the
-## nearest cockpit, whose captions look largest (#1684).
-const SHAPE_HEIGHT_SHARE: float = 0.34
-const SHAPE_Y_SHARE: float = -0.29
 ## The caption's centre as a share of the face's height.
 const LABEL_Y_SHARE: float = 0.2
 ## The icon's side as a share of the face's height, and the gap to its caption.
 const ICON_SHARE: float = 0.3
 const ICON_GAP_M: float = 0.0015
-## Caption text in the status panel's own size (`StatusPanel.SMALL_FONT`).
-const LABEL_FONT: int = 32
-## Pieces and icons sit this far in front of the face, metres, so neither
-## fights the bezel for depth.
-const FILL_LIFT_M: float = 0.002
 
 var instruments: Array[CockpitInstrument] = []
 var look: ConsoleGaugeLook = null
@@ -141,27 +129,6 @@ func icon_area(index: int) -> Rect2:
 	return _icon_areas[index]
 
 
-## The box an instrument's shape is drawn in, in its face, metres, from its
-## lower left corner.
-static func shape_area(instrument: CockpitInstrument) -> Rect2:
-	var size: Vector2 = Vector2(maxf(instrument.size_m.x - 2.0 * MARGIN_M, 0.001),
-		instrument.size_m.y * SHAPE_HEIGHT_SHARE)
-	return Rect2(Vector2(-size.x * 0.5, instrument.size_m.y * SHAPE_Y_SHARE - size.y * 0.5), size)
-
-
-## Angular height, degrees, of a caption's text on `instrument` seen from the eye.
-static func label_angle_deg(instrument: CockpitInstrument) -> float:
-	var height: float = float(LABEL_FONT) * StatusPanel.PIXEL_SIZE
-	return rad_to_deg(2.0 * atan(height * 0.5 / instrument.distance_m))
-
-
-## WCAG contrast ratio of two colours, 1..21, from their relative luminance.
-static func contrast(a: Color, b: Color) -> float:
-	var la: float = _luminance(a)
-	var lb: float = _luminance(b)
-	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
-
-
 func _build() -> void:
 	if instruments.is_empty():
 		return
@@ -227,13 +194,6 @@ func _add_heading(instrument: CockpitInstrument, index: int, icon_at: int) -> in
 	return icon_at + style.icon_parts.size()
 
 
-## A unit quad scaled to `size`, turned `turn` radians anticlockwise and set
-## at `at` in the face, lifted off it.
-static func _flat(at: Vector2, size: Vector2, turn: float) -> Transform3D:
-	var stretch: Vector3 = Vector3(maxf(size.x, 0.0001), maxf(size.y, 0.0001), 1.0)
-	return Transform3D(Basis(Vector3.BACK, turn) * Basis.from_scale(stretch), Vector3(at.x, at.y, FILL_LIFT_M))
-
-
 func _multimesh(part_name: String, mesh: Mesh, colored: bool, count: int) -> MultiMeshInstance3D:
 	var multimesh: MultiMesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -262,17 +222,3 @@ func _add_label(instrument: CockpitInstrument, index: int, at: Vector2) -> void:
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	label.transform = _places[index] * Transform3D(Basis.IDENTITY, Vector3(at.x, at.y, FILL_LIFT_M))
 	add_child(label)
-
-
-static func _material(albedo: Color, vertex_colors: bool) -> StandardMaterial3D:
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = albedo
-	material.vertex_color_use_as_albedo = vertex_colors
-	material.vertex_color_is_srgb = vertex_colors  # Instance colours are given like albedo.
-	return material
-
-
-static func _luminance(color: Color) -> float:
-	var linear: Color = color.srgb_to_linear()
-	return 0.2126 * linear.r + 0.7152 * linear.g + 0.0722 * linear.b
