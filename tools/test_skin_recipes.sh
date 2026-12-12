@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Checks the skin pack recipes and -Recipe on the workbench (#2196, SKN-1, SKN-2,
-# SKN-5, NAM-3, ARC-4, DEV-10): every shipped recipe covers every slot target of
+# Checks the skin pack recipes and -Recipe on the workbench (#2196, #2197, SKN-1,
+# SKN-2, SKN-5, NAM-3, ARC-4, DEV-10): every shipped recipe covers every slot target of
 # the game's slots.json, names no other slot, has every field and no banned name
 # from game/tests/name_check.gd; a recipe that breaks any of these is refused.
 # Against the stand-in ComfyUI (fixtures/skin_workbench/standin.py) a recipe run
 # sends, for each slot, the prompt file's prompt, the recipe's shared words, the
 # slot's words and -Words in that order, names the pack after the recipe and
 # writes the recipe into skin.json; an unknown recipe ends with one line naming
-# the recipes there are. Runs without -Recipe are checked unchanged by
+# the recipes there are. The future and retro recipes (#2197) each build a pack
+# that passes make_skin's checks, and retro keeps its stripes broad. Runs without -Recipe are checked unchanged by
 # tools/test_skin_workbench.sh. Needs pwsh, python3 and jq.
 # Usage: tools/test_skin_recipes.sh
 set -euo pipefail
@@ -35,7 +36,8 @@ fail() {
 # --- the recipe check ---
 status=0
 output="$(python3 "$tools/skin_recipes.py" --slots "$game_slots" 2>&1)" || status=$?
-if [ "$status" -eq 0 ] && grep -qx 'ok   winter_holiday' <<< "$output" && ! grep -q FAIL <<< "$output"; then
+if [ "$status" -eq 0 ] && grep -qx 'ok   winter_holiday' <<< "$output" && grep -qx 'ok   future' <<< "$output" \
+	&& grep -qx 'ok   retro' <<< "$output" && ! grep -q FAIL <<< "$output"; then
 	pass "shipped recipes: every slot target of slots.json, no unknown slot, every field, no banned name"
 else
 	fail "shipped recipes: every slot target of slots.json, no unknown slot, every field, no banned name"
@@ -107,10 +109,11 @@ run_bench() {
 		-Settings "$work/$name.settings.json" -Slots "$slots" "$@" 2>&1)" || status=$?
 }
 
-# The prompt and negative each job of slot number i should carry, built here from
-# the files themselves rather than with skin_recipes.compose.
+# The prompt and negative each job of slot number i should carry under recipe $1
+# with own words $2, built here from the files themselves rather than with
+# skin_recipes.compose.
 expected_prompts() {
-	python3 - "$tools" "$prompts" "$tools/skin_recipes/winter_holiday.json" "$slots" "$1" <<'PY'
+	python3 - "$tools" "$prompts" "$tools/skin_recipes/$1.json" "$slots" "$2" <<'PY'
 import json, sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
@@ -133,7 +136,7 @@ targets="$(jq '.targets | length' "$slots")"
 start_server recipe
 run_bench recipe -Recipe winter_holiday -Words 'deep snow' -Seed 11
 manifest="$out/winter_holiday/skin.json"
-expected="$(expected_prompts 'deep snow' | while IFS= read -r line; do printf '%s\n%s\n%s\n' "$line" "$line" "$line"; done)"
+expected="$(expected_prompts winter_holiday 'deep snow' | while IFS= read -r line; do printf '%s\n%s\n%s\n' "$line" "$line" "$line"; done)"
 if [ "$status" -eq 0 ] && [ "$(wc -l < "$log")" -eq $((targets * 3)) ] && [ "$(sent_prompts)" = "$expected" ]; then
 	pass "-Recipe: each slot's prompt is the file's, the recipe's words, the slot's words, then -Words; the negative gains the recipe's"
 else
@@ -163,10 +166,61 @@ fi
 start_server unknown
 run_bench unknown -Recipe summer
 if [ "$status" -ne 0 ] && [ "$(wc -l <<< "$output")" -eq 1 ] \
-	&& grep -qx 'Stopped: no recipe "summer"; the recipes are winter_holiday' <<< "$output" && [ ! -s "$log" ]; then
+	&& grep -qx 'Stopped: no recipe "summer"; the recipes are future, retro, winter_holiday' <<< "$output" && [ ! -s "$log" ]; then
 	pass "unknown recipe: one plain line naming the recipes there are, before any job"
 else
 	fail "unknown recipe: one plain line naming the recipes there are, before any job"
+fi
+
+# #2197: future and retro each build a whole pack that passes make_skin's checks
+# (the workbench stops when make_skin refuses the pack), with the recipe's prompts.
+for recipe in future retro; do
+	start_server "$recipe"
+	run_bench "$recipe" -Recipe "$recipe" -Seed 3
+	manifest="$out/$recipe/skin.json"
+	expected="$(expected_prompts "$recipe" '' | while IFS= read -r line; do printf '%s\n%s\n%s\n' "$line" "$line" "$line"; done)"
+	if [ "$status" -eq 0 ] && [ "$(wc -l < "$log")" -eq $((targets * 3)) ] && [ "$(sent_prompts)" = "$expected" ] \
+		&& [ "$(jq -r .id "$manifest")" = "$recipe" ] \
+		&& [ "$(jq --arg r "recipe $recipe" '[.slots[] | select(type == "object") | select(.source | contains($r))] | length' "$manifest")" -eq "$targets" ] \
+		&& [ "$(find "$out/${recipe}_images" -name '*.albedo.png' | wc -l)" -eq "$targets" ]; then
+		pass "-Recipe $recipe: every slot's prompt carries the recipe and the pack passes make_skin's checks"
+	else
+		output="$output"$'\n'"$(head -c 1500 "$manifest" 2> /dev/null || true)"
+		fail "-Recipe $recipe: every slot's prompt carries the recipe and the pack passes make_skin's checks"
+	fi
+done
+
+# #2197, SKN-2: each new recipe says how hazards, pickups and robots stay readable,
+# and retro's stripes stay broad: its negative bans fine stripes and pinstripes,
+# a readability line says so, and no slot asks for thin or fine stripes.
+output="$(python3 - "$tools/skin_recipes" <<'PY' 2>&1
+import json, re, sys
+folder = sys.argv[1]
+bad = []
+for recipe_id in ("future", "retro"):
+	recipe = json.load(open("%s/%s.json" % (folder, recipe_id)))
+	for group in ("hazards", "pickups", "robots"):
+		if len(recipe["readability"].get(group, "").split()) < 8:
+			bad.append("%s: readability for %s is not a sentence" % (recipe_id, group))
+retro = json.load(open("%s/retro.json" % folder))
+for word in ("fine stripes", "pinstripes"):
+	if word not in retro["negative"]:
+		bad.append("retro: the negative does not ban %s" % word)
+if not any("stripe" in line and "broad" in line for line in retro["readability"].values()):
+	bad.append("retro: no readability line keeps the stripes broad")
+for slot, words in retro["slots"].items():
+	if re.search(r"\b(thin|fine|narrow)\b[^,]*stripe", words):
+		bad.append("retro: slot %s asks for thin stripes" % slot)
+	if "stripe" in words and "broad" not in words:
+		bad.append("retro: slot %s has stripes that are not broad" % slot)
+print("\n".join(bad))
+sys.exit(1 if bad else 0)
+PY
+)" && status=0 || status=$?
+if [ "$status" -eq 0 ]; then
+	pass "future and retro: readability lines for hazards, pickups and robots; retro's stripes stay broad"
+else
+	fail "future and retro: readability lines for hazards, pickups and robots; retro's stripes stay broad"
 fi
 
 # DEV-10, SKN-5: standard library only, no key or address, and nothing in the game reads a recipe.

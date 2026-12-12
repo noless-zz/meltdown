@@ -1,0 +1,29 @@
+{
+	"id": "future",
+	"name": "Future",
+	"purpose": "A cool future look: clean seamless panels, thin light lines, smoked glass and brushed alloy in cool blue-grey and white.",
+	"words": "clean sleek future design, smooth seamless panels with tight precise seams, brushed aluminium alloy and smoked glass inlays, cool palette of pale blue-grey, white and silver, crisp and uncluttered",
+	"negative": "rust, rivets, chipped paint, grime, wood, brass, enamel, retro, vintage, worn, cartoon, warm colours",
+	"slots": {
+		"base_floor": "large matte composite floor tiles with thin recessed seams and a faint cool sheen, brushed alloy edging",
+		"base_props": "smooth moulded alloy casings with rounded corners, small smoked glass panels, a thin cool light line along one edge",
+		"base_walls": "tall clean white and pale grey wall panels, one thin dim cool light line running along every panel joint, smoked glass strips between panels",
+		"cockpit": "smooth satin dark grey composite, brushed alloy trim, flush seams, no visible fasteners",
+		"exit": "concentric brushed alloy rings with thin cool light lines in the gaps, polished and precise",
+		"hazards": "sharp clean-cut shards of dark crystalline stone, smooth glassy fracture faces",
+		"mine_wall_rock": "dark rock with smooth sliced faces and thin veins of glassy mineral, cool grey tones",
+		"miners": "smooth light grey technical fabric with thin bonded seams and pale blue-grey panels",
+		"pickups": "",
+		"reactor": "polished alloy shell plates with smoked glass windows, thin cool light lines along the plate joints",
+		"robots": "smooth dark brushed alloy plates with tight flush seams, metal kept dark and plain",
+		"ship_hull": "glossy white and pale grey hull panels, long flush seams running nose to tail, a broad smoked glass band",
+		"weapons": "brushed dark alloy casing with smooth machined grooves and a thin smoked glass inlay"
+	},
+	"readability": {
+		"walls and floors": "Wall and floor panels stay mid grey, not bright white fields; the light lines are thin and dim so robots and pickups are still the brightest things in view.",
+		"hazards": "Hazards take only the dark crystalline rock pattern; their warning colours and fire stay the game's own (SKN-2), and the cool palette keeps clear of the hazard orange.",
+		"pickups": "Pickups keep the prompt file's plain salvage metal (no recipe words) so their own glow stays the brightest thing on them.",
+		"robots": "Robots stay dark brushed alloy with no light lines of their own, so their own lights and outlines read against the paler walls.",
+		"cockpit and ship": "The cockpit is satin dark grey so the gauges and the view out stay clear; the hull's glass band is broad, not fine stripes that strobe."
+	}
+}
