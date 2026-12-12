@@ -16,8 +16,11 @@ the run with one plain message; the images already made stay where they are.
 
 Standard library only; it calls only the local ComfyUI, with no account or key
 (DEV-10). Normally run through tools/skin_workbench.ps1; docs/skins.md has the
-steps. Usage: python3 tools/skin_workbench.py <pack> [--slot S] [--words W]
-	[--seed N] [--settings F] [--out-dir D] [--slots F] [--prompts D]
+steps. With --recipe <id> (tools/skin_recipes/, #2196) each slot's prompt is the
+prompt file's prompt, the recipe's shared words, the slot's own words, then
+--words; the pack id defaults to the recipe id.
+Usage: python3 tools/skin_workbench.py [<pack>] [--recipe R] [--slot S] [--words W]
+	[--seed N] [--settings F] [--out-dir D] [--slots F] [--prompts D] [--recipes D]
 """
 
 import argparse
@@ -32,6 +35,7 @@ sys.dont_write_bytecode = True
 import comfy_client  # noqa: E402
 import make_skin  # noqa: E402
 import skin_png  # noqa: E402
+import skin_recipes  # noqa: E402
 import skin_seams  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -135,10 +139,11 @@ def make_slot(comfy, settings, graphs, pack, slot, prompt, negative, seed, say):
 	return image
 
 
-def describe(settings, slot, seed, words):
+def describe(settings, slot, seed, words, recipe_id=""):
 	text = "made with tools/skin_workbench.py from game/data/skin_prompts/%s.md, seed %d, %d px, %d steps, cfg %s, %s / %s, repaint denoise %s, band %s" % (
 		slot, seed, int(settings["size"]), int(settings["steps"]), settings["cfg"], settings["sampler"],
 		settings["scheduler"], settings["repaint_denoise"], settings["repaint_band"])
+	text += ", recipe %s" % recipe_id if recipe_id else ""
 	return text + (", own words: %s" % words if words else "")
 
 
@@ -152,6 +157,7 @@ def run(args, say=print):
 		if args.slot and args.slot not in targets:
 			raise comfy_client.WorkbenchError("no slot \"%s\"; the slots are %s" % (args.slot, ", ".join(targets)))
 		chosen = [args.slot] if args.slot else targets
+		recipe = skin_recipes.load(args.recipe, targets, args.recipes) if args.recipe else None
 		prompts = {slot: read_prompt(os.path.join(args.prompts, "%s.md" % slot)) for slot in chosen}
 		graphs = {}
 		for step, _ in STEPS:
@@ -164,7 +170,7 @@ def run(args, say=print):
 			raise comfy_client.WorkbenchError(
 				"ComfyUI has no model \"%s\" (\"model\" in %s). It has: %s. Put the file in Comfy Desktop's models\\checkpoints folder or change the setting."
 				% (settings["model"], settings_path, ", ".join(models) or "none"))
-	except (comfy_client.WorkbenchError, OSError, ValueError) as error:
+	except (comfy_client.WorkbenchError, skin_recipes.RecipeError, OSError, ValueError) as error:
 		say("Stopped: %s" % error)
 		return 1
 	out_dir = os.path.abspath(os.path.expanduser(args.out_dir or settings["out_dir"]))
@@ -178,9 +184,7 @@ def run(args, say=print):
 	rng = random.Random()
 	for count, slot in enumerate(chosen):
 		seed = args.seed + count * 10 if args.seed is not None else rng.randrange(1, 2 ** 31)
-		prompt, negative = prompts[slot]
-		if args.words:
-			prompt = "%s, %s" % (prompt, args.words.strip())
+		prompt, negative = skin_recipes.compose(prompts[slot][0], prompts[slot][1], recipe, slot, args.words)
 		started = time.monotonic()
 		try:
 			image = make_slot(comfy, settings, graphs, args.pack, slot, prompt, negative, seed, say)
@@ -191,7 +195,7 @@ def run(args, say=print):
 		file = "%s.albedo.png" % slot
 		size = int(settings["size"])
 		skin_png.write(os.path.join(images, file), size, size, image, False)
-		record[file] = describe(settings, slot, seed, args.words)
+		record[file] = describe(settings, slot, seed, args.words, args.recipe)
 		with open(record_path, "w", encoding="utf-8", newline="\n") as handle:
 			handle.write(json.dumps(record, indent="\t", ensure_ascii=False) + "\n")
 		say("[%s] saved %s (%.0f s)" % (slot, os.path.join(images, file), time.monotonic() - started))
@@ -232,7 +236,9 @@ def pack_images(images, pack, out_dir, slots_path, settings, record, say):
 
 def main(argv):
 	parser = argparse.ArgumentParser(description="Makes a skin pack with the local ComfyUI.")
-	parser.add_argument("pack")
+	parser.add_argument("pack", nargs="?", default="")
+	parser.add_argument("--recipe", default="")
+	parser.add_argument("--recipes", default=skin_recipes.RECIPES)
 	parser.add_argument("--slot", default="")
 	parser.add_argument("--words", default="")
 	parser.add_argument("--seed", type=int, default=None)
@@ -241,6 +247,10 @@ def main(argv):
 	parser.add_argument("--slots", default=make_skin.SLOTS_FILE)
 	parser.add_argument("--prompts", default=PROMPTS)
 	args = parser.parse_args(argv)
+	args.pack = args.pack or args.recipe
+	if not args.pack:
+		print("Stopped: name a pack, or a recipe with --recipe")
+		return 1
 	if not make_skin.ID_PATTERN.match(args.pack):
 		print("Stopped: the pack name may hold only letters, digits, _ and -: %s" % args.pack)
 		return 1

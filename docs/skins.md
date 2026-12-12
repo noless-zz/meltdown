@@ -465,6 +465,34 @@ the Comfy canvas.
    powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 $HOME\skins\rock1
    ```
 
+### Make a pack from a recipe
+
+A recipe (`tools/skin_recipes/<id>.json`, #2196) says how a whole pack looks, so a pack is
+one command instead of words typed per slot:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe winter_holiday
+```
+
+This makes the pack `%USERPROFILE%\skins\winter_holiday`; preview and send it as in steps 3
+and 4 above. Each slot's prompt is the prompt file's prompt, then the recipe's `words`,
+then that slot's words in the recipe, then any `-Words`; the recipe's `negative` is added
+to every negative prompt. `-Pack`, `-Slot`, `-Seed` and `-Words` work as without a recipe,
+and each slot's entry in `skin.json` names the recipe beside its seed. An unknown recipe
+stops with one line naming the recipes there are.
+
+| Recipe | Look |
+| --- | --- |
+| `winter_holiday` | New Year and Christmas (Novy God): snow, frost, garlands and warm lights on cold metal. Not Hanukkah. The base walls carry one big painted arrow, so a picture laid wrongly shows at once. |
+
+A recipe has `id` (its file name), `name`, `purpose` (one line), `words`, `negative`, `slots`
+(every target of `game/data/skins/slots.json`, `""` where the shared words fit) and
+`readability` (a line per slot group, at least `hazards`, `pickups` and `robots`, saying
+how they stay readable, SKN-2). `python3 tools/skin_recipes.py` checks them all, and
+`tools/test_skin_recipes.sh` runs that check in CI, with the banned names from
+`game/tests/name_check.gd` (NAM-3). Recipes stay on the PC side: nothing in the game reads
+them.
+
 **How the pictures repeat.** SDXL does not draw repeating pictures, and the tiling add-ons
 crash ComfyUI 0.47, so each slot is three jobs: the picture; the picture shifted by half
 both ways, with the cross where its edges now meet repainted under a soft mask; then
