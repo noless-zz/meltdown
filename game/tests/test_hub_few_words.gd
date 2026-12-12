@@ -1,45 +1,12 @@
-extends RefCounted
+extends "res://tests/hub_few_words_checks.gd"
 
 ## Fewer words at the home base (#1300, CRW-2, CRF-3, CRF-4, CMF-8, DEV-7,
 ## decision record 0012): short rows that fit `max_row_chars`, at most
 ## `max_rows_visible` on a screen scrolling with the selection, and a row's
 ## longer explanation only while it is selected. Apart from `test_hub_text.gd`
-## so neither file grows past the size limit.
-
-const SHIP_PATH: String = "res://data/ships/default_ship.json"
-const ROLES_PATH: String = "res://data/crew/roles.json"
-## Numbers that fill a row in the length test: wider than any a run reaches.
-const WIDE_COUNT: int = 999
-const WIDE_LEVEL: int = 99
-const WIDE_TIER: int = 9
-const WIDE_SEED: int = 2147483647
-## Wider than any number a part file gives an upgrade's effect.
-const WIDE_EFFECT: String = "-100%"
-## Rows whose length is not the hub file's to bound: none since the Workbench
-## shows one fact per line (#1367, #1353).
-const LIST_ROWS: Array[String] = []
-
-
-static func _texts(dir: String) -> Dictionary:
-	var texts: Dictionary = {}
-	for file: String in DirAccess.get_files_at(dir):
-		if file.ends_with(".json"):
-			texts[file] = FileAccess.get_file_as_string(dir.path_join(file))
-	return texts
-
-
-static func _ship() -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string(SHIP_PATH))
-
-
-static func _roles() -> CrewRoles:
-	return CrewRoles.parse_json(FileAccess.get_file_as_string(ROLES_PATH))
-
-
-static func _hub(profile: Profile) -> HubText:
-	return HubText.new(HubModel.create(HubConfig.load_shipped(), profile, _roles(),
-		ComponentList.parse(_texts(ComponentList.COMPONENTS_DIR)), UpgradeTree.parse(_texts(UpgradeTree.UPGRADES_DIR)),
-		Fitting.new(), _ship()))
+## so neither file grows past the size limit. The row-length case is in
+## `test_hub_few_words_rows.gd` and the shared helpers in `hub_few_words_checks.gd`
+## (issue #2123).
 
 
 ## Lots of everything: every component, crew of every role, some upgrades built.
@@ -50,13 +17,6 @@ static func _rich_profile() -> Profile:
 	for i: int in roles.ids.size():
 		profile.crew.append({"id": "crew-%d" % i, "role": roles.ids[i]})
 	return profile
-
-
-static func _longest(names: Array[String]) -> String:
-	var best: String = ""
-	for name: String in names:
-		best = name if name.length() > best.length() else best
-	return best
 
 
 func test_the_file_sets_the_screen_limits() -> String:
@@ -74,88 +34,6 @@ func test_the_file_sets_the_screen_limits() -> String:
 		if not HubConfig.parse_json(JSON.stringify(data)).error.contains(HubConfig.KEY_MAX_ROWS):
 			return "max_rows_visible %s was accepted" % str(bad)
 	return ""
-
-
-## Every text the hub file holds, filled with the longest names the shipped
-## data can put in it, fits `max_row_chars`. A slot row is filled per slot
-## kind with the longest thing that kind can hold, since only that can show.
-## The Workbench's rows hold one fact each (#1367): one component's cost, one
-## number, one unlock, one reason, each filled with the longest the data gives.
-func test_every_shipped_text_fits_a_row() -> String:
-	var hub: HubText = _hub(Profile.new())
-	var config: HubConfig = hub.model.config
-	var words: HubWords = config.words
-	var upgrades: Array[String] = []
-	for upgrade: UpgradeDef in hub.model.tree.upgrades:
-		upgrades.append(upgrade.display_name)
-	var components: Array[String] = []
-	for kind: ComponentDef in hub.model.components.kinds:
-		components.append(kind.display_name)
-	var roles: CrewRoles = _roles()
-	var role_names: Array[String] = []
-	var amounts: Array[int] = []
-	for id: String in roles.ids:
-		role_names.append(roles.role_name(id))
-		amounts.append(roles.cap(roles.benefit_stat(id)))
-	var slot_names: Array[String] = []
-	for kind: String in HubWords.SLOT_KINDS:
-		slot_names.append(words.slot_name(kind, 8))
-	var stats: Array[String] = []
-	stats.assign(words.stat_names.values())
-	var filled: Dictionary[String, String] = {
-		"name": _longest(upgrades), "role": _longest(role_names), "stat": _longest(stats),
-		"amount": str(amounts.max()), "count": str(WIDE_COUNT), "tier": str(WIDE_TIER),
-		"level": str(WIDE_LEVEL), "seed": str(WIDE_SEED), "part": _longest(_part_names(hub)),
-		"have": str(WIDE_COUNT), "need": str(WIDE_COUNT),
-		# A locker note names one upgrade, a move note one slot (#1336).
-		"names": _longest(upgrades), "from": _longest(slot_names),
-		# Ship summary numbers (#1357): wider than any ship file value or crew total.
-		"current": str(WIDE_COUNT), "stock": str(WIDE_COUNT), "before": str(WIDE_COUNT), "after": str(WIDE_COUNT),
-		"change": "+%d" % amounts.max(),
-	}
-	# One fact per Workbench line (#1367): one component's cost, one number, one reason.
-	filled["cost"] = words.row("cost_item", {"name": _longest(components), "have": WIDE_COUNT, "need": WIDE_COUNT})
-	var effects: Array[String] = []
-	for key: String in words.effect_names:
-		effects.append(words.effect(key, WIDE_EFFECT))
-	filled["effect"] = _longest(effects)
-	filled["reason"] = _longest([words.row("locked_needs", filled), words.row("locked_short", {"count": WIDE_COUNT,
-		"name": _longest(components)})])
-	var texts: Dictionary[String, String] = {"empty_crew": config.empty_crew, "empty_store": config.empty_store}
-	for id: String in config.pages:
-		texts["title " + id] = config.title(id)
-	for key: String in HubWords.PLACEHOLDERS:
-		if not LIST_ROWS.has(key) and key != "slot_row":
-			texts[key] = words.row(key, filled)
-	texts["store_row"] = words.row("store_row", {"name": _longest(components), "count": WIDE_COUNT})
-	for slot: Dictionary in hub.model.fit_slots():
-		texts["slot_row " + slot["slot"]] = _longest_slot_row(hub, slot, filled)
-	for key: String in texts:
-		if texts[key].length() > config.max_row_chars:
-			return "%s \"%s\" has %d characters, more than %d" % [key, texts[key], texts[key].length(), config.max_row_chars]
-	return ""
-
-
-## The ship file's part ids, the way a slot row shows them.
-static func _part_names(hub: HubText) -> Array[String]:
-	var names: Array[String] = []
-	var loadout: Dictionary = hub.model.ship_data.get(ShipTuning.LOADOUT_KEY, {})
-	for kind: Variant in loadout:
-		for part: Variant in loadout[kind]:
-			names.append(str(part))
-	return names
-
-
-static func _longest_slot_row(hub: HubText, slot: Dictionary, filled: Dictionary) -> String:
-	var words: HubWords = hub.model.config.words
-	var fitted: Array[String] = [words.row("slot_empty"), words.row("slot_stock"),
-		words.row("slot_part", {"part": filled["part"]})]
-	for upgrade: UpgradeDef in hub.model.tree.upgrades:
-		if upgrade.kind == HubText.FITS.get(slot["kind"], ""):
-			fitted.append(words.row("slot_upgrade", {"name": upgrade.display_name}))
-	var slot_name: String = words.slot_name(slot["kind"], slot["index"])
-	return words.row("slot_row", {"slot": slot_name, "fitted": _longest(fitted)})
-
 
 func test_only_the_selected_row_shows_its_explanation() -> String:
 	var hub: HubText = _hub(Profile.new())
