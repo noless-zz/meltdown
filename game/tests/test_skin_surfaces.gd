@@ -1,4 +1,4 @@
-extends RefCounted
+extends "res://tests/skin_surface_checks.gd"
 
 ## Skin slots past the mine walls (SKN-1, SKN-2, SKN-3, ARC-3, ARC-4, #1648):
 ## the cockpit frame and console surfaces, the own ship's hull on its cradle,
@@ -7,47 +7,7 @@ extends RefCounted
 ## `swap` puts its textures on every one, live, and `apply("default")` takes
 ## them off again. Every test that applies a pack puts `default` back. The
 ## value overrides of these targets are tested in `test_skin_values.gd`.
-
-const FIXTURES: String = "res://tests/fixtures/skins"
-const FrameTests := preload("res://tests/test_cockpit_frame.gd")
-const SURFACE_PARTS: Array[String] = ["Solid", "Ledge", "Pillars", "Rim", "Dash", "Knobs"]
-const NEW_TARGETS: Array[String] = [Skins.COCKPIT_TARGET, Skins.SHIP_TARGET, Skins.BASE_WALLS_TARGET,
-		Skins.BASE_FLOOR_TARGET]
-
-
-## "" when shader material `material` reads no skin texture.
-func _bare_shader(material: ShaderMaterial, label: String) -> String:
-	for kind: String in SkinSlots.TEXTURE_KINDS:
-		if material.get_shader_parameter("skin_use_%s" % kind) == true:
-			return "%s: skin_use_%s is set under default" % [label, kind]
-		if material.get_shader_parameter("skin_%s" % kind) != null:
-			return "%s: skin_%s holds a texture under default" % [label, kind]
-	return ""
-
-
-## "" when shader material `material` reads every texture of the test pack for `target`.
-func _swapped_shader(material: ShaderMaterial, target: String, label: String) -> String:
-	for kind: String in SkinSlots.TEXTURE_KINDS:
-		if material.get_shader_parameter("skin_use_%s" % kind) != true:
-			return "%s: skin_use_%s is not set under the test pack" % [label, kind]
-	var albedo: Texture2D = material.get_shader_parameter("skin_albedo")
-	if albedo == null or albedo != Skins.texture("%s.albedo" % target):
-		return "%s: skin_albedo is not the pack's %s texture" % [label, target]
-	var problem: String = _pixel(albedo, label)
-	if problem != "":
-		return problem
-	var tile: float = float(Skins.slot_list()["targets"][target]["tile_m"])
-	if not is_equal_approx(float(material.get_shader_parameter("skin_tile")), tile):
-		return "%s: skin_tile is not the slot list's %s" % [label, tile]
-	return ""
-
-
-## The test pack's albedo is (0.8, 0.3, 0.2); a pixel proves it is the one drawn.
-func _pixel(texture: Texture2D, label: String) -> String:
-	var pixel: Color = texture.get_image().get_pixel(0, 0)
-	if absf(pixel.r - 0.8) > 0.01 or absf(pixel.g - 0.3) > 0.01 or absf(pixel.b - 0.2) > 0.01:
-		return "%s: the albedo texture reads %s, the test pack's is (0.8, 0.3, 0.2)" % [label, pixel]
-	return ""
+## The refusals, the budget and the shader uniforms are `test_skin_surfaces_pack.gd`.
 
 
 func _surface(frame: CockpitFrame, part_name: String) -> ShaderMaterial:
@@ -237,59 +197,3 @@ func test_a_plain_base_surface_takes_the_pack_and_gives_it_back() -> String:
 			or not is_equal_approx(plain.roughness, 0.6) or plain.uv1_triplanar):
 		problem = "the plain floor did not come back to its own values"
 	return problem
-
-
-## SKN-3 per new slot: an unknown texture key, a missing file and an unknown
-## value key each refuse the pack with the reason, and default stays.
-func test_refusals_name_the_reason_for_every_new_slot() -> String:
-	var root: String = "user://skin_surface_tests"
-	for target: String in NEW_TARGETS:
-		var cases: Dictionary = {
-			"unknown slot \"%s.sparkle\"" % target: {"slots": {"%s.sparkle" % target: ""}},
-			"file \"gone.png\" is missing": {"slots": {"%s.albedo" % target: {"file": "gone.png",
-					"source": "test", "generator": "none", "licence": "CC0-1.0"}}},
-			"unknown key \"gloss\"": {"slots": {}, "values": {target: {"gloss": 0.1}}},
-		}
-		for expected: String in cases:
-			var id: String = "bad_%s" % target
-			DirAccess.make_dir_recursive_absolute(root.path_join(id))
-			var manifest: Dictionary = {"id": id, "name": "Bad"}
-			manifest.merge(cases[expected])
-			var out: FileAccess = FileAccess.open(root.path_join(id).path_join(SkinPack.MANIFEST), FileAccess.WRITE)
-			out.store_string(JSON.stringify(manifest))
-			out.close()
-			var reason: String = Skins.apply(id, root)
-			var active: String = Skins.active_id()
-			Skins.apply(Skins.DEFAULT_ID)
-			if not reason.contains(expected):
-				return "%s: refusal was \"%s\", expected it to name %s" % [target, reason, expected]
-			if active != Skins.DEFAULT_ID:
-				return "%s: active pack is %s after a refusal" % [target, active]
-	return ""
-
-
-## The budget fits the test pack's four mine wall textures exactly, so only the
-## new slots' textures can push it over.
-func test_an_over_budget_pack_for_a_new_slot_is_refused() -> String:
-	var list: Dictionary = Skins.slot_list().duplicate()
-	list["max_pack_bytes"] = SkinPack.texture_bytes(4) * 4
-	var pack: Dictionary = SkinPack.load_dir(FIXTURES.path_join("swap"), list)
-	if not String(pack.get("error", "")).contains("over the budget"):
-		return "the test pack passed a budget of four 4x4 textures: %s" % pack.get("error", "loaded")
-	return ""
-
-
-## The cockpit and base room shaders parse with every skin slot's uniforms; the
-## merged detail shader shares the code and never gets a texture.
-func test_the_skinned_shaders_take_every_slot() -> String:
-	for shader: Shader in [CockpitMaterials.shader(), HubRoomParts.SURFACE_SHADER, HubRoomParts.DETAIL_SHADER]:
-		var names: Array[String] = []
-		for uniform: Dictionary in shader.get_shader_uniform_list():
-			names.append(str(uniform["name"]))
-		for kind: String in SkinSlots.TEXTURE_KINDS:
-			for wanted: String in ["skin_%s" % kind, "skin_use_%s" % kind]:
-				if not names.has(wanted):
-					return "%s lacks %s: %s" % [shader.resource_path, wanted, names]
-		if not names.has("skin_tile"):
-			return "%s lacks skin_tile" % shader.resource_path
-	return ""
