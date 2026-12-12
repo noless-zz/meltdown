@@ -50,11 +50,30 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 	return problem
 
 
+## #2233: on a device the unworn headset points anywhere, and on the start
+## preset look-aim took the shot's aim from it, so the hash followed the
+## headset (a nightly run read 1148613483). Before the fix a head pitched down
+## and turned gave 4292267005 here. The shot must fly along the nose whatever
+## the head does, and the head's trust is handed back afterwards.
+func test_the_pinned_hash_holds_with_the_head_turned_away() -> String:
+	var runner: AcceptanceRunner = _run(Transform3D(Basis.from_euler(Vector3(deg_to_rad(-30.0), deg_to_rad(40.0), 0.0)),
+			Vector3(0.0, 1.2, 0.0)))
+	var problem: String = ""
+	var comfort: ComfortWiring = runner.main.get("comfort") as ComfortWiring
+	if runner.exit_code != AcceptanceRunner.EXIT_PASS or not runner.reports[0].passed():
+		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
+	elif comfort.look_aim.head_trusted == CHECK.head_untrusted or comfort.swivel.head_trusted == CHECK.head_untrusted:
+		problem = "the check left the head untrusted"
+	_done(runner)
+	return problem
+
+
 func _on_quit(code: int) -> void:
 	_quit_codes.append(code)
 
 
-func _run() -> AcceptanceRunner:
+## Runs the step; `head` is the headset camera's pose, tracked space.
+func _run(head: Transform3D = Transform3D.IDENTITY) -> AcceptanceRunner:
 	_quit_codes.clear()
 	var suite: AcceptanceSuite = AcceptanceSuite.load_file(SUITE_PATH)
 	var kept: Array[AcceptanceStep] = []
@@ -68,6 +87,7 @@ func _run() -> AcceptanceRunner:
 	var main: Node = (load("res://main.tscn") as PackedScene).instantiate()
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
+	(main.get_node("XRRig").get_node("Camera") as Node3D).transform = head
 	runner.setup(main, suites, null)
 	var frames: int = 0
 	while not runner.finished and frames < FRAME_LIMIT:

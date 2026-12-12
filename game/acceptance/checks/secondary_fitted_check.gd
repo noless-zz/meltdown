@@ -16,6 +16,14 @@ extends RefCounted
 ## simulation's hash must be the one pinned in `secondary_fitted.json`, so a
 ## change to the launch path or the shot shows up here. It swaps the scene's
 ## session, so it is the step's last check.
+##
+## The shot is flown with the head out of the input (#2233): on the shipped
+## start preset look-aim takes the aim from the headset's forward (#923), so on
+## a device the hash followed wherever the unworn headset happened to point
+## (a nightly run read 1148613483). Look-aim and the swivel see an untrusted
+## head while the check flies, so the guns aim at the nose and the swivel adds
+## nothing, exactly as in the flat scene the hash was pinned in; both are put
+## back afterwards.
 
 const CHECK: String = "secondary_fitted"
 const PINNED_FILE: String = "res://acceptance/checks/secondary_fitted.json"
@@ -83,6 +91,23 @@ static func _craft_fit_launch(main: Node, hub: HubWiring, measurements: Dictiona
 ## trigger until one round is spent, flies `SETTLE_FRAMES` and compares the
 ## simulation's hash with `expected`.
 static func fire_once(main: Node, hub: HubWiring, measurements: Dictionary, expected: int) -> Array:
+	var comfort: ComfortWiring = main.get("comfort") as ComfortWiring
+	var aim_trusted: Callable = comfort.look_aim.head_trusted
+	var swivel_trusted: Callable = comfort.swivel.head_trusted
+	comfort.look_aim.head_trusted = head_untrusted
+	comfort.swivel.head_trusted = head_untrusted
+	var verdict: Array = _fire_once(main, hub, measurements, expected)
+	comfort.look_aim.head_trusted = aim_trusted
+	comfort.swivel.head_trusted = swivel_trusted
+	return verdict
+
+
+## The head pose the shot is flown with: never trusted, so it adds no aim or yaw.
+static func head_untrusted() -> bool:
+	return false
+
+
+static func _fire_once(main: Node, hub: HubWiring, measurements: Dictionary, expected: int) -> Array:
 	var session: LocalSession = main.get("session") as LocalSession
 	var ship: ShipState = session.sim.ships[0]
 	var weapon: WeaponDef = ship.secondary_slots[SLOT_INDEX]
