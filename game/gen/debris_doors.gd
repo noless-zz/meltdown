@@ -1,5 +1,5 @@
 class_name DebrisDoors
-extends RefCounted
+extends DebrisDoorBoxes
 
 ## Failed blast doors for a generated level (#462, RUN-4, GEN-3, ARC-4): box
 ## entries of `MeltdownDebris` dropped across module openings during the
@@ -50,7 +50,6 @@ const MAX_THICKNESS_M: float = 4.0
 
 var min_count: int = 0
 var max_count: int = 0
-var thickness_mm: int = 500
 var min_after_ticks: int = 1
 var max_after_ticks: int = 1
 var min_start_distance_mm: int = 0
@@ -219,29 +218,6 @@ static func _draw(rng: RandomNumberGenerator, size: int, weights: Array[int]) ->
 	return size - 1
 
 
-## The axis a doorway box runs through: its shortest side, since it reaches
-## `DOOR_DEPTH_MM` into each module (6 m in all) and every opening is wider.
-static func through_axis(generator: MineGenerator, box: int) -> int:
-	var extent: Vector3i = generator.max_mm[box] - generator.min_mm[box]
-	var axis: int = 0
-	for other: int in [1, 2]:
-		if extent[other] < extent[axis]:
-			axis = other
-	return axis
-
-
-## Where a door across doorway `box` is centred: on the plane the modules meet.
-static func centre_mm(generator: MineGenerator, box: int) -> Vector3i:
-	return (generator.min_mm[box] + generator.max_mm[box]) / 2
-
-
-## A door's full size: the opening square across, `thickness_mm` through.
-func size_mm(generator: MineGenerator, box: int) -> Vector3i:
-	var extent: Vector3i = generator.max_mm[box] - generator.min_mm[box]
-	extent[through_axis(generator, box)] = thickness_mm
-	return extent
-
-
 func _fits(generator: MineGenerator, box: int, level: LevelDef, robot_radii_mm: Array[int]) -> bool:
 	var centre: Vector3i = centre_mm(generator, box)
 	var half: Vector3i = size_mm(generator, box) / 2
@@ -265,15 +241,3 @@ func _within(ticks: int, limit: int, fall_rng: RandomNumberGenerator) -> int:
 	if min_after_ticks >= limit:
 		return limit
 	return min_after_ticks + DebrisPlan._pick(fall_rng, limit - min_after_ticks + 1)
-
-
-## Squared millimetres from `point` to the nearest point of the box around
-## `centre` with half sizes `half`; 0 inside it.
-static func _gap_squared(centre: Vector3i, half: Vector3i, point: Vector3i) -> int:
-	var local: Vector3i = point - centre
-	var outside: Vector3i = local - local.clamp(-half, half)
-	return outside.x * outside.x + outside.y * outside.y + outside.z * outside.z
-
-
-static func _squared(value: int) -> int:
-	return value * value
