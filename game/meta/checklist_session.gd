@@ -2,7 +2,8 @@ class_name ChecklistSession
 extends RefCounted
 
 ## The marks made on one checklist in the headset (#1325, DEV-6): per step
-## pass, fail or skip, an optional canned remark, and what the game was doing
+## open (never marked), pass, fail or tbd (#2227: looked at, not decided yet,
+## set on purpose and counted apart from open), an optional canned remark, and what the game was doing
 ## when it was marked (the comfort preset and the level or seed flying), with
 ## the time. `results()` is what `ChecklistStore` saves for a PC script to pull;
 ## `restore` takes a saved one back, so a killed app keeps its marks. A step
@@ -12,10 +13,16 @@ extends RefCounted
 
 const PASS: String = "pass"
 const FAIL: String = "fail"
-const SKIP: String = "skip"
-const MARKS: Array[String] = [PASS, FAIL, SKIP]
-## Bumped when the results file changes shape, so the PC script can tell.
-const FORMAT: int = 1
+const TBD: String = "tbd"
+## What a step reads as before it is marked; never stored as a mark.
+const OPEN: String = "open"
+const MARKS: Array[String] = [PASS, FAIL, TBD]
+## Format 1 files offered skip where the owner now asks for TBD (#2214); a
+## saved skip comes back as tbd so it stays apart from open.
+const LEGACY_SKIP: String = "skip"
+## Bumped when the results file changes shape, so the PC script can tell:
+## 2 counts `tbd` where 1 counted `skip` (#2227).
+const FORMAT: int = 2
 
 var checklist: Checklist
 ## Each marked step's record by step id: mark, remark, time, preset, source.
@@ -65,6 +72,12 @@ func mark_of(index: int) -> String:
 	return str(record.get("mark", ""))
 
 
+## Step `index`'s state: one of `MARKS`, or `OPEN` while unmarked.
+func state_of(index: int) -> String:
+	var marked: String = mark_of(index)
+	return marked if marked != "" else OPEN
+
+
 ## The remark on step `index`, or "".
 func remark_of(index: int) -> String:
 	var record: Dictionary = marks.get(checklist.steps[index].id, {})
@@ -98,10 +111,9 @@ func next_unmarked(index: int) -> int:
 
 ## How many steps carry each mark, and how many are still open.
 func counts() -> Dictionary:
-	var tally: Dictionary = {PASS: 0, FAIL: 0, SKIP: 0, "open": 0}
-	for step: ChecklistStep in checklist.steps:
-		var record: Dictionary = marks.get(step.id, {})
-		var key: String = str(record.get("mark", "open"))
+	var tally: Dictionary = {PASS: 0, FAIL: 0, TBD: 0, OPEN: 0}
+	for index: int in checklist.steps.size():
+		var key: String = state_of(index)
 		tally[key] = int(tally[key]) + 1
 	return tally
 
@@ -133,8 +145,8 @@ func results(commit: String) -> Dictionary:
 	}
 
 
-## Takes back the marks in `saved` (a `results` dictionary) for steps this
-## checklist still has, with their notes; a file from another checklist is
+## Takes back the marks in `saved` (a `results` dictionary, format 1 or 2) for
+## steps this checklist still has, with their notes; a file from another checklist is
 ## ignored. Returns how many marks came back.
 func restore(saved: Dictionary) -> int:
 	if str(saved.get("checklist", "")) != checklist.id or typeof(saved.get("steps")) != TYPE_ARRAY:
@@ -151,11 +163,14 @@ func restore(saved: Dictionary) -> int:
 		var note: String = str(entry.get("note", ""))
 		if entry.get("note") is String and note != "" and note.get_file() == note:  # A name, never a path.
 			notes[step.id] = note
-		if not MARKS.has(str(entry.get("mark"))):
+		var saved_mark: String = str(entry.get("mark"))
+		if saved_mark == LEGACY_SKIP:
+			saved_mark = TBD
+		if not MARKS.has(saved_mark):
 			continue
 		var remark: String = str(entry.get("remark", ""))
 		marks[step.id] = {
-			"mark": str(entry["mark"]),
+			"mark": saved_mark,
 			"remark": remark if step.remarks.has(remark) else "",
 			"time": str(entry.get("time", "")),
 			"preset": int(entry.get("preset", 0)),

@@ -29,7 +29,7 @@ func test_marking_moves_on_to_the_next_unmarked_step() -> String:
 	session.mark(1, ChecklistSession.PASS, "", CONTEXT, TIME)
 	if session.current != 2:
 		return "after b, current %d" % session.current
-	session.mark(2, ChecklistSession.SKIP, "", CONTEXT, TIME)
+	session.mark(2, ChecklistSession.TBD, "", CONTEXT, TIME)
 	if session.current != 0:
 		return "after c, current %d, want the unmarked a" % session.current
 	session.mark(0, ChecklistSession.PASS, "", CONTEXT, TIME)

@@ -45,7 +45,7 @@ func test_the_stick_and_a_choose_each_mark() -> String:
 	if tap(model, DevMenuModel.CONFIRM) != "mark:fail":
 		return "second choice is not fail"
 	tap(model, DevMenuModel.RIGHT)
-	return "" if tap(model, DevMenuModel.CONFIRM) == "mark:skip" else "third choice is not skip"
+	return "" if tap(model, DevMenuModel.CONFIRM) == "mark:tbd" else "third choice is not tbd"
 
 
 func test_choices_offer_do_only_for_a_step_with_an_action() -> String:
@@ -96,7 +96,7 @@ func test_the_page_lines_say_where_what_and_the_tally() -> String:
 	var lines: Array[String] = model.page_lines()
 	var text: String = "\n".join(lines)
 	for want: String in ["T · P · 1/3", "Do: A", "Look for: a", "Not marked yet", "< Pass >", "Do: set comfort preset 1",
-			"0 pass · 0 fail · 0 skip · 3 open"]:
+			"0 pass · 0 fail · 0 tbd · 3 open"]:
 		if not text.contains(want):
 			return "no \"%s\" in\n%s" % [want, text]
 	return "" if model.pinned_line() == "1/3  A" else "pinned %s" % model.pinned_line()

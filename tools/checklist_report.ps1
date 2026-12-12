@@ -141,18 +141,41 @@ function Format-NoteLines {
 	return $lines
 }
 
-# "pass", "fail, too dark" or "open" for a step entry of the results file.
+# "pass", "fail, too dark", "tbd" or "open" for a step entry of the results
+# file; a format 1 `skip` reads as tbd, as the game reads it.
 function Format-StepMark {
 	param($Step)
 	$mark = [string]$Step.mark
 	if (-not $mark) {
 		return 'open'
 	}
+	if ($mark -eq 'skip') {
+		$mark = 'tbd'
+	}
 	$remark = [string]$Step.remark
 	if ($remark) {
 		return "$mark, $remark"
 	}
 	return $mark
+}
+
+# How many steps are pass, fail, tbd and open, counted from the steps rather
+# than read from the file's `counts`, so a format 1 file (before #2227) reads
+# the same way: its `skip` was the mark TBD replaced, and the game loads it as tbd.
+function Get-MarkCounts {
+	param($Steps)
+	$counts = [ordered]@{ pass = 0; fail = 0; tbd = 0; open = 0 }
+	foreach ($step in $Steps) {
+		$mark = [string]$step.mark
+		if ($mark -eq 'skip') {
+			$mark = 'tbd'
+		}
+		if (-not $mark -or -not $counts.Contains($mark)) {
+			$mark = 'open'
+		}
+		$counts[$mark] += 1
+	}
+	return $counts
 }
 
 # The Markdown report of the results file in `Folder` with the note files
@@ -191,10 +214,10 @@ function Format-ChecklistReport {
 		$byStep[$id] += $name
 	}
 
-	$counts = $results.counts
+	$counts = Get-MarkCounts -Steps $steps
 	$lines = @("# $($results.title): results", '')
 	$lines += ('Build `{0}`, started {1}, last mark {2}. Pulled from {3}.' -f $results.build, $results.started, $results.updated, $Source)
-	$lines += ('Passed {0}, failed {1}, skipped {2}, open {3}.' -f $counts.pass, $counts.fail, $counts.skip, $counts.open)
+	$lines += ('Passed {0}, failed {1}, TBD {2}, open {3}.' -f $counts.pass, $counts.fail, $counts.tbd, $counts.open)
 	if ($noteNames.Count -eq 0) {
 		$lines += 'Spoken notes: none.'
 	} elseif ($Transcriber) {
