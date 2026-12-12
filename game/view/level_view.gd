@@ -1,5 +1,5 @@
 class_name LevelView
-extends Node3D
+extends LevelViewParts
 
 ## Draws the inside of a box-union level (GEN-5): every box's walls, facing
 ## into the box, with the openings where boxes overlap left open
@@ -26,12 +26,13 @@ extends Node3D
 ##
 ## It only reads the union it is given and never writes to it (MP-2).
 ##
+## What the last `build` made is read through the base class `LevelViewParts`
+## (#2147), so every name there still answers through `LevelView`.
+##
 ## The look lives in `res://view/level_look.json` and is parsed by
 ## `LevelLook`, so it can be retuned without code (ARC-4).
 
 const NODE_NAME: String = "LevelView"
-const WALLS_NAME: String = "Walls"
-const BEVELS_NAME: String = "Bevels"
 const ENVIRONMENT_NAME: String = "Environment"
 ## Box nodes are named this followed by the box's index.
 const BOX_PREFIX: String = "Box"
@@ -48,19 +49,11 @@ var look_error: String = ""
 var ambient_error: String = ""
 
 var _look: Dictionary = FALLBACK_LOOK
-var _quads: Array[Dictionary] = []
-var _frames: Array[Dictionary] = []
-var _bevels: Array[Dictionary] = []
-var _bake: AmbientBake = null
 ## The guide light strips of the last `build`.
 var guide_lights: GuideLights = GuideLights.new()
 ## The emergency look of the last `build`; `MeltdownWiring` feeds it the time.
 var meltdown_walls: MeltdownWalls = MeltdownWalls.new()
-var _wall_pieces: int = 0
-var _boxes: Array[Node3D] = []
-var _visibility: LevelVisibility = null
 var _settings: Dictionary = LevelVisibility.DEFAULTS
-var _shown: VisibleBoxes = VisibleBoxes.new()
 ## The process frame of the last `cull_camera`, so a frame is culled once.
 var _culled_frame: int = -1
 ## Set when the visibility file was rejected; empty otherwise.
@@ -176,46 +169,6 @@ func build(union: BoxUnion, reactor: Variant = null) -> void:
 	_shown = VisibleBoxes.new(union)
 
 
-## The node of box `index` of the last `build`, or null.
-func box_node(index: int) -> Node3D:
-	return _boxes[index] if index >= 0 and index < _boxes.size() else null
-
-
-func box_count() -> int:
-	return _boxes.size()
-
-
-## The walls (and frames) mesh of box `index`, or null when it has none.
-func walls_of(index: int) -> MeshInstance3D:
-	var box: Node3D = box_node(index)
-	return box.get_node_or_null(WALLS_NAME) as MeshInstance3D if box != null else null
-
-
-## The bevels mesh of box `index`, or null when it has none.
-func bevels_of(index: int) -> MeshInstance3D:
-	var box: Node3D = box_node(index)
-	return box.get_node_or_null(BEVELS_NAME) as MeshInstance3D if box != null else null
-
-
-## Surfaces (one draw call each) that box `index` draws.
-func surfaces_of(index: int) -> int:
-	var count: int = 0
-	for part: MeshInstance3D in [walls_of(index), bevels_of(index)]:
-		if part != null and part.mesh != null:
-			count += part.mesh.get_surface_count()
-	return count
-
-
-## The visibility graph of the last `build`.
-func visibility() -> LevelVisibility:
-	return _visibility
-
-
-## Which boxes the last cull showed, for the views of things in the mine.
-func shown_boxes() -> VisibleBoxes:
-	return _shown
-
-
 ## Shows only the boxes that can be seen from an eye at `eye` looking along -Z
 ## of `basis`, both in this view's space, and counts what is drawn.
 func cull(eye: Vector3, basis: Basis) -> void:
@@ -253,28 +206,3 @@ func _process(delta: float) -> void:
 	cull_camera()
 	# Veins and dots dim with the view's own speed (#1715, ARC-3).
 	WallDetailFade.follow_camera(self, delta)
-
-
-## The wall quads of the last `build`, in `LevelFaces` layout.
-func quads() -> Array[Dictionary]:
-	return _quads
-
-
-## The bake of the last `build`, or null when the walls take the global ambient.
-func ambient_bake() -> AmbientBake:
-	return _bake
-
-
-## Wall and frame quads the last `build` drew, after the bake cut some into pieces.
-func wall_pieces() -> int:
-	return _wall_pieces
-
-
-## The opening frames of the last `build`, in `LevelFaces` layout.
-func frames() -> Array[Dictionary]:
-	return _frames
-
-
-## The edge bevels of the last `build`, in `LevelBevels` layout.
-func bevels() -> Array[Dictionary]:
-	return _bevels
