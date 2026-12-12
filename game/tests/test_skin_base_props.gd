@@ -8,16 +8,14 @@ extends RefCounted
 ## station screens, the shaft mouth's amber rim and every unmarked piece
 ## sharing a marked one's material never read it; the test picture's arrow and
 ## F read the right way on a station frame's front. The pack checks are
-## `test_skin_base_props_pack.gd`. Every test that applies a pack puts
-## `default` back.
+## `test_skin_base_props_pack.gd` and the room file's marks and the merged
+## pieces' shader `test_skin_base_props_room.gd`. Every test that applies a
+## pack puts `default` back.
 
 const ObjectUVTest := preload("res://tests/test_skin_object_uv.gd")
 const ROOT: String = "user://skin_tests_base_props"
 const PX: int = 16
 const TARGET: String = Skins.BASE_PROPS_TARGET
-## The pieces the issue names, by id: cradle, tool racks, the shaft mouth's frame.
-const MARKED: Array[String] = ["rack_left_far", "shaft_post_left", "shaft_post_right", "shaft_lintel",
-		"toolrack_board", "toolrack_shelf", "cradle_left", "cradle_right"]
 
 
 ## Writes pack `id` into `ROOT` with every `base_props` slot filled by
@@ -75,25 +73,6 @@ func test_the_base_props_slot_is_one_texture_only_target() -> String:
 			or int(spec.get("texture_px", 0)) != 256 or spec.get("textures") != SkinSlots.TEXTURE_KINDS:
 		return "the base_props target is %s" % spec
 	return "" if SkinSlots.TEXTURES_ONLY.has("base_prop") else "the base_props target may take colour values"
-
-
-## The room file marks the cradle, the tool racks, the shaft mouth's frame and
-## every station; not the walls, the floor, the amber rim or the tools.
-func test_the_room_marks_the_named_props_and_nothing_else() -> String:
-	var spec: HubRoomSpec = HubRoomSpec.load_shipped()
-	var marked: Array[String] = []
-	for piece: Dictionary in spec.props + spec.details:
-		if bool(piece["skin"]):
-			marked.append(String(piece["id"]))
-	marked.sort()
-	var wanted: Array[String] = MARKED.duplicate()
-	wanted.sort()
-	if marked != wanted:
-		return "the room marks %s, expected %s" % [marked, wanted]
-	for station: Dictionary in spec.stations:
-		if not bool(station["skin"]):
-			return "station %s's frame is not marked" % station["id"]
-	return ""
 
 
 ## PRF-4: under `default` no material of the room reads a texture, and the
@@ -180,41 +159,6 @@ func test_only_the_marked_pieces_carry_the_object_rule() -> String:
 	return problem
 
 
-## The worn surface lays a marked part by the object rule in its own space,
-## and only a part whose rule lets it reads the pack at all.
-func test_the_worn_surface_uses_the_object_rule_for_props() -> String:
-	var shader: String = FileAccess.get_file_as_string("res://view/hub_room_wear.gdshaderinc")
-	for line: String in ["#include \"%s\"" % SkinObjectUV.SHADER_INCLUDE,
-			"skin_uv = skin_object_uv(p, outward) / skin_tile;", "bool outside = piece_skin > 1.5;",
-			"vec3 colour = skinned && skin_use_albedo ? texture(skin_albedo, skin_uv).rgb : albedo;",
-			"if (skinned && skin_use_emission) {"]:
-		if not shader.contains(line):
-			return "the worn surface lacks \"%s\"" % line
-	var detail: String = FileAccess.get_file_as_string("res://view/hub_room_detail.gdshader")
-	if not detail.contains("piece_skin = CUSTOM1.w;") or not detail.contains("mat3 turn = piece_turn(CUSTOM3);"):
-		return "the merged details do not pass each piece's rule and turn"
-	return ""
-
-
-## The detail shader's turn from a piece's quaternion is the piece's basis.
-func test_a_merged_piece_carries_its_turn() -> String:
-	var spec: HubRoomSpec = HubRoomSpec.load_shipped()
-	for piece: Dictionary in spec.details:
-		if piece["id"] != "cradle_left":
-			continue
-		var arrays: Array = HubRoomDetails.merged_arrays([piece])
-		var turns: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM3]
-		var q: Quaternion = Quaternion(turns[0], turns[1], turns[2], turns[3])
-		# The shader's `piece_turn` columns, written out as there.
-		var x: Vector3 = Vector3(1.0 - 2.0 * (q.y * q.y + q.z * q.z), 2.0 * (q.x * q.y + q.z * q.w), 2.0 * (q.x * q.z - q.y * q.w))
-		var z: Vector3 = Vector3(2.0 * (q.x * q.z + q.y * q.w), 2.0 * (q.y * q.z - q.x * q.w), 1.0 - 2.0 * (q.x * q.x + q.y * q.y))
-		var at: Basis = HubRoomDetails.placed(piece).basis
-		if not x.is_equal_approx(at.x) or not z.is_equal_approx(at.z):
-			return "the cradle's turn draws x %s z %s, the piece is x %s z %s" % [x, z, at.x, at.z]
-		return ""
-	return "no cradle_left detail"
-
-
 ## SKN-6: on a station frame's front, the side facing the seated pilot, the
 ## test picture reads as drawn; likewise on the cradle's outer side and the
 ## shaft post's front, in each piece's own space.
@@ -248,28 +192,6 @@ func test_the_test_picture_reads_right_on_a_station_frame() -> String:
 						checker._viewer(normal), tile, "the %s's side" % id)
 	room.free()
 	return problem
-
-
-## A mark on a frame prop, on a piece of a plain material or one that is not
-## true or false is refused with the reason.
-func test_a_bad_mark_is_refused() -> String:
-	var cases: Array[Array] = [
-		["props", "tavern_doorway", true, "a frame takes no skin"],
-		["props", "lamp_key", true, "needs a material with wear, edge or panel_m"],
-		["details", "gantry_hook", 1, "\"skin\" must be true or false"],
-	]
-	for case: Array in cases:
-		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HubRoomSpec.DEFAULT_FILE))
-		for piece: Dictionary in data[case[0]]:
-			if piece["id"] == case[1]:
-				piece["skin"] = case[2]
-		var spec: HubRoomSpec = HubRoomSpec.parse(JSON.stringify(data))
-		if not spec.error.contains(case[3]):
-			return "a bad mark on %s gave \"%s\", expected \"%s\"" % [case[1], spec.error, case[3]]
-	var plain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HubRoomSpec.DEFAULT_FILE))
-	plain["stations"][0]["console"] = "screen"
-	var refused: String = HubRoomSpec.parse(JSON.stringify(plain)).error
-	return "" if refused.contains("needs a console material") else "a marked station on a plain console gave \"%s\"" % refused
 
 
 ## The skin preview shows the props in a base view (the base has no emergency
