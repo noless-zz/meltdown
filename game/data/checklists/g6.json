@@ -8,11 +8,37 @@
 			"title": "Home base",
 			"steps": [
 				{
-					"id": "base_room",
-					"do": "Sit in the home base on preset 1 and look around.",
-					"look_for": "A room, not the dark; every station visible and reachable from the seat without turning your body; brightness comfortable.",
-					"action": {"comfort": 1},
+					"id": "voice_note",
+					"do": "On this step, hold Note, say a sentence, let go; play it back, then record it again.",
+					"look_for": "The microphone is asked for once, with a reason, only now; the step shows it has a spoken note; playback is your voice; recording again replaces it; the PC pull lists the note beside the results.",
+					"remarks": ["unclear", "too quiet", "broken"]
+				},
+				{
+					"id": "base_arrival",
+					"do": "Arrive at the base from a run, or start the game.",
+					"look_for": "The docking scene covers the arrival; you never see the stations being scanned through, or only very briefly."
+				},
+				{
+					"id": "base_room_layout",
+					"do": "Look round the whole base, turning left and right.",
+					"look_for": "A base, not a dark box: the bench on the right, the Logbook billboard wall turning left, the hangar door, and a lit tavern through the doorway to a second room; brightness comfortable.",
 					"remarks": ["too dark", "too bright", "unclear", "looks wrong", "broken"]
+				},
+				{
+					"id": "tavern_miners",
+					"do": "Look into the tavern after a run with rescues.",
+					"look_for": "Each rescued miner is there as a person; a full tavern reads as a crowd."
+				},
+				{
+					"id": "station_opening",
+					"do": "Open each station in turn, the Workbench above all, and build one upgrade.",
+					"look_for": "No stutter when a station opens or after a build; the pages right after a build show the new counts."
+				},
+				{
+					"id": "station_cards",
+					"do": "Read Workbench, Fitting, Parts Locker, Crew and Logbook one after another.",
+					"look_for": "One layout on every station: the picture is the big thing and text a short caption; the selected item's card always in the same place; Crew as figures with role icons, Logbook as gauges and bars.",
+					"remarks": ["unclear", "too small", "looks wrong", "broken"]
 				},
 				{
 					"id": "base_stations",
@@ -22,27 +48,55 @@
 					"remarks": ["unclear", "looks wrong", "broken"]
 				},
 				{
-					"id": "base_reading",
-					"do": "Spend two minutes reading every station from the seat.",
-					"look_for": "No strain; the station in use comes forward comfortably on presets 1 to 3; the note under the selected row stands apart.",
-					"remarks": ["unclear", "too small", "looks wrong", "broken"]
+					"id": "workbench_costs",
+					"do": "Open the Workbench and read an upgrade's card, one you can build and one you are short for.",
+					"look_for": "What it does, what it needs and what you hold, with short and enough told apart at a glance; the Now: and Default: lines read clearly; no ids.",
+					"action": {"station": "craft"}
 				},
 				{
-					"id": "workbench_costs",
-					"do": "Open the Workbench and read a recipe.",
-					"look_for": "Cost, held count and effect readable with no ids.",
+					"id": "workbench_select_still",
+					"do": "At the Workbench, point at an item and press A; flick the right stick once.",
+					"look_for": "The selection holds still while you point and press; one flick flips one page; pointing selects on the Parts Locker too.",
 					"action": {"station": "craft"}
+				},
+				{
+					"id": "secondary_craft_fit",
+					"do": "Craft a secondary weapon at the Workbench, then fit it in a secondary slot.",
+					"look_for": "Its cost shows like any other item; it can be built from components and fitted at the base.",
+					"action": {"station": "craft"}
+				},
+				{
+					"id": "fitting_on_ship",
+					"do": "At the Fitting Bay, point at the slot marks on the ship and fit a part.",
+					"look_for": "The marks are easy to hit; pointing rings a mark and selects its slot; A opens what fits; the part appears at that mount and sits right on the hull.",
+					"action": {"station": "fit"}
 				},
 				{
 					"id": "one_item_one_slot",
 					"do": "Mount a gun in Primary 1, then look at Primary 2.",
 					"look_for": "Primary 2 offers it as \"Move here\"; Crew Quarters shows one row per role.",
 					"action": {"station": "fit"}
+				},
+				{
+					"id": "base_ship",
+					"do": "Look at the ship in the base, then sit in it.",
+					"look_for": "The ship at the base reads as the ship you fly, and the cockpit matches it."
+				},
+				{
+					"id": "launch_resume",
+					"do": "With a suspended run waiting, press Launch; another time, press A twice quickly.",
+					"look_for": "Launch asks once whether to resume or start again; a quick double A resumes."
+				},
+				{
+					"id": "hangar_door_shafts",
+					"do": "At the hangar door, pick each of the three shafts with the stick and A, and with the trigger; once, launch without picking.",
+					"look_for": "The door shows each shaft's label and its risk and reward line; the log names the shaft flown; without a pick the door names the seed's shaft during the fade.",
+					"action": {"station": "launch"}
 				}
 			]
 		},
 		{
-			"title": "Menus, controls and map",
+			"title": "Launch and flight",
 			"steps": [
 				{
 					"id": "menu_sections",
@@ -51,36 +105,44 @@
 				},
 				{
 					"id": "controller_labels",
-					"do": "Show the controller labels in a resting grip and with hands close.",
-					"look_for": "Every label reads; none overlaps or sits inside a controller; text size comfortable."
+					"do": "Let the controller labels fade, bring them back from the menu, and show them in a resting grip and with hands close.",
+					"look_for": "Every label reads; none overlaps or sits inside a controller; no leader lines cross; text size comfortable."
 				},
 				{
-					"id": "map_place",
-					"do": "Hold up the map on preset 1, then try the cockpit place and both turns.",
-					"look_for": "Readable at 27° right, 10° down, 40 cm; note whether turning with the ship or fixed should be the default.",
-					"action": {"comfort": 1}
+					"id": "headlight_switch",
+					"do": "Switch the headlight off and on with Y (B when left-handed).",
+					"look_for": "It switches at once; its label does not crowd the boost label."
 				},
 				{
-					"id": "voice_note",
-					"do": "On this step, hold Note, say a sentence, let go; play it back, then record it again.",
-					"look_for": "The microphone is asked for once, with a reason, only now; the step shows it has a spoken note; playback is your voice; recording again replaces it; the PC pull lists the note beside the results.",
-					"remarks": ["unclear", "too quiet", "broken"]
+					"id": "haptics",
+					"do": "Fire a primary and a secondary, then let the alarm run.",
+					"look_for": "Primaries a light rattle, secondaries stronger, the alarm a beat every 2.5 s; none of it tiring."
+				},
+				{
+					"id": "sound_cues",
+					"do": "Fire, get hit and kill a robot, turning your head.",
+					"look_for": "Each has its own sound from the right direction, and it moves between the ears as you turn."
 				}
 			]
 		},
 		{
-			"title": "In the mine: look",
+			"title": "Mine and combat",
 			"steps": [
 				{
 					"id": "mine_walls",
-					"do": "Fly seed #31 and look at the walls under the headlight.",
-					"look_for": "Worn rock and metal, not flat grey; nothing shimmers at a distance; openings and edges look solid.",
+					"do": "Fly seed #31 through a tunnel and a room with the headlight on, then off.",
+					"look_for": "Worn rock and metal, not flat grey; the middle of a wall face reads as a surface before an edge comes into view; veins look like rock, not map lines; nothing shimmers at a distance.",
 					"action": {"seed": 31}
 				},
 				{
-					"id": "cockpit",
-					"do": "Look around the cockpit on each preset.",
-					"look_for": "Metal and glass under the headlight; nothing moves with the view; seams calm in peripheral vision on presets 1 and 2."
+					"id": "portals",
+					"do": "Turn fast at a junction and fly through doors.",
+					"look_for": "Nothing pops in or flickers at an opening; smooth in a large room cluster."
+				},
+				{
+					"id": "gate_lips",
+					"do": "Look down on a gate lip between rooms, shoot it and fly close past it.",
+					"look_for": "The lip is closed and solid from above; shots stop at it and the ship is pushed off it, not through it."
 				},
 				{
 					"id": "robots_look",
@@ -93,6 +155,11 @@
 					"look_for": "Each shot known half-way with eyes closed; wall, robot and ship hits differ; a close blast never fills the view."
 				},
 				{
+					"id": "secondary_pickup_fire",
+					"do": "Pick up a secondary a robot drops, slot it and fire it with the left trigger until it runs out.",
+					"look_for": "The slot popup offers the secondary slots; the shot looks and sounds like itself, not a primary; its rounds count down on the console."
+				},
+				{
 					"id": "pickups_miners",
 					"do": "Find dropped guns, components and a trapped miner in a dark tunnel.",
 					"look_for": "Guns told apart at 5 to 15 m; component kinds told apart without reading; the miner reads as someone to rescue."
@@ -103,40 +170,14 @@
 					"look_for": "Both noticed without looking for them; the count on the panel reads at a glance on preset 1."
 				},
 				{
-					"id": "fire_debris",
-					"do": "On preset 1, fly near fire and a cave-in.",
-					"look_for": "They feel urgent; blue flames do not read as the reactor; dust never hides the tunnel.",
-					"action": {"comfort": 1}
+					"id": "drops_vary",
+					"do": "Compare the components dropped on two levels of one run.",
+					"look_for": "The drops differ from level to level."
 				},
 				{
-					"id": "reactor",
-					"do": "Reach the reactor, blow it and look at the wreck.",
-					"look_for": "The heart of the mine, then a disaster; flames fade, never flash; comfortable on preset 1."
-				},
-				{
-					"id": "portals",
-					"do": "Turn fast at a junction and fly through doors.",
-					"look_for": "Nothing pops in or flickers at an opening; smooth in a large room cluster."
-				},
-				{
-					"id": "shaft_choice",
-					"do": "Escape a level and look at the shaft choice.",
-					"look_for": "The three shafts compared on robots, alarm and finds without reading; pointing highlights a shaft at every preset."
-				},
-				{
-					"id": "ship_model",
-					"do": "Look at the ship on its cradle and in the ship_model screenshots.",
-					"look_for": "It reads as a ship; say if 2.5 m nose to tail looks too big."
-				}
-			]
-		},
-		{
-			"title": "In the mine: sound",
-			"steps": [
-				{
-					"id": "sound_cues",
-					"do": "Fire, get hit and kill a robot, turning your head.",
-					"look_for": "Each has its own sound from the right direction."
+					"id": "drop_compare",
+					"do": "Fly to a dropped gun and read the comparison pop-up.",
+					"look_for": "Readable at arm's length on every preset; lower left of the console, clear of the left hand; it opens at about 8 m and closes at about 11 m, and both feel right."
 				},
 				{
 					"id": "room_reverb",
@@ -144,25 +185,50 @@
 					"look_for": "The echo opens up over about a second, no jump."
 				},
 				{
-					"id": "music",
-					"do": "Play a run to the reactor and an end screen, then the base.",
-					"look_for": "Calm in flight, urgent within a second of the reactor blowing, fades on the end screens, hub track at the base; never drowns a robot."
+					"id": "robot_voices",
+					"do": "Listen with eyes closed and round corners.",
+					"look_for": "A drone told from a hauler or warden; a robot heard before it appears; dull behind a wall, open in the same room."
 				},
 				{
 					"id": "alarm",
 					"do": "Fight steadily for half a minute.",
 					"look_for": "Tension layers fade in; the alarm chime is not too loud; a level flown alone stays calm."
-				},
-				{
-					"id": "robot_voices",
-					"do": "Listen with eyes closed and round corners.",
-					"look_for": "A drone told from a hauler or warden; a robot heard before it appears; dull behind a wall, open in the same room."
 				}
 			]
 		},
 		{
-			"title": "Owed from gate G4",
+			"title": "Meltdown and escape",
 			"steps": [
+				{
+					"id": "reactor",
+					"do": "Reach the reactor, blow it and look at the wreck.",
+					"look_for": "The heart of the mine, then a disaster; flames fade, never flash; comfortable on preset 1."
+				},
+				{
+					"id": "meltdown_lips",
+					"do": "In the meltdown, find a rock fallen beside a gate lip.",
+					"look_for": "When ship and lip together no longer fit, the rock is held back or the way is crossed out on the map."
+				},
+				{
+					"id": "exit_iris",
+					"do": "Fly back to the exit before the reactor dies, then again after it.",
+					"look_for": "The iris sits in the wall behind the launch point, never floating; shut before; after, it opens as you come within about 30 m and you escape inside the ring. Say if it opens too late at full speed."
+				},
+				{
+					"id": "music",
+					"do": "Play a run to the reactor and an end screen, then the base.",
+					"look_for": "Calm in flight, urgent within a second of the reactor blowing, fades on the end screens, hub track at the base; never drowns a robot."
+				},
+				{
+					"id": "carrier_dig",
+					"do": "Escape a level and watch the hangar port on the way down.",
+					"look_for": "Rock streams past and a depth readout counts to the next level; about 2.5 s of dig before the shaft panel; reads as digging, not as a wait."
+				},
+				{
+					"id": "shaft_choice",
+					"do": "Look at the shaft choice after an escape.",
+					"look_for": "The three shafts compared on robots, alarm and finds without reading; pointing highlights a shaft at every preset."
+				},
 				{
 					"id": "suspend_resume",
 					"do": "Suspend at a shaft choice, quit the game completely, start it and resume.",
@@ -172,11 +238,126 @@
 					"id": "return_to_base",
 					"do": "In a run, choose Return to base from the menu.",
 					"look_for": "It counts as a lost ship."
+				}
+			]
+		},
+		{
+			"title": "Comfort presets",
+			"steps": [
+				{
+					"id": "base_moving",
+					"do": "Move round the base on preset 1, then on preset 3.",
+					"look_for": "Preset 1 hops between stations with a fade, never gliding; preset 3 walks freely on the floor; both comfortable.",
+					"action": {"comfort": 1}
 				},
 				{
-					"id": "device_suites",
-					"do": "Run the device suites m1, m3, m4 and m6 from the PC.",
-					"look_for": "Each passes; the report is posted to the gate issue."
+					"id": "vignette_speed",
+					"do": "On preset 1, boost and brake with the vignette slider low, then high; then switch it off in the menu.",
+					"look_for": "The view narrows on a speed change and opens smoothly; ordinary thrust from rest is left alone; switched off it is gone.",
+					"action": {"comfort": 1}
+				},
+				{
+					"id": "steep_tunnel_sight",
+					"do": "On preset 1, fly seed #57 (it starts in a shaft) and hold B, then A.",
+					"look_for": "You see up and down the shaft while rising or sinking; the headlight swings with travel; you can see and shoot what is above and below before committing.",
+					"action": {"seed": 57}
+				},
+				{
+					"id": "fire_debris",
+					"do": "On preset 1, fly near fire and a cave-in.",
+					"look_for": "They feel urgent; blue flames do not read as the reactor; dust never hides the tunnel.",
+					"action": {"comfort": 1}
+				},
+				{
+					"id": "level_change_dark",
+					"do": "On preset 1, pick a shaft after an escape.",
+					"look_for": "The shaft choice goes to dark and the next level fades in, with no frozen picture.",
+					"action": {"comfort": 1}
+				},
+				{
+					"id": "map_place",
+					"do": "Hold up the map on preset 1, then try the cockpit place and both turns.",
+					"look_for": "Readable at 27° right, 10° down, 40 cm; note whether turning with the ship or fixed should be the default.",
+					"action": {"comfort": 1}
+				},
+				{
+					"id": "map_open",
+					"do": "On preset 1, open the map on a large level, explore, open it again, and once in a meltdown.",
+					"look_for": "Opening feels like a scan, not a flash, and is readable at once; new tunnels draw in, not flicker, with no hitch; in the meltdown the route is there at once.",
+					"action": {"comfort": 1}
+				},
+				{
+					"id": "steep_look_aim",
+					"do": "Fly seed #57 on preset 1, then on preset 3, and aim along the shaft by looking.",
+					"look_for": "Look-aim reaches along the vertical tunnel; on preset 3 the taller aim cone does not feel loose.",
+					"action": {"seed": 57}
+				},
+				{
+					"id": "cockpit",
+					"do": "Look around the cockpit on each preset.",
+					"look_for": "Metal and glass under the headlight; nothing moves with the view; seams calm in peripheral vision on presets 1 and 2."
+				},
+				{
+					"id": "map_shimmer",
+					"do": "On preset 3, hold the map open for a few minutes; then look on preset 4.",
+					"look_for": "The shimmer feels like a hologram and does not tire the eyes; the route and blocked crosses stay steady.",
+					"action": {"comfort": 3}
+				},
+				{
+					"id": "console_gauges",
+					"do": "Fly on preset 3, then on preset 4, and read the console in a fight.",
+					"look_for": "No two read-outs overlap; hull, shield and energy told apart by shape at a glance; slots, rounds, held part, carried and miners as icons with numbers.",
+					"action": {"comfort": 3}
+				}
+			]
+		},
+		{
+			"title": "With a test skin pack",
+			"steps": [
+				{
+					"id": "skin_pack_switch",
+					"do": "Push a test pack with tools\\push_skin.ps1; in the dev menu, Display, Skin, switch to it; restart the game.",
+					"look_for": "The pack is listed and switches mine walls, cockpit, ship and base at once; the restart keeps it; no seams show."
+				},
+				{
+					"id": "skin_base",
+					"do": "With the pack on, look round the base: walls, floor, props, crew and the guns fitted on the ship.",
+					"look_for": "Pictures the right way and unmirrored; the floor's top points to the hangar door; crew keep their role colours; the station screens stay the easiest thing to read."
+				},
+				{
+					"id": "skin_ship_hull",
+					"do": "Load the wiki_built pack and look at the ship's hull.",
+					"look_for": "Panel lines run nose to tail, straight, no marbling; say if the pinch at the nose and tail tips shows."
+				},
+				{
+					"id": "skin_cockpit",
+					"do": "With the test pack, look round the cockpit from the seat on every preset.",
+					"look_for": "Arrows point up and the F reads unmirrored; the floor's arrow points ahead; frame rate holds. Say whether the roof, upside down when you tip your head back, is acceptable."
+				},
+				{
+					"id": "skin_mine_walls",
+					"do": "With the test pack, fly tunnels running every way.",
+					"look_for": "Text or arrows read correctly on every wall whichever way the tunnel runs; floors and ceilings point the picture the same way."
+				},
+				{
+					"id": "skin_robots",
+					"do": "With the test pack, look at every side of every robot type.",
+					"look_for": "The arrow and F read the right way on sides, backs, tops and bellies; say if the pack should read more on robots."
+				},
+				{
+					"id": "skin_guns_pickups",
+					"do": "With the test pack, look at a dropped gun from both sides, fire every gun, and find components and the salvage ring in a dark tunnel.",
+					"look_for": "The gun's picture is unmirrored on both sides; every shot still told apart; component kinds told apart; the ring keeps its colour and brightens in reach."
+				},
+				{
+					"id": "skin_miners_hazards",
+					"do": "With the test pack, find a trapped miner, then fly near fire and a cave-in, also on preset 1.",
+					"look_for": "The miner still reads as someone to rescue; fire and cave-ins still feel urgent and are seen at once; the falling-block warning reads through the pack."
+				},
+				{
+					"id": "skin_reactor_exit",
+					"do": "With the test pack, blow the reactor and escape.",
+					"look_for": "The reactor still reads as the heart of the mine and the wreck as a disaster; the iris reads the right way round, shut and open told apart; the green exit ring is still the first thing seen."
 				}
 			]
 		},
@@ -184,17 +365,15 @@
 			"title": "Verdict",
 			"steps": [
 				{
+					"id": "device_run",
+					"do": "From the PC, run the device suites m1 to m6 in one go, unrecorded.",
+					"look_for": "The six critical-path steps pass (secondary_fitted, drop_compare, launch_fade and the three base station frame steps); device_acceptance.ps1 runs under Windows PowerShell 5.1; say whether view_not_flat and view_not_magnified are worth keeping; the report is posted to the gate issue."
+				},
+				{
 					"id": "quality",
 					"do": "Play for a while as a player would.",
 					"look_for": "It looks, sounds and runs well enough to keep playing.",
 					"remarks": ["looks wrong", "sounds wrong", "too slow", "menus too wordy"]
-				},
-				{
-					"id": "sensitive_tester",
-					"do": "A VR-sensitive tester flies 10 minutes on preset 1.",
-					"look_for": "They finish without discomfort.",
-					"action": {"comfort": 1},
-					"remarks": ["stopped early", "mild discomfort", "strong discomfort"]
 				}
 			]
 		}

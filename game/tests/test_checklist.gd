@@ -28,11 +28,14 @@ func test_the_g6_checklist_carries_the_gate_and_its_owed_checks() -> String:
 	var checklist: Checklist = Checklist.load_file(Checklist.DIR.path_join("g6.json"))
 	if checklist.issue != 1304:
 		return "issue %d, want the G6 gate #1304" % checklist.issue
-	for step_id: String in ["base_room", "suspend_resume", "return_to_base", "device_suites", "sensitive_tester"]:
+	for step_id: String in ["base_room_layout", "suspend_resume", "return_to_base", "device_run"]:
 		if checklist.step(step_id) == null:
 			return "no step %s" % step_id
-	if checklist.step("sensitive_tester").action != ChecklistStep.ACTION_COMFORT:
-		return "the sensitive tester's step does not set preset 1"
+	# The VR-sensitive tester is waived for G6 (owner, 12 Dec, #2226); still owed after the gate.
+	if checklist.step("sensitive_tester") != null:
+		return "the waived sensitive tester's step is still on the G6 list"
+	if checklist.step("base_moving").action != ChecklistStep.ACTION_COMFORT:
+		return "the base movement step does not set preset 1"
 	return ""
 
 
