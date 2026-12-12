@@ -1,5 +1,5 @@
 class_name RobotView
-extends Node3D
+extends RobotViewPool
 
 ## Draws the simulation's robots as placeholder shapes, one look per robot type
 ## (CMB-3): a body and extra parts for a silhouette that reads at 20 m, a lean
@@ -20,10 +20,10 @@ extends Node3D
 ##
 ## The look per type lives in `res://view/robot_look.json` (`RobotLook`), keyed
 ## by the robot data file's id, so a new robot type needs a new entry there and
-## no code (ARC-4).
+## no code (ARC-4). The node pool and its materials are in `RobotViewPool`
+## (#2145).
 
 const NODE_NAME: String = "RobotView"
-const MESH_PREFIX: String = "Robot"
 const DEFAULT_LOOK_FILE: String = "res://view/robot_look.json"
 const SHAPES: Array[String] = RobotLook.SHAPES
 ## Look used for an id the file does not list, and when the file is rejected.
@@ -49,14 +49,6 @@ var _meshes: Dictionary[String, PrimitiveMesh] = {}
 var _merged: Dictionary[String, ArrayMesh] = {}
 ## The boxes drawn this frame (#1382); null draws everything.
 var boxes: VisibleBoxes = null
-## Pooled robot nodes, each carrying the pose and its type's merged mesh,
-## with this robot's materials on the surfaces (`_node_roles`).
-var _nodes: Array[MeshInstance3D] = []
-var _node_roles: Array[Array] = []
-var _node_ids: Array[String] = []
-var _body_materials: Array[ShaderMaterial] = []
-var _eye_materials: Array[StandardMaterial3D] = []
-var _thruster_materials: Array[StandardMaterial3D] = []
 var _bursts: RobotBursts = RobotBursts.new()
 var _tracker: RobotHitTracker = RobotHitTracker.new()
 
@@ -175,33 +167,6 @@ static func is_same_robot(before: RobotState, robot: RobotState) -> bool:
 	return RobotHitTracker.is_same_robot(before, robot)
 
 
-## Number of robot nodes in the pool, shown or hidden.
-func node_count() -> int:
-	return _nodes.size()
-
-
-## The pooled robot node at `index`, for tests. Its mesh holds the body and parts.
-func node(index: int) -> MeshInstance3D:
-	return _nodes[index]
-
-
-## The material role of each surface of node `index`'s mesh (`RobotPartsMesh.ROLES`).
-func surface_roles(index: int) -> Array[String]:
-	var roles: Array[String] = []
-	roles.assign(_node_roles[index])
-	return roles
-
-
-## The thruster material of the robot node at `index`, for tests.
-func thruster_material(index: int) -> StandardMaterial3D:
-	return _thruster_materials[index]
-
-
-## The body material of the robot node at `index`, for tests; see `RobotSkin`.
-func body_material(index: int) -> ShaderMaterial:
-	return _body_materials[index]
-
-
 ## Bursts drawn on the last `show_robots`.
 func visible_burst_count() -> int:
 	return _bursts.visible_count()
@@ -255,23 +220,3 @@ func _paint(index: int, look: Dictionary, glow: Dictionary, awake: bool, eye_sha
 	_eye_materials[index].emission = eye * eye_share if awake else eye * ASLEEP_EYE
 	_eye_materials[index].albedo_color = _eye_materials[index].emission
 	_eye_materials[index].emission_energy_multiplier = 1.0 + 2.0 * windup
-
-
-func _add_node() -> void:
-	var instance: MeshInstance3D = MeshInstance3D.new()
-	instance.name = "%s%d" % [MESH_PREFIX, _nodes.size()]
-	instance.visible = false
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(instance)
-	_nodes.append(instance)
-	_node_ids.append("")
-	_node_roles.append([])
-	var body: ShaderMaterial = RobotSkin.make_material()
-	# The pack in use dresses the body's metal, on this material: no new
-	# material or draw per robot (#1984, PRF-4).
-	Skins.dress(body, Skins.ROBOTS_TARGET)
-	_body_materials.append(body)
-	var eye: StandardMaterial3D = StandardMaterial3D.new()
-	eye.emission_enabled = true
-	_eye_materials.append(eye)
-	_thruster_materials.append(RobotFinish.make_thruster_material())
