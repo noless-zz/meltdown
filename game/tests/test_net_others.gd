@@ -73,21 +73,24 @@ func test_a_bot_client_draws_the_two_other_ships_smoothly() -> String:
 		var client: NetClient = NetClient.new(_sim(), CrewPilot.new(120 * (i + 1)), "bot-%d" % i)
 		client.enable_prediction()
 		var look: Vector3 = looks[i]
-		client.head_source = func() -> Vector3: return look
+		client.heads.source = func() -> Vector3: return look
 		var holds_map: bool = i == 2
-		client.map_source = func() -> bool: return holds_map
+		client.heads.map_source = func() -> bool: return holds_map
 		if client.connect_to(host.port) != OK:
 			return "bot %d could not start connecting: %s" % [i, client.error]
 		clients.append(client)
 	var others: NetOthers = NetOthers.new()
+	others.follow(clients[0])
 	var problem: String = ""
-	if not _run(host, clients, others):
+	if not _run(host, clients):
 		problem = "%d local ticks did not finish in time (host at %d)" % [TICKS, host.sim.tick]
 	for i: int in PLAYERS:
 		if problem.is_empty() and not clients[i].error.is_empty():
 			problem = "bot %d reported: %s" % [i, clients[i].error]
 		if problem.is_empty() and not clients[i].desyncs.is_empty():
 			problem = "bot %d desynced: %s" % [i, clients[i].desyncs]
+	if problem.is_empty():
+		problem = _check_agreed(others, clients[0])
 	if problem.is_empty():
 		problem = _check_drawn(others, looks)
 	for client: NetClient in clients:
@@ -132,8 +135,24 @@ func _check_drawn(others: NetOthers, looks: Array[Vector3]) -> String:
 	return problem
 
 
-## Polls everything; bot 0 copies the others after every local tick it flies.
-func _run(host: NetHost, clients: Array[NetClient], others: NetOthers) -> bool:
+## The copies are the agreed sim's ships after its latest tick, not the
+## predicted sim's guesses (MP-2, decision 0016).
+func _check_agreed(others: NetOthers, client: NetClient) -> String:
+	var current: Array[ShipState] = others.current()
+	for index: int in others.ships.size():
+		var agreed: ShipState = client.sim.ships[others.ships[index]]
+		if current[index].position != agreed.position or current[index].orientation != agreed.orientation:
+			return "ship %d drawn at %s, the agreed sim has it at %s" % [others.ships[index],
+					current[index].position, agreed.position]
+	if client.prediction.local_tick <= client.sim.tick:
+		return "the prediction (tick %d) was not ahead of the agreed sim (tick %d)" \
+				% [client.prediction.local_tick, client.sim.tick]
+	return ""
+
+
+## Polls everything until bot 0 has flown its local ticks; bot 0's `NetOthers`
+## copies the others as its agreed sim steps.
+func _run(host: NetHost, clients: Array[NetClient]) -> bool:
 	var deadline: int = Time.get_ticks_msec() + TIME_LIMIT_MSEC
 	while clients[0].prediction.local_tick < TICKS:
 		if Time.get_ticks_msec() > deadline:
@@ -143,8 +162,6 @@ func _run(host: NetHost, clients: Array[NetClient], others: NetOthers) -> bool:
 			progress += clients[i].poll()
 			while clients[i].tick_local():
 				progress += 1
-				if i == 0:
-					others.take(clients[0].prediction.predicted, clients[0].own_ship, clients[0].heads)
 		if progress == 0:
 			OS.delay_usec(100)
 	return true

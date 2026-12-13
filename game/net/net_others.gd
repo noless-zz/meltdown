@@ -2,12 +2,18 @@ class_name NetOthers
 extends RefCounted
 
 ## The other players' ships as one player's co-op view draws them (#2306,
-## MP-10, MP-2). After each local tick it copies every ship but the player's
-## own from the sim the player flies (the predicted one when predicting, so
-## the copies move one tick at a time), with each pilot's newest head
-## direction and held map from `NetHeads`, all in ship order. The view gets
+## MP-10, MP-2). After each agreed tick it copies every ship but the player's
+## own from the agreed sim (`NetClient.sim`), never the predicted one, whose
+## other ships are guesses that jump on every rollback (decision 0016), with
+## each pilot's newest head direction and held map from `NetHeads`, all in ship
+## order. The others are drawn a round trip late but never wrong. The view gets
 ## the copies before the latest tick and after it and blends between them, as
 ## it does the robots; nothing it holds is the simulation's own.
+
+## Copies the others from `client`'s agreed sim after every tick it steps.
+func follow(client: NetClient) -> void:
+	client.agreed_tick = _on_agreed
+
 
 ## The ship number of each entry, in the order the arrays below use.
 var ships: Array[int] = []
@@ -56,3 +62,7 @@ func heads() -> Array[Vector3]:
 ## Whether each pilot holds the map up, in the order of `ships`.
 func maps() -> Array[bool]:
 	return _maps.duplicate()
+
+
+func _on_agreed(client: NetClient) -> void:
+	take(client.sim, client.own_ship, client.heads)

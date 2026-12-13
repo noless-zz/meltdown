@@ -11,6 +11,11 @@ extends RefCounted
 ## view can turn the pilot's head inside the canopy without the ship's pose.
 ## The same message says whether the pilot holds the map up (#2306), which is
 ## only ever drawn, never simulated.
+##
+## A client's `NetHeads` also builds the head that rides with the input of every
+## due tick (`outgoing`); the host's keeps each one and builds its copy for the
+## others (`relay`). Both ends only send the bytes, unsequenced, so a lost head
+## is never waited for.
 
 ## Sent every this many ticks: ten times a second at 60 Hz.
 const INTERVAL_TICKS: int = 6
@@ -24,6 +29,12 @@ var maps: Dictionary[int, bool] = {}
 ## Messages taken, and those dropped as older than one already taken.
 var taken: int = 0
 var stale: int = 0
+## Returns where this player looks, a `Vector3` in the ship's frame; unset sends none.
+var source: Callable = Callable()
+## Returns whether this player holds the map up, sent with the head (#2306).
+var map_source: Callable = Callable()
+## Heads built for sending by `outgoing`.
+var sent: int = 0
 
 var _sequences: Dictionary[int, int] = {}
 
@@ -44,6 +55,26 @@ func take(ship: int, sequence: int, direction: Vector3, map_held: bool = false) 
 	maps[ship] = map_held
 	taken += 1
 	return true
+
+
+## This player's head for the input of `tick`, numbered by that tick so a late
+## one is ignored; empty when none is due or there is no `source`. The host
+## fills in the ship from the connection, so 0 is sent.
+func outgoing(tick: int) -> PackedByteArray:
+	if not source.is_valid() or not due(tick):
+		return PackedByteArray()
+	sent += 1
+	var map_up: bool = map_source.is_valid() and map_source.call()
+	return NetSessionMessages.encode_head(0, tick, source.call(), map_up)
+
+
+## Keeps the head `message` that came from `ship` (named by its connection) and
+## returns it encoded for the other players; empty when it is stale.
+func relay(ship: int, message: Dictionary) -> PackedByteArray:
+	if not take(ship, message["sequence"], message["direction"], message["map_held"]):
+		return PackedByteArray()
+	return NetSessionMessages.encode_head(ship, message["sequence"], message["direction"],
+			message["map_held"])
 
 
 ## The newest direction for `ship`, or straight ahead if none came yet.
