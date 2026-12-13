@@ -1,0 +1,29 @@
+{
+	"id": "retro",
+	"name": "Retro",
+	"purpose": "A cool retro look: chunky rounded shapes, warm enamel paint, big rivets, worn paint and a few bold broad graphic stripes.",
+	"words": "retro industrial machine age style, chunky rounded panels, glossy baked enamel paint in warm muted tones, big domed rivets, worn and chipped paint at the edges",
+	"negative": "thin pinstripes, fine stripes, checkerboard, moire, glass, neon, chrome mirror, sleek, futuristic, cartoon, cool blue colours",
+	"slots": {
+		"base_floor": "worn cream and brown enamel floor plates with big round rivets, paint rubbed through to dark metal along the walkways",
+		"base_props": "chunky rounded mustard yellow enamel casings, big domed rivets, chipped paint on the corners",
+		"base_walls": "tall cream enamel wall panels with one bold broad deep teal stripe band across the middle, big rivets along the seams, worn paint",
+		"cockpit": "chunky rounded dark teal enamel panels, big domed rivets at the corners, wear on the edges",
+		"exit": "heavy rounded mustard and cream enamel rings, chunky rivets, worn paint",
+		"hazards": "chunky broken rock with rounded edges, warm brown grit",
+		"mine_wall_rock": "warm brown and ochre rock strata in broad bands, chunky rounded boulders",
+		"miners": "sturdy cream canvas fabric with one broad mustard yellow band and big stitched patches",
+		"pickups": "",
+		"reactor": "heavy oxblood red enamel plates with chunky domed rivets and worn cream edges",
+		"robots": "chunky rounded dark grey enamel plates with big rivets and worn edges, paint kept dark and dull",
+		"ship_hull": "glossy cream enamel hull with one bold broad oxblood red stripe and one broad teal stripe running nose to tail, big domed rivets, worn chips",
+		"weapons": "chunky dark teal enamel casing with big rivets and worn brass-coloured edges"
+	},
+	"readability": {
+		"walls and floors": "Walls and floors keep warm mid tones; cream panels are worn and shaded, not bright fields, so robots and pickups do not blend in.",
+		"hazards": "Hazards take only the warm rubble pattern; their warning colours and fire stay the game's own (SKN-2), and no recipe colour is the hazard orange.",
+		"pickups": "Pickups keep the prompt file's plain salvage metal (no recipe words) so their own glow stays the brightest thing on them.",
+		"robots": "Robots stay dark dull grey with no stripes, so their own lights and outlines read against the warm walls.",
+		"stripes": "Stripes are few and broad, at least a quarter of a repeat wide, never fine high-contrast stripes that strobe at speed; the negative bans pinstripes, fine stripes and checkerboard."
+	}
+}
