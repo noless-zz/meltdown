@@ -17,6 +17,8 @@ const ROBOT_DIR: String = "res://data/robots/"
 const ROBOT_WEAPON_DIR: String = "res://data/robot_weapons/"
 ## How parts are picked up, pulled and dropped (#600).
 const SALVAGE_FILE: String = "res://data/salvage.json"
+## How robots scale with the number of ships (#2288, COOP-1).
+const COOP_FILE: String = "res://data/run/coop.json"
 
 
 ## Reads a ship data file. Returns null, after printing why, when the file is
@@ -206,3 +208,16 @@ static func load_salvage_rules(path: String = SALVAGE_FILE) -> SalvageRules:
 		problem = rules.error
 	print("Meltdown: salvage rules %s rejected (%s); using the built-in rules" % [path, problem])
 	return null
+
+
+## Reads the co-op scaling file (`CoopScaling`, #2288). A missing or rejected
+## file is printed and gives factors of 1.0, so robots are as a single player's.
+static func load_coop(path: String = COOP_FILE) -> CoopScaling:
+	var problem: String = "file not found"
+	if FileAccess.file_exists(path):
+		var scaling: CoopScaling = CoopScaling.parse_json(FileAccess.get_file_as_string(path))
+		if scaling.error == "":
+			return scaling
+		problem = scaling.error
+	print("Meltdown: co-op scaling %s rejected (%s); robots are not scaled" % [path, problem])
+	return CoopScaling.new()
