@@ -2,8 +2,9 @@
 
 The Linux server build runs on any x86_64 host with systemd. The host pulls the latest
 `main` build from the public pre-release `main-latest`, so it stores no credentials and
-needs no inbound port. As installed, the service only starts and idles; hosting a co-op run
-is started by hand for now (section 4) until room codes (#2294) start it for you.
+needs no inbound port for that. As installed, the service answers room codes (section 5),
+which needs one inbound UDP port the owner opens; hosting a co-op run on the server itself
+is started by hand (section 4).
 
 ## 1. Create the VM (Google Cloud)
 
@@ -74,6 +75,32 @@ player of several is gone, the run waits for them.
 Clients outside the VM reach it only through an open UDP port. On Google Cloud that is a
 VPC firewall rule allowing UDP on the port to the VM; opening it is the owner's choice, since
 it makes the port reachable from the internet. Nothing in this repository opens it.
+
+## 5. Room codes
+
+The installed service runs `--headless -- --rooms`: a player hosting a run on their headset
+registers with it and gets a five-letter code (letters that read alike, such as O and 0, are
+left out); the others type the code and are sent to the host (MP-4). A room closes when its
+host leaves or closes it, and its code expires after four hours. At most 50 rooms are open
+at once; `--max-rooms <n>` (1 to 1000) changes that, and `--port <n>` the port.
+
+**The one owner step: open UDP port 24760 to the VM.** Without it no headset can reach the
+room codes. On Google Cloud, in Cloud Shell or with `gcloud` signed in to the project:
+
+```sh
+gcloud compute firewall-rules create meltdown-rooms --direction=INGRESS \
+  --allow=udp:24760 --target-tags=meltdown-rooms
+gcloud compute instances add-tags meltdown --tags=meltdown-rooms --zone=<the VM's zone>
+```
+
+This makes UDP 24760 on the VM reachable from the whole internet; the room server answers
+only room packets on it. To close it again:
+`gcloud compute firewall-rules delete meltdown-rooms`.
+
+A server installed before room codes keeps idling until `install_server.sh` is run again
+(section 2), which rewrites the service to `--rooms` and restarts it. The log then shows
+`Meltdown server: answering room codes on UDP port 24760, at most 50 rooms`, and a line for
+each room opened and closed.
 
 ## Remove
 

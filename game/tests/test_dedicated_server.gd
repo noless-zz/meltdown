@@ -13,7 +13,9 @@ const SEED: int = 7
 const TICKS: int = 600
 const TIME_LIMIT_MSEC: int = 20000
 const SERVER_FILES: Array[String] = ["res://net/server_options.gd", "res://net/coop_start.gd",
-	"res://net/dedicated_server.gd", "res://server_main.gd"]
+	"res://net/dedicated_server.gd", "res://server_main.gd", "res://net/room_codes.gd",
+	"res://net/room_registry.gd", "res://net/room_messages.gd", "res://net/room_service.gd",
+	"res://net/room_client.gd"]
 ## Words that would mean a node, a scene, rendering, sound or a device on the server path.
 const SCENE_WORDS: Array[String] = ["Node", "add_child", "get_tree", "RenderingServer",
 	"DisplayServer", "AudioServer", "Input.", "XRServer", "Viewport", "Camera3D", "load(\"res://view"]
