@@ -27,16 +27,17 @@ extends RefCounted
 ## `"type"` key; a malformed packet never yields a half-filled message.
 ## Protocol 3 added the aim (CMB-6), protocol 4 the slot choice, protocol 5
 ## secondary fire (CMB-1), protocol 6 the second flags byte and the headlight
-## switch (CMB-5, #1602), protocol 7 the welcome (#2291).
+## switch (CMB-5, #1602), protocol 7 the welcome (#2291), protocol 8 the rejoin
+## token in it and the rejoin, state and ship-lost messages (#2303), which
+## live in `NetSessionMessages`.
 
 ## Raised whenever any packet layout changes, so mismatched builds refuse each
 ## other at hello instead of misreading inputs (MP-11).
-const PROTOCOL_VERSION: int = 7
+const PROTOCOL_VERSION: int = 8
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
 const TYPE_STATE_HASH: int = 3
-const TYPE_WELCOME: int = 4
 
 const HELLO_HEADER_SIZE: int = 5
 const MAX_BUILD_BYTES: int = 255
@@ -47,7 +48,6 @@ const MORE_FLAGS_OFFSET: int = 31
 ## An input packet that carries an aim.
 const INPUT_AIM_SIZE: int = INPUT_SIZE + 12
 const STATE_HASH_SIZE: int = 13
-const WELCOME_SIZE: int = 2
 const MAX_TICK: int = 0xFFFFFFFF
 const MAX_SHIP_INDEX: int = 255
 
@@ -141,7 +141,8 @@ static func encode_state_hash(tick: int, state_hash: int) -> PackedByteArray:
 
 
 ## hello: `type`, `protocol`, `build`. input: `type`, `tick`, `ship`, `input`
-## (a new `ShipInput`). state_hash: `type`, `tick`, `hash`. Otherwise `error`.
+## (a new `ShipInput`). state_hash: `type`, `tick`, `hash`. The session
+## messages as `NetSessionMessages.decode` gives them. Otherwise `error`.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	if bytes.is_empty():
 		return _error("empty packet")
@@ -153,19 +154,10 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			return _decode_input(bytes)
 		TYPE_STATE_HASH:
 			return _decode_state_hash(bytes)
-		TYPE_WELCOME:
-			var size_error: String = _size_error("welcome", bytes.size(), WELCOME_SIZE)
-			if not size_error.is_empty():
-				return _error(size_error)
-			return {"type": TYPE_WELCOME, "ship": bytes.decode_u8(1)}
+		NetSessionMessages.TYPE_WELCOME, NetSessionMessages.TYPE_REJOIN, \
+				NetSessionMessages.TYPE_STATE, NetSessionMessages.TYPE_SHIP_LOST:
+			return NetSessionMessages.decode(bytes)
 	return _error("unknown message type %d" % type)
-
-
-## The welcome for the client flying `ship`; empty if the index does not fit.
-static func encode_welcome(ship: int) -> PackedByteArray:
-	if ship < 0 or ship > MAX_SHIP_INDEX:
-		return PackedByteArray()
-	return PackedByteArray([TYPE_WELCOME, ship])
 
 
 static func _decode_hello(bytes: PackedByteArray) -> Dictionary:

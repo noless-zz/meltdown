@@ -84,24 +84,9 @@ func test_oversized_packets_are_refused_whole() -> String:
 
 
 func test_unknown_type_is_refused() -> String:
-	for type: int in [0, 5, 255]:
+	for type: int in [0, 8, 255]:
 		var result: String = _expect_error(PackedByteArray([type, 0, 0, 0, 0]), "unknown message type %d" % type)
 		if not result.is_empty():
 			return result
 	return ""
 
-
-func test_welcome_round_trips_and_refuses_bad_sizes() -> String:
-	for ship: int in [0, 3, NetMessages.MAX_SHIP_INDEX]:
-		var bytes: PackedByteArray = NetMessages.encode_welcome(ship)
-		if bytes.size() != NetMessages.WELCOME_SIZE:
-			return "welcome for ship %d is %d bytes" % [ship, bytes.size()]
-		var message: Dictionary = NetMessages.decode(bytes)
-		if message.get("type", -1) != NetMessages.TYPE_WELCOME or message.get("ship", -1) != ship:
-			return "welcome for ship %d decoded as %s" % [ship, message]
-	if not NetMessages.encode_welcome(-1).is_empty() or not NetMessages.encode_welcome(256).is_empty():
-		return "a ship index that does not fit a byte was encoded"
-	var result: String = _expect_error(PackedByteArray([NetMessages.TYPE_WELCOME]), "truncated welcome")
-	if result.is_empty():
-		result = _expect_error(PackedByteArray([NetMessages.TYPE_WELCOME, 1, 0]), "oversized welcome")
-	return result

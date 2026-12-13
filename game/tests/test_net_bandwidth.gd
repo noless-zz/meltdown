@@ -129,7 +129,7 @@ func test_the_counters_match_the_encoded_sizes_of_a_short_exchange() -> String:
 		# every HASH_INTERVAL.
 		var ticks: int = host.sim.tick
 		var hashes: int = ticks / NetHost.HASH_INTERVAL
-		var expected: int = NetMessages.encode_hello("host-build").size() + NetMessages.WELCOME_SIZE \
+		var expected: int = NetMessages.encode_hello("host-build").size() + NetSessionMessages.WELCOME_SIZE \
 				+ ticks * NetMessages.INPUT_AIM_SIZE + hashes * NetMessages.STATE_HASH_SIZE
 		if host.meter.messages_sent != 2 + ticks + hashes or host.meter.payload_sent != expected:
 			problem = "host counted %d messages of %d bytes, expected %d of %d" % [
