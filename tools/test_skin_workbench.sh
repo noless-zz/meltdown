@@ -220,8 +220,16 @@ fake="$work/fake_godot"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@"\n' > "$fake"
 chmod +x "$fake"
 mkdir -p "$work/packs/rock1"
+# A copy beside an already imported game folder, so the real game/.godot is not touched
+# and no import runs (the import itself is tools/test_skin_preview.sh's, #2280).
+mkdir -p "$work/repo/tools" "$work/repo/game/.godot"
+cp "$tools/skin_preview.ps1" "$work/repo/tools/"
+echo 'config_version=5' > "$work/repo/game/project.godot"
+touch -d '-2 minutes' "$work/repo/game/project.godot"
+touch "$work/repo/game/.godot/global_script_class_cache.cfg" "$work/repo/game/.godot/skin_preview_imported"
 status=0
-output="$(pwsh -NoProfile -NonInteractive -File "$tools/skin_preview.ps1" rock1 -Root "$work/packs" -Godot "$fake" 2>&1)" || status=$?
+output="$(pwsh -NoProfile -NonInteractive -File "$work/repo/tools/skin_preview.ps1" rock1 -Root "$work/packs" -Godot "$fake" 2>&1)" \
+	|| status=$?
 if [ "$status" -eq 0 ] && grep -qx 'res://view/skin_preview.tscn' <<< "$output" && grep -qx -- '--skin=rock1' <<< "$output" \
 	&& grep -qx -- "--skin-root=$work/packs" <<< "$output" && grep -q '/game$' <<< "$output"; then
 	pass "preview: skin_preview.ps1 opens the preview scene with the pack and its folder"
