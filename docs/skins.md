@@ -486,6 +486,8 @@ stops with one line naming the recipes there are.
 | `winter_holiday` | New Year and Christmas (Novy God): snow, frost, garlands and warm lights on cold metal. Not Hanukkah. The base walls carry one big painted arrow, so a picture laid wrongly shows at once. |
 | `future` | Clean seamless panels, thin dim light lines, smoked glass and brushed alloy in cool blue-grey and white. Robots stay dark alloy. |
 | `retro` | Chunky rounded shapes, warm enamel (cream, mustard, deep teal, oxblood), big rivets, worn paint and a few bold, broad stripes; never fine stripes that strobe. Robots stay dull dark grey. |
+| `high_vis` | High visibility: flat greys one step apart per surface kind, crisp dark edges, and safety yellow only as broad bands on the base walkways, the exit ring and the miners. No orange or red, so hazards keep their own colours; robots stay plain matte black. |
+| `calm` | Soft, large, low contrast shapes in muted colours with no fine busy detail, so surfaces flicker less at speed. **A look the pilot picks, not a comfort setting**: no comfort preset selects it and it changes nothing in the simulation (CMF-6, ARC-3). Whether it eases queasiness is for the headset to tell. |
 
 The two newer recipes (#2197) are one command each:
 
@@ -493,6 +495,44 @@ The two newer recipes (#2197) are one command each:
 powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe future
 powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe retro
 ```
+
+#### The five packs, one after another
+
+`high_vis` and `calm` (#2198) are experiments to judge in the headset, not decided
+features. For each pack, in this order (`winter_holiday`, `future`, `retro`, `high_vis`,
+`calm`), from the repository with Comfy Desktop running and the Quest on adb:
+
+1. Make it: `powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe <id>`
+2. Preview it on the PC: `powershell -ExecutionPolicy Bypass -File tools\skin_preview.ps1 <id> -Root $HOME\skins`
+3. Push it: `powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 $HOME\skins\<id>`
+
+Spelled out:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe winter_holiday
+powershell -ExecutionPolicy Bypass -File tools\skin_preview.ps1 winter_holiday -Root $HOME\skins
+powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 $HOME\skins\winter_holiday
+
+powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe future
+powershell -ExecutionPolicy Bypass -File tools\skin_preview.ps1 future -Root $HOME\skins
+powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 $HOME\skins\future
+
+powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe retro
+powershell -ExecutionPolicy Bypass -File tools\skin_preview.ps1 retro -Root $HOME\skins
+powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 $HOME\skins\retro
+
+powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe high_vis
+powershell -ExecutionPolicy Bypass -File tools\skin_preview.ps1 high_vis -Root $HOME\skins
+powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 $HOME\skins\high_vis
+
+powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe calm
+powershell -ExecutionPolicy Bypass -File tools\skin_preview.ps1 calm -Root $HOME\skins
+powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 $HOME\skins\calm
+```
+
+4. Then, in the headset, switch between them: dev menu, Display, Skin, left and right to the
+   pack, confirm. All five are listed beside `default` once pushed; look at every skinnable
+   surface under each, and fly `high_vis` and `calm` at speed in a tunnel.
 
 A recipe has `id` (its file name), `name`, `purpose` (one line), `words`, `negative`, `slots`
 (every target of `game/data/skins/slots.json`, `""` where the shared words fit) and
@@ -687,8 +727,7 @@ powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 my_images\rust
 ```
 
 The pack lands in the game's storage, `user://meltdown_skins/rust`, beside the packs in the
-build, with no new build (SKN-4). The dev menu's pack list, where packs are switched live,
-is issue #1726. Until it lands, the pack can be applied from code with `Skins.apply("rust")`.
+build, with no new build (SKN-4). Switch to it live in the dev menu: Display, Skin (#1726).
 
 ## Later
 

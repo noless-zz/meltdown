@@ -1,0 +1,29 @@
+{
+	"id": "calm",
+	"name": "Calm",
+	"purpose": "A calm look the pilot picks, not a comfort setting: soft, large, low contrast shapes with no fine busy detail, so surfaces flicker less at speed; it changes nothing in the simulation.",
+	"words": "calm soft abstract surface, low contrast, large soft blurred shapes, smooth gradual tonal shifts, muted desaturated colours, matte finish, smooth and uncluttered",
+	"negative": "fine detail, high contrast, sharp edges, busy pattern, small repeating pattern, noise, speckles, grain, stripes, checkerboard, grid, moire, rivets, scratches, cracks, text, glitter, sparkle",
+	"slots": {
+		"base_floor": "large soft muted grey-green floor areas blending gently into each other",
+		"base_props": "smooth muted grey casings with large soft tonal shifts",
+		"base_walls": "large soft muted blue-grey wall areas with gentle wide gradients",
+		"cockpit": "smooth muted dark grey surfaces with large soft gradients",
+		"exit": "smooth muted grey ring with large soft tonal shifts",
+		"hazards": "large soft muted brown-grey rock shapes, smooth and blurred",
+		"mine_wall_rock": "large soft muted rock shapes in close mid tones, smooth broad gradients",
+		"miners": "plain soft muted fabric in large smooth areas",
+		"pickups": "",
+		"reactor": "large smooth muted grey plates with soft broad gradients",
+		"robots": "plain smooth dark matte metal with large soft tonal shifts, kept dark",
+		"ship_hull": "smooth muted pale grey hull with large soft gradients",
+		"weapons": "smooth muted dark grey casing with large soft gradients"
+	},
+	"readability": {
+		"walls and floors": "Walls, rock and floors keep close mid tones with only large soft shapes, so nothing small flickers past at speed and robots and pickups stand out against a quiet background.",
+		"hazards": "Hazards take only the soft rock pattern; their warning colours and fire stay the game's own (SKN-2), and the muted palette keeps clear of the hazard orange.",
+		"pickups": "Pickups keep the prompt file's plain salvage metal (no recipe words) so their own glow stays the brightest thing on them.",
+		"robots": "Robots stay dark plain metal with no pattern, so their own lights and outlines read against the muted walls.",
+		"comfort": "This is a look the pilot picks, not a comfort setting: no comfort preset selects it, and it changes nothing in the simulation (CMF-6, ARC-3)."
+	}
+}
