@@ -45,6 +45,8 @@ var openings: Array[Dictionary] = []
 var closings: Array[String] = []
 
 var _drop: SalvageItem = null
+## The session the openings and closings belong to (see `update`).
+var _level: int = 0
 
 
 func _init(p_look: DropCompareLook = null) -> void:
@@ -53,8 +55,15 @@ func _init(p_look: DropCompareLook = null) -> void:
 
 ## Opens, keeps or closes the pop-up for `ship` among the floating parts
 ## `salvage` (session copies) on sim tick `tick`. `part_of` maps a part id to
-## its catalogue `WeaponDef` or null.
-func update(ship: ShipState, salvage: Array[SalvageItem], part_of: Callable, tick: int = -1) -> void:
+## its catalogue `WeaponDef` or null. A new `level` (any number that differs
+## between sessions, as `HoldMessages.update` takes) starts the pop-up over,
+## closed and with no openings or closings: ticks restart with each session,
+## and a drop shown in the last mine was neither taken nor left in this one
+## (#2234, the acceptance runner flies many sessions in one scene).
+func update(ship: ShipState, salvage: Array[SalvageItem], part_of: Callable, tick: int = -1, level: int = 0) -> void:
+	if level != _level:
+		_level = level
+		_start_over()
 	var reach: float = look.numbers["close_distance_m" if is_open else "open_distance_m"]
 	var found: SalvageItem = null
 	var base: WeaponDef = null
@@ -151,6 +160,13 @@ func lines() -> Array[String]:
 	return out
 
 
+func _start_over() -> void:
+	openings.clear()
+	closings.clear()
+	is_open = false
+	_forget_drop()
+
+
 func _close(ship: ShipState, salvage: Array[SalvageItem]) -> void:
 	# The salvage is copied every frame, so the drop is found by id and place.
 	var gone: bool = _drop != null
@@ -161,6 +177,10 @@ func _close(ship: ShipState, salvage: Array[SalvageItem]) -> void:
 		gone = false
 	closings.append("taken" if gone else "away")
 	is_open = false
+	_forget_drop()
+
+
+func _forget_drop() -> void:
 	_drop = null
 	part_id = ""
 	title = ""

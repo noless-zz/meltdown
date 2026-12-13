@@ -157,6 +157,25 @@ func test_closes_when_the_drop_is_taken() -> String:
 	return ""
 
 
+## A new session starts the pop-up over (#2234): ticks restart with it, and
+## a drop shown in the last mine was neither taken nor left in this one.
+func test_a_new_session_starts_it_over() -> String:
+	var compare: DropCompare = _compare()
+	var ship: ShipState = _ship([null, null], ["", ""])
+	compare.update(ship, [_drop(Vector3(0, 0, -2))] as Array[SalvageItem], _part_of, 40, 1)
+	compare.update(ship, [_drop(Vector3(0, 0, -2))] as Array[SalvageItem], _part_of, 41, 1)
+	if not compare.is_open or compare.openings.size() != 1:
+		return "did not open in the first session: %s" % [compare.openings]
+	compare.update(ship, [] as Array[SalvageItem], _part_of, 0, 2)
+	if compare.is_open or not compare.openings.is_empty() or not compare.closings.is_empty():
+		return "the next session kept open %s, openings %s, closings %s" % [
+			compare.is_open, compare.openings, compare.closings]
+	compare.update(ship, [_drop(Vector3(0, 0, -3), OTHER, false)] as Array[SalvageItem], _part_of, 7, 2)
+	if compare.openings.size() != 1 or compare.openings[0]["tick"] != 7 or compare.part_id != OTHER:
+		return "the next session's opening: %s" % [compare.openings]
+	return ""
+
+
 func test_only_primary_weapons_open_it() -> String:
 	var compare: DropCompare = _compare()
 	var ship: ShipState = _ship([null, null], ["", ""])
