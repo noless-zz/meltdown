@@ -1,0 +1,141 @@
+class_name CoopLobby
+extends RefCounted
+
+## The co-op lobby behind the station (#2296, MP-1, MP-11, CRF-4): up to
+## `MAX_PLAYERS` players, each with a name, a ready mark and the fitted ship
+## they bring (decision record 0016, choice 4), and the host's launch. No view
+## and no sockets: the host's lobby changes through `join`, `leave`,
+## `set_ready` and `launch`, and each client's lobby follows by `apply`ing the
+## host's `state_message` and `launch_message`, so both hold the same players.
+##
+## Players stay in joining order; that order is the ship order at launch, so
+## the host, who joins first, flies ship 0.
+
+const MAX_PLAYERS: int = 4
+
+var players: Array[CoopLobbyPlayer] = []
+## Set by a host's `launch`, or a client's `apply` of the launch.
+var launched: CoopLaunch = null
+## On a client, the host's id for this player (0 until the host says).
+var my_id: int = 0
+## Why the most recent change was refused; empty after one that worked.
+var refusal: String = ""
+
+var _next_id: int = 1
+
+
+## Host: adds a player; returns their id, or 0 with `refusal` set.
+func join(name: String, ship: String) -> int:
+	refusal = _join_problem(name.strip_edges(), ship)
+	if refusal != "":
+		return 0
+	var player: CoopLobbyPlayer = CoopLobbyPlayer.new(_next_id, name.strip_edges(), false, ship)
+	_next_id += 1
+	players.append(player)
+	return player.id
+
+
+## Host: removes player `id`; false if there is none or the run has started.
+func leave(id: int) -> bool:
+	var player: CoopLobbyPlayer = find(id)
+	if player == null or launched != null:
+		return false
+	players.erase(player)
+	return true
+
+
+## Host: marks player `id` ready or not; false if there is none or the run has started.
+func set_ready(id: int, ready: bool) -> bool:
+	var player: CoopLobbyPlayer = find(id)
+	if player == null or launched != null:
+		return false
+	player.ready = ready
+	return true
+
+
+## Why the host cannot launch now, or "".
+func launch_problem() -> String:
+	if launched != null:
+		return "the run has already started"
+	if players.is_empty():
+		return "no one has joined"
+	var waiting: PackedStringArray = PackedStringArray()
+	for player: CoopLobbyPlayer in players:
+		if not player.ready:
+			waiting.append(player.name)
+	return "" if waiting.is_empty() else "waiting for %s to be ready" % ", ".join(waiting)
+
+
+## Host: starts the run once every player is ready; null with `refusal` set otherwise.
+func launch(run_seed: int, level_seed: int) -> CoopLaunch:
+	refusal = launch_problem()
+	if refusal != "":
+		return null
+	var ships: Array[String] = []
+	for player: CoopLobbyPlayer in players:
+		ships.append(player.ship)
+	launched = CoopLaunch.new(run_seed, level_seed, ships)
+	return launched
+
+
+## Host: the players as a client with id `your_id` should see them.
+func state_message(your_id: int = 0) -> PackedByteArray:
+	return CoopLobbyMessages.encode_state(players, your_id)
+
+
+## Host: the launch for every client; empty before `launch`.
+func launch_message() -> PackedByteArray:
+	return CoopLobbyMessages.encode_launch(launched) if launched != null else PackedByteArray()
+
+
+## Client: follows a message from the host. Returns "" or the problem; a
+## refusal is kept in `refusal`, not returned as a problem.
+func apply(bytes: PackedByteArray) -> String:
+	var message: Dictionary = CoopLobbyMessages.decode(bytes)
+	if message.has("error"):
+		return message["error"]
+	match int(message["type"]):
+		CoopLobbyMessages.STATE:
+			players.assign(message["players"])
+			my_id = message["your_id"]
+			refusal = ""
+		CoopLobbyMessages.REFUSED:
+			refusal = message["reason"]
+		CoopLobbyMessages.LAUNCH:
+			launched = message["launch"]
+		_:
+			return "a client takes no lobby message of type %d" % message["type"]
+	return ""
+
+
+func find(id: int) -> CoopLobbyPlayer:
+	for player: CoopLobbyPlayer in players:
+		if player.id == id:
+			return player
+	return null
+
+
+## One line per player, "name: ready" or "name: not ready", for tests and logs.
+func describe() -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	for player: CoopLobbyPlayer in players:
+		lines.append("%d %s: %s" % [player.id, player.name, "ready" if player.ready else "not ready"])
+	return "\n".join(lines)
+
+
+func _join_problem(name: String, ship: String) -> String:
+	if launched != null:
+		return "the run has already started"
+	if players.size() >= MAX_PLAYERS:
+		return "the lobby is full: %d players at most" % MAX_PLAYERS
+	if name.is_empty():
+		return "a player needs a name"
+	if name.to_utf8_buffer().size() > CoopLobbyMessages.MAX_NAME_BYTES:
+		return "the name is longer than %d bytes" % CoopLobbyMessages.MAX_NAME_BYTES
+	for player: CoopLobbyPlayer in players:
+		if player.name == name:
+			return "%s is already in the lobby" % name
+	if ship.to_utf8_buffer().size() > CoopLobbyMessages.MAX_SHIP_BYTES:
+		return "the fitted ship is too large to send"
+	var reason: String = ReplayShipLines.read_ship(Replay.new(0, 1), 0, ship)
+	return "" if reason == "" else "the fitted ship was refused: %s" % reason
