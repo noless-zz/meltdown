@@ -10,5 +10,8 @@
 	"button_font": 40,
 	"button_size_m": [0.145, 0.064],
 	"button_gap_m": 0.01,
-	"buttons_per_line": 6
+	"buttons_per_line": 6,
+	"bar_height_m": 0.05,
+	"place_near_m": 0.45,
+	"place_far_m": 2.0
 }

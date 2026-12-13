@@ -9,19 +9,27 @@ extends RefCounted
 ## In a development build its frame work opens the scene's checklist board on
 ## a fresh session saved under a scratch name (so the owner's own marks are
 ## untouched), waits for a drawn frame and saves a named screenshot of it
-## (`<step>_board.png`), then closes it again when the step ends. The judge
+## (`<step>_board.png`). Then it places the board off to the side and pins it
+## (#2229) and saves a second one (`<step>_board_placed.png`), and closes it
+## and puts the owner's own placement back when the step ends. The judge
 ## fails unless the board was shown with the part's steps as rows, the step's
-## words and every button the board offers, and the rig did not move (CMF-8).
+## words and every button the board offers, the placed board was pinned
+## within the board file's distances, and the rig did not move (CMF-8).
 ## Where no frame is drawn (the headless display) the screenshot is listed as
 ## skipped and the rest is still judged. In a release build there must be no board.
 
 const CHECK: String = "checklist_board"
 const SHOT_NAME: String = "board"
+const PLACED_SHOT_NAME: String = "board_placed"
+## Where the check moves the board from where it opened, metres on its face (right, up).
+const PLACED_SHIFT_M: Vector2 = Vector2(0.35, -0.15)
 const SCRATCH_PREFIX: String = "user://acceptance_checklist_board_"
 const KEY_VIEW: String = "view"
 const KEY_SHOWN: String = "shown"
 const KEY_SHOT: String = "shot"
 const KEY_RIG_MOVED: String = "rig_moved"
+const KEY_PLACED_SHOT: String = "placed_shot"
+const KEY_PLACED: String = "placed"
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -41,22 +49,54 @@ static func _start(_step: AcceptanceStep, runner: AcceptanceRunner, frames: Acce
 		return
 	var rig: Node3D = checklist.page.get_parent() as Node3D
 	var rig_before: Transform3D = rig.transform if rig != null else Transform3D.IDENTITY
-	var kept: Array = [checklist.session, checklist.model, checklist.store.prefix]
+	var kept: Array = [checklist.session, checklist.model, checklist.store.prefix, checklist.moving.place]
 	checklist.session = ChecklistSession.new(checklist.checklist)
 	checklist.model = ChecklistPageModel.new(checklist.session)
 	checklist.store.prefix = SCRATCH_PREFIX
+	var spec: ChecklistBoardSpec = checklist.page.board.spec
+	checklist.moving.place = ChecklistBoardPlace.new(spec.place_near_m, spec.place_far_m)
 	checklist.open()
 	frames.on_end(func() -> void:
 		checklist.close()
 		checklist.read(ControllerSampler.idle_values())  # Lets go of the page's pause.
 		checklist.session = kept[0]
 		checklist.model = kept[1]
-		checklist.store.prefix = kept[2])
+		checklist.store.prefix = kept[2]
+		checklist.moving.place = kept[3])
 	frames.next_drawn_frame(func(drawn: bool, _usec: int) -> void:
 		watch[KEY_SHOWN] = checklist.is_open() and checklist.page.board.visible
 		watch[KEY_VIEW] = checklist.page.board.shown_view()
 		watch[KEY_RIG_MOVED] = rig != null and rig.transform != rig_before
-		watch[KEY_SHOT] = runner.screenshots.take_named(SHOT_NAME, drawn))
+		watch[KEY_SHOT] = runner.screenshots.take_named(SHOT_NAME, drawn)
+		_place_and_pin(checklist, rig)
+		frames.next_drawn_frame(func(placed_drawn: bool, _at: int) -> void:
+			watch[KEY_PLACED] = _placed(checklist, rig)
+			watch[KEY_RIG_MOVED] = bool(watch[KEY_RIG_MOVED]) or (rig != null and rig.transform != rig_before)
+			watch[KEY_PLACED_SHOT] = runner.screenshots.take_named(PLACED_SHOT_NAME, placed_drawn)))
+
+
+## Moves the open board aside, as a drag would (within the file's distances,
+## facing the head), and pins it there with the board's own pin.
+static func _place_and_pin(checklist: ChecklistWiring, rig: Node3D) -> void:
+	var head: Transform3D = _head(rig)
+	var moved: Transform3D = checklist.page.transform.translated_local(Vector3(PLACED_SHIFT_M.x, PLACED_SHIFT_M.y, 0.0))
+	checklist.page.place(checklist.moving.place.within_limits(moved, head))
+	checklist.moving.toggle_pin()
+	checklist.board.pinned_here = checklist.moving.place.pinned
+	checklist.page.refresh(checklist.board.view(checklist.page.board.spec.rows_shown))
+
+
+## {"pinned", "placed", "distance_m" from the head, "near_m", "far_m"} of the board now.
+static func _placed(checklist: ChecklistWiring, rig: Node3D) -> Dictionary:
+	var place: ChecklistBoardPlace = checklist.moving.place
+	return {"pinned": place.pinned, "placed": place.placed, "near_m": place.near_m, "far_m": place.far_m,
+		"distance_m": checklist.page.transform.origin.distance_to(_head(rig).origin),
+		"shown": checklist.is_open() and checklist.page.board.visible}
+
+
+static func _head(rig: Node3D) -> Transform3D:
+	var camera: Node3D = rig.get_node_or_null("Camera") as Node3D if rig != null else null
+	return camera.transform if camera != null else DevMenu.DEFAULT_HEAD
 
 
 static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
@@ -75,6 +115,9 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 		return [AcceptanceReport.RESULT_FAIL, "the board was never opened: no checklist attached"]
 	var shot: Dictionary = watch.get(KEY_SHOT, {})
 	measurements["checklist_board_screenshot"] = shot.get("path", shot.get("skipped", "no frame came"))
+	var placed_shot: Dictionary = watch.get(KEY_PLACED_SHOT, {})
+	measurements["checklist_board_placed_screenshot"] = placed_shot.get("path", placed_shot.get("skipped",
+		"no frame came"))
 	return judge(checklist.checklist, watch, measurements)
 
 
@@ -103,5 +146,11 @@ static func judge(checklist: Checklist, watch: Dictionary, measurements: Diction
 			return [AcceptanceReport.RESULT_FAIL, "no %s button among %s" % [name, names]]
 	if not str(view.get("text", "")).contains(checklist.steps[0].do_text):
 		return [AcceptanceReport.RESULT_FAIL, "the words do not show the first step"]
-	return [AcceptanceReport.RESULT_PASS, "%s: %d rows, %d buttons, the first step's words shown" % [checklist.id,
-		rows.size(), names.size()]]
+	var placed: Dictionary = watch.get(KEY_PLACED, {})
+	var away: float = float(placed.get("distance_m", -1.0))
+	measurements["checklist_board_placed_m"] = away
+	if not bool(placed.get("shown", false)) or not bool(placed.get("pinned", false)) \
+			or away < float(placed.get("near_m", 0.0)) - 0.001 or away > float(placed.get("far_m", 0.0)) + 0.001:
+		return [AcceptanceReport.RESULT_FAIL, "the board was not shown placed and pinned within its distances: %s" % [placed]]
+	return [AcceptanceReport.RESULT_PASS, "%s: %d rows, %d buttons, the first step's words shown; placed and pinned %.2f m away"
+		% [checklist.id, rows.size(), names.size(), away]]

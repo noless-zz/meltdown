@@ -33,7 +33,8 @@ extends RefCounted
 ##
 ## The open page is a board (#2228, `ChecklistBoardModel`, `ChecklistBoard`):
 ## the part's steps as rows and buttons the aiming hand points at, the trigger
-## or A pressing the one pointed at; the stick still works as before.
+## or A pressing the one pointed at; the stick still works as before. Its top
+## bar and grip move it, and its pin keeps it with the pilot (#2229, `moving`).
 
 const LOG_PREFIX: String = "Meltdown: checklist"
 ## The solo session's pause reason while the page is open (`LocalSession.set_paused`).
@@ -64,6 +65,8 @@ var release: DevMenuRelease = DevMenuRelease.new()
 var hub: HubWiring = null
 ## The steps' spoken notes (#1541); tests give it a fake recorder before `attach`.
 var notes: ChecklistNoteWiring = ChecklistNoteWiring.new()
+## Drags and pins the board (#2229); where it stands lasts the session.
+var moving: ChecklistBoardMoving = null
 
 var _dev_menu: DevMenuWiring = null
 var _comfort: ComfortWiring = null
@@ -105,6 +108,7 @@ func attach(rig: Node3D, dev_menu: DevMenuWiring, comfort: ComfortWiring, level_
 	_session_of = session_of
 	commit = p_commit
 	hub = p_hub
+	moving = ChecklistBoardMoving.new(page, p_hub)
 	notes.attach(session, model, store, p_commit, rig)
 	if dev_menu != null:
 		if not apply_choice.is_valid():
@@ -133,19 +137,21 @@ func open() -> void:
 	if page == null:
 		return
 	model.open()
-	page.show_board(_view(), _head())
+	moving.open(_view(), _head())
 
 
 ## Shrinks the page to the next step's line.
 func pin() -> void:
 	notes.stop()
 	if page != null:
+		moving.stop()
 		page.show_pinned(model.pinned_line(), _head())
 
 
 func close() -> void:
 	notes.stop()
 	if page != null:
+		moving.stop()
 		page.hide_page()
 
 
@@ -163,6 +169,7 @@ func read(values: Dictionary) -> Dictionary:
 		pin()  # A tap opened the menu over the page; the page makes way.
 	var was_open: bool = is_open()
 	if was_open:
+		moving.tend(values, _hand(), _head())
 		_point()
 		act(model.press(DevMenuWiring.actions(values, _hand())))
 	notes.tend(is_open())
@@ -184,6 +191,8 @@ func act(result: String) -> void:
 		mark(result.substr(ChecklistPageModel.MARK_PREFIX.length()))
 	elif result == ChecklistPageModel.DO:
 		do_action(model.current_step())
+	elif result == ChecklistBoardModel.STAY:
+		moving.toggle_pin()
 	elif result == ChecklistPageModel.PIN:
 		pin()
 	elif result == ChecklistPageModel.CLOSE:
@@ -255,6 +264,7 @@ func context() -> Dictionary:
 
 ## What the board draws now.
 func _view() -> Dictionary:
+	board.pinned_here = moving.place.pinned
 	return board.view(page.board.spec.rows_shown)
 
 

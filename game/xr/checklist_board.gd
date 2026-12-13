@@ -14,14 +14,20 @@ extends Node3D
 ## It draws as the dev menu does (unshaded, no depth test, the base too) and
 ## moves no view (CMF-8). `button_at` is its one pick for the aim, as
 ## `DevMenuPoint` is the menu's.
+##
+## Along its top runs the bar the pilot grips to move it (#2229, `on_bar`);
+## where it goes is `ChecklistBoardPlace`'s.
 
 const NODE_NAME: String = "ChecklistBoard"
 const PLATE_NAME: String = "Plate"
 const TEXT_NAME: String = "Text"
 const ROW_PREFIX: String = "Row"
 const BUTTON_PREFIX: String = "Button"
-## The most buttons a step shows: seven, its remark, its action, pin and close.
-const MAX_BUTTONS: int = 11
+const BAR_NAME: String = "Bar"
+## The bar's words: what the grip does there.
+const BAR_WORDS: String = "Hold grip here to move the board"
+## The most buttons a step shows: eight, its remark, its action, pin and close.
+const MAX_BUTTONS: int = 12
 const OPEN: String = "open"
 const STATE_COLORS: Dictionary = {
 	"open": Color(0.36, 0.4, 0.45),
@@ -33,6 +39,7 @@ const NOTE_COLOR: Color = Color(0.45, 0.8, 0.95)
 const ROW_LIT_COLOR: Color = Color(0.1, 0.16, 0.22)
 const BUTTON_COLOR: Color = Color(0.08, 0.12, 0.17)
 const BUTTON_LIT_COLOR: Color = Color(0.32, 0.27, 0.08)
+const BAR_COLOR: Color = Color(0.14, 0.2, 0.27)
 const BOX_FRACTION: float = 0.6
 const OPEN_INSET: float = 0.7
 
@@ -43,6 +50,8 @@ var button_names: Array[String] = []
 
 var _plate: MeshInstance3D
 var _row_lit: MeshInstance3D
+var _bar: MeshInstance3D
+var _bar_label: Label3D
 var _rows: Array[Dictionary] = []  # {"label", "box", "hole", "note"} per row shown.
 var _buttons: Array[Dictionary] = []  # {"face", "label"} per button.
 var _view: Dictionary = {}
@@ -59,6 +68,13 @@ func _init(p_spec: ChecklistBoardSpec = ChecklistBoardSpec.load_file()) -> void:
 	_row_lit = DevMenuLook.rect(Vector2(spec.width_m - ChecklistBoardSpec.PAD_M, spec.row_pitch_m), Vector3.ZERO,
 		ROW_LIT_COLOR, 0, DevMenu.LAYERS)
 	add_child(_row_lit)
+	_bar = DevMenuLook.rect(Vector2(spec.width_m, spec.bar_height_m), Vector3.ZERO, BAR_COLOR, 0, DevMenu.LAYERS)
+	_bar.name = BAR_NAME
+	add_child(_bar)
+	_bar_label = _label(BAR_NAME + "Text", spec.button_font, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+	_bar_label.width = spec.width_m / spec.pixel_size
+	_bar_label.modulate = DevMenuLook.DIM_COLOR
+	_put_text(_bar_label, BAR_WORDS)
 	for index: int in spec.rows_shown:
 		_rows.append(_make_row(index))
 	text_label = _label(TEXT_NAME, spec.text_font, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP)
@@ -81,6 +97,9 @@ func draw(view: Dictionary) -> void:
 	var count: int = mini(listed.size(), MAX_BUTTONS)
 	var size: Vector2 = spec.size_m(count)
 	_plate.scale = Vector3(size.x, size.y, 1.0)
+	var bar: Vector2 = spec.bar_centre(count)
+	_bar.position = Vector3(bar.x, bar.y, 0.0)
+	_bar_label.position = Vector3(bar.x, bar.y, DevMenuLook.TEXT_Z_M)
 	var rows: Array = view.get("rows", [])
 	_row_lit.visible = false
 	for index: int in _rows.size():
@@ -112,19 +131,36 @@ func draw(view: Dictionary) -> void:
 
 ## The button `aim` (a pose in the board's parent's space) points at, or "".
 func button_at(aim: Transform3D) -> String:
-	if not visible:
+	var hit: Dictionary = face_hit(aim)
+	if hit.is_empty():
 		return ""
+	var on_face: Vector3 = hit["on_face"]
+	var index: int = spec.button_at(Vector2(on_face.x, on_face.y), button_names.size())
+	return button_names[index] if index >= 0 else ""
+
+
+## Whether `aim` (a pose in the board's parent's space) points at the top bar.
+func on_bar(aim: Transform3D) -> bool:
+	var hit: Dictionary = face_hit(aim)
+	return not hit.is_empty() and spec.on_bar(Vector2(hit["on_face"].x, hit["on_face"].y), button_names.size())
+
+
+## Where `aim` (a pose in the board's parent's space) meets the board's face
+## plane in front of it: {"on_face": board space, "point": the parent's
+## space}; empty when hidden, parallel or behind.
+func face_hit(aim: Transform3D) -> Dictionary:
+	if not visible:
+		return {}
 	var to_board: Transform3D = transform.affine_inverse()
 	var origin: Vector3 = to_board * aim.origin
 	var direction: Vector3 = to_board.basis * -aim.basis.z
 	if absf(direction.z) < 0.000001:
-		return ""
+		return {}
 	var along: float = -origin.z / direction.z
 	if along <= 0.0:
-		return ""
+		return {}
 	var on_face: Vector3 = origin + direction * along
-	var index: int = spec.button_at(Vector2(on_face.x, on_face.y), button_names.size())
-	return button_names[index] if index >= 0 else ""
+	return {"on_face": on_face, "point": transform * on_face}
 
 
 ## Every word the board shows: the large words, then each row and each button.

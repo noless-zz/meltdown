@@ -12,6 +12,9 @@ extends Node3D
 ## it shrinks to one line, the next step, up and to the left of the view, and stays there in the cockpit while
 ## the pilot flies. It appears and goes without a fade and moves no view
 ## (CMF-8), so it works the same at every comfort preset.
+##
+## Once the pilot has placed or pinned the board (#2229, `ChecklistBoardPlace`)
+## it opens where he put it (`show_board_at`) and follows a drag (`place`).
 
 const NODE_NAME: String = "ChecklistPage"
 const LABEL_NAME: String = "Text"
@@ -55,8 +58,13 @@ func _init() -> void:
 ## Shows the board drawing `view` (`ChecklistBoardModel.view`) in front of
 ## `head` (a pose in the parent's space).
 func show_board(view: Dictionary, head: Transform3D) -> void:
+	show_board_at(view, DevMenu.placement(head, board.spec.distance_m, Vector2.ZERO))
+
+
+## Shows the board drawing `view` at `pose` (in the parent's space).
+func show_board_at(view: Dictionary, pose: Transform3D) -> void:
 	pinned = false
-	transform = DevMenu.placement(head, board.spec.distance_m, Vector2.ZERO)
+	transform = pose
 	label.visible = false
 	board.visible = true
 	board.draw(view)
@@ -73,6 +81,22 @@ func button_at(aim: Transform3D) -> String:
 	if not visible or pinned:
 		return ""
 	return board.button_at(transform.affine_inverse() * aim)  # The board hangs at the page's origin.
+
+
+## Moves the open board to `pose` (in the parent's space), as a drag does.
+func place(pose: Transform3D) -> void:
+	transform = pose
+
+
+## Where `aim` (a pose in the parent's space) meets the open board's top bar,
+## in the parent's space, or null when it does not.
+func bar_point(aim: Transform3D) -> Variant:
+	if not visible or pinned:
+		return null
+	var local: Transform3D = transform.affine_inverse() * aim
+	if not board.on_bar(local):
+		return null
+	return transform * (board.face_hit(local)["point"] as Vector3)
 
 
 ## Shows only `line`, small, up and to the left of `head`'s view.
