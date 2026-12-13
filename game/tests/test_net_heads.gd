@@ -122,7 +122,7 @@ func test_heads_travel_beside_the_inputs_and_out_of_the_hash() -> String:
 	for i: int in 2:
 		var client: NetClient = NetClient.new(_sim(), pilots[i], "client-%d" % i)
 		var look: Vector3 = looks[i]
-		client.head_source = func() -> Vector3: return look
+		client.heads.source = func() -> Vector3: return look
 		if client.connect_to(host.port) != OK:
 			return "client %d could not start connecting: %s" % [i, client.error]
 		clients.append(client)
@@ -152,8 +152,8 @@ func _check_heads(host: NetHost, clients: Array[NetClient], looks: Array[Vector3
 		return "host reported: %s" % host.error
 	for i: int in 2:
 		var other: int = 1 - i
-		if clients[i].heads_sent < TICKS / NetHeads.INTERVAL_TICKS - 2:
-			return "client %d sent %d heads in %d ticks" % [i, clients[i].heads_sent, TICKS]
+		if clients[i].heads.sent < TICKS / NetHeads.INTERVAL_TICKS - 2:
+			return "client %d sent %d heads in %d ticks" % [i, clients[i].heads.sent, TICKS]
 		if clients[i].heads.direction(other).distance_to(looks[other]) > 0.001:
 			return "client %d sees ship %d look %s, expected %s" % [
 					i, other, clients[i].heads.direction(other), looks[other]]

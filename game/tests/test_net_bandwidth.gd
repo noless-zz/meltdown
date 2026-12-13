@@ -146,7 +146,7 @@ func test_four_players_stay_under_the_mp7_upstream_limits() -> String:
 	var clients: Array[NetClient] = []
 	for i: int in PLAYERS:
 		var client: NetClient = NetClient.new(_sim(), BusyPilot.new(), "client-%d" % i)
-		client.head_source = func() -> Vector3: return Vector3(0.3, -0.1, -1.0)
+		client.heads.source = func() -> Vector3: return Vector3(0.3, -0.1, -1.0)
 		if client.connect_to(host.port) != OK:
 			_stop(host, clients)
 			return "client %d could not start connecting: %s" % [i, client.error]
@@ -158,7 +158,7 @@ func test_four_players_stay_under_the_mp7_upstream_limits() -> String:
 	host.meter.reset()
 	for client: NetClient in clients:
 		client.meter.reset()
-		client.heads_sent = 0
+		client.heads.sent = 0
 	if problem.is_empty() and not _run_until(host, clients, func() -> bool:
 			return host.sim.tick >= start + TICKS):
 		problem = "%d ticks did not finish in %d ms (host at %d)" % [TICKS, TIME_LIMIT_MSEC, host.sim.tick]
@@ -186,7 +186,7 @@ func _check_rates(host: NetHost, clients: Array[NetClient], ticks: int) -> Strin
 	var problem: String = ""
 	for i: int in clients.size():
 		var meter: NetMeter = clients[i].meter
-		var heads: int = clients[i].heads_sent
+		var heads: int = clients[i].heads.sent
 		var inputs: int = meter.messages_sent - heads
 		# Inputs run ahead of the tick by INPUT_LEAD, so allow that many extra.
 		if inputs < ticks or inputs > ticks + NetClient.INPUT_LEAD:
