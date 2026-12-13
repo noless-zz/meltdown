@@ -149,6 +149,25 @@ func test_a_destroyed_player_waits_while_a_teammate_flies() -> String:
 	return ""
 
 
+func test_a_destroyed_player_does_not_open_the_hub_while_a_teammate_flies() -> String:
+	var run: RunWiring = _wiring()
+	var level_start: LevelStart = LevelStart.new()
+	level_start.run = run
+	level_start.source = run.level_source()
+	var session: LocalSession = LocalSession.new(RUN_SEED)
+	session.sim = _sim()
+	session.sim.ships[0].hull = 0.0
+	session._take_start_snapshots(session.sim)
+	if session.current_ship().hull > 0.0 or not run.active():
+		return "the test could not set up a destroyed player on an active run"
+	if HubOpening.ends_run(level_start, session):
+		return "the run ended for a destroyed player while ship 1 still flies"
+	session.sim.ships[1].hull = 0.0
+	if not HubOpening.ends_run(level_start, session):
+		return "the run did not end once both ships were destroyed"
+	return ""
+
+
 func test_one_ship_counts_every_rescue_and_ends_as_before() -> String:
 	var sim: Sim = Sim.new(2289, 1)
 	sim.set_rescue_rules(MinerRescue.parse_json(RESCUE_JSON), [Vector3i.ZERO])
