@@ -14,6 +14,10 @@ extends RefCounted
 ## to stay within `rescue_reach` of the miner for `hold_ticks()` ticks in a row.
 ## A tick with no ship in reach resets that miner's count. Carrying rescued
 ## miners into the profile's crew is the caller's job, on escape (SLV-3).
+##
+## With two or more ships each rescued miner rides in the ship that held at it
+## (`carried`), and only the miners in ships that escaped are banked (COOP-4,
+## #2289): see `counted`. One ship counts every rescue, as it always did.
 
 ## Every key of the data file; all are required and no others are allowed.
 const KEYS: Array[String] = ["rescue_reach", "hold_seconds"]
@@ -35,6 +39,9 @@ var error: String = ""
 var trapped: Array[Vector3i] = []
 var held: Array[int] = []
 var rescued: int = 0
+## Miners each ship carries, by ship index; shorter than the ship list until
+## a ship with a higher index rescues one.
+var carried: Array[int] = []
 
 
 ## Parses the text of the rescue file. A missing, unknown or out-of-range key
@@ -124,6 +131,9 @@ static func step(sim: Sim) -> void:
 			kept_held.append(count)
 			continue
 		state.rescued += 1
+		while state.carried.size() <= holder:
+			state.carried.append(0)
+		state.carried[holder] += 1
 		sim.last_events.append(SimEvent.new(SimEvent.Kind.MINER_RESCUED, holder,
 			float(index), at))
 	state.trapped = kept
@@ -141,13 +151,39 @@ static func _holder(sim: Sim, at: Vector3, reach: float) -> int:
 	return -1
 
 
+## Miners ship `ship` carries.
+func carried_by(ship: int) -> int:
+	return carried[ship] if ship >= 0 and ship < carried.size() else 0
+
+
+## The miners a level's end counts toward the crew (COOP-4, #2289): with one
+## ship every rescue, as before; with more, only those carried by a ship that
+## escaped, since a destroyed ship's miners are lost with it. 0 without rules.
+static func counted(sim: Sim) -> int:
+	var state: MinerRescue = sim.rescue
+	if state == null:
+		return 0
+	if sim.ships.size() <= 1:
+		return state.rescued
+	var total: int = 0
+	for ship: int in sim.ships.size():
+		if sim.ships[ship].escaped:
+			total += state.carried_by(ship)
+	return total
+
+
 ## Hash of the rescue state, joined to the sim's only with rules set: the
-## rules, every trapped miner with its count, and the rescued total.
+## rules, every trapped miner with its count, and the rescued total. With two
+## or more ships, who carries each rescued miner joins too; one ship's hash is
+## as it was, since its ship carries them all.
 static func state_hash(sim: Sim) -> int:
 	var state: MinerRescue = sim.rescue
 	var parts: Array[int] = [hash("rescue"), state.values_hash(), state.rescued]
 	for index: int in state.trapped.size():
 		parts.append(hash([state.trapped[index], state.held[index]]))
+	if sim.ships.size() > 1:
+		for ship: int in sim.ships.size():
+			parts.append(state.carried_by(ship))
 	return hash(parts)
 
 

@@ -108,6 +108,10 @@ enum Kind {
 	## ship, `magnitude` the index of the ship whose pod it is and `vector`
 	## where the pod was. Reported after the ejections. Only with pod rules set.
 	POD_TOWED,
+	## A towed pod reached the repair point and its ship came back there (COOP-3,
+	## #2301). `ship` is the restored ship, `magnitude` the index of the ship
+	## that towed it and `vector` the repair point. Only with pod rules set.
+	SHIP_RESTORED,
 }
 
 var kind: Kind = Kind.AFTERBURNER_STARTED
