@@ -11,6 +11,12 @@ extends RefCounted
 const PORT: int = 24770
 ## Three missed announcements.
 const TIMEOUT: float = 3.0
+## Hosts listed at once, and from one address: anything on the network can
+## send to the port, so a flood of made-up hosts must not grow the list or
+## crowd out real ones (#2293 review). A new host past either limit is ignored
+## until a listed one times out.
+const MAX_HOSTS: int = 32
+const MAX_PER_ADDRESS: int = 4
 
 ## The most recent socket problem; empty if none.
 var error: String = ""
@@ -43,19 +49,26 @@ func port() -> int:
 func poll(now: float) -> void:
 	if _peer == null:
 		return
+	_forget(now)
 	while _peer.get_available_packet_count() > 0:
 		var bytes: PackedByteArray = _peer.get_packet()
-		var address: String = _peer.get_packet_ip()
-		var heard: Dictionary = LanAnnouncement.decode(bytes)
-		if heard.is_empty() or address.is_empty():
-			ignored += 1
-			continue
-		heard["address"] = address
-		heard["heard"] = now
-		_hosts["%s:%d" % [address, heard["port"]]] = heard
-	for key: String in _hosts.keys():
-		if now - float(_hosts[key]["heard"]) > TIMEOUT:
-			_hosts.erase(key)
+		hear(bytes, _peer.get_packet_ip(), now)
+
+
+## Takes one packet from `address`; `poll` calls it for each packet read.
+func hear(bytes: PackedByteArray, address: String, now: float) -> void:
+	var heard: Dictionary = LanAnnouncement.decode(bytes)
+	if heard.is_empty() or address.is_empty():
+		ignored += 1
+		return
+	_forget(now)
+	var key: String = "%s:%d" % [address, heard["port"]]
+	if not _hosts.has(key) and (_hosts.size() >= MAX_HOSTS or _from(address) >= MAX_PER_ADDRESS):
+		ignored += 1
+		return
+	heard["address"] = address
+	heard["heard"] = now
+	_hosts[key] = heard
 
 
 ## The hosts heard, joinable first, then by name.
@@ -67,6 +80,20 @@ func hosts() -> Array[Dictionary]:
 			return a["joinable"]
 		return String(a["name"]) < String(b["name"]))
 	return listed
+
+
+func _forget(now: float) -> void:
+	for key: String in _hosts.keys():
+		if now - float(_hosts[key]["heard"]) > TIMEOUT:
+			_hosts.erase(key)
+
+
+func _from(address: String) -> int:
+	var count: int = 0
+	for heard: Dictionary in _hosts.values():
+		if heard["address"] == address:
+			count += 1
+	return count
 
 
 func stop() -> void:

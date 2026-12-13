@@ -50,11 +50,65 @@ func test_malformed_packets_decode_to_nothing() -> String:
 	var good: PackedByteArray = LanAnnouncement.encode("Host", 24750, 1, 2)
 	var bad: Array[PackedByteArray] = [PackedByteArray(), "hello".to_utf8_buffer(), good.slice(0, 11),
 		good + PackedByteArray([0]), _with(good, 0, 0x58), _with(good, 4, 9),
-		_with(_with(good, 7, 0), 8, 0), _with(good, 10, 0), _with(good, 9, 3), _with(good, 11, 200)]
+		_with(_with(good, 7, 0), 8, 0), _with(good, 10, 0), _with(good, 9, 3), _with(good, 11, 200),
+		_named([0xFF]), _named([0x48, 0x00, 0x69]), _named([0x0A]), _named([0xC3]),
+		_named([0xC0, 0x80]), _named([0xED, 0xA0, 0x80]), _named([0xF4, 0x90, 0x80, 0x80]),
+		_named([0xC2, 0x85])]
 	for index: int in bad.size():
 		if not LanAnnouncement.decode(bad[index]).is_empty():
 			return "malformed packet %d decoded" % index
 	return ""
+
+
+func test_control_characters_are_left_out_of_a_sent_name() -> String:
+	var heard: Dictionary = LanAnnouncement.decode(LanAnnouncement.encode("Ro%som%s 1" % [String.chr(27), String.chr(10)], 24750, 1, 2))
+	if heard.is_empty():
+		return "a name with control characters made the announcement undecodable"
+	return "" if heard["name"] == "Room 1" else "the name was sent as '%s'" % heard["name"]
+
+
+func test_a_flood_of_made_up_hosts_is_capped() -> String:
+	var listener: LanListener = LanListener.new()
+	for index: int in 200:
+		var address: String = "192.168.1.%d" % (index % 50 + 1)
+		listener.hear(LanAnnouncement.encode("Fake", 30000 + index, 1, 2), address, 0.0)
+	var listed: Array[Dictionary] = listener.hosts()
+	if listed.size() != LanListener.MAX_HOSTS:
+		return "%d hosts listed after a flood, not %d" % [listed.size(), LanListener.MAX_HOSTS]
+	var per_address: Dictionary[String, int] = {}
+	for heard: Dictionary in listed:
+		per_address[heard["address"]] = per_address.get(heard["address"], 0) + 1
+	for address: String in per_address:
+		if per_address[address] > LanListener.MAX_PER_ADDRESS:
+			return "%s holds %d hosts" % [address, per_address[address]]
+	# A listed host keeps being heard, and a new one gets in once the flood stops.
+	listener.hear(LanAnnouncement.encode("Fake", listed[0]["port"], 1, 2), listed[0]["address"], 1.0)
+	listener.hear(LanAnnouncement.encode("Real", 24750, 1, 2), "192.168.1.200", 1.0)
+	if listener.hosts().any(func(heard: Dictionary) -> bool: return heard["name"] == "Real"):
+		return "a host got past the cap while it was full"
+	listener.hear(LanAnnouncement.encode("Real", 24750, 1, 2), "192.168.1.200", 1.0 + LanListener.TIMEOUT)
+	var names: Array = listener.hosts().map(func(heard: Dictionary) -> String: return heard["name"])
+	if not names.has("Real") or not names.has("Fake"):
+		return "after the flood timed out the list was %s" % [names]
+	return ""
+
+
+func test_one_address_cannot_fill_the_list_over_the_network() -> String:
+	var listener: LanListener = LanListener.new()
+	if listener.start(0, LOOPBACK) != OK:
+		return listener.error
+	var sender: PacketPeerUDP = PacketPeerUDP.new()
+	sender.set_dest_address(LOOPBACK, listener.port())
+	for index: int in 50:
+		sender.put_packet(LanAnnouncement.encode("Fake", 30000 + index, 1, 2))
+	var start: float = _seconds()
+	while _seconds() - start < HEARD_WITHIN and listener.hosts().size() + listener.ignored < 50:
+		listener.poll(_seconds())
+		OS.delay_msec(5)
+	var listed: int = listener.hosts().size()
+	sender.close()
+	listener.stop()
+	return "" if listed == LanListener.MAX_PER_ADDRESS else "one address listed %d hosts" % listed
 
 
 func test_host_is_heard_on_loopback_and_dropped_after_it_stops() -> String:
@@ -143,6 +197,14 @@ func _with(bytes: PackedByteArray, index: int, value: int) -> PackedByteArray:
 	var changed: PackedByteArray = bytes.duplicate()
 	changed[index] = value
 	return changed
+
+
+## The good announcement with its name bytes replaced by `name`.
+func _named(name: Array) -> PackedByteArray:
+	var bytes: PackedByteArray = LanAnnouncement.encode("", 24750, 1, 2)
+	bytes[LanAnnouncement.HEADER_SIZE - 1] = name.size()
+	bytes.append_array(PackedByteArray(name))
+	return bytes
 
 
 func _seconds() -> float:
