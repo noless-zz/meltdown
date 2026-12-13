@@ -72,6 +72,10 @@ at once with one line saying why, and exit code 1. The log lines start with
 with exit code 0 when the run is over (escaped or lost) or every player has left. While one
 player of several is gone, the run waits for them.
 
+While no player is connected the server checks for one 10 times a second and is otherwise
+idle, so it does not keep a small VM such as an e2-micro busy; with a player connected it
+polls up to 240 times a second.
+
 Clients outside the VM reach it only through an open UDP port. On Google Cloud that is a
 VPC firewall rule allowing UDP on the port to the VM; opening it is the owner's choice, since
 it makes the port reachable from the internet. Nothing in this repository opens it.
@@ -97,10 +101,12 @@ This makes UDP 24760 on the VM reachable from the whole internet; the room serve
 only room packets on it. To close it again:
 `gcloud compute firewall-rules delete meltdown-rooms`.
 
-A server installed before room codes keeps idling until `install_server.sh` is run again
-(section 2), which rewrites the service to `--rooms` and restarts it. The log then shows
-`Meltdown server: answering room codes on UDP port 24760, at most 50 rooms`, and a line for
-each room opened and closed.
+A server installed before room codes needs nothing done: the server build started with no
+options answers room codes, so its next hourly update makes it the room server. Running
+`install_server.sh` again (section 2) only writes `--rooms` into the service. Either way the
+log shows `Meltdown server: answering room codes on UDP port 24760, at most 50 rooms`, and a
+line for each room opened and closed. The room server checks its socket 20 times a second
+and is otherwise idle, so it leaves a small VM such as an e2-micro free.
 
 ## Remove
 

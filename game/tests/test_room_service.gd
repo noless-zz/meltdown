@@ -155,7 +155,19 @@ func test_the_server_launch_answers_room_codes() -> String:
 		"Meltdown server: room %s opened" % host.code]
 	if launched.log_lines != expected:
 		return "logged %s" % [launched.log_lines]
+	if launched.polls_per_second() > 20:
+		return "the room server polls %d times a second, which keeps a small VM busy" % launched.polls_per_second()
 	return ""
+
+
+func test_the_server_build_with_no_options_answers_room_codes() -> String:
+	var none: PackedStringArray = PackedStringArray()
+	if ServerMain.launch_args(none, true) != PackedStringArray(["--rooms"]):
+		return "the server build with no options got %s" % [ServerMain.launch_args(none, true)]
+	if not ServerMain.launch_args(none, false).is_empty():
+		return "the game build with no options was made a server"
+	var host: PackedStringArray = PackedStringArray(["--host", "--seed", "7"])
+	return "" if ServerMain.launch_args(host, true) == host else "the server build's own options were replaced"
 
 
 func _expect_refusal(service: RoomService, others: Array[RoomClient], code: String, reason: String) -> String:

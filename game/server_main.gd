@@ -21,9 +21,16 @@ extends RefCounted
 
 const LOG_PREFIX: String = "Meltdown server:"
 const SHIP_FILE: String = "res://data/ships/default_ship.json"
-## Polls per second at most, so an idle server does not keep a small VM busy;
-## at 240 a relayed input waits about 4 ms for the next poll.
+## Polls per second at most while a player is connected: a relayed input
+## waits about 4 ms for the next poll.
 const MAX_POLLS_PER_SECOND: int = 240
+## Polls per second while no one is connected, so a server waiting for its
+## players leaves a small VM idle (an e2-micro is throttled under steady
+## load); a joining headset waits at most 0.1 s more for its first answer.
+const IDLE_POLLS_PER_SECOND: int = 10
+## Polls per second of the room server: an answer waits at most 50 ms, and
+## the VM stays idle between headsets asking.
+const ROOMS_POLLS_PER_SECOND: int = 20
 
 var server: DedicatedServer = null
 ## The room-code server with `--rooms`; null otherwise.
@@ -35,18 +42,31 @@ var log_lines: Array[String] = []
 
 var _joined: int = 0
 var _failed: bool = false
+## Set by `from_launch`: this server sets the engine's frame rate to
+## `polls_per_second`. Tests leave it off and drive `advance` themselves.
+var _paces_engine: bool = false
 
 
 ## A started server when `args` ask for one, else null; a refused start is
 ## still returned, so the launch can end with its reason and exit code 1.
 static func from_launch(args: PackedStringArray, build: String = "") -> ServerMain:
+	args = launch_args(args, OS.has_feature("dedicated_server"))
 	if not ServerOptions.requested(args):
 		return null
 	var launched: ServerMain = ServerMain.new()
 	launched.start(ServerOptions.parse(args), build)
 	if launched.server != null or launched.room_service != null:
-		Engine.max_fps = MAX_POLLS_PER_SECOND
+		launched._paces_engine = true
+		Engine.max_fps = launched.polls_per_second()
 	return launched
+
+
+## The server build launched with no options answers room codes: the service
+## the install script set up before `--rooms` existed starts it that way, and
+## would otherwise run the whole game with no players. Any other launch keeps
+## its options.
+static func launch_args(args: PackedStringArray, server_build: bool) -> PackedStringArray:
+	return PackedStringArray(["--rooms"]) if server_build and args.is_empty() else args
 
 
 ## The co-op header for `level_seed` with `players` ships, or null with the
@@ -99,6 +119,8 @@ func advance() -> bool:
 	if server.joined() != _joined:
 		_joined = server.joined()
 		_log("%d of %d player(s) joined" % [_joined, server.host.sim.ships.size()])
+		if _paces_engine:
+			Engine.max_fps = polls_per_second()
 	if server.ended:
 		_log(server.end_reason)
 		exit_code = 0
@@ -127,6 +149,15 @@ func _advance_rooms() -> bool:
 		_fail("stopped: %s" % room_service.error)
 		return true
 	return false
+
+
+## How often the process should poll: rarely until a player is connected, and
+## the room server at `ROOMS_POLLS_PER_SECOND` all the time.
+func polls_per_second() -> int:
+	if room_service != null:
+		return ROOMS_POLLS_PER_SECOND
+	var connected: int = 0 if server == null else server.joined() - server.host.left
+	return MAX_POLLS_PER_SECOND if connected > 0 else IDLE_POLLS_PER_SECOND
 
 
 func _fail(reason: String) -> void:
