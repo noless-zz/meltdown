@@ -184,7 +184,11 @@ def run(args, say=print):
 	rng = random.Random()
 	for count, slot in enumerate(chosen):
 		seed = args.seed + count * 10 if args.seed is not None else rng.randrange(1, 2 ** 31)
-		prompt, negative = skin_recipes.compose(prompts[slot][0], prompts[slot][1], recipe, slot, args.words)
+		try:
+			prompt, negative = skin_recipes.compose(prompts[slot][0], prompts[slot][1], recipe, slot, args.words)
+		except skin_recipes.RecipeError as error:
+			say("Stopped: %s" % error)
+			return 1
 		started = time.monotonic()
 		try:
 			image = make_slot(comfy, settings, graphs, args.pack, slot, prompt, negative, seed, say)

@@ -7,11 +7,20 @@ A recipe is `tools/skin_recipes/<id>.json`:
 	 "words": "<style words added to every slot's prompt>",
 	 "negative": "<added to every negative prompt>",
 	 "slots": {"<every target in slots.json>": "<that slot's words, or \"\">"},
-	 "readability": {"<slot group>": "<one line: how it stays readable (SKN-2)>"}}
+	 "readability": {"<slot group>": "<one line: how it stays readable (SKN-2)>"},
+	 "replace": {"<slot>": {"<words in that slot's prompt file prompt>": "<words instead>"}},
+	 "look": {"<slot>": {"white_share": [<least>, <most>], "differs_by": <least>}}}
 
 `readability` must cover at least hazards, pickups and robots, the three things
 SKN-2 names. The workbench (tools/skin_workbench.py) builds each slot's prompt as
 the prompt file's prompt, then `words`, then the slot's words, then any -Words.
+
+`replace` and `look` are optional (#2277). `replace` swaps words of the prompt
+file's own prompt for that slot, so a recipe can change the colours the prompt
+starts with (the model weighs early words most) instead of only adding words
+after them that pull the other way. `look` is what tools/skin_look.py checks on
+the made picture against one made with no recipe and the same seed: the share of
+near-white (snowy) pixels and how far the colours differ.
 
 Recipes stay outside the game and the build: nothing under game/ reads them.
 The banned names are read from game/tests/name_check.gd, the list the prompt-file
@@ -32,6 +41,7 @@ RECIPES = os.path.join(TOOLS, "skin_recipes")
 NAME_CHECK = os.path.join(TOOLS, "..", "game", "tests", "name_check.gd")
 SLOTS = os.path.join(TOOLS, "..", "game", "data", "skins", "slots.json")
 FIELDS = ("id", "name", "purpose", "words", "negative", "slots", "readability")
+OPTIONAL = ("replace", "look")
 READABLE = ("hazards", "pickups", "robots")
 ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 
@@ -89,7 +99,7 @@ def problems(recipe, recipe_id, targets, banned):
 		if field not in recipe:
 			found.append("%s: lacks \"%s\"" % (recipe_id, field))
 	for field in recipe:
-		if field not in FIELDS:
+		if field not in FIELDS and field not in OPTIONAL:
 			found.append("%s: unknown field \"%s\"" % (recipe_id, field))
 	for field in ("id", "name", "purpose", "words", "negative"):
 		if field in recipe and not isinstance(recipe[field], str):
@@ -123,12 +133,43 @@ def problems(recipe, recipe_id, targets, banned):
 				line = readability.get(group)
 				if not isinstance(line, str) or not line.strip():
 					found.append("%s: \"readability\" needs a line for %s (SKN-2)" % (recipe_id, group))
+	found.extend(_replace_problems(recipe.get("replace", {}), recipe_id, targets))
+	found.extend(_look_problems(recipe.get("look", {}), recipe_id, targets))
 	strings = []
 	_strings(recipe, "", strings)
 	for path, text in strings:
 		for word in words_in(text):
 			if word in banned:
 				found.append("%s: \"%s\" has the banned name \"%s\" (NAM-3)" % (recipe_id, path, word))
+	return found
+
+
+def _replace_problems(replace, recipe_id, targets):
+	if not isinstance(replace, dict):
+		return ["%s: \"replace\" must be an object" % recipe_id]
+	found = []
+	for slot, swaps in replace.items():
+		if slot not in targets:
+			found.append("%s: \"replace\" names slot \"%s\", which slots.json does not have" % (recipe_id, slot))
+		elif not isinstance(swaps, dict) or not all(isinstance(k, str) and k.strip() and isinstance(v, str)
+				for k, v in swaps.items()):
+			found.append("%s: \"replace\" for %s must map words to words" % (recipe_id, slot))
+	return found
+
+
+def _look_problems(look, recipe_id, targets):
+	if not isinstance(look, dict):
+		return ["%s: \"look\" must be an object" % recipe_id]
+	found = []
+	for slot, wanted in look.items():
+		share = wanted.get("white_share") if isinstance(wanted, dict) else None
+		differs = wanted.get("differs_by") if isinstance(wanted, dict) else None
+		if slot not in targets:
+			found.append("%s: \"look\" names slot \"%s\", which slots.json does not have" % (recipe_id, slot))
+		elif not (isinstance(share, list) and len(share) == 2 and all(isinstance(x, (int, float)) for x in share)
+				and 0 <= share[0] <= share[1] <= 1 and isinstance(differs, (int, float)) and 0 <= differs <= 1):
+			found.append("%s: \"look\" for %s needs white_share [least, most] and differs_by, each 0 to 1"
+				% (recipe_id, slot))
 	return found
 
 
@@ -162,9 +203,15 @@ def join(*parts):
 
 
 def compose(prompt, negative, recipe, slot, words):
-	"""(prompt, negative) for one slot: the file's, then the recipe's shared words, the slot's, own words."""
+	"""(prompt, negative) for one slot: the file's (with the recipe's replacements), then the
+	recipe's shared words, the slot's, own words. RecipeError when a replacement's words are
+	not in the prompt, so a changed prompt file cannot quietly undo the recipe."""
 	if recipe is None:
 		return join(prompt, words), negative
+	for old, new in recipe.get("replace", {}).get(slot, {}).items():
+		if old not in prompt:
+			raise RecipeError("recipe %s: the %s prompt has no \"%s\" to replace" % (recipe["id"], slot, old))
+		prompt = prompt.replace(old, new)
 	return (join(prompt, recipe["words"], recipe["slots"].get(slot, ""), words),
 		join(negative, recipe["negative"]))
 
