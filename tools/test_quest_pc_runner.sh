@@ -110,15 +110,20 @@ else
 fi
 
 # --- the check ---
+# A stand-in for the runner's process. Not Runner.Listener itself: a GitHub-hosted CI
+# machine runs one of its own. A script's process takes the script's file name.
+fake_runner="MeltdownFakeRun"
 check() {
 	status=0
-	output="$(PATH="$fixtures/bin:$PATH" pwsh -NoProfile -NonInteractive -File "$tools/quest_pc_check.ps1" 2>&1)" || status=$?
+	output="$(PATH="$fixtures/bin:$PATH" pwsh -NoProfile -NonInteractive -File "$tools/quest_pc_check.ps1" \
+		-RunnerProcess "$fake_runner" 2>&1)" || status=$?
 }
 
-# A process named as the runner's, in this (non-zero) session.
-cp "$(command -v sleep)" "$work/Runner.Listener"
-"$work/Runner.Listener" 60 &
+printf '#!/bin/sh\nsleep 60\n' > "$work/$fake_runner"
+chmod +x "$work/$fake_runner"
+"$work/$fake_runner" &
 listener=$!
+sleep 1
 export XR_RUNTIME_JSON='C:\Program Files\Meta XR Simulator\meta_openxr_simulator.json'
 export STUB_ADB_DEVICES='2G0YC1ZF8B0B5T\tdevice'
 check

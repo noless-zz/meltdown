@@ -26,12 +26,17 @@ The Godot version the device runs need (tools\simulator_acceptance.ps1's).
 
 .PARAMETER TaskName
 The scheduled task tools\quest_pc_setup.ps1 registers.
+
+.PARAMETER RunnerProcess
+The runner's process name; the checks give a stand-in, because a GitHub-hosted
+CI machine runs a Runner.Listener of its own.
 #>
 [CmdletBinding()]
 param(
 	[string]$Godot = '',
 	[string]$GodotVersion = '4.7.2',
-	[string]$TaskName = 'Meltdown quest-pc runner'
+	[string]$TaskName = 'Meltdown quest-pc runner',
+	[string]$RunnerProcess = 'Runner.Listener'
 )
 
 $ErrorActionPreference = 'Continue'
@@ -56,7 +61,7 @@ function Get-Output([string]$Program, [string[]]$Arguments) {
 }
 
 # 1. The runner, and the session it runs in.
-$listeners = @(Get-Process -Name 'Runner.Listener' -ErrorAction SilentlyContinue)
+$listeners = @(Get-Process -Name $RunnerProcess -ErrorAction SilentlyContinue)
 if ($listeners.Count -eq 0) {
 	Write-Need 'runner' $false "not running; sign in to Windows (the task starts it), or run Start-ScheduledTask -TaskName '$TaskName'"
 } elseif (@($listeners | Where-Object { $_.SessionId -ne 0 }).Count -eq 0) {
