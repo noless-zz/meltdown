@@ -55,6 +55,7 @@ static func run(sim: Sim, inputs: Array[ShipInput], reset: ShipReset) -> void:
 	ComponentPickup.drop(sim)
 	RobotTick.remove_destroyed(sim, killers)
 	ExitRule.apply(sim, sim.last_events, live_before)
+	EscapePods.step(sim, live_before)
 
 
 ## Moves ship `i` by `input` and applies what it does this tick: afterburner,

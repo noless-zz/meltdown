@@ -105,8 +105,10 @@ func use_roles(text: String) -> void:
 
 
 ## How many miners `sim` has rescued so far; 0 when it flies without rescue.
+## With two or more ships only the miners in ships that escaped count
+## (`MinerRescue.counted`, COOP-4, #2289).
 static func rescued_in(sim: Sim) -> int:
-	return sim.rescue.rescued if sim.rescue != null else 0
+	return MinerRescue.counted(sim)
 
 
 ## Whether a run is being flown.
@@ -194,6 +196,15 @@ func choose(kind: String) -> bool:
 ## escaped, or the ship is lost.
 static func ends_level(outcome: int, hull: float) -> bool:
 	return outcome == ExitRule.Outcome.ESCAPED or hull <= 0.0
+
+
+## Whether `sim`'s level has ended for a player whose ship has `hull` left.
+## One ship: `ends_level`, as always. Two or more (COOP-4, #2289): only once
+## the level is decided, so a destroyed player waits while a teammate flies.
+static func ends_level_in(sim: Sim, hull: float) -> bool:
+	if sim.ships.size() > 1:
+		return sim.outcome() != ExitRule.Outcome.RUNNING
+	return ends_level(sim.outcome(), hull)
 
 
 ## Called on the restart press with the ended session's outcome, ship hull,

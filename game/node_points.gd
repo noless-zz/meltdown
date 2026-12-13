@@ -13,6 +13,14 @@ static func point_in(space: Node3D, node: Node3D) -> Vector3:
 	return _to_top(space).affine_inverse() * _to_top(node).origin
 
 
+## `node`'s whole transform (position and axes) in `space`'s coordinates,
+## in or out of the scene tree as `point_in`.
+static func transform_in(space: Node3D, node: Node3D) -> Transform3D:
+	if space.is_inside_tree() and node.is_inside_tree():
+		return space.global_transform.affine_inverse() * node.global_transform
+	return _to_top(space).affine_inverse() * _to_top(node)
+
+
 ## `node`'s transform in the space of its topmost 3D ancestor.
 static func _to_top(node: Node3D) -> Transform3D:
 	var total: Transform3D = Transform3D.IDENTITY
