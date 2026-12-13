@@ -48,6 +48,14 @@ func restore(sim: Sim) -> void:
 		sim.set(property, _copy(_values[property], copied))
 
 
+## Makes `into` a copy of `from` as it stands now, in one pass: what client
+## prediction does every time the host's inputs move the agreed sim on (#2291).
+static func copy(from: Sim, into: Sim) -> void:
+	var copied: Dictionary = {from: into}
+	for property: String in _properties(from):
+		into.set(property, _copy(from.get(property), copied))
+
+
 static func _properties(sim: Sim) -> Array[String]:
 	var names: Array[String] = []
 	for entry: Dictionary in sim.get_property_list():

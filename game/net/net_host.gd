@@ -10,7 +10,8 @@ extends RefCounted
 ## A client sends `hello` first. The host answers every hello with its own, so
 ## the client learns the host's protocol and build, and then refuses a client
 ## whose protocol differs by disconnecting it with `REFUSED_PROTOCOL` (MP-11).
-## Ships are handed out in the order clients are accepted.
+## Ships are handed out in the order clients are accepted, and each accepted
+## client is told its ship in a welcome right after the host's hello (#2291).
 ##
 ## Tick `t` is stepped only once every client's input for `t` has arrived:
 ## guessing a missing input would fork the clients from the host. After the
@@ -188,6 +189,8 @@ func _greet(peer: ENetPacketPeer, message: Dictionary) -> void:
 		return
 	_ships[peer] = _clients.size()
 	_clients.append(peer)
+	# Which ship it flies, so the client can predict it (#2291).
+	_send(peer, NetMessages.encode_welcome(_ships[peer]))
 	started = _clients.size() == sim.ships.size()
 
 
