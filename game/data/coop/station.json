@@ -1,0 +1,23 @@
+{
+	"title": "Co-op",
+	"host": "Host a game",
+	"type_code": "Join with a room code",
+	"local_title": "On this network",
+	"local_none": "No games heard on this network yet",
+	"local_row": "{name}  {players}/{max}",
+	"local_full": "{name}  full",
+	"local_other_build": "{name}  other version",
+	"room_code": "Room code {code}",
+	"room_code_waiting": "Getting a room code",
+	"player": "{name}  {state}",
+	"ready": "ready",
+	"not_ready": "not ready",
+	"mark_ready": "I'm ready",
+	"mark_not_ready": "Not ready yet",
+	"launch": "Launch",
+	"leave": "Leave",
+	"typed": "Code {typed}",
+	"join": "Join",
+	"back": "Back",
+	"wrong_length": "A room code has {length} letters"
+}
