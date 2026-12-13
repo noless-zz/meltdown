@@ -96,13 +96,65 @@ func test_bad_bytes_are_refused() -> String:
 		values[property] = receiver.get(property) if typeof(receiver.get(property)) != TYPE_OBJECT \
 				and typeof(receiver.get(property)) != TYPE_ARRAY \
 				and typeof(receiver.get(property)) != TYPE_DICTIONARY else null
-	values["crew"] = {"o": 1, "script": "res://tests/test_sim_wire.gd", "fields": {}}
-	var raw: PackedByteArray = var_to_bytes(values)
+	for path: String in ["res://tests/test_sim_wire.gd", "res://core/../tests/test_sim_wire.gd",
+			"res://core//../tests/test_sim_wire.gd", "res://core/./sim.gd"]:
+		values["crew"] = {"o": 1, "script": path, "fields": {}}
+		var problem: String = SimWire.decode(_packed(var_to_bytes(values)), Sim.new(1, 1))
+		if not problem.contains("not core state"):
+			return "script %s was not refused: %s" % [path, problem]
+	return ""
+
+
+func test_a_size_over_the_cap_is_refused_before_decompressing() -> String:
+	var bytes: PackedByteArray = SimWire.encode(Sim.new(1, 1))
+	if SimWire.decode(bytes, Sim.new(1, 1)) != "":
+		return "a real state was refused"
+	if bytes.decode_u32(0) > SimWire.MAX_RAW_BYTES / 16:
+		return "a one-ship state is %d bytes, too close to the cap" % bytes.decode_u32(0)
+	bytes.encode_u32(0, 0xFFFFFFFF)
+	var problem: String = SimWire.decode(bytes, Sim.new(1, 1))
+	if not problem.contains("more than"):
+		return "a 4 GiB size was not refused: %s" % problem
+	return ""
+
+
+func _packed(raw: PackedByteArray) -> PackedByteArray:
 	var bytes: PackedByteArray = PackedByteArray()
 	bytes.resize(4)
 	bytes.encode_u32(0, raw.size())
 	bytes.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
-	var problem: String = SimWire.decode(bytes, Sim.new(1, 1))
-	if not problem.contains("not core state"):
-		return "a script outside core/ was not refused: %s" % problem
+	return bytes
+
+
+## Escape pods (#2300, on main since this wire was written) ride along: a pod
+## left by a lost ship and the once-per-level marks reach the rejoiner.
+func test_escape_pods_cross_the_wire() -> String:
+	var rules: EscapePodRules = EscapePodRules.parse_json(
+			FileAccess.get_file_as_string("res://data/coop/pod.json"))
+	var sender: Sim = Sim.new(2300, 2)
+	var receiver: Sim = Sim.new(2300, 2)
+	for sim: Sim in [sender, receiver]:
+		if EscapePods.install(sim, rules) != "":
+			return "pods did not install"
+	var still: Array[ShipInput] = [ShipInput.from_floats(Vector3.ZERO, Vector3.ZERO),
+			ShipInput.from_floats(Vector3.ZERO, Vector3.ZERO)]
+	sender.step(still)
+	var live: Array[bool] = ExitRule.live_ships(sender)
+	sender.ships[1].hull = 0.0
+	EscapePods.step(sender, live)
+	if sender.pods.pods.size() != 1:
+		return "the sender left %d pods" % sender.pods.pods.size()
+	var problem: String = SimWire.decode(SimWire.encode(sender), receiver)
+	if not problem.is_empty():
+		return problem
+	if receiver.pods == null or receiver.pods.pods.size() != 1 or not receiver.pods.ejected[1]:
+		return "the receiver did not get the pod"
+	if receiver.pods.rules == null or receiver.pods.rules.tow_reach != rules.tow_reach:
+		return "the receiver's pods have no rules"
+	for i: int in 120:
+		sender.step(still)
+		receiver.step(still)
+	if receiver.state_hash() != sender.state_hash():
+		return "after 120 ticks the receiver hashes %d, the sender %d" \
+				% [receiver.state_hash(), sender.state_hash()]
 	return ""

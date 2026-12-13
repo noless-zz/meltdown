@@ -20,6 +20,9 @@ extends RefCounted
 ## No nodes, clock or randomness (ARC-1).
 
 const _ALLOWED_SCRIPTS: String = "res://core/"
+## Largest uncompressed state accepted, so a bad size field cannot make the
+## receiver allocate gigabytes; a whole mine's state is far below it.
+const MAX_RAW_BYTES: int = 16 * 1024 * 1024
 ## Tags of the wrapped values; a plain Dictionary never appears unwrapped.
 const _ARRAY: String = "a"
 const _DICTIONARY: String = "d"
@@ -49,6 +52,8 @@ static func decode(bytes: PackedByteArray, into: Sim) -> String:
 	if bytes.size() < 4:
 		return "sim state is %d bytes, too short" % bytes.size()
 	var size: int = bytes.decode_u32(0)
+	if size > MAX_RAW_BYTES:
+		return "sim state claims %d bytes, more than %d" % [size, MAX_RAW_BYTES]
 	var raw: PackedByteArray = bytes.slice(4).decompress(size, FileAccess.COMPRESSION_ZSTD)
 	if raw.size() != size:
 		return "sim state did not decompress to %d bytes" % size
@@ -175,7 +180,9 @@ class _Reader:
 			error = "object %d sent twice" % int(wrapped[_OBJECT])
 			return null
 		var path: String = wrapped.get("script", "")
-		if not path.begins_with(SimWire._ALLOWED_SCRIPTS) or not path.ends_with(".gd"):
+		# `load` simplifies the path, so `res://core/../x.gd` would leave core/.
+		if not path.begins_with(SimWire._ALLOWED_SCRIPTS) or not path.ends_with(".gd") \
+				or path.contains("..") or path.simplify_path() != path:
 			error = "object of script %s is not core state" % path
 			return null
 		var script: Script = load(path) as Script
