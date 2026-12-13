@@ -32,6 +32,8 @@ var hash_checks: int = 0
 var desyncs: Array[Dictionary] = []
 ## Bytes sent and received, for the MP-7 bandwidth check (#2287).
 var meter: NetMeter = NetMeter.new()
+## Conditions every packet received, for tests (#2286); null hands them on at once.
+var link: NetLink = null
 
 var _input_source: ShipInputSource
 var _build: String = ""
@@ -94,9 +96,15 @@ func poll() -> int:
 		elif type == ENetConnection.EVENT_RECEIVE:
 			var bytes: PackedByteArray = _host.get_packet()
 			meter.received(_host, bytes.size())
-			_receive(bytes)
+			if link == null:
+				_receive(bytes)
+			else:
+				link.push(_host, bytes)
 	if _connection == null:
 		return 0
+	if link != null:
+		for packet: Dictionary in link.take_due():
+			_receive(packet["bytes"])
 	var stepped: int = _step_ready_ticks()
 	_send_inputs()
 	meter.flush()

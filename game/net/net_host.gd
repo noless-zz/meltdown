@@ -17,7 +17,8 @@ extends RefCounted
 ## step every client is sent each ship's applied input for `t`, and, whenever
 ## the tick count reaches a multiple of `HASH_INTERVAL`, the host's state hash.
 ##
-## `meter` counts every byte the host sends and receives (MP-7, #2287).
+## `meter` counts every byte the host sends and receives (MP-7, #2287). A test
+## may set `link` to hold incoming packets back as a slow, lossy link would (#2286).
 
 ## Ticks between state hashes sent to the clients: one a second at 60 Hz.
 const HASH_INTERVAL: int = 60
@@ -42,6 +43,8 @@ var refusals: Array[String] = []
 var error: String = ""
 ## Bytes sent and received, for the MP-7 bandwidth check (#2287).
 var meter: NetMeter = NetMeter.new()
+## Conditions every packet received, for tests; null hands them on at once.
+var link: NetLink = null
 
 var _build: String = ""
 var _connection: ENetConnection = null
@@ -95,11 +98,17 @@ func poll() -> int:
 		if type == ENetConnection.EVENT_RECEIVE:
 			var bytes: PackedByteArray = peer.get_packet()
 			meter.received(peer, bytes.size())
-			_receive(peer, bytes)
+			if link == null:
+				_receive(peer, bytes)
+			else:
+				link.push(peer, bytes)
 		elif type == ENetConnection.EVENT_DISCONNECT and _refused.has(peer):
 			_refused.erase(peer)
 		elif type == ENetConnection.EVENT_DISCONNECT and _ships.has(peer):
 			error = "client for ship %d disconnected at tick %d" % [_ships[peer], sim.tick]
+	if link != null:
+		for packet: Dictionary in link.take_due():
+			_receive(packet["peer"], packet["bytes"])
 	var stepped: int = _step_ready_ticks()
 	meter.flush()
 	_connection.flush()
