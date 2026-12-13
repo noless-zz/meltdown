@@ -220,8 +220,8 @@ func _receive(bytes: PackedByteArray) -> void:
 						% [message["protocol"], host_build, _protocol]
 			else:
 				accepted = true
-		NetMessages.TYPE_INPUT:
-			_store_input(message)
+		NetMessages.TYPE_TICK:
+			_store_tick(message)
 		NetSessionMessages.TYPE_WELCOME:
 			own_ship = message["ship"]
 			rejoin_token = message["token"]
@@ -239,18 +239,16 @@ func _receive(bytes: PackedByteArray) -> void:
 			heads.take(message["ship"], message["sequence"], message["direction"], message["map_held"])
 
 
-func _store_input(message: Dictionary) -> void:
+func _store_tick(message: Dictionary) -> void:
 	var tick: int = message["tick"]
-	var ship: int = message["ship"]
-	if tick < sim.tick or ship >= sim.ships.size():
-		error = "host relayed ship %d for tick %d while this client is at %d with %d ships" \
-				% [ship, tick, sim.tick, sim.ships.size()]
+	var inputs: Array[ShipInput] = message["inputs"]
+	if tick < sim.tick or inputs.size() != sim.ships.size():
+		error = "host relayed %d ships for tick %d while this client is at %d with %d ships" \
+				% [inputs.size(), tick, sim.tick, sim.ships.size()]
 		return
-	if not _relayed.has(tick):
-		var slots: Array = []
-		slots.resize(sim.ships.size())
-		_relayed[tick] = slots
-	_relayed[tick][ship] = message["input"]
+	var slots: Array = []
+	slots.assign(inputs)
+	_relayed[tick] = slots
 
 
 func _step_ready_ticks() -> int:

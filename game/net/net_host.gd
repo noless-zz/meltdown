@@ -24,7 +24,8 @@ extends RefCounted
 ##
 ## Tick `t` is stepped only once every client's input for `t` has arrived:
 ## guessing a missing input would fork the clients from the host. After the
-## step every client is sent each ship's applied input for `t`, and, whenever
+## step every client is sent one tick message with each ship's applied input
+## for `t` (#2350), and, whenever
 ## the tick count reaches a multiple of `HASH_INTERVAL`, the host's state hash.
 ##
 ## A head direction from a client is passed on unreliably to the others and
@@ -280,8 +281,8 @@ func _step_ready_ticks() -> int:
 				inputs[ship] = ShipInput.new()
 		sim.step(inputs)
 		stepped += 1
-		for ship: int in inputs.size():
-			_send_all(NetMessages.encode_input(applied, ship, inputs[ship]))
+		# One message per tick to each player, every ship's input in it (#2350).
+		_send_all(NetMessages.encode_tick(applied, inputs))
 		if sim.tick % HASH_INTERVAL == 0:
 			_send_all(NetMessages.encode_state_hash(sim.tick, sim.state_hash()))
 	return stepped
