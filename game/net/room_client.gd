@@ -60,17 +60,19 @@ func poll() -> void:
 			_server.send(CHANNEL, _first, ENetPacketPeer.FLAG_RELIABLE)
 		elif type == ENetConnection.EVENT_RECEIVE:
 			_receive(_server.get_packet())
-		elif type == ENetConnection.EVENT_DISCONNECT and not answered():
+		elif type == ENetConnection.EVENT_DISCONNECT and not answered() and not _first.is_empty():
 			refusal = "the room-code server closed the connection without answering"
 	_connection.flush()
 
 
-## Closes this host's room and keeps the connection, for a host that stays.
+## Closes this host's room. The server then drops the connection, as it does
+## every connection that holds no room; that is not reported as a refusal.
 func close_room() -> void:
 	if _server != null:
 		_server.send(CHANNEL, RoomMessages.encode_close(), ENetPacketPeer.FLAG_RELIABLE)
 		_connection.flush()
 	code = ""
+	_first = PackedByteArray()
 
 
 ## Disconnects; a host's room closes with it.

@@ -131,6 +131,78 @@ func test_the_service_refuses_rooms_past_its_limit() -> String:
 	return problem
 
 
+func test_a_joiner_is_dropped_after_its_answer() -> String:
+	var service: RoomService = _start()
+	if service == null:
+		return "the service could not open a port"
+	var host: RoomClient = RoomClient.new()
+	var joiner: RoomClient = RoomClient.new()
+	var problem: String = _register(service, host)
+	if problem.is_empty():
+		problem = _join(service, joiner, host.code, [host])
+	if problem.is_empty() and not _wait(service, [host, joiner], func() -> bool: return not joiner._server.is_active()):
+		problem = "the joiner's connection stayed open after its answer"
+	if problem.is_empty() and joiner.port != GAME_PORT:
+		problem = "the joiner lost its answer: '%s'" % joiner.refusal
+	if problem.is_empty() and not host._server.is_active():
+		problem = "the host holding a room was dropped"
+	host.stop()
+	joiner.stop()
+	service.stop()
+	return problem
+
+
+func test_a_host_can_register_after_many_joiners_that_never_leave() -> String:
+	var service: RoomService = _start(2)
+	if service == null:
+		return "the service could not open a port"
+	var problem: String = ""
+	# More joiners than the socket's spare slots; none disconnects itself.
+	var joiners: Array[RoomClient] = []
+	for i: int in RoomService.EXTRA_PEERS + 8:
+		var joiner: RoomClient = RoomClient.new()
+		joiners.append(joiner)
+		# Earlier joiners keep polling, as real clients do, so they see the drop.
+		problem = _join(service, joiner, "WWWWW", joiners.slice(0, i))
+		if problem.is_empty() and not joiner.refusal.begins_with("no room has the code WWWWW"):
+			problem = "joiner %d was answered '%s'" % [i, joiner.refusal]
+		if not problem.is_empty():
+			break
+	if problem.is_empty():
+		problem = _register(service, RoomClient.new())
+	for joiner: RoomClient in joiners:
+		joiner.stop()
+	service.stop()
+	return problem
+
+
+func test_a_refused_host_is_dropped_and_a_host_cannot_join() -> String:
+	var service: RoomService = _start(1)
+	if service == null:
+		return "the service could not open a port"
+	var first: RoomClient = RoomClient.new()
+	var second: RoomClient = RoomClient.new()
+	var problem: String = _register(service, first)
+	if problem.is_empty():
+		second.register("127.0.0.1", service.port, GAME_PORT)
+		if not _wait(service, [first, second], second.answered):
+			problem = "the second register was not answered"
+	if problem.is_empty() and not _wait(service, [first, second], func() -> bool: return not second._server.is_active()):
+		problem = "the refused host's connection stayed open"
+	if problem.is_empty():
+		first._server.send(RoomClient.CHANNEL, RoomMessages.encode_join(first.code), ENetPacketPeer.FLAG_RELIABLE)
+		if not _wait(service, [first], func() -> bool: return not first.refusal.is_empty()):
+			problem = "the host's join was not answered"
+		elif first.refusal != "a host cannot join a room":
+			problem = "the host's join was answered '%s'" % first.refusal
+		elif service.registry.open_rooms() != 1 or not first._server.is_active():
+			problem = "a host's join changed its room: %s" % [service.events]
+	first.stop()
+	second.stop()
+	service.stop()
+	return problem
+
+
 func test_the_server_launch_answers_room_codes() -> String:
 	var launched: ServerMain = ServerMain.new()
 	var options: ServerOptions = ServerOptions.parse(PackedStringArray(["--rooms", "--max-rooms", "4"]))

@@ -8,8 +8,11 @@ extends RefCounted
 ## close or its connection drops. Like `NetHost` it uses ENet directly, holds
 ## no nodes and runs only when `poll` is called with the time (ARC-1).
 ##
-## Each peer is answered and then left to disconnect itself; a host keeps its
-## connection open for as long as its room should stay open.
+## A host keeps its connection open for as long as its room should stay open.
+## Every other connection gets one answer and is then dropped, and anything it
+## sends after that is ignored: the port faces the internet, so idle joiners
+## must not fill the socket's slots, and one connection must not walk the code
+## space by asking again and again (#2294 review).
 
 const CHANNEL: int = 0
 ## ENet peers the socket accepts at once: every room's host plus joiners asking.
@@ -26,6 +29,8 @@ var _connection: ENetConnection = null
 ## Peer to the owner id the registry knows it by.
 var _owners: Dictionary[ENetPacketPeer, int] = {}
 var _next_owner: int = 1
+## Peers that hold no room, were answered and are being dropped.
+var _dropping: Dictionary[ENetPacketPeer, bool] = {}
 
 
 func _init(p_registry: RoomRegistry) -> void:
@@ -59,10 +64,16 @@ func poll(now: float) -> void:
 			break
 		var peer: ENetPacketPeer = event[1]
 		if type == ENetConnection.EVENT_RECEIVE:
-			_receive(peer, peer.get_packet(), now)
-		elif type == ENetConnection.EVENT_DISCONNECT and _owners.has(peer):
-			_closed(registry.close_owner(_owners[peer]), "its host left")
-			_owners.erase(peer)
+			var bytes: PackedByteArray = peer.get_packet()
+			if not _dropping.has(peer):
+				_receive(peer, bytes, now)
+				if not _owners.has(peer):
+					_drop(peer)
+		elif type == ENetConnection.EVENT_DISCONNECT:
+			_dropping.erase(peer)
+			if _owners.has(peer):
+				_closed(registry.close_owner(_owners[peer]), "its host left")
+				_owners.erase(peer)
 	# Rooms past their lifetime go when a register or a join next meets them
 	# (`RoomRegistry`), so a joiner hears "expired" rather than "no room".
 	_connection.flush()
@@ -86,14 +97,19 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray, now: float) -> void:
 			if not _owners.has(peer):
 				_owners[peer] = _next_owner
 				_next_owner += 1
+			_closed(registry.close_owner(_owners[peer]), "its host registered again")
 			var opened: Dictionary = registry.register(_owners[peer], peer.get_remote_address(),
 					message["port"], now)
 			if opened.has("error"):
+				_owners.erase(peer)  # Holds no room, so it is dropped after this answer.
 				_send(peer, RoomMessages.encode_refused(opened["error"]))
 			else:
 				events.append("room %s opened" % opened["code"])
 				_send(peer, RoomMessages.encode_room(opened["code"]))
 		RoomMessages.TYPE_JOIN:
+			if _owners.has(peer):
+				_send(peer, RoomMessages.encode_refused("a host cannot join a room"))
+				return
 			var found: Dictionary = registry.lookup(message["code"], now)
 			if found.has("error"):
 				_send(peer, RoomMessages.encode_refused(found["error"]))
@@ -102,8 +118,15 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray, now: float) -> void:
 		RoomMessages.TYPE_CLOSE:
 			if _owners.has(peer):
 				_closed(registry.close_owner(_owners[peer]), "its host closed it")
+				_owners.erase(peer)
 		_:
 			_send(peer, RoomMessages.encode_refused("that packet is not for the room server"))
+
+
+## Lets the answer go out first, then disconnects.
+func _drop(peer: ENetPacketPeer) -> void:
+	_dropping[peer] = true
+	peer.peer_disconnect_later()
 
 
 func _closed(code: String, why: String) -> void:
