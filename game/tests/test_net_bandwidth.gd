@@ -7,6 +7,7 @@ extends RefCounted
 ## The rates are per simulated second, so a slow test machine does not change
 ## them. The headset estimate is `NetMeter.per_tick_bytes` (one flush a tick);
 ## the worst case, every message in its own datagram, is printed beside it.
+## The four-player run also sends every player's head direction (#2305).
 
 const SHIP: String = "res://data/ships/default_ship.json"
 const SEED: int = 2287
@@ -145,6 +146,7 @@ func test_four_players_stay_under_the_mp7_upstream_limits() -> String:
 	var clients: Array[NetClient] = []
 	for i: int in PLAYERS:
 		var client: NetClient = NetClient.new(_sim(), BusyPilot.new(), "client-%d" % i)
+		client.head_source = func() -> Vector3: return Vector3(0.3, -0.1, -1.0)
 		if client.connect_to(host.port) != OK:
 			_stop(host, clients)
 			return "client %d could not start connecting: %s" % [i, client.error]
@@ -156,6 +158,7 @@ func test_four_players_stay_under_the_mp7_upstream_limits() -> String:
 	host.meter.reset()
 	for client: NetClient in clients:
 		client.meter.reset()
+		client.heads_sent = 0
 	if problem.is_empty() and not _run_until(host, clients, func() -> bool:
 			return host.sim.tick >= start + TICKS):
 		problem = "%d ticks did not finish in %d ms (host at %d)" % [TICKS, TIME_LIMIT_MSEC, host.sim.tick]
@@ -183,12 +186,16 @@ func _check_rates(host: NetHost, clients: Array[NetClient], ticks: int) -> Strin
 	var problem: String = ""
 	for i: int in clients.size():
 		var meter: NetMeter = clients[i].meter
+		var heads: int = clients[i].heads_sent
+		var inputs: int = meter.messages_sent - heads
 		# Inputs run ahead of the tick by INPUT_LEAD, so allow that many extra.
-		if meter.messages_sent < ticks or meter.messages_sent > ticks + NetClient.INPUT_LEAD:
-			problem = "client %d sent %d inputs in %d ticks" % [i, meter.messages_sent, ticks]
-		elif meter.payload_sent != meter.messages_sent * NetMessages.INPUT_AIM_SIZE:
-			problem = "client %d sent %d payload bytes for %d aimed inputs" % [
-					i, meter.payload_sent, meter.messages_sent]
+		if inputs < ticks or inputs > ticks + NetClient.INPUT_LEAD:
+			problem = "client %d sent %d inputs in %d ticks" % [i, inputs, ticks]
+		elif heads < ticks / NetHeads.INTERVAL_TICKS or heads > ticks / NetHeads.INTERVAL_TICKS + 1:
+			problem = "client %d sent %d heads in %d ticks" % [i, heads, ticks]
+		elif meter.payload_sent != inputs * NetMessages.INPUT_AIM_SIZE + heads * NetSessionMessages.HEAD_SIZE:
+			problem = "client %d sent %d payload bytes for %d aimed inputs and %d heads" % [
+					i, meter.payload_sent, inputs, heads]
 		var rate: float = NetMeter.kbps(meter.per_tick_bytes(ticks), ticks)
 		print("  client %d upstream: %.1f kbps (worst case %.1f, limit %.0f)" % [
 				i, rate, NetMeter.kbps(meter.worst_case_bytes(), ticks), CLIENT_LIMIT_KBPS])
@@ -197,8 +204,10 @@ func _check_rates(host: NetHost, clients: Array[NetClient], ticks: int) -> Strin
 	var host_rate: float = NetMeter.kbps(host.meter.per_tick_bytes(ticks), ticks)
 	print("  host upstream with %d clients: %.1f kbps (worst case %.1f, limit %.0f)" % [
 			PLAYERS, host_rate, NetMeter.kbps(host.meter.worst_case_bytes(), ticks), HOST_LIMIT_KBPS])
-	# Every tick the host relays each player's input to every player.
-	var relays: int = ticks * PLAYERS * PLAYERS
+	# Every tick the host relays each player's input to every player, and each
+	# head to the other players.
+	var relays: int = ticks * PLAYERS * PLAYERS \
+			+ ticks / NetHeads.INTERVAL_TICKS * PLAYERS * (PLAYERS - 1)
 	if problem.is_empty() and host.meter.messages_sent < relays:
 		problem = "host sent %d messages in %d ticks, expected at least %d relays" % [
 				host.meter.messages_sent, ticks, relays]

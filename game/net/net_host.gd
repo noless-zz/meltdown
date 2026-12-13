@@ -27,6 +27,9 @@ extends RefCounted
 ## step every client is sent each ship's applied input for `t`, and, whenever
 ## the tick count reaches a multiple of `HASH_INTERVAL`, the host's state hash.
 ##
+## A head direction from a client is passed on unreliably to the others and
+## kept in `heads`; it never reaches the sim or the hash (#2305).
+##
 ## `meter` counts every byte the host sends and receives (MP-7, #2287). A test
 ## may set `link` to hold incoming packets back as a slow, lossy link would (#2286).
 
@@ -60,6 +63,8 @@ var link: NetLink = null
 var slots: NetSlots = null
 ## Players who dropped and came back, in order.
 var rejoins: int = 0
+## Every player's newest head direction (#2305).
+var heads: NetHeads = NetHeads.new()
 
 var _build: String = ""
 var _connection: ENetConnection = null
@@ -165,6 +170,8 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 	if message.has("error"):
 		error = "ship %d sent a bad packet: %s" % [_ships[peer], message["error"]]
 		return
+	if message["type"] == NetSessionMessages.TYPE_HEAD:
+		_relay_head(peer, message)
 	if message["type"] != NetMessages.TYPE_INPUT:
 		return
 	var tick: int = message["tick"]
@@ -295,6 +302,17 @@ func _send_all(bytes: PackedByteArray) -> void:
 			_send(peer, bytes)
 
 
-func _send(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
+func _send(peer: ENetPacketPeer, bytes: PackedByteArray, flags: int = ENetPacketPeer.FLAG_RELIABLE) -> void:
 	meter.sent(peer, bytes.size())
-	peer.send(CHANNEL, bytes, ENetPacketPeer.FLAG_RELIABLE)
+	peer.send(CHANNEL, bytes, flags)
+
+
+## As with inputs, the connection names the ship. A stale head is not passed on.
+func _relay_head(peer: ENetPacketPeer, message: Dictionary) -> void:
+	var ship: int = _ships[peer]
+	if not heads.take(ship, message["sequence"], message["direction"]):
+		return
+	var bytes: PackedByteArray = NetSessionMessages.encode_head(ship, message["sequence"], message["direction"])
+	for other: ENetPacketPeer in _clients:
+		if other != null and other != peer:
+			_send(other, bytes, ENetPacketPeer.FLAG_UNSEQUENCED)

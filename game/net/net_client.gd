@@ -13,6 +13,10 @@ extends RefCounted
 ## host's, is replaced by the agreed state the host sends, and it carries on
 ## from that tick (#2303, MP-8).
 ##
+## With a `head_source` the player's head direction goes out beside the inputs,
+## in its own small unreliable message every `NetHeads.INTERVAL_TICKS`, and
+## the other players' heads land in `heads`; neither touches `sim` (#2305).
+##
 ## Every state hash the host sends is compared with this sim's hash at the same
 ## tick; a difference is recorded in `desyncs` with the tick. Like `NetHost`,
 ## it uses ENet directly, holds no nodes and runs only when `poll` is called
@@ -53,6 +57,12 @@ var rejoined_at: int = -1
 var prediction: ClientPrediction = null
 ## Conditions every packet received, for tests (#2286); null hands them on at once.
 var link: NetLink = null
+## Returns where the player looks, a `Vector3` in the ship's frame; unset sends none.
+var head_source: Callable = Callable()
+## The other players' newest head directions, from the host (#2305).
+var heads: NetHeads = NetHeads.new()
+## Head messages sent.
+var heads_sent: int = 0
 
 var _input_source: ShipInputSource
 var _build: String = ""
@@ -119,6 +129,7 @@ func tick_local() -> bool:
 		error = "input for tick %d does not fit a packet" % prediction.local_tick
 		return false
 	_send(bytes)
+	_send_head(prediction.local_tick)
 	prediction.apply_own(input)
 	return true
 
@@ -222,6 +233,8 @@ func _receive(bytes: PackedByteArray) -> void:
 			_losses[message["tick"]].append(message["ship"])
 		NetMessages.TYPE_STATE_HASH:
 			_hashes.host(message["tick"], message["hash"])
+		NetSessionMessages.TYPE_HEAD:
+			heads.take(message["ship"], message["sequence"], message["direction"])
 
 
 func _store_input(message: Dictionary) -> void:
@@ -283,28 +296,30 @@ func _send_inputs() -> void:
 			error = "input for tick %d does not fit a packet" % _next_send_tick
 			return
 		_send(bytes)
+		_send_head(_next_send_tick)
 		_next_send_tick += 1
 
 
-func _send(bytes: PackedByteArray) -> void:
+func _send(bytes: PackedByteArray, flags: int = ENetPacketPeer.FLAG_RELIABLE) -> void:
 	meter.sent(_host, bytes.size())
-	_host.send(NetHost.CHANNEL, bytes, ENetPacketPeer.FLAG_RELIABLE)
+	_host.send(NetHost.CHANNEL, bytes, flags)
+
+
+## The head rides with the input of every due tick, numbered by that tick so a
+## late one is ignored; unsequenced, so a lost one is never waited for.
+func _send_head(tick: int) -> void:
+	if not head_source.is_valid() or not NetHeads.due(tick):
+		return
+	_send(NetSessionMessages.encode_head(0, tick, head_source.call()), ENetPacketPeer.FLAG_UNSEQUENCED)
+	heads_sent += 1
 
 
 func _on_disconnect(reason: int) -> void:
 	disconnected = true
 	accepted = false
 	if refusal.is_empty():
-		match reason:
-			NetHost.REFUSED_PROTOCOL:
-				refusal = "host refused: protocol version mismatch"
-			NetHost.REFUSED_FULL:
-				refusal = "host refused: every ship already has a client"
-			NetHost.REFUSED_NOT_HELLO:
-				refusal = "host refused: the first packet was not a hello"
-			NetHost.REFUSED_REJOIN:
-				refusal = "host refused: the ship cannot be taken back"
-			_:
-				error = "disconnected from the host at tick %d" % sim.tick
+		refusal = NetSessionMessages.refusal_text(reason)
+		if refusal.is_empty():
+			error = "disconnected from the host at tick %d" % sim.tick
 	_connection.destroy()
 	_connection = null

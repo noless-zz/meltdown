@@ -10,16 +10,20 @@ extends RefCounted
 ## rejoin, client to host right after its hello: type, ship (u8), token (u32).
 ## state, host to a rejoined client: type, tick (u32), `SimWire` bytes.
 ## ship_lost, host to clients, before that tick's inputs: type, tick (u32), ship (u8).
+## head, client to host and host to the others, unreliable (#2305): type, ship
+## (u8), sequence (u32), direction in the ship's frame (3 x s16, `NetHeads`).
 
 const TYPE_WELCOME: int = 4
 const TYPE_REJOIN: int = 5
 const TYPE_STATE: int = 6
 const TYPE_SHIP_LOST: int = 7
+const TYPE_HEAD: int = 8
 
 const WELCOME_SIZE: int = 6
 const REJOIN_SIZE: int = 6
 const STATE_HEADER_SIZE: int = 5
 const SHIP_LOST_SIZE: int = 6
+const HEAD_SIZE: int = 12
 ## A state larger than this is refused rather than sent: ENet would carry it,
 ## but a sim this big means something is wrong.
 const MAX_STATE_BYTES: int = 4 * 1024 * 1024
@@ -57,8 +61,25 @@ static func encode_ship_lost(tick: int, ship: int) -> PackedByteArray:
 	return bytes
 
 
+## Empty if the ship or sequence does not fit. A client sends 0 as the ship:
+## the host fills it in from the connection.
+static func encode_head(ship: int, sequence: int, direction: Vector3) -> PackedByteArray:
+	if ship < 0 or ship > NetMessages.MAX_SHIP_INDEX or sequence < 0 or sequence > NetMessages.MAX_TICK:
+		return PackedByteArray()
+	var q: Vector3i = NetHeads.quantize(direction)
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(HEAD_SIZE)
+	bytes.encode_u8(0, TYPE_HEAD)
+	bytes.encode_u8(1, ship)
+	bytes.encode_u32(2, sequence)
+	for axis: int in 3:
+		bytes.encode_s16(6 + axis * 2, q[axis])
+	return bytes
+
+
 ## welcome and rejoin: `type`, `ship`, `token`. state: `type`, `tick`,
-## `state`. ship_lost: `type`, `tick`, `ship`. Otherwise `error`.
+## `state`. ship_lost: `type`, `tick`, `ship`. head: `type`, `ship`, `sequence`,
+## `direction` (a unit `Vector3`). Otherwise `error`.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	var type: int = bytes.decode_u8(0)
 	match type:
@@ -80,6 +101,15 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			if not size_error.is_empty():
 				return {"error": size_error}
 			return {"type": type, "tick": bytes.decode_u32(1), "ship": bytes.decode_u8(5)}
+		TYPE_HEAD:
+			var size_error: String = NetMessages._size_error("head", bytes.size(), HEAD_SIZE)
+			if not size_error.is_empty():
+				return {"error": size_error}
+			var q: Vector3i = Vector3i(bytes.decode_s16(6), bytes.decode_s16(8), bytes.decode_s16(10))
+			if q == Vector3i.ZERO:
+				return {"error": "head direction is zero"}
+			return {"type": type, "ship": bytes.decode_u8(1), "sequence": bytes.decode_u32(2),
+				"direction": NetHeads.unquantize(q)}
 	return {"error": "unknown message type %d" % type}
 
 
@@ -92,3 +122,18 @@ static func _ship_and_token(type: int, ship: int, token: int) -> PackedByteArray
 	bytes.encode_u8(1, ship)
 	bytes.encode_u32(2, token)
 	return bytes
+
+
+## What a client tells its player when the host disconnects it with `reason`;
+## empty for an ordinary disconnect.
+static func refusal_text(reason: int) -> String:
+	match reason:
+		NetHost.REFUSED_PROTOCOL:
+			return "host refused: protocol version mismatch"
+		NetHost.REFUSED_FULL:
+			return "host refused: every ship already has a client"
+		NetHost.REFUSED_NOT_HELLO:
+			return "host refused: the first packet was not a hello"
+		NetHost.REFUSED_REJOIN:
+			return "host refused: the ship cannot be taken back"
+	return ""
