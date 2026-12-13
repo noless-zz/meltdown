@@ -2,7 +2,9 @@
 """The skin workbench window: list the surfaces, choose a recipe, edit and save prompts (#2199, SKN-4, SKN-5).
 
 Part 1 of the owner's request #2180: one window on his PC instead of typed commands.
-Running a surface (#2200) and preview and push (#2201) come in later parts.
+Part 2 (#2200): Run makes the chosen surface (or every slot) through skin_workbench.py's
+own main(), off the window's thread, and shows each new picture. Preview and push
+(#2201) come in a later part.
 
 Only drawing lives here; reading and writing prompts and recipes, listing slots and
 images and checking a pack name are in tools/skin_window_model.py, which CI tests.
@@ -12,7 +14,9 @@ Start it by double-clicking tools\\skin_window.cmd, or: python3 tools/skin_windo
 """
 
 import os
+import queue
 import sys
+import threading
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -72,7 +76,15 @@ class SkinWindow:
 		self.prompt_box = self.edit_box(right, "Prompt (the \"## Prompt\" block of the slot's prompt file)", 5)
 		self.shared_box = self.edit_box(right, "Recipe's shared words (every slot)", 3)
 		self.words_box = self.edit_box(right, "Recipe's words for this slot", 3)
-		ttk.Button(right, text="Save", command=self.on_save).pack(side="top", anchor="e", pady=6)
+		buttons = ttk.Frame(right)
+		buttons.pack(side="top", fill="x", pady=6)
+		ttk.Button(buttons, text="Save", command=self.on_save).pack(side="right")
+		self.run_all_button = ttk.Button(buttons, text="Run every slot", command=lambda: self.on_run(True))
+		self.run_all_button.pack(side="right", padx=4)
+		self.run_button = ttk.Button(buttons, text="Run", command=lambda: self.on_run(False), default="active")
+		self.run_button.pack(side="right", padx=4)
+		self.lines = queue.Queue()
+		self.running = False
 		self.refresh_images()
 		if hasattr(self, "status_text"):
 			self.status.set(self.status_text)
@@ -155,6 +167,48 @@ class SkinWindow:
 			self.status.set("; ".join(lines))
 		except model.WindowError as error:
 			self.status.set(str(error))
+
+	def on_run(self, every_slot):
+		if self.running:
+			return
+		if not every_slot and not self.slot:
+			self.status.set("Choose a surface first, or Run every slot.")
+			return
+		argv = model.run_argv(self.pack.get().strip(), self.recipe.get(), "" if every_slot else self.slot)
+		self.running = True
+		for button in (self.run_button, self.run_all_button):
+			button.state(["disabled"])
+		self.status.set("Starting %s ..." % ("every slot" if every_slot else self.slot))
+		# Off the window's thread, so the window keeps answering while ComfyUI works.
+		threading.Thread(target=self.run_in_background, args=(argv,), daemon=True).start()
+		self.root.after(100, self.drain)
+
+	def run_in_background(self, argv):
+		code, problem = model.run_slots(argv, lambda line: self.lines.put(("line", line)))
+		self.lines.put(("done", (code, problem)))
+
+	def drain(self):
+		"""Shows what the run said since the last look; tkinter is only touched here, on its own thread."""
+		while True:
+			try:
+				kind, value = self.lines.get_nowait()
+			except queue.Empty:
+				self.root.after(100, self.drain)
+				return
+			if kind == "line":
+				progress = model.progress_status(value)
+				if progress:
+					self.status.set(progress)
+				if model.saved_slot(value):
+					self.refresh_images()
+				continue
+			code, problem = value
+			self.running = False
+			for button in (self.run_button, self.run_all_button):
+				button.state(["!disabled"])
+			self.refresh_images()
+			self.status.set(problem if code else "Done: the pack is in %s." % self.folder)
+			return
 
 
 def main():
