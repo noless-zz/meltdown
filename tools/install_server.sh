@@ -101,7 +101,7 @@ Group=$service_user
 StateDirectory=meltdown
 WorkingDirectory=/var/lib/meltdown
 Environment=HOME=/var/lib/meltdown
-ExecStart=$install_dir/$binary_name --headless
+ExecStart=$install_dir/$binary_name --headless -- --rooms
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
