@@ -16,12 +16,18 @@ extends RefCounted
 ## Pure: it reads copies and writes nothing (ARC-1, MP-2).
 
 
+## Mixes built since the program started; read by tests only.
+static var mixes_made: int = 0
+
+
 ## The voices for `robots` (session copies, in the simulation's order) heard at
 ## `listener` in `walls`, nearest first. A null `walls` muffles nothing.
 static func pick(table: RobotVoiceTable, robots: Array[RobotState], listener: Vector3,
 		walls: BoxUnion) -> Array[RobotVoiceMix]:
-	var around: Array[BoxBounds] = boxes_holding(walls, listener)
-	var candidates: Array[RobotVoiceMix] = []
+	# Only the voices that sound are built (#2237): a full room has many robots
+	# in range and few voices, and a mix per robot every frame was waste.
+	var in_range: Array[int] = []
+	var distances: Array[float] = []
 	for index: int in robots.size():
 		var robot: RobotState = robots[index]
 		if robot == null or robot.def == null or robot.hull <= 0.0:
@@ -32,11 +38,27 @@ static func pick(table: RobotVoiceTable, robots: Array[RobotState], listener: Ve
 		var distance: float = robot.position.distance_to(listener)
 		if distance > row.range_m:
 			continue
-		candidates.append(_mix(table, row, robot, index, distance, walls != null and not _shares_box(around, robot.position)))
-	candidates.sort_custom(_nearer)
-	if candidates.size() > table.max_voices:
-		candidates.resize(table.max_voices)
-	return candidates
+		in_range.append(index)
+		distances.append(distance)
+	var chosen: Array[RobotVoiceMix] = []
+	if in_range.is_empty():
+		return chosen
+	var around: Array[BoxBounds] = boxes_holding(walls, listener)
+	var taken: Array[bool] = []
+	taken.resize(in_range.size())
+	taken.fill(false)
+	for _voice: int in mini(table.max_voices, in_range.size()):
+		# Nearest not yet taken; `in_range` runs in index order, so a strict
+		# `<` gives a tie to the lower index, as the sort did.
+		var best: int = -1
+		for candidate: int in in_range.size():
+			if not taken[candidate] and (best < 0 or distances[candidate] < distances[best]):
+				best = candidate
+		taken[best] = true
+		var robot: RobotState = robots[in_range[best]]
+		chosen.append(_mix(table, table.voice(robot.def.id), robot, in_range[best], distances[best],
+			walls != null and not _shares_box(around, robot.position)))
+	return chosen
 
 
 ## Whether a wall may stand between `a` and `b` in `walls`: no box holds both.
@@ -72,6 +94,7 @@ static func _shares_box(boxes: Array[BoxBounds], point: Vector3) -> bool:
 
 static func _mix(table: RobotVoiceTable, row: RobotVoiceRow, robot: RobotState, index: int,
 		distance: float, is_muffled: bool) -> RobotVoiceMix:
+	mixes_made += 1
 	var mix: RobotVoiceMix = RobotVoiceMix.new()
 	mix.robot_index = index
 	mix.type_id = row.id
@@ -83,9 +106,3 @@ static func _mix(table: RobotVoiceTable, row: RobotVoiceRow, robot: RobotState, 
 	mix.heard_db = mix.player_db + falloff_db(distance, table.reference_m)
 	mix.pitch = row.pitch_for(robot.velocity.length(), robot.def.max_speed)
 	return mix
-
-
-static func _nearer(a: RobotVoiceMix, b: RobotVoiceMix) -> bool:
-	if a.distance != b.distance:
-		return a.distance < b.distance
-	return a.robot_index < b.robot_index
