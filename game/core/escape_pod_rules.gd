@@ -1,14 +1,15 @@
 class_name EscapePodRules
 extends RefCounted
 
-## The numbers of a co-op escape pod (COOP-3, ARC-4), read from
+## The numbers of a co-op escape pod and its repair point (COOP-3, ARC-4), read from
 ## `data/coop/pod.json`. Core opens no files, so the caller hands the text to
 ## `parse_json` and the rules to `EscapePods.install`.
 
 ## Every key of the data file; all are required and no others are allowed.
-const KEYS: Array[String] = ["radius", "tow_reach", "tow_speed", "trail"]
+const KEYS: Array[String] = ["radius", "tow_reach", "tow_speed", "trail", "repair_reach",
+	"restore_hull"]
 ## Upper limits, same order as `KEYS`.
-const LIMITS: Array[float] = [5.0, 50.0, 200.0, 30.0]
+const LIMITS: Array[float] = [5.0, 50.0, 200.0, 30.0, 50.0, 1.0]
 
 ## The pod's size, metres, for the view and the tow.
 var radius: float = 0.6
@@ -18,6 +19,10 @@ var tow_reach: float = 6.0
 var tow_speed: float = 18.0
 ## How far behind the towing ship's centre a towed pod rides, metres.
 var trail: float = 3.0
+## How near a towed pod has to come to the repair point to be restored, metres (#2301).
+var repair_reach: float = 4.0
+## The share of its maximum hull a restored ship comes back with, above 0 and at most 1.
+var restore_hull: float = 0.5
 ## Set by `parse_json` when the text was rejected; empty otherwise.
 var error: String = ""
 
@@ -53,11 +58,13 @@ static func parse_json(text: String) -> EscapePodRules:
 	rules.tow_reach = values[1]
 	rules.tow_speed = values[2]
 	rules.trail = values[3]
+	rules.repair_reach = values[4]
+	rules.restore_hull = values[5]
 	return rules
 
 
 func values_hash() -> int:
-	return hash(["pod", radius, tow_reach, tow_speed, trail])
+	return hash(["pod", radius, tow_reach, tow_speed, trail, repair_reach, restore_hull])
 
 
 static func _rejected(reason: String) -> EscapePodRules:
