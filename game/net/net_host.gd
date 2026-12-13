@@ -129,7 +129,7 @@ func poll() -> int:
 			meter.received(peer, bytes.size(), event[3] != NetVoice.CHANNEL)
 			if event[3] == NetVoice.CHANNEL:
 				if _ships.has(peer):
-					voice.relay(peer, _ships[peer], _clients, meter, bytes)
+					voice.relay(peer, _ships[peer], _clients, meter, bytes, sim.tick)
 			elif link == null:
 				_receive(peer, bytes)
 			else:

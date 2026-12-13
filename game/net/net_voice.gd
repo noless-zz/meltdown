@@ -18,6 +18,14 @@ const CHANNELS: int = 2
 ## Unreliable and sequenced within the channel: ENet drops a frame that
 ## arrives after a newer one, which a listener would drop anyway.
 const FLAGS: int = 0
+## Each speaker's frames the host passes on, counted in host ticks: one
+## talker's real rate, plus a short burst for frames that arrive bunched up.
+## The host fans every frame out to three players, so a flooding peer would
+## otherwise multiply its own traffic by three against MP-7's host limit.
+const BURST_FRAMES: int = 10
+## A speaker earns `FRAMES_PER_SECOND` credit a tick and spends this a frame.
+const CREDIT_PER_FRAME: int = NetMeter.TICKS_PER_SECOND
+const CREDIT_LIMIT: int = BURST_FRAMES * CREDIT_PER_FRAME
 
 ## What this end received to play (clients only).
 var inbox: VoiceInbox = VoiceInbox.new()
@@ -25,8 +33,13 @@ var inbox: VoiceInbox = VoiceInbox.new()
 var sent: int = 0
 ## Frames dropped because they were not voice frames.
 var refused: int = 0
+## Frames dropped because their speaker was over budget.
+var over_budget: int = 0
 
 var _sequence: int = 0
+## Host: each ship's unspent credit, and the tick it was last topped up.
+var _credit: Dictionary[int, int] = {}
+var _credit_tick: Dictionary[int, int] = {}
 
 
 ## Client: sends one Opus frame of this player's voice to the host. Returns
@@ -46,16 +59,32 @@ func hear(bytes: PackedByteArray, own_ship: int) -> void:
 	inbox.take(bytes)
 
 
-## Host: passes a frame from `ship`'s player at `from` to every other player.
+## Host: passes a frame from `ship`'s player at `from` to every other player,
+## if that ship is within its budget at host tick `tick`.
 func relay(from: ENetPacketPeer, ship: int, clients: Array[ENetPacketPeer], meter: NetMeter,
-		bytes: PackedByteArray) -> void:
+		bytes: PackedByteArray, tick: int) -> void:
 	if VoiceMessages.decode(bytes).has("error"):
 		refused += 1
+		return
+	if not _spend(ship, tick):
+		over_budget += 1
 		return
 	var labelled: PackedByteArray = VoiceMessages.from_ship(bytes, ship)
 	for peer: ENetPacketPeer in clients:
 		if peer != null and peer != from:
 			_send(peer, meter, labelled)
+
+
+func _spend(ship: int, tick: int) -> bool:
+	var credit: int = _credit.get(ship, CREDIT_LIMIT)
+	var since: int = maxi(0, tick - _credit_tick.get(ship, tick))
+	credit = mini(CREDIT_LIMIT, credit + since * VoiceMessages.FRAMES_PER_SECOND)
+	_credit_tick[ship] = tick
+	if credit < CREDIT_PER_FRAME:
+		_credit[ship] = credit
+		return false
+	_credit[ship] = credit - CREDIT_PER_FRAME
+	return true
 
 
 func _send(peer: ENetPacketPeer, meter: NetMeter, bytes: PackedByteArray) -> void:

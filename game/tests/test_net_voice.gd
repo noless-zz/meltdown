@@ -114,6 +114,48 @@ func test_four_talking_players_stay_under_the_mp7_upstream_limits() -> String:
 			host_rate, HOST_LIMIT_KBPS, host.voice.sent])
 	if problem.is_empty() and host_rate >= HOST_LIMIT_KBPS:
 		problem = "the host sends %.1f kbps with four talking, over MP-7's %.0f" % [host_rate, HOST_LIMIT_KBPS]
+	if problem.is_empty() and host.voice.over_budget > 0:
+		problem = "the host dropped %d frames of players talking at the normal rate" % host.voice.over_budget
+	_stop(host, clients)
+	return problem
+
+
+func test_one_player_flooding_voice_is_held_to_one_talkers_rate() -> String:
+	var session: Array = _start(3, false)
+	if session.is_empty():
+		return "the three-player session did not start"
+	var host: NetHost = session[0]
+	var clients: Array[NetClient] = []
+	clients.assign(session[1])
+	var flooder: NetClient = _flying(clients, 0)
+	var frame: PackedByteArray = PackedByteArray()
+	frame.resize(VoiceMessages.MAX_OPUS_BYTES)
+	frame.fill(0x33)
+	var start: int = host.sim.tick
+	var flood: Callable = func() -> void:
+		for _frame: int in 20:
+			flooder.speak(frame)
+	var finished: bool = _run_until(host, clients, func() -> bool: return host.sim.tick >= start + 120, flood)
+	# Let the last frames in flight reach the host before counting.
+	for _round: int in 20:
+		host.poll()
+		OS.delay_usec(500)
+	var ticks: int = host.sim.tick - start
+	var cap: int = NetVoice.BURST_FRAMES + ceili(float(ticks + 1) * VoiceMessages.FRAMES_PER_SECOND
+			/ NetMeter.TICKS_PER_SECOND)
+	# Every frame the host passed on was the flooder's, sent to the two others.
+	var passed: int = host.voice.sent / (clients.size() - 1)
+	var problem: String = "" if finished else "the flood did not run 120 ticks in %d ms" % TIME_LIMIT_MSEC
+	if problem.is_empty():
+		problem = _check_errors(host, clients)
+	print("  flood: %d frames sent, %d passed on (cap %d over %d ticks), %d dropped" % [flooder.voice.sent,
+			passed, cap, ticks, host.voice.over_budget])
+	if problem.is_empty() and flooder.voice.sent < 4 * cap:
+		problem = "test is wrong: the flooder sent only %d frames" % flooder.voice.sent
+	elif problem.is_empty() and passed > cap:
+		problem = "the host passed on %d of the flooder's frames, over the cap of %d" % [passed, cap]
+	elif problem.is_empty() and (host.voice.over_budget == 0 or passed < cap / 2):
+		problem = "the host passed on %d and dropped %d, not one talker's rate" % [passed, host.voice.over_budget]
 	_stop(host, clients)
 	return problem
 
