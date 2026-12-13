@@ -37,6 +37,13 @@ func choose_station(id: String) -> void:
 	HubTextChoose.station(self, id)
 
 
+## Reads ahead one piece of what choosing station `id` asks for
+## (`HubTextKeep.read_ahead`, #2236); false, reading nothing, once all of it
+## is kept. Changes no selection and no model.
+func read_ahead(id: String) -> bool:
+	return keep.read_ahead(model, id)
+
+
 ## Back from a station to the pages, on the page shown before.
 func leave_station() -> void:
 	choose_station("")

@@ -7,7 +7,8 @@ extends RefCounted
 ##      "checks": ["no_script_errors", "checklist_at_base"]}
 ##
 ## After the replay the ship is lost and restart pressed, so the hub opens in
-## the home base room (`hub_room_check.gd`'s `judge_open_room`). With the
+## the home base room (`hub_room_check.gd`'s `judge_open_room`), and its
+## arrival fade is waited out (`wait_for_arrival`). With the
 ## shipped checklist pinned and a showing take-a-break prompt tapped away
 ## first, a tap of the menu button through the scene's own
 ## `apply_controls` and `advance_frame` must open the dev menu at the base, and
@@ -52,6 +53,13 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	var verdict: Array = HubRoomCheck.judge_open_room(main, hub, measurements)
 	if verdict[0] == AcceptanceReport.RESULT_PASS and hub.stations == null:
 		verdict = [AcceptanceReport.RESULT_FAIL, "the hub opened without stations"]
+	if verdict[0] == AcceptanceReport.RESULT_PASS:
+		# The pilot acts once the arrival fade is clear: before it, the stations'
+		# walk (#1567) still takes each into use in turn, and A on the step's
+		# action raced it (#2236).
+		var arrival: String = HubRoomCheck.wait_for_arrival(main, hub)
+		if arrival != "":
+			verdict = [AcceptanceReport.RESULT_FAIL, arrival]
 	if verdict[0] == AcceptanceReport.RESULT_PASS:
 		var kept: Array = [checklist.session, checklist.model, checklist.store.prefix]
 		checklist.session = ChecklistSession.new(checklist.checklist)

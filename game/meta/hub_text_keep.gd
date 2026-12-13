@@ -19,6 +19,12 @@ extends RefCounted
 ## branch (the page shown) and the layout's node states are read again; the
 ## rest is read on later frames, one set a frame (`renew_next`), or when it is
 ## next asked for. A tree row a screen can show is never left stale (`fresh_near`).
+##
+## The walk under the arrival fade reads what a station's opening asks for
+## ahead of it, a piece at a time (`read_ahead`, #2236): the Workbench's tree
+## rows node by node, then its layout and pages. Read in one go at the
+## Workbench's turn in the walk, they made the opening's longest frame (44 to
+## 46 ms on the headset, 22 ms headless on the desktop).
 
 const TREE_KEY: String = "craft||false"
 
@@ -37,10 +43,17 @@ var stale_nodes: Dictionary[String, bool] = {}
 ## What a build made stale and was not read again yet, in the order
 ## `renew_next` reads it: ["pages"], ["branch", branch], ["rows", key].
 var _queue: Array[Array] = []
+## Tree nodes' rows read ahead of the tree's whole set (`read_ahead`), by id,
+## and the nodes in tree order; empty once the set is kept.
+var _ahead: Dictionary = {}
+var _ahead_order: Array[String] = []
+## Pieces `read_ahead` read since this keep was made, for the tests (#2236).
+var pieces_read: int = 0
 
 
 ## Reads everything afresh on the next ask.
 func forget() -> void:
+	_drop_ahead()
 	_rows.clear()
 	_layout = {}
 	_pages = null
@@ -60,8 +73,50 @@ func rows(model: HubModel, station: String, fit_slot: String, locker: bool) -> A
 		if station == HubFitBay.STATION:
 			_rows[wanted] = HubFitBay.rows(model, fit_slot)
 		else:
-			_rows[wanted] = HubLocker.rows(model) if locker else HubStationPages.rows(model, station)
+			_rows[wanted] = HubLocker.rows(model) if locker else HubStationPages.rows(model, station, _ahead)
+		if wanted == TREE_KEY:
+			_drop_ahead()
 	return _rows[wanted]
+
+
+## Reads ahead one piece of what station `station`'s opening asks for
+## (#2236): one tree node's rows, the tree's order, a set of rows, the tree's
+## layout or the Workbench's pages. False, reading nothing, once all of it is
+## kept, so that choosing the station reads nothing. The caller spreads the
+## pieces over frames. Reads only; the model is not changed (MP-2).
+func read_ahead(model: HubModel, station: String) -> bool:
+	if not _read_piece(model, station):
+		return false
+	pieces_read += 1
+	return true
+
+
+func _read_piece(model: HubModel, station: String) -> bool:
+	var tree: bool = HubCraftTree.shows(model, station)
+	if tree and not _rows.has(TREE_KEY):
+		if _ahead_order.is_empty():
+			_ahead_order = HubCraftTree.order(model)
+			if not _ahead_order.is_empty():
+				return true
+		for id: String in _ahead_order:
+			if not _ahead.has(id):
+				_ahead[id] = HubCraftRows.tree_node(model, id)
+				return true
+	if not _rows.has(_key(station, "", false)):
+		rows(model, station, "", false)
+		return true
+	if tree and _layout.is_empty():
+		tree_layout(model)
+		return true
+	if tree and _pages == null:
+		bench_pages(model)
+		return true
+	return false
+
+
+func _drop_ahead() -> void:
+	_ahead.clear()
+	_ahead_order.clear()
 
 
 ## The Workbench tree's layout as of the last `forget`.
@@ -97,6 +152,7 @@ func after_build(model: HubModel, built: String) -> bool:
 		return false
 	reads.clear()
 	_queue.clear()
+	_drop_ahead()  # Read before the build.
 	if _pages != null:
 		_pages = null  # The Locker's tile lines follow what is held.
 		_queue.append(["pages"])
