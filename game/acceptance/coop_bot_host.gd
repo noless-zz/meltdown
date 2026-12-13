@@ -100,6 +100,17 @@ func desyncs() -> Array[String]:
 	return found
 
 
+## The fewest state-hash checks any client made; 0 with no clients. A client
+## that never compared a hash cannot show a desync, so 0 fails the session.
+func fewest_hash_checks() -> int:
+	if clients.is_empty():
+		return 0
+	var fewest: int = clients[0].hash_checks
+	for client: NetClient in clients:
+		fewest = mini(fewest, client.hash_checks)
+	return fewest
+
+
 ## Packets the links lost at least once (resent later), over all ends.
 func lost_packets() -> int:
 	var lost: int = 0

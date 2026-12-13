@@ -130,6 +130,7 @@ static func judge_session(work: CoopHostFrames, found: Dictionary, measurements:
 	measurements["latency_msec"] = found["latency_msec"]
 	measurements["loss"] = found["loss"]
 	measurements["lost_packets"] = session.lost_packets()
+	measurements["fewest_hash_checks"] = session.fewest_hash_checks()
 	var summary: String = "%d players, %.1f ticks/s over %.0f s, host %.1f kbps, client up to %.1f kbps" % [
 		session.clients.size(), per_second, work.measured_seconds, host_kbps, client_kbps]
 	if not session.connected():
@@ -138,6 +139,9 @@ static func judge_session(work: CoopHostFrames, found: Dictionary, measurements:
 	var desyncs: Array[String] = session.desyncs()
 	if not desyncs.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "desync: %s; %s" % [desyncs[0], summary]]
+	# "No desync" means nothing unless every client compared state hashes.
+	if session.fewest_hash_checks() == 0:
+		return [AcceptanceReport.RESULT_FAIL, "a bot client made no state-hash check; %s" % summary]
 	if per_second < float(found["min_ticks_per_second"]):
 		return [AcceptanceReport.RESULT_FAIL, "the host stepped %.1f ticks/s, below %.0f; %s" % [per_second,
 			float(found["min_ticks_per_second"]), summary]]
