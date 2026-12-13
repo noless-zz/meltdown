@@ -70,6 +70,10 @@ static func judge_launch(main: Node, hub: HubWiring, measurements: Dictionary) -
 		return [AcceptanceReport.RESULT_FAIL, problem]
 	var placed: Transform3D = camera.global_transform
 	var ended: LocalSession = main.get("session")
+	# The sound counts every launch since the scene was built, and the device run flies
+	# every suite in one scene: m4's craft_and_fit and secondary_fitted launch before
+	# this (#2235, as #1878 found for aim_ray_flight). Only this press's sounds count.
+	var sounds_before: int = launch.sound.played if launch.sound != null else 0
 	_frame(main, {}, Vector2.ZERO)
 	_frame(main, A, Vector2.ZERO)
 	var seen: Dictionary = {"glow_peak": 0.0, "glow_before_dark": false, "frames": 0, "last_room_alpha": 0.0}
@@ -87,7 +91,7 @@ static func judge_launch(main: Node, hub: HubWiring, measurements: Dictionary) -
 		seen["frames"] += 1
 	measurements["launch_seconds"] = snappedf(int(seen["frames"]) * FRAME, 0.01)
 	measurements["glow_peak"] = snappedf(seen["glow_peak"], 0.01)
-	measurements["launch_sounds"] = launch.sound.played if launch.sound != null else 0
+	measurements["launch_sounds"] = launch.sound.played - sounds_before if launch.sound != null else 0
 	if main.get("session") == ended or hub.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "pressing launch did not leave the base for the level"]
 	if not seen["glow_before_dark"] or measurements["launch_sounds"] != 1:
