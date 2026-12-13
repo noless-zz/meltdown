@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Everything the skin workbench window does that is not drawing (#2199, SKN-4, SKN-5, DEV-10).
+
+Kept apart from tools/skin_window.py, and free of any tkinter import, so CI can test it
+on Linux, where tkinter may be missing, and so the window holds no logic that could drift
+from the command line: prompts are read with skin_workbench.read_prompt, recipes are
+checked with skin_recipes.problems, and a pack name is refused with the workbench's own line.
+
+A prompt save rewrites only the text inside the "## Prompt" block of
+game/data/skin_prompts/<slot>.md; every other byte of the file stays as it was. A recipe
+save rewrites tools/skin_recipes/<id>.json in the layout the recipes are kept in, changing
+only the shared words and the one slot's words.
+
+Standard library only; no service, account or key.
+"""
+
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+if TOOLS not in sys.path:
+	sys.path.insert(0, TOOLS)
+import make_skin  # noqa: E402
+import skin_recipes  # noqa: E402
+import skin_workbench  # noqa: E402
+
+SLOTS = make_skin.SLOTS_FILE
+PROMPTS = skin_workbench.PROMPTS
+RECIPES = skin_recipes.RECIPES
+SETTINGS = skin_workbench.SETTINGS
+NO_RECIPE = "(none)"
+FENCE = "```"
+
+
+class WindowError(Exception):
+	"""One plain line for the window's status bar."""
+
+
+def slot_targets(slots_path=SLOTS):
+	"""The slot targets of slots.json, in its order."""
+	data, _ = make_skin.load_slots(slots_path)
+	return list(data["targets"].keys())
+
+
+def recipe_choices(recipes_dir=RECIPES):
+	"""What the recipe chooser offers: no recipe, then every recipe id."""
+	return [NO_RECIPE] + skin_recipes.available(recipes_dir)
+
+
+def pack_name_problem(name):
+	"""The workbench's own line for a pack name it would refuse; "" when the name is fine."""
+	if not name:
+		return "Stopped: name a pack, or a recipe with --recipe"
+	if not make_skin.ID_PATTERN.match(name):
+		return "Stopped: the pack name may hold only letters, digits, _ and -: %s" % name
+	return ""
+
+
+def prompt_file(slot, prompts_dir=PROMPTS):
+	return os.path.join(prompts_dir, "%s.md" % slot)
+
+
+def read_slot_prompt(slot, prompts_dir=PROMPTS):
+	"""(prompt, negative) exactly as the workbench reads them."""
+	try:
+		return skin_workbench.read_prompt(prompt_file(slot, prompts_dir))
+	except (OSError, skin_workbench.comfy_client.WorkbenchError) as error:
+		raise WindowError(str(error)) from None
+
+
+def _prompt_span(text, name):
+	"""(start, end) of the text inside the "## Prompt" block, as read_prompt finds it."""
+	newline = "\r\n" if "\r\n" in text else "\n"
+	heading = text.find("## Prompt%s%s```text%s" % (newline, newline, newline))
+	if heading < 0:
+		raise WindowError("%s has no \"## Prompt\" block" % name)
+	start = text.find("\n", text.find("```text", heading)) + 1
+	end = text.find(FENCE, start)
+	if end < 0:
+		raise WindowError("%s has an unclosed \"## Prompt\" block" % name)
+	return start, end, newline
+
+
+def clean_words(text):
+	"""Words from an edit box: one line each, outer spaces gone."""
+	lines = [line.strip() for line in text.replace("\r\n", "\n").split("\n")]
+	return "\n".join(line for line in lines if line)
+
+
+def save_prompt(slot, prompt, prompts_dir=PROMPTS):
+	"""Writes `prompt` into the slot's "## Prompt" block and nothing else; returns the line to show."""
+	path = prompt_file(slot, prompts_dir)
+	name = os.path.basename(path)
+	prompt = clean_words(prompt)
+	if not prompt:
+		raise WindowError("the prompt for %s is empty; nothing saved" % slot)
+	if FENCE in prompt:
+		raise WindowError("the prompt may not hold ```; nothing saved")
+	try:
+		with open(path, encoding="utf-8", newline="") as handle:
+			text = handle.read()
+	except OSError as error:
+		raise WindowError(str(error)) from None
+	start, end, newline = _prompt_span(text, name)
+	new_text = text[:start] + prompt.replace("\n", newline) + newline + text[end:]
+	if new_text == text:
+		return "%s unchanged" % name
+	with open(path, "w", encoding="utf-8", newline="") as handle:
+		handle.write(new_text)
+	return "saved the prompt in %s" % name
+
+
+def _recipe_path(recipe_id, recipes_dir):
+	if recipe_id not in skin_recipes.available(recipes_dir):
+		raise WindowError("no recipe \"%s\"" % recipe_id)
+	return os.path.join(recipes_dir, "%s.json" % recipe_id)
+
+
+def _read_recipe(path):
+	try:
+		with open(path, encoding="utf-8") as handle:
+			return json.load(handle)
+	except (OSError, ValueError) as error:
+		raise WindowError("recipe %s does not read: %s" % (os.path.basename(path), error)) from None
+
+
+def recipe_words(recipe_id, slot, recipes_dir=RECIPES):
+	"""(shared words, the slot's words) of a recipe; ("", "") for no recipe."""
+	if not recipe_id or recipe_id == NO_RECIPE:
+		return "", ""
+	recipe = _read_recipe(_recipe_path(recipe_id, recipes_dir))
+	slots = recipe.get("slots") if isinstance(recipe.get("slots"), dict) else {}
+	return str(recipe.get("words", "")), str(slots.get(slot, ""))
+
+
+def save_recipe_words(recipe_id, slot, shared, words, recipes_dir=RECIPES, slots_path=SLOTS):
+	"""Writes the shared words and the slot's words; refuses a recipe the workbench would refuse."""
+	path = _recipe_path(recipe_id, recipes_dir)
+	recipe = _read_recipe(path)
+	if not isinstance(recipe.get("slots"), dict) or slot not in recipe["slots"]:
+		raise WindowError("recipe %s has no slot \"%s\"" % (recipe_id, slot))
+	shared = " ".join(clean_words(shared).split("\n"))
+	words = " ".join(clean_words(words).split("\n"))
+	if recipe.get("words") == shared and recipe["slots"][slot] == words:
+		return "recipe %s unchanged" % recipe_id
+	recipe["words"] = shared
+	recipe["slots"][slot] = words
+	found = skin_recipes.problems(recipe, recipe_id, slot_targets(slots_path), skin_recipes.banned_words())
+	if found:
+		raise WindowError("not saved: %s" % found[0])
+	with open(path, "w", encoding="utf-8", newline="\n") as handle:
+		handle.write(json.dumps(recipe, indent="\t", ensure_ascii=False) + "\n")
+	return "saved %s's words in recipe %s" % (slot, recipe_id)
+
+
+def save_slot(slot, prompt, recipe_id, shared, words, prompts_dir=PROMPTS, recipes_dir=RECIPES, slots_path=SLOTS):
+	"""Save: the prompt, then the recipe's words when a recipe is chosen; the lines to show."""
+	lines = [save_prompt(slot, prompt, prompts_dir)]
+	if recipe_id and recipe_id != NO_RECIPE:
+		lines.append(save_recipe_words(recipe_id, slot, shared, words, recipes_dir, slots_path))
+	return lines
+
+
+def out_dir(settings_path=SETTINGS):
+	"""Where the workbench puts images and packs, as it works it out."""
+	try:
+		settings = skin_workbench.load_settings(settings_path)
+	except (OSError, ValueError, skin_workbench.comfy_client.WorkbenchError) as error:
+		raise WindowError(str(error)) from None
+	return os.path.abspath(os.path.expanduser(settings["out_dir"]))
+
+
+def images_folder(pack, folder):
+	return os.path.join(folder, "%s_images" % pack)
+
+
+def slot_images(pack, folder, targets):
+	"""{slot: path} of each slot's latest picture in the pack's images folder; {} for a bad name."""
+	if pack_name_problem(pack):
+		return {}
+	images = images_folder(pack, folder)
+	found = {}
+	for slot in targets:
+		path = os.path.join(images, "%s.albedo.png" % slot)
+		if os.path.isfile(path):
+			found[slot] = path
+	return found
