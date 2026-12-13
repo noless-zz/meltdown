@@ -15,7 +15,7 @@ func test_note_sits_beside_the_marks_and_play_comes_with_a_note() -> String:
 	var before: Array[String] = model.choices()
 	model.session.set_note(0, "t1_a_1Z.wav")
 	var after: Array[String] = model.choices()
-	if before.slice(0, 4) != [ChecklistPageModel.PASS, ChecklistPageModel.FAIL, ChecklistPageModel.SKIP, ChecklistPageModel.NOTE]:
+	if before.slice(0, 4) != [ChecklistPageModel.PASS, ChecklistPageModel.FAIL, ChecklistPageModel.TBD, ChecklistPageModel.NOTE]:
 		return "choices %s" % [before]
 	if before.has(ChecklistPageModel.PLAY) or after[4] != ChecklistPageModel.PLAY:
 		return "play: before %s, after %s" % [before, after]
@@ -80,13 +80,13 @@ func test_the_session_lists_a_note_with_its_result_and_takes_it_back() -> String
 
 func test_results_without_notes_read_as_before_and_a_path_is_not_a_note() -> String:
 	var session: ChecklistSession = ChecklistFixtures.session()
-	session.mark(1, ChecklistSession.SKIP, "unclear", {"preset": 2}, "t")
+	session.mark(1, ChecklistSession.TBD, "unclear", {"preset": 2}, "t")
 	var plain: Dictionary = session.results("abc")
 	for entry: Dictionary in plain["steps"]:
 		if entry.has("note"):
 			return "a step without a note lists one: %s" % [entry]
-	if plain["format"] != 1:
-		return "the format changed to %s; the PC script reads format 1" % plain["format"]
+	if plain["format"] != ChecklistSession.FORMAT:
+		return "the format is %s, want %d" % [plain["format"], ChecklistSession.FORMAT]
 	var again: ChecklistSession = ChecklistFixtures.session()
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(plain))
 	saved["steps"][0]["note"] = "../../escape.wav"

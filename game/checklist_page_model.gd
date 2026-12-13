@@ -9,7 +9,7 @@ extends RefCounted
 ## choices under the step, and A confirms one. B and Y step the remark too,
 ## as they step the dev menu's seed, so a remark needs no walk along the row.
 ##
-## `press` returns what was confirmed: `mark:<pass|fail|skip>` (with `remark`
+## `press` returns what was confirmed: `mark:<pass|fail|tbd>` (with `remark`
 ## to go with it), `do` (the step's action), `pin` or `close`; "" otherwise.
 ##
 ## Spoken notes (#1541): beside the marks, `note` is held to record. A press
@@ -21,7 +21,7 @@ extends RefCounted
 
 const PASS: String = ChecklistSession.PASS
 const FAIL: String = ChecklistSession.FAIL
-const SKIP: String = ChecklistSession.SKIP
+const TBD: String = ChecklistSession.TBD
 const REMARK: String = "remark"
 const DO: String = "do"
 const PIN: String = "pin"
@@ -32,7 +32,7 @@ const PLAY: String = "play"
 ## What the note choice says while the microphone is refused (#1541).
 const MIC_REFUSED: String = "microphone not allowed"
 const MARK_PREFIX: String = "mark:"
-const CHOICE_WORDS: Dictionary = {PASS: "Pass", FAIL: "Fail", SKIP: "Skip", PIN: "Pin", CLOSE: "Close", PLAY: "Play note"}
+const CHOICE_WORDS: Dictionary = {PASS: "Pass", FAIL: "Fail", TBD: "TBD", PIN: "Pin", CLOSE: "Close", PLAY: "Play note"}
 
 var session: ChecklistSession
 ## The step shown, an index into the checklist's steps.
@@ -82,7 +82,7 @@ func current_step() -> ChecklistStep:
 ## playback when there is one, the remark when the step offers any, its
 ## action when it has one, then pin and close.
 func choices() -> Array[String]:
-	var listed: Array[String] = [PASS, FAIL, SKIP, NOTE]
+	var listed: Array[String] = [PASS, FAIL, TBD, NOTE]
 	if session.note_of(step) != "":
 		listed.append(PLAY)
 	if not current_step().remarks.is_empty():
@@ -151,7 +151,8 @@ func page_lines() -> Array[String]:
 		row.append("< %s >" % words if index == choice else words)
 	lines.append("   ".join(row))
 	var tally: Dictionary = session.counts()
-	lines.append("%d pass · %d fail · %d skip · %d open" % [tally[PASS], tally[FAIL], tally[SKIP], tally["open"]])
+	lines.append("%d pass · %d fail · %d tbd · %d open" % [tally[PASS], tally[FAIL], tally[TBD],
+		tally[ChecklistSession.OPEN]])
 	return lines
 
 
