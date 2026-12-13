@@ -127,6 +127,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	DropCompareView.feed(frame, drop_compare)
 	if projectile_view == null:
 		return
+	robot_view.view_cone = ViewCone.of_camera(NodePoints.transform_in(robot_view, camera)) if camera != null else null  # #2237.
 	if camera != null:
 		projectile_view.set_viewer(NodePoints.point_in(projectile_view, camera))
 		# Blasts keep clear of the eye (#1309); the burst node is the robot view's own.

@@ -41,8 +41,7 @@ var flares: Array[Flare] = []
 ## Every robot, in spawn order (CMB-3). Part of the hash while there are any.
 var robots: Array[RobotState] = []
 ## Parts dropped by destroyed robots, in drop order (SLV-1), until a ship
-## takes one (`SalvagePickup`). Part of the hash while there are any. They do
-## not expire in M2.
+## takes one (`SalvagePickup`). Part of the hash while there are any; they do not expire.
 var salvage: Array[SalvageItem] = []
 ## Component drops (CRF-1), all hashed only while `component_rules` is set
 ## (see `set_component_rules`; null means nothing drops): heaps in drop order
@@ -54,6 +53,8 @@ var component_rules: ComponentPickup = null
 var robot_serials: Dictionary = {}
 ## Miner rescue (SLV-3): rules and run state, or null when off. See `set_rescue_rules`.
 var rescue: MinerRescue = null
+## Co-op escape pods (COOP-3), or null when off; set with `EscapePods.install`.
+var pods: EscapePods = null
 ## The level's reactor (RUN-2), or null; see `set_reactor`. Hashed when there is one.
 var reactor: ReactorState = null
 ## Debris that falls once the reactor dies (RUN-4), or null; see `set_debris`. Hashed if any.
