@@ -47,8 +47,7 @@ var salvage: Array[SalvageItem] = []
 ## Component drops (CRF-1), all hashed only while `component_rules` is set
 ## (see `set_component_rules`; null means nothing drops): heaps in drop order
 ## until a ship flies through one, counts taken by kind id, and each robot's
-## spawn number, which salts its drop roll (`ComponentPickup`). The counts are
-## one pool for every ship (COOP-2): in co-op any ship's pickup adds to it.
+## spawn number, which salts its drop roll (`ComponentPickup`).
 var components: Array[ComponentItem] = []
 var collected: Dictionary[String, int] = {}
 var component_rules: ComponentPickup = null
