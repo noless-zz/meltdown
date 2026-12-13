@@ -12,6 +12,7 @@ extends RefCounted
 ##   REFUSED (host)  length u16, reason UTF-8
 ##   LAUNCH (host)   run seed s64, level seed s64, count u8, then per ship:
 ##                   ship length u32, ship text
+##   SHAFT (host)    level index u8, kind length u8, kind (#2298)
 ##
 ## `decode` returns {"error": ...} for anything malformed, never crashes.
 
@@ -21,6 +22,7 @@ const READY: int = 2
 const STATE: int = 3
 const REFUSED: int = 4
 const LAUNCH: int = 5
+const SHAFT: int = 6
 const MAX_NAME_BYTES: int = 24
 ## A fitted ship's text is a few kilobytes; this keeps a bad length harmless.
 const MAX_SHIP_BYTES: int = 65536
@@ -68,6 +70,13 @@ static func encode_launch(launch: CoopLaunch) -> PackedByteArray:
 	return bytes
 
 
+static func encode_shaft(level_index: int, kind: String) -> PackedByteArray:
+	var bytes: PackedByteArray = _head(SHAFT)
+	bytes.append(level_index)
+	_put_text(bytes, kind, 1)
+	return bytes
+
+
 ## The message as a dictionary with "type" and its fields, or {"error": ...}.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() < 2:
@@ -99,6 +108,9 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			for _ship: int in _byte(reader):
 				ships.append(_text(reader, 4, MAX_SHIP_BYTES))
 			message["launch"] = CoopLaunch.new(run_seed, level_seed, ships)
+		SHAFT:
+			message["level_index"] = _byte(reader)
+			message["kind"] = _text(reader, 1, ShaftOffer.LABEL_MAX_LENGTH)
 		_:
 			return {"error": "unknown lobby message type %d" % bytes[0]}
 	if reader["error"] == "" and reader["at"] != bytes.size():
