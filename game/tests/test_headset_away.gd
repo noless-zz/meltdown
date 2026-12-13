@@ -72,3 +72,24 @@ func test_solo_focus_loss_still_pauses() -> String:
 	away.regain_focus()
 	session.paused = away.pauses_session()
 	return "" if session.advance(1.0) <= 1 else "the first frame back ran more than one tick"
+
+
+func test_the_overlay_line_draws_over_its_shell() -> String:
+	var overlay: AwayOverlay = AwayOverlay.new()
+	var shell: MeshInstance3D = null
+	var label: Label3D = null
+	for child: Node in overlay.get_children():
+		if child is MeshInstance3D:
+			shell = child
+		elif child is Label3D:
+			label = child
+	var problem: String = ""
+	if shell == null or label == null:
+		problem = "the overlay has no shell or no line"
+	else:
+		var shell_priority: int = (shell.material_override as StandardMaterial3D).render_priority
+		if label.render_priority != Material.RENDER_PRIORITY_MAX or shell_priority >= label.render_priority:
+			problem = "the line draws at %d and the shell at %d, so the shell can cover it" % [label.render_priority,
+				shell_priority]
+	overlay.free()
+	return problem

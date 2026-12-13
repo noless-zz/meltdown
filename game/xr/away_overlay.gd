@@ -11,8 +11,13 @@ extends Node3D
 const NODE_NAME: String = "AwayOverlay"
 const RADIUS: float = 0.3
 const TEXT: String = "Headset off. The co-op game goes on;\nyour ship has no input until you are back."
-## Over the cockpit and the hit flash, under nothing else.
-const RENDER_PRIORITY: int = Material.RENDER_PRIORITY_MAX - 1
+## The shell draws over the cockpit and the hit flash. A few things already
+## draw at the highest priority (the aim ray, dock scene, destroyed screen and
+## control labels) and still show through it.
+const SHELL_PRIORITY: int = Material.RENDER_PRIORITY_MAX - 1
+## Both skip the depth test, so at one priority Godot sorts them by distance and
+## the shell, centred on the camera, would cover the line. The line goes last.
+const LABEL_PRIORITY: int = Material.RENDER_PRIORITY_MAX
 
 var _label: Label3D
 
@@ -29,7 +34,7 @@ func _init() -> void:
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.no_depth_test = true
-	material.render_priority = RENDER_PRIORITY
+	material.render_priority = SHELL_PRIORITY
 	material.albedo_color = Color(0.02, 0.03, 0.05, 0.92)
 	shell.material_override = material
 	add_child(shell)
@@ -38,7 +43,7 @@ func _init() -> void:
 	_label.position = Vector3(0.0, 0.0, -RADIUS * 0.8)
 	_label.pixel_size = 0.0004
 	_label.no_depth_test = true
-	_label.render_priority = RENDER_PRIORITY
+	_label.render_priority = LABEL_PRIORITY
 	_label.shaded = false
 	add_child(_label)
 	show_away(false)
