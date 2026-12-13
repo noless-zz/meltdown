@@ -478,6 +478,11 @@ the Comfy canvas.
    powershell -ExecutionPolicy Bypass -File tools\skin_preview.ps1 rock1 -Root $HOME\skins
    ```
 
+   The first time, and again after a pull changed the game's files, the script imports the
+   game project before the preview opens (it says so in one line and takes a minute or
+   two); without the import the preview would open as a plain grey window (#2280). If the
+   import fails, the script says so and where Godot's output is, and opens nothing.
+
 4. **Send it to the headset** (step 5 below):
 
    ```powershell
@@ -668,6 +673,9 @@ From the repository, with Godot 4 on the PATH:
 ```powershell
 godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\path\to\my_images
 ```
+
+Started by hand like this, run `godot --headless --path game --import` once first on a new
+clone and after a pull; `tools\skin_preview.ps1` does that for you.
 
 - `--skin=<id>` is the pack's id; without it the preview shows `default`.
 - `--skin-root=<folder>` is the folder that holds the pack's folder (the folder the pack
