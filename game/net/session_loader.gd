@@ -18,7 +18,9 @@ extends RefCounted
 ## `LocalSession.load_tuning`) starts the ship armed, and the weapons are
 ## recorded in the replay (CMB-1, ARC-2). `robots` (see
 ## `LocalSession.load_spawns`) are spawned before the first tick and recorded in
-## the replay too, so a replay starts with the same robots (CMB-3). `loadout`,
+## the replay too, so a replay starts with the same robots (CMB-3); their hull
+## is first scaled for the sim's ship count (`CoopScaling`, COOP-1, #2288), and
+## the replay records the scaled values. `loadout`,
 ## when given, replaces the tuning's: a replay read from text carries its
 ## weapons resolved on their own lines, not in its tuning, and flying it again
 ## needs them (DEV-6). `parts` (see `LocalSession.load_parts`) is the part
@@ -45,6 +47,7 @@ static func build(session: LocalSession, run_seed: int, bounds: BoxBounds, tunin
 	if loadout != null and loadout.is_armed():
 		replay.loadout = loadout
 		sim.equip(replay.loadout)
+	robots = SpawnLoader.load_coop().scaled_spawns(robots, sim.ships.size())
 	if RobotSpawn.spawn_all(sim, robots):
 		replay.robots = robots.duplicate()
 	parts = SpawnLoader.with_loadout_weapons(parts, replay.loadout)

@@ -20,10 +20,14 @@ extends RefCounted
 ## the base, the shaft choice and in flight alike, and fades at its length
 ## when it picks none (#1519): the menu draws over everything and takes the
 ## controls, so a station or entry behind it is not what a press would choose.
+## The open checklist board (#2260) takes the aim the same way: the ray ends on
+## the button `ChecklistBoard.button_at` picks, wherever the pilot is, and
+## fades when it picks none; pinned to one line or closed, it takes nothing.
 
 const WHERE_BASE: String = "base"
 const WHERE_SHAFT: String = "shaft"
 const WHERE_MENU: String = "menu"
+const WHERE_BOARD: String = "board"
 
 ## The shaft panel's pick radius comes from the same file the shaft choice reads.
 var shaft_shapes: ShaftPanelShapes = ShaftPanelShapes.load_file()
@@ -31,32 +35,42 @@ var shaft_shapes: ShaftPanelShapes = ShaftPanelShapes.load_file()
 
 ## For the aim pose `aim` (in `rig`'s space): {"shown": true where the ray
 ## shows, "hit": the landing point in `rig`'s space, or null for none,
-## "where": `WHERE_BASE`, `WHERE_SHAFT`, `WHERE_MENU`, or "" in flight}. The
-## base and the shaft choice still name the place with the dev menu open there,
-## so their labels stay; the open menu alone decides the landing point (#1519).
+## "where": `WHERE_BASE`, `WHERE_SHAFT`, `WHERE_MENU`, `WHERE_BOARD`, or "" in
+## flight}. The base and the shaft choice still name the place with the dev
+## menu or the board open there, so their labels stay; the open menu (or else
+## the open board) alone decides the landing point (#1519, #2260).
 func find(rig: Node, aim: Transform3D) -> Dictionary:
 	var none: Dictionary = {"shown": false, "hit": null, "where": ""}
 	if rig == null:
 		return none
 	var menu: DevMenu = rig.get_node_or_null(DevMenu.NODE_NAME) as DevMenu
 	var menu_open: bool = menu != null and menu.visible
-	var menu_hit: Variant = DevMenuPoint.hit(menu, aim) if menu_open else null
+	var page: ChecklistPage = rig.get_node_or_null(ChecklistPage.NODE_NAME) as ChecklistPage
+	var board_open: bool = not menu_open and page != null and page.visible and not page.pinned
+	# The menu or the board draws over everything and takes the controls (#1519, #2260).
+	var over: bool = menu_open or board_open
+	var over_hit: Variant = null
+	if menu_open:
+		over_hit = DevMenuPoint.hit(menu, aim)
+	elif board_open:
+		over_hit = page.button_point(aim)
 	var stations: HubStations = rig.get_node_or_null(HubStations.NODE_NAME) as HubStations
 	var room: HubRoom = rig.get_node_or_null(HubRoom.NODE_NAME) as HubRoom
 	if stations != null and room != null and stations.visible and room.hides_mine():
-		var at_station: Variant = menu_hit if menu_open else station_hit(stations, room, aim)
+		var at_station: Variant = over_hit if over else station_hit(stations, room, aim)
 		return {"shown": true, "hit": at_station, "where": WHERE_BASE}
 	var panel: ShaftPanel = rig.get_node_or_null(ShaftPanel.NODE_NAME) as ShaftPanel
 	if panel != null and panel.visible:
-		var at_entry: Variant = menu_hit if menu_open else shaft_hit(panel, aim, shaft_radius())
+		var at_entry: Variant = over_hit if over else shaft_hit(panel, aim, shaft_radius())
 		return {"shown": true, "hit": at_entry, "where": WHERE_SHAFT}
-	if menu_open:
-		return {"shown": true, "hit": menu_hit, "where": WHERE_MENU}
+	if over:
+		return {"shown": true, "hit": over_hit, "where": WHERE_MENU if menu_open else WHERE_BOARD}
 	return none
 
 
 ## True where pointing selects (the base's stations or the shaft choice), so
-## their labels show; the dev menu alone shows the ray but keeps flight's labels.
+## their labels show; the dev menu or the board alone shows the ray but keeps
+## flight's labels.
 func selects(rig: Node) -> bool:
 	return str(find(rig, Transform3D.IDENTITY)["where"]) in [WHERE_BASE, WHERE_SHAFT]
 
