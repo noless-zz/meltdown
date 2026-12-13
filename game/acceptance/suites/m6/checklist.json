@@ -1,0 +1,8 @@
+{
+	"steps": [
+		{
+			"id": "checklist_board",
+			"checks": ["no_script_errors", "checklist_board"]
+		}
+	]
+}

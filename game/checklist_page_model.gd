@@ -18,6 +18,9 @@ extends RefCounted
 ## of confirm returns `note_stop`. `play` plays the step's note back.
 ## Choosing the remark steps it here and returns "". The model only returns
 ## these; marking and acting are the wiring's (ARC-3).
+##
+## The board (#2228) adds next and back, and sets `pointed` to the button the
+## aim is on, which a confirm then takes instead of the highlighted choice.
 
 const PASS: String = ChecklistSession.PASS
 const FAIL: String = ChecklistSession.FAIL
@@ -29,6 +32,11 @@ const CLOSE: String = "close"
 const NOTE: String = "note"
 const NOTE_STOP: String = "note_stop"
 const PLAY: String = "play"
+## The board's step buttons (#2228); the stick's up and down do the same.
+const BACK: String = "back"
+const NEXT: String = "next"
+## What the page says when hear note is pressed on a step without one.
+const NO_NOTE: String = "No spoken note on this step"
 ## What the note choice says while the microphone is refused (#1541).
 const MIC_REFUSED: String = "microphone not allowed"
 const MARK_PREFIX: String = "mark:"
@@ -50,6 +58,9 @@ var recording_seconds: float = 0.0
 var recording_limit: float = 0.0
 ## False once the microphone was refused; the note choice then says so.
 var mic_allowed: bool = true
+## The board button the aim is on (#2228), which confirm then acts on instead
+## of the highlighted choice; "" while the aim is on no button.
+var pointed: String = ""
 
 var _held: Dictionary = {}
 
@@ -126,8 +137,8 @@ func choice_text(name: String) -> String:
 
 ## The full page, top to bottom: where in the checklist, what to do, what to
 ## look for, the step's mark, the choices with the highlighted one between
-## `<` and `>`, and the tally.
-func page_lines() -> Array[String]:
+## `<` and `>` (left out for the board, which draws them as buttons), and the tally.
+func page_lines(with_choices: bool = true) -> Array[String]:
 	var checklist: Checklist = session.checklist
 	var item: ChecklistStep = current_step()
 	var lines: Array[String] = ["%s · %s · %d/%d" % [checklist.title, checklist.parts[item.part],
@@ -144,12 +155,13 @@ func page_lines() -> Array[String]:
 		lines[-1] += " · has a spoken note"
 	if notice != "":
 		lines.append(notice)
-	var row: Array[String] = []
-	var listed: Array[String] = choices()
-	for index: int in listed.size():
-		var words: String = choice_text(listed[index])
-		row.append("< %s >" % words if index == choice else words)
-	lines.append("   ".join(row))
+	if with_choices:
+		var row: Array[String] = []
+		var listed: Array[String] = choices()
+		for index: int in listed.size():
+			var words: String = choice_text(listed[index])
+			row.append("< %s >" % words if index == choice else words)
+		lines.append("   ".join(row))
 	var tally: Dictionary = session.counts()
 	lines.append("%d pass · %d fail · %d tbd · %d open" % [tally[PASS], tally[FAIL], tally[TBD],
 		tally[ChecklistSession.OPEN]])
@@ -169,6 +181,7 @@ func _act(action: String) -> String:
 			var count: int = session.checklist.steps.size()
 			show_step(posmod(step + (-1 if action == DevMenuModel.UP else 1), count))
 		DevMenuModel.LEFT, DevMenuModel.RIGHT:
+			pointed = ""  # The stick takes the highlight back from the aim.
 			choice = posmod(choice + (-1 if action == DevMenuModel.LEFT else 1), choices().size())
 		DevMenuModel.CONFIRM:
 			return _confirm()
@@ -178,7 +191,13 @@ func _act(action: String) -> String:
 
 
 func _confirm() -> String:
-	var picked: String = choices()[choice]
+	var picked: String = pointed if pointed != "" else choices()[choice]
+	if picked == BACK or picked == NEXT:
+		show_step(posmod(step + (-1 if picked == BACK else 1), session.checklist.steps.size()))
+		return ""
+	if picked == PLAY and session.note_of(step) == "":
+		notice = NO_NOTE
+		return ""
 	if ChecklistSession.MARKS.has(picked):
 		return MARK_PREFIX + picked
 	if picked == REMARK:
