@@ -12,12 +12,13 @@ const SWITCH_TICK: int = 60
 
 
 ## What player `player` holds on the stick at `tick`, before their preset. Yaw
-## only, so no roll builds up for auto-level to correct: thrust and a hard turn
-## for the first second, then thrust alone.
+## only, so no roll builds up for auto-level to correct. Player 0 thrusts and
+## turns hard the whole run, so a preset switch at `SWITCH_TICK` changes what
+## they send; player 1 turns for the first second, then thrusts alone.
 static func _stick(player: int, tick: int) -> ShipInput:
-	var yaw: float = 0.0
-	if tick < SWITCH_TICK:
-		yaw = 1.0 if player == 0 else -0.6
+	var yaw: float = 1.0 if player == 0 else 0.0
+	if player == 1 and tick < SWITCH_TICK:
+		yaw = -0.6
 	return ShipInput.from_floats(Vector3(0.0, 0.0, -1.0),
 		Vector3(0.0, yaw * ThumbstickMapping.MAX_YAW_RATE, 0.0))
 
@@ -76,10 +77,14 @@ func test_one_player_changing_preset_reaches_no_one_else() -> String:
 	var kept: Array = _fly([1, 4])
 	var switched: Array = _fly([1, 4], 3)
 	for tick: int in TICKS:
-		if switched[tick] != kept[tick]:
-			return "tick %d: player 0 switching preset changed the state on host or clients" % tick
+		var at: Array = switched[tick]
+		if at[0] != at[1] or at[0] != at[2]:
+			return "tick %d after player 0 switched: host %d, client 0 %d, client 1 %d" % [tick, at[0], at[1], at[2]]
 	var kept_sent: Array = kept[TICKS]
 	var switched_sent: Array = switched[TICKS]
+	# The switch must reach player 0's own packets, or this test proves nothing.
+	if switched_sent[0] == kept_sent[0]:
+		return "test is wrong: player 0 sent the same bytes after switching preset"
 	if switched_sent[1] != kept_sent[1]:
 		return "player 1 sent different inputs after player 0 switched preset"
 	return ""
