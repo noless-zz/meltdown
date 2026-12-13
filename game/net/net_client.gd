@@ -63,6 +63,8 @@ var head_source: Callable = Callable()
 var map_source: Callable = Callable()
 ## The other players' newest head directions, from the host (#2305).
 var heads: NetHeads = NetHeads.new()
+## Voice: this player's frames out, the others' in to `voice.inbox` (#2310).
+var voice: NetVoice = NetVoice.new()
 ## Head messages sent.
 var heads_sent: int = 0
 
@@ -139,9 +141,9 @@ func tick_local() -> bool:
 ## Starts connecting; the hello goes out once ENet reports the connection.
 func connect_to(host_port: int, address: String = "127.0.0.1") -> Error:
 	_connection = ENetConnection.new()
-	var result: Error = _connection.create_host(1, 1)
+	var result: Error = _connection.create_host(1, NetVoice.CHANNELS)
 	if result == OK:
-		_host = _connection.connect_to_host(address, host_port, 1)
+		_host = _connection.connect_to_host(address, host_port, NetVoice.CHANNELS)
 		if _host == null:
 			result = ERR_CANT_CONNECT
 	if result != OK:
@@ -173,8 +175,10 @@ func poll() -> int:
 			break
 		elif type == ENetConnection.EVENT_RECEIVE:
 			var bytes: PackedByteArray = _host.get_packet()
-			meter.received(_host, bytes.size())
-			if link == null:
+			meter.received(_host, bytes.size(), event[3] != NetVoice.CHANNEL)
+			if event[3] == NetVoice.CHANNEL:
+				voice.hear(bytes, own_ship)
+			elif link == null:
 				_receive(bytes)
 			else:
 				link.push(_host, bytes)
@@ -190,6 +194,14 @@ func poll() -> int:
 	meter.flush()
 	_connection.flush()
 	return stepped
+
+
+## Sends one 20 ms Opus frame of this player's voice; false before the
+## welcome, after a disconnect, or when `opus` is not a voice frame.
+func speak(opus: PackedByteArray) -> bool:
+	if not accepted or disconnected or _host == null:
+		return false
+	return voice.speak(_host, meter, opus)
 
 
 ## Closes the connection.

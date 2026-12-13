@@ -1,0 +1,64 @@
+class_name NetVoice
+extends RefCounted
+
+## Voice chat on the game connection (MP-9, #2310): Opus frames go from a
+## client to the host and the host passes each one to every other player, on
+## ENet channel `CHANNEL`, unreliable. The game's own messages use channel 0
+## and are reliable, so a voice frame never waits behind them or holds them
+## up, and a lost frame is a short gap rather than a resend. Nothing here
+## reads or writes the `Sim` or its hash (MP-2).
+##
+## The host replaces the speaker byte with the sender's real ship, as it does
+## for inputs and heads, so no one can speak as another ship. A frame that is
+## not a voice frame is counted and dropped, never treated as a game error.
+
+## The voice channel, and how many channels each end opens.
+const CHANNEL: int = 1
+const CHANNELS: int = 2
+## Unreliable and sequenced within the channel: ENet drops a frame that
+## arrives after a newer one, which a listener would drop anyway.
+const FLAGS: int = 0
+
+## What this end received to play (clients only).
+var inbox: VoiceInbox = VoiceInbox.new()
+## Frames this end sent: its own on a client, passed on by the host.
+var sent: int = 0
+## Frames dropped because they were not voice frames.
+var refused: int = 0
+
+var _sequence: int = 0
+
+
+## Client: sends one Opus frame of this player's voice to the host. Returns
+## false when `opus` is not a voice frame.
+func speak(host: ENetPacketPeer, meter: NetMeter, opus: PackedByteArray) -> bool:
+	if opus.is_empty() or opus.size() > VoiceMessages.MAX_OPUS_BYTES:
+		return false
+	var bytes: PackedByteArray = VoiceMessages.encode(0, _sequence, opus)
+	_sequence = (_sequence + 1) % VoiceMessages.SEQUENCE_RANGE
+	_send(host, meter, bytes)
+	return true
+
+
+## Client: a frame the host passed on, for `own_ship`'s listener.
+func hear(bytes: PackedByteArray, own_ship: int) -> void:
+	inbox.own_ship = own_ship
+	inbox.take(bytes)
+
+
+## Host: passes a frame from `ship`'s player at `from` to every other player.
+func relay(from: ENetPacketPeer, ship: int, clients: Array[ENetPacketPeer], meter: NetMeter,
+		bytes: PackedByteArray) -> void:
+	if VoiceMessages.decode(bytes).has("error"):
+		refused += 1
+		return
+	var labelled: PackedByteArray = VoiceMessages.from_ship(bytes, ship)
+	for peer: ENetPacketPeer in clients:
+		if peer != null and peer != from:
+			_send(peer, meter, labelled)
+
+
+func _send(peer: ENetPacketPeer, meter: NetMeter, bytes: PackedByteArray) -> void:
+	meter.sent(peer, bytes.size())
+	peer.send(CHANNEL, bytes, FLAGS)
+	sent += 1

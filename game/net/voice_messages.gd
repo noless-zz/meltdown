@@ -8,11 +8,12 @@ extends RefCounted
 ##
 ## A client sends its own frames with its own ship; the host replaces the ship
 ## with the sender's real one before passing a frame on, so no one can speak
-## as another ship. Voice goes unreliable and unsequenced: a lost frame is a
-## short gap, never a resend or a wait, and nothing here reaches the `Sim` or
-## its hash (MP-2). Type 9 follows `NetSessionMessages`' last type, 8.
+## as another ship. Voice goes unreliable on its own channel (`NetVoice`): a
+## lost frame is a short gap, never a resend or a wait, and nothing here
+## reaches the `Sim` or its hash (MP-2). Type 10 follows `NetMessages`' tick
+## message, 9.
 
-const TYPE_VOICE: int = 9
+const TYPE_VOICE: int = 10
 const HEADER_SIZE: int = 4
 ## One Opus frame is 20 ms: fifty a second while talking.
 const FRAMES_PER_SECOND: int = 50

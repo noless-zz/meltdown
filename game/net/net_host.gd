@@ -66,6 +66,8 @@ var slots: NetSlots = null
 var rejoins: int = 0
 ## Every player's newest head direction (#2305).
 var heads: NetHeads = NetHeads.new()
+## Voice frames passed between players on their own channel (#2310).
+var voice: NetVoice = NetVoice.new()
 
 var _build: String = ""
 var _connection: ENetConnection = null
@@ -96,7 +98,7 @@ func start(listen_port: int = 0, address: String = "127.0.0.1") -> Error:
 		error = "the host needs a sim with at least one ship"
 		return ERR_INVALID_PARAMETER
 	_connection = ENetConnection.new()
-	var result: Error = _connection.create_host_bound(address, listen_port, sim.ships.size() + 1, 1)
+	var result: Error = _connection.create_host_bound(address, listen_port, sim.ships.size() + 1, NetVoice.CHANNELS)
 	if result != OK:
 		error = "could not open %s:%d (%s)" % [address, listen_port, error_string(result)]
 		_connection = null
@@ -121,8 +123,11 @@ func poll() -> int:
 		var peer: ENetPacketPeer = event[1]
 		if type == ENetConnection.EVENT_RECEIVE:
 			var bytes: PackedByteArray = peer.get_packet()
-			meter.received(peer, bytes.size())
-			if link == null:
+			meter.received(peer, bytes.size(), event[3] != NetVoice.CHANNEL)
+			if event[3] == NetVoice.CHANNEL:
+				if _ships.has(peer):
+					voice.relay(peer, _ships[peer], _clients, meter, bytes)
+			elif link == null:
 				_receive(peer, bytes)
 			else:
 				link.push(peer, bytes)
