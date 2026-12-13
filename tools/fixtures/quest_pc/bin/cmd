@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Stand-in cmd.exe (named by ComSpec) for tools/test_quest_pc_runner.sh: `/c run.cmd` writes a
+# line to $STUB_RUN_LOG and exits at once, as a crashed runner would.
+echo "run $*" >> "$STUB_RUN_LOG"
+exit 1
