@@ -44,11 +44,12 @@ static func state(model: HubModel, id: String) -> String:
 
 
 ## The station's rows: one per node, with its detail rows under it
-## (`HubCraftRows.tree_node`).
-static func rows(model: HubModel) -> Array[Dictionary]:
+## (`HubCraftRows.tree_node`). A node in `ahead` (id to its rows, read
+## already on an earlier frame by `HubTextKeep.read_ahead`, #2236) is not read again.
+static func rows(model: HubModel, ahead: Dictionary = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id: String in order(model):
-		out.append_array(HubCraftRows.tree_node(model, id))
+		out.append_array(ahead[id] if ahead.has(id) else HubCraftRows.tree_node(model, id))
 	return out
 
 
