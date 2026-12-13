@@ -155,16 +155,6 @@ func equip(loadout: ShipLoadout) -> bool:
 	return true
 
 
-## Fills ship `index`'s weapon slots from `loadout`, as `equip` does for
-## every ship (co-op, #2296); false, changing nothing, after the first tick or
-## for an index outside the ships.
-func equip_ship(index: int, loadout: ShipLoadout) -> bool:
-	if tick != 0 or _stepping or index < 0 or index >= ships.size():
-		return false
-	loadout.equip(ships[index])
-	return true
-
-
 ## Sets the part catalogue, part id to resolved `WeaponDef`; see `SimRules`.
 func set_parts(parts: Dictionary) -> String:
 	return rules.set_parts(parts, tick != 0 or _stepping)

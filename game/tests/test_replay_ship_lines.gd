@@ -61,19 +61,6 @@ func test_bad_ship_lines_are_rejected() -> String:
 	return "" if both.error == "" else "one tuning line per ship was refused: %s" % both.error
 
 
-func test_equip_ship_only_before_the_first_tick() -> String:
-	var sim: Sim = Sim.new(1, 2, null)
-	if not sim.equip_ship(1, _loadout("needle_gun")) or sim.ships[1].primary_ids[0] != "needle_gun":
-		return "equip_ship did not arm ship 1"
-	if sim.ships[0].primary_ids[0] == "needle_gun":
-		return "equip_ship armed ship 0 too"
-	if sim.equip_ship(2, _loadout("needle_gun")):
-		return "equip_ship took a ship index outside the ships"
-	var inputs: Array[ShipInput] = [ShipInput.new(), ShipInput.new()]
-	sim.step(inputs)
-	return "" if not sim.equip_ship(0, _loadout("needle_gun")) else "equip_ship changed a ship after the first tick"
-
-
 func _two_ships() -> Replay:
 	var replay: Replay = Replay.new(5, 2)
 	replay.set_box(Vector3i(-20000, -20000, -60000), Vector3i(20000, 20000, 20000))
