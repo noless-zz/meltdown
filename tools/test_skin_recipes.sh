@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks the skin pack recipes and -Recipe on the workbench (#2196, #2197, SKN-1,
-# SKN-2, SKN-5, NAM-3, ARC-4, DEV-10): every shipped recipe covers every slot target of
+# Checks the skin pack recipes and -Recipe on the workbench (#2196, #2197, #2198,
+# SKN-1, SKN-2, SKN-5, CMF-6, ARC-3, NAM-3, ARC-4, DEV-10): every shipped recipe covers every slot target of
 # the game's slots.json, names no other slot, has every field and no banned name
 # from game/tests/name_check.gd; a recipe that breaks any of these is refused.
 # Against the stand-in ComfyUI (fixtures/skin_workbench/standin.py) a recipe run
@@ -8,7 +8,9 @@
 # slot's words and -Words in that order, names the pack after the recipe and
 # writes the recipe into skin.json; an unknown recipe ends with one line naming
 # the recipes there are. The future and retro recipes (#2197) each build a pack
-# that passes make_skin's checks, and retro keeps its stripes broad. Runs without -Recipe are checked unchanged by
+# that passes make_skin's checks, and retro keeps its stripes broad. The high_vis
+# and calm recipes (#2198) do too; their own checks are in
+# tools/test_skin_recipe_looks.sh. Runs without -Recipe are checked unchanged by
 # tools/test_skin_workbench.sh. Needs pwsh, python3 and jq.
 # Usage: tools/test_skin_recipes.sh
 set -euo pipefail
@@ -37,7 +39,8 @@ fail() {
 status=0
 output="$(python3 "$tools/skin_recipes.py" --slots "$game_slots" 2>&1)" || status=$?
 if [ "$status" -eq 0 ] && grep -qx 'ok   winter_holiday' <<< "$output" && grep -qx 'ok   future' <<< "$output" \
-	&& grep -qx 'ok   retro' <<< "$output" && ! grep -q FAIL <<< "$output"; then
+	&& grep -qx 'ok   retro' <<< "$output" && grep -qx 'ok   high_vis' <<< "$output" \
+	&& grep -qx 'ok   calm' <<< "$output" && ! grep -q FAIL <<< "$output"; then
 	pass "shipped recipes: every slot target of slots.json, no unknown slot, every field, no banned name"
 else
 	fail "shipped recipes: every slot target of slots.json, no unknown slot, every field, no banned name"
@@ -166,15 +169,15 @@ fi
 start_server unknown
 run_bench unknown -Recipe summer
 if [ "$status" -ne 0 ] && [ "$(wc -l <<< "$output")" -eq 1 ] \
-	&& grep -qx 'Stopped: no recipe "summer"; the recipes are future, retro, winter_holiday' <<< "$output" && [ ! -s "$log" ]; then
+	&& grep -qx 'Stopped: no recipe "summer"; the recipes are calm, future, high_vis, retro, winter_holiday' <<< "$output" && [ ! -s "$log" ]; then
 	pass "unknown recipe: one plain line naming the recipes there are, before any job"
 else
 	fail "unknown recipe: one plain line naming the recipes there are, before any job"
 fi
 
-# #2197: future and retro each build a whole pack that passes make_skin's checks
+# #2197, #2198: future, retro, high_vis and calm each build a whole pack that passes make_skin's checks
 # (the workbench stops when make_skin refuses the pack), with the recipe's prompts.
-for recipe in future retro; do
+for recipe in future retro high_vis calm; do
 	start_server "$recipe"
 	run_bench "$recipe" -Recipe "$recipe" -Seed 3
 	manifest="$out/$recipe/skin.json"
