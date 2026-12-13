@@ -37,21 +37,22 @@ func test_nightly_is_every_shipped_suite_but_the_soak() -> String:
 	if AcceptanceSuite.unreadable(found) != "":
 		return AcceptanceSuite.unreadable(found)
 	var names: Array[String] = _names(found)
-	if names != ["m0", "m1", "m2", "m3", "m4", "m6"]:
+	if names != ["m0", "m1", "m2", "m3", "m4", "m5", "m6"]:
 		return "nightly gave %s" % [names]
 	return ""
 
 
 func test_all_still_includes_the_soak() -> String:
 	var names: Array[String] = _names(AcceptanceSuite.load_named(AcceptanceSuite.ALL))
-	if names != ["m0", "m1", "m2", "m3", "m4", "m6", "soak"]:
+	if names != ["m0", "m1", "m2", "m3", "m4", "m5", "m5_soak", "m6", "soak"]:
 		return "all gave %s" % [names]
 	return ""
 
 
-func test_only_the_soak_is_manual_only() -> String:
+## The 25-minute frame soak and the m5 30-minute hosted co-op soak (G5, #2311).
+func test_only_the_soaks_are_manual_only() -> String:
 	for suite: AcceptanceSuite in AcceptanceSuite.load_named(AcceptanceSuite.ALL):
-		if suite.manual_only != (suite.name == "soak"):
+		if suite.manual_only != (suite.name in ["soak", "m5_soak"]):
 			return "%s has manual_only %s" % [suite.name, suite.manual_only]
 	return ""
 

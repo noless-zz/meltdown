@@ -1,0 +1,19 @@
+{
+	"name": "m5_soak",
+	"manual_only": true,
+	"steps": [
+		{
+			"id": "coop_soak_30min",
+			"replay": "res://acceptance/replays/m5_hosting.replay",
+			"coop_host": true,
+			"coop_link": {"latency_msec": 150, "loss": 0.02},
+			"checks": ["frame_budget", "coop_hosting", "no_script_errors"],
+			"loop_replay": true,
+			"settle_seconds": 5.0,
+			"measure_seconds": 1800.0,
+			"max_over_budget_share": 0.01,
+			"budget_slack_ms": 1.0,
+			"judge_by_dropped_frames": true
+		}
+	]
+}
