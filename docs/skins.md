@@ -425,6 +425,25 @@ the 64 MiB budget (`max_pack_bytes`).
 
 ## Make a pack on your PC
 
+### The workbench window
+
+Everything below in one window, without typing a command (#2180). Start Comfy Desktop
+first (step 1 below); the Quest on adb for Push.
+
+1. **Open it**: double-click `tools\skin_window.cmd` in Explorer.
+2. **Choose a surface** on the left, and a recipe at the top if the pack follows one.
+   Type the pack's name (left empty with a recipe chosen, the pack takes the recipe's name).
+3. **Edit** the prompt, and the recipe's words if a recipe is chosen, then **Save**.
+4. **Run** makes the chosen surface (**Run every slot** makes them all) and shows the new
+   picture; run it again until you like it.
+5. **Preview** opens the pack on the game's own assets on this PC (needs Godot 4 on the
+   PATH); close the preview to come back to the window.
+6. **Push** (the **Push to headset** button) sends the pack to the Quest. The line at the
+   bottom says it was sent, or why not: no headset on adb, adb missing, or the pack refused.
+
+Preview and Push start the same scripts with the same arguments as steps 3 and 4 below,
+so the window and these commands always do the same thing. The command-line steps:
+
 The quick way: one command makes the colour image of every slot with the ComfyUI on your
 PC, then builds the pack. Steps 1 and 2 below are the same thing by hand, and still work
 for images made anywhere else.
