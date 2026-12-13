@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Everything the skin workbench window does that is not drawing (#2199, SKN-4, SKN-5, DEV-10).
+"""Everything the skin workbench window does that is not drawing (#2199, #2200, SKN-4, SKN-5, DEV-10).
 
 Kept apart from tools/skin_window.py, and free of any tkinter import, so CI can test it
 on Linux, where tkinter may be missing, and so the window holds no logic that could drift
@@ -11,11 +11,15 @@ game/data/skin_prompts/<slot>.md; every other byte of the file stays as it was. 
 save rewrites tools/skin_recipes/<id>.json in the layout the recipes are kept in, changing
 only the shared words and the one slot's words.
 
+A Run (#2200) builds the same command line skin_workbench.py takes and calls its
+main() with a line sink, so the window and the terminal share one path to ComfyUI.
+
 Standard library only; no service, account or key.
 """
 
 import json
 import os
+import re
 import sys
 
 sys.dont_write_bytecode = True
@@ -174,6 +178,72 @@ def out_dir(settings_path=SETTINGS):
 
 def images_folder(pack, folder):
 	return os.path.join(folder, "%s_images" % pack)
+
+
+def run_argv(pack, recipe_id, slot, seed=None, settings_path=SETTINGS, slots_path=SLOTS, prompts_dir=PROMPTS,
+		recipes_dir=RECIPES):
+	"""The skin_workbench.py command line for a Run: one slot, or every slot when `slot` is ""."""
+	argv = ["--settings", settings_path, "--slots", slots_path, "--prompts", prompts_dir, "--recipes", recipes_dir]
+	if recipe_id and recipe_id != NO_RECIPE:
+		argv += ["--recipe", recipe_id]
+	if slot:
+		argv += ["--slot", slot]
+	if seed is not None:
+		argv += ["--seed", str(seed)]
+	# "--" so a pack name that starts with "-" is still read as the pack.
+	return argv + ["--", pack]
+
+
+def run_slots(argv, say):
+	"""Runs skin_workbench.main with `argv`, passing each line it says to `say`, in order.
+
+	Returns (exit code, the one line to show when it failed, else ""). Called off the
+	window's thread; anything unexpected still ends as one line rather than a trace.
+	"""
+	lines = []
+
+	def hear(line):
+		lines.append(line)
+		say(line)
+
+	try:
+		code = skin_workbench.main(argv, hear)
+	except Exception as error:  # noqa: BLE001 - the window must always get its line back
+		hear("Stopped: %s" % error)
+		code = 1
+	return code, problem_line(lines) if code else ""
+
+
+def problem_line(lines):
+	"""The one line a failed run is shown by: its "Stopped" line, or the pack refusal with its first reason."""
+	for index, line in enumerate(lines):
+		if line.startswith("Stopped"):
+			return line
+		if line.startswith("Pack ") and " refused" in line:
+			reason = lines[index + 1].strip() if index + 1 < len(lines) else ""
+			return ("%s %s" % (line, reason)).strip()
+	return lines[-1] if lines else "Stopped: the run said nothing"
+
+
+_STEP = re.compile(r"^\[([^\]]+)\] (\d/3 [a-z ]+?)(?: \(seed \d+\))? \.\.\.$")
+_SAVED = re.compile(r"^\[([^\]]+)\] saved ")
+
+
+def progress_status(line):
+	"""The progress line for a line the run said ("<slot>: 1/3 picture"), or "" when it is not a step."""
+	match = _STEP.match(line)
+	if match:
+		return "%s: %s" % (match.group(1), match.group(2))
+	match = _SAVED.match(line)
+	if match:
+		return "%s: saved" % match.group(1)
+	return ""
+
+
+def saved_slot(line):
+	"""The slot whose new picture was just written, or "" for any other line."""
+	match = _SAVED.match(line)
+	return match.group(1) if match else ""
 
 
 def slot_images(pack, folder, targets):
