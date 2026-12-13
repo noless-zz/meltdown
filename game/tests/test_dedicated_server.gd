@@ -106,6 +106,31 @@ func test_a_refused_launch_ends_with_its_reason_and_exit_code_1() -> String:
 	return ""
 
 
+func test_the_server_polls_rarely_until_a_player_is_connected() -> String:
+	var options: ServerOptions = ServerOptions.parse(PackedStringArray(["--host", "--players", "2"]))
+	options.port = 0  # Any free port; the options themselves refuse 0.
+	var launched: ServerMain = ServerMain.new()
+	launched.start(options, "build", "127.0.0.1")
+	if launched.server == null:
+		return "the server did not start: %s" % [launched.log_lines]
+	var waiting: int = launched.polls_per_second()
+	var client: NetClient = NetClient.new(ServerMain.header_for(1, 2).run(), SlowPilot.new(0), "build")
+	client.connect_to(launched.server.port())
+	var deadline: int = Time.get_ticks_msec() + 3000
+	while launched.server.joined() == 0 and Time.get_ticks_msec() < deadline:
+		launched.advance()
+		client.poll()
+		OS.delay_usec(200)
+	var flying: int = launched.polls_per_second()
+	client.stop()
+	launched.server.stop()
+	if waiting != ServerMain.IDLE_POLLS_PER_SECOND:
+		return "a server with no one connected polls %d times a second" % waiting
+	if waiting > 20:
+		return "the idle rate %d would keep a small VM busy" % waiting
+	return "" if flying == ServerMain.MAX_POLLS_PER_SECOND else "with a player connected it polls %d times a second" % flying
+
+
 func test_the_server_path_builds_no_node() -> String:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var before: int = tree.root.get_child_count(true) if tree != null else 0

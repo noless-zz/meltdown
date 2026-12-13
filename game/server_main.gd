@@ -18,9 +18,13 @@ extends RefCounted
 
 const LOG_PREFIX: String = "Meltdown server:"
 const SHIP_FILE: String = "res://data/ships/default_ship.json"
-## Polls per second at most, so an idle server does not keep a small VM busy;
-## at 240 a relayed input waits about 4 ms for the next poll.
+## Polls per second at most while a player is connected: a relayed input
+## waits about 4 ms for the next poll.
 const MAX_POLLS_PER_SECOND: int = 240
+## Polls per second while no one is connected, so a server waiting for its
+## players leaves a small VM idle (an e2-micro is throttled under steady
+## load); a joining headset waits at most 0.1 s more for its first answer.
+const IDLE_POLLS_PER_SECOND: int = 10
 
 var server: DedicatedServer = null
 ## The process's exit code once `advance` returns true.
@@ -30,6 +34,9 @@ var log_lines: Array[String] = []
 
 var _joined: int = 0
 var _failed: bool = false
+## Set by `from_launch`: this server sets the engine's frame rate to
+## `polls_per_second`. Tests leave it off and drive `advance` themselves.
+var _paces_engine: bool = false
 
 
 ## A started server when `args` ask for one, else null; a refused start is
@@ -40,7 +47,8 @@ static func from_launch(args: PackedStringArray, build: String = "") -> ServerMa
 	var launched: ServerMain = ServerMain.new()
 	launched.start(ServerOptions.parse(args), build)
 	if launched.server != null:
-		Engine.max_fps = MAX_POLLS_PER_SECOND
+		launched._paces_engine = true
+		Engine.max_fps = launched.polls_per_second()
 	return launched
 
 
@@ -87,11 +95,19 @@ func advance() -> bool:
 	if server.joined() != _joined:
 		_joined = server.joined()
 		_log("%d of %d player(s) joined" % [_joined, server.host.sim.ships.size()])
+		if _paces_engine:
+			Engine.max_fps = polls_per_second()
 	if server.ended:
 		_log(server.end_reason)
 		exit_code = 0
 		return true
 	return false
+
+
+## How often the process should poll: rarely until a player is connected.
+func polls_per_second() -> int:
+	var connected: int = 0 if server == null else server.joined() - server.host.left
+	return MAX_POLLS_PER_SECOND if connected > 0 else IDLE_POLLS_PER_SECOND
 
 
 func _fail(reason: String) -> void:
