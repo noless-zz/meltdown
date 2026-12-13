@@ -17,9 +17,16 @@ extends RefCounted
 ## does, and names no meta class.
 ##
 ## The walk is spread over frames (#1567, PRF-7): `begin` sets it up and each
-## `walk` draws on, in the same order, until the frame's budget of drawing
-## time (the look's `open_walk_ms`) is spent, at least one drawing a frame.
+## `walk` draws on, in the same order, within the frame's budget of drawing
+## time (the look's `open_walk_ms`), at least one step a frame.
 ## `prepare` still walks it all at once, for tests and the panel-less paths.
+##
+## Before a station is taken into use, the hub text reads ahead what choosing
+## it asks for, a piece at a time within the same budget (`read_ahead`,
+## #2236), and a station is only taken into use at the start of a frame. The
+## Workbench's rows, layout and pages, read in one go as it was chosen, on top
+## of the drawing before it, made the opening's longest frame (44 to 46 ms on
+## the headset).
 ##
 ## It also shows `HubWarm` for the look's `warm_seconds`, so the renderer and
 ## the font meet every kind of piece and letter under the fade.
@@ -52,6 +59,8 @@ var _inner: bool = false
 var _inner_step: int = 0
 ## True while walking the station's pages, as its stick flips them (#1771).
 var _paging: bool = false
+## Whether what choosing the walk's next station asks for was read ahead (#2236).
+var _read: bool = false
 
 
 ## Hangs the warm pieces behind `screen`'s face.
@@ -88,6 +97,7 @@ func begin(stations: HubStations, views: Array, redraw: Callable) -> void:
 	_redraw = redraw
 	_station = 0
 	_entered = false
+	_read = false
 	warm.start(_seconds)
 
 
@@ -96,18 +106,30 @@ func walking() -> bool:
 	return _stations != null
 
 
-## One frame of the walk: draws on until `budget` microseconds have passed
-## (the look's by default; a negative budget walks to the end), at least one
-## drawing. True once the walk is done, the hub choosing again.
+## One frame of the walk: draws on while one more step as long as the last
+## still fits in `budget` microseconds (the look's by default; a negative
+## budget walks to the end), at least one step. A Workbench row takes 3 to 4
+## ms to draw headless on the desktop: drawing on until the budget was spent
+## drew a second one and doubled the frame (#2236).
+## True once the walk is done, the hub choosing again.
 func walk(budget: int = budget_usec) -> bool:
 	if _stations == null:
 		return true
 	frames += 1
 	var started: int = Time.get_ticks_usec()
+	var first: bool = true
+	var last: int = 0
 	while _stations != null:
-		_draw_next()
-		if budget >= 0 and Time.get_ticks_usec() - started >= budget:
-			break
+		var left: int = budget - (Time.get_ticks_usec() - started) if budget >= 0 else -1
+		if not first and budget >= 0 and (left < last or (_read and not _entered)):
+			break  # No time for another like the last, or a station to take into use: that starts a frame.
+		var before: int = Time.get_ticks_usec()
+		if not _read and not _entered:
+			_read = _read_ahead(maxi(left, 0) if budget >= 0 else -1)
+		else:
+			_draw_next()
+		last = Time.get_ticks_usec() - before
+		first = false
 	return _stations == null
 
 
@@ -159,9 +181,24 @@ func _draw_next() -> void:
 	if _paged_on(hub):
 		return
 	_entered = false
+	_read = false
 	_station += 1
 	if _station >= _stations.ids.size():
 		stop()
+
+
+## Reads ahead what taking the walk's next station into use asks of the hub
+## text, a piece at a time: one, then more until `budget` microseconds have
+## passed (all of it with a negative budget). True once it is all kept.
+func _read_ahead(budget: int) -> bool:
+	var hub: Object = _stations.hub
+	if not hub.has_method("read_ahead"):
+		return true
+	var started: int = Time.get_ticks_usec()
+	while bool(hub.call("read_ahead", _stations.ids[_station])):
+		if budget >= 0 and Time.get_ticks_usec() - started >= budget:
+			return false
+	return true
 
 
 ## Moves the selection one row down; false when it was already on the last.

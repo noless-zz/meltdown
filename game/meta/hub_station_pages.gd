@@ -34,7 +34,8 @@ const STATIONS: Dictionary[String, Dictionary] = {
 ## starting under its title. A station with no row of its group shows the
 ## group's empty line. The Workbench draws its tree in place of the Workbench
 ## page's rows when the hub file has one (#1367); the Parts Locker stays under it.
-static func rows(model: HubModel, station: String) -> Array[Dictionary]:
+## `ahead` holds tree nodes' rows read already (`HubCraftTree.rows`, #2236).
+static func rows(model: HubModel, station: String, ahead: Dictionary = {}) -> Array[Dictionary]:
 	var spec: Dictionary = STATIONS[station]
 	var out: Array[Dictionary] = []
 	if spec.get("title_only", false):
@@ -46,7 +47,7 @@ static func rows(model: HubModel, station: String) -> Array[Dictionary]:
 	for i: int in pages.size():
 		var kept: Array[Dictionary] = []
 		var page: String = str(pages[i])
-		var page_rows_of: Array[Dictionary] = HubCraftTree.rows(model) \
+		var page_rows_of: Array[Dictionary] = HubCraftTree.rows(model, ahead) \
 			if page == HubConfig.CRAFT and HubCraftTree.shows(model, station) else page_rows(model, page)
 		for entry: Dictionary in page_rows_of:
 			var group: String = str(entry.get("group", ""))
