@@ -158,8 +158,10 @@ func run() -> Sim:
 	apply_tuning(sim)
 	if loadout != null:
 		sim.equip(loadout)
+	# The sim is new and has not ticked, so arming one ship here is what `Sim.equip`
+	# does for all; done directly to keep `Sim` under its size limit.
 	for index: int in ship_loadouts:
-		sim.equip_ship(index, ship_loadouts[index])
+		ship_loadouts[index].equip(sim.ships[index])
 	RobotSpawn.spawn_all(sim, robots)
 	var parts_problem: String = sim.set_parts(parts)
 	if parts_problem != "":
