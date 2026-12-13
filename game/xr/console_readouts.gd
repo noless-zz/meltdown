@@ -55,6 +55,8 @@ var _plates: MultiMeshInstance3D = null
 var _places: Array[Transform3D] = []
 var _labels: Array[Label3D] = []
 var _faces: Array[ConsoleFaceView] = []
+## Each read-out's plate: 1 hidden, 0 shown, -1 not yet set.
+var _hidden: Array[int] = []
 
 
 func _init(list: Array[CockpitReadout] = [], p_look: ConsoleReadoutLook = null) -> void:
@@ -171,6 +173,12 @@ func _build() -> void:
 
 
 func _set_hidden(index: int, hidden: bool) -> void:
+	var state: int = 1 if hidden else 0
+	if index < _hidden.size() and _hidden[index] == state:
+		return  # The plate is already so; a multimesh write each frame costs on the headset (#2237).
+	while _hidden.size() <= index:
+		_hidden.append(-1)
+	_hidden[index] = state
 	var readout: CockpitReadout = readouts[index]
 	# A zero-size plate draws nothing and keeps the one multimesh.
 	var size: Vector3 = Vector3.ZERO if hidden else Vector3(readout.size_m.x, readout.size_m.y, PLATE_DEPTH_M)
