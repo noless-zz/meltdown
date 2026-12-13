@@ -100,6 +100,18 @@ enum Kind {
 	## a dry click. `ship` is that ship and `magnitude` the slot index (0 or
 	## 1). Reported with that ship's other events, before the projectile hits.
 	SECONDARY_EMPTY,
+	## A co-op ship was destroyed and left its escape pod (COOP-3, #2300).
+	## `ship` is that ship and `vector` where the pod was left. At most once per
+	## ship per level, after the exit rule. Only with pod rules set.
+	POD_EJECTED,
+	## A teammate took a floating pod in tow (COOP-3). `ship` is the towing
+	## ship, `magnitude` the index of the ship whose pod it is and `vector`
+	## where the pod was. Reported after the ejections. Only with pod rules set.
+	POD_TOWED,
+	## A towed pod reached the repair point and its ship came back there (COOP-3,
+	## #2301). `ship` is the restored ship, `magnitude` the index of the ship
+	## that towed it and `vector` the repair point. Only with pod rules set.
+	SHIP_RESTORED,
 }
 
 var kind: Kind = Kind.AFTERBURNER_STARTED
