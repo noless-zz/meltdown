@@ -16,7 +16,11 @@ extends RefCounted
 ##
 ## A joiner that cannot reach the host's game asks for a relay seat instead
 ## and keeps its connection; `RoomRelay` then passes game packets between it
-## and its room's host over their connections to this server (#2295).
+## and its room's host over their connections to this server (#2295). A
+## seated joiner may only send game packets and leave: anything else unseats
+## and drops it without an answer, so a seat cannot be used to walk the code
+## space. Every packet from a host or a seated joiner is held to `RelayBudget`,
+## and a connection that keeps going over it is cut off (#2295 review).
 
 const CHANNEL: int = 0
 ## ENet peers the socket accepts at once beyond every room's host and its
@@ -30,6 +34,7 @@ var error: String = ""
 ## One line per change, for the server log.
 var events: Array[String] = []
 var relay: RoomRelay = RoomRelay.new()
+var budget: RelayBudget = RelayBudget.new()
 
 var _connection: ENetConnection = null
 ## Peer to the owner id the registry knows it by.
@@ -71,12 +76,15 @@ func poll(now: float) -> void:
 		var peer: ENetPacketPeer = event[1]
 		if type == ENetConnection.EVENT_RECEIVE:
 			var bytes: PackedByteArray = peer.get_packet()
+			if _dropping.has(peer) or not _within_budget(peer, bytes.size(), now):
+				continue
+			_receive(peer, bytes, now)
 			if not _dropping.has(peer):
-				_receive(peer, bytes, now)
 				if not _owners.has(peer) and not relay.is_seated(peer):
 					_drop(peer)
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			_dropping.erase(peer)
+			budget.forget(peer)
 			relay.joiner_left(peer)
 			if _owners.has(peer):
 				_closed(registry.close_owner(_owners[peer]), "its host left")
@@ -101,8 +109,29 @@ func stop() -> void:
 	_connection = null
 
 
+## True if `peer` may send this packet; a host or seated joiner over budget for
+## too long is cut off, closing its room or freeing its seat.
+func _within_budget(peer: ENetPacketPeer, size: int, now: float) -> bool:
+	var host: bool = _owners.has(peer)
+	if not host and not relay.is_seated(peer):
+		return true
+	var verdict: int = budget.check(peer, size, host, now)
+	if verdict == RelayBudget.CUT:
+		events.append("a connection was cut off for sending too much")
+		if host:
+			_closed(registry.close_owner(_owners[peer]), "its host sent too much")
+			_owners.erase(peer)
+			relay.host_left(peer)
+		relay.joiner_left(peer)
+		_drop(peer)
+	return verdict == RelayBudget.PASS
+
+
 func _receive(peer: ENetPacketPeer, bytes: PackedByteArray, now: float) -> void:
 	var message: Dictionary = RoomMessages.decode(bytes)
+	if relay.is_seated(peer) and int(message.get("type", -1)) != RoomMessages.TYPE_DATA:
+		relay.joiner_left(peer)  # Leaving, or anything else: no answer, then dropped.
+		return
 	if message.has("error"):
 		_send(peer, RoomMessages.encode_refused(message["error"]))
 		return

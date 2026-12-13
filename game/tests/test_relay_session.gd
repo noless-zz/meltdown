@@ -39,7 +39,9 @@ class Relayed:
 	var own: NetClient = null
 
 	func poll() -> int:
-		service.poll(0.0)
+		# The server's clock is the game's simulated time, so its relay budget
+		# is measured per simulated second like every rate here.
+		service.poll(float(host.sim.tick) / NetMeter.TICKS_PER_SECOND)
 		var progress: int = host.poll()
 		host_bridge.poll()
 		if own != null:
@@ -181,6 +183,8 @@ func test_four_players_through_the_relay_stay_under_the_mp7_upstream_limits() ->
 		problem[0] = _errors(game)
 	if problem[0].is_empty():
 		problem[0] = _check_relay_rates(game, meters, sent, ticks)
+	if problem[0].is_empty() and game.service.budget.dropped > 0:
+		problem[0] = "the relay budget dropped %d packets of a normal game" % game.service.budget.dropped
 	game.stop()
 	return problem[0]
 
