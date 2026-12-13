@@ -108,6 +108,20 @@ log shows `Meltdown server: answering room codes on UDP port 24760, at most 50 r
 line for each room opened and closed. The room server checks its socket 20 times a second
 and is otherwise idle, so it leaves a small VM such as an e2-micro free.
 
+### Relay
+
+When a joiner cannot reach the host's headset directly (both behind home routers), the game
+can ask the room server to relay instead (#2295). Both keep their connection to the room
+server on the same UDP port, and it passes their game packets along, so nobody configures a
+router and no other port opens. A room relays for at most three joiners, so four players in
+all. While anyone is relayed the server checks its socket 240 times a second instead of 20,
+so the game keeps its pace; it goes back to 20 when the last relayed joiner leaves.
+
+Relayed games cost the VM outbound traffic. A busy four-player game measured about
+0.5 Mbit/s through the relay, roughly 220 MB an hour. Check the cloud provider's free tier
+and network pricing before relying on the relay for long sessions; a direct connection uses
+none of the VM's traffic.
+
 ## Remove
 
 ```sh
