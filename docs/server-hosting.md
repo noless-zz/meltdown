@@ -2,8 +2,8 @@
 
 The Linux server build runs on any x86_64 host with systemd. The host pulls the latest
 `main` build from the public pre-release `main-latest`, so it stores no credentials and
-needs no inbound port. Right now the server only starts and idles: there is no networking
-until milestone M5.
+needs no inbound port. As installed, the service only starts and idles; hosting a co-op run
+is started by hand for now (section 4) until room codes (#2294) start it for you.
 
 ## 1. Create the VM (Google Cloud)
 
@@ -49,6 +49,35 @@ sudo systemctl start meltdown-server-update   # update now instead of waiting
 
 The log shows OpenXR loader errors at start. They are expected on a machine with no
 headset runtime; the line to look for is `Meltdown: running flat (no OpenXR session)`.
+
+## 4. Host a co-op run
+
+The same binary hosts one run when given `--host` after `--`:
+
+```sh
+sudo -u meltdown /opt/meltdown/meltdown-server.x86_64 --headless -- --host --port 24750 --seed 7 --players 2
+```
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `--host` | Host a run instead of idling | needed |
+| `--port <n>` | UDP port the clients connect to, 1 to 65535 | 24750 |
+| `--seed <n>` | The level, as `--seed=<n>` flies it alone | 1 |
+| `--players <n>` | Players in the run, 1 to 4; the run starts when all have joined | 2 |
+
+`--port=24750` works as well as `--port 24750`. A wrong or unknown option stops the server
+at once with one line saying why, and exit code 1. The log lines start with
+`Meltdown server:`: hosting, each player that joins, and how the run ended. The process ends
+with exit code 0 when the run is over (escaped or lost) or every player has left. While one
+player of several is gone, the run waits for them.
+
+While no player is connected the server checks for one 10 times a second and is otherwise
+idle, so it does not keep a small VM such as an e2-micro busy; with a player connected it
+polls up to 240 times a second.
+
+Clients outside the VM reach it only through an open UDP port. On Google Cloud that is a
+VPC firewall rule allowing UDP on the port to the VM; opening it is the owner's choice, since
+it makes the port reachable from the internet. Nothing in this repository opens it.
 
 ## Remove
 

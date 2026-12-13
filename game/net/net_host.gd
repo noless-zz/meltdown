@@ -56,6 +56,9 @@ var started: bool = false
 var refusals: Array[String] = []
 ## The most recent problem with the socket, a client or a packet; empty if none.
 var error: String = ""
+## Accepted clients away now (dropped and not rejoined), so a dedicated server
+## knows when every player has left (#2292, #2303).
+var left: int = 0
 ## Bytes sent and received, for the MP-7 bandwidth check (#2287).
 var meter: NetMeter = NetMeter.new()
 ## Conditions every packet received, for tests; null hands them on at once.
@@ -136,6 +139,7 @@ func poll() -> int:
 		elif type == ENetConnection.EVENT_DISCONNECT and _rejoining.has(peer):
 			_rejoining.erase(peer)
 		elif type == ENetConnection.EVENT_DISCONNECT and _ships.has(peer):
+			left += 1
 			_drop(peer)
 	if link != null:
 		for packet: Dictionary in link.take_due():
@@ -151,7 +155,7 @@ func stop() -> void:
 	if _connection == null:
 		return
 	for peer: ENetPacketPeer in _clients:
-		if peer != null:
+		if peer != null and peer.is_active():  # A client that left has no connection to close (#2292).
 			peer.peer_disconnect()
 	_connection.flush()
 	_connection.destroy()
@@ -161,6 +165,11 @@ func stop() -> void:
 ## Number of clients connected and flying their ship.
 func client_count() -> int:
 	return _clients.size() - _clients.count(null)
+
+
+## Clients accepted since the start, gone or not.
+func accepted_count() -> int:
+	return _clients.size()
 
 
 func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
@@ -241,6 +250,7 @@ func _rejoin(peer: ENetPacketPeer, message: Dictionary) -> void:
 		_refuse(peer, REFUSED_REJOIN)
 		return
 	slots.rejoin(ship)
+	left -= 1
 	_ships[peer] = ship
 	_clients[ship] = peer
 	rejoins += 1
