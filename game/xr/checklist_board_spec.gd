@@ -9,7 +9,10 @@ extends RefCounted
 ##
 ## - up to `rows_shown` rows of the part's steps, `row_pitch_m` apart, at the top;
 ## - below them the step shown in large words, room for `text_lines` lines;
-## - at the bottom the buttons, `button_size_m` each, `buttons_per_line` to a line.
+## - at the bottom the buttons, `button_size_m` each, `buttons_per_line` to a line;
+## - along the top edge, above the rows, the bar the pilot grips to move the
+##   board, `bar_height_m` tall (#2229), which a drag keeps between
+##   `place_near_m` and `place_far_m` from the head (`ChecklistBoardPlace`).
 ##
 ## A rejected file names its field and the defaults are used. Layout only: it
 ## reads no comfort setting and no simulation state (ARC-3, MP-2).
@@ -19,6 +22,7 @@ const FALLBACK: Dictionary = {
 	"distance_m": 0.9, "width_m": 0.98, "pixel_size": 0.0006, "rows_shown": 6, "row_font": 44,
 	"row_pitch_m": 0.036, "text_font": 44, "text_lines": 8, "button_font": 40,
 	"button_size_m": [0.145, 0.064], "button_gap_m": 0.01, "buttons_per_line": 6,
+	"bar_height_m": 0.05, "place_near_m": 0.45, "place_far_m": 2.0,
 }
 ## Keys that hold whole numbers, at least 1.
 const COUNTS: Array[String] = ["rows_shown", "row_font", "text_font", "text_lines", "button_font",
@@ -40,6 +44,9 @@ var button_font: int = FALLBACK["button_font"]
 var button_size_m: Vector2 = Vector2(0.145, 0.064)
 var button_gap_m: float = FALLBACK["button_gap_m"]
 var buttons_per_line: int = FALLBACK["buttons_per_line"]
+var bar_height_m: float = FALLBACK["bar_height_m"]
+var place_near_m: float = FALLBACK["place_near_m"]
+var place_far_m: float = FALLBACK["place_far_m"]
 ## Why the file was not used, or "".
 var error: String = ""
 
@@ -65,20 +72,20 @@ func button_lines(count: int) -> int:
 
 ## The board's size for `count` buttons, metres.
 func size_m(count: int) -> Vector2:
-	var tall: float = PAD_M * 4.0 + rows_shown * row_pitch_m + text_height_m() \
+	var tall: float = bar_height_m + PAD_M * 3.0 + rows_shown * row_pitch_m + text_height_m() \
 		+ button_lines(count) * (button_size_m.y + button_gap_m)
 	return Vector2(width_m, tall)
 
 
 ## The centre of row `index` (0 at the top) on a board for `count` buttons.
 func row_centre(index: int, count: int) -> Vector2:
-	var top: float = size_m(count).y * 0.5 - PAD_M
+	var top: float = size_m(count).y * 0.5 - bar_height_m
 	return Vector2(-width_m * 0.5 + PAD_M, top - (index + 0.5) * row_pitch_m)
 
 
 ## The top left corner of the words area on a board for `count` buttons.
 func text_corner(count: int) -> Vector2:
-	var top: float = size_m(count).y * 0.5 - PAD_M * 2.0 - rows_shown * row_pitch_m
+	var top: float = size_m(count).y * 0.5 - bar_height_m - PAD_M - rows_shown * row_pitch_m
 	return Vector2(-width_m * 0.5 + PAD_M, top)
 
 
@@ -105,6 +112,17 @@ func button_at(at: Vector2, count: int) -> int:
 	return -1
 
 
+## True when `at` (a point on the face of a board for `count` buttons) is on the top bar.
+func on_bar(at: Vector2, count: int) -> bool:
+	var top: float = size_m(count).y * 0.5
+	return absf(at.x) <= width_m * 0.5 and at.y <= top and at.y >= top - bar_height_m
+
+
+## The centre of the top bar on a board for `count` buttons.
+func bar_centre(count: int) -> Vector2:
+	return Vector2(0.0, size_m(count).y * 0.5 - bar_height_m * 0.5)
+
+
 func _read(parsed: Variant, path: String) -> String:
 	if not parsed is Dictionary:
 		return "%s: not a JSON object" % path
@@ -123,6 +141,8 @@ func _read(parsed: Variant, path: String) -> String:
 			return "%s.%s: a number above 0" % [path, key]
 		elif COUNTS.has(key) and float(data[key]) != floorf(float(data[key])):
 			return "%s.%s: a whole number" % [path, key]
+	if float(data["place_near_m"]) >= float(data["place_far_m"]):
+		return "%s.place_near_m: below place_far_m" % path
 	_apply(data)
 	return ""
 
@@ -140,6 +160,9 @@ func _apply(data: Dictionary) -> void:
 	button_size_m = Vector2(float(data["button_size_m"][0]), float(data["button_size_m"][1]))
 	button_gap_m = float(data["button_gap_m"])
 	buttons_per_line = int(data["buttons_per_line"])
+	bar_height_m = float(data["bar_height_m"])
+	place_near_m = float(data["place_near_m"])
+	place_far_m = float(data["place_far_m"])
 
 
 static func _positive(value: Variant) -> bool:

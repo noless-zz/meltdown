@@ -16,12 +16,20 @@ extends RefCounted
 ## note is disabled once the microphone was refused, each with its reason. It
 ## sits beside `main.gd` because it reads the `meta/` checklist and hands the
 ## `xr/` board plain words. It writes no simulation state (ARC-3, MP-2).
+##
+## Last comes the board's own pin (#2229, `STAY`): pinned, the board keeps its
+## offset from the pilot (`ChecklistBoardPlace`); the wiring says which with
+## `pinned_here`. The page's Pin still shrinks the page to one line.
 
 ## The buttons always on the board, left to right (the issue's order).
 const BUTTONS: Array[String] = [ChecklistPageModel.BACK, ChecklistPageModel.NEXT, ChecklistPageModel.PASS,
 	ChecklistPageModel.FAIL, ChecklistPageModel.TBD, ChecklistPageModel.NOTE, ChecklistPageModel.PLAY]
 const WORDS: Dictionary = {ChecklistPageModel.BACK: "Back", ChecklistPageModel.NEXT: "Next",
 	ChecklistPageModel.PLAY: "Hear note"}
+## The board's pin (#2229), a press the wiring takes; its words by `pinned_here`.
+const STAY: String = "stay"
+const STAY_WORDS: String = "Pin to me"
+const UNSTAY_WORDS: String = "Unpin"
 ## The note button's words while it can record.
 const RECORD_WORDS: String = "Record note"
 ## A disabled button's reason as short as its face has room for; the words
@@ -29,6 +37,8 @@ const RECORD_WORDS: String = "Record note"
 const SHORT_REASONS: Dictionary = {ChecklistPageModel.PLAY: "no note", ChecklistPageModel.NOTE: "no mic"}
 
 var page: ChecklistPageModel
+## Whether the board is pinned to the pilot now; the wiring sets it.
+var pinned_here: bool = false
 ## The button the aim was on last frame, or "".
 var _aimed: String = ""
 
@@ -38,12 +48,13 @@ func _init(p_page: ChecklistPageModel) -> void:
 
 
 ## The board's buttons: `BUTTONS`, then the page's other choices for the step
-## shown (its remark, its action, pin and close) in the page's order.
+## shown (its remark, its action, pin and close) in the page's order, then `STAY`.
 func buttons() -> Array[String]:
 	var listed: Array[String] = BUTTONS.duplicate()
 	for name: String in page.choices():
 		if not listed.has(name):
 			listed.append(name)
+	listed.append(STAY)
 	return listed
 
 
@@ -60,6 +71,8 @@ func disabled_reason(name: String) -> String:
 func button_text(name: String) -> String:
 	if WORDS.has(name):
 		return WORDS[name]
+	if name == STAY:
+		return UNSTAY_WORDS if pinned_here else STAY_WORDS
 	if name == ChecklistPageModel.NOTE:
 		return page.choice_text(ChecklistPageModel.NOTE) if page.recording else RECORD_WORDS
 	return page.choice_text(name)
