@@ -2,7 +2,7 @@
 	"id": "winter_holiday",
 	"name": "Winter holiday",
 	"purpose": "New Year and Christmas winter look (Novy God): snow, frost, garlands and warm lights on cold metal; not Hanukkah.",
-	"words": "winter holiday mood, light frost and thin snow dusting on cold metal, small warm golden fairy lights, festive New Year and Christmas feeling, cold blue-white with warm amber accents",
+	"words": "winter holiday mood, frost and a dusting of snow on cold metal and stone, small warm golden fairy lights, festive New Year and Christmas feeling, cold blue-white with warm amber accents",
 	"negative": "menorah, dreidel, Hanukkah candles, summer, sand, palm trees, cartoon characters, Santa face, snowman face",
 	"slots": {
 		"base_floor": "snow-dusted deck plates, melted footprints of slush, scattered pine needles and a few red and gold glitter flecks",
@@ -11,7 +11,7 @@
 		"cockpit": "frost crystals feathering in from the panel edges, a thin strip of warm amber lights along the seams",
 		"exit": "icicles hanging along the plate seams, a wide evergreen wreath band with red ribbon, frost on the rivets",
 		"hazards": "snow-covered broken rock, ice in the cracks, cold blue shadows in the grit",
-		"mine_wall_rock": "hoarfrost on the rock strata, thin ice glaze in the fractures, sparkling frozen ore flecks",
+		"mine_wall_rock": "snow lying along the rock ledges and strata, white hoarfrost over much of the rock face, ice glaze in the fractures, sparkling frozen ore flecks",
 		"miners": "knitted winter wool pattern with snowflake and pine motifs in red, white and green",
 		"pickups": "",
 		"reactor": "frost on the outer plates, holly sprigs and garland tucked along the rivet rows, warm glow kept in the seams",
@@ -20,10 +20,22 @@
 		"weapons": "frosted gunmetal, a thin wrapped ribbon of red and gold along the casing"
 	},
 	"readability": {
-		"walls and floors": "Mine walls, base walls and floors stay medium-dark under the frost; white snow only in thin dustings, never large bright fields, so robots and pickups do not blend in.",
+		"walls and floors": "Mine walls take snow along the ledges and frost over the rock, but the rock between stays mid-dark (look: at most half the wall near-white); base walls and floors keep thin dustings; never one large bright field, so robots and pickups do not blend in.",
 		"hazards": "Hazards take only the snowy rubble pattern; their warning colours and fire stay the game's own (SKN-2), and the cold blue keeps clear of the hazard orange.",
 		"pickups": "Pickups keep the prompt file's plain salvage metal (no recipe words) so their own glow stays the brightest thing on them.",
 		"robots": "Robots get frost only in the seams; their bare metal stays dark so their own lights and outlines read against the walls.",
 		"cockpit and ship": "Frost stays at the edges of the cockpit panels so the gauges and the view out stay clear; the hull band is broad, not fine stripes that strobe."
+	},
+	"replace": {
+		"mine_wall_rock": {
+			"rough dark grey-brown rock face": "rough dark blue-grey rock face under snow and frost",
+			"muted colours": "cold blue-grey and white colours"
+		}
+	},
+	"look": {
+		"mine_wall_rock": {
+			"white_share": [0.15, 0.5],
+			"differs_by": 0.08
+		}
 	}
 }
