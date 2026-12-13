@@ -478,6 +478,11 @@ the Comfy canvas.
    powershell -ExecutionPolicy Bypass -File tools\skin_preview.ps1 rock1 -Root $HOME\skins
    ```
 
+   The first time, and again after a pull changed the game's files, the script imports the
+   game project before the preview opens (it says so in one line and takes a minute or
+   two); without the import the preview would open as a plain grey window (#2280). If the
+   import fails, the script says so and where Godot's output is, and opens nothing.
+
 4. **Send it to the headset** (step 5 below):
 
    ```powershell
@@ -560,6 +565,24 @@ how they stay readable, SKN-2). `python3 tools/skin_recipes.py` checks them all,
 `tools/test_skin_recipes.sh` runs that check in CI, with the banned names from
 `game/tests/name_check.gd` (NAM-3). Recipes stay on the PC side: nothing in the game reads
 them.
+
+Two parts are optional (#2277). `replace` swaps words of a slot's prompt file prompt, so a
+recipe can change the colours the prompt opens with instead of adding words after them
+that pull the other way: `winter_holiday` turns the mine wall's "dark grey-brown rock
+face" and "muted colours" into a snowy blue-grey, and asks for snow lying on the ledges.
+A replacement whose words are no longer in the prompt file stops the run with one line.
+`look` says what the made picture should measure against one made with no recipe and the
+same seed: the share of near-white pixels (`white_share`, least and most, so the snow
+shows and the wall stays mostly mid-dark for SKN-2) and the mean colour difference
+(`differs_by`). Measure it on the PC:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Pack plain_rock -Slot mine_wall_rock -Seed 7
+powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Pack winter_rock -Recipe winter_holiday -Slot mine_wall_rock -Seed 7
+python tools\skin_look.py winter_holiday mine_wall_rock $HOME\skins\winter_rock_images\mine_wall_rock.albedo.png $HOME\skins\plain_rock_images\mine_wall_rock.albedo.png
+```
+
+It prints the snowy share and the colour difference, each with `ok` or `FAIL`.
 
 **How the pictures repeat.** SDXL does not draw repeating pictures, and the tiling add-ons
 crash ComfyUI 0.47, so each slot is three jobs: the picture; the picture shifted by half
@@ -668,6 +691,9 @@ From the repository, with Godot 4 on the PATH:
 ```powershell
 godot --path game res://view/skin_preview.tscn -- --skin=rust --skin-root=C:\path\to\my_images
 ```
+
+Started by hand like this, run `godot --headless --path game --import` once first on a new
+clone and after a pull; `tools\skin_preview.ps1` does that for you.
 
 - `--skin=<id>` is the pack's id; without it the preview shows `default`.
 - `--skin-root=<folder>` is the folder that holds the pack's folder (the folder the pack
