@@ -484,6 +484,15 @@ stops with one line naming the recipes there are.
 | Recipe | Look |
 | --- | --- |
 | `winter_holiday` | New Year and Christmas (Novy God): snow, frost, garlands and warm lights on cold metal. Not Hanukkah. The base walls carry one big painted arrow, so a picture laid wrongly shows at once. |
+| `future` | Clean seamless panels, thin dim light lines, smoked glass and brushed alloy in cool blue-grey and white. Robots stay dark alloy. |
+| `retro` | Chunky rounded shapes, warm enamel (cream, mustard, deep teal, oxblood), big rivets, worn paint and a few bold, broad stripes; never fine stripes that strobe. Robots stay dull dark grey. |
+
+The two newer recipes (#2197) are one command each:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe future
+powershell -ExecutionPolicy Bypass -File tools\skin_workbench.ps1 -Recipe retro
+```
 
 A recipe has `id` (its file name), `name`, `purpose` (one line), `words`, `negative`, `slots`
 (every target of `game/data/skins/slots.json`, `""` where the shared words fit) and

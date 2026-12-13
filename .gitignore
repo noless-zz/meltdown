@@ -24,6 +24,10 @@ game/meta/build_info.tres
 *.jks
 .env
 
+# Python bytecode caches written by local runs of the tools
+__pycache__/
+*.pyc
+
 # OS
 .DS_Store
 Thumbs.db
