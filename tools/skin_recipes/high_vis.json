@@ -1,0 +1,29 @@
+{
+	"id": "high_vis",
+	"name": "High visibility",
+	"purpose": "A high visibility look: strong, simple contrast between surface kinds, clear dark edges, and bright safety yellow used sparingly so hazards, pickups and robots still stand out.",
+	"words": "high visibility industrial design, strong simple contrast between large flat areas, clean matte surfaces, crisp clear dark edges at every panel border, plain uncluttered shapes, neutral greys",
+	"negative": "orange, red, busy pattern, fine detail, noise, grime, camouflage, fine stripes, pinstripes, checkerboard, moire, glossy reflections, pastel, washed out, low contrast, cartoon",
+	"slots": {
+		"base_floor": "dark charcoal matte floor plates with crisp black seams and one broad safety yellow edge band along each walkway",
+		"base_props": "mid grey matte casings with crisp black edges, plain flat faces",
+		"base_walls": "light grey matte wall panels with crisp dark seams, plain flat faces",
+		"cockpit": "matte dark grey panels with crisp black edges, plain and unlit",
+		"exit": "broad safety yellow and black bands around the ring, crisp clean edges",
+		"hazards": "plain dark charcoal broken rock with clean sharp edges, no colour",
+		"mine_wall_rock": "mid grey rock in large simple slabs with crisp dark cracks between them",
+		"miners": "plain white coverall fabric with one broad safety yellow band across the chest",
+		"pickups": "",
+		"reactor": "plain mid grey matte plates with crisp black seams",
+		"robots": "plain matte black metal plates with crisp edges, no colour and no markings",
+		"ship_hull": "light grey matte hull with crisp dark panel seams and one broad white band nose to tail",
+		"weapons": "plain matte dark grey casing with crisp black edges"
+	},
+	"readability": {
+		"walls and floors": "Walls, rock and floors are flat greys at different values, one step apart from each other, so surface kinds read at a glance while robots and pickups stay the brightest things in view.",
+		"hazards": "Hazards take only plain dark rock with no recipe colour; their warning colours and fire stay the game's own (SKN-2), and the negative bans orange and red so nothing competes with them.",
+		"pickups": "Pickups keep the prompt file's plain salvage metal (no recipe words) so their own glow stays the brightest thing on them.",
+		"robots": "Robots stay plain matte black with no markings, so their own lights and outlines read against the grey walls.",
+		"safety colour": "Safety yellow appears only on the base floor's walkway edges, the exit ring and the miners' band, always as broad bands, never on robots, hazards, pickups or the mine walls."
+	}
+}
