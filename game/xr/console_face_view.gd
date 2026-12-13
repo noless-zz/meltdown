@@ -20,8 +20,12 @@ var distance_m: float = 0.35
 var fit_scale: float = 1.0
 ## Times the icons were rebuilt; read by tests only.
 var rebuilds: int = 0
+## Times the row was laid out; read by tests only.
+var layouts: int = 0
 
 var _key: String = ""
+var _laid_room: float = -1.0
+var _laid_look: ConsoleReadoutLook = null
 var _icons: Array[HubIcon] = []
 ## The icon of each item, null for an item without one.
 var _item_icons: Array[HubIcon] = []
@@ -41,6 +45,7 @@ func _init(p_distance_m: float = 0.35) -> void:
 ## across. `look` gives the sizes and the icons.
 func show_face(face: ConsoleFace, colors: Array[Color], look: ConsoleReadoutLook, room_m: float) -> void:
 	var key: String = face.key()
+	var changed: bool = key != _key or room_m != _laid_room or look != _laid_look
 	if key != _key:
 		_key = key
 		_build(face, look)
@@ -50,8 +55,17 @@ func show_face(face: ConsoleFace, colors: Array[Color], look: ConsoleReadoutLook
 			continue
 		if label.text != face.items[index]["count"]:
 			label.text = face.items[index]["count"]  # Label3D rebuilds its glyphs on every assignment.
-		label.modulate = colors[index] if index < colors.size() else Color.WHITE
-	_lay_out(look, room_m)
+			changed = true
+		var color: Color = colors[index] if index < colors.size() else Color.WHITE
+		if label.modulate != color:
+			label.modulate = color
+	# Measuring the numbers shapes their text, so the row is laid out again
+	# only when a number, the icons or the room changed (#2237).
+	if changed:
+		_laid_room = room_m
+		_laid_look = look
+		layouts += 1
+		_lay_out(look, room_m)
 
 
 ## The number labels drawn, in item order.

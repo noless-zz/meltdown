@@ -1,28 +1,10 @@
-extends RefCounted
+extends "res://tests/reactor_view_checks.gd"
 
 ## The reactor drawn as a glowing sphere with one light (RUN-2, LGT-1, GFX-4,
 ## ARC-4): node tree and radius, a pulse that speeds up with lost hull and
 ## with the meltdown countdown, a wreck look once destroyed, a look file that
 ## falls back when rejected, no reference to layers above core, and no mesh
 ## rebuild when the same state is shown every frame.
-
-const SCRIPT_PATHS: Array[String] = ["res://view/reactor_view.gd", "res://view/reactor_look.gd",
-	"res://view/reactor_machine.gd", "res://view/reactor_machine_look.gd", "res://view/reactor_flames.gd"]
-const OUTSIDE_DIRS: Array[String] = ["res://xr", "res://meta", "res://net"]
-const SCRATCH_DIR: String = "user://test_reactor_view"
-const EPSILON: float = 1e-4
-
-
-func _valid_look() -> Dictionary:
-	var data: Dictionary = {}
-	for key: String in ReactorLook.FALLBACK:
-		var value: Variant = ReactorLook.FALLBACK[key]
-		if value is Color:
-			var color: Color = value
-			data[key] = [color.r, color.g, color.b]
-		else:
-			data[key] = value
-	return data
 
 
 func test_one_mesh_and_one_light_of_the_reactor_radius() -> String:

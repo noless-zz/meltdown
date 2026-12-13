@@ -49,6 +49,11 @@ var _meshes: Dictionary[String, PrimitiveMesh] = {}
 var _merged: Dictionary[String, ArrayMesh] = {}
 ## The boxes drawn this frame (#1382); null draws everything.
 var boxes: VisibleBoxes = null
+## Where the eye looks this frame, in this node's space (#2237); null draws
+## everything. A robot wholly outside it is hidden and not posed or painted.
+var view_cone: ViewCone = null
+## Robots posed and painted on the last `show_robots`; read by tests.
+var updated_last: int = 0
 var _bursts: RobotBursts = RobotBursts.new()
 var _tracker: RobotHitTracker = RobotHitTracker.new()
 
@@ -118,6 +123,7 @@ func show_robots(previous: Array[RobotState], current: Array[RobotState], alpha:
 	var now: float = now_s()
 	var blend: float = clampf(alpha, 0.0, 1.0)
 	_tracker.observe(previous, current, now)
+	updated_last = 0
 	while _nodes.size() < current.size():
 		_add_node()
 	for index: int in current.size():
@@ -129,22 +135,28 @@ func show_robots(previous: Array[RobotState], current: Array[RobotState], alpha:
 		var at: int = _tracker.partner(index)
 		var before: RobotState = previous[at] if at >= 0 and at < previous.size() else robot
 		var look: Dictionary = look_for(robot.def.id)
+		var size: float = robot.def.radius * float(look["scale"])
+		var drawn_at: Vector3 = before.position.lerp(robot.position, blend)
+		# Behind the pilot or in a box not drawn nothing shows, so the pose and
+		# paint wait until it can (#2237). Parts reach past the body: twice its size.
+		if not VisibleBoxes.allows(boxes, drawn_at, size) or not ViewCone.holds(view_cone, drawn_at, size * 2.0):
+			node.visible = false
+			continue
+		updated_last += 1
 		if _node_ids[index] != robot.def.id:
 			_build_parts(index, robot.def.id, look)
 			_node_ids[index] = robot.def.id
-		var size: float = robot.def.radius * float(look["scale"])
 		var from_rotation: Quaternion = before.orientation.orthonormalized().get_rotation_quaternion()
 		var to_rotation: Quaternion = robot.orientation.orthonormalized().get_rotation_quaternion()
 		var rotation: Quaternion = from_rotation.slerp(to_rotation, blend)
 		var leaned: Basis = RobotTells.drawn_basis(rotation, robot, look["tell"])
-		node.transform = Transform3D(leaned.scaled(Vector3.ONE * size),
-				before.position.lerp(robot.position, blend))
+		node.transform = Transform3D(leaned.scaled(Vector3.ONE * size), drawn_at)
 		var hull_fraction: float = robot.hull / robot.def.hull if robot.def.hull > 0.0 else 1.0
 		_paint(index, look, RobotHitTracker.glow(_effects, hull_fraction, _tracker.since_hit(index, now), now,
 				RobotHitTracker.windup_fraction(robot)), robot.awake, RobotTells.eye_share(robot, look["tell"]))
 		RobotFinish.paint_thruster(_thruster_materials[index], look["emission_color"],
 				RobotFinish.thrust_energy(look["thrust"], robot.velocity.length()))
-		node.visible = VisibleBoxes.allows(boxes, node.position, size)
+		node.visible = true
 	for index: int in range(current.size(), _nodes.size()):
 		_nodes[index].visible = false
 	_tracker.prune_bursts(now, _effects["burst_seconds"])
