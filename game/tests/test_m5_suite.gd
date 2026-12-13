@@ -73,7 +73,7 @@ func test_the_host_keeps_to_sixty_ticks_a_second() -> String:
 
 func test_the_soak_link_loses_packets_and_stays_in_step() -> String:
 	var session: CoopBotHost = CoopBotHost.new(150, 0.02, 5)
-	var problem: String = _run(session, 60)
+	var problem: String = _run(session, 2 * NetHost.HASH_INTERVAL)
 	var lost: int = session.lost_packets()
 	var desyncs: Array[String] = session.desyncs()
 	var checks: int = session.fewest_hash_checks()
