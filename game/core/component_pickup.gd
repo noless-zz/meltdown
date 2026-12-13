@@ -95,7 +95,8 @@ static func drop(sim: Sim) -> void:
 ## tie the lower index gets the item; each ship takes items in list order. A
 ## taken item adds its count to `sim.collected`, or for a repair kind mends
 ## the ship's hull instead (`repair`), leaves `sim.components` (keeping the
-## order of the rest) and adds one COMPONENT_COLLECTED event.
+## order of the rest) and adds one COMPONENT_COLLECTED event. `sim.collected`
+## is one pool for every ship: in co-op any ship's pickup adds to it (COOP-2).
 static func collect(sim: Sim, from: Array[Vector3]) -> void:
 	if sim.component_rules == null or sim.components.is_empty():
 		return
