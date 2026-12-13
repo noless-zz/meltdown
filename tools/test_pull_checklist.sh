@@ -2,7 +2,9 @@
 # Checks tools/pull_checklist.ps1 (#1563) against a stub adb and a fixture
 # headset folder, so no headset or Windows is needed: notes are pulled byte for
 # byte and matched to their steps, a step without a note is unchanged, a note
-# for an unknown step is listed at the end, and a stub whisper.cpp adds the text.
+# for an unknown step is listed at the end, a stub whisper.cpp adds the text,
+# and tbd marks (#2227) are reported and counted apart from open, a format 1
+# skip among them.
 # Needs pwsh, which GitHub's Ubuntu runners have.
 # Usage: tools/test_pull_checklist.sh
 #
@@ -132,7 +134,7 @@ else
 fi
 
 if ! grep -q '  > ' "$report" && grep -q 'listed only: no local transcriber found' "$report" \
-	&& grep -q 'Passed 2, failed 1, skipped 0, open 2.' "$report"; then
+	&& grep -q 'Passed 2, failed 1, TBD 0, open 2.' "$report"; then
 	pass "report: without a transcriber the notes are only listed"
 else
 	output="$(cat "$report" 2>/dev/null || true)"
@@ -156,6 +158,37 @@ else
 	output="$output"$'\n'"$(cat "$report" 2>/dev/null || true)"
 	fail "transcriber: whisper-cli with a model adds each note's text under it"
 fi
+
+# A format 2 file with two tbd marks, one with a remark; and the same file as
+# format 1 would have held it, with skip, which reads as tbd (#2227).
+results="$game/files/meltdown_checklist_g6.json"
+cp "$results" "$work/g6_format1.json"
+jq '.format = 2 | .counts = {"pass": 2, "fail": 1, "tbd": 2, "open": 0}
+	| (.steps[] | select(.id == "base_reading")) += {"mark": "tbd", "remark": "unclear", "time": "2026-12-13T01:00:00Z", "preset": 1, "source": "page"}
+	| (.steps[] | select(.id == "voice_note")) += {"mark": "tbd", "remark": "", "time": "2026-12-13T01:05:00Z", "preset": 2, "source": "page"}' \
+	"$work/g6_format1.json" > "$results"
+run_pull tbd "SERIAL1\tdevice\n"
+if [ "$status" -eq 0 ] && grep -qxF '3. **Spend two minutes reading every station from the seat.** (`base_reading`): tbd, unclear' "$report" \
+	&& grep -qF '(`voice_note`): tbd' "$report" \
+	&& grep -q 'Passed 2, failed 1, TBD 2, open 0.' "$report" \
+	&& [ "$(jq -r '.steps[2].mark' "$out/meltdown_checklist_g6.json")" = "tbd" ]; then
+	pass "tbd: the pulled file carries tbd and the report counts it apart from open"
+else
+	output="$output"$'\n'"$(cat "$report" 2>/dev/null || true)"
+	fail "tbd: the pulled file carries tbd and the report counts it apart from open"
+fi
+
+jq '(.steps[] | select(.id == "base_reading")) += {"mark": "skip", "remark": "", "time": "2026-12-01T18:00:00Z", "preset": 1, "source": "page"}' \
+	"$work/g6_format1.json" > "$results"
+run_pull format1 "SERIAL1\tdevice\n"
+if [ "$status" -eq 0 ] && grep -qF '(`base_reading`): tbd' "$report" \
+	&& grep -q 'Passed 2, failed 1, TBD 1, open 1.' "$report"; then
+	pass "format 1: a saved skip reads as tbd, as the game loads it"
+else
+	output="$output"$'\n'"$(cat "$report" 2>/dev/null || true)"
+	fail "format 1: a saved skip reads as tbd, as the game loads it"
+fi
+cp "$work/g6_format1.json" "$results"
 
 run_pull nodevice ""
 if [ "$status" -ne 0 ] && grep -q 'No headset on adb' <<< "$output"; then
