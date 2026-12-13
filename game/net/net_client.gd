@@ -30,6 +30,8 @@ var host_build: String = ""
 var hash_checks: int = 0
 ## One `{"tick", "host_hash", "client_hash"}` per mismatched hash, in order.
 var desyncs: Array[Dictionary] = []
+## Bytes sent and received, for the MP-7 bandwidth check (#2287).
+var meter: NetMeter = NetMeter.new()
 
 var _input_source: ShipInputSource
 var _build: String = ""
@@ -85,17 +87,19 @@ func poll() -> int:
 			error = "the client socket failed"
 			break
 		if type == ENetConnection.EVENT_CONNECT:
-			_host.send(NetHost.CHANNEL, NetMessages.encode_hello(_build, _protocol),
-					ENetPacketPeer.FLAG_RELIABLE)
+			_send(NetMessages.encode_hello(_build, _protocol))
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			_on_disconnect(event[2])
 			break
 		elif type == ENetConnection.EVENT_RECEIVE:
-			_receive(_host.get_packet())
+			var bytes: PackedByteArray = _host.get_packet()
+			meter.received(_host, bytes.size())
+			_receive(bytes)
 	if _connection == null:
 		return 0
 	var stepped: int = _step_ready_ticks()
 	_send_inputs()
+	meter.flush()
 	_connection.flush()
 	return stepped
 
@@ -188,8 +192,13 @@ func _send_inputs() -> void:
 		if bytes.is_empty():
 			error = "input for tick %d does not fit a packet" % _next_send_tick
 			return
-		_host.send(NetHost.CHANNEL, bytes, ENetPacketPeer.FLAG_RELIABLE)
+		_send(bytes)
 		_next_send_tick += 1
+
+
+func _send(bytes: PackedByteArray) -> void:
+	meter.sent(_host, bytes.size())
+	_host.send(NetHost.CHANNEL, bytes, ENetPacketPeer.FLAG_RELIABLE)
 
 
 func _on_disconnect(reason: int) -> void:
