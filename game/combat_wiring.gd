@@ -122,7 +122,8 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 		panel.show_hold_message(message)
 		console_cues.take(hold_messages, panel.tally_row.tally, delta)
 	ConsoleReadouts.feed(frame, ConsoleReadoutValues.take(ship, panel, gauges, console_cues))
-	drop_compare.update(ship, session.current_salvage(), session.sim.part, session.sim.tick)  # Read only (#1919).
+	# Read only (#1919); a new session starts it over (#2234).
+	drop_compare.update(ship, session.current_salvage(), session.sim.part, session.sim.tick, session.sim.get_instance_id())
 	DropCompareView.feed(frame, drop_compare)
 	if projectile_view == null:
 		return

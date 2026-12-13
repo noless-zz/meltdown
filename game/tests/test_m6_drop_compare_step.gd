@@ -22,18 +22,28 @@ static func _step() -> AcceptanceStep:
 	return null
 
 
+## A flight the m6 ship part flies before this step, in which the bot
+## passes primary drops of its own (#2234).
+const EARLIER_REPLAY: String = "res://acceptance/replays/slot_choice_replace.replay"
+
+
 ## The pop-up as the flight leaves it, updated after every tick.
 static func _flown() -> DropCompare:
-	var replay: Replay = Replay.load_file(REPLAY)
+	return _fly(REPLAY, DropCompare.new())
+
+
+## Flies `path` and updates `compare` after every tick, as the scene's frames
+## do, with the sim's instance id as the session's number, as the scene passes.
+static func _fly(path: String, compare: DropCompare) -> DropCompare:
+	var replay: Replay = Replay.load_file(path)
 	var frames: Array[Array] = replay.frames
 	replay.frames = []
 	var sim: Sim = replay.run()
-	var compare: DropCompare = DropCompare.new()
 	for frame: Array in frames:
 		var inputs: Array[ShipInput] = []
 		inputs.assign(frame)
 		sim.step(inputs)
-		compare.update(sim.ships[0], SessionSnapshots.salvage(sim.salvage), sim.part, sim.tick)
+		compare.update(sim.ships[0], SessionSnapshots.salvage(sim.salvage), sim.part, sim.tick, sim.get_instance_id())
 	return compare
 
 
@@ -83,4 +93,19 @@ func test_the_check_fails_a_wrong_row_and_a_drop_never_taken() -> String:
 	verdict = check.judge(Replay.load_file(REPLAY), none, compare.closings, compare.look)
 	if verdict[0] != AcceptanceReport.RESULT_FAIL:
 		return "no opening gave %s" % [verdict]
+	return ""
+
+
+## The device's failure (#2234): the scene keeps one pop-up for every step, so
+## before the fix the openings of earlier flights were judged against this
+## step's replay ("at tick 186 no primary floats near the ship").
+func test_the_check_passes_after_an_earlier_flight_in_the_same_scene() -> String:
+	var compare: DropCompare = _fly(EARLIER_REPLAY, DropCompare.new())
+	if compare.openings.is_empty():
+		return "the earlier flight never opened the pop-up, so it shows nothing"
+	_fly(REPLAY, compare)
+	var check: GDScript = load(CHECK_SCRIPT)
+	var verdict: Array = check.judge(Replay.load_file(REPLAY), compare.openings, compare.closings, compare.look)
+	if verdict[0] != AcceptanceReport.RESULT_PASS:
+		return "after an earlier flight the check gave %s" % [verdict]
 	return ""
