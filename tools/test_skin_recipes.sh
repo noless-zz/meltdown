@@ -125,6 +125,8 @@ recipe = json.load(open(sys.argv[3]))
 words = sys.argv[5]
 for slot in json.load(open(sys.argv[4]))["targets"]:
 	prompt, negative = skin_workbench.read_prompt("%s/%s.md" % (sys.argv[2], slot))
+	for old, new in recipe.get("replace", {}).get(slot, {}).items():
+		prompt = prompt.replace(old, new)
 	parts = [prompt, recipe["words"], recipe["slots"][slot], words]
 	print(json.dumps({"prompt": ", ".join(p for p in parts if p), "negative": negative + ", " + recipe["negative"]}, separators=(",", ":"), ensure_ascii=False))
 PY

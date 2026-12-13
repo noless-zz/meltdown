@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Stand-in Godot for tools/test_skin_preview.sh. Each call writes its arguments,
+# one per line, then a line `--end--`, to $STUB_GODOT_LOG.
+#
+# - `--headless --path <dir> --import` makes <dir>/.godot with the list of
+#   script classes, as the real import does, or exits 3 without it when
+#   $STUB_IMPORT_FAILS is set.
+# - Any other call is the preview: it exits with $STUB_PREVIEW_EXIT (0 if unset).
+set -euo pipefail
+for arg in "$@"; do
+	echo "$arg" >> "$STUB_GODOT_LOG"
+done
+echo "--end--" >> "$STUB_GODOT_LOG"
+if [ "${1:-}" = "--headless" ] && [ "${4:-}" = "--import" ]; then
+	if [ -n "${STUB_IMPORT_FAILS:-}" ]; then
+		echo "ERROR: stand-in import failed" >&2
+		exit 3
+	fi
+	mkdir -p "$3/.godot"
+	echo "list=[]" > "$3/.godot/global_script_class_cache.cfg"
+	exit 0
+fi
+exit "${STUB_PREVIEW_EXIT:-0}"
