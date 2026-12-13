@@ -1,0 +1,13 @@
+{
+	"helmet_radius_m": 0.12,
+	"visor_glow": 1.5,
+	"head_blend": 0.35,
+	"headlight_ahead_m": 1.1,
+	"headlight_range_m": 40.0,
+	"headlight_angle_deg": 28.0,
+	"headlight_energy": 2.0,
+	"map_size_m": 0.14,
+	"map_ahead_m": 0.25,
+	"map_below_m": 0.15,
+	"map_glow": 2.0
+}

@@ -1,0 +1,201 @@
+extends RefCounted
+
+## One host and four clients over real ENet sockets on 127.0.0.1, every end
+## behind a `NetLink`, for the soak tests (#2286, gate G5's automated half).
+## `test_net_soak.gd` runs short soaks in CI; `net_soak_30min.gd` runs the
+## 30-minute one by hand. Both use this file so they fly the same session.
+##
+## Each client is flown by a `BotPilot` reading its own copy of the sim, and
+## the session is four armed ships against armed drones from the same seed.
+## With `predict` each client flies its own ship ahead (#2291): its bot reads
+## the predicted sim, and it samples one input per 60 Hz tick of link time
+## from the moment it is welcomed, as a headset would.
+##
+## Time is the links' clock. A frame polls every end, then keeps polling until
+## every message sent has been received (the meters' counts agree), and only
+## then moves every link's clock on by `FRAME_MSEC`. So when a packet arrives
+## never depends on how fast the machine or its sockets are, and the same
+## seeds give the same session: a failing soak replays.
+
+const SHIP: String = "res://data/ships/default_ship.json"
+const DRONE: String = "res://data/robots/drone.json"
+const WEAPONS: String = "res://data/weapons/"
+const PLAYERS: int = 4
+const DRONES: int = 3
+## One frame of a 72 Hz headset, rounded to whole milliseconds.
+const FRAME_MSEC: int = 14
+## Wall-clock limit for one frame's messages to cross the sockets.
+const DRAIN_LIMIT_MSEC: int = 3000
+
+## Set before `start` to change the session: how many ships and drones, where
+## the ships start (empty: 4 m apart), and scripted pilots by ship (empty:
+## each client's `BotPilot`).
+var players: int = PLAYERS
+var drones: int = DRONES
+var positions: Array[Vector3] = []
+var pilots: Array[ShipInputSource] = []
+var host: NetHost = null
+var clients: Array[NetClient] = []
+## The host's link first, then each client's.
+var links: Array[NetLink] = []
+var frames: int = 0
+## Set when the session could not be set up or a frame could not drain.
+var error: String = ""
+
+var _seed: int = 0
+var _predict: bool = false
+## Link time each client was welcomed at, or -1.
+var _welcomed_at: Array[int] = []
+
+
+## `link_seed` seeds every link (each end adds its own index), so the same
+## value drops and delays the same packets.
+func _init(sim_seed: int, link_seed: int, latency_msec: int, loss: float, resend: bool = true,
+		jitter_msec: int = 0, predict: bool = false) -> void:
+	_seed = sim_seed
+	_predict = predict
+	for i: int in PLAYERS + 1:
+		var link: NetLink = NetLink.new(link_seed * 31 + i, latency_msec, loss, jitter_msec)
+		link.resend = resend
+		links.append(link)
+
+
+## Opens the host and connects the clients one at a time, so client i always
+## flies ship i. Returns "" or what went wrong.
+func start(max_frames: int) -> String:
+	host = NetHost.new(_sim(), "soak")
+	host.link = links[0]
+	if host.start() != OK:
+		error = "the host could not open a port on 127.0.0.1"
+		return error
+	links.resize(players + 1)
+	for i: int in players:
+		var sim: Sim = _sim()
+		var client: NetClient = NetClient.new(sim, BotPilot.new(sim, i), "soak")
+		if _predict:
+			client.set_input_source(BotPilot.new(client.enable_prediction().predicted, i))
+		if not pilots.is_empty():
+			client.set_input_source(pilots[i])
+		_welcomed_at.append(-1)
+		client.link = links[i + 1]
+		if client.connect_to(host.port) != OK:
+			error = "client %d could not start connecting: %s" % [i, client.error]
+			return error
+		clients.append(client)
+		if not run_until(func() -> bool: return client.accepted, max_frames):
+			error = error if not error.is_empty() else "client %d was not accepted in %d frames" % [i, max_frames]
+			return error
+	return ""
+
+
+## Runs frames until `done` returns true; false if `max_frames` ran out first
+## or a frame failed.
+func run_until(done: Callable, max_frames: int) -> bool:
+	var last: int = frames + max_frames
+	while not done.call():
+		if frames >= last or not frame():
+			return false
+	return true
+
+
+## One frame: poll, drain the sockets, move the clocks on.
+func frame() -> bool:
+	var deadline: int = Time.get_ticks_msec() + DRAIN_LIMIT_MSEC
+	if _predict:
+		_sample()
+	_poll_all()
+	while not _drained():
+		if Time.get_ticks_msec() > deadline:
+			error = "messages did not cross the sockets within %d ms at frame %d" % [DRAIN_LIMIT_MSEC, frames]
+			return false
+		OS.delay_usec(50)
+		_poll_all()
+	for link: NetLink in links:
+		link.advance(FRAME_MSEC)
+	frames += 1
+	return true
+
+
+## "" when no end reported a problem and every client matched the host's hash
+## at every `HASH_INTERVAL` it reached; else the first problem.
+func check() -> String:
+	if not error.is_empty():
+		return error
+	if not host.error.is_empty():
+		return "host reported: %s" % host.error
+	for i: int in clients.size():
+		var client: NetClient = clients[i]
+		if not client.error.is_empty():
+			return "client %d reported: %s" % [i, client.error]
+		if not client.desyncs.is_empty():
+			return "client %d desynced at tick %s" % [i, client.desyncs[0]["tick"]]
+		# The host's hash for the last interval may still be on its way.
+		var reached: int = client.sim.tick / NetHost.HASH_INTERVAL
+		if client.hash_checks < reached - 1:
+			return "client %d matched %d hashes by tick %d, expected %d" % [
+					i, client.hash_checks, client.sim.tick, reached]
+	return ""
+
+
+## One line on how the soak went, for the test log.
+func summary() -> String:
+	var lost: int = 0
+	var packets: int = 0
+	for link: NetLink in links:
+		lost += link.lost
+		packets += link.packets
+	var seconds: float = frames * FRAME_MSEC / 1000.0
+	return "%d ticks in %.1f s of link time (%.1f ticks/s), %d of %d packets lost, hash %d" % [
+			host.sim.tick, seconds, host.sim.tick / maxf(seconds, 0.001), lost, packets,
+			host.sim.state_hash()]
+
+
+func stop() -> void:
+	for client: NetClient in clients:
+		client.stop()
+	if host != null:
+		host.stop()
+
+
+func _sim() -> Sim:
+	var sim: Sim = Sim.new(_seed, players)
+	sim.equip(LocalSession.load_tuning(SHIP).loadout)
+	var def: RobotDef = RobotDef.parse_json(FileAccess.get_file_as_string(DRONE))
+	var weapon: WeaponDef = WeaponDef.parse_json(
+			FileAccess.get_file_as_string(WEAPONS + def.weapon + ".json"))
+	for i: int in drones:
+		sim.spawn_robot(def, Vector3(-12.0 + 12.0 * i, 0.0, -40.0), Basis.IDENTITY, weapon)
+	for ship: int in players:
+		var position: Vector3 = positions[ship] if ship < positions.size() \
+				else Vector3(-6.0 + 4.0 * ship, 0.0, 0.0)
+		sim.set_start_pose(ship, position, Basis.IDENTITY)
+	return sim
+
+
+## Each welcomed client samples every 60 Hz tick its link clock has passed.
+func _sample() -> void:
+	for i: int in clients.size():
+		var client: NetClient = clients[i]
+		if client.own_ship < 0:
+			continue
+		var now: int = links[i + 1].now_msec
+		if _welcomed_at[i] < 0:
+			_welcomed_at[i] = now
+		var due: int = (now - _welcomed_at[i]) * 60 / 1000 + 1
+		while client.prediction.local_tick < due and client.tick_local():
+			pass
+
+
+func _poll_all() -> void:
+	host.poll()
+	for client: NetClient in clients:
+		client.poll()
+
+
+func _drained() -> bool:
+	var to_clients: int = 0
+	var from_clients: int = 0
+	for client: NetClient in clients:
+		to_clients += client.meter.messages_received
+		from_clients += client.meter.messages_sent
+	return host.meter.messages_sent == to_clients and host.meter.messages_received == from_clients
