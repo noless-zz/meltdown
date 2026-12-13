@@ -1,0 +1,10 @@
+{
+	"name": "m5",
+	"steps": [
+		{
+			"id": "host_four_players",
+			"checks": ["no_script_errors", "coop_host"],
+			"time_limit_seconds": 300.0
+		}
+	]
+}
