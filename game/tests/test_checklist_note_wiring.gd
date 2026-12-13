@@ -83,7 +83,8 @@ func test_held_it_records_and_let_go_it_saves_a_named_file_listed_with_the_resul
 		problem = "no file at %s" % checklist.store.note_path(file)
 	elif data.is_empty() or data["steps"][0].get("note") != file or data["steps"][0]["mark"] != null:
 		problem = "results %s" % [data]
-	elif not checklist.page.text().contains("has a spoken note") or not checklist.page.text().contains("Play note"):
+	elif not checklist.page.text().contains("has a spoken note") or not checklist.page.text().contains("Hear note") \
+			or checklist.board.disabled_reason(ChecklistPageModel.PLAY) != "":  # The board's button (#2228).
 		problem = "no mark or play on the page: %s" % checklist.page.text()
 	Wiring.done(pair)
 	return problem

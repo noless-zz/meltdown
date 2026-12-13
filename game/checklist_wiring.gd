@@ -30,6 +30,10 @@ extends RefCounted
 ##
 ## Each step can carry a spoken note, held on the page's Note choice
 ## (`ChecklistNoteWiring`, #1541); it records only while the page is open.
+##
+## The open page is a board (#2228, `ChecklistBoardModel`, `ChecklistBoard`):
+## the part's steps as rows and buttons the aiming hand points at, the trigger
+## or A pressing the one pointed at; the stick still works as before.
 
 const LOG_PREFIX: String = "Meltdown: checklist"
 ## The solo session's pause reason while the page is open (`LocalSession.set_paused`).
@@ -40,6 +44,12 @@ var available: bool = OS.is_debug_build()
 var checklist: Checklist = null
 var session: ChecklistSession = null
 var model: ChecklistPageModel = null
+## The board's rows and buttons over `model` (#2228); remade when `model` is swapped.
+var board: ChecklistBoardModel = null:
+	get:
+		if model != null and (board == null or board.page != model):
+			board = ChecklistBoardModel.new(model)
+		return board
 var page: ChecklistPage = null
 var store: ChecklistStore = ChecklistStore.new()
 ## The build's commit, written with every result.
@@ -123,7 +133,7 @@ func open() -> void:
 	if page == null:
 		return
 	model.open()
-	page.show_full(model.page_lines(), _head())
+	page.show_board(_view(), _head())
 
 
 ## Shrinks the page to the next step's line.
@@ -153,10 +163,11 @@ func read(values: Dictionary) -> Dictionary:
 		pin()  # A tap opened the menu over the page; the page makes way.
 	var was_open: bool = is_open()
 	if was_open:
+		_point()
 		act(model.press(DevMenuWiring.actions(values, _hand())))
 	notes.tend(is_open())
 	if was_open and is_open():
-		page.refresh(model.page_lines())
+		page.refresh(_view())
 	_pause(is_open())
 	if not is_open() and not was_open:
 		return release.filter(values)
@@ -240,6 +251,17 @@ func context() -> Dictionary:
 		"preset": _comfort.number if _comfort != null else 0,
 		"source": _level_start.source if _level_start != null else "",
 	}
+
+
+## What the board draws now.
+func _view() -> Dictionary:
+	return board.view(page.board.spec.rows_shown)
+
+
+## Hands the board the button the aiming hand points at, as the dev menu's rows (#1550).
+func _point() -> void:
+	var held: Dictionary = AimHand.pose_on(page.get_parent())
+	board.point(page.button_at(held["aim"] as Transform3D) if bool(held["tracked"]) else "")
 
 
 func _head() -> Transform3D:
