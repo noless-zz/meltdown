@@ -161,6 +161,11 @@ func client_count() -> int:
 	return _clients.size() - _clients.count(null)
 
 
+## Clients accepted since the start, gone or not.
+func accepted_count() -> int:
+	return _clients.size()
+
+
 func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 	if _refused.has(peer):
 		return
