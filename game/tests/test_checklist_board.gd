@@ -84,10 +84,12 @@ func test_the_buttons_are_the_seven_then_the_steps_other_choices() -> String:
 	var first: Array[String] = model.buttons()
 	if first.slice(0, 7) != ChecklistBoardModel.BUTTONS:
 		return "buttons start %s" % [first]
-	if first.slice(7) != [ChecklistPageModel.REMARK, ChecklistPageModel.DO, ChecklistPageModel.PIN, ChecklistPageModel.CLOSE]:
+	if first.slice(7) != [ChecklistPageModel.REMARK, ChecklistPageModel.DO, ChecklistPageModel.PIN, ChecklistPageModel.CLOSE,
+			ChecklistBoardModel.STAY]:
 		return "step a's other buttons %s" % [first.slice(7)]
 	model.page.show_step(1)
-	if model.buttons().slice(7) != [ChecklistPageModel.REMARK, ChecklistPageModel.PIN, ChecklistPageModel.CLOSE]:
+	if model.buttons().slice(7) != [ChecklistPageModel.REMARK, ChecklistPageModel.PIN, ChecklistPageModel.CLOSE,
+			ChecklistBoardModel.STAY]:
 		return "step b's other buttons %s" % [model.buttons().slice(7)]
 	var words: Array[String] = []
 	for name: String in ChecklistBoardModel.BUTTONS:
