@@ -234,7 +234,9 @@ def pack_images(images, pack, out_dir, slots_path, settings, record, say):
 	return 0
 
 
-def main(argv):
+def main(argv, say=None):
+	"""The command line; the skin window (#2200) calls this too, with its own `say`, so both share one path."""
+	say = say or (lambda line: print(line, flush=True))
 	parser = argparse.ArgumentParser(description="Makes a skin pack with the local ComfyUI.")
 	parser.add_argument("pack", nargs="?", default="")
 	parser.add_argument("--recipe", default="")
@@ -249,12 +251,12 @@ def main(argv):
 	args = parser.parse_args(argv)
 	args.pack = args.pack or args.recipe
 	if not args.pack:
-		print("Stopped: name a pack, or a recipe with --recipe")
+		say("Stopped: name a pack, or a recipe with --recipe")
 		return 1
 	if not make_skin.ID_PATTERN.match(args.pack):
-		print("Stopped: the pack name may hold only letters, digits, _ and -: %s" % args.pack)
+		say("Stopped: the pack name may hold only letters, digits, _ and -: %s" % args.pack)
 		return 1
-	return run(args, lambda line: print(line, flush=True))
+	return run(args, say)
 
 
 if __name__ == "__main__":
