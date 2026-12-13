@@ -40,6 +40,9 @@ var started: bool = false
 var refusals: Array[String] = []
 ## The most recent problem with the socket, a client or a packet; empty if none.
 var error: String = ""
+## Accepted clients that have disconnected since, so a dedicated server knows
+## when every player has left (#2292).
+var left: int = 0
 ## Bytes sent and received, for the MP-7 bandwidth check (#2287).
 var meter: NetMeter = NetMeter.new()
 
@@ -100,6 +103,7 @@ func poll() -> int:
 			_refused.erase(peer)
 		elif type == ENetConnection.EVENT_DISCONNECT and _ships.has(peer):
 			error = "client for ship %d disconnected at tick %d" % [_ships[peer], sim.tick]
+			left += 1
 	var stepped: int = _step_ready_ticks()
 	meter.flush()
 	_connection.flush()
@@ -111,7 +115,8 @@ func stop() -> void:
 	if _connection == null:
 		return
 	for peer: ENetPacketPeer in _clients:
-		peer.peer_disconnect()
+		if peer.is_active():  # A client that left has no connection to close (#2292).
+			peer.peer_disconnect()
 	_connection.flush()
 	_connection.destroy()
 	_connection = null
