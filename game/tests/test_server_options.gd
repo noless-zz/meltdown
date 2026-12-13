@@ -51,7 +51,7 @@ func test_bad_options_are_refused_with_one_line_naming_them() -> String:
 		"--host is given twice": ["--host", "--host"],
 		"unknown option --prot": ["--host", "--prot", "7"],
 		"unknown option --host=yes": ["--host=yes"],
-		"--host is missing": ["--port", "25000"],
+		"--host or --rooms is missing": ["--port", "25000"],
 	}
 	for reason: String in cases:
 		var words: Array[String] = []
@@ -61,6 +61,32 @@ func test_bad_options_are_refused_with_one_line_naming_them() -> String:
 			return "%s: expected \"%s\", got \"%s\"" % [words, reason, options.error]
 		if options.error.contains("\n"):
 			return "%s: the reason is more than one line" % [words]
+	return ""
+
+
+func test_rooms_mode_has_its_own_port_and_limit() -> String:
+	var rooms: ServerOptions = _parse(["--rooms"])
+	if rooms.error != "" or not rooms.rooms:
+		return "--rooms refused: %s" % rooms.error
+	if rooms.port != ServerOptions.DEFAULT_ROOMS_PORT or rooms.max_rooms != RoomRegistry.DEFAULT_MAX_ROOMS:
+		return "--rooms defaults: port %d, max rooms %d" % [rooms.port, rooms.max_rooms]
+	var set: ServerOptions = _parse(["--rooms", "--port=25001", "--max-rooms", "12"])
+	if set.error != "" or set.port != 25001 or set.max_rooms != 12:
+		return "--rooms values: %s, port %d, max rooms %d" % [set.error, set.port, set.max_rooms]
+	if _parse(["--host"]).rooms:
+		return "--host read as --rooms"
+	var cases: Dictionary[String, Array] = {
+		"--host and --rooms are two servers": ["--host", "--rooms"],
+		"--seed is not an option of --rooms": ["--rooms", "--seed", "3"],
+		"--players is not an option of --rooms": ["--rooms", "--players=2"],
+		"--max-rooms is not an option of --host": ["--host", "--max-rooms", "5"],
+		"--max-rooms must be from 1 to 1000, not 0": ["--rooms", "--max-rooms", "0"],
+	}
+	for reason: String in cases:
+		var words: Array[String] = []
+		words.assign(cases[reason])
+		if not _parse(words).error.begins_with(reason):
+			return "%s: expected \"%s\", got \"%s\"" % [words, reason, _parse(words).error]
 	return ""
 
 
