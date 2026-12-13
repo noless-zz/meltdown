@@ -3,8 +3,9 @@
 
 Part 1 of the owner's request #2180: one window on his PC instead of typed commands.
 Part 2 (#2200): Run makes the chosen surface (or every slot) through skin_workbench.py's
-own main(), off the window's thread, and shows each new picture. Preview and push
-(#2201) come in a later part.
+own main(), off the window's thread, and shows each new picture. Part 3 (#2201):
+Preview and Push start tools/skin_preview.ps1 and tools/push_skin.ps1 with the model's
+arguments, also off the window's thread, and show the script's result line.
 
 Only drawing lives here; reading and writing prompts and recipes, listing slots and
 images and checking a pack name are in tools/skin_window_model.py, which CI tests.
@@ -78,7 +79,11 @@ class SkinWindow:
 		self.words_box = self.edit_box(right, "Recipe's words for this slot", 3)
 		buttons = ttk.Frame(right)
 		buttons.pack(side="top", fill="x", pady=6)
-		ttk.Button(buttons, text="Save", command=self.on_save).pack(side="right")
+		self.push_button = ttk.Button(buttons, text="Push to headset", command=lambda: self.on_ship(True))
+		self.push_button.pack(side="right")
+		self.preview_button = ttk.Button(buttons, text="Preview", command=lambda: self.on_ship(False))
+		self.preview_button.pack(side="right", padx=4)
+		ttk.Button(buttons, text="Save", command=self.on_save).pack(side="right", padx=(4, 16))
 		self.run_all_button = ttk.Button(buttons, text="Run every slot", command=lambda: self.on_run(True))
 		self.run_all_button.pack(side="right", padx=4)
 		self.run_button = ttk.Button(buttons, text="Run", command=lambda: self.on_run(False), default="active")
@@ -175,13 +180,37 @@ class SkinWindow:
 			self.status.set("Choose a surface first, or Run every slot.")
 			return
 		argv = model.run_argv(self.pack.get().strip(), self.recipe.get(), "" if every_slot else self.slot)
-		self.running = True
-		for button in (self.run_button, self.run_all_button):
-			button.state(["disabled"])
+		self.set_running(True)
 		self.status.set("Starting %s ..." % ("every slot" if every_slot else self.slot))
 		# Off the window's thread, so the window keeps answering while ComfyUI works.
 		threading.Thread(target=self.run_in_background, args=(argv,), daemon=True).start()
 		self.root.after(100, self.drain)
+
+	def set_running(self, running):
+		self.running = running
+		for button in (self.run_button, self.run_all_button, self.preview_button, self.push_button):
+			button.state(["disabled" if running else "!disabled"])
+
+	def on_ship(self, push):
+		"""Preview on the PC, or Push to the headset: the same script and arguments docs/skins.md types."""
+		if self.running:
+			return
+		pack = model.ship_pack(self.pack.get().strip(), self.recipe.get())
+		problem = model.pack_name_problem(pack)
+		if problem:
+			self.status.set(problem)
+			return
+		argv = (model.push_argv if push else model.preview_argv)(pack, self.folder)
+		self.set_running(True)
+		self.status.set("%s: %s" % ("Pushing" if push else "Preview open (close it to come back)", model.display_command(argv)))
+		threading.Thread(target=self.ship_in_background, args=(argv, push), daemon=True).start()
+		self.root.after(100, self.drain)
+
+	def ship_in_background(self, argv, push):
+		code, line = model.run_command(argv, ok_prefix="Pushed" if push else "")
+		if code == 0 and not push:
+			line = "Preview closed."
+		self.lines.put(("shipped", (code, line)))
 
 	def run_in_background(self, argv):
 		code, problem = model.run_slots(argv, lambda line: self.lines.put(("line", line)))
@@ -202,10 +231,11 @@ class SkinWindow:
 				if model.saved_slot(value):
 					self.refresh_images()
 				continue
+			self.set_running(False)
+			if kind == "shipped":
+				self.status.set(value[1])
+				return
 			code, problem = value
-			self.running = False
-			for button in (self.run_button, self.run_all_button):
-				button.state(["!disabled"])
 			self.refresh_images()
 			self.status.set(problem if code else "Done: the pack is in %s." % self.folder)
 			return
