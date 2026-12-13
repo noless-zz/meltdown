@@ -169,7 +169,7 @@ func _start(players: int, with_heads: bool) -> Array:
 	for i: int in players:
 		var client: NetClient = NetClient.new(_sim(players), BusyPilot.new(), "client-%d" % i)
 		if with_heads:
-			client.head_source = func() -> Vector3: return Vector3(0.3, -0.1, -1.0)
+			client.heads.source = func() -> Vector3: return Vector3(0.3, -0.1, -1.0)
 		client.connect_to(host.port)
 		clients.append(client)
 	if not _run_until(host, clients, func() -> bool: return host.started, Callable()):
