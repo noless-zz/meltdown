@@ -66,6 +66,9 @@ powershell -ExecutionPolicy Bypass -File tools\device_acceptance.ps1 -Suite nigh
 
 ## What the headset needs for an unattended run
 
+The PC side, keeping the `quest-pc` runner online after restarts and checking what the
+simulator job needs, is in `docs/quest-pc-runner.md`.
+
 The nightly run starts at about 03:23 with nobody wearing the headset. It can only run the
 game if the headset is:
 
