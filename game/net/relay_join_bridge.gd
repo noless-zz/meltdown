@@ -1,0 +1,91 @@
+class_name RelayJoinBridge
+extends RefCounted
+
+## The joiner's end of the relay (MP-4, #2295). It takes a relay seat in the
+## host's room on the room-code server and listens on this machine for the
+## game's `NetClient`, which connects to `port` as if it were the host. Every
+## packet passes between that local connection and the server, which relays it
+## to the host. When either side goes, the other is closed too, so the game
+## sees an ordinary disconnect. Holds no nodes and runs only when polled
+## (ARC-1).
+
+const CHANNEL: int = 0
+
+## The joiner's room connection, which `start` opens.
+var room: RoomClient = RoomClient.new()
+## The local port the game's `NetClient` connects to, once started.
+var port: int = 0
+## The most recent problem; empty if none.
+var error: String = ""
+## Bytes of game packets handed to the relay, without its header, so a test
+## can tell the header's share of `room.meter` (MP-7).
+var sent_to_relay: int = 0
+
+var _local: ENetConnection = null
+var _game: ENetPacketPeer = null
+## Packets from the game waiting for the seat.
+var _waiting: Array[PackedByteArray] = []
+
+
+## Asks for a seat in room `code` and opens the local port.
+func start(server_address: String, server_port: int, code: String) -> Error:
+	_local = ENetConnection.new()
+	var result: Error = _local.create_host_bound("127.0.0.1", 0, 1, 1)
+	if result != OK:
+		error = "could not open a local port for the game (%s)" % error_string(result)
+		_local = null
+		return result
+	port = _local.get_local_port()
+	result = room.relay_join(server_address, server_port, code)
+	if result != OK:
+		error = room.error if not room.error.is_empty() else room.refusal
+		stop()
+	return result
+
+
+## True once the server has refused the seat or the room has gone.
+func ended() -> bool:
+	return not room.refusal.is_empty() or (room.disconnected and room.seat != 0)
+
+
+## Passes everything waiting both ways; call it as often as the game polls.
+func poll() -> void:
+	if _local == null:
+		return
+	room.poll()
+	while true:
+		var event: Array = _local.service(0)
+		var type: int = event[0]
+		if type == ENetConnection.EVENT_NONE or type == ENetConnection.EVENT_ERROR:
+			break
+		if type == ENetConnection.EVENT_CONNECT and _game == null:
+			_game = event[1]
+		elif type == ENetConnection.EVENT_RECEIVE and event[1] == _game:
+			_waiting.append(_game.get_packet())
+		elif type == ENetConnection.EVENT_DISCONNECT and event[1] == _game:
+			room.stop()  # The game left: so does its seat.
+			_game = null
+	if room.seat != 0:
+		for packet: PackedByteArray in _waiting:
+			sent_to_relay += packet.size()
+			room.relay_send(0, packet)
+		_waiting.clear()
+	if _game != null:
+		for packet: Array in room.relayed:
+			_game.send(CHANNEL, packet[1], ENetPacketPeer.FLAG_RELIABLE)
+		room.relayed.clear()
+		if ended() and _game.get_state() == ENetPacketPeer.STATE_CONNECTED:
+			_game.peer_disconnect_later()  # The host or the server went.
+	room.poll()
+	_local.flush()
+
+
+func stop() -> void:
+	room.stop()
+	if _local != null:
+		if _game != null and _game.is_active():
+			_game.peer_disconnect()
+			_local.flush()
+		_local.destroy()
+	_local = null
+	_game = null
