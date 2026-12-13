@@ -33,6 +33,9 @@ extends ReplayBoxes
 ##                              kind, slot 1 or 2, weapon id and the weapon's
 ##                              data file on one line (a secondary's keys from
 ##                              24); every ship starts with them (`ShipLoadout`)
+##     ship 1 tuning {...}      optional (version 29): one ship's own tuning or
+##                              weapon line, in place of the shared one (co-op
+##                              fittings, `ReplayShipLines`)
 ##     robot 0 500 -16000 0 0 1000 {"robot":{"id":"drone",...},"weapon":{...}}
 ##                              optional (version 8), one per robot in spawn
 ##                              order: position and facing in millimetres, then
@@ -72,7 +75,7 @@ extends ReplayBoxes
 ## Blank lines and lines starting with `#` are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 28
+const FORMAT_VERSION: int = 29
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1
@@ -96,6 +99,10 @@ var debris: MeltdownDebris = null
 var tuning: ShipTuning = null
 ## Weapons every ship starts with, already resolved, or null for none.
 var loadout: ShipLoadout = null
+## One ship's own tuning and weapons by ship index, in place of the shared
+## ones (co-op, #2296; `ReplayShipLines`).
+var ship_tunings: Dictionary[int, ShipTuning] = {}
+var ship_loadouts: Dictionary[int, ShipLoadout] = {}
 ## Robots placed before the first tick, in spawn order, each resolved.
 var robots: Array[RobotSpawn] = []
 ## The part catalogue the run starts with: part id to resolved weapon.
@@ -151,6 +158,10 @@ func run() -> Sim:
 	apply_tuning(sim)
 	if loadout != null:
 		sim.equip(loadout)
+	# The sim is new and has not ticked, so arming one ship here is what `Sim.equip`
+	# does for all; done directly to keep `Sim` under its size limit.
+	for index: int in ship_loadouts:
+		ship_loadouts[index].equip(sim.ships[index])
 	RobotSpawn.spawn_all(sim, robots)
 	var parts_problem: String = sim.set_parts(parts)
 	if parts_problem != "":
@@ -183,19 +194,20 @@ func set_start_pose(ship_index: int, position: Vector3, facing: Vector3) -> bool
 	return true
 
 
-## Gives every ship of `sim` this run's tuning, if it has one. Call it before
-## the first tick: it refills energy, hull and shield.
+## Gives every ship of `sim` this run's tuning, or its own, if there is one.
+## Call it before the first tick: it refills energy, hull and shield.
 func apply_tuning(sim: Sim) -> void:
-	if tuning == null:
-		return
-	for ship: ShipState in sim.ships:
-		tuning.apply_to(ship)
+	for index: int in sim.ships.size():
+		var values: ShipTuning = ship_tunings.get(index, tuning)
+		if values != null:
+			values.apply_to(sim.ships[index])
 
 
 func to_text() -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	var version: int = maxi(maxi(ReplayRulesLine.format_version(self), ReplayLines.frames_version(frames)),
-		maxi(ReplayLines.weapons_version(loadout), ReplayPartLines.parts_version(parts)))
+		maxi(maxi(ReplayLines.weapons_version(loadout), ReplayPartLines.parts_version(parts)),
+			ReplayShipLines.format_version(self)))
 	lines.append("%s %d" % [FORMAT_NAME, version])
 	lines.append("seed %d" % run_seed)
 	lines.append("ships %d" % ship_count)
@@ -212,6 +224,7 @@ func to_text() -> String:
 		lines.append(ReplayLines.tuning_text(tuning))
 	if loadout != null:
 		lines.append_array(ReplayLines.weapon_lines(loadout))
+	lines.append_array(ReplayShipLines.lines(self))
 	for spawn: RobotSpawn in robots:
 		lines.append(ReplayLines.robot_text(spawn, component_rules != null))
 	lines.append_array(ReplayPartLines.part_lines(parts))
