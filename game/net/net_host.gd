@@ -310,9 +310,10 @@ func _send(peer: ENetPacketPeer, bytes: PackedByteArray, flags: int = ENetPacket
 ## As with inputs, the connection names the ship. A stale head is not passed on.
 func _relay_head(peer: ENetPacketPeer, message: Dictionary) -> void:
 	var ship: int = _ships[peer]
-	if not heads.take(ship, message["sequence"], message["direction"]):
+	if not heads.take(ship, message["sequence"], message["direction"], message["map_held"]):
 		return
-	var bytes: PackedByteArray = NetSessionMessages.encode_head(ship, message["sequence"], message["direction"])
+	var bytes: PackedByteArray = NetSessionMessages.encode_head(ship, message["sequence"],
+			message["direction"], message["map_held"])
 	for other: ENetPacketPeer in _clients:
 		if other != null and other != peer:
 			_send(other, bytes, ENetPacketPeer.FLAG_UNSEQUENCED)

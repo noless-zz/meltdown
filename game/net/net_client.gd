@@ -59,6 +59,8 @@ var prediction: ClientPrediction = null
 var link: NetLink = null
 ## Returns where the player looks, a `Vector3` in the ship's frame; unset sends none.
 var head_source: Callable = Callable()
+## Returns whether the player holds the map up, sent with the head (#2306).
+var map_source: Callable = Callable()
 ## The other players' newest head directions, from the host (#2305).
 var heads: NetHeads = NetHeads.new()
 ## Head messages sent.
@@ -234,7 +236,7 @@ func _receive(bytes: PackedByteArray) -> void:
 		NetMessages.TYPE_STATE_HASH:
 			_hashes.host(message["tick"], message["hash"])
 		NetSessionMessages.TYPE_HEAD:
-			heads.take(message["ship"], message["sequence"], message["direction"])
+			heads.take(message["ship"], message["sequence"], message["direction"], message["map_held"])
 
 
 func _store_input(message: Dictionary) -> void:
@@ -310,7 +312,8 @@ func _send(bytes: PackedByteArray, flags: int = ENetPacketPeer.FLAG_RELIABLE) ->
 func _send_head(tick: int) -> void:
 	if not head_source.is_valid() or not NetHeads.due(tick):
 		return
-	_send(NetSessionMessages.encode_head(0, tick, head_source.call()), ENetPacketPeer.FLAG_UNSEQUENCED)
+	var map_held: bool = map_source.is_valid() and map_source.call()
+	_send(NetSessionMessages.encode_head(0, tick, head_source.call(), map_held), ENetPacketPeer.FLAG_UNSEQUENCED)
 	heads_sent += 1
 
 

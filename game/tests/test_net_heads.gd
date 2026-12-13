@@ -51,13 +51,16 @@ func test_a_head_is_a_small_message_sent_ten_times_a_second() -> String:
 		return "%d heads due in one second, expected 10" % due
 	var direction: Vector3 = Vector3(0.3, -0.2, -0.9).normalized()
 	var bytes: PackedByteArray = _head_bytes(3, 1234, direction)
-	if bytes.size() != NetSessionMessages.HEAD_SIZE or NetSessionMessages.HEAD_SIZE > 12:
+	if bytes.size() != NetSessionMessages.HEAD_SIZE or NetSessionMessages.HEAD_SIZE > 13:
 		return "a head is %d bytes, expected %d" % [bytes.size(), NetSessionMessages.HEAD_SIZE]
 	var message: Dictionary = NetMessages.decode(bytes)
 	if message.has("error"):
 		return "the head did not decode: %s" % message["error"]
-	if message["type"] != NetSessionMessages.TYPE_HEAD or message["ship"] != 3 or message["sequence"] != 1234:
+	if message["type"] != NetSessionMessages.TYPE_HEAD or message["ship"] != 3 or message["sequence"] != 1234 \
+			or message["map_held"]:
 		return "decoded %s" % message
+	if not NetMessages.decode(NetSessionMessages.encode_head(3, 1240, direction, true))["map_held"]:
+		return "a held map did not travel with the head"
 	var back: Vector3 = message["direction"]
 	for axis: int in 3:
 		if absf(back[axis] - direction[axis]) > QUANT_TOLERANCE:
