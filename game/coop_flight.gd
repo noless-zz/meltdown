@@ -29,6 +29,9 @@ var lobby_host: CoopLobbyHost = null
 var launched: CoopLaunch = null
 ## The host's address, as the joiner reached its lobby.
 var address: String = ""
+## The room-code relay a code-joined game passes through (#2297); null on
+## this network. The game polls and closes it.
+var relay: CoopRelay = null
 ## Ships whose voices this player muted in the lobby.
 var muted_ships: Array[int] = []
 var run_seed: int = 0
@@ -88,9 +91,12 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 		stop()
 		return problem[0] if not problem.is_empty() else "the co-op level could not be built"
 	coop = HostedCoop.new()
+	coop.relay = relay
 	var why: String = coop.open(header, input) if is_host() else \
 		coop.join(header, input, address, launched.game_port)
 	if why == "" and is_host():
+		if relay != null:
+			relay.game_port = coop.port()  # Joiners move on to the game through their seats.
 		if lobby_host.launch(run_seed, level_seed, coop.port()) == null:
 			why = lobby_host.lobby.refusal
 		else:
@@ -160,6 +166,9 @@ func stop() -> void:
 	if coop != null:
 		coop.stop()
 		coop = null
+	if relay != null:
+		relay.stop()
+		relay = null
 
 
 ## Why a game still waiting for its players after `waited_msec` will not

@@ -197,9 +197,9 @@ func _check_relay_rates(game: Relayed, meters: Array[NetMeter], sent: Array[int]
 		var meter: NetMeter = meters[index]
 		var name: String = "host" if index == 0 else "joiner %d" % (index - 1)
 		# Every message after the reset is a relayed game packet, so the
-		# relay's header is the whole difference.
+		# relay's header and the bridges' own byte are the whole difference.
 		var packets: int = relayed[index] - sent[index]
-		if meter.payload_sent != packets + meter.messages_sent * RoomMessages.DATA_HEADER_BYTES:
+		if meter.payload_sent != packets + meter.messages_sent * (RoomMessages.DATA_HEADER_BYTES + RelayFrames.HEADER_SIZE):
 			return "%s: %d payload bytes for %d bytes of game packets in %d messages" % [
 					name, meter.payload_sent, packets, meter.messages_sent]
 		var limit: float = HOST_LIMIT_KBPS if index == 0 else CLIENT_LIMIT_KBPS

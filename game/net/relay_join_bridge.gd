@@ -5,11 +5,14 @@ extends RefCounted
 ## host's room on the room-code server and listens on this machine for the
 ## game's `NetClient`, which connects to `port` as if it were the host. Every
 ## packet passes between that local connection and the server, which relays it
-## to the host. When either side goes, the other is closed too, so the game
-## sees an ordinary disconnect. Holds no nodes and runs only when polled
+## to the host, on the channel it came on (`RelayFrames`), so voice keeps its
+## own channel (#2310). When either side goes, the other is closed too, so the
+## game sees an ordinary disconnect. Holds no nodes and runs only when polled
 ## (ARC-1).
-
-const CHANNEL: int = 0
+##
+## A code join carries the lobby and then the game over one seat (#2297): with
+## `keep_seat` the local lobby leaving keeps the seat, and the next local
+## connection, the game's, is the seat's next phase.
 
 ## The joiner's room connection, which `start` opens.
 var room: RoomClient = RoomClient.new()
@@ -20,17 +23,22 @@ var error: String = ""
 ## Bytes of game packets handed to the relay, without its header, so a test
 ## can tell the header's share of `room.meter` (MP-7).
 var sent_to_relay: int = 0
+## Whether a local connection leaving keeps the seat for the next one.
+var keep_seat: bool = false
+## Which local connection this is: 0 for the first, one more for each after.
+var phase: int = 0
 
 var _local: ENetConnection = null
 var _game: ENetPacketPeer = null
-## Packets from the game waiting for the seat.
+## Relay-ready packets from the game waiting for the seat.
 var _waiting: Array[PackedByteArray] = []
+var _had_game: bool = false
 
 
 ## Asks for a seat in room `code` and opens the local port.
 func start(server_address: String, server_port: int, code: String) -> Error:
 	_local = ENetConnection.new()
-	var result: Error = _local.create_host_bound("127.0.0.1", 0, 1, 1)
+	var result: Error = _local.create_host_bound("127.0.0.1", 0, 1, NetVoice.CHANNELS)
 	if result != OK:
 		error = "could not open a local port for the game (%s)" % error_string(result)
 		_local = null
@@ -59,20 +67,27 @@ func poll() -> void:
 		if type == ENetConnection.EVENT_NONE or type == ENetConnection.EVENT_ERROR:
 			break
 		if type == ENetConnection.EVENT_CONNECT and _game == null:
+			if _had_game:
+				phase = mini(phase + 1, RelayFrames.MAX_PHASE)
 			_game = event[1]
+			_had_game = true
 		elif type == ENetConnection.EVENT_RECEIVE and event[1] == _game:
-			_waiting.append(_game.get_packet())
+			var packet: PackedByteArray = _game.get_packet()
+			sent_to_relay += packet.size()
+			_waiting.append(RelayFrames.wrap(phase, event[3], packet))
 		elif type == ENetConnection.EVENT_DISCONNECT and event[1] == _game:
-			room.stop()  # The game left: so does its seat.
+			if not keep_seat:
+				room.stop()  # The game left: so does its seat.
 			_game = null
 	if room.seat != 0:
-		for packet: PackedByteArray in _waiting:
-			sent_to_relay += packet.size()
-			room.relay_send(0, packet)
+		for framed: PackedByteArray in _waiting:
+			room.relay_send(0, framed)
 		_waiting.clear()
 	if _game != null:
-		for packet: Array in room.relayed:
-			_game.send(CHANNEL, packet[1], ENetPacketPeer.FLAG_RELIABLE)
+		for relayed: Array in room.relayed:
+			var unwrapped: Dictionary = RelayFrames.unwrap(relayed[1])
+			if not unwrapped.has("error") and unwrapped["phase"] == phase:
+				_game.send(unwrapped["channel"], unwrapped["packet"], RelayFrames.flags_for(unwrapped["channel"]))
 		room.relayed.clear()
 		if ended() and _game.get_state() == ENetPacketPeer.STATE_CONNECTED:
 			_game.peer_disconnect_later()  # The host or the server went.
