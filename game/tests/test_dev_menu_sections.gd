@@ -126,6 +126,7 @@ func test_at_most_max_rows_show_and_the_highlight_stays_on_screen() -> String:
 	model.set_run(true)
 	model.checklist_shown = true  # A development build with a checklist (#1325).
 	model.accel_shown = true  # Presets 1 and 2 offer the speed-change rows (#1607).
+	model.check_shown = true  # A build that may check for updates.
 	menu.set_update("abc1234", false)
 	menu.open("")
 	var problem: String = ""
@@ -143,7 +144,7 @@ func test_at_most_max_rows_show_and_the_highlight_stays_on_screen() -> String:
 			problem = "step %d (%s) shows %s" % [step, action, shown]
 			break
 	menu.free()
-	if count != DevMenuSpec.KINDS.size():
+	if count != DevMenuSpec.KINDS.size() - 1:  # Check for updates gives way to the waiting Update.
 		return "the built-in list has %d rows" % count
 	return problem
 
@@ -228,16 +229,23 @@ func test_every_row_still_reaches_its_action() -> String:
 		DevMenuSpec.KIND_LEVEL: "level:", DevMenuSpec.KIND_RESTART: DevMenuModel.RESTART,
 		DevMenuSpec.KIND_FLIGHT_TEST: DevMenuModel.FLIGHT_TEST, DevMenuSpec.KIND_UPDATE: DevMenuModel.UPDATE,
 		DevMenuSpec.KIND_RETURN: DevMenuModel.RETURN, DevMenuSpec.KIND_CLOSE: DevMenuModel.CLOSE,
-		DevMenuSpec.KIND_CHECKLIST: DevMenuModel.CHECKLIST,
+		DevMenuSpec.KIND_CHECKLIST: DevMenuModel.CHECKLIST, DevMenuSpec.KIND_CHECK_UPDATE: DevMenuModel.CHECK_UPDATE,
 	}
 	var model: DevMenuModel = _shipped()
 	model.open("")
 	model.set_run(true)
 	model.checklist_shown = true
 	model.accel_shown = true  # Presets 1 and 2 (#1607).
+	model.check_shown = true
+	# Check for updates shows until a build waits, then Update takes its place.
+	if not DevMenuWalk.select(model, DevMenuSpec.KIND_CHECK_UPDATE) \
+			or DevMenuWalk.tap(model, DevMenuModel.CONFIRM) != DevMenuModel.CHECK_UPDATE:
+		return "the walk never confirmed check_update"
 	model.set_update("abc1234", false)
 	for entry: Dictionary in model.spec.entries:
 		var kind: String = str(entry["kind"])
+		if kind == DevMenuSpec.KIND_CHECK_UPDATE:
+			continue
 		if not DevMenuWalk.select(model, kind):
 			return "the walk never reached %s" % kind
 		var helper: DevMenuValue = model.value(kind)
