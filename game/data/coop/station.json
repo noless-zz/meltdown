@@ -10,6 +10,7 @@
 	"room_code": "Room code {code}",
 	"room_code_waiting": "Getting a room code",
 	"player": "{name}  {state}",
+	"player_you": "{name} (you)  {state}",
 	"ready": "ready",
 	"not_ready": "not ready",
 	"mark_ready": "I'm ready",
@@ -27,5 +28,8 @@
 	"mute": "Mute {name}",
 	"unmute": "Unmute {name}",
 	"you": "You",
+	"pilot": "Pilot",
+	"join_failed": "Could not join {game}: {reason}",
+	"code_needs_server": "Joining by room code needs the room-code server; join a game on this network instead",
 	"launch_soon": "Flying a co-op run from the base comes in the next build"
 }
