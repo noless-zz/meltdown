@@ -56,6 +56,16 @@ func test_pressing_rejoin_leaves_a_flight_back_onto_the_same_ship() -> String:
 	return ""
 
 
+func test_a_drop_past_level_one_comes_back_into_the_same_run_and_level() -> String:
+	var offer: CoopRejoin = _offer()
+	offer.run = CoopRun.new(5, false)
+	offer.level_index = 1
+	var flight: CoopFlight = offer.flight()
+	if flight.coop_run != offer.run or flight.level_index != 1:
+		return "the flight back flies run %s at level %d" % [flight.coop_run, flight.level_index]
+	return ""
+
+
 func test_only_a_dropped_joiner_on_this_network_is_offered_rejoin() -> String:
 	if CoopRejoin.after(null, 0.0) != null:
 		return "nothing to rejoin made an offer"
@@ -170,7 +180,7 @@ func _fly(host: CoopStation, joiner: CoopStation, flights: Array[CoopFlight]) ->
 			if problem == "":
 				flights[1].coop.client.heads.source = func() -> Vector3: return Vector3.FORWARD
 		return problem != "" or (flights[1] != null and flights[1].coop != null and not flights[1].coop.waiting()
-			and flights[0].coop.others.dropped() == [false]))
+			and flights[0].coop.client.heads.directions.has(1) and flights[0].coop.others.dropped() == [false]))
 	if problem != "" or not flown:
 		return problem if problem != "" else "the joiner never reached the level"
 	return ""

@@ -22,6 +22,10 @@ var address: String = ""
 var ship: int = -1
 var token: int = 0
 var muted: Array[int] = []
+## The co-op run the dropped player flew and its level, so a drop past level 1
+## comes back into the run where it was; null for a launch of one level.
+var run: CoopRun = null
+var level_index: int = 0
 ## The station's clock when the offer was made.
 var since_seconds: float = 0.0
 
@@ -44,6 +48,8 @@ static func after(flight: CoopFlight, now_seconds: float) -> CoopRejoin:
 	offer.ship = client.own_ship
 	offer.token = client.rejoin_token
 	offer.muted = flight.muted_ships.duplicate()
+	offer.run = flight.coop_run
+	offer.level_index = flight.level_index
 	offer.since_seconds = now_seconds
 	return offer
 
@@ -57,4 +63,6 @@ func seconds_left(now_seconds: float) -> float:
 func flight() -> CoopFlight:
 	var back: CoopFlight = CoopFlight.joining(launch, address, muted)
 	back.rejoin = self
+	back.coop_run = run
+	back.level_index = level_index
 	return back
