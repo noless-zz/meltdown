@@ -51,7 +51,7 @@ func _run_until(host: NetHost, clients: Array[NetClient], done: Callable) -> boo
 	while not done.call():
 		if Time.get_ticks_msec() > deadline:
 			return false
-		var progress: int = host.poll()
+		var progress: int = host.poll(1000 / NetMeter.TICKS_PER_SECOND)
 		for client: NetClient in clients:
 			progress += client.poll()
 		if progress == 0:

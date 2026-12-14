@@ -3,8 +3,9 @@ extends RefCounted
 ## The host's per-speaker voice budget (MP-7, #2310 review), over real ENet
 ## sockets on 127.0.0.1: a player flooding frames is held to one talker's rate,
 ## and a normal talker is never cut, even when the sim stands still in the lobby
-## or while lockstep waits for a late input. The budget runs on the time given
-## to `NetHost.poll`, not on sim ticks. Shares its session helpers with
+## or while lockstep waits for a late input, or when the host is polled with
+## wall-clock time. The budget runs on the time given to `NetHost.poll`, not on
+## sim ticks. Shares its session helpers with
 ## `test_net_voice.gd`.
 
 const OPUS_BYTES: int = VoiceCapture.BITRATE / 8 / VoiceMessages.FRAMES_PER_SECOND
@@ -33,7 +34,7 @@ func test_one_player_flooding_voice_is_held_to_one_talkers_rate() -> String:
 	var finished: bool = _rig._run_until(host, clients, func() -> bool: return host.sim.tick >= start + 120, flood)
 	# Let the last frames in flight reach the host before counting.
 	for _round: int in 20:
-		host.poll()
+		host.poll(0)
 		OS.delay_usec(500)
 	var ticks: int = host.sim.tick - start
 	var cap: int = NetVoice.BURST_FRAMES + ceili(float(ticks + 1) * VoiceMessages.FRAMES_PER_SECOND
@@ -104,6 +105,58 @@ func test_a_normal_talker_gets_through_in_the_lobby_and_while_lockstep_waits() -
 	return problem
 
 
+
+func test_a_host_polled_with_wall_clock_time_keeps_a_talker_going_past_the_burst() -> String:
+	# A real host loop: each poll is told the wall-clock time since the last,
+	# as `HostedCoop` and the dedicated server do, and a talker speaks at
+	# `FRAMES_PER_SECOND` for three seconds, far past the burst.
+	var session: Array = _rig._start(2, false)
+	if session.is_empty():
+		return "the two-player session did not start"
+	var host: NetHost = session[0]
+	var clients: Array[NetClient] = []
+	clients.assign(session[1])
+	var speaker: NetClient = _rig._flying(clients, 0)
+	var frame: PackedByteArray = PackedByteArray()
+	frame.resize(OPUS_BYTES)
+	frame.fill(0x4c)
+	var before: int = host.voice.sent
+	var dropped: int = host.voice.over_budget
+	var frames: int = 3 * VoiceMessages.FRAMES_PER_SECOND
+	var frame_msec: int = 1000 / VoiceMessages.FRAMES_PER_SECOND
+	var started: int = Time.get_ticks_msec()
+	var last: int = started
+	var spoken: int = 0
+	var problem: String = ""
+	while spoken < frames:
+		var now: int = Time.get_ticks_msec()
+		if now - started > TIME_LIMIT_MSEC:
+			problem = "three seconds of talk did not finish in %d ms" % TIME_LIMIT_MSEC
+			break
+		if now - started >= spoken * frame_msec:
+			if not speaker.speak(frame):
+				problem = "client %d could not speak" % speaker.own_ship
+				break
+			spoken += 1
+		host.poll(now - last)
+		last = now
+		for client: NetClient in clients:
+			client.poll()
+		OS.delay_usec(1000)
+	for _round: int in 40:
+		var now: int = Time.get_ticks_msec()
+		host.poll(now - last)
+		last = now
+		for client: NetClient in clients:
+			client.poll()
+		OS.delay_usec(500)
+	var passed: int = host.voice.sent - before
+	_rig._stop(host, clients)
+	if problem.is_empty() and (passed != frames or host.voice.over_budget > dropped):
+		problem = "on wall-clock time the host passed on %d of %d frames and dropped %d (burst %d)" % [
+				passed, frames, host.voice.over_budget - dropped, NetVoice.BURST_FRAMES]
+	return problem
+
 ## Talks from `speaker` at one frame every 20 ms of a test clock that runs on
 ## while the sim may not, for `seconds`, polling `polled`. Returns "" or why
 ## the run could not finish.
@@ -122,7 +175,7 @@ func _talk_on_clock(host: NetHost, polled: Array[NetClient], speaker: NetClient,
 			client.poll()
 		OS.delay_usec(300)
 	for _round: int in 40:  # Let the last frames land, with no more time passing.
-		host.poll()
+		host.poll(0)
 		for client: NetClient in polled:
 			client.poll()
 		OS.delay_usec(500)

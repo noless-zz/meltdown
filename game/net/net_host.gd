@@ -107,9 +107,11 @@ func start(listen_port: int = 0, address: String = "127.0.0.1") -> Error:
 
 
 ## Handles every waiting network event and steps every tick whose inputs are
-## complete. `elapsed_msec` is the time since the last call, which only the
-## voice budget counts. Returns the number of ticks stepped.
-func poll(elapsed_msec: int = 0) -> int:
+## complete. `elapsed_msec` is the real time since the last call, which only
+## the voice budget counts. It has no default: a host polled without time
+## never refills its talkers' credit and goes silent after the burst (#2310).
+## Returns the number of ticks stepped.
+func poll(elapsed_msec: int) -> int:
 	if _connection == null:
 		return 0
 	voice.pass_time(elapsed_msec)
@@ -126,8 +128,9 @@ func poll(elapsed_msec: int = 0) -> int:
 			var bytes: PackedByteArray = peer.get_packet()
 			meter.received(peer, bytes.size(), event[3] != NetVoice.CHANNEL)
 			if event[3] == NetVoice.CHANNEL:
-				if _ships.has(peer):
-					voice.relay(peer, _ships[peer], _clients, meter, bytes)
+				var ship: int = door.ship_of(peer)
+				if ship >= 0:
+					voice.relay(peer, ship, door.clients, meter, bytes)
 			elif link == null:
 				_receive(peer, bytes)
 			else:

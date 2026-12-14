@@ -42,7 +42,7 @@ class Relayed:
 		# The server's clock is the game's simulated time, so its relay budget
 		# is measured per simulated second like every rate here.
 		service.poll(float(host.sim.tick) / NetMeter.TICKS_PER_SECOND)
-		var progress: int = host.poll()
+		var progress: int = host.poll(1000 / NetMeter.TICKS_PER_SECOND)
 		host_bridge.poll()
 		if own != null:
 			progress += own.poll()
