@@ -12,6 +12,12 @@
 			"coop_host": true,
 			"checks": ["coop_hosting", "coop_voice", "no_script_errors"],
 			"screenshot_at_ticks": [300, 420]
+		},
+		{
+			"id": "coop_station",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "coop_station"]
 		}
 	]
 }

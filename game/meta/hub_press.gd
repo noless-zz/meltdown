@@ -36,6 +36,8 @@ static func act(text: HubText, action: Dictionary) -> String:
 				text.model.launch_asking = false
 				text.launched = text.model.launch()
 				text.model.first_mine.reveal()  # The door names the seed's shaft while it fades (#1920).
+		HubText.ACTION_OUTSIDE:
+			reason = HubOutside.press(text, action)  # The co-op station's own rows (#2297).
 		HubFirstMine.ACTION:
 			text.model.first_mine.step()
 		HubText.ACTION_RESUME:

@@ -72,7 +72,7 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		var shots: Dictionary = measured.get("screenshots", {})
-		if shots.size() != 6:
+		if shots.size() != HubRoomSpec.STATION_IDS.size():
 			problem = "the step looked at %s" % [shots.keys()]
 		elif not str(shots.values()[0]).begins_with("skipped"):
 			problem = "a headless run saved a screenshot: %s" % shots

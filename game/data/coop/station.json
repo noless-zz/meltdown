@@ -19,5 +19,13 @@
 	"typed": "Code {typed}",
 	"join": "Join",
 	"back": "Back",
-	"wrong_length": "A room code has {length} letters"
+	"wrong_length": "A room code has {length} letters",
+	"room_code_local": "Players on this network can join",
+	"joining": "Joining {game}",
+	"key": "{key}",
+	"delete": "Delete a letter",
+	"mute": "Mute {name}",
+	"unmute": "Unmute {name}",
+	"you": "You",
+	"launch_soon": "Flying a co-op run from the base comes in the next build"
 }

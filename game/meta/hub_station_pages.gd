@@ -27,6 +27,8 @@ const STATIONS: Dictionary[String, Dictionary] = {
 	"resume": {"pages": [HubConfig.FIT], "group": GROUP_RESUME},
 	# Resume first, so it is the highlighted action while a run waits (#1547).
 	"launch": {"pages": [HubConfig.FIT], "group": GROUP_LAUNCH, "also": GROUP_RESUME},
+	# Its rows and title come from outside the meta layer (`HubOutside`, #2297).
+	"coop": {"pages": [], "group": "", "outside": true},
 }
 
 
@@ -38,7 +40,7 @@ const STATIONS: Dictionary[String, Dictionary] = {
 static func rows(model: HubModel, station: String, ahead: Dictionary = {}) -> Array[Dictionary]:
 	var spec: Dictionary = STATIONS[station]
 	var out: Array[Dictionary] = []
-	if spec.get("title_only", false):
+	if spec.get("title_only", false) or spec.get("outside", false):
 		return out
 	var pages: Array = spec["pages"]
 	if HubLocker.shows(model, station):

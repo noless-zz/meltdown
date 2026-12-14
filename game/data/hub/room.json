@@ -155,6 +155,7 @@
 		{"id": "craft", "label": "Workbench", "position_m": [-0.226, -0.55, -1.28], "skin": true},
 		{"id": "fit", "label": "Fitting", "position_m": [0.226, -0.55, -1.28], "skin": true},
 		{"id": "resume", "label": "Resume", "position_m": [0.65, -0.55, -1.126], "skin": true},
-		{"id": "launch", "label": "Launch", "position_m": [0.996, -0.55, -0.836], "screen": "screen_launch", "skin": true}
+		{"id": "launch", "label": "Launch", "position_m": [0.996, -0.55, -0.836], "screen": "screen_launch", "skin": true},
+		{"id": "coop", "label": "Co-op", "position_m": [-0.95, -0.15, -0.85], "skin": true}
 	]
 }
