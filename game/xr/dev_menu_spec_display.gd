@@ -10,12 +10,16 @@ extends RefCounted
 ## The `render_scale` entry shows the render scale; read-only (#1417).
 ## The `skin` entry (#1726, SKN-4) lists the skin packs: a refused one shows
 ## `skin_refused_text` after its id, the pack in use `skin_in_use_text`.
+## The `rock_soften` entry (#2274) switches `WallDetailFade.rock_soften_on`, a
+## test for the owner: off by default and in no comfort preset. It shows the
+## break entry's On / Off words.
 
 const LABELS: Dictionary[String, String] = {
 	"map_place": "Map place",
 	"map_turn": "Map turn",
 	"render_scale": "Render scale",
 	"skin": "Skin",
+	"rock_soften": "Rock soften test",
 }
 const TEXTS: Dictionary[String, String] = {
 	"map_hand_text": "hand",

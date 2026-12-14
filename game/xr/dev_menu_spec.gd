@@ -56,10 +56,12 @@ const KIND_SKIN: String = "skin"
 const KIND_LABELS: String = "labels"
 const KIND_ACCEL: String = "accel_vignette"
 const KIND_ACCEL_STRENGTH: String = "accel_strength"
+const KIND_ROCK_SOFTEN: String = "rock_soften"  # The rock soften test switch (#2274).
 const KINDS: Array[String] = [KIND_LEVEL, KIND_RESTART, KIND_CLOSE, KIND_UPDATE,
 	KIND_CONTROLS, KIND_HANDS, KIND_PITCH, KIND_COMFORT, KIND_BREAK, KIND_FLIGHT_TEST,
 	KIND_REFRESH, KIND_SWIVEL, KIND_FOVEATION, KIND_AUTO_LEVEL, KIND_RETURN, KIND_MAP_PLACE,
-	KIND_MAP_TURN, KIND_CHECKLIST, KIND_RENDER_SCALE, KIND_SKIN, KIND_LABELS, KIND_ACCEL, KIND_ACCEL_STRENGTH]
+	KIND_MAP_TURN, KIND_CHECKLIST, KIND_RENDER_SCALE, KIND_SKIN, KIND_LABELS, KIND_ACCEL, KIND_ACCEL_STRENGTH,
+	KIND_ROCK_SOFTEN]
 const COUNT_KEYS: Array[String] = ["max_rows_visible", "max_row_chars"]
 ## Each section file's built-in labels and texts (#2034), the top list's first.
 const SECTION_LABELS: Array[Dictionary] = [DevMenuSpecTop.LABELS, DevMenuSpecComfort.LABELS,
