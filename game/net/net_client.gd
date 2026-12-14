@@ -13,6 +13,9 @@ extends RefCounted
 ## host's, is replaced by the agreed state the host sends, and it carries on
 ## from that tick (#2303, MP-8).
 ##
+## With `heads.source` set the player's head goes out beside the inputs and the
+## other players' heads land in `heads`; neither touches `sim` (#2305).
+##
 ## Every state hash the host sends is compared with this sim's hash at the same
 ## tick; a difference is recorded in `desyncs` with the tick. Like `NetHost`,
 ## it uses ENet directly, holds no nodes and runs only when `poll` is called
@@ -59,6 +62,8 @@ var rejoined_at: int = -1
 var prediction: ClientPrediction = null
 ## Conditions every packet received, for tests (#2286); null hands them on at once.
 var link: NetLink = null
+## The other players' newest head directions, and where this one looks (#2305).
+var heads: NetHeads = NetHeads.new()
 
 var _input_source: ShipInputSource
 var _build: String = ""
@@ -67,13 +72,11 @@ var _connection: ENetConnection = null
 var _host: ENetPacketPeer = null
 ## The next tick this client will send input for.
 var _next_send_tick: int = 0
-## Tick to one input per ship, as relayed by the host.
-var _relayed: Dictionary[int, Array] = {}
+## Inputs per tick as relayed by the host, and the ships it lost (#2303).
+var _relayed: NetInputTable = null
 var _hashes: NetHashCheck = NetHashCheck.new()
 ## The inputs of the last tick `sim` stepped, for the prediction's guesses.
 var _last_applied: Array[ShipInput] = []
-## Ships the host said were lost before each tick (#2303).
-var _losses: Dictionary[int, Array] = {}
 ## Set by `rejoin_as`: nothing is sent or stepped until the state arrives.
 var _rejoin_ship: int = -1
 var _awaiting_state: bool = false
@@ -85,6 +88,7 @@ var _awaiting_state: bool = false
 func _init(client_sim: Sim, input_source: ShipInputSource = null, build: String = "",
 		protocol: int = NetMessages.PROTOCOL_VERSION) -> void:
 	sim = client_sim
+	_relayed = NetInputTable.new(client_sim.ships.size() if client_sim != null else 0)
 	_input_source = input_source if input_source != null else ShipInputSource.new()
 	_build = build
 	_protocol = protocol
@@ -125,6 +129,7 @@ func tick_local() -> bool:
 		error = "input for tick %d does not fit a packet" % prediction.local_tick
 		return false
 	_send(bytes)
+	_send_head(prediction.local_tick)
 	prediction.apply_own(input)
 	return true
 
@@ -223,11 +228,11 @@ func _receive(bytes: PackedByteArray) -> void:
 		NetSessionMessages.TYPE_STATE:
 			_take_state(message["tick"], message["state"])
 		NetSessionMessages.TYPE_SHIP_LOST:
-			if not _losses.has(message["tick"]):
-				_losses[message["tick"]] = []
-			_losses[message["tick"]].append(message["ship"])
+			_relayed.lose(message["tick"], message["ship"])
 		NetMessages.TYPE_STATE_HASH:
 			_hashes.host(message["tick"], message["hash"])
+		NetSessionMessages.TYPE_HEAD:
+			heads.take(message["ship"], message["sequence"], message["direction"])
 
 
 func _store_input(message: Dictionary) -> void:
@@ -237,22 +242,15 @@ func _store_input(message: Dictionary) -> void:
 		error = "host relayed ship %d for tick %d while this client is at %d with %d ships" \
 				% [ship, tick, sim.tick, sim.ships.size()]
 		return
-	if not _relayed.has(tick):
-		var slots: Array = []
-		slots.resize(sim.ships.size())
-		_relayed[tick] = slots
-	_relayed[tick][ship] = message["input"]
+	_relayed.put(tick, ship, message["input"])
 
 
 func _step_ready_ticks() -> int:
 	var stepped: int = 0
-	while _relayed.has(sim.tick) and not _relayed[sim.tick].has(null):
-		var inputs: Array[ShipInput] = []
-		inputs.assign(_relayed[sim.tick])
-		_relayed.erase(sim.tick)
-		for ship: int in _losses.get(sim.tick, []):
+	while _relayed.is_complete(sim.tick):
+		var inputs: Array[ShipInput] = _relayed.take(sim.tick)
+		for ship: int in _relayed.take_losses(sim.tick):
 			NetSlots.lose_ship(sim, ship)
-		_losses.erase(sim.tick)
 		sim.step(inputs)
 		_last_applied = inputs
 		stepped += 1
@@ -289,28 +287,27 @@ func _send_inputs() -> void:
 			error = "input for tick %d does not fit a packet" % _next_send_tick
 			return
 		_send(bytes)
+		_send_head(_next_send_tick)
 		_next_send_tick += 1
 
 
-func _send(bytes: PackedByteArray) -> void:
+func _send(bytes: PackedByteArray, flags: int = ENetPacketPeer.FLAG_RELIABLE) -> void:
 	meter.sent(_host, bytes.size())
-	_host.send(NetHost.CHANNEL, bytes, ENetPacketPeer.FLAG_RELIABLE)
+	_host.send(NetHost.CHANNEL, bytes, flags)
+
+
+func _send_head(tick: int) -> void:
+	var head: PackedByteArray = heads.outgoing(tick)
+	if not head.is_empty():
+		_send(head, ENetPacketPeer.FLAG_UNSEQUENCED)
 
 
 func _on_disconnect(reason: int) -> void:
 	disconnected = true
 	accepted = false
 	if refusal.is_empty():
-		match reason:
-			NetHost.REFUSED_PROTOCOL:
-				refusal = "host refused: protocol version mismatch"
-			NetHost.REFUSED_FULL:
-				refusal = "host refused: every ship already has a client"
-			NetHost.REFUSED_NOT_HELLO:
-				refusal = "host refused: the first packet was not a hello"
-			NetHost.REFUSED_REJOIN:
-				refusal = "host refused: the ship cannot be taken back"
-			_:
-				error = "disconnected from the host at tick %d" % sim.tick
+		refusal = NetSessionMessages.refusal_text(reason)
+		if refusal.is_empty():
+			error = "disconnected from the host at tick %d" % sim.tick
 	_connection.destroy()
 	_connection = null
