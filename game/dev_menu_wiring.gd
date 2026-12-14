@@ -112,6 +112,7 @@ func attach(rig: Node3D, update: UpdateWiring, level_start: LevelStart, restart:
 	_update = update
 	_level_start = level_start
 	_top.update.update = update
+	_top.check.update = update
 	_mine.attach(rig, level_start, restart, flight_test, destroyed, hub_open)
 	_controls.attach(rig)
 	menu = p_menu if p_menu != null else DevMenu.new()

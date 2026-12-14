@@ -53,6 +53,7 @@ static func row_parts(model: DevMenuModel, row: int, chosen: bool) -> Array[Stri
 	match str(spec.entries[row]["kind"]):
 		DevMenuSpec.KIND_UPDATE: return [model.update_text(text), DevMenuValueUpdate.words(model)]
 		DevMenuSpec.KIND_RETURN: return [model.return_text(text), ""]
+		DevMenuSpec.KIND_CHECK_UPDATE: return [text, model.check_words]
 	var helper: DevMenuValue = model.value(str(spec.entries[row]["kind"]))
 	if helper == null:
 		return [text, ""]

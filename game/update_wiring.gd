@@ -41,6 +41,9 @@ var progress: UpdateProgress = UpdateProgress.load_file()
 ## Offered each tap first; returning true takes it. The break prompt (#716) sets it.
 var tap_taker: Callable = Callable()
 
+## The last check's result, from the start or asked for; empty before any.
+var last_result: Dictionary = {}
+
 var _offered: Dictionary = {}
 
 
@@ -143,6 +146,30 @@ func waiting_version() -> String:
 	return release.short_commit()
 
 
+## Whether this build checks at all: the dev menu's Check for updates entry
+## shows only then.
+func may_check() -> bool:
+	return request != null and request.allowed
+
+
+## The dev menu's Check for updates entry was chosen: asks now, unless a
+## download runs or a check is already out. Returns whether it asked.
+func check_now() -> bool:
+	if not may_check() or download_busy() or request.in_flight:
+		return false
+	return request.check_on_request()
+
+
+## The words after the Check for updates entry: "checking" while a check is
+## out, then the last answer (`UpdateRequest.short_text`); "" before any.
+func check_words() -> String:
+	if request == null:
+		return ""
+	if request.in_flight:
+		return UpdateRequest.CHECKING_TEXT
+	return UpdateRequest.short_text(last_result) if not last_result.is_empty() else ""
+
+
 ## The menu's update entry was chosen: cancels a running download, retries
 ## an install that waits, and otherwise takes the offered build, as the tap
 ## did before #763. Does nothing when no build waits.
@@ -158,6 +185,7 @@ func choose_waiting() -> void:
 
 
 func _on_finished(result: Dictionary, asked: bool) -> void:
+	last_result = result  # Kept even while a download runs, for the menu's Check for updates.
 	if download != null and download.is_busy():
 		return  # The download's progress matters more than a check's answer.
 	var text: String = UpdateRequest.notice_text(result, asked)

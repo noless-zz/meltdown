@@ -22,6 +22,25 @@ const NOTICE_AVAILABLE: String = "Update available: %s"
 const NOTICE_UP_TO_DATE: String = "Up to date: %s"
 const NOTICE_UNKNOWN: String = "Update check: %s"
 const NOTICE_ERROR: String = "Update check failed: %s"
+## The dev menu's Check for updates row: the answer after its label.
+const CHECKING_TEXT: String = "checking..."
+const SHORT_AVAILABLE: String = "found %s"
+const SHORT_UP_TO_DATE: String = "up to date (%s)"
+const SHORT_UNKNOWN: String = "not sure, %s"
+const SHORT_ERROR: String = "failed, %s"
+## Why a request ended without an answer, by `HTTPRequest.Result`, in words
+## the pilot can act on; anything else shows its number.
+const RESULT_WORDS: Dictionary[int, String] = {
+	HTTPRequest.RESULT_CANT_RESOLVE: "no network or DNS (could not resolve the address)",
+	HTTPRequest.RESULT_CANT_CONNECT: "could not connect",
+	HTTPRequest.RESULT_CONNECTION_ERROR: "the connection broke",
+	HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR: "the secure connection failed (TLS; check the headset's clock)",
+	HTTPRequest.RESULT_NO_RESPONSE: "no response",
+	HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED: "the answer was too large",
+	HTTPRequest.RESULT_BODY_DECOMPRESS_FAILED: "the answer could not be unpacked",
+	HTTPRequest.RESULT_REQUEST_FAILED: "the request could not be sent",
+	HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED: "too many redirects",
+}
 
 var settings: UpdateSettings
 var transport: UpdateTransport
@@ -85,6 +104,23 @@ static func notice_text(result: Dictionary, asked: bool) -> String:
 	return NOTICE_ERROR % reason
 
 
+## The answer in a few words for the dev menu's Check for updates row: the
+## build found, up to date with the latest commit, or why not.
+static func short_text(result: Dictionary) -> String:
+	var status: String = str(result.get("status", UpdateCheck.STATUS_ERROR))
+	var release: BuildInfo = BuildInfo.new()
+	release.commit = str(result.get("commit", BuildInfo.UNKNOWN))
+	var reason: String = str(result.get("reason", ""))
+	match status:
+		UpdateCheck.STATUS_UPDATE_AVAILABLE:
+			return SHORT_AVAILABLE % release.short_commit()
+		UpdateCheck.STATUS_UP_TO_DATE:
+			return SHORT_UP_TO_DATE % release.short_commit()
+		UpdateCheck.STATUS_UNKNOWN, UpdateCheck.STATUS_NOT_READY:
+			return SHORT_UNKNOWN % reason
+	return SHORT_ERROR % reason
+
+
 ## The result for a request that failed before any release JSON arrived.
 static func failure(reason: String) -> Dictionary:
 	return {"status": UpdateCheck.STATUS_ERROR, "reason": reason, "commit": BuildInfo.UNKNOWN,
@@ -96,7 +132,7 @@ static func transport_failure(result: int, http_code: int, timeout_seconds: floa
 	if result == HTTPRequest.RESULT_TIMEOUT:
 		return "no answer within %s s" % timeout_seconds
 	if result != HTTPRequest.RESULT_SUCCESS:
-		return "request failed (result %d)" % result
+		return "%s (result %d)" % [RESULT_WORDS.get(result, "request failed"), result]
 	if http_code != 200:
 		return "GitHub answered HTTP %d" % http_code
 	return ""

@@ -1,5 +1,6 @@
 {
 	"entries": [
+		{"kind": "check_update", "label": "Check for updates", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "update", "label": "Update to {version}", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "comfort", "label": "Comfort", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "break", "label": "Break reminder", "places": ["mine", "base", "shaft", "end"]},
@@ -36,6 +37,7 @@
 		"sections": {"Comfort": "menu/comfort_section", "Controls": "menu/controls_section", "Mine": "menu/mine_section", "Display": "menu/display_section"},
 		"entries": {
 			"update": "menu/update",
+			"check_update": "menu/update",
 			"comfort": "menu/comfort",
 			"break": "menu/break",
 			"refresh": "menu/refresh",

@@ -18,7 +18,7 @@ extends DevMenuNames
 ## `level:<source>` where the source is in the form
 ## `LevelStart.source` uses ("" for the test tunnel, a level file path,
 ## `seed:<n>`) or `random` for a fresh pick (see `DevMenuLevels`), `restart`,
-## `flight_test` (#839), `update`, `return_to_base` (#1246), `checklist` (#1325),
+## `flight_test` (#839), `update`, `check_update`, `return_to_base` (#1246), `checklist` (#1325),
 ## `skin:<pack id>` (#1726, `SkinChoice`) or `close`.
 ## The update entry is skipped while `update_version` is empty. Confirming a
 ## section row opens that section and its Back row returns to the top list
@@ -42,6 +42,10 @@ var update_version: String = ""
 var update_busy: bool = false
 ## How the download goes, drawn on the entry (#1652); null for none.
 var update_progress: UpdateProgress = null
+## Whether the Check for updates row shows: this build may check.
+var check_shown: bool = false
+## The last check's answer after that row's label; "" before any.
+var check_words: String = ""
 ## Whether the Return to base row shows (a run flies) and is armed: its first
 ## press arms it, the second returns `RETURN`, moving or reopening disarms (#1246).
 var run_shown: bool = false
@@ -159,6 +163,7 @@ func is_shown(index: int) -> bool:
 		return false
 	match str(spec.entries[index]["kind"]):
 		DevMenuSpec.KIND_UPDATE: return update_version != ""
+		DevMenuSpec.KIND_CHECK_UPDATE: return check_shown and update_version == ""
 		DevMenuSpec.KIND_RETURN: return run_shown
 		DevMenuSpec.KIND_CHECKLIST: return checklist_shown
 		DevMenuSpec.KIND_ACCEL, DevMenuSpec.KIND_ACCEL_STRENGTH: return accel_shown
