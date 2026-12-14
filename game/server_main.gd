@@ -72,6 +72,7 @@ static func launch_args(args: PackedStringArray, server_build: bool) -> PackedSt
 ## The co-op header for `level_seed` with `players` ships, or null with the
 ## reason in `problem[0]`. `rules`, when given, turns drops, miner rescue and
 ## the alarm on, written into the header so every peer flies them (#2297).
+## Every co-op header carries the escape pods and the level's repair point (#2392).
 static func header_for(level_seed: int, players: int, problem: Array[String] = [],
 		rules: RunLevelRules = null) -> Replay:
 	var level: LevelDef = SeedLevel.load_level(level_seed)
@@ -83,6 +84,7 @@ static func header_for(level_seed: int, players: int, problem: Array[String] = [
 			LocalSession.load_tuning(SHIP_FILE))
 	if rules != null:
 		rules.install(session, level)
+	CoopPodFile.add_to(session.replay, level)
 	var header: Replay = CoopStart.header(session.replay, players)
 	if header == null:
 		problem.append("seed %d's level could not be widened to %d ships" % [level_seed, players])

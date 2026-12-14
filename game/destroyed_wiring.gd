@@ -16,6 +16,10 @@ extends RefCounted
 ## lost, from copies (#1376, RUN-7, MP-2). When the press ends the run and
 ## opens the base (`HubOpening.ends_run`), both end screens' prompts say so.
 ##
+## In co-op a lost pilot whose escape pod waits for a tow sees that in place
+## of the restart prompt, and the view fades back in once a teammate tows the
+## pod to the repair point (#2392, `PodWait`).
+##
 ## The low-hull tone (#1456) runs here on the same copy of the hull as the
 ## pulses, silenced whenever an end screen or the shaft choice is up; `main.gd`
 ## does not call `update` while the base is open, so it never sounds there.
@@ -96,7 +100,8 @@ func update(session: LocalSession, delta_seconds: float, recentre: HeadRecentre,
 	var shield: float = ship.shield / ship.max_shield if ship.max_shield > 0.0 else 0.0
 	var hull: float = ship.hull / ship.max_hull if ship.max_hull > 0.0 else 0.0
 	haptics.update(shield, hull, xr_running)
-	var due: bool = sequence.update(ship.hull, 0.0 if session.paused else delta_seconds, _restart_held)
+	var due: bool = sequence.update(ship.hull, 0.0 if session.paused else delta_seconds, _restart_held,
+		PodWait.waiting(session.sim, session.own_ship))
 	if due:
 		haptics.reset()
 	hull_warning.update(hull, 0.0 if session.paused else delta_seconds,
@@ -110,7 +115,8 @@ func update(session: LocalSession, delta_seconds: float, recentre: HeadRecentre,
 			rows = lost_rows(session)
 		screen.transform = RigViews.head_point(recentre)
 		screen.show_state(sequence.line_shown(), sequence.prompt_shown(), xr_running, lists_shown,
-			escape.lists.base_prompt(xr_running, aiming.hand()) if escape.to_base else "", rows)
+			escape.lists.base_prompt(xr_running, aiming.hand()) if escape.to_base else "", rows,
+			sequence.wait_shown())
 	var escape_due: bool = escape.update(session, delta_seconds, _restart_held, RigViews.head_point(recentre),
 		xr_running)
 	_watch_fade()

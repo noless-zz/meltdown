@@ -54,7 +54,7 @@ extends ReplayBoxes
 ##     components {"pickup_reach":2.5}
 ##     rescue {"hold_seconds":2.0,"miners":[...],...}
 ##                              optional (version 18): `ReplayRulesLine`
-##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; a reactor grant in `components` is 23, repairs 26
+##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; pods (30) `ReplayPodsLine`; a reactor grant in `components` is 23, repairs 26
 ##     inputs                   end of header
 ##     0 0 -1000 0 250 0 1 0 1 0 0
 ##                              one line per tick: thrust x y z, turn x y z,
@@ -75,7 +75,7 @@ extends ReplayBoxes
 ## Blank lines and lines starting with `#` are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 29
+const FORMAT_VERSION: int = 30
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1
@@ -87,8 +87,7 @@ var run_seed: int = 0
 var ship_count: int = 1
 ## Final state hash this replay is expected to produce, or NO_HASH.
 var expected_hash: int = NO_HASH
-## Start pose of each ship with a start line, by ship index: position in
-## millimetres and facing in thousandths. Change them with `set_start_pose`.
+## Start pose by ship index: position in mm, facing in thousandths; change with `set_start_pose`.
 var start_positions_mm: Dictionary[int, Vector3i] = {}
 var start_facings_mm: Dictionary[int, Vector3i] = {}
 ## The level's reactor before the first tick, or null. Each run gets a copy.
@@ -99,8 +98,7 @@ var debris: MeltdownDebris = null
 var tuning: ShipTuning = null
 ## Weapons every ship starts with, already resolved, or null for none.
 var loadout: ShipLoadout = null
-## One ship's own tuning and weapons by ship index, in place of the shared
-## ones (co-op, #2296; `ReplayShipLines`).
+## One ship's own tuning and weapons by index, over the shared ones (co-op, #2296; `ReplayShipLines`).
 var ship_tunings: Dictionary[int, ShipTuning] = {}
 var ship_loadouts: Dictionary[int, ShipLoadout] = {}
 ## Robots placed before the first tick, in spawn order, each resolved.
@@ -118,6 +116,8 @@ var miners: Array[Vector3i] = []
 var alarm_rules: Alarm = null
 var crew: CrewBonus = null
 var primary_rolls: PrimaryRolls = null  # Rolled primary drops (#1918); null rolls nothing.
+var pod_rules: EscapePodRules = null  # Co-op escape pods (#2392); null leaves none.
+var repair_point_mm: Vector3i = Vector3i.ZERO  # Where towed pods restore, with `pod_rules`.
 ## One entry per tick; each entry is an Array[ShipInput] with one input per ship.
 var frames: Array[Array] = []
 ## Set by `from_text` and `load_file` when the text could not be parsed.

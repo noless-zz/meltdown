@@ -8,6 +8,11 @@ extends RefCounted
 ##
 ##     ALIVE -> DESTROYED -> CAN_RESTART -> RESTARTED -> ALIVE
 ##
+## In co-op (#2392, COOP-3) a lost pilot whose escape pod waits for a tow is
+## `waiting`: the restart is held back until no teammate can tow it, and when
+## the tow brings the ship back (its hull rises above zero again) the view
+## fades back in as after a restart, with no restart asked for.
+##
 ## It only reads a hull value it is handed and only answers what to show and
 ## when to restart; the restart itself goes through the main scene's level
 ## loading (MP-2). Nothing moves the camera; the fade is the only change to
@@ -41,6 +46,8 @@ var dark_seconds: float = 0.0
 ## possible, so a button already held (A is also the afterburner) does not
 ## restart at once.
 var _released: bool = false
+## Set by `update`: the pilot's pod waits for a tow this frame.
+var _waiting: bool = false
 
 
 func _init(values: Dictionary = FALLBACK) -> void:
@@ -90,8 +97,13 @@ static func load_file(path: String = DEFAULT_FILE) -> DestroyedSequence:
 ## Runs the sequence by `delta` seconds with the local ship's `hull` this frame
 ## and whether the restart button is held. Returns true on the one frame the
 ## level should restart; the caller restarts it and the fade-in begins.
-func update(hull: float, delta: float, restart_held: bool) -> bool:
+## `waiting` holds the restart back while the pilot's pod waits for a tow.
+func update(hull: float, delta: float, restart_held: bool, waiting: bool = false) -> bool:
 	var step: float = maxf(delta, 0.0)
+	if hull > 0.0 and (state == State.DESTROYED or state == State.CAN_RESTART):
+		_enter(State.RESTARTED)  # Towed back to the repair point: fade in, nothing to restart.
+		return false
+	_waiting = waiting
 	match state:
 		State.ALIVE:
 			if hull <= 0.0:
@@ -99,7 +111,7 @@ func update(hull: float, delta: float, restart_held: bool) -> bool:
 		State.DESTROYED:
 			elapsed += step
 			dark_seconds += step
-			if elapsed >= hold_seconds:
+			if elapsed >= hold_seconds and not waiting:
 				_enter(State.CAN_RESTART)
 		State.CAN_RESTART:
 			elapsed += step
@@ -136,6 +148,11 @@ func line_shown() -> bool:
 ## Whether the restart prompt shows under the line.
 func prompt_shown() -> bool:
 	return state == State.CAN_RESTART
+
+
+## Whether the line says the pilot's pod waits for a tow, in place of the prompt.
+func wait_shown() -> bool:
+	return state == State.DESTROYED and _waiting
 
 
 func _enter(next: State) -> void:
