@@ -21,6 +21,13 @@
 			"screenshot_at_ticks": [130, 340]
 		},
 		{
+			"id": "coop_away",
+			"replay": "res://acceptance/replays/m5_hosting.replay",
+			"coop_host": true,
+			"checks": ["coop_away", "no_script_errors"],
+			"screenshot_at_ticks": [300, 500]
+		},
+		{
 			"id": "coop_station",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

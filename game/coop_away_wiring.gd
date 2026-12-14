@@ -1,0 +1,70 @@
+class_name CoopAwayWiring
+extends RefCounted
+
+## Taking the headset off in a co-op game (#2394, PLT-7, #2308). The headset's
+## focus events (`main.gd`'s `on_session_visible` and `on_session_focussed`)
+## come here first: in a co-op game the session does not pause, since the
+## shared game cannot wait for one player. The game's `HeadsetAway` gives this
+## player's ship neutral input instead, the safe overlay (`AwayOverlay`)
+## shows when the headset goes back on, and the head message tells the others,
+## who see the pilot marked "Headset off". Solo play still pauses.
+##
+## Each frame it also sends where this player looks (#2305), read from the
+## camera in the ship's frame, since the away flag rides with the head. It
+## reads view nodes and writes no simulation state (MP-2, ARC-3).
+
+var overlay: AwayOverlay = null
+var _camera: Node3D = null
+
+
+## Puts the overlay under the rig's camera, hidden.
+func attach(rig: Node3D) -> void:
+	_camera = rig.get_node_or_null("Camera") as Node3D if rig != null else null
+	overlay = AwayOverlay.new()
+	if _camera != null:
+		_camera.add_child(overlay)
+
+
+## Focus was lost. Returns true when `session` flies a co-op game, which
+## goes on with this player away; false, and nothing done, for solo play.
+func lose_focus(session: LocalSession) -> bool:
+	var away: HeadsetAway = _away_of(session)
+	if away == null:
+		return false
+	away.lose_focus()
+	return true
+
+
+## Focus is back; the co-op ship takes the player's input again.
+func regain_focus(session: LocalSession) -> void:
+	var away: HeadsetAway = _away_of(session)
+	if away != null:
+		away.regain_focus()
+
+
+## Once a frame: the overlay as the game's away state says, and this
+## player's look and away flag on the head messages.
+func update(session: LocalSession) -> void:
+	var away: HeadsetAway = _away_of(session)
+	if overlay != null:
+		overlay.show_away(away != null and away.shows_overlay())
+	if away == null or session.hosted.client == null:
+		return
+	var heads: NetHeads = session.hosted.client.heads
+	if not heads.source.is_valid() and _camera != null:
+		heads.source = look.bind(session)
+
+
+## Where this player looks in the ship's frame (forward is -Z).
+func look(session: LocalSession) -> Vector3:
+	if _camera == null or not is_instance_valid(_camera) or not _camera.is_inside_tree():
+		return Vector3.FORWARD
+	var forward: Vector3 = -_camera.global_basis.z
+	var local: Vector3 = session.current_ship().orientation.inverse() * forward
+	return local.normalized() if local.length_squared() > 0.0 else Vector3.FORWARD
+
+
+static func _away_of(session: LocalSession) -> HeadsetAway:
+	if session == null or session.hosted == null:
+		return null
+	return session.hosted.away

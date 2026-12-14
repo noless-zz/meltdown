@@ -3,7 +3,8 @@ extends Label3D
 
 ## A word floating over a teammate's ship that says where its pilot is (#2393,
 ## MP-8, MP-10): "Reconnecting" while the pilot has dropped out of the game and
-## may still rejoin. Hidden while the pilot is there. It faces the viewer and
+## may still rejoin, and "Headset off" while the pilot has taken the headset
+## off and the ship flies on with no input (#2394, PLT-7). Hidden while the pilot is there. It faces the viewer and
 ## is drawn over the level, so it reads from any side. The words and size come
 ## from `data/coop/pilot_marks.json` (ARC-4). It reads a state word only and
 ## holds no simulation object (MP-2).
@@ -12,7 +13,8 @@ const NODE_NAME: String = "PilotMark"
 const FILE: String = "res://data/coop/pilot_marks.json"
 ## The states it shows; "" hides it.
 const DROPPED: String = "dropped"
-const FALLBACK: Dictionary = {"dropped": "Reconnecting", "height_m": 1.4, "pixel_size": 0.004, "font_size": 48}
+const AWAY: String = "away"
+const FALLBACK: Dictionary = {"dropped": "Reconnecting", "away": "Headset off", "height_m": 1.4, "pixel_size": 0.004, "font_size": 48}
 
 var state: String = ""
 var _words: Dictionary = FALLBACK
@@ -47,7 +49,7 @@ static func load_words(path: String = FILE) -> Dictionary:
 	return words
 
 
-## Shows the word for `new_state` (DROPPED), or hides on "".
+## Shows the word for `new_state` (DROPPED or AWAY), or hides on "".
 func show_state(new_state: String) -> void:
 	state = new_state
 	visible = new_state != "" and _words.has(new_state)
