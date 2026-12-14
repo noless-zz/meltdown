@@ -107,6 +107,7 @@ func open(run: RunWiring, collected: Dictionary, rescued: int = 0) -> bool:
 	if offered.is_empty():
 		return false
 	model = ShaftPanelModel.build(offered, run.shafts, look, shapes)
+	model.place = ShaftPanelProgress.place_of(run.state)  # Level N of M between flights (#2371).
 	if run.saves != null:
 		model.add_row(RunSuspend.ROW_KIND, suspend_words["row_text"], suspend_words["detail_text"])
 	_actions = {}
@@ -216,7 +217,7 @@ func _show_dig(seconds: float, head_point: Transform3D = Transform3D.IDENTITY) -
 	if dig == null:
 		return
 	if _dig_depths != Vector2i.ZERO:
-		dig.start(preset_number(), head_point, _dig_depths.x, _dig_depths.y)
+		dig.start(preset_number(), head_point, _dig_depths.x, _dig_depths.y, model.place if model != null else Vector3i.ZERO)
 		_dig_depths = Vector2i.ZERO
 	else:
 		dig.advance(seconds)

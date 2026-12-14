@@ -17,5 +17,21 @@
 	"title_font_size": 72,
 	"label_font_size": 48,
 	"detail_font_size": 36,
-	"pixel_size": 0.001
+	"pixel_size": 0.001,
+	"progress": {
+		"text": "LEVEL {level} OF {count}   DEPTH {depth}",
+		"position_m": [0.0, 0.2, -1.5],
+		"pip_size_m": 0.05,
+		"pip_step_m": 0.09,
+		"row_width_m": 0.6,
+		"next_scale": 1.5,
+		"text_drop_m": 0.065,
+		"font_size": 32,
+		"pixel_size": 0.001,
+		"done_color": [0.35, 1.0, 0.45],
+		"next_color": [1.0, 0.85, 0.3],
+		"ahead_color": [0.3, 0.35, 0.42],
+		"rail_color": [0.2, 0.24, 0.3],
+		"text_color": [0.6, 0.7, 0.8]
+	}
 }
