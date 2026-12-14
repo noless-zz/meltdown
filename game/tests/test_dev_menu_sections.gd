@@ -12,7 +12,7 @@ const SHIPPED_SECTIONS: Array = [
 		"foveation"]],
 	["Controls", ["controls", "hands", "pitch", "labels"]],
 	["Mine", ["level", "restart", "return", "flight_test"]],
-	["Display", ["map_place", "map_turn", "render_scale", "skin"]],
+	["Display", ["map_place", "map_turn", "render_scale", "skin", "rock_soften"]],
 ]
 
 

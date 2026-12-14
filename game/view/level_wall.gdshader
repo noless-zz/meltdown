@@ -152,6 +152,8 @@ void fragment() {
 	float on_seam = 1.0 - smoothstep(seam_width * 0.5 - seam_blur, seam_width * 0.5 + seam_blur, seam_nearest);
 	float plate_tone = 1.0 + plate_contrast * (plate_hash(floor(cell)) - 0.5) * detail;
 	float seam_tone = 1.0 - plate_contrast * 2.0 * on_seam * detail;
+	bool metal = plate_hash(floor(cell) + vec2(17.0, 31.0)) < metal_share;
+	float rock = rock_keep(SCREEN_UV, metal);  // 1 unless the rock soften test is on (#2274).
 
 	vec3 unit_normal = normalize(world_normal);
 	// Height slope along the surface, in world axes, for the light only.
@@ -178,7 +180,8 @@ void fragment() {
 			grain += weight.z * n.x;
 			slope += weight.z * vec3(n.y, n.z, 0.0);
 		}
-		slope *= normal_strength;
+		grain *= rock;
+		slope *= normal_strength * rock;
 	}
 	if (bevel_strength > 0.0) {
 		// Each plate rises from its seams over `bevel_width`: the slope points
@@ -196,7 +199,7 @@ void fragment() {
 	if (strata_strength > 0.0) {
 		float waver = value_noise(vec2(along.x / (strata_spacing * 5.0), 3.7)).x - 0.5;
 		float height = world_position.y / strata_spacing + waver * 1.2;
-		float keep = (1.0 - smoothstep(0.15, 0.35, fwidth(height))) * kind.y;
+		float keep = (1.0 - smoothstep(0.15, 0.35, fwidth(height))) * kind.y * rock;
 		float phase = 6.2831853 * height;
 		strata_tone = 1.0 + 0.45 * strata_strength * sin(phase) * keep;
 		slope += axis_v * (strata_strength * cos(phase) * keep);
@@ -225,7 +228,7 @@ void fragment() {
 		// `vein_share` is about the share of the wall the runs cover.
 		float cluster = smoothstep(0.85 - vein_share, 1.1 - vein_share, value_noise(q * 0.8 + vec2(19.1, 7.7)).x);
 		float keep = 1.0 - smoothstep(0.15, 0.35, length(fwidth(q)) * 2.7);
-		detail_glow += detail_color * vein_glow * on_vein * cluster * keep * fine_detail;
+		detail_glow += detail_color * vein_glow * on_vein * cluster * keep * fine_detail * rock;
 	}
 	if (dot_glow > 0.0) {
 		// One dot, a little above a chosen plate's middle, on walls only.
@@ -247,7 +250,6 @@ void fragment() {
 		vec2 lean = texture(skin_normal, skin_uv).xy * 2.0 - 1.0;
 		slope -= lean.x * skin_right + lean.y * skin_up;
 	}
-	bool metal = plate_hash(floor(cell) + vec2(17.0, 31.0)) < metal_share;
 
 	vec3 face_tint = tint_by_kind ? floor_tint * kind.x + tint * kind.y + ceiling_tint * kind.z : tint;
 	if (skin_use_albedo) {

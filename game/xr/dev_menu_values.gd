@@ -29,6 +29,8 @@ var render_scale: DevMenuValueRenderScale = DevMenuValueRenderScale.new()  # Rea
 ## The speed-change vignette's switch and slider (#1607), with the break entry's On / Off words.
 var accel: DevMenuValueToggle
 var accel_strength: DevMenuValueAccelStrength = DevMenuValueAccelStrength.new()
+## The rock soften test switch (#2274), off by default, with the break entry's On / Off words.
+var rock_soften: DevMenuValueToggle
 
 var _by_kind: Dictionary[String, DevMenuValue] = {}
 
@@ -63,6 +65,8 @@ func _init(spec: DevMenuSpec, levels: DevMenuLevels) -> void:
 		[spec.labels_auto_text, spec.labels_shown_text, spec.labels_hidden_text] as Array[String])
 	accel = DevMenuValueToggle.new(DevMenuAccelVignette.PREFIX, DevMenuAccelVignette.ON,
 		DevMenuAccelVignette.OFF, spec.break_on_text, spec.break_off_text, "", true)
+	rock_soften = DevMenuValueToggle.new(DevMenuRockSoften.PREFIX, DevMenuRockSoften.ON,
+		DevMenuRockSoften.OFF, spec.break_on_text, spec.break_off_text)
 	skin = DevMenuValueSkin.new(SkinChoice.PREFIX, spec.skin_refused_text, spec.skin_in_use_text)
 	_by_kind = {DevMenuSpec.KIND_CONTROLS: scheme,
 		DevMenuSpec.KIND_HANDS: hands, DevMenuSpec.KIND_PITCH: pitch,
@@ -72,7 +76,8 @@ func _init(spec: DevMenuSpec, levels: DevMenuLevels) -> void:
 		DevMenuSpec.KIND_LEVEL: level, DevMenuSpec.KIND_MAP_PLACE: map_place,
 		DevMenuSpec.KIND_MAP_TURN: map_turn, DevMenuSpec.KIND_RENDER_SCALE: render_scale,
 		DevMenuSpec.KIND_SKIN: skin, DevMenuSpec.KIND_LABELS: labels,
-		DevMenuSpec.KIND_ACCEL: accel, DevMenuSpec.KIND_ACCEL_STRENGTH: accel_strength}
+		DevMenuSpec.KIND_ACCEL: accel, DevMenuSpec.KIND_ACCEL_STRENGTH: accel_strength,
+		DevMenuSpec.KIND_ROCK_SOFTEN: rock_soften}
 
 
 ## The value helper of entry kind `entry_kind`, or null for an action entry.
