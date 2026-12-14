@@ -41,6 +41,8 @@ var updates: int = 0
 var shown: Dictionary[String, float] = {}
 ## Frames each instrument showed its low or empty state, by id.
 var low_frames: Dictionary[String, int] = {}
+## Shapes laid out by `show_gauges` since built, for the tests (#2324).
+var shape_draws: int = 0
 
 var _bezels: MultiMeshInstance3D = null
 var _pieces: MultiMeshInstance3D = null
@@ -74,15 +76,20 @@ static func feed(frame: Node3D, gauges: ShipGauges, delta: float) -> void:
 
 
 ## Draws this frame's `gauges`. Nothing here runs on time, so `_delta` is unused.
+## A shape is laid out again only when its value changed: the pieces follow
+## the value alone, and their multimesh writes cost every frame (#2324).
 func show_gauges(gauges: ShipGauges, _delta: float) -> void:
 	updates += 1
 	for index: int in instruments.size():
 		var instrument: CockpitInstrument = instruments[index]
 		var value: float = instrument.fill(gauges.value(instrument.gauge))
+		var changed: bool = value != shown.get(instrument.id, -1.0)
 		shown[instrument.id] = value
-		if state_shown(instrument.id) != ConsoleGaugeStyle.NORMAL:
+		if style_of(index).state_of(value) != ConsoleGaugeStyle.NORMAL:
 			low_frames[instrument.id] = low_frames.get(instrument.id, 0) + 1
-		_draw_shape(index, value)
+		if changed:
+			_draw_shape(index, value)
+			shape_draws += 1
 
 
 ## The style instrument `index` is drawn in.

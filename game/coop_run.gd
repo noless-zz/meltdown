@@ -72,3 +72,13 @@ func take_host_choice(level_index: int, kind: String) -> String:
 
 func chosen_elsewhere() -> bool:
 	return not is_host and chose != ""
+
+
+## Starts this run's level that a co-op game now flies (#2413): the escape and
+## the shaft of the level before are spent. A solo run clears them when the
+## ended session moves it on (`after_session`), which a co-op level never
+## calls, so without this the next level's escape offered no shafts and its
+## end flew the same level again instead of going home or deeper.
+func begin_level() -> void:
+	escape_taken = false
+	chose = ""

@@ -37,6 +37,8 @@ var cue: MeltdownCue = null
 var exit_marker: ExitMarker = null
 ## The iris in the sign's ring, beside it under the world node (#1887).
 var exit_iris: ExitIris = null
+## The carrier's hangar seen through the open iris (#2231), with the iris.
+var exit_hangar: ExitIrisHangar = null
 ## Whether a level with a reactor gets the iris; the hash test turns it off.
 var iris_shown: bool = true
 ## The tick the run was first seen escaped, or -1 before; the iris closes from it.
@@ -155,12 +157,13 @@ func _start(session: LocalSession) -> void:
 	level_peak_openness = -1.0
 	escape_openness = -1.0
 	_iris_at = Vector3.ZERO
-	for old: Node3D in [exit_marker, exit_iris]:
+	for old: Node3D in [exit_marker, exit_iris, exit_hangar]:
 		if old != null:
 			old.get_parent().remove_child(old)
 			old.queue_free()
 	exit_marker = null
 	exit_iris = null
+	exit_hangar = null
 	if session.replay.reactor != null and _world != null:
 		var at: Vector3 = iris_point(session.replay)
 		_iris_at = at
@@ -172,6 +175,9 @@ func _start(session: LocalSession) -> void:
 			exit_iris = ExitIris.new()
 			exit_iris.place(at, facing)
 			_world.add_child(exit_iris)
+			exit_hangar = ExitIrisHangar.new()
+			exit_hangar.place(at, facing)
+			_world.add_child(exit_hangar)
 
 
 ## Where the exit's sign and iris stand (#1956): set into the wall straight
