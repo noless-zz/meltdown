@@ -5,7 +5,7 @@ extends RefCounted
 ## crews of 0, 1, 5 and 60 miners each show exactly that many figures in the
 ## tavern, pictured through its doorway. Headless, the pictures are noted as
 ## skipped and never fail the step. `m6/perf.json` times the base with a
-## sixty-miner profile (PRF-1).
+## profile that fills every place in the tavern (PRF-1, #2418).
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const PERF_PART: String = "res://acceptance/suites/m6/perf.json"
@@ -42,7 +42,7 @@ func test_the_step_passes_and_notes_a_picture_per_crew() -> String:
 	return problem
 
 
-func test_the_perf_part_times_the_base_with_sixty_miners() -> String:
+func test_the_perf_part_times_the_base_with_a_full_tavern() -> String:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PERF_PART))
 	for step: Variant in (parsed as Dictionary).get("steps", []):
 		if step["id"] != PERF_STEP_ID:
@@ -50,8 +50,10 @@ func test_the_perf_part_times_the_base_with_sixty_miners() -> String:
 		if not (step["checks"] as Array).has("base_station_frames"):
 			return "%s does not time the base's frames" % PERF_STEP_ID
 		var profile: Profile = Profile.parse_json(FileAccess.get_file_as_string(step["profile"]))
-		if profile.error != "" or profile.crew.size() != 60:
-			return "%s's profile holds %d crew (%s)" % [PERF_STEP_ID, profile.crew.size(), profile.error]
+		var planned: Variant = HubTavernPlaces.plan(HubTavernCrowdSpec.load_shipped(), HubRoomSpec.load_shipped())
+		var places: int = (planned as Array).size() if planned is Array else 0
+		if profile.error != "" or places == 0 or profile.crew.size() < places:
+			return "%s's profile holds %d crew for %d places (%s)" % [PERF_STEP_ID, profile.crew.size(), places, profile.error]
 		return ""
 	return "m6/perf.json has no %s step" % PERF_STEP_ID
 
