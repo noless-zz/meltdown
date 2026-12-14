@@ -39,12 +39,25 @@ static func ship(source: ShipState) -> ShipState:
 ## Copies of `source`, keyed by the simulation's projectile, in the
 ## simulation's order. A projectile keeps the copy it has in `previous`, so the
 ## view can tell a bolt it already drew from a new one and blend it between
-## ticks; the copies of removed projectiles are dropped.
+## ticks; the copies of removed projectiles are dropped. With `rematch`, for a
+## co-op client whose prediction replaces every projectile object on each
+## replay, a new object that continues a removed one keeps its copy
+## (`ProjectileMatch`).
 static func projectiles(source: Array[Projectile],
-		previous: Dictionary[Projectile, Projectile]) -> Dictionary[Projectile, Projectile]:
+		previous: Dictionary[Projectile, Projectile], rematch: bool = false) -> Dictionary[Projectile, Projectile]:
 	var copies: Dictionary[Projectile, Projectile] = {}
+	var orphans: Array[Projectile] = []
+	if rematch:
+		var live: Dictionary[Projectile, bool] = {}
+		for projectile: Projectile in source:
+			live[projectile] = true
+		for old: Projectile in previous:
+			if not live.has(old):
+				orphans.append(previous[old])
 	for projectile: Projectile in source:
 		var copy: Projectile = previous.get(projectile, null) as Projectile
+		if copy == null and rematch:
+			copy = ProjectileMatch.take(projectile, orphans)
 		if copy == null:
 			copy = Projectile.new()
 		copy_fields(projectile, copy)

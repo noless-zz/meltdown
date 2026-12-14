@@ -21,6 +21,9 @@ var _current_projectiles: Array[Projectile] = []
 ## projectile keeps one copy for its whole flight, so the view can tell a bolt
 ## it already drew from a new one and blend it between ticks.
 var _projectile_copies: Dictionary[Projectile, Projectile] = {}
+## True when the sim drawn is a co-op client's prediction, which replaces
+## every projectile object on each replay (`ProjectileMatch`); set by `fly_hosted`.
+var rolls_back: bool = false
 ## Copies of `sim.robots` after the tick before the latest one and after it.
 var _previous_robots: Array[RobotState] = []
 var _current_robots: Array[RobotState] = []
@@ -100,7 +103,7 @@ func _take_tick_snapshots(from: Sim) -> void:
 ## Refreshes `_current_projectiles` from `from.projectiles`, keeping each
 ## projectile's copy from tick to tick.
 func _snapshot_projectiles(from: Sim) -> void:
-	_projectile_copies = SessionSnapshots.projectiles(from.projectiles, _projectile_copies)
+	_projectile_copies = SessionSnapshots.projectiles(from.projectiles, _projectile_copies, rolls_back)
 	var listed: Array[Projectile] = []
 	listed.assign(_projectile_copies.values())
 	_current_projectiles = listed

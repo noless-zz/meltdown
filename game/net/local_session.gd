@@ -195,6 +195,7 @@ func fly_ships(header: Replay, sources: Array[ShipInputSource]) -> String:
 func fly_hosted(coop: HostedCoop) -> void:
 	hosted = coop
 	sim = coop.sim()
+	rolls_back = true  # The prediction's replays make new projectile objects every tick.
 	own_ship = maxi(coop.client.own_ship, 0)
 	_take_start_snapshots(sim)
 
