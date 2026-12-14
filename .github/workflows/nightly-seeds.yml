@@ -58,6 +58,10 @@ jobs:
       # The media are Git LFS files (ARC-5, #1621): without them Godot imports pointers.
       - uses: ./.github/actions/lfs-pull
 
+      # The Opus voice codec (#2309): pinned download, nothing binary committed.
+      - name: Fetch the TwoVoIP extension
+        run: tools/fetch_twovoip.sh
+
       - name: Download Godot
         run: |
           curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
@@ -131,6 +135,10 @@ jobs:
 
       # The media are Git LFS files (ARC-5, #1621): without them Godot imports pointers.
       - uses: ./.github/actions/lfs-pull
+
+      # The Opus voice codec (#2309): pinned download, nothing binary committed.
+      - name: Fetch the TwoVoIP extension
+        run: tools/fetch_twovoip.sh
 
       - name: Check the rate script
         run: tools/test_bot_escape_rate.sh
@@ -250,6 +258,10 @@ jobs:
 
       # The media are Git LFS files (ARC-5, #1621): without them Godot imports pointers.
       - uses: ./.github/actions/lfs-pull
+
+      # The Opus voice codec (#2309): pinned download, nothing binary committed.
+      - name: Fetch the TwoVoIP extension
+        run: tools/fetch_twovoip.sh
 
       - name: Check the rate script
         run: tools/test_bot_run_rate.sh

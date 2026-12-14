@@ -114,6 +114,11 @@ jobs:
       - uses: ./.github/actions/lfs-pull
         if: needs.scope.outputs.devlog_only != 'true'
 
+      # The Opus voice codec (#2309): pinned download, nothing binary committed.
+      - name: Fetch the TwoVoIP extension
+        if: needs.scope.outputs.devlog_only != 'true'
+        run: tools/fetch_twovoip.sh
+
       - name: Download Godot
         if: needs.scope.outputs.devlog_only != 'true'
         run: |
@@ -202,6 +207,10 @@ jobs:
 
       # The media are Git LFS files (ARC-5, #1621): without them Godot exports pointers.
       - uses: ./.github/actions/lfs-pull
+
+      # The Opus voice codec (#2309): pinned download, nothing binary committed.
+      - name: Fetch the TwoVoIP extension
+        run: tools/fetch_twovoip.sh
 
       - name: Download Godot and export templates
         run: |
@@ -335,6 +344,10 @@ jobs:
       # The media are Git LFS files (ARC-5, #1621): without them Godot exports pointers.
       - uses: ./.github/actions/lfs-pull
 
+      # The Opus voice codec (#2309): pinned download, nothing binary committed.
+      - name: Fetch the TwoVoIP extension
+        run: tools/fetch_twovoip.sh
+
       - name: Download Godot and export templates
         run: |
           base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
@@ -428,6 +441,11 @@ jobs:
       # The media are Git LFS files (ARC-5, #1621): without them Godot imports pointers.
       - uses: ./.github/actions/lfs-pull
         if: steps.scope.outputs.devlog_only != 'true'
+
+      # The Opus voice codec (#2309): pinned download, nothing binary committed.
+      - name: Fetch the TwoVoIP extension
+        if: steps.scope.outputs.devlog_only != 'true'
+        run: tools/fetch_twovoip.sh
 
       - name: Install Monado, software Vulkan and a virtual display
         if: steps.scope.outputs.devlog_only != 'true'
