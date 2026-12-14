@@ -11,7 +11,8 @@ extends RefCounted
 ## state, host to a rejoined client: type, tick (u32), `SimWire` bytes.
 ## ship_lost, host to clients, before that tick's inputs: type, tick (u32), ship (u8).
 ## head, client to host and host to the others, unreliable (#2305): type, ship
-## (u8), sequence (u32), direction in the ship's frame (3 x s16, `NetHeads`).
+## (u8), sequence (u32), direction in the ship's frame (3 x s16, `NetHeads`),
+## flags (u8; bit 0: the map is held up, #2306).
 
 const TYPE_WELCOME: int = 4
 const TYPE_REJOIN: int = 5
@@ -23,7 +24,8 @@ const WELCOME_SIZE: int = 6
 const REJOIN_SIZE: int = 6
 const STATE_HEADER_SIZE: int = 5
 const SHIP_LOST_SIZE: int = 6
-const HEAD_SIZE: int = 12
+const HEAD_SIZE: int = 13
+const HEAD_MAP_HELD: int = 1
 ## A state larger than this is refused rather than sent: ENet would carry it,
 ## but a sim this big means something is wrong.
 const MAX_STATE_BYTES: int = 4 * 1024 * 1024
@@ -63,7 +65,8 @@ static func encode_ship_lost(tick: int, ship: int) -> PackedByteArray:
 
 ## Empty if the ship or sequence does not fit. A client sends 0 as the ship:
 ## the host fills it in from the connection.
-static func encode_head(ship: int, sequence: int, direction: Vector3) -> PackedByteArray:
+static func encode_head(ship: int, sequence: int, direction: Vector3,
+		map_held: bool = false) -> PackedByteArray:
 	if ship < 0 or ship > NetMessages.MAX_SHIP_INDEX or sequence < 0 or sequence > NetMessages.MAX_TICK:
 		return PackedByteArray()
 	var q: Vector3i = NetHeads.quantize(direction)
@@ -74,12 +77,13 @@ static func encode_head(ship: int, sequence: int, direction: Vector3) -> PackedB
 	bytes.encode_u32(2, sequence)
 	for axis: int in 3:
 		bytes.encode_s16(6 + axis * 2, q[axis])
+	bytes.encode_u8(12, HEAD_MAP_HELD if map_held else 0)
 	return bytes
 
 
 ## welcome and rejoin: `type`, `ship`, `token`. state: `type`, `tick`,
 ## `state`. ship_lost: `type`, `tick`, `ship`. head: `type`, `ship`, `sequence`,
-## `direction` (a unit `Vector3`). Otherwise `error`.
+## `direction` (a unit `Vector3`), `map_held`. Otherwise `error`.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	var type: int = bytes.decode_u8(0)
 	match type:
@@ -109,7 +113,7 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			if q == Vector3i.ZERO:
 				return {"error": "head direction is zero"}
 			return {"type": type, "ship": bytes.decode_u8(1), "sequence": bytes.decode_u32(2),
-				"direction": NetHeads.unquantize(q)}
+				"direction": NetHeads.unquantize(q), "map_held": bytes.decode_u8(12) & HEAD_MAP_HELD != 0}
 	return {"error": "unknown message type %d" % type}
 
 

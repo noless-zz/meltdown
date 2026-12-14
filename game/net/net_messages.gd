@@ -29,11 +29,12 @@ extends RefCounted
 ## secondary fire (CMB-1), protocol 6 the second flags byte and the headlight
 ## switch (CMB-5, #1602), protocol 7 the welcome (#2291), protocol 8 the rejoin
 ## token in it and the rejoin, state and ship-lost messages (#2303), protocol 9
-## the head direction (#2305); those live in `NetSessionMessages`.
+## the head direction (#2305), protocol 10 the held map beside it (#2306); those
+## live in `NetSessionMessages`.
 
 ## Raised whenever any packet layout changes, so mismatched builds refuse each
 ## other at hello instead of misreading inputs (MP-11).
-const PROTOCOL_VERSION: int = 9
+const PROTOCOL_VERSION: int = 10
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2

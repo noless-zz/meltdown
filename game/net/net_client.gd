@@ -62,8 +62,10 @@ var rejoined_at: int = -1
 var prediction: ClientPrediction = null
 ## Conditions every packet received, for tests (#2286); null hands them on at once.
 var link: NetLink = null
-## The other players' newest head directions, and where this one looks (#2305).
+## The other players' newest head directions, where this one looks and whether it holds the map (#2305, #2306).
 var heads: NetHeads = NetHeads.new()
+## Called with this client after each tick `sim` steps, the agreed state (#2306).
+var agreed_tick: Callable = Callable()
 
 var _input_source: ShipInputSource
 var _build: String = ""
@@ -232,7 +234,7 @@ func _receive(bytes: PackedByteArray) -> void:
 		NetMessages.TYPE_STATE_HASH:
 			_hashes.host(message["tick"], message["hash"])
 		NetSessionMessages.TYPE_HEAD:
-			heads.take(message["ship"], message["sequence"], message["direction"])
+			heads.take(message["ship"], message["sequence"], message["direction"], message["map_held"])
 
 
 func _store_input(message: Dictionary) -> void:
@@ -253,6 +255,8 @@ func _step_ready_ticks() -> int:
 			NetSlots.lose_ship(sim, ship)
 		sim.step(inputs)
 		_last_applied = inputs
+		if agreed_tick.is_valid():
+			agreed_tick.call(self)
 		stepped += 1
 		if sim.tick % NetHost.HASH_INTERVAL == 0:
 			_hashes.own(sim.tick, sim.state_hash())
