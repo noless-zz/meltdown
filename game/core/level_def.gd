@@ -13,7 +13,8 @@ extends LevelDefBoxes
 ##      "reactor": {"position": [0, -39, -114], "radius": 2.5, "hull": 400, "meltdown_seconds": 90},
 ##      "exit_radius": 4,
 ##      "debris": [{"position": [-3, -15, -45], "radius": 1, "after_seconds": 10}],
-##      "miners": [[2, -20, -60]]}
+##      "miners": [[2, -20, -60]],
+##      "rooms": [{"module": "room_four_way", "boxes": [3]}]}
 ##
 ## Corners, positions and facings are metres, read in whole millimetres like
 ## robot spawns, so a level reads the same on every run (ARC-2). `robots` uses
@@ -31,6 +32,10 @@ extends LevelDefBoxes
 ## `miners` is optional too (#938, SLV-3): the positions of trapped miners, metres
 ## read in whole millimetres; a level without the key has none. `miners_json`
 ## writes them back in the same form.
+## `rooms` is optional too (#2366): which boxes stand for which room module, so a
+## hand-built level is dressed like a generated one. Each entry is one module,
+## read into `module_ids` and `box_modules` as a generated level fills them;
+## a box may be in one entry at most. Only the view reads it.
 ##
 ## A level is rejected, with a message naming the problem, when a box's min is
 ## not below its max, a box cannot be reached from box 0, the start or a robot
@@ -41,7 +46,8 @@ extends LevelDefBoxes
 
 const TOP_KEYS: Array[String] = ["boxes", "start", "robots"]
 ## Top-level keys a level may leave out.
-const OPTIONAL_KEYS: Array[String] = ["reactor", "exit_radius", "debris", "miners"]
+const OPTIONAL_KEYS: Array[String] = ["reactor", "exit_radius", "debris", "miners", "rooms"]
+const ROOM_KEYS: Array[String] = ["module", "boxes"]
 const START_KEYS: Array[String] = ["position", "facing"]
 ## Radius the union must hold, whole, at the start and at every spawn.
 const CLEARANCE_M: float = 1.0
@@ -60,6 +66,11 @@ var miners: Array[Vector3i] = []
 ## or -1 for a doorway or loop bridge box; empty for a level read from a file,
 ## which has no modules. `ReactorFar` reads it to tell modules apart (#912).
 var box_modules: Array[int] = []
+## The id of each placed module, indexed as `box_modules` counts them: a
+## generated level's placements, or a level file's `rooms`; empty for a file
+## without them. The view reads it to dress rooms by their module
+## (`RoomProps`, #2366); the simulation never does.
+var module_ids: Array[String] = []
 ## Radius of the exit sphere around the start (RUN-3), also set on `reactor`.
 var exit_radius_mm: int = LevelDefaults.FALLBACK_EXIT_RADIUS_MM
 ## Set by `parse_json` when the text was rejected; empty otherwise.
@@ -97,6 +108,8 @@ static func parse_json(text: String, defaults: LevelDefaults = null) -> LevelDef
 		level.debris = read
 	if problem == "" and data.has("miners"):
 		problem = level._read_miners(data["miners"])
+	if problem == "" and data.has("rooms"):
+		problem = level._read_rooms(data["rooms"])
 	if problem == "":
 		problem = level._check_connected()
 	if problem == "":
@@ -163,6 +176,37 @@ func miners_json() -> Array:
 		list.append([miner.x / float(RobotSpawn.SCALE), miner.y / float(RobotSpawn.SCALE),
 				miner.z / float(RobotSpawn.SCALE)])
 	return list
+
+
+func _read_rooms(value: Variant) -> String:
+	if typeof(value) != TYPE_ARRAY:
+		return "\"rooms\" must be a list"
+	var owners: Array[int] = []
+	owners.resize(union.boxes.size())
+	owners.fill(-1)
+	var ids: Array[String] = []
+	for entry: Variant in value:
+		var where: String = "\"rooms\" entry %d" % ids.size()
+		if typeof(entry) != TYPE_DICTIONARY:
+			return "%s must be an object" % where
+		var problem: String = _check_keys(entry, ROOM_KEYS)
+		if problem != "":
+			return "%s: %s" % [where, problem]
+		if typeof(entry["module"]) != TYPE_STRING or str(entry["module"]) == "":
+			return "%s: \"module\" must be a module id" % where
+		if typeof(entry["boxes"]) != TYPE_ARRAY or (entry["boxes"] as Array).is_empty():
+			return "%s: \"boxes\" must list box indices" % where
+		for box: Variant in entry["boxes"]:
+			if typeof(box) != TYPE_FLOAT or float(box) != floorf(float(box)) or float(box) < 0.0 \
+					or int(box) >= owners.size():
+				return "%s: box %s is not a box of the level" % [where, str(box)]
+			if owners[int(box)] >= 0:
+				return "%s: box %d is already in a room" % [where, int(box)]
+			owners[int(box)] = ids.size()
+		ids.append(str(entry["module"]))
+	module_ids = ids
+	box_modules = owners
+	return ""
 
 
 func _read_reactor(value: Variant) -> String:

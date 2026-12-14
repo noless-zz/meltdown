@@ -69,6 +69,8 @@ static func build(generator: MineGenerator, plan: ReactorPlan, ship_radius: floa
 	level.start_position_mm = opening.position_mm + inward * generator.start_inset_mm
 	level.start_facing_mm = inward * RobotSpawn.SCALE
 	level.box_modules = box_modules(generator)
+	for placement: ModulePlacement in generator.placements:
+		level.module_ids.append(placement.module_id)
 	if plan != null:
 		_place_reactor(generator, plan, ship_radius, level)
 	if robot_plan != null:

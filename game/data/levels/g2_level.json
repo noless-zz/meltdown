@@ -21,5 +21,9 @@
 	"exit_radius": 2.0,
 	"debris": [
 		{"position": [-3.0, -15.0, -45.0], "radius": 1.0, "after_seconds": 10.0}
+	],
+	"rooms": [
+		{"module": "room_four_way", "boxes": [3]},
+		{"module": "room_four_way", "boxes": [4]}
 	]
 }

@@ -240,7 +240,7 @@ static func show_level(world: Node3D, level: LevelDef) -> LevelView:
 	var reactor: Variant = null
 	if level.reactor != null:
 		reactor = Vector3(level.reactor.position_mm) / float(RobotSpawn.SCALE)
-	view.build(level.union, reactor)
+	view.build(level.union, reactor, level.box_modules, level.module_ids)
 	return view
 
 

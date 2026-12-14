@@ -31,6 +31,11 @@ extends LevelViewParts
 ##
 ## The look lives in `res://view/level_look.json` and is parsed by
 ## `LevelLook`, so it can be retuned without code (ARC-4).
+##
+## A generated level's rooms are dressed with large props by their module
+## (`RoomProps` in `res://view/room_props.json`, #2366), under each box node so
+## they are hidden with their room; a level read from a file has no modules
+## and gets none.
 
 const NODE_NAME: String = "LevelView"
 const ENVIRONMENT_NAME: String = "Environment"
@@ -47,6 +52,8 @@ const FALLBACK_LOOK: Dictionary = LevelLook.FALLBACK
 var look_error: String = ""
 ## Set when the last `build` found the look's ambient rules bad; empty otherwise.
 var ambient_error: String = ""
+## The room props the next `build` dresses rooms with; `error` set when rejected.
+var room_props: RoomProps = RoomProps.new()
 
 var _look: Dictionary = FALLBACK_LOOK
 ## The guide light strips of the last `build`.
@@ -71,6 +78,16 @@ func _init() -> void:
 	process_priority = PROCESS_PRIORITY
 	load_look()
 	load_visibility()
+	load_room_props()
+
+
+## Reads the room props at `path`; a missing or rejected file dresses no room
+## and pushes a warning naming the field. Returns the error, empty when read.
+func load_room_props(path: String = RoomProps.DEFAULT_FILE) -> String:
+	room_props = RoomProps.load_file(path)
+	if room_props.error != "":
+		push_warning("LevelView dresses no room; %s" % room_props.error)
+	return room_props.error
 
 
 ## Applies the visibility settings at `path`; a missing or rejected file keeps
@@ -130,7 +147,10 @@ func look() -> Dictionary:
 
 ## Replaces whatever was drawn with the inside of `union`. `reactor` is the
 ## reactor's position in the union's space, or null for a level without one.
-func build(union: BoxUnion, reactor: Variant = null) -> void:
+## `box_modules` and `module_ids` (`LevelDef`'s) say which room module each box
+## belongs to, for its props; left empty, no room gets any.
+func build(union: BoxUnion, reactor: Variant = null, box_modules: Array[int] = [],
+		module_ids: Array[String] = []) -> void:
 	for child: Node in get_children():
 		remove_child(child)
 		child.free()
@@ -157,11 +177,16 @@ func build(union: BoxUnion, reactor: Variant = null) -> void:
 	guide_lights.use_in(bevel_material)
 	meltdown_walls = MeltdownWalls.for_look(_look, [wall_material, bevel_material])
 	_wall_pieces = 0
+	var slots: Array[Dictionary] = RoomProps.box_slots(box_modules, module_ids)
+	var prop_materials: Dictionary[String, ShaderMaterial] = RoomPropMeshes.materials(room_props, _look)
 	for index: int in union.boxes.size():
 		var box: Node3D = Node3D.new()
 		box.name = "%s%d" % [BOX_PREFIX, index]
 		_wall_pieces += LevelViewMeshes.add_box(box, per_box[index], bevels_per_box[index], wall_material,
 				bevel_material, _bake, guide_lights.strips_of(index), guide_lights.color_of(index))
+		if index < slots.size() and not slots[index].is_empty():
+			RoomPropMeshes.add_to(box, room_props.props_for(slots[index]["module"], slots[index]["part"]),
+					union, index, room_props, prop_materials, _bake, AmbientBake.global(_look))
 		add_child(box)
 		_boxes.append(box)
 	add_child(LevelLookMaterials.world_environment(_look, ENVIRONMENT_NAME))
@@ -181,7 +206,7 @@ func cull(eye: Vector3, basis: Basis) -> void:
 		_boxes[index].visible = flags[index]
 		if flags[index]:
 			drawn_boxes += 1
-			drawn_surfaces += surfaces_of(index)
+			drawn_surfaces += surfaces_of(index) + prop_surfaces_of(index)
 	_shown.set_flags(flags)
 	culled_frames += 1
 	drawn_boxes_total += drawn_boxes
