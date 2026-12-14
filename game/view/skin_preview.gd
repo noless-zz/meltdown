@@ -25,6 +25,7 @@ extends Node
 ## measured value, the candidate's texture memory against the budget and the
 ## pack loader's own checks (`SkinPreviewPanel`). The panel is drawn inside
 ## the view's `SubViewport`, so an acceptance screenshot of the view holds it.
+## The caption's words and the panel's box are `SkinPreviewCaption`'s (#2254).
 ##
 ## The 3D view draws in its own `SubViewport` with its own world, so the scene
 ## can also be opened inside the running game by an acceptance check without
@@ -233,44 +234,9 @@ func _use(id: String, root: String) -> void:
 
 
 func _caption() -> void:
-	var lines: PackedStringArray = []
-	lines.append("Skin %s%s" % [Skins.active_id(), "" if asked_root == "" else " from %s" % asked_root])
-	lines.append("Showing default, toggled from candidate %s" % asked_skin if showing_default
-			else "Showing candidate %s" % asked_skin)
-	if refusal != "":
-		lines.append("Refused %s: %s. Showing default." % [asked_skin, refusal])
-	if views_error != "":
-		lines.append("No views: %s" % views_error)
-	else:
-		var list: Array[Dictionary] = views()
-		var view: Dictionary = list[_index]
-		lines.append("View %d/%d: %s (%s), %s lighting" % [_index + 1, list.size(), view["id"],
-				", ".join(PackedStringArray(view["targets"])), _stage.lighting])
-		if (view["lightings"] as Array).size() < SkinPreviewViews.LIGHTINGS.size():
-			lines.append("The game draws no emergency light here.")
-		if _stage.problem != "":
-			lines.append("Not drawn: %s" % _stage.problem)
-	lines.append("Right / Left: next / previous view.  E: normal / emergency lighting.")
-	lines.append("T: candidate / default.  P: show / hide the checks panel.")
-	if asked_skin == SkinTestImage.ID:
-		lines.append("Test image: a red arrow up on the left, a blue F on the right, when it lies right.")
-	_label.text = "\n".join(lines)
+	_label.text = SkinPreviewCaption.text(self, _index)
 
 
-## A dark panel in the view's top right corner, so its text reads over a bright tunnel.
 func _build_panel() -> void:
-	var layer: CanvasLayer = CanvasLayer.new()
-	layer.name = "Checks"
-	_viewport.add_child(layer)
-	_panel = PanelContainer.new()
-	_panel.name = "Panel"
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.0, 0.0, 0.0, 0.7)
-	style.set_content_margin_all(10.0)
-	_panel.add_theme_stylebox_override("panel", style)
-	_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
-	_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	layer.add_child(_panel)
-	_panel_text = Label.new()
-	_panel_text.name = "Text"
-	_panel.add_child(_panel_text)
+	_panel = SkinPreviewCaption.build_panel(_viewport)
+	_panel_text = _panel.get_node("Text") as Label
