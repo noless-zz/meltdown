@@ -37,6 +37,7 @@ const KIND_LEVEL: String = "level"
 const KIND_RESTART: String = "restart"
 const KIND_CLOSE: String = "close"
 const KIND_UPDATE: String = "update"
+const KIND_CHECK_UPDATE: String = "check_update"  # Asks for a newer build now (DEV-8).
 const KIND_CONTROLS: String = "controls"
 const KIND_HANDS: String = "hands"
 const KIND_PITCH: String = "pitch"
@@ -57,7 +58,7 @@ const KIND_LABELS: String = "labels"
 const KIND_ACCEL: String = "accel_vignette"
 const KIND_ACCEL_STRENGTH: String = "accel_strength"
 const KIND_ROCK_SOFTEN: String = "rock_soften"  # The rock soften test switch (#2274).
-const KINDS: Array[String] = [KIND_LEVEL, KIND_RESTART, KIND_CLOSE, KIND_UPDATE,
+const KINDS: Array[String] = [KIND_LEVEL, KIND_RESTART, KIND_CLOSE, KIND_UPDATE, KIND_CHECK_UPDATE,
 	KIND_CONTROLS, KIND_HANDS, KIND_PITCH, KIND_COMFORT, KIND_BREAK, KIND_FLIGHT_TEST,
 	KIND_REFRESH, KIND_SWIVEL, KIND_FOVEATION, KIND_AUTO_LEVEL, KIND_RETURN, KIND_MAP_PLACE,
 	KIND_MAP_TURN, KIND_CHECKLIST, KIND_RENDER_SCALE, KIND_SKIN, KIND_LABELS, KIND_ACCEL, KIND_ACCEL_STRENGTH,

@@ -9,6 +9,9 @@ extends RefCounted
 ## The `update` entry (#763) shows only while a newer build waits; `{version}`
 ## in its label, and in `cancel_update_text` while that build downloads, and in
 ## `retry_update_text` after its download failed (#1652), names it.
+## The `check_update` entry asks for a newer build now and shows the answer
+## after its label: found, up to date, or why the check failed. It shows only
+## in a build that may check (`UpdateRequest.allowed`).
 ## The `checklist` entry (#1325) shows only in a build with a checklist attached.
 ## `info_title_text` heads the read-only Info section under the entries
 ## (#1207, `DevMenuInfo`). `back_text` labels the row at the top of each
@@ -16,6 +19,7 @@ extends RefCounted
 
 const LABELS: Dictionary[String, String] = {
 	"update": "Update to {version}",
+	"check_update": "Check for updates",
 	"checklist": "Test checklist",
 	"close": "Close",
 }

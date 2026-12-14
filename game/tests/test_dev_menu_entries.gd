@@ -7,6 +7,7 @@ extends RefCounted
 ## A result `DevMenuModel.press` gives for each kind when confirmed.
 const SAMPLE_RESULTS: Dictionary = {
 	DevMenuSpec.KIND_UPDATE: DevMenuModel.UPDATE,
+	DevMenuSpec.KIND_CHECK_UPDATE: DevMenuModel.CHECK_UPDATE,
 	DevMenuSpec.KIND_COMFORT: DevMenuModel.COMFORT_PREFIX + "2",
 	DevMenuSpec.KIND_BREAK: DevMenuModel.BREAK_PREFIX + DevMenuModel.BREAK_OFF,
 	DevMenuSpec.KIND_REFRESH: DevMenuModel.REFRESH_PREFIX + DevMenuModel.REFRESH_HIGH,
