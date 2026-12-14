@@ -120,6 +120,11 @@ func test_room_packets_round_trip_and_refuse_garbage() -> String:
 			{"type": RoomMessages.TYPE_FOUND, "port": 24750, "address": "203.0.113.5"}],
 		[RoomMessages.encode_refused("no room"), {"type": RoomMessages.TYPE_REFUSED, "reason": "no room"}],
 		[RoomMessages.encode_close(), {"type": RoomMessages.TYPE_CLOSE}],
+		[RoomMessages.encode_relay_join("ACDEF"), {"type": RoomMessages.TYPE_RELAY_JOIN, "code": "ACDEF"}],
+		[RoomMessages.encode_seated(2), {"type": RoomMessages.TYPE_SEATED, "seat": 2}],
+		[RoomMessages.encode_data(3, PackedByteArray([7, 8])),
+			{"type": RoomMessages.TYPE_DATA, "seat": 3, "packet": PackedByteArray([7, 8])}],
+		[RoomMessages.encode_left(1), {"type": RoomMessages.TYPE_LEFT, "seat": 1}],
 	]
 	for case: Array in cases:
 		var decoded: Dictionary = RoomMessages.decode(case[0])
@@ -130,7 +135,8 @@ func test_room_packets_round_trip_and_refuse_garbage() -> String:
 	if not str(RoomMessages.decode(old).get("error", "")).begins_with("room protocol version mismatch"):
 		return "another version was not refused by name"
 	for garbage: PackedByteArray in [PackedByteArray(), PackedByteArray([99]),
-			PackedByteArray([RoomMessages.TYPE_ROOM, 65]), PackedByteArray([RoomMessages.TYPE_FOUND, 1, 2, 9])]:
+			PackedByteArray([RoomMessages.TYPE_ROOM, 65]), PackedByteArray([RoomMessages.TYPE_FOUND, 1, 2, 9]),
+			PackedByteArray([RoomMessages.TYPE_DATA]), PackedByteArray([RoomMessages.TYPE_SEATED, 1, 2])]:
 		if not RoomMessages.decode(garbage).has("error"):
 			return "garbage %s decoded" % garbage
 	return ""

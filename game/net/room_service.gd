@@ -13,9 +13,18 @@ extends RefCounted
 ## sends after that is ignored: the port faces the internet, so idle joiners
 ## must not fill the socket's slots, and one connection must not walk the code
 ## space by asking again and again (#2294 review).
+##
+## A joiner that cannot reach the host's game asks for a relay seat instead
+## and keeps its connection; `RoomRelay` then passes game packets between it
+## and its room's host over their connections to this server (#2295). A
+## seated joiner may only send game packets and leave: anything else unseats
+## and drops it without an answer, so a seat cannot be used to walk the code
+## space. Every packet from a host or a seated joiner is held to `RelayBudget`,
+## and a connection that keeps going over it is cut off (#2295 review).
 
 const CHANNEL: int = 0
-## ENet peers the socket accepts at once: every room's host plus joiners asking.
+## ENet peers the socket accepts at once beyond every room's host and its
+## relay seats: joiners asking.
 const EXTRA_PEERS: int = 32
 
 var registry: RoomRegistry
@@ -24,6 +33,8 @@ var port: int = 0
 var error: String = ""
 ## One line per change, for the server log.
 var events: Array[String] = []
+var relay: RoomRelay = RoomRelay.new()
+var budget: RelayBudget = RelayBudget.new()
 
 var _connection: ENetConnection = null
 ## Peer to the owner id the registry knows it by.
@@ -41,7 +52,7 @@ func _init(p_registry: RoomRegistry) -> void:
 func start(listen_port: int, address: String = "*") -> Error:
 	_connection = ENetConnection.new()
 	var result: Error = _connection.create_host_bound(address, listen_port,
-			registry.max_rooms + EXTRA_PEERS, 1)
+			registry.max_rooms * (1 + RoomRelay.SEATS_PER_ROOM) + EXTRA_PEERS, 1)
 	if result != OK:
 		error = "could not open %s:%d (%s)" % [address, listen_port, error_string(result)]
 		_connection = null
@@ -65,18 +76,29 @@ func poll(now: float) -> void:
 		var peer: ENetPacketPeer = event[1]
 		if type == ENetConnection.EVENT_RECEIVE:
 			var bytes: PackedByteArray = peer.get_packet()
+			if _dropping.has(peer) or not _within_budget(peer, bytes.size(), now):
+				continue
+			_receive(peer, bytes, now)
 			if not _dropping.has(peer):
-				_receive(peer, bytes, now)
-				if not _owners.has(peer):
+				if not _owners.has(peer) and not relay.is_seated(peer):
 					_drop(peer)
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			_dropping.erase(peer)
+			budget.forget(peer)
+			relay.joiner_left(peer)
 			if _owners.has(peer):
 				_closed(registry.close_owner(_owners[peer]), "its host left")
 				_owners.erase(peer)
+				relay.host_left(peer)
+	_pass_relayed()
 	# Rooms past their lifetime go when a register or a join next meets them
 	# (`RoomRegistry`), so a joiner hears "expired" rather than "no room".
 	_connection.flush()
+
+
+## True while any joiner is relayed, so the server polls fast enough to play.
+func relaying() -> bool:
+	return relay.seated() > 0
 
 
 func stop() -> void:
@@ -87,8 +109,29 @@ func stop() -> void:
 	_connection = null
 
 
+## True if `peer` may send this packet; a host or seated joiner over budget for
+## too long is cut off, closing its room or freeing its seat.
+func _within_budget(peer: ENetPacketPeer, size: int, now: float) -> bool:
+	var host: bool = _owners.has(peer)
+	if not host and not relay.is_seated(peer):
+		return true
+	var verdict: int = budget.check(peer, size, host, now)
+	if verdict == RelayBudget.CUT:
+		events.append("a connection was cut off for sending too much")
+		if host:
+			_closed(registry.close_owner(_owners[peer]), "its host sent too much")
+			_owners.erase(peer)
+			relay.host_left(peer)
+		relay.joiner_left(peer)
+		_drop(peer)
+	return verdict == RelayBudget.PASS
+
+
 func _receive(peer: ENetPacketPeer, bytes: PackedByteArray, now: float) -> void:
 	var message: Dictionary = RoomMessages.decode(bytes)
+	if relay.is_seated(peer) and int(message.get("type", -1)) != RoomMessages.TYPE_DATA:
+		relay.joiner_left(peer)  # Leaving, or anything else: no answer, then dropped.
+		return
 	if message.has("error"):
 		_send(peer, RoomMessages.encode_refused(message["error"]))
 		return
@@ -98,6 +141,7 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray, now: float) -> void:
 				_owners[peer] = _next_owner
 				_next_owner += 1
 			_closed(registry.close_owner(_owners[peer]), "its host registered again")
+			relay.host_left(peer)
 			var opened: Dictionary = registry.register(_owners[peer], peer.get_remote_address(),
 					message["port"], now)
 			if opened.has("error"):
@@ -119,8 +163,41 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray, now: float) -> void:
 			if _owners.has(peer):
 				_closed(registry.close_owner(_owners[peer]), "its host closed it")
 				_owners.erase(peer)
+				relay.host_left(peer)
+		RoomMessages.TYPE_RELAY_JOIN:
+			_seat(peer, message["code"], now)
+		RoomMessages.TYPE_DATA:
+			var problem: String = relay.from_host(peer, message["seat"], message["packet"]) \
+					if _owners.has(peer) else relay.from_joiner(peer, message["packet"])
+			if not problem.is_empty():
+				_send(peer, RoomMessages.encode_refused(problem))
+		RoomMessages.TYPE_LEFT:
+			if _owners.has(peer):
+				relay.release(peer, message["seat"])
 		_:
 			_send(peer, RoomMessages.encode_refused("that packet is not for the room server"))
+
+
+func _seat(peer: ENetPacketPeer, code: String, now: float) -> void:
+	var found: Dictionary = registry.lookup(code, now)
+	var problem: String = found.get("error", "")
+	if _owners.has(peer):
+		problem = "a host cannot join a room"
+	elif problem.is_empty():
+		var host: ENetPacketPeer = _owners.find_key(found["owner"])
+		problem = "the room's host has left" if host == null else relay.seat(peer, host)
+	if not problem.is_empty():
+		_send(peer, RoomMessages.encode_refused(problem))
+
+
+func _pass_relayed() -> void:
+	for sending: Array in relay.outbox:
+		_send(sending[0], sending[1])
+	relay.outbox.clear()
+	for peer: Object in relay.dropped:
+		if not _dropping.has(peer):
+			_drop(peer as ENetPacketPeer)
+	relay.dropped.clear()
 
 
 ## Lets the answer go out first, then disconnects.

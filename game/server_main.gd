@@ -145,6 +145,8 @@ func _advance_rooms() -> bool:
 	for line: String in room_service.events:
 		_log(line)
 	room_service.events.clear()
+	if _paces_engine:
+		Engine.max_fps = polls_per_second()  # Fast only while relaying (#2295).
 	if not room_service.error.is_empty():
 		_fail("stopped: %s" % room_service.error)
 		return true
@@ -152,10 +154,11 @@ func _advance_rooms() -> bool:
 
 
 ## How often the process should poll: rarely until a player is connected, and
-## the room server at `ROOMS_POLLS_PER_SECOND` all the time.
+## the room server at `ROOMS_POLLS_PER_SECOND` unless it is relaying a game,
+## which needs the game's rate (#2295).
 func polls_per_second() -> int:
 	if room_service != null:
-		return ROOMS_POLLS_PER_SECOND
+		return MAX_POLLS_PER_SECOND if room_service.relaying() else ROOMS_POLLS_PER_SECOND
 	var connected: int = 0 if server == null else server.joined() - server.host.left
 	return MAX_POLLS_PER_SECOND if connected > 0 else IDLE_POLLS_PER_SECOND
 

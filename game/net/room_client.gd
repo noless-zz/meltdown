@@ -7,6 +7,11 @@ extends RefCounted
 ## calls `join` with the code it was told and gets `address` and `port`, the
 ## host's game. Uses ENet directly, holds no nodes and runs only when polled
 ## (ARC-1).
+##
+## A joiner that cannot reach the host's game calls `relay_join` instead and
+## gets `seat`; then both ends pass game packets through the server with
+## `relay_send` and read them from `relayed` (#2295). `meter` counts every byte
+## this client sends and receives, the relay's header included (MP-7).
 
 const CHANNEL: int = 0
 
@@ -19,6 +24,16 @@ var port: int = 0
 var refusal: String = ""
 ## The most recent problem with the socket; empty if none.
 var error: String = ""
+## A relayed joiner's seat in its host's room; 0 until seated.
+var seat: int = 0
+## Relayed game packets that arrived, as `[seat, bytes]`; the reader empties
+## it. A joiner's seat is always 0: everything comes from its host.
+var relayed: Array[Array] = []
+## Seats whose joiner has gone, for a host; the reader empties it.
+var left_seats: Array[int] = []
+## True once the server connection has gone, for whatever reason.
+var disconnected: bool = false
+var meter: NetMeter = NetMeter.new()
 
 var _connection: ENetConnection = null
 var _server: ENetPacketPeer = null
@@ -40,9 +55,31 @@ func join(server_address: String, server_port: int, typed: String) -> Error:
 	return _open(server_address, server_port, RoomMessages.encode_join(wanted))
 
 
+## Asks for a relay seat in the room `typed`, keeping the connection.
+func relay_join(server_address: String, server_port: int, typed: String) -> Error:
+	var wanted: String = RoomCodes.normalise(typed)
+	if wanted.is_empty():
+		refusal = "\"%s\" is not a room code: codes are %d letters" % [typed, RoomCodes.LENGTH]
+		return ERR_INVALID_PARAMETER
+	return _open(server_address, server_port, RoomMessages.encode_relay_join(wanted))
+
+
+## Queues a game packet for the server to relay: a host names the seat, a
+## joiner's always goes to its host. Sent at the next `poll`.
+func relay_send(to_seat: int, packet: PackedByteArray) -> void:
+	if _server != null and _server.is_active():
+		_send(RoomMessages.encode_data(to_seat, packet))
+
+
+## A host asks the server to drop the joiner in `gone`.
+func release_seat(gone: int) -> void:
+	if _server != null and _server.is_active():
+		_send(RoomMessages.encode_left(gone))
+
+
 ## True once the server has answered, either way.
 func answered() -> bool:
-	return not code.is_empty() or port != 0 or not refusal.is_empty()
+	return not code.is_empty() or port != 0 or seat != 0 or not refusal.is_empty()
 
 
 func poll() -> void:
@@ -57,11 +94,16 @@ func poll() -> void:
 			error = "the room-code socket failed"
 			break
 		if type == ENetConnection.EVENT_CONNECT:
-			_server.send(CHANNEL, _first, ENetPacketPeer.FLAG_RELIABLE)
+			_send(_first)
 		elif type == ENetConnection.EVENT_RECEIVE:
-			_receive(_server.get_packet())
-		elif type == ENetConnection.EVENT_DISCONNECT and not answered() and not _first.is_empty():
-			refusal = "the room-code server closed the connection without answering"
+			var bytes: PackedByteArray = _server.get_packet()
+			meter.received(_server, bytes.size())
+			_receive(bytes)
+		elif type == ENetConnection.EVENT_DISCONNECT:
+			disconnected = true
+			if not answered() and not _first.is_empty():
+				refusal = "the room-code server closed the connection without answering"
+	meter.flush()
 	_connection.flush()
 
 
@@ -69,7 +111,7 @@ func poll() -> void:
 ## every connection that holds no room; that is not reported as a refusal.
 func close_room() -> void:
 	if _server != null:
-		_server.send(CHANNEL, RoomMessages.encode_close(), ENetPacketPeer.FLAG_RELIABLE)
+		_send(RoomMessages.encode_close())
 		_connection.flush()
 	code = ""
 	_first = PackedByteArray()
@@ -93,6 +135,10 @@ func _open(server_address: String, server_port: int, first: PackedByteArray) -> 
 	address = ""
 	port = 0
 	refusal = ""
+	seat = 0
+	relayed.clear()
+	left_seats.clear()
+	disconnected = false
 	_first = first
 	_connection = ENetConnection.new()
 	var result: Error = _connection.create_host(1, 1)
@@ -119,3 +165,14 @@ func _receive(bytes: PackedByteArray) -> void:
 			port = message["port"]
 		RoomMessages.TYPE_REFUSED:
 			refusal = message["reason"]
+		RoomMessages.TYPE_SEATED:
+			seat = message["seat"]
+		RoomMessages.TYPE_DATA:
+			relayed.append([message["seat"], message["packet"]])
+		RoomMessages.TYPE_LEFT:
+			left_seats.append(message["seat"])
+
+
+func _send(bytes: PackedByteArray) -> void:
+	meter.sent(_server, bytes.size())
+	_server.send(CHANNEL, bytes, ENetPacketPeer.FLAG_RELIABLE)

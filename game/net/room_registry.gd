@@ -46,7 +46,7 @@ func register(owner: int, address: String, port: int, now: float) -> Dictionary:
 	return {"code": code}
 
 
-## The room `typed` names: {"address", "port"} or {"error"}.
+## The room `typed` names: {"address", "port", "owner"} or {"error"}.
 func lookup(typed: String, now: float) -> Dictionary:
 	var code: String = RoomCodes.normalise(typed)
 	if code.is_empty():
@@ -56,7 +56,7 @@ func lookup(typed: String, now: float) -> Dictionary:
 		return {"error": "room %s has expired; ask the host for a new code" % code}
 	if not _rooms.has(code):
 		return {"error": "no room has the code %s; check it with the host" % code}
-	return {"address": _rooms[code]["address"], "port": _rooms[code]["port"]}
+	return {"address": _rooms[code]["address"], "port": _rooms[code]["port"], "owner": _rooms[code]["owner"]}
 
 
 ## Closes `owner`'s room and returns its code; "" when it had none.

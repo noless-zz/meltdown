@@ -37,3 +37,5 @@ game/android/
 
 # Godot OpenXR Vendors plugin, downloaded by tools/fetch_vendors_plugin.sh
 game/addons/godotopenxrvendors/
+# Downloaded by tools/fetch_twovoip.sh (Opus voice codec, #2309)
+game/addons/twovoip/
