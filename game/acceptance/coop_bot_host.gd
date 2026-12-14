@@ -33,6 +33,8 @@ var error: String = ""
 var start_tick: int = 0
 
 var _last_msec: int = 0
+## Frame time not yet handed to the host because it skipped polling.
+var _unpolled_msec: int = 0
 
 
 ## `latency_msec` and `loss` of 0 give a plain local link.
@@ -68,8 +70,12 @@ func frame(now_msec: int) -> void:
 	_last_msec = now_msec
 	for link: NetLink in links:
 		link.advance(step_msec)
+	_unpolled_msec += step_msec
 	if host.sim.tick < start_tick + now_msec * 60 / 1000 or not connected():
-		host.poll()
+		# The host's voice budget runs on this time (#2310), so a frame it
+		# skips still counts on the next poll.
+		host.poll(_unpolled_msec)
+		_unpolled_msec = 0
 	for client: NetClient in clients:
 		client.poll()
 	if not connected():

@@ -53,7 +53,7 @@ class Session:
 		while not done.call():
 			if Time.get_ticks_msec() > deadline:
 				return false
-			var progress: int = host.poll()
+			var progress: int = host.poll(1000 / NetMeter.TICKS_PER_SECOND)
 			for client: NetClient in clients:
 				progress += client.poll()
 				if client.prediction != null:
@@ -141,8 +141,8 @@ func test_a_dropped_ship_is_kept_and_takes_no_input() -> String:
 			problem = "the dropped ship moved %.3f m in 10 s: it is still taking input" % moved
 		elif watcher.sim.ships[1].is_destroyed() or not host.slots.lost.is_empty():
 			problem = "the dropped ship was lost before its hold ran out"
-		elif not watcher._last_applied[1].thrust_q == Vector3i.ZERO:
-			problem = "the host applied %s for the dropped ship" % watcher._last_applied[1].thrust_q
+		elif not watcher.lockstep.last_applied[1].thrust_q == Vector3i.ZERO:
+			problem = "the host applied %s for the dropped ship" % watcher.lockstep.last_applied[1].thrust_q
 		elif watcher.sim.ships[0].position.distance_to(host.sim.start_positions[0]) < 10.0:
 			problem = "ship 0 stopped flying while ship 1 was away"
 	session.stop()
