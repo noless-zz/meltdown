@@ -66,10 +66,7 @@ func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 ## when the hub's data cannot be read, so the next run flies at once as before.
 func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if p_level_start.coop_flown != null:
-		p_level_start.coop_flown.stop()  # The co-op level's end brings the pilot home (#2297).
-		p_level_start.coop_flown = null
-		level_start = p_level_start
-		return p_level_start.run != null and open_for(p_level_start.run)
+		return _home_from_coop(p_level_start, session)
 	if p_level_start.run != null and p_level_start.run.suspended:
 		p_level_start.run.suspended = false
 		level_start = p_level_start
@@ -83,6 +80,29 @@ func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 		return false
 	level_start.source = level_start.run.after_session(session)
 	return open_for(level_start.run, config)
+
+
+## The co-op level's end brings the pilot home (#2297): its escape is banked
+## into this pilot's own profile and saved (COOP-5), the game is left and the
+## base opens on the run as it was.
+func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
+	var flight: CoopFlight = p_level_start.coop_flown
+	p_level_start.coop_flown = null
+	level_start = p_level_start
+	var flown: RunWiring = p_level_start.run
+	if flown != null and flown.profile != null and flown.roles != null:
+		var agreed: Sim = flight.agreed_sim()
+		var problem: String = flight.bank(flown.profile, flown.roles, agreed if agreed != null else session.sim)
+		if problem != "":
+			print("%s co-op banking: %s" % [LOG_PREFIX, problem])
+	flight.stop()
+	if flown == null or not open_for(flown):
+		return false
+	save_profile()
+	if flight.lost_reason != "":
+		print("%s co-op host lost: %s" % [LOG_PREFIX, flight.lost_reason])
+		coop.show_ended(flight.lost_reason)
+	return true
 
 
 ## Opens the hub on `p_run`'s profile, crew roles and fitting, with the hub

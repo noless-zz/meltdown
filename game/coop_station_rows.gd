@@ -56,10 +56,13 @@ func _init(path: String = LABELS_PATH) -> void:
 ## it could not be joined or ended.
 func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, lobby: CoopLobby = null,
 		hosting: bool = false, room_code: String = "", muted: Dictionary = {}, no_server: bool = false,
-		joining: String = "", join_problem: String = "") -> Array[Dictionary]:
+		joining: String = "", join_problem: String = "", ended: String = "") -> Array[Dictionary]:
 	match screen:
 		MENU:
-			return _menu(lan)
+			var menu: Array[Dictionary] = _menu(lan)
+			if ended != "":
+				menu.push_front(_row("host_lost", "", false, {"reason": ended}))
+			return menu
 		TYPING:
 			return _typing(pad if pad != null else CoopCodePad.new())
 		LOBBY:

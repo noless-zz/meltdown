@@ -28,6 +28,11 @@ var run_seed: int = 0
 var level_seed: int = 0
 ## The game once `fly` has started it; null before or when it failed.
 var coop: HostedCoop = null
+## True once `bank` banked the level's end.
+var banked: bool = false
+## Why a joiner's host was lost (MP-8); empty while it is there.
+var lost_reason: String = ""
+var _watch: CoopHostWatch = null
 
 
 static func hosting(lobby: CoopLobbyHost, muted: Array[int]) -> CoopFlight:
@@ -49,7 +54,7 @@ static func joining(launch: CoopLaunch, host_address: String, muted: Array[int])
 
 
 func is_host() -> bool:
-	return lobby_host != null
+	return launched == null
 
 
 ## The level this player's session is built from: the launch's seed, drawn
@@ -63,7 +68,9 @@ func level_path() -> String:
 ## problem nothing is left open and `session` flies alone.
 func fly(session: LocalSession, input: ShipInputSource) -> String:
 	var problem: Array[String] = []
-	var source: Replay = ServerMain.header_for(level_seed, 1, problem)
+	# The shipped drop, rescue and alarm files, the same on every headset; no
+	# crew bonus, since each pilot's crew is their own and the sim is shared.
+	var source: Replay = ServerMain.header_for(level_seed, 1, problem, RunLevelRules.load_files())
 	var header: Replay = null
 	if source != null:
 		header = (_host_launch() if is_host() else launched).header(source, problem)
@@ -88,6 +95,43 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 	print("%s %s seed %d for %d players" % [LOG_PREFIX, "hosting" if launched == null else "joined",
 		level_seed, header.ship_count])
 	return ""
+
+
+## Banks the level's end into `profile`, once (COOP-4, COOP-5): an escape by
+## any ship banks the components the crew carried out and the miners the
+## escaped ships carry, the same for every pilot, so each saves the same crew
+## from the shared run seed. A lost level banks nothing. `sim` is the agreed
+## one (`agreed_sim`), never this headset's prediction. Returns "" or the
+## problems; a second call does nothing.
+func bank(profile: Profile, roles: CrewRoles, sim: Sim) -> String:
+	if banked or sim == null or sim.outcome() != ExitRule.Outcome.ESCAPED:
+		return ""
+	banked = true
+	var escape: Dictionary = {"level_index": 0, "components": sim.collected.duplicate(),
+		"rescued": RunWiring.rescued_in(sim)}
+	return CoopBanking.bank(profile, roles, run_seed, [escape])
+
+
+## True from the frame a joiner's host is lost (MP-8): its connection
+## dropped or it went silent once the game had started (`CoopHostWatch`).
+## There is no host migration, so the level ends for this pilot. Never true
+## on the host. `now_msec` is the scene's clock.
+func host_lost(now_msec: int) -> bool:
+	if lost_reason != "":
+		return true
+	if is_host() or coop == null or coop.client == null or coop.waiting():
+		return false
+	if _watch == null:
+		_watch = CoopHostWatch.new()
+		_watch.start(coop.client, now_msec)
+	elif _watch.observe(coop.client, now_msec):
+		lost_reason = _watch.reason
+	return lost_reason != ""
+
+
+## The sim every headset agrees on, or null before `fly` started the game.
+func agreed_sim() -> Sim:
+	return coop.client.sim if coop != null and coop.client != null else null
 
 
 ## Closes whatever is open: the lobby, the game.

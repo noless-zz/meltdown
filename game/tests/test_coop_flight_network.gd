@@ -16,45 +16,79 @@ const TRIES: int = 3000
 func test_two_stations_fly_one_co_op_level() -> String:
 	var host: CoopStation = _station(20.0)
 	var joiner: CoopStation = _station(24.0)
+	var flights: Array[CoopFlight] = [null, null]
+	var sessions: Array[LocalSession] = [null, null]
+	var problem: String = _fly_two(host, joiner, flights, sessions)
+	_stop(host, joiner, flights)
+	return problem
+
+
+func test_a_joiner_whose_host_leaves_is_told_and_banks_nothing() -> String:
+	var host: CoopStation = _station(20.0)
+	var joiner: CoopStation = _station(24.0)
+	var flights: Array[CoopFlight] = [null, null]
+	var sessions: Array[LocalSession] = [null, null]
+	var problem: String = _fly_two(host, joiner, flights, sessions)
+	if problem == "":
+		if flights[1].host_lost(Time.get_ticks_msec()):
+			problem = "the host was lost while it flew"
+		flights[0].stop()  # The host quits.
+	if problem == "" and not _until([], [flights[1]], func() -> bool:
+			return flights[1].host_lost(Time.get_ticks_msec())):
+		problem = "the joiner never saw its host go"
+	if problem == "":
+		if flights[1].lost_reason == "" or flights[0].host_lost(Time.get_ticks_msec()):
+			problem = "the host loss read '%s' on the joiner" % flights[1].lost_reason
+		var profile: Profile = Profile.new()
+		flights[1].bank(profile, CrewRoles.parse_json(FileAccess.get_file_as_string(CrewRoles.ROLES_FILE)),
+			flights[1].agreed_sim())
+		if profile.banked.size() > 0 or flights[1].banked:
+			problem = "an unfinished level was banked: %s" % [profile.banked]
+	_stop(host, joiner, flights)
+	return problem
+
+
+## Hosts on `host`, joins from `joiner`, mutes the host, readies, launches and
+## flies both flights until the joiner is in. Returns "" or what went wrong.
+func _fly_two(host: CoopStation, joiner: CoopStation, flights: Array[CoopFlight],
+		sessions: Array[LocalSession]) -> String:
 	if host.press(CoopStationRows.HOST) != "":
 		return "the host could not open its lobby"
 	joiner.press("%s127.0.0.1:%d" % [CoopStationRows.JOIN_LAN, host.lobby_host.port])
-	var problem: String = ""
 	if not _until([host, joiner], [], func() -> bool: return joiner.screen() == CoopStationRows.LOBBY):
-		problem = "the joiner never got in: %s" % [joiner.rows()]
-	var flights: Array[CoopFlight] = [null, null]
-	if problem == "":
-		joiner.press(CoopStationRows.MUTE + str(joiner.lobby.players[0].id))
-		joiner.press(CoopStationRows.READY)
-		host.press(CoopStationRows.READY)
-		_until([host, joiner], [], func() -> bool: return host.lobby.launch_problem() == "")
-		var why: String = host.press(CoopStationRows.LAUNCH)
-		flights[0] = host.take_flight()
-		if flights[0] == null:
-			problem = "the host's launch left no flight: '%s'" % why
-	var sessions: Array[LocalSession] = [null, null]
-	if problem == "":
-		flights[0].run_seed = RUN_SEED
-		flights[0].level_seed = LEVEL_SEED
-		sessions[0] = _session(flights[0])
-		problem = flights[0].fly(sessions[0], ShipInputSource.new())
-	if problem == "":
-		var flown: bool = _until([joiner], flights, func() -> bool:
-			if flights[1] == null and joiner.flight != null:
-				flights[1] = joiner.take_flight()
-				sessions[1] = _session(flights[1])
-				var joined: String = flights[1].fly(sessions[1], ShipInputSource.new())
-				if joined != "":
-					problem = joined
-			return flights[1] != null and flights[1].coop != null and not flights[1].coop.waiting() \
-				and flights[1].coop.client.own_ship >= 0)
-		problem = _flown(flown, flights, sessions) if problem == "" else problem
+		return "the joiner never got in: %s" % [joiner.rows()]
+	joiner.press(CoopStationRows.MUTE + str(joiner.lobby.players[0].id))
+	joiner.press(CoopStationRows.READY)
+	host.press(CoopStationRows.READY)
+	_until([host, joiner], [], func() -> bool: return host.lobby.launch_problem() == "")
+	var why: String = host.press(CoopStationRows.LAUNCH)
+	flights[0] = host.take_flight()
+	if flights[0] == null:
+		return "the host's launch left no flight: '%s'" % why
+	flights[0].run_seed = RUN_SEED
+	flights[0].level_seed = LEVEL_SEED
+	sessions[0] = _session(flights[0])
+	var problem: String = flights[0].fly(sessions[0], ShipInputSource.new())
+	if problem != "":
+		return problem
+	var flown: bool = _until([joiner], flights, func() -> bool:
+		if flights[1] == null and joiner.flight != null:
+			flights[1] = joiner.take_flight()
+			sessions[1] = _session(flights[1])
+			var joined: String = flights[1].fly(sessions[1], ShipInputSource.new())
+			if joined != "":
+				problem = joined
+		return flights[1] != null and flights[1].coop != null and not flights[1].coop.waiting() \
+			and flights[1].coop.client.own_ship >= 0)
+	return _flown(flown, flights, sessions) if problem == "" else problem
+
+
+func _stop(host: CoopStation, joiner: CoopStation, flights: Array[CoopFlight]) -> void:
 	for flight: CoopFlight in flights:
 		if flight != null:
 			flight.stop()
 	host.stop()
 	joiner.stop()
-	return problem
 
 
 func test_the_level_start_flies_the_station_flight_and_leaves_it_after() -> String:

@@ -44,6 +44,9 @@ var beacon_address: String = LanBeacon.BROADCAST
 var beacon_port: int = LanListener.PORT
 ## A co-op level ready to fly, which the hub takes with `take_flight`; null otherwise.
 var flight: CoopFlight = null
+## Why the last co-op level ended early, shown at the top of the first screen
+## until the pilot does something else here (MP-8); empty otherwise.
+var ended: String = ""
 ## Set when the network changed what the station shows (`poll`); the caller
 ## redraws and clears it. A press is drawn by the press itself.
 var changed: bool = false
@@ -75,11 +78,12 @@ func rows() -> Array[Dictionary]:
 	if lan != null and _screen == CoopStationRows.MENU:
 		heard = lan.hosts()
 	return rows_maker.rows(_screen, heard, pad, lobby, hosting, room_code, muted, server_address == "", joining,
-		join_problem)
+		join_problem, ended)
 
 
 ## Acts on a row's `action`; why it could not, or "".
 func press(action: String) -> String:
+	ended = ""
 	if action.begins_with(CoopStationRows.KEY):
 		pad.press(action.trim_prefix(CoopStationRows.KEY))
 		return ""
@@ -140,6 +144,12 @@ func poll(seconds: float) -> void:
 	lan.poll(_seconds)
 	if lan.hosts().hash() != before:
 		changed = true
+
+
+## Shows why the last co-op level ended early (MP-8) on the first screen.
+func show_ended(reason: String) -> void:
+	ended = reason
+	changed = true
 
 
 ## The co-op level to fly, once; the station goes back to its first screen.
