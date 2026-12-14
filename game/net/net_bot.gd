@@ -20,6 +20,11 @@ var relayed_tick: int = 0
 var inputs_sent: int = 0
 ## Voice frames the host passed to this bot; it never plays them.
 var voice_heard: int = 0
+## `(frame: int) -> PackedByteArray`: frame number `frame` of this bot's voice,
+## one 20 ms Opus frame, sent at a talker's 50 a second; unset for a silent bot.
+var voice_source: Callable = Callable()
+## Voice frames this bot sent.
+var voice_spoken: int = 0
 var heads_sent: int = 0
 ## Returns where the bot's pilot looks for a tick, a `Vector3` in the ship's frame; unset sends none.
 var head_source: Callable = Callable()
@@ -31,6 +36,8 @@ var _build: String = ""
 var _connection: ENetConnection = null
 var _host: ENetPacketPeer = null
 var _next_send_tick: int = 0
+var _voice: NetVoice = NetVoice.new()
+var _meter: NetMeter = NetMeter.new()
 
 
 func _init(source: ShipInputSource, build: String = "bot") -> void:
@@ -85,6 +92,7 @@ func poll() -> int:
 		if head_source.is_valid() and NetHeads.due(tick):
 			_send(NetSessionMessages.encode_head(0, tick, head_source.call(tick), holds_map), ENetPacketPeer.FLAG_UNSEQUENCED)
 			heads_sent += 1
+		_speak_until(tick + 1)
 		_next_send_tick += 1
 		inputs_sent += 1
 		sent += 1
@@ -121,3 +129,13 @@ func _receive(bytes: PackedByteArray) -> void:
 
 func _send(bytes: PackedByteArray, flags: int) -> void:
 	_host.send(NetHost.CHANNEL, bytes, flags)
+
+
+## Speaks the frames due by `tick`: 50 a second at 60 ticks a second.
+func _speak_until(tick: int) -> void:
+	if not voice_source.is_valid():
+		return
+	while voice_spoken < tick * VoiceMessages.FRAMES_PER_SECOND / NetMeter.TICKS_PER_SECOND:
+		if not _voice.speak(_host, _meter, voice_source.call(voice_spoken)):
+			return
+		voice_spoken += 1

@@ -3,7 +3,8 @@ extends RefCounted
 ## The m5 suite's in-scene co-op step (#2306 AC3, PRF-9): the scene's own
 ## session is hosted with three bot players over 127.0.0.1
 ## (`AcceptanceCoopHost`), the other ships are drawn and screenshotted, and the
-## coop_hosting check judges it. `host_four_players` and the soak (#2311) are
+## coop_hosting check judges it; the first bot talks and coop_voice checks
+## the player hears it from that ship (#2310). `host_four_players` and the soak (#2311) are
 ## `test_m5_suite.gd`'s. The step is flown here through the runner in the main
 ## scene, so CI sees it pass everywhere but the screenshots, which only the
 ## device run gives.
@@ -76,11 +77,14 @@ func test_the_shipped_steps_pass_in_the_main_scene() -> String:
 		frames += 1
 	var text: String = "\n".join(runner.messages)
 	var hosted: int = 0
+	var voiced: int = 0
 	if not runner.reports.is_empty():
 		for record: Dictionary in runner.reports[0].steps:
 			var measured: Dictionary = record.get("measurements", {})
 			if measured.get("players", 0) == 4 and measured.get("ships_drawn", 0) == 3 and measured.get("stalled_ticks", 1) == 0:
 				hosted += 1
+			if measured.get("voice_heard", 0) > 0:
+				voiced += 1
 	var crew: String = _crew_drawn(main)
 	for path: String in runner.report_paths:
 		DirAccess.remove_absolute(path)
@@ -92,6 +96,8 @@ func test_the_shipped_steps_pass_in_the_main_scene() -> String:
 		return "the steps did not pass (exit %d): %s" % [code, text]
 	if hosted != 1:
 		return "the step did not host 4 players with 3 drawn and no stall"
+	if voiced != 1:
+		return "the step heard no voice from the talking bot"
 	return crew
 
 

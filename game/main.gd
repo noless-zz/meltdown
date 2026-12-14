@@ -120,11 +120,11 @@ func sample_controls() -> Dictionary:
 ## Maps raw values through the comfort filter to the input ticks fly until the next frame; public for tests.
 func apply_controls(values: Dictionary) -> void:
 	values = hub.read(destroyed.escape.read(checklist.read(dev_menu.read(values))))  # An open menu or panel takes the controls.
+	values = voice.hold(values, scheme.is_gripped())  # Grips held to talk in co-op fly nothing (#2310).
 	var buttons: Dictionary = flight_test.read_buttons(values.get("buttons", {}), ResetHold.is_held(values))
 	if comfort.read_label_button(buttons):
 		$XRRig.toggle_labels()  # View only (ARC-3, #181); in every label setting (#1852).
 	map.buttons = buttons
-	voice.hold(values, scheme.is_gripped())
 	destroyed.read_buttons(buttons)
 	reset_hold.press(ResetHold.is_held(values) and not flight_test.takes_menu_hold())  # Skips the test.
 	var held: bool = ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.alpha() > 0.0  # Also while the mine fades in (#1396).

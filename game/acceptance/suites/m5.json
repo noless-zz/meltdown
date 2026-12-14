@@ -10,7 +10,7 @@
 			"id": "coop_other_ships",
 			"replay": "res://acceptance/replays/m5_hosting.replay",
 			"coop_host": true,
-			"checks": ["coop_hosting", "no_script_errors"],
+			"checks": ["coop_hosting", "coop_voice", "no_script_errors"],
 			"screenshot_at_ticks": [300, 420]
 		}
 	]

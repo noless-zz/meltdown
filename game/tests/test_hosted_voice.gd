@@ -82,6 +82,37 @@ func test_bots_ignore_voice_and_keep_flying() -> String:
 	return problem
 
 
+func test_a_talking_bot_is_heard_by_the_hosting_player_from_its_ship() -> String:
+	var coop: HostedCoop = HostedCoop.new()
+	var problem: String = coop.start(_rig._header(), Hosted.HostPilot.new(0), _rig._bots())
+	var heard: int = 0
+	if problem.is_empty():
+		var tone: Array[PackedByteArray] = VoiceTone.frames(10)
+		coop.bots[0].voice_source = func(frame: int) -> PackedByteArray: return tone[frame % tone.size()]
+		var deadline: int = Time.get_ticks_msec() + TIME_LIMIT_MSEC
+		var ticks: int = 0
+		var talker: int = coop.bots[0].own_ship
+		while ticks < TALK_TICKS and Time.get_ticks_msec() < deadline:
+			if coop.tick():
+				ticks += 1
+				heard += coop.client.voice.inbox.pop(talker).size()
+			else:
+				OS.delay_usec(200)
+		_drain(coop)
+		heard += coop.client.voice.inbox.pop(talker).size()
+		problem = coop.problems()
+		var spoken: int = coop.bots[0].voice_spoken
+		print("  bot voice: %d spoken, %d heard by the hosting player" % [spoken, heard])
+		if problem.is_empty() and spoken < TALK_TICKS * VoiceMessages.FRAMES_PER_SECOND / NetMeter.TICKS_PER_SECOND - 5:
+			problem = "the bot spoke only %d frames in %d ticks" % [spoken, ticks]
+		elif problem.is_empty() and heard < spoken:
+			problem = "the hosting player heard %d of the bot's %d frames" % [heard, spoken]
+		elif problem.is_empty() and coop.bots[1].voice_heard == 0:
+			problem = "the other bots were not passed the talker's voice"
+	coop.stop()
+	return problem
+
+
 ## Lets frames in flight arrive, giving the host the time that passes.
 func _drain(coop: HostedCoop) -> void:
 	for _round: int in DRAIN_ROUNDS:
