@@ -1,0 +1,144 @@
+class_name AcceptanceCoopRunPair
+extends RefCounted
+
+## A host and a bot joiner flying a co-op run together in-process (#2391,
+## RUN-1, MP-1), for the m5 `coop_run` check. Two Co-op stations over
+## 127.0.0.1 host, join, ready and launch; the host starts the team's run at
+## a seed, and both fly level 1. `move_on` takes both to the next level the
+## way `LevelStart.fresh_session` and `LevelChange.due` do: the host's new
+## game takes the joiner over from the first. The announcement goes nowhere
+## and no profile or fitting is written: a co-op run keeps its profile in
+## memory.
+
+const SHIP_PATH: String = "res://data/ships/default_ship.json"
+## Polls, a millisecond apart, before a wait gives up.
+const TRIES: int = 5000
+
+var host_station: CoopStation = null
+var bot_station: CoopStation = null
+var host: CoopFlight = null
+var bot: CoopFlight = null
+## The level before the current one's flights, stopped by `move_on`.
+var _old: Array[CoopFlight] = []
+
+
+## Launches the team's run at `run_seed` and flies level 1 on both until the
+## bot is in. Empty, or what went wrong.
+func start(run_seed: int) -> String:
+	host_station = _station()
+	bot_station = _station()
+	if host_station.press(CoopStationRows.HOST) != "":
+		return "the host could not open its lobby"
+	bot_station.press("%s127.0.0.1:%d" % [CoopStationRows.JOIN_LAN, host_station.lobby_host.port])
+	if not _until_stations(func() -> bool: return bot_station.screen() == CoopStationRows.LOBBY):
+		return "the bot never got into the host's lobby"
+	bot_station.press(CoopStationRows.READY)
+	host_station.press(CoopStationRows.READY)
+	_until_stations(func() -> bool: return host_station.lobby.launch_problem() == "")
+	host_station.press(CoopStationRows.LAUNCH)
+	host = host_station.take_flight()
+	if host == null:
+		return "the host's launch left no flight"
+	host.start_run(run_seed)
+	if host.coop_run == null:
+		return "the host's flight has no run"
+	var problem: String = host.fly(_session(host), ShipInputSource.new())
+	if problem != "":
+		return problem
+	var flown: bool = _until(func() -> bool:
+		bot_station.poll(0.016)
+		if bot == null and bot_station.flight != null:
+			bot = bot_station.take_flight()
+			var joined: String = bot.fly(_session(bot), ShipInputSource.new())
+			if joined != "":
+				problem = joined
+		return problem != "" or (bot != null and bot.coop != null and not bot.coop.waiting()))
+	if problem != "" or not flown:
+		return problem if problem != "" else "the bot never reached level 1"
+	if bot.coop_run == null or bot.coop_run.is_host:
+		return "the bot does not follow the host's run"
+	return ""
+
+
+## Both fly the next level once the host has chosen its shaft. Empty, or what went wrong.
+func move_on() -> String:
+	var next: CoopFlight = CoopNextLevel.of(host)
+	if next == null:
+		return "the host has no next level to fly"
+	_old = [host, bot]
+	CoopNextLevel.hand_on(host, next)
+	host.stop()
+	host = next
+	var problem: String = host.fly(_session(host), ShipInputSource.new())
+	if problem != "":
+		return problem
+	var first_bot: CoopFlight = bot
+	var flown: bool = _until(func() -> bool:
+		if bot == first_bot:
+			CoopNextLevel.follow(first_bot)
+			if first_bot.end_reason != "":
+				problem = first_bot.end_reason
+				return true
+			var followed: CoopFlight = CoopNextLevel.of(first_bot)
+			if followed == null:
+				return false
+			CoopNextLevel.hand_on(first_bot, followed)
+			first_bot.stop()
+			bot = followed
+			problem = bot.fly(_session(bot), ShipInputSource.new())
+			return problem != ""
+		return not host.coop.waiting() and not bot.coop.waiting())
+	if problem != "" or not flown:
+		return problem if problem != "" else "level 2 never started: %s" % host.coop.problems()
+	return ""
+
+
+func stop() -> void:
+	for flight: CoopFlight in _old + [host, bot]:
+		if flight != null:
+			flight.stop()
+	for station: CoopStation in [host_station, bot_station]:
+		if station != null:
+			station.stop()
+
+
+## Ticks both games once; the check calls it each frame it waits on the scene.
+func tick() -> void:
+	for flight: CoopFlight in _old + [host, bot]:
+		if flight != null and flight.coop != null:
+			flight.coop.tick()
+
+
+func _until(done: Callable) -> bool:
+	for tries: int in TRIES:
+		tick()
+		if done.call():
+			return true
+		OS.delay_msec(1)
+	return false
+
+
+func _until_stations(done: Callable) -> bool:
+	for tries: int in TRIES:
+		host_station.poll(0.016)
+		bot_station.poll(0.016)
+		if done.call():
+			return true
+		OS.delay_msec(1)
+	return false
+
+
+static func _station() -> CoopStation:
+	var station: CoopStation = CoopStation.new(_ship)
+	station.beacon_address = "127.0.0.1"
+	station.beacon_port = 9
+	return station
+
+
+static func _ship() -> String:
+	var tuning: ShipTuning = ShipTuning.parse_json(FileAccess.get_file_as_string(SHIP_PATH))
+	return ReplayShipLines.ship_text(tuning, ShipLoadout.from_data({"primary": []}))
+
+
+static func _session(flight: CoopFlight) -> LocalSession:
+	return LocalSession.for_level(LevelSwitch.load_level(flight.level_path()), 0, ShipInputSource.new())

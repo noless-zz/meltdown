@@ -31,6 +31,9 @@ var lobby: CoopLobbyHost = null
 ## The room-code relay a code-joined game passes through, polled with the game
 ## (`CoopRelay`, #2297); null when everyone is on this network.
 var relay: CoopRelay = null
+## The game of the level before, handing its players on to this one
+## (`CoopHandoff`, #2391); null when none or once everyone is in.
+var handoff: CoopHandoff = null
 
 ## Calls to `tick`, which move the links' clocks on by a 60 Hz tick each.
 var _ticks_run: int = 0
@@ -173,6 +176,9 @@ func problems() -> String:
 
 
 func stop() -> void:
+	if handoff != null:
+		handoff.stop()
+		handoff = null
 	if lobby != null:
 		lobby.stop()
 		lobby = null
@@ -206,6 +212,8 @@ func _poll(elapsed_msec: int = 0) -> void:
 		if host != null and host.started:
 			lobby.stop()  # Everyone is in the game: the lobby has nothing more to say.
 			lobby = null
+	if handoff != null and handoff.poll(host.client_count() if host != null else 0):
+		handoff = null
 	for bot: NetBot in bots:
 		bot.poll()
 	if relay != null:

@@ -30,6 +30,11 @@ var screen: EscapeScreen = null
 ## that escaping its last level wins the run, and handed to the shaft choice;
 ## `LevelStart` moves it on.
 var run: RunWiring = null
+## Set each frame by `LevelChange` (#2391): whether a co-op level is flown, and
+## its run (`CoopRun`, null for a co-op level of no run). While a co-op level
+## is flown its run stands in for `run`, which waits as it is.
+var in_coop: bool = false
+var coop_run: RunWiring = null
 var choice: ShaftChoiceWiring = ShaftChoiceWiring.new()
 ## The end screens' list words, shared with the destroyed screen (#1376).
 var lists: EndScreenLists = EndScreenLists.load_shipped()
@@ -59,8 +64,9 @@ func read(values: Dictionary) -> Dictionary:
 ## level should restart.
 func update(session: LocalSession, delta_seconds: float, restart_held: bool, head_point: Transform3D,
 		xr_running: bool) -> bool:
+	var flying: RunWiring = flown()
 	if choice.is_open():
-		return choice.update(run, session.paused, head_point, xr_running, delta_seconds)
+		return choice.update(flying, session.paused, head_point, xr_running, delta_seconds)
 	var escaped: bool = session.sim.outcome() == ExitRule.Outcome.ESCAPED
 	var due: bool = sequence.update(0.0 if escaped else 1.0, 0.0 if session.paused else delta_seconds,
 		restart_held)
@@ -72,28 +78,35 @@ func update(session: LocalSession, delta_seconds: float, restart_held: bool, hea
 		screen.transform = head_point
 		screen.show_state(sequence.line_shown(), sequence.prompt_shown(), seconds_left(session), xr_running,
 			run_won(), lists_shown, lists.base_prompt(xr_running, choice.aiming.hand()) if to_base else "", rows)
-	if due and escaped and run != null and run.choice_due_after_escape() \
-			and choice.open(run, session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim)):
-		return choice.update(run, session.paused, head_point, xr_running, delta_seconds)
+	if due and escaped and flying != null and flying.choice_due_after_escape() \
+			and choice.open(flying, session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim)):
+		return choice.update(flying, session.paused, head_point, xr_running, delta_seconds)
 	return due
+
+
+## The run the level belongs to: the co-op run while a co-op level is flown, else `run`.
+func flown() -> RunWiring:
+	return coop_run if in_coop else run
 
 
 ## True when the escape shown ends the run's last level: the screen says the run is won.
 func run_won() -> bool:
-	return run != null and run.on_last_level()
+	return flown() != null and flown().on_last_level()
 
 
 ## What the escape banks and brings out, from copies of `session`'s counts;
 ## "" outside a run, where nothing is banked.
 func banked_lists(session: LocalSession) -> String:
-	if run == null or run.state == null:
+	var flying: RunWiring = flown()
+	if flying == null or flying.state == null:
 		return ""
 	return lists.escape_text(session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim))
 
 
 ## `banked_lists` as the screen's icon rows (#1810); empty outside a run.
 func banked_rows(session: LocalSession) -> Array[Dictionary]:
-	if run == null or run.state == null:
+	var flying: RunWiring = flown()
+	if flying == null or flying.state == null:
 		return []
 	return lists.escape_rows(session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim))
 

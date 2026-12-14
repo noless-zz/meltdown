@@ -18,6 +18,12 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "coop_station"]
+		},
+		{
+			"id": "coop_run",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "coop_run"]
 		}
 	]
 }
