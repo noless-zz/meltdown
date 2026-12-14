@@ -150,6 +150,8 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 	for ship: int in muted_ships:
 		coop.client.voice.inbox.mute(ship, true)
 	session.fly_hosted(coop)
+	if coop_run != null:
+		coop_run.begin_level()  # The handoff above read the shaft; this level's end starts fresh (#2413).
 	print("%s %s seed %d for %d players" % [LOG_PREFIX, "hosting" if launched == null else "joined",
 		level_seed, header.ship_count])
 	return ""

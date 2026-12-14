@@ -1,0 +1,21 @@
+{
+	"half_width_m": 6.0,
+	"floor_m": -3.0,
+	"ceiling_m": 4.5,
+	"depth_m": 36.0,
+	"wall_color": [0.12, 0.13, 0.145],
+	"far_color": [0.008, 0.01, 0.014],
+	"rib_spacing_m": 4.0,
+	"rib_width_m": 0.35,
+	"strip_color": [0.82, 0.88, 0.95],
+	"strip_spacing_m": 6.0,
+	"strip_length_m": 3.5,
+	"strip_width_m": 0.3,
+	"deck_color": [1.0, 0.62, 0.22],
+	"deck_lane_m": 1.6,
+	"deck_spacing_m": 3.0,
+	"deck_size_m": 0.3,
+	"back_band_height_m": 1.2,
+	"back_band_width_m": 0.18,
+	"exit_draw_calls_max": 4
+}

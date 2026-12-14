@@ -30,7 +30,9 @@ extends RefCounted
 ##   still until the view was dark and only then was shut;
 ## - open, no blade comes inside the ring, and at the level's start it already
 ##   left more than the ship's radius clear, so the ship launched through it;
-## - its cost: one multimesh, at most `MAX_TRIANGLES` triangles, and no light.
+## - its cost: one multimesh, at most `MAX_TRIANGLES` triangles, and no light;
+##   with the sign and the hangar behind it (#2231), the whole exit draws no
+##   more than `exit_iris_hangar.json`'s `exit_draw_calls_max`.
 ##
 ## The step's tick screenshots show it at launch, shut ahead of the ship on
 ## the way back before it is near, and opening ahead of it once it is. The
@@ -147,6 +149,12 @@ static func judge(wiring: EscapeCueWiring, samples: Array[Dictionary], ship_radi
 	var cost: String = cost_problem(iris)
 	if cost != "":
 		return [AcceptanceReport.RESULT_FAIL, cost]
+	var calls: int = ExitIrisHangar.draw_calls([marker, iris, wiring.exit_hangar])
+	var most_calls: int = int(ExitIrisHangarLook.shared()["exit_draw_calls_max"])
+	measurements["exit_draw_calls"] = calls
+	if wiring.exit_hangar == null or calls > most_calls:
+		return [AcceptanceReport.RESULT_FAIL, "the exit has no hangar or draws %d calls, more than %d (#2231)"
+			% [calls, most_calls]]
 	if wiring.escape_tick < 0:
 		return [AcceptanceReport.RESULT_FAIL, "the flight did not escape"]
 	var opening: String = opening_problem(wiring, iris, ship_radius)
