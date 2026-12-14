@@ -65,6 +65,11 @@ func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 ## `update` instead of restarting. False, changing nothing, otherwise, and also
 ## when the hub's data cannot be read, so the next run flies at once as before.
 func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
+	if p_level_start.coop_flown != null:
+		p_level_start.coop_flown.stop()  # The co-op level's end brings the pilot home (#2297).
+		p_level_start.coop_flown = null
+		level_start = p_level_start
+		return p_level_start.run != null and open_for(p_level_start.run)
 	if p_level_start.run != null and p_level_start.run.suspended:
 		p_level_start.run.suspended = false
 		level_start = p_level_start
@@ -179,6 +184,10 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 func launch() -> void:
 	save_profile()
 	save_fitting()
+	if level_start != null and level_start.coop != null:
+		close()  # The co-op level is no level of the run: the run waits as it is.
+		print("%s launching a co-op level from the hub" % LOG_PREFIX)
+		return
 	if run.saves != null and run.saves.has_save():
 		print("%s a new run scraps the suspended one" % LOG_PREFIX)
 		if not run.saves.discard():

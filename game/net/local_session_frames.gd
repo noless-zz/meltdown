@@ -10,6 +10,9 @@ extends RefCounted
 ## Everything here is a copy taken from a `Sim` the caller passes in; nothing
 ## the view does with it reaches the simulation (MP-2).
 
+## The ship this player flies: 0 alone or hosting; a joiner's place in a
+## co-op game once the host welcomes it (#2297 part 4).
+var own_ship: int = 0
 var _previous_ship: ShipState
 var _current_ship: ShipState
 ## Copies of `sim.projectiles` after the latest tick, oldest first.
@@ -68,8 +71,8 @@ func current_salvage() -> Array[SalvageItem]:
 
 ## Takes the ship's two snapshots afresh from `from`, as separate copies.
 func _take_ship_snapshots(from: Sim) -> void:
-	_current_ship = SessionSnapshots.ship(from.ships[0])
-	_previous_ship = SessionSnapshots.ship(from.ships[0])
+	_current_ship = SessionSnapshots.ship(from.ships[mini(own_ship, from.ships.size() - 1)])
+	_previous_ship = SessionSnapshots.ship(from.ships[mini(own_ship, from.ships.size() - 1)])
 
 
 ## Takes every snapshot of a sim that has not ticked yet: the ship twice, and
@@ -86,7 +89,7 @@ func _take_start_snapshots(from: Sim) -> void:
 ## previous ones, and `from` gives the new current ones.
 func _take_tick_snapshots(from: Sim) -> void:
 	_previous_ship = _current_ship
-	_current_ship = SessionSnapshots.ship(from.ships[0])
+	_current_ship = SessionSnapshots.ship(from.ships[mini(own_ship, from.ships.size() - 1)])
 	_snapshot_projectiles(from)
 	_previous_robots = _current_robots
 	_current_robots = SessionSnapshots.robots(from.robots)

@@ -94,11 +94,30 @@ func step_coop(seconds: float) -> void:
 	if coop == null or text == null:
 		return
 	coop.poll(seconds)
+	if coop.flight != null:
+		_launch_coop(coop.take_flight())
 	if coop.changed:
 		coop.changed = false
 		text.outside_changed(coop.screen())
 		if stations != null:
 			stations.redraw()
+
+
+## Hands the station's co-op level to the level start and starts the
+## launch's fade; `launch` flies it once the view is dark. The host draws the
+## level from the run it opened on, so it is a level of the pilot's own run's
+## depth; a joiner flies the host's.
+func _launch_coop(flight: CoopFlight) -> void:
+	if level_start == null:
+		flight.stop()
+		print("%s no level start to fly the co-op level" % LOG_PREFIX)
+		return
+	if flight.is_host():
+		var active: bool = run != null and run.active()
+		flight.run_seed = run.state.plan.run_seed if active else randi()
+		flight.level_seed = run.state.current_level_seed() if active else randi()
+	level_start.coop = flight
+	launching.start()
 
 
 ## Saves the run's profile; a failure is logged and the hub stays usable.

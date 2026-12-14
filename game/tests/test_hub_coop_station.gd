@@ -82,9 +82,13 @@ func test_the_co_op_launch_never_fires_the_solo_launch() -> String:
 		elif hub.selected().get("do", "") == CoopStationRows.READY:
 			hub.press()
 		hub.move(1)
+	var flight: CoopFlight = coop.take_flight()
+	var hosting: bool = flight != null and flight.is_host()
+	if flight != null:
+		flight.stop()
 	coop.stop()
-	if launch_reason == "" or not hub.launched.is_empty() or hub.model.launch_asking:
-		return "the co-op launch row gave '%s' and launched %s" % [launch_reason, hub.launched]
+	if not hosting or not hub.launched.is_empty() or hub.model.launch_asking:
+		return "the co-op launch row gave '%s', left %s and launched %s" % [launch_reason, flight, hub.launched]
 	if hub.model.profile.to_json() != profile_before or hub.model.fitting.to_json() != fitting_before:
 		return "the co-op station changed the profile or the fitting"
 	return "" if sim.state_hash() == sim_before else "the simulation changed"

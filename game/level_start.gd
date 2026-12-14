@@ -32,6 +32,11 @@ var run: RunWiring = null
 var comfort: ComfortWiring = null
 ## The session `session_for` built last and the run's crew totals for it
 ## (#1393), so `crew_totals_for` answers for that session only.
+## A co-op level the base's Co-op station launched (#2297 part 4), flown by
+## the next `fresh_session`; null otherwise.
+var coop: CoopFlight = null
+## The co-op level flying now; null when this headset flies alone.
+var coop_flown: CoopFlight = null
 var _crew_session: LocalSession = null
 var _crew_totals: Dictionary = {}
 
@@ -188,6 +193,12 @@ func choose(p_source: String, profiles: ProfileStore = null) -> RunWiring:
 ## lost ship flies the run's next level or a new run. A `source` the dev menu
 ## changed leaves the run; one the shaft panel's escape moved on does not.
 func fresh_session(world: Node3D, input: ShipInputSource, ended: LocalSession = null) -> LocalSession:
+	if coop_flown != null:
+		coop_flown.stop()  # Any new level leaves the co-op game.
+		coop_flown = null
+		ended = null  # A co-op level is not one of the run's.
+	if coop != null:
+		return _fly_coop(world, input)
 	if run != null and run.active() and ended != null:
 		if source != run.level_source() and not run.escape_taken:  # A shaft choice moved it on (#990).
 			run.stop()
@@ -198,6 +209,27 @@ func fresh_session(world: Node3D, input: ShipInputSource, ended: LocalSession = 
 		return session
 	LevelSwitch.show_tunnel(world, TUNNEL_OFFSET)
 	return hand_loadout(tunnel_session(input))
+
+
+## The co-op level `coop` from its start: the level built from its seed for
+## this player alone, then turned into the co-op game. When the game cannot
+## be opened or joined, the level is flown alone and the reason logged.
+func _fly_coop(world: Node3D, input: ShipInputSource) -> LocalSession:
+	var flight: CoopFlight = coop
+	coop = null
+	source = flight.level_path()
+	var session: LocalSession = session_for(world, source, input)
+	if session == null:
+		flight.stop()
+		print("%s the co-op level could not be built" % CoopFlight.LOG_PREFIX)
+		LevelSwitch.show_tunnel(world, TUNNEL_OFFSET)
+		return hand_loadout(tunnel_session(input))
+	var problem: String = flight.fly(session, input)
+	if problem != "":
+		print("%s flying alone: %s" % [CoopFlight.LOG_PREFIX, problem])
+	else:
+		coop_flown = flight
+	return session
 
 
 ## The seed digits and level name the status panel names `p_source` by

@@ -10,6 +10,11 @@ extends RefCounted
 ##
 ## A joiner whose name is taken gets the next free "name 2", "name 3", so
 ## headsets that all call their player the same still fit in one lobby.
+##
+## The game's host welcomes players to ships in the order they connect, and
+## the launch gives ship `i` the fitting of the lobby's player `i`. So with a
+## game running (`poll`'s `in_game`), the launch goes to one joiner at a time,
+## in lobby order, each once every player before them is in the game.
 
 ## Connections at once: the lobby's other places and one more, so a joiner
 ## past a full lobby is told so instead of left waiting.
@@ -25,6 +30,8 @@ var beacon: LanBeacon = LanBeacon.new()
 var _connection: ENetConnection = null
 var _ids: Dictionary[ENetPacketPeer, int] = {}
 var _name: String = ""
+## Lobby ids the launch has been sent to.
+var _launch_sent: Dictionary[int, bool] = {}
 
 
 ## Opens the lobby with this player as `name` flying `ship`, on `listen_port`
@@ -56,8 +63,10 @@ func is_open() -> bool:
 
 
 ## Handles every waiting network event and announces the lobby when due.
-## Returns true when the players changed.
-func poll(now: float) -> bool:
+## After the launch, sends it on: to every joiner at once when `in_game` is
+## -1, otherwise to each joiner whose players before them, `in_game` of them,
+## are in the game. Returns true when the players changed.
+func poll(now: float, in_game: int = -1) -> bool:
 	if _connection == null:
 		return false
 	var before: String = lobby.describe()
@@ -78,6 +87,8 @@ func poll(now: float) -> bool:
 	if changed:
 		_send_state()
 		beacon.update(_announcement())
+	if lobby.launched != null:
+		_send_launches(in_game)
 	beacon.poll(now)
 	_connection.flush()
 	return changed
@@ -89,14 +100,20 @@ func set_ready(ready: bool) -> void:
 		_send_state()
 
 
-## Starts the run once everyone is ready and sends it to every joiner; null
-## with `lobby.refusal` set otherwise.
-func launch(run_seed: int, level_seed: int) -> CoopLaunch:
+## Starts the run once everyone is ready and sends it to every joiner, with
+## the port the host's game listens on; null with `lobby.refusal` set otherwise.
+func launch(run_seed: int, level_seed: int, game_port: int = 0) -> CoopLaunch:
 	var launched: CoopLaunch = lobby.launch(run_seed, level_seed)
 	if launched != null:
-		_send_all(lobby.launch_message())
+		launched.game_port = game_port
+		_launch_sent.clear()
 		beacon.stop()  # A started run takes no more joiners, so it stops being listed.
 	return launched
+
+
+## How many joiners are connected.
+func joiner_count() -> int:
+	return _ids.size()
 
 
 ## Closes the lobby; joiners see a disconnect.
@@ -116,7 +133,13 @@ func stop() -> void:
 func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 	var message: Dictionary = CoopLobbyMessages.decode(bytes)
 	if message.has("error"):
-		return  # Anything may reach the port; a joiner on another build is refused at JOIN below.
+		if not _ids.has(peer):
+			# Not in yet: most likely a JOIN from another build. Its guest cannot
+			# read this build's refusal either, so it ends on the version error at
+			# once rather than waiting on "Joining" for a timeout.
+			_send(peer, CoopLobbyMessages.encode_refused(str(message["error"])))
+			peer.peer_disconnect_later()
+		return  # A joined player's stray bytes change nothing.
 	match int(message["type"]):
 		CoopLobbyMessages.JOIN:
 			if _ids.has(peer):
@@ -156,9 +179,17 @@ func _send_state() -> void:
 		_send(peer, lobby.state_message(_ids[peer]))
 
 
-func _send_all(bytes: PackedByteArray) -> void:
-	for peer: ENetPacketPeer in _ids:
-		_send(peer, bytes)
+func _send_launches(in_game: int) -> void:
+	for index: int in range(1, lobby.players.size()):
+		var id: int = lobby.players[index].id
+		if _launch_sent.has(id):
+			continue
+		if in_game >= 0 and in_game < index:
+			return  # The ones after wait their turn too.
+		for peer: ENetPacketPeer in _ids:
+			if _ids[peer] == id:
+				_send(peer, lobby.launch_message())
+		_launch_sent[id] = true
 
 
 func _send(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:

@@ -195,6 +195,7 @@ func fly_ships(header: Replay, sources: Array[ShipInputSource]) -> String:
 func fly_hosted(coop: HostedCoop) -> void:
 	hosted = coop
 	sim = coop.sim()
+	own_ship = maxi(coop.client.own_ship, 0)
 	_take_start_snapshots(sim)
 
 
@@ -236,6 +237,7 @@ func _run_tick() -> void:
 func _run_hosted_tick() -> void:
 	_accumulator -= ShipState.TICK_DT
 	if hosted.tick():
+		own_ship = maxi(hosted.client.own_ship, 0)
 		_frame_events.append_array(sim.last_events)
 		_take_tick_snapshots(sim)
 
