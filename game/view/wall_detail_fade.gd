@@ -17,6 +17,17 @@ extends RefCounted
 ## (`LevelLookMaterials.wall_material`); whichever drawn view comes first in a
 ## frame (`LevelView`, `TestTunnel`) calls `follow_camera`, and the rest of that
 ## frame is a no-op, so the fade is worked out once a frame.
+##
+## Rock soften (#2274, CMF-1, GFX-6) is the owner's question to test, not a
+## decided feature: does rock grain that softens in fast flight, while plain
+## industrial surfaces stay clear, feel better? A dev menu switch, off by
+## default and in no comfort preset, sets `rock_soften_on`; the fade then also
+## eases `rock_soften` on every wall from 0 to `ROCK_MOST` over the same speeds
+## as the veins' fade. The shader (`rock_keep` in `level_wall_detail.gdshaderinc`)
+## lowers the rock's noise grain, dents, strata and veins by it, more at the
+## edges of each eye's view than at its middle, and leaves metal plates,
+## plating, seams, grid lines, bevels and dots alone. It weakens detail in the
+## material; nothing reads the screen. `rock_detail` is the shader's sum, for tests.
 
 ## The uniform the shader multiplies veins and dots by.
 const PARAMETER: String = "fine_detail"
@@ -24,6 +35,19 @@ const PARAMETER: String = "fine_detail"
 ## not flight, so that frame is not a speed sample.
 const MAX_STEP_M: float = 5.0
 
+## The uniform the shader softens rock detail by, 0 (switch off) to `ROCK_MOST`.
+const ROCK_PARAMETER: String = "rock_soften"
+## The most rock detail taken away, at full speed at the edge of the view.
+const ROCK_MOST: float = 0.85
+## The share of that taken away in the middle of the view, where the pilot looks.
+const ROCK_CENTRE: float = 0.35
+## From the middle of an eye's view (0) to its side edge (1): the soften grows
+## from `ROCK_CENTRE` of the most at `ROCK_EDGE_FROM` to all of it at `ROCK_EDGE_TO`.
+const ROCK_EDGE_FROM: float = 0.3
+const ROCK_EDGE_TO: float = 0.9
+
+## The dev switch (#2274): off unless the pilot turns it on in the dev menu.
+static var rock_soften_on: bool = false
 ## The view's speed in the last frame that measured one, metres a second.
 static var speed_mps: float = 0.0
 static var _tracked: Array[WeakRef] = []
@@ -41,6 +65,27 @@ static func amount(values: Dictionary, speed: float) -> float:
 	var floor_value: float = float(values.get("fine_fade_floor", LevelWallMaterial.NEUTRAL["fine_fade_floor"]))
 	var through: float = smoothstep(start, start + maxf(span, 1e-3), speed)
 	return lerpf(1.0, clampf(floor_value, 0.0, 1.0), through)
+
+
+## How much rock detail the switch takes away at `speed` under `values`:
+## 0 while it is off, else 0 up to the fade's start speed, rising smoothly to
+## `ROCK_MOST` over its span.
+static func rock_soften(values: Dictionary, speed: float) -> float:
+	if not rock_soften_on:
+		return 0.0
+	var start: float = float(values.get("fine_fade_start_mps", LevelWallMaterial.NEUTRAL["fine_fade_start_mps"]))
+	var span: float = float(values.get("fine_fade_span_mps", LevelWallMaterial.NEUTRAL["fine_fade_span_mps"]))
+	return ROCK_MOST * smoothstep(start, start + maxf(span, 1e-3), speed)
+
+
+## The share of rock detail the shader keeps under `soften`, `from_centre` of
+## the way from the view's middle to its edge; a metal plate keeps all of it.
+## Mirrors `rock_keep` in `level_wall_detail.gdshaderinc`.
+static func rock_detail(soften: float, from_centre: float, metal: bool) -> float:
+	if metal:
+		return 1.0
+	var edge: float = smoothstep(ROCK_EDGE_FROM, ROCK_EDGE_TO, from_centre)
+	return 1.0 - clampf(soften, 0.0, 1.0) * lerpf(ROCK_CENTRE, 1.0, edge)
 
 
 ## The values the fade reads from `material`'s uniforms, as theme keys; a
@@ -64,6 +109,13 @@ static func ease_material(material: ShaderMaterial, speed: float, delta: float) 
 	var follow: float = 1.0 if smooth <= 0.0 else 1.0 - exp(-maxf(delta, 0.0) / smooth)
 	var next: float = lerpf(current, target, follow)
 	material.set_shader_parameter(PARAMETER, next)
+	var soften_now: Variant = material.get_shader_parameter(ROCK_PARAMETER)
+	var soften: float = float(soften_now) if soften_now != null else 0.0
+	var soften_target: float = rock_soften(values, speed)
+	if soften_now != null or soften_target > 0.0:
+		var eased: float = lerpf(soften, soften_target, follow)
+		# Back to exactly 0 once nearly there, so off draws exactly as before.
+		material.set_shader_parameter(ROCK_PARAMETER, 0.0 if eased < 1e-3 and soften_target == 0.0 else eased)
 	return next
 
 

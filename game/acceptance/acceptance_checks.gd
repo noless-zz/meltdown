@@ -22,6 +22,7 @@ static func begin(step: AcceptanceStep, xr_available: bool, on_headset: bool, gr
 		checks.frames = AcceptanceFrameBudgetCheck.new(step)
 	if step.has_check(AcceptanceStep.CHECK_FRAME_BUDGET):
 		checks.cpu_parts = AcceptanceCpuParts.new(step.settle_seconds, step.measure_seconds)
+		checks.perf = AcceptancePerfNotices.new()
 	checks.view = AcceptanceViewFlatCheck.for_step(step, xr_available, on_headset, grab)
 	checks.lights = AcceptanceLightsSampler.for_step(step, on_headset)
 	return checks
@@ -41,6 +42,7 @@ func begin_scene(step: AcceptanceStep, main: Node) -> void:
 	refresh_120 = AcceptanceRefresh120.apply(main, step)  # After the preset, so its rate is asked again.
 	AcceptanceRunStep.begin(main, step)  # A run step's run, or none (#989).
 	map_place = AcceptanceMapPlace.apply(main, step)
+	rock_soften = AcceptanceRockSoften.apply(step)
 	if cpu_parts != null: cpu_parts.begin(main)
 	warm = AcceptanceFrameWarm.for_step(step)
 
@@ -59,6 +61,9 @@ func end_step(main: Node) -> void:
 	if map_place != null:
 		map_place.restore(main)
 		map_place = null
+	if rock_soften != null:
+		rock_soften.restore()
+		rock_soften = null
 
 
 ## One rendered frame. The frame the step starts on is not a frame budget sample.
