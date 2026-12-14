@@ -39,6 +39,7 @@ var boost_haptics: HandHaptics = HandHaptics.new()  # Afterburner (#170), shots 
 var combat: CombatWiring = CombatWiring.new()  # Bolts, robots, shield, hull from session copies (#189, #228, MP-2).
 var map: MapWiring = MapWiring.new()  # Hologram map in the hand, filled in as the ship explores (#339).
 var voice: VoiceWiring = VoiceWiring.new()  # Co-op voice: both grips talk, voices sit at the ships (#2310).
+var away: CoopAwayWiring = CoopAwayWiring.new()  # Headset off in co-op: no pause, overlay, marked away (#2394).
 var meltdown: MeltdownWiring = MeltdownWiring.new()  # Reactor, countdown and outcome row (#359, RUN-2).
 var pickup_hint: PickupHint = PickupHint.load_file()  # Fly through a part to pick it up (#606, #600).
 var refresh_rate: RefreshRate = RefreshRate.new()  # Preset's rate, asked for and read back (#598).
@@ -83,6 +84,7 @@ func _ready() -> void:
 	flight_test.attach(self, comfort, level_start.source, $XRRig)  # After the panel it sits above.
 	combat.attach(self)  # Main's space is the simulation's; the tunnel is offset.
 	voice.attach(self)  # Voices play where `combat` draws the other ships.
+	away.attach($XRRig)
 	map.attach($XRRig, mapping, level_start.crew_totals_for)  # A Surveyor reveals the level (#1393).
 	meltdown.attach(self, session, map.route_wiring)  # One route search for map and arrow (#695).
 	destroyed.attach($XRRig, boost_haptics.left_controller, boost_haptics.right_controller, level_start)  # #1376.
@@ -166,6 +168,7 @@ func advance_frame(delta_seconds: float) -> void:
 	break_prompt.update(delta_seconds, BreakPromptWiring.is_flying(session, flight_test, destroyed), _xr_running)
 	combat.update(session, get_node_or_null("XRRig/Camera") as Node3D, status_panel, delta_seconds, hub.is_open(), level_start.run)
 	voice.update(session)
+	away.update(session)
 	$XRRig.pickup_hint = pickup_hint.is_due(session.current_ship(), session.current_salvage())  # View only.
 	map.update(session, delta_seconds, comfort.shared_click_hold(), comfort.number)  # Effects by preset (#1996).
 	meltdown.update(session, status_panel)
@@ -255,12 +258,15 @@ func _on_session_begun(openxr: OpenXRInterface) -> void:
 ## The app is shown but has lost input focus: the headset was taken off or the
 ## system menu is up. Solo play holds still until focus returns (PLT-7). The
 ## runtime passes through here on the way to focus at start; nothing has flown yet.
+## A co-op game goes on without this player instead (#2394).
 func on_session_visible() -> void:
-	session.paused = true
+	if not away.lose_focus(session):
+		session.paused = true
 
 
 ## Focus is back; the session limits the next frame to one tick, so the ship does not jump (CMF-8).
 func on_session_focussed() -> void:
+	away.regain_focus(session)
 	session.paused = false
 	_resume_frame = true
 

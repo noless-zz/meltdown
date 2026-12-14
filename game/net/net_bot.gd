@@ -30,6 +30,8 @@ var heads_sent: int = 0
 var head_source: Callable = Callable()
 ## Whether the bot's pilot holds the map up, sent with each head (#2306).
 var holds_map: bool = false
+## Its pilot has the headset off, sent with each head (#2394).
+var away: bool = false
 
 var _source: ShipInputSource
 var _build: String = ""
@@ -90,7 +92,7 @@ func poll() -> int:
 		var tick: int = _next_send_tick
 		_send(NetMessages.encode_input(tick, 0, _source.next_input(tick)), ENetPacketPeer.FLAG_RELIABLE)
 		if head_source.is_valid() and NetHeads.due(tick):
-			_send(NetSessionMessages.encode_head(0, tick, head_source.call(tick), holds_map), ENetPacketPeer.FLAG_UNSEQUENCED)
+			_send(NetSessionMessages.encode_head(0, tick, head_source.call(tick), holds_map, away), ENetPacketPeer.FLAG_UNSEQUENCED)
 			heads_sent += 1
 		_speak_until(tick + 1)
 		_next_send_tick += 1
