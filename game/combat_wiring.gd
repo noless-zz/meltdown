@@ -22,6 +22,8 @@ var salvage_ring: SalvageRing = null
 var component_view: ComponentView = null
 ## The trapped miners and their rescue rings (#1034), beside the heaps.
 var miner_view: MinerView = null
+## Co-op escape pods, their tows and the repair point (#2392).
+var pod_view: CoopPodView = null
 ## The ships flown beside the local one, drawn with the ship look (#1354).
 var ships_view: OtherShipsView = null
 ## Says on the hold row what was just picked up or slotted (#605).
@@ -74,6 +76,8 @@ func attach(world: Node3D) -> void:
 	world.add_child(component_view)
 	miner_view = MinerView.new()
 	world.add_child(miner_view)
+	pod_view = CoopPodView.new()
+	world.add_child(pod_view)
 	ships_view = OtherShipsView.new()
 	world.add_child(ships_view)
 	aim_reticle = AimReticle.new()
@@ -170,6 +174,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	ships_view.show_ships(session.previous_others(), session.current_others(), session.interpolation_fraction, heads, maps)
 	component_view.show_heaps(session.sim, delta, NodePoints.point_in(component_view, camera) if camera != null else Vector3.INF)
 	miner_view.show_miners(session.sim.rescue, session.current_ship(), session.sim.walls, delta)
+	pod_view.show_pods(session.sim, session.own_ship, delta)
 	sound.feed(session)
 
 

@@ -176,6 +176,24 @@
 			"volume_db": 2.0,
 			"pitch_min": 1.0,
 			"pitch_max": 1.0
+		},
+		"POD_EJECTED": {
+			"sound": "res://data/audio/launch.wav",
+			"volume_db": -4.0,
+			"pitch_min": 1.25,
+			"pitch_max": 1.25
+		},
+		"POD_TOWED": {
+			"sound": "res://data/audio/part_slotted.wav",
+			"volume_db": -4.0,
+			"pitch_min": 0.85,
+			"pitch_max": 0.85
+		},
+		"SHIP_RESTORED": {
+			"sound": "res://data/audio/hub_crafted.wav",
+			"volume_db": -2.0,
+			"pitch_min": 1.0,
+			"pitch_max": 1.0
 		}
 	},
 	"silent": [
@@ -185,9 +203,6 @@
 		"SALVAGE_DROPPED",
 		"SHIP_LOST_IN_MELTDOWN",
 		"DEBRIS_HELD",
-		"SECONDARY_EMPTY",
-		"POD_EJECTED",
-		"POD_TOWED",
-		"SHIP_RESTORED"
+		"SECONDARY_EMPTY"
 	]
 }
