@@ -33,6 +33,8 @@ var replay: Replay
 var interpolation_fraction: float = 0.0
 ## Ships 1 and up when the session flies more than one (`fly_ships`); null otherwise.
 var other_ships: OtherShips = null
+## The co-op game this headset hosts (`fly_hosted`, #2311); null otherwise.
+var hosted: HostedCoop = null
 ## Total frame time thrown away by the tick cap, in seconds.
 var dropped_seconds: float = 0.0
 ## Ticks run by the most recent `advance` call.
@@ -186,19 +188,37 @@ func fly_ships(header: Replay, sources: Array[ShipInputSource]) -> String:
 	return ""
 
 
-## Ships 1 and up, before and after the latest tick, as `OtherShips` hands
-## them; empty when the session flies only the local ship.
+## Flies the player's ship in `coop`, a co-op game this headset already
+## hosts (#2311, PRF-9): each local tick runs the host, the player's predicting
+## client and any bots, and the view draws the player's predicted sim. The
+## session records no replay; the host's own sim is the record (ARC-2).
+func fly_hosted(coop: HostedCoop) -> void:
+	hosted = coop
+	sim = coop.sim()
+	_take_start_snapshots(sim)
+
+
+## Ships 1 and up, before and after the latest tick, as `OtherShips` or the
+## hosted game's `NetOthers` hands them; empty when the session flies only the
+## local ship.
 func previous_others() -> Array[ShipState]:
 	var none: Array[ShipState] = []
+	if hosted != null:
+		return hosted.others.previous()
 	return other_ships.previous() if other_ships != null else none
 
 
 func current_others() -> Array[ShipState]:
 	var none: Array[ShipState] = []
+	if hosted != null:
+		return hosted.others.current()
 	return other_ships.current() if other_ships != null else none
 
 
 func _run_tick() -> void:
+	if hosted != null:
+		_run_hosted_tick()
+		return
 	var inputs: Array[ShipInput] = [_input_source.next_input(sim.tick)]
 	if other_ships != null:
 		inputs.append_array(other_ships.inputs_at(sim.tick))
@@ -209,6 +229,15 @@ func _run_tick() -> void:
 	if other_ships != null:
 		other_ships.take(sim)
 	_take_tick_snapshots(sim)
+
+
+## A tick the agreed sim is too far behind to fly is still spent, so a stall
+## shows as a held pose rather than a burst of catch-up ticks later.
+func _run_hosted_tick() -> void:
+	_accumulator -= ShipState.TICK_DT
+	if hosted.tick():
+		_frame_events.append_array(sim.last_events)
+		_take_tick_snapshots(sim)
 
 
 ## Drops the whole ticks left in the accumulator and keeps the fraction, so the

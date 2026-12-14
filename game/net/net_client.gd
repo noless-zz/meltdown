@@ -2,9 +2,8 @@ class_name NetClient
 extends RefCounted
 
 ## One player's end of a networked game. Sends its ship's input for each tick
-## to the host and runs its own `Sim` purely from the inputs the host says it
-## applied, so it can never step a tick the host did not (MP-2). That sim
-## trails the host by the round trip. With `enable_prediction` the player's own
+## to the host and keeps the agreed game in `lockstep`, stepped purely from the
+## inputs the host says it applied (MP-2); `sim` is that agreed sim. With `enable_prediction` the player's own
 ## ship is also flown ahead in `prediction.predicted` (#2291, MP-6): input is
 ## then sampled by `tick_local`, once per 60 Hz tick, instead of in `poll`.
 ##
@@ -16,16 +15,20 @@ extends RefCounted
 ## With `heads.source` set the player's head goes out beside the inputs and the
 ## other players' heads land in `heads`; neither touches `sim` (#2305).
 ##
-## Every state hash the host sends is compared with this sim's hash at the same
-## tick; a difference is recorded in `desyncs` with the tick. Like `NetHost`,
-## it uses ENet directly, holds no nodes and runs only when `poll` is called
-## (MP-3, ARC-1).
+## A state hash that differs from the host's is recorded in `desyncs` with the
+## tick. Like `NetHost`, it uses ENet directly, holds no nodes and runs only
+## when `poll` is called (MP-3, ARC-1).
 
 ## Ticks of input the client may send ahead of its own sim. Small, so a client
 ## is never more than a few ticks of input ahead of what it has seen applied.
 const INPUT_LEAD: int = 3
 
-var sim: Sim
+## The agreed game, its hash checks and the inputs it last stepped with.
+var lockstep: NetLockstep = null
+## The agreed sim, which trails the host by the round trip.
+var sim: Sim:
+	get:
+		return lockstep.sim
 ## True once the host has answered the hello with a matching protocol.
 var accepted: bool = false
 ## Why the host refused this client; empty unless refused (MP-11).
@@ -39,17 +42,17 @@ var host_build: String = ""
 ## State hashes that matched the host's.
 var hash_checks: int:
 	get:
-		return _hashes.matched
+		return lockstep.hashes.matched
 	set(value):
-		_hashes.matched = value
+		lockstep.hashes.matched = value
 ## The tick of the first state hash that matched the host's; -1 until one has.
 var first_hash_match: int:
 	get:
-		return _hashes.first_match
+		return lockstep.hashes.first_match
 ## One `{"tick", "host_hash", "client_hash"}` per mismatched hash, in order.
 var desyncs: Array[Dictionary]:
 	get:
-		return _hashes.desyncs
+		return lockstep.hashes.desyncs
 ## Bytes sent and received, for the MP-7 bandwidth check (#2287).
 var meter: NetMeter = NetMeter.new()
 ## Which ship this client flies, from the host's welcome; -1 until then.
@@ -76,11 +79,6 @@ var _connection: ENetConnection = null
 var _host: ENetPacketPeer = null
 ## The next tick this client will send input for.
 var _next_send_tick: int = 0
-## Inputs per tick as relayed by the host, and the ships it lost (#2303).
-var _relayed: NetInputTable = null
-var _hashes: NetHashCheck = NetHashCheck.new()
-## The inputs of the last tick `sim` stepped, for the prediction's guesses.
-var _last_applied: Array[ShipInput] = []
 ## Set by `rejoin_as`: nothing is sent or stepped until the state arrives.
 var _rejoin_ship: int = -1
 var _awaiting_state: bool = false
@@ -91,8 +89,8 @@ var _awaiting_state: bool = false
 ## test can play an older or newer build.
 func _init(client_sim: Sim, input_source: ShipInputSource = null, build: String = "",
 		protocol: int = NetMessages.PROTOCOL_VERSION) -> void:
-	sim = client_sim
-	_relayed = NetInputTable.new(client_sim.ships.size() if client_sim != null else 0)
+	lockstep = NetLockstep.new(client_sim)
+	lockstep.after_step = _on_agreed_step
 	_input_source = input_source if input_source != null else ShipInputSource.new()
 	_build = build
 	_protocol = protocol
@@ -187,9 +185,9 @@ func poll() -> int:
 	if link != null:
 		for packet: Dictionary in link.take_due():
 			_receive(packet["bytes"])
-	var stepped: int = _step_ready_ticks()
+	var stepped: int = lockstep.step_ready()
 	if prediction != null and stepped > 0:
-		prediction.on_agreed(sim, _last_applied)
+		prediction.on_agreed(sim, lockstep.last_applied)
 	_send_inputs()
 	meter.flush()
 	_connection.flush()
@@ -233,7 +231,9 @@ func _receive(bytes: PackedByteArray) -> void:
 			else:
 				accepted = true
 		NetMessages.TYPE_TICK:
-			_store_tick(message)
+			var problem: String = lockstep.store_tick(message)
+			if not problem.is_empty():
+				error = problem
 		NetSessionMessages.TYPE_WELCOME:
 			own_ship = message["ship"]
 			rejoin_token = message["token"]
@@ -242,38 +242,16 @@ func _receive(bytes: PackedByteArray) -> void:
 		NetSessionMessages.TYPE_STATE:
 			_take_state(message["tick"], message["state"])
 		NetSessionMessages.TYPE_SHIP_LOST:
-			_relayed.lose(message["tick"], message["ship"])
+			lockstep.lose(message["tick"], message["ship"])
 		NetMessages.TYPE_STATE_HASH:
-			_hashes.host(message["tick"], message["hash"])
+			lockstep.hashes.host(message["tick"], message["hash"])
 		NetSessionMessages.TYPE_HEAD:
 			heads.take(message["ship"], message["sequence"], message["direction"], message["map_held"])
 
 
-func _store_tick(message: Dictionary) -> void:
-	var tick: int = message["tick"]
-	var inputs: Array[ShipInput] = message["inputs"]
-	if tick < sim.tick or inputs.size() != sim.ships.size():
-		error = "host relayed %d ships for tick %d while this client is at %d with %d ships" \
-				% [inputs.size(), tick, sim.tick, sim.ships.size()]
-		return
-	for ship: int in inputs.size():
-		_relayed.put(tick, ship, inputs[ship])
-
-
-func _step_ready_ticks() -> int:
-	var stepped: int = 0
-	while _relayed.is_complete(sim.tick):
-		var inputs: Array[ShipInput] = _relayed.take(sim.tick)
-		for ship: int in _relayed.take_losses(sim.tick):
-			NetSlots.lose_ship(sim, ship)
-		sim.step(inputs)
-		_last_applied = inputs
-		if agreed_tick.is_valid():
-			agreed_tick.call(self)
-		stepped += 1
-		if sim.tick % NetHost.HASH_INTERVAL == 0:
-			_hashes.own(sim.tick, sim.state_hash())
-	return stepped
+func _on_agreed_step() -> void:
+	if agreed_tick.is_valid():
+		agreed_tick.call(self)
 
 
 ## The agreed state after a rejoin: everything before it is the host's.
@@ -281,12 +259,11 @@ func _take_state(tick: int, state: PackedByteArray) -> void:
 	if not _awaiting_state:
 		error = "host sent a state this client did not ask for"
 		return
-	var problem: String = SimWire.decode(state, sim)
-	if not problem.is_empty() or sim.tick != tick:
-		error = "the host's state for tick %d could not be read: %s" % [tick, problem]
+	var problem: String = lockstep.take_state(tick, state)
+	if not problem.is_empty():
+		error = problem
 		return
 	_awaiting_state = false
-	_hashes.clear_waiting()
 	rejoined_at = tick
 	_next_send_tick = tick
 	if prediction != null:

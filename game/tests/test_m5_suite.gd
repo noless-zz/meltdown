@@ -3,13 +3,15 @@ extends RefCounted
 ## The m5 acceptance suites (#2311, PRF-9, G5): `m5` hosts four players inside
 ## the running game for a few minutes (`coop_host`), and the manual `m5_soak`
 ## does it for 30 minutes at 150 ms and 2% loss (`coop_soak`). Off the headset
-## the session is judged and the frame times are skipped.
+## the session is judged and the frame times are skipped. The suite's other
+## step, `coop_other_ships` (#2306), is `test_m5_coop_steps.gd`'s.
 
 const SUITE: String = "m5"
 const SOAK: String = "m5_soak"
 const TIME_LIMIT_MSEC: int = 20000
 const FRAME_MSEC: int = 16
 const RUN_FRAME_LIMIT: int = 200000
+const HOST_STEP: String = "host_four_players"
 const Check := preload("res://acceptance/checks/coop_host_check.gd")
 
 
@@ -17,7 +19,9 @@ func test_the_suites_list_the_hosting_and_soak_steps() -> String:
 	var suites: Array[AcceptanceSuite] = AcceptanceSuite.load_named(SUITE)
 	if suites.size() != 1 or suites[0].error != "" or suites[0].manual_only:
 		return "the m5 suite did not load as a nightly suite"
-	if suites[0].steps.size() != 1 or not suites[0].steps[0].has_check(Check.CHECK_HOST):
+	var hosting: Array[AcceptanceStep] = suites[0].steps.filter(
+			func(step: AcceptanceStep) -> bool: return step.id == HOST_STEP)
+	if hosting.size() != 1 or not hosting[0].has_check(Check.CHECK_HOST):
 		return "m5 does not host four players"
 	var soak: Array[AcceptanceSuite] = AcceptanceSuite.load_named(SOAK)
 	if soak.size() != 1 or soak[0].error != "" or not soak[0].manual_only:
@@ -93,7 +97,9 @@ func test_the_m5_suite_runs_headless_with_the_frames_skipped() -> String:
 	var main: Node = (load("res://main.tscn") as PackedScene).instantiate()
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
-	runner.setup(main, AcceptanceSuite.load_named(SUITE), null)
+	var suite: AcceptanceSuite = AcceptanceSuite.load_named(SUITE)[0]
+	suite.steps.assign(suite.steps.filter(func(step: AcceptanceStep) -> bool: return step.id == HOST_STEP))
+	runner.setup(main, [suite] as Array[AcceptanceSuite], null)
 	var frames: int = 0
 	while not runner.finished and frames < RUN_FRAME_LIMIT:
 		runner.process_frame()
