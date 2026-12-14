@@ -25,6 +25,13 @@ extends RefCounted
 ## picks that, and nothing moves the camera (ARC-3). Without a camera there is
 ## no scene and only the walk holds the cover. A hop between stations
 ## (#1772, `HubHop`) hands its own cover in through `cover`, shown on the same quad.
+##
+## Between the glow and the fade the launch shows the hangar iris opening onto
+## the mine (#2364, RUN-3): `ExitIrisLaunch`, stood at the pilot's head as he
+## presses Launch and still from then on, comes up over the room as the room
+## goes under its cover, its blades open, and it fades into the colour. On
+## every preset it is the same still view; nothing moves the camera (CMF-3,
+## CMF-8), and the launch that runs once dark is the same (ARC-3).
 
 const ROOM_OVERLAY_NAME: String = "HubFadeOverlay"
 
@@ -37,6 +44,8 @@ var view_overlay: FadeOverlay = null
 var sound: LaunchSound = null
 ## The docking scene shown while the base is made ready (#1826); null without a camera and room.
 var dock: DockScene = null
+## The still view of the hangar iris opening at launch (#2364); null without a camera.
+var iris_view: ExitIrisLaunch = null
 
 var _ship: ShipModel = null
 var _camera: Node3D = null
@@ -80,6 +89,8 @@ func attach(camera: Node3D, room: HubRoom) -> void:
 	if _camera != null and room != null and dock == null and _camera.get_parent() != null:
 		dock = DockScene.new()
 		_camera.get_parent().add_child(dock)
+		iris_view = ExitIrisLaunch.new({}, HubRoom.LAYER_BIT)
+		_camera.get_parent().add_child(iris_view)
 	if room != null and room.ship() != null and _ship == null:
 		_ship = room.ship()
 		sound = LaunchSound.new()
@@ -104,6 +115,8 @@ func start() -> bool:
 		return false
 	_floor = 0.0
 	_end_dock()
+	if iris_view != null:
+		iris_view.start(_camera.transform)
 	if sound != null:
 		sound.sound()
 	_show()
@@ -141,7 +154,7 @@ func is_launching() -> bool:
 
 ## The fade's opacity this frame, 0..1.
 func alpha() -> float:
-	return maxf(maxf(fade.alpha(), _floor), cover)
+	return maxf(maxf(fade.cover(), _floor), cover)
 
 
 ## Whether the arrival's cover is being held above the fade's own.
@@ -166,6 +179,8 @@ func _show() -> void:
 	var shown: float = alpha()
 	if docking():
 		dock.show_at(_floor)  # Fades out as the room fades in.
+	if iris_view != null:
+		iris_view.show_at(fade.iris(), fade.scene_alpha())
 	if room_overlay != null:
 		room_overlay.set_color(fade.color)
 		room_overlay.set_alpha(shown)
