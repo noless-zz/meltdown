@@ -29,6 +29,7 @@ const SAMPLE_RESULTS: Dictionary = {
 	DevMenuSpec.KIND_LABELS: LabelSetting.PREFIX + LabelSetting.HIDDEN,
 	DevMenuSpec.KIND_ACCEL: DevMenuAccelVignette.PREFIX + DevMenuAccelVignette.OFF,
 	DevMenuSpec.KIND_ACCEL_STRENGTH: DevMenuValueAccelStrength.PREFIX + "70",
+	DevMenuSpec.KIND_ROCK_SOFTEN: DevMenuRockSoften.PREFIX + DevMenuRockSoften.OFF,
 }
 
 

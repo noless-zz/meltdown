@@ -58,3 +58,20 @@ uniform float fine_fade_floor = 1.0;
 uniform float fine_fade_smooth = 0.5;
 // How much of the veins and dots shows now, 1 at rest (`WallDetailFade`).
 uniform float fine_detail = 1.0;
+// Rock soften (#2274, CMF-1, GFX-6, `WallDetailFade.rock_detail`): a dev test,
+// 0 unless its switch is on. Lowers rock grain, dents, strata and veins in
+// fast flight, more at the edges of each eye's view; metal plates keep theirs.
+// It weakens detail in the material and reads nothing from the screen.
+uniform float rock_soften = 0.0;
+const float ROCK_CENTRE = 0.35;
+const float ROCK_EDGE_FROM = 0.3;
+const float ROCK_EDGE_TO = 0.9;
+
+// The share of rock detail kept at `screen_uv` (0..1 across this eye's view).
+float rock_keep(vec2 screen_uv, bool metal) {
+	if (metal || rock_soften <= 0.0) {
+		return 1.0;
+	}
+	float edge = smoothstep(ROCK_EDGE_FROM, ROCK_EDGE_TO, length(screen_uv * 2.0 - 1.0));
+	return 1.0 - clamp(rock_soften, 0.0, 1.0) * mix(ROCK_CENTRE, 1.0, edge);
+}

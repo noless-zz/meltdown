@@ -10,6 +10,7 @@ extends RefCounted
 var frames: AcceptanceFrameBudgetCheck = null
 var cpu_parts: AcceptanceCpuParts = null  # A frame_budget step's CPU split, on every platform (#1855).
 var warm: AcceptanceFrameWarm = null  # A frame_budget step's shader warm-up in its settle frames (#1953).
+var perf: AcceptancePerfNotices = null  # A frame_budget step's performance levels and notices (#2239).
 var comfort: AcceptanceComfortCheck = null
 var view: AcceptanceViewFlatCheck = null
 var flight: AcceptanceFlightTestCheck = null
@@ -23,6 +24,7 @@ var map_markers: AcceptanceMapMarkersCheck = null  # The held map's exit and rea
 var vignette: AcceptanceVignetteCheck = null  # The comfort vignette shown (#850), or null.
 var lights: AcceptanceLightsSampler = null  # The lights in view on each frame (#1525), or null.
 var map_place: AcceptanceMapPlace = null  # The map's place for the step (#1712), or null.
+var rock_soften: AcceptanceRockSoften = null  # The rock soften test's switch before the step (#2274), or null.
 ## Script errors logged before the step started, set by the runner once the
 ## samplers above exist; no_script_errors counts the rest.
 var errors_at_start: int = 0
@@ -94,6 +96,7 @@ func _frame_budget(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 		step, frames, measurements)
 	if warm != null: warm.report(measurements)
 	if cpu_parts != null: cpu_parts.over_budget.log_step(step, runner.main, measurements)  # #1953.
+	if perf != null: verdict = [verdict[0], "%s; %s" % [verdict[1], perf.report(measurements)]]
 	return verdict if cpu_parts == null else [verdict[0], "%s; %s" % [verdict[1], cpu_parts.report(measurements)]]
 
 

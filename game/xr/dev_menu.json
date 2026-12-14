@@ -20,6 +20,7 @@
 		{"kind": "map_turn", "label": "Map turn", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "render_scale", "label": "Render scale", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "skin", "label": "Skin", "places": ["mine", "base", "shaft", "end"]},
+		{"kind": "rock_soften", "label": "Rock soften test", "places": ["mine"]},
 		{"kind": "labels", "label": "Controller labels", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "checklist", "label": "Test checklist", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "close", "label": "Close", "places": ["mine", "base", "shaft", "end"]}
@@ -28,7 +29,7 @@
 		{"label": "Comfort", "entries": ["comfort", "break", "refresh", "swivel", "auto_level", "accel_vignette", "accel_strength", "foveation"]},
 		{"label": "Controls", "entries": ["controls", "hands", "pitch", "labels"]},
 		{"label": "Mine", "entries": ["level", "restart", "return", "flight_test"]},
-		{"label": "Display", "entries": ["map_place", "map_turn", "render_scale", "skin"]}
+		{"label": "Display", "entries": ["map_place", "map_turn", "render_scale", "skin", "rock_soften"]}
 	],
 	"icons": {
 		"back": "menu/back",
@@ -55,6 +56,7 @@
 			"map_turn": "menu/map_turn",
 			"render_scale": "menu/render_scale",
 			"skin": "menu/skin",
+			"rock_soften": "menu/rock_soften",
 			"checklist": "menu/checklist",
 			"close": "menu/close"
 		}
