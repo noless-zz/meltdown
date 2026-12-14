@@ -51,7 +51,7 @@ func _iris(marker: ExitMarker) -> ExitIris:
 
 ## The two materials the pack dresses: the blades' and the ring's.
 func _dressed(marker: ExitMarker) -> Array[ShaderMaterial]:
-	return [(_iris(marker).blades.multimesh.mesh as BoxMesh).material as ShaderMaterial,
+	return [_iris(marker).material,
 			marker.ring.material_override as ShaderMaterial]
 
 

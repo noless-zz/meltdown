@@ -92,20 +92,20 @@ func test_the_test_picture_stands_upright_at_the_top_of_the_ring() -> String:
 
 ## On a blade's broad faces, seen from the mine side or from behind, the test
 ## picture reads as drawn by `SkinObjectUV` in the blade's own space, at the
-## slot's size: a blade is drawn unscaled, so its box is in metres.
+## slot's size: a blade is drawn unscaled, so its mesh is in metres.
 func test_the_test_picture_reads_right_on_a_blade() -> String:
 	var iris: ExitIris = ExitIris.new()
 	var checker: ObjectUVTest = ObjectUVTest.new()
 	var tile: float = float(Skins.slot_list()["targets"][Skins.EXIT_TARGET]["tile_m"])
 	var picture: Image = SkinTestImage.image()
 	var problem: String = ""
-	var box: BoxMesh = iris.blades.multimesh.mesh as BoxMesh
+	var thickness: float = float(iris.look["blade_thickness_m"])
 	for index: int in iris.blades.multimesh.instance_count:
 		var placed: Basis = iris.blades.multimesh.get_instance_transform(index).basis
 		if problem == "" and not placed.get_scale().is_equal_approx(Vector3.ONE):
 			problem = "blade %d is drawn scaled %s" % [index, placed.get_scale()]
 	for facing: Vector3 in [Vector3.FORWARD, Vector3.BACK]:
-		var at: Vector3 = facing * box.size.z / 2.0
+		var at: Vector3 = facing * thickness / 2.0
 		if problem == "":
 			problem = checker._seen_reads_right(picture, at, facing, checker._viewer(facing), tile,
 					"blade face %s" % facing)

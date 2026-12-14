@@ -3,8 +3,9 @@ extends Node3D
 
 ## The carrier's hangar door at the exit (#1887, RUN-3, CRW-2, GFX-2, CMF-3,
 ## PRF-2, NAM-3): a pressure iris of overlapping metal blades standing in the
-## exit ring, which stays as its rim. It is an original design: flat blades,
-## each turning about its own pin on the rim.
+## exit ring, which stays as its rim. It is an original design: curved blades
+## (`ExitIrisBlade`), each turning about its own pin on the rim, which close to
+## a round opening and shut over the whole ring (#2230).
 ##
 ## At a level's start it is already open far enough that the ship has passed
 ## it, finishes opening behind the ship over the first seconds, then closes
@@ -19,9 +20,16 @@ extends Node3D
 ##
 ## It is handed a pose, the session's phase and its times, and reads and
 ## writes nothing of the simulation (MP-2). Every blade is one instance of one
-## box in a single `MultiMesh`: one draw call, a hundred-odd triangles and no
-## light (PRF-2). Its look and times come from `exit_iris.json` (ARC-4). A
-## skin pack's `exit` target dresses the blades' metal (`ExitSkin`, #1989).
+## curved blade mesh in a single `MultiMesh`: one draw call, at most a few
+## hundred triangles and no light (PRF-2). Its look, shape and times come from
+## `exit_iris.json` (ARC-4). A skin pack's `exit` target dresses the blades'
+## metal (`ExitSkin`, #1989).
+##
+## The iris point lies on the wall face, and the wall is on the iris's +Z
+## side, behind the ship's start. The blades are stacked in front of it, on
+## the mine side (-Z), the rearmost `wall_clearance_m` off the face: stacked
+## round the face, as they were before #2230, half of them were inside the
+## rock and only half the iris was drawn.
 
 enum Phase {
 	## The level is being flown and the reactor lives: shut after the launch.
@@ -35,8 +43,6 @@ enum Phase {
 
 const NODE_NAME: String = "ExitIris"
 const BLADES_NAME: String = "Blades"
-## Each box has six faces of two triangles.
-const TRIANGLES_PER_BLADE: int = 12
 
 ## The comfort preset's ask: close only once the view is dark.
 var close_in_fade: bool = false
@@ -47,6 +53,10 @@ var phase: Phase = Phase.STARTED
 var blades: MultiMeshInstance3D
 var radius: float
 var look: Dictionary
+## The blades' material, which a skin pack dresses.
+var material: ShaderMaterial
+## One blade's outline in its own space, pin at the origin (`ExitIrisBlade`).
+var outline: PackedVector2Array
 
 
 func _init(ring_radius: float = float(EscapeCueLook.shared()["exit_ring_radius_m"]),
@@ -56,13 +66,11 @@ func _init(ring_radius: float = float(EscapeCueLook.shared()["exit_ring_radius_m
 	look = p_look
 	# Lit metal a skin pack's `exit` target dresses in each blade's own space
 	# (#1989); how open the iris stands is the blades' turn, never the pack's.
-	var material: ShaderMaterial = ExitSkin.blade_material(look)
-	var box: BoxMesh = BoxMesh.new()
-	box.size = Vector3(blade_length(), blade_width(), float(look["blade_thickness_m"]))
-	box.material = material
+	material = ExitSkin.blade_material(look)
+	outline = ExitIrisBlade.outline(radius, look)
 	var multimesh: MultiMesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = box
+	multimesh.mesh = ExitIrisBlade.mesh(outline, float(look["blade_thickness_m"]), material)
 	multimesh.instance_count = int(look["blade_count"])
 	blades = MultiMeshInstance3D.new()
 	blades.name = BLADES_NAME
@@ -96,38 +104,34 @@ func show_openness(p_openness: float) -> void:
 		blades.multimesh.set_instance_transform(i, blade_transform(i, blade_angle_deg))
 
 
-func blade_length() -> float:
-	return radius * float(look["blade_length_ratio"])
-
-
-func blade_width() -> float:
-	return radius * float(look["blade_width_ratio"])
-
-
-## Blade `index`'s box placed in the iris's space at `angle_deg`. The blade
-## turns about its pin on the rim; at 0 its long edge points at the centre, at
-## 90 it lies along the rim outside the opening. Blades step along the axis by
-## the gap so that none cuts through another.
+## Blade `index` placed in the iris's space at `angle_deg`. The blade turns
+## about its pin on the rim; at 0 its leading edge leaves the pin towards the
+## centre, at 90 it lies along the rim outside the opening. Blades step along
+## the axis by the gap so that none cuts through another, all on the mine side
+## of the wall: the rearmost's back face `wall_clearance_m` in front of it.
 func blade_transform(index: int, angle_deg: float) -> Transform3D:
 	var count: int = int(look["blade_count"])
 	var pin_angle: float = TAU * float(index) / float(count)
 	var pin: Vector3 = Vector3(cos(pin_angle), sin(pin_angle), 0.0) * radius
 	var along: float = pin_angle + PI - deg_to_rad(angle_deg)
-	var step: float = float(look["blade_thickness_m"]) + float(look["blade_gap_m"])
-	var depth: float = (float(index) - float(count - 1) / 2.0) * step
 	var turned: Basis = Basis(Vector3.BACK, along)
-	# The blade spans the side of its long edge that is outward when open,
-	# the box's local -Y once turned.
-	var centre: Vector3 = turned * Vector3(blade_length() / 2.0, -blade_width() / 2.0, 0.0)
-	return Transform3D(turned, pin + centre + Vector3(0.0, 0.0, depth))
+	return Transform3D(turned, pin + Vector3(0.0, 0.0, blade_depth(index)))
 
 
-## Blade `index`'s four corners in the iris's plane at `angle_deg`.
-func blade_corners(index: int, angle_deg: float) -> PackedVector2Array:
+## How far blade `index`'s middle stands along the iris's axis: negative, in
+## front of the wall, the first blade nearest it.
+func blade_depth(index: int) -> float:
+	var thickness: float = float(look["blade_thickness_m"])
+	var step: float = thickness + float(look["blade_gap_m"])
+	return -(float(look["wall_clearance_m"]) + thickness / 2.0 + float(index) * step)
+
+
+## Blade `index`'s outline in the iris's plane at `angle_deg`.
+func blade_outline(index: int, angle_deg: float) -> PackedVector2Array:
 	var placed: Transform3D = blade_transform(index, angle_deg)
 	var corners: PackedVector2Array = []
-	for local: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5)]:
-		var point: Vector3 = placed * Vector3(local.x * blade_length(), local.y * blade_width(), 0.0)
+	for local: Vector2 in outline:
+		var point: Vector3 = placed * Vector3(local.x, local.y, 0.0)
 		corners.append(Vector2(point.x, point.y))
 	return corners
 
@@ -136,7 +140,7 @@ func blade_corners(index: int, angle_deg: float) -> PackedVector2Array:
 ## any blade comes to the iris's axis. Every blade is the same turned about
 ## the axis, so the first one decides.
 func aperture_m(angle_deg: float) -> float:
-	var corners: PackedVector2Array = blade_corners(0, angle_deg)
+	var corners: PackedVector2Array = blade_outline(0, angle_deg)
 	if Geometry2D.is_point_in_polygon(Vector2.ZERO, corners):
 		return 0.0
 	var nearest: float = INF
@@ -149,7 +153,7 @@ func aperture_m(angle_deg: float) -> float:
 
 ## Triangles the iris draws.
 func triangle_count() -> int:
-	return blades.multimesh.instance_count * TRIANGLES_PER_BLADE
+	return blades.multimesh.instance_count * ExitIrisBlade.triangle_count(look)
 
 
 ## The blades' angle for `p_openness`, 0 closed to 1 open.

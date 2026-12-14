@@ -25,7 +25,7 @@ func _look_with(key: String, value: Variant) -> Dictionary:
 func _nearest_blade(iris: ExitIris, angle_deg: float) -> float:
 	var nearest: float = INF
 	for index: int in iris.blades.multimesh.instance_count:
-		var corners: PackedVector2Array = iris.blade_corners(index, angle_deg)
+		var corners: PackedVector2Array = iris.blade_outline(index, angle_deg)
 		if Geometry2D.is_point_in_polygon(Vector2.ZERO, corners):
 			return 0.0
 		for i: int in corners.size():
@@ -63,8 +63,15 @@ func _angles(iris: ExitIris) -> String:
 	iris.show_openness(1.0)
 	if iris.blade_angle_deg != 90.0 or absf(iris.aperture_m(90.0) - RADIUS) > SLACK:
 		return "open, the blades leave %.3f m clear, not the ring's %.3f m" % [iris.aperture_m(90.0), RADIUS]
+	# Opening, the clear circle only grows, from nothing shut to the ring open.
+	var last: float = -1.0
+	for step: int in 21:
+		var clear: float = iris.aperture_m(ExitIris.angle_for(float(step) / 20.0, look))
+		if clear < last - SLACK:
+			return "opening past %.2f the clear circle shrank, %.3f to %.3f m" % [float(step) / 20.0, last, clear]
+		last = clear
 	var half: float = iris.aperture_m(ExitIris.angle_for(0.5, look))
-	if absf(half - RADIUS * sin(deg_to_rad(37.5))) > SLACK:
+	if half <= 0.0 or half >= RADIUS:
 		return "half open, the blades leave %.3f m clear" % half
 	if iris.aperture_m(float(look["closed_deg"])) != 0.0 or _nearest_blade(iris, float(look["closed_deg"])) != 0.0:
 		return "closed, the blades leave the centre open"
@@ -194,13 +201,16 @@ func test_it_costs_one_mesh_no_light_and_does_not_flash() -> String:
 	var lights: Array[Node] = iris.find_children("*", "Light3D", true, false)
 	# Lit metal a skin pack dresses (#1989): the object shader, which draws no
 	# glow of its own and is shaded per pixel.
-	var material: ShaderMaterial = (iris.blades.multimesh.mesh as BoxMesh).material as ShaderMaterial
+	var material: ShaderMaterial = iris.material
 	var code: String = material.shader.code if material != null else ""
 	var problem: String = ""
-	if iris.triangle_count() > 400 or iris.blades.multimesh.mesh.get_faces().size() / 3 != ExitIris.TRIANGLES_PER_BLADE:
+	if iris.triangle_count() > 400 \
+			or iris.blades.multimesh.mesh.get_faces().size() / 3 != ExitIrisBlade.triangle_count(iris.look):
 		problem = "the iris draws %d triangles" % iris.triangle_count()
 	elif meshes.size() != 1 or not lights.is_empty():
 		problem = "the iris has %d meshes and %d lights" % [meshes.size(), lights.size()]
+	elif iris.blades.multimesh.mesh.surface_get_material(0) != material:
+		problem = "the blade mesh is not drawn in the iris's material"
 	elif material.shader != WeaponSkin.SHADER or code.contains("unshaded") \
 			or material.get_shader_parameter("skin_use_emission") == true:
 		problem = "the blades glow or are unshaded instead of lit metal (GFX-2)"
