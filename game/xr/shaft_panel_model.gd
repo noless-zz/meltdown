@@ -31,6 +31,9 @@ var gauges: Array[Array] = []
 var shaft_count: int = 0
 ## Index of the highlighted shaft.
 var highlight: int = 0
+## The level that comes next, the run's level count and its depth
+## (`ShaftPanelProgress.place_of`, #2371); zero shows no marks.
+var place: Vector3i = Vector3i.ZERO
 
 var _pointed: String = ""
 

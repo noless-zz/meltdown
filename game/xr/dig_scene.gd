@@ -23,6 +23,9 @@ extends Node3D
 ## `res://xr/dig_scene.json` holds the times (`DigMotion`), the sizes in
 ## metres, the readout's words and the colours; `still_presets` are the
 ## comfort presets on which the hangar holds still.
+##
+## Over the readout a `ShaftPanelProgress` shows which level the carrier digs
+## down to, of how many (#2371); `progress` in the file places and words it.
 
 const NODE_NAME: String = "DigScene"
 const DEFAULT_FILE: String = "res://xr/dig_scene.json"
@@ -62,6 +65,7 @@ var _content: Node3D = null
 var _strips: Array[MeshInstance3D] = []
 var _readout: Label3D = null
 var _fill: MeshInstance3D = null
+var _progress: ShaftPanelProgress = null
 
 
 func _init(p_look: Dictionary = {}) -> void:
@@ -97,18 +101,28 @@ static func load_file(path: String = DEFAULT_FILE) -> Dictionary:
 		return _fallback("%s: readout_format must hold %%d for the depth" % path)
 	if float(values["port_half_width_m"]) >= float(values["hangar_half_width_m"]):
 		return _fallback("%s: the port is wider than the hangar" % path)
+	var progress: Dictionary = ShaftPanelProgress.parse(values.get("progress"))
+	if progress.has("error"):
+		return _fallback("%s: %s" % [path, progress["error"]])
+	if (progress["position_m"] as Vector3).length() < float((RANGES["port_distance_m"] as Array)[0]):
+		return _fallback("%s: progress.position_m is nearer than the shaft panel" % path)
+	values["progress"] = progress
 	return values
 
 
 static func _fallback(why: String) -> Dictionary:
 	return {"error": why, "still_presets": [1.0], "readout_format": "DEPTH %d", "min_seconds": 2.5,
 		"arrive_seconds": 2.0, "rock_speed_mps": 1.5, "rock_spacing_m": 1.2, "rock_strip_count": 8,
-		"judder_m": 0.01, "judder_hz": 3.0, "hangar_half_width_m": 2.5, "floor_y_m": -1.2, "roof_y_m": 1.8,
+		"judder_m": 0.01, "judder_hz": 3.0, "hangar_half_width_m": 2.5, "floor_y_m": -1.2, "roof_y_m": 2.2,
 		"port_distance_m": 4.0, "port_half_width_m": 1.4, "port_half_height_m": 0.8, "rock_behind_m": 0.8,
 		"readout_y_m": 1.2, "readout_font_size": 96, "readout_pixel_size": 0.002, "gauge_width_m": 1.2,
 		"wall_color": Color(0.1, 0.11, 0.13), "frame_color": Color(0.55, 0.42, 0.18),
 		"rock_color": Color(0.32, 0.24, 0.18), "seam_color": Color(0.12, 0.08, 0.06),
-		"readout_color": Color(0.95, 0.75, 0.3), "gauge_color": Color(0.95, 0.75, 0.3)}
+		"readout_color": Color(0.95, 0.75, 0.3), "gauge_color": Color(0.95, 0.75, 0.3),
+		"progress": ShaftPanelProgress.parse({"text": "LEVEL {level} OF {count}", "position_m": [0.0, 1.55, -3.55],
+			"pip_size_m": 0.1, "pip_step_m": 0.22, "row_width_m": 2.2, "next_scale": 1.5, "text_drop_m": 0.15,
+			"font_size": 48, "pixel_size": 0.002, "done_color": [0.95, 0.75, 0.3], "next_color": [1.0, 0.95, 0.7],
+			"ahead_color": [0.3, 0.26, 0.2], "rail_color": [0.2, 0.17, 0.12], "text_color": [0.95, 0.75, 0.3]})}
 
 
 ## Whether comfort preset `preset` keeps the hangar still.
@@ -117,12 +131,15 @@ func still_for(preset: int) -> bool:
 
 
 ## Starts the dig from depth `from_depth` to `to_depth` in front of `eye` (the
-## head in the rig), level and turned only about the vertical.
-func start(preset: int, eye: Transform3D, from_depth: int, to_depth: int) -> void:
+## head in the rig), level and turned only about the vertical. `place` is the
+## level dug down to, the run's level count and its depth
+## (`ShaftPanelProgress.place_of`); zero shows no level marks.
+func start(preset: int, eye: Transform3D, from_depth: int, to_depth: int, place: Vector3i = Vector3i.ZERO) -> void:
 	var forward: Vector3 = -eye.basis.z
 	var yaw: float = atan2(-forward.x, -forward.z) if Vector2(forward.x, forward.z).length() > 0.001 else 0.0
 	transform = Transform3D(Basis(Vector3.UP, yaw), eye.origin)
 	motion.start(still_for(preset), from_depth, to_depth)
+	_progress.show_place(place)
 	show_frame()
 
 
@@ -167,11 +184,18 @@ func readout_text() -> String:
 	return _readout.text
 
 
+## The run's level marks over the readout.
+func progress() -> ShaftPanelProgress:
+	return _progress
+
+
 ## Every drawn piece's distance from the head, nearest first; for tests.
 func piece_distances() -> PackedFloat32Array:
 	var found: Array[float] = []
 	for child: Node in _content.get_children():
-		found.append((child as Node3D).position.length())
+		# The level marks' node sits at the origin; its pieces are placed in the hangar's space.
+		for piece: Node in (child.get_children() if child == _progress else [child]):
+			found.append((piece as Node3D).position.length())
 	found.sort()
 	return PackedFloat32Array(found)
 
@@ -230,6 +254,8 @@ func _build() -> void:
 	_readout.render_priority = RENDER_PRIORITY
 	_readout.position = Vector3(0.0, readout_y, port_z + 0.4)
 	_content.add_child(_readout)
+	_progress = ShaftPanelProgress.new(look["progress"])
+	_content.add_child(_progress)
 
 
 func _piece(piece_name: String, size: Vector3, at: Vector3, material: StandardMaterial3D) -> MeshInstance3D:
