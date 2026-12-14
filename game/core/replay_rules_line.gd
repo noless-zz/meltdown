@@ -38,7 +38,7 @@ const REPAIRS_KEY: String = "repairs"
 const REPAIRS_VERSION: int = 26
 
 
-## The format version `replay.to_text()` writes; an alarm line (#1342) or a crew line (#1386) needs a later one.
+## The format version `replay.to_text()` writes; an alarm line (#1342), a crew line (#1386) or a pods line (#2392) needs a later one.
 static func format_version(replay: Replay) -> int:
 	var version: int = VERSION if replay.component_rules != null or replay.rescue_rules != null else PLAIN_VERSION
 	if _grants(replay.component_rules):
@@ -46,7 +46,8 @@ static func format_version(replay: Replay) -> int:
 	if replay.component_rules != null and not replay.component_rules.repairs.is_empty():
 		version = REPAIRS_VERSION
 	return maxi(maxi(version, ReplayAlarmLine.format_version(replay)),
-		maxi(ReplayCrewLine.format_version(replay), ReplayRollsLine.format_version(replay)))
+		maxi(maxi(ReplayCrewLine.format_version(replay), ReplayRollsLine.format_version(replay)),
+			ReplayPodsLine.format_version(replay)))
 
 
 static func lines(replay: Replay) -> PackedStringArray:
@@ -71,6 +72,7 @@ static func lines(replay: Replay) -> PackedStringArray:
 	out.append_array(ReplayAlarmLine.lines(replay))
 	out.append_array(ReplayCrewLine.lines(replay))
 	out.append_array(ReplayRollsLine.lines(replay))
+	out.append_array(ReplayPodsLine.lines(replay))
 	return out
 
 
@@ -83,6 +85,7 @@ static func apply(replay: Replay, sim: Sim) -> void:
 	ReplayAlarmLine.apply(replay, sim)
 	ReplayCrewLine.apply(replay, sim)
 	ReplayRollsLine.apply(replay, sim)
+	ReplayPodsLine.apply(replay, sim)
 
 
 ## A robot type's drop table as its data file writes it, for the robot line.

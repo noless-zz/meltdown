@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## Where the dev menu opens at the home base (#1548, CRW-2, CMF-8, ARC-4):
-## in front of the seat, clear of every station screen at rest and in use,
+## above the stations on the head's heading (it follows the view, owner's
+## request); looking along the seat, clear of every station screen at rest and in use,
 ## with its tallest list, at every comfort preset; its row text reads at the
 ## base screens' limit and the whole plate sits within the view straight
 ## ahead. Elsewhere it still opens where the head looks.
@@ -10,6 +11,8 @@ extends RefCounted
 const SEAT: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(25.0)), Vector3(0.3, 1.1, -0.2))
 ## A head looking well down and to the side, at the stations.
 static var HEAD: Transform3D = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-35.0), deg_to_rad(40.0), 0.0)), Vector3(0.3, 1.1, -0.2))
+## A head on the seat's heading, looking well down at the stations.
+static var LOOK_DOWN: Transform3D = Transform3D(SEAT.basis * Basis(Vector3.RIGHT, deg_to_rad(-35.0)), SEAT.origin)
 const PRESETS: Array[int] = [1, 2, 3, 4]
 
 
@@ -32,9 +35,9 @@ static func _menu(rig: Node3D) -> DevMenu:
 	return rig.get_node(DevMenu.NODE_NAME) as DevMenu
 
 
-static func _open(menu: DevMenu, place: String, preset: int) -> void:
+static func _open(menu: DevMenu, place: String, preset: int, head: Transform3D = LOOK_DOWN) -> void:
 	menu.model.place = place
-	menu.place(HEAD)
+	menu.place(head)
 	menu.open("", "", false, false, preset)
 
 
@@ -81,15 +84,20 @@ func test_a_bad_file_names_its_field_and_keeps_the_built_in_place() -> String:
 	return ""
 
 
-func test_at_the_base_the_menu_opens_in_front_of_the_seat_whatever_the_head_does() -> String:
+func test_at_the_base_the_menu_opens_on_the_heads_heading_whatever_its_pitch() -> String:
 	var rig: Node3D = _base()
 	var menu: DevMenu = _menu(rig)
 	_open(menu, DevMenuPlaces.BASE, 2)
 	var want: Transform3D = menu.base_place.placement(SEAT)
 	var got: Transform3D = menu.transform
+	_open(menu, DevMenuPlaces.BASE, 2, HEAD)  # Turned 15 degrees off the seat, looking down.
+	var turned_want: Transform3D = menu.base_place.placement(Transform3D(Basis(Vector3.UP, deg_to_rad(40.0)), SEAT.origin))
+	var turned: Transform3D = menu.transform
 	rig.free()
 	if not got.is_equal_approx(want):
-		return "at the base the menu is at %s, not %s in front of the seat" % [got, want]
+		return "on the seat's heading the menu is at %s, not %s in front of the seat" % [got, want]
+	if not turned.is_equal_approx(turned_want):
+		return "turned, the menu is at %s, not %s on the head's heading" % [turned, turned_want]
 	var ahead: Vector3 = SEAT.affine_inverse() * want.origin
 	if ahead.z >= 0.0:
 		return "the base place is not ahead of the seat: %s" % ahead
@@ -102,7 +110,7 @@ func test_elsewhere_or_without_a_room_it_opens_where_the_head_looks() -> String:
 		if place == DevMenuPlaces.BASE:
 			rig.get_node(HubRoom.NODE_NAME).visible = false  # The room did not show.
 		var menu: DevMenu = _menu(rig)
-		_open(menu, place, 2)
+		_open(menu, place, 2, HEAD)
 		var want: Transform3D = DevMenu.placement(HEAD, menu.model.spec.distance_m, menu.model.spec.offset_m)
 		var got: Transform3D = menu.transform
 		rig.free()

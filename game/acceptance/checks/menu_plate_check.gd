@@ -13,7 +13,8 @@ extends RefCounted
 ## the room (`hub_room_check.gd`). Then, at each comfort preset in turn, a tap
 ## opens the menu at the base and A opens its first section, the tallest list.
 ## The plate must be opaque, clear of every station screen as seen from the
-## seat, its row text at least the base screens' `min_text_deg` tall and its
+## seat, read from the seat's eye point on the head's heading (the menu follows
+## the view, owner's request), its row text at least the base screens' `min_text_deg` tall and its
 ## corners within the base place's `max_view_deg` (`DevMenuBaseView`). Every
 ## node drawn over everything that falls behind the plate must be hidden
 ## (`DevMenuCover`). A screenshot is saved (skipped headless). A tap closes it:
@@ -101,7 +102,7 @@ static func judge_preset(runner: AcceptanceRunner, step_id: String, menu: DevMen
 ## Why the open menu at the base does not stand clear and read; "" when it does.
 static func _look_problem(menu: DevMenu, hub: HubWiring, top: Node) -> String:
 	var rig: Node = menu.get_parent()
-	var seat: Transform3D = hub.room.transform
+	var seat: Transform3D = _view_seat(menu, hub)
 	var plate: MeshInstance3D = menu.plate()
 	var material: BaseMaterial3D = plate.material_override as BaseMaterial3D
 	if not plate.visible or material == null or material.albedo_color.a < 1.0:
@@ -122,9 +123,15 @@ static func _look_problem(menu: DevMenu, hub: HubWiring, top: Node) -> String:
 	return ""
 
 
+## The seat's eye point turned to the head's heading: the menu follows the
+## view at the base (owner's request), so it is read from there.
+static func _view_seat(menu: DevMenu, hub: HubWiring) -> Transform3D:
+	return Transform3D(ViewFollow.level(menu.eye()).basis, hub.room.transform.origin)
+
+
 static func _summary(menu: DevMenu, hub: HubWiring) -> String:
 	var rig: Node = menu.get_parent()
-	var seat: Transform3D = hub.room.transform
+	var seat: Transform3D = _view_seat(menu, hub)
 	return "text %.2f°, widest corner %.1f°, %d hidden behind the plate" % [
 		DevMenuBaseView.smallest_text_deg(menu, rig, seat, float(HubScreenLook.load_file()["cap_height_ratio"])),
 		DevMenuBaseView.widest_corner_deg(menu, rig, seat), menu.cover.hidden().size()]

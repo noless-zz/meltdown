@@ -19,6 +19,8 @@ const PROMPT_NAME: String = "Prompt"
 const LINE_TEXT: String = "SHIP DESTROYED"
 const PROMPT_XR: String = "Press {confirm} to restart"
 const PROMPT_FLAT: String = "Press Enter to restart"
+## In place of the prompt while the pilot's co-op escape pod waits for a tow (#2392).
+const WAIT_TEXT: String = "Your escape pod is waiting for a tow"
 ## Straight ahead of the eye point, far enough to focus on comfortably. It may
 ## lie beyond a wall; with no depth test and the view faded, that cannot hide it.
 const LINE_POSITION: Vector3 = Vector3(0.0, 0.04, -1.5)
@@ -52,14 +54,16 @@ func _init(lists: EndScreenLists = EndScreenLists.new()) -> void:
 ## headset prompt names. `rows` (`EndScreenLists.destroyed_rows`) are drawn
 ## under the prompt and `lists` is their wording, and `base_prompt`, when not
 ## empty, replaces the prompt's words: the press ends the run and opens the
-## base (#1376).
+## base (#1376). `waiting` shows `WAIT_TEXT` where the prompt goes (#2392).
 func show_state(line: bool, prompt: bool, xr_running: bool, lists: String = "", base_prompt: String = "",
-		rows: Array[Dictionary] = []) -> void:
+		rows: Array[Dictionary] = [], waiting: bool = false) -> void:
 	visible = line
-	_prompt.visible = line and prompt
+	_prompt.visible = line and (prompt or waiting)
 	var wanted: String = PROMPT_XR if xr_running else PROMPT_FLAT
 	if base_prompt != "":
 		wanted = base_prompt
+	if waiting:
+		wanted = WAIT_TEXT
 	# The rig it hangs under holds the hand mode: A, or X left-handed (#1573).
 	wanted = ConfirmPrompt.fill_for_rig(wanted, get_parent())
 	if _prompt.text != wanted:

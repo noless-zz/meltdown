@@ -9,7 +9,9 @@ extends Node3D
 ## Where it stands and what it says are data (`UpdateSignLook`). It is hung
 ## under the home base room, whose origin is the seat's eye point, and turns its
 ## face to that point; it is drawn on the room's layer, which the camera shows
-## alone at the base. Unshaded and still but for the progress bar's sweep
+## alone at the base. Its place is taken on the head's heading, not the
+## seat's, and it eases back in front of the view once the head turns away
+## (`follow_head`, `ViewFollow`; the owner asked for it to follow his view). Unshaded and still but for the progress bar's sweep
 ## (CMF-3); it reads no simulation state and writes none (MP-2, ARC-3).
 ##
 ## While the build downloads, a progress bar under the two lines draws the
@@ -24,6 +26,8 @@ var look: UpdateSignLook
 var version: String = ""
 ## Under the lines; hidden while nothing downloads (#1652).
 var progress_bar: UpdateProgressBar
+## Brings it back in front of the view once the head turns away.
+var follow: ViewFollow = ViewFollow.new()
 var _lines: Array[Label3D] = []
 
 
@@ -59,6 +63,23 @@ static func facing(position: Vector3) -> Transform3D:
 	var away: Vector3 = position.normalized()
 	var flat: Vector3 = Vector3(away.x, 0.0, away.z)
 	return Transform3D(Basis.looking_at(flat if flat.length() > 0.001 else Vector3.FORWARD), position)
+
+
+## Where the sign belongs for `head`, a pose in the parent's space whose
+## origin is the eye point: `position_m` turned to the head's heading.
+func target(head: Transform3D) -> Transform3D:
+	var heading: Basis = ViewFollow.level(Transform3D(head.basis, Vector3.ZERO)).basis
+	return facing(heading * look.position_m)
+
+
+## Once a frame with the head's pose in the parent's space: a hidden sign
+## waits on the head's heading, a shown one stays until the head turns away.
+func follow_head(head: Transform3D) -> void:
+	if not visible:
+		follow.reset()
+		transform = target(head)
+		return
+	transform = follow.step(transform, target(head), head)
 
 
 ## Shows the sign naming `p_version`, or hides it for "".
