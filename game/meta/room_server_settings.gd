@@ -3,8 +3,9 @@ extends RefCounted
 
 ## Where the room-code server answers (MP-4, #2294, #2297): data, not code
 ## (ARC-4), so the owner names his server without a new build of the game's
-## logic. An empty `address` means no server, and only players on the same
-## network can join. A missing or rejected file means the same.
+## logic. The shipped file names the owner's VM (`docs/server-hosting.md`). An
+## empty `address` means no server, and only players on the same network can
+## join. A missing or rejected file means the same.
 
 const DEFAULT_FILE: String = "res://data/coop/room_server.json"
 const KEY_ADDRESS: String = "address"

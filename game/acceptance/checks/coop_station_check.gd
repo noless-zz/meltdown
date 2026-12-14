@@ -65,6 +65,9 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 	for wanted: String in [_label(hub, "host"), _label(hub, "type_code")]:
 		if not _shows(first, wanted):
 			return [AcceptanceReport.RESULT_FAIL, "the first screen shows %s, not %s" % [first, wanted]]
+	# The shipped settings name the owner's room server; a nightly check must not
+	# register rooms there, so this lobby stays on the local network.
+	hub.coop.server_address = ""
 	if not AcceptanceBaseWalk.press_in_station(runner.main, hub, _row(CoopStationRows.HOST)):
 		return [AcceptanceReport.RESULT_FAIL, "A on Host did nothing"]
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
