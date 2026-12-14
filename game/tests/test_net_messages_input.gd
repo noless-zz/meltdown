@@ -96,7 +96,7 @@ func test_encode_input_refuses_values_that_do_not_fit() -> String:
 func test_input_with_out_of_range_thrust_is_refused() -> String:
 	var bytes: PackedByteArray = NetMessages.encode_input(1, 0, ShipInput.new())
 	var thrust: PackedByteArray = bytes.duplicate()
-	thrust.encode_s32(6, 5000)
+	thrust.encode_s16(NetMessages.FLAGS_OFFSET + 2, 5000)
 	return _expect_error(thrust, "thrust")
 
 
@@ -163,7 +163,13 @@ func test_the_headlight_switch_travels_in_the_second_flags_byte() -> String:
 		var bytes: PackedByteArray = NetMessages.encode_input(3, 0, input)
 		if bytes[NetMessages.MORE_FLAGS_OFFSET] != NetMessages.HEADLIGHT_FLAG or bytes[NetMessages.FLAGS_OFFSET] & 0x0F != 0:
 			return "aim %s: flags 0x%02x 0x%02x" % [aim, bytes[NetMessages.FLAGS_OFFSET], bytes[NetMessages.MORE_FLAGS_OFFSET]]
-	for more: int in range(2, 256):
+	# Bit 1 widens the turn (#2350): on a narrow packet it leaves the turn short.
+	var narrow: PackedByteArray = NetMessages.encode_input(1, 0, ShipInput.new())
+	narrow.encode_u8(NetMessages.MORE_FLAGS_OFFSET, NetInputWire.WIDE_TURN_FLAG)
+	var short: String = _expect_error(narrow, "truncated input")
+	if not short.is_empty():
+		return "wide turn flag on a narrow packet: %s" % short
+	for more: int in range(4, 256):
 		var bytes: PackedByteArray = NetMessages.encode_input(1, 0, ShipInput.new())
 		bytes.encode_u8(NetMessages.MORE_FLAGS_OFFSET, more)
 		var result: String = _expect_error(bytes, "unknown bits")

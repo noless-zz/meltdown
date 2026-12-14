@@ -10,14 +10,17 @@ extends RefCounted
 ##
 ## Layout, all little-endian, byte 0 is the message type:
 ## - hello: type, protocol u16, build length u16, build UTF-8 bytes.
-## - input: type, tick u32, ship u8, thrust 3 x s32, turn 3 x s32, flags u8,
-##   more flags u8 (32 bytes; 60 a second is about 15 kbps, far under MP-7's
-##   128 kbps), then, only when the aim is off the nose and the flags byte says
-##   so, aim 3 x s32 (44 bytes; CMB-6). A nose aim adds nothing, so most packets
-##   stay 32 bytes. Flags: bits 0 to 3 the `BOOL_FIELDS`, bit 4 the aim follows,
+## - input: type, tick u32, ship u8, then one input as `NetInputWire` lays it
+##   out: flags u8, more flags u8, thrust 3 x s16, turn 3 x s16 (s32 when a
+##   value needs it), aim 3 x s16 only when off the nose (20 bytes, 26 aimed;
+##   CMB-6). Flags: bits 0 to 3 the `BOOL_FIELDS`, bit 4 the aim follows,
 ##   bits 5 and 6 the slot popup's choice (decision record 0011), bit 7
-##   secondary fire. More flags: bit 0 the headlight switch; the other bits must
-##   be 0.
+##   secondary fire. More flags: bit 0 the headlight switch, bit 1 the wide
+##   turn; the other bits must be 0.
+## - tick: type, tick u32, ship count u8, then each ship's applied input in
+##   ship order, laid out as above. The host sends every player one after each
+##   step in place of one input per ship (#2350, MP-7), so the per-message
+##   overhead is paid once a tick, not once a ship.
 ## - state_hash: type, tick u32, hash s64.
 ## - welcome: type, ship u8. The host sends it right after its hello to a
 ##   client it accepted, so the client knows which ship it flies and can
@@ -30,24 +33,29 @@ extends RefCounted
 ## switch (CMB-5, #1602), protocol 7 the welcome (#2291), protocol 8 the rejoin
 ## token in it and the rejoin, state and ship-lost messages (#2303), protocol 9
 ## the head direction (#2305), protocol 10 the held map beside it (#2306); those
-## live in `NetSessionMessages`.
+## live in `NetSessionMessages`. Protocol 11 made inputs compact and the host's
+## relay one tick message (#2350).
 
 ## Raised whenever any packet layout changes, so mismatched builds refuse each
 ## other at hello instead of misreading inputs (MP-11).
-const PROTOCOL_VERSION: int = 10
+const PROTOCOL_VERSION: int = 11
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
 const TYPE_STATE_HASH: int = 3
+const TYPE_TICK: int = 9
 
 const HELLO_HEADER_SIZE: int = 5
 const MAX_BUILD_BYTES: int = 255
-const INPUT_SIZE: int = 32
+const INPUT_HEADER_SIZE: int = 6
+const INPUT_SIZE: int = INPUT_HEADER_SIZE + NetInputWire.SIZE
 ## Where the two flags bytes sit in an input packet.
-const FLAGS_OFFSET: int = 30
-const MORE_FLAGS_OFFSET: int = 31
+const FLAGS_OFFSET: int = INPUT_HEADER_SIZE
+const MORE_FLAGS_OFFSET: int = INPUT_HEADER_SIZE + 1
 ## An input packet that carries an aim.
-const INPUT_AIM_SIZE: int = INPUT_SIZE + 12
+const INPUT_AIM_SIZE: int = INPUT_SIZE + NetInputWire.AIM_BYTES
+## A tick message's type, tick and ship count, before the inputs.
+const TICK_HEADER_SIZE: int = 6
 const STATE_HASH_SIZE: int = 13
 const MAX_TICK: int = 0xFFFFFFFF
 const MAX_SHIP_INDEX: int = 255
@@ -95,37 +103,42 @@ static func encode_hello(build: String, protocol: int = PROTOCOL_VERSION) -> Pac
 ## Empty array if the tick, ship index or any input value does not fit the
 ## packet, rather than sending a value the host would read differently.
 static func encode_input(tick: int, ship: int, input: ShipInput) -> PackedByteArray:
-	if input == null or tick < 0 or tick > MAX_TICK or ship < 0 or ship > MAX_SHIP_INDEX:
+	if tick < 0 or tick > MAX_TICK or ship < 0 or ship > MAX_SHIP_INDEX:
 		return PackedByteArray()
-	# Vector3i is 32-bit per axis, so turn always fits its s32 fields.
-	if not _thrust_in_range(input.thrust_q) or not ShipInput.aim_q_valid(input.aim_q) \
-			or not ShipInput.slot_choice_valid(input.slot_choice):
+	var size: int = NetInputWire.size_of(input)
+	if size < 0:
 		return PackedByteArray()
-	var aimed: bool = input.aims_off_nose()
 	var bytes: PackedByteArray = PackedByteArray()
-	bytes.resize(INPUT_AIM_SIZE if aimed else INPUT_SIZE)
+	bytes.resize(INPUT_HEADER_SIZE + size)
 	bytes.encode_u8(0, TYPE_INPUT)
 	bytes.encode_u32(1, tick)
 	bytes.encode_u8(5, ship)
-	var offset: int = 6
-	for field: String in VECTOR_FIELDS:
-		var value: Vector3i = input.get(field)
-		for axis: int in 3:
-			bytes.encode_s32(offset, value[axis])
-			offset += 4
-	var flags: int = 0
-	for bit: int in BOOL_FIELDS.size():
-		if input.get(BOOL_FIELDS[bit]):
-			flags |= 1 << bit
-	flags |= input.slot_choice << SLOT_CHOICE_SHIFT
-	if input.fire_secondary:
-		flags |= FIRE_SECONDARY_FLAG
-	if aimed:
-		flags |= AIM_FLAG
-		for axis: int in 3:
-			bytes.encode_s32(INPUT_SIZE + axis * 4, input.aim_q[axis])
-	bytes.encode_u8(FLAGS_OFFSET, flags)
-	bytes.encode_u8(MORE_FLAGS_OFFSET, HEADLIGHT_FLAG if input.headlight_toggle else 0)
+	NetInputWire.write(bytes, INPUT_HEADER_SIZE, input)
+	return bytes
+
+
+## Every ship's applied input for `tick`, in ship order (#2350). Empty array
+## if the tick, the count or any input does not fit.
+static func encode_tick(tick: int, inputs: Array[ShipInput]) -> PackedByteArray:
+	if tick < 0 or tick > MAX_TICK or inputs.is_empty() or inputs.size() > MAX_SHIP_INDEX + 1:
+		return PackedByteArray()
+	var sizes: Array[int] = []
+	var total: int = TICK_HEADER_SIZE
+	for input: ShipInput in inputs:
+		var size: int = NetInputWire.size_of(input)
+		if size < 0:
+			return PackedByteArray()
+		sizes.append(size)
+		total += size
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(total)
+	bytes.encode_u8(0, TYPE_TICK)
+	bytes.encode_u32(1, tick)
+	bytes.encode_u8(5, inputs.size())
+	var offset: int = TICK_HEADER_SIZE
+	for index: int in inputs.size():
+		NetInputWire.write(bytes, offset, inputs[index])
+		offset += sizes[index]
 	return bytes
 
 
@@ -155,6 +168,8 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			return _decode_input(bytes)
 		TYPE_STATE_HASH:
 			return _decode_state_hash(bytes)
+		TYPE_TICK:
+			return _decode_tick(bytes)
 		NetSessionMessages.TYPE_WELCOME, NetSessionMessages.TYPE_REJOIN, \
 				NetSessionMessages.TYPE_STATE, NetSessionMessages.TYPE_SHIP_LOST, \
 				NetSessionMessages.TYPE_HEAD:
@@ -181,40 +196,33 @@ static func _decode_hello(bytes: PackedByteArray) -> Dictionary:
 static func _decode_input(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() < INPUT_SIZE:
 		return _error(_size_error("input", bytes.size(), INPUT_SIZE))
-	var aimed: bool = bytes.decode_u8(FLAGS_OFFSET) & AIM_FLAG != 0
-	var size_error: String = _size_error("input", bytes.size(),
-		INPUT_AIM_SIZE if aimed else INPUT_SIZE)
+	var read: Dictionary = NetInputWire.read(bytes, INPUT_HEADER_SIZE)
+	if read.has("error"):
+		return _error(read["error"])
+	var size_error: String = _size_error("input", bytes.size(), INPUT_HEADER_SIZE + int(read["size"]))
 	if not size_error.is_empty():
 		return _error(size_error)
-	var input: ShipInput = ShipInput.new()
-	var offset: int = 6
-	for field: String in VECTOR_FIELDS:
-		var value: Vector3i = Vector3i(
-				bytes.decode_s32(offset), bytes.decode_s32(offset + 4), bytes.decode_s32(offset + 8))
-		input.set(field, value)
-		offset += 12
-	if not _thrust_in_range(input.thrust_q):
-		return _error("input thrust %s outside -%d..%d" % [input.thrust_q, ShipInput.SCALE, ShipInput.SCALE])
-	var flags: int = bytes.decode_u8(FLAGS_OFFSET)
-	# Every bit of the first flags byte has a meaning since protocol 5, so there
-	# is no unknown bit left to refuse there; a test holds the eight bits to that.
-	var more_flags: int = bytes.decode_u8(MORE_FLAGS_OFFSET)
-	if more_flags & ~MORE_FLAGS_USED != 0:
-		return _error("input flags byte 2 has unknown bits 0x%02x" % (more_flags & ~MORE_FLAGS_USED))
-	for bit: int in BOOL_FIELDS.size():
-		input.set(BOOL_FIELDS[bit], flags & (1 << bit) != 0)
-	input.slot_choice = (flags & SLOT_CHOICE_MASK) >> SLOT_CHOICE_SHIFT
-	input.fire_secondary = flags & FIRE_SECONDARY_FLAG != 0
-	input.headlight_toggle = more_flags & HEADLIGHT_FLAG != 0
-	if aimed:
-		var aim: Vector3i = Vector3i(bytes.decode_s32(INPUT_SIZE),
-			bytes.decode_s32(INPUT_SIZE + 4), bytes.decode_s32(INPUT_SIZE + 8))
-		# The nose is never sent, so one input has one packet (MP-2).
-		if not ShipInput.aim_q_valid(aim) or aim == ShipInput.NOSE_AIM_Q:
-			return _error("input aim %s must be off the nose, not zero, each axis within -%d..%d"
-				% [aim, ShipInput.SCALE, ShipInput.SCALE])
-		input.aim_q = aim
-	return {"type": TYPE_INPUT, "tick": bytes.decode_u32(1), "ship": bytes.decode_u8(5), "input": input}
+	return {"type": TYPE_INPUT, "tick": bytes.decode_u32(1), "ship": bytes.decode_u8(5), "input": read["input"]}
+
+
+static func _decode_tick(bytes: PackedByteArray) -> Dictionary:
+	if bytes.size() < TICK_HEADER_SIZE:
+		return _error(_size_error("tick", bytes.size(), TICK_HEADER_SIZE))
+	var count: int = bytes.decode_u8(5)
+	if count == 0:
+		return _error("tick message with no ships")
+	var inputs: Array[ShipInput] = []
+	var offset: int = TICK_HEADER_SIZE
+	for index: int in count:
+		var read: Dictionary = NetInputWire.read(bytes, offset)
+		if read.has("error"):
+			return _error("tick ship %d: %s" % [index, read["error"]])
+		inputs.append(read["input"])
+		offset += int(read["size"])
+	var size_error: String = _size_error("tick", bytes.size(), offset)
+	if not size_error.is_empty():
+		return _error(size_error)
+	return {"type": TYPE_TICK, "tick": bytes.decode_u32(1), "inputs": inputs}
 
 
 static func _decode_state_hash(bytes: PackedByteArray) -> Dictionary:
@@ -230,13 +238,6 @@ static func _size_error(name: String, size: int, expected: int) -> String:
 	if size > expected:
 		return "oversized %s: %d bytes, expected %d" % [name, size, expected]
 	return ""
-
-
-static func _thrust_in_range(thrust_q: Vector3i) -> bool:
-	for axis: int in 3:
-		if absi(thrust_q[axis]) > ShipInput.SCALE:
-			return false
-	return true
 
 
 static func _error(message: String) -> Dictionary:

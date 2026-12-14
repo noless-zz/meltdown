@@ -84,7 +84,7 @@ func test_oversized_packets_are_refused_whole() -> String:
 
 
 func test_unknown_type_is_refused() -> String:
-	for type: int in [0, 9, 255]:
+	for type: int in [0, 10, 255]:
 		var result: String = _expect_error(PackedByteArray([type, 0, 0, 0, 0]), "unknown message type %d" % type)
 		if not result.is_empty():
 			return result
