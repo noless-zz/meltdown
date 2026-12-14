@@ -24,9 +24,15 @@ var stalls: int = 0
 ## Links holding packets back into the host and into the player (`condition`);
 ## empty for a clean 127.0.0.1.
 var links: Array[NetLink] = []
+## The lobby the game was launched from, polled until every player is in: it
+## hands the launch to each joiner in turn (`CoopLobbyHost`), then is closed
+## (#2297 part 4); null when none.
+var lobby: CoopLobbyHost = null
 
 ## Calls to `tick`, which move the links' clocks on by a 60 Hz tick each.
 var _ticks_run: int = 0
+## A joiner takes the other ships once welcomed, in `tick`.
+var _others_due: bool = false
 ## Microseconds waited in `start` not yet handed to the host as whole msec.
 var _waited_usec: int = 0
 
@@ -66,6 +72,56 @@ func start(header: Replay, own_source: ShipInputSource, bot_sources: Array[ShipI
 	return ""
 
 
+## Hosts `header` for players on other headsets (#2297 part 4): the host
+## listens on `listen_port` of `listen_address` (0 for any free port, "*" for
+## every interface), and this player's client flies ship 0. Waits only for
+## this player's welcome: the others join while the game is flown, and the
+## agreed sim starts once all have (`waiting`). Returns "" or why not.
+func open(header: Replay, own_source: ShipInputSource, listen_address: String = "*",
+		listen_port: int = 0) -> String:
+	if header == null or not header.frames.is_empty():
+		return "hosting needs a header with no ticks"
+	var host_sim: Sim = header.run()
+	if host_sim == null:
+		return "the level could not be built: %s" % header.run_error
+	host = NetHost.new(host_sim, "hosting")
+	if host.start(listen_port, listen_address) != OK:
+		return "the host could not open a port: %s" % host.error
+	return _connect_own(header, own_source, "127.0.0.1", host.port)
+
+
+## Joins the game hosted at `address`:`port` with `header`, the run's header
+## as the launch builds it (`CoopLaunch.header`); this player flies the ship
+## the host welcomes them to. Waits for nothing: `tick` stalls until the
+## welcome, and `join_problem` says if none came. Returns "" or why not.
+func join(header: Replay, own_source: ShipInputSource, address: String, port: int) -> String:
+	if header == null or not header.frames.is_empty():
+		return "joining needs a header with no ticks"
+	return _connect_own(header, own_source, address, port, false)
+
+
+## Why a joiner was not let in: refused, or the game gone before the welcome; "" otherwise.
+func join_problem() -> String:
+	if client == null or client.own_ship >= 0:
+		return ""
+	if not client.refusal.is_empty():
+		return client.refusal
+	return "the game closed before letting this player in" if client.disconnected else ""
+
+
+## True until every player is in and the agreed sim has started: the host's
+## count of players, or, on a joiner, whether the agreed sim has stepped.
+func waiting() -> bool:
+	if host != null:
+		return not host.started
+	return client == null or client.sim.tick == 0
+
+
+## The port the hosted game listens on; 0 on a joiner.
+func port() -> int:
+	return host.port if host != null else 0
+
+
 ## Holds every packet into the host and into the player's client back by
 ## `latency_msec` and loses `loss` of them, as `NetLink` does (#2286, MP-6,
 ## G5), so a hosted soak runs at the gate's 150 ms and 2% loss. Call it after
@@ -87,6 +143,9 @@ func sim() -> Sim:
 func tick() -> bool:
 	# The host's voice budget runs on this time (#2310): net/ reads no clock.
 	_poll(_advance_links())
+	if _others_due and client.own_ship >= 0:
+		_others_due = false
+		others.take(client.sim, client.own_ship, client.heads)
 	if not client.tick_local():
 		_poll()
 		if not client.tick_local():
@@ -111,6 +170,9 @@ func problems() -> String:
 
 
 func stop() -> void:
+	if lobby != null:
+		lobby.stop()
+		lobby = null
 	for bot: NetBot in bots:
 		bot.stop()
 	if client != null:
@@ -131,11 +193,39 @@ func _advance_links() -> int:
 
 ## `elapsed_msec` is the time since the last poll that the host is told about.
 func _poll(elapsed_msec: int = 0) -> void:
-	host.poll(elapsed_msec)
+	if host != null:
+		host.poll(elapsed_msec)
+	if lobby != null:
+		lobby.poll(float(_ticks_run) / 60.0, host.client_count() if host != null else -1)
+		if host != null and host.started:
+			lobby.stop()  # Everyone is in the game: the lobby has nothing more to say.
+			lobby = null
 	for bot: NetBot in bots:
 		bot.poll()
 	if client != null:
 		client.poll()
+
+
+func _connect_own(header: Replay, own_source: ShipInputSource, address: String, port: int,
+		wait: bool = true) -> String:
+	var own_sim: Sim = header.run()
+	if own_sim == null:
+		return "the level could not be built: %s" % header.run_error
+	client = NetClient.new(own_sim, own_source, "hosting")
+	client.enable_prediction()
+	others.follow(client)
+	if client.connect_to(port, address) != OK:
+		return client.error
+	if not wait:
+		_others_due = true
+		return ""
+	if not _wait(func() -> bool: return client.own_ship >= 0 or not client.refusal.is_empty() \
+			or client.disconnected):
+		return "no answer from the game at %s:%d" % [address, port]
+	if client.own_ship < 0:
+		return "the game did not let this player in: %s" % client.refusal
+	others.take(client.sim, client.own_ship, client.heads)
+	return ""
 
 
 func _wait(done: Callable) -> bool:

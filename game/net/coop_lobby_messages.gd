@@ -19,7 +19,7 @@ extends RefCounted
 ##
 ## `decode` returns {"error": ...} for anything malformed, never crashes.
 
-const VERSION: int = 1
+const VERSION: int = 2  # 2: the launch carries the game's port (#2297 part 4).
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -71,6 +71,9 @@ static func encode_launch(launch: CoopLaunch) -> PackedByteArray:
 	bytes[at + 16] = launch.ships.size()
 	for ship: String in launch.ships:
 		_put_text(bytes, ship, 4)
+	var port_at: int = bytes.size()
+	bytes.resize(port_at + 2)
+	bytes.encode_u16(port_at, launch.game_port)
 	return bytes
 
 
@@ -111,7 +114,9 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			var ships: Array[String] = []
 			for _ship: int in _byte(reader):
 				ships.append(_text(reader, 4, MAX_SHIP_BYTES))
-			message["launch"] = CoopLaunch.new(run_seed, level_seed, ships)
+			var launch: CoopLaunch = CoopLaunch.new(run_seed, level_seed, ships)
+			launch.game_port = _byte(reader) | (_byte(reader) << 8)
+			message["launch"] = launch
 		SHAFT:
 			message["level_index"] = _byte(reader)
 			message["kind"] = _text(reader, 1, ShaftOffer.LABEL_MAX_LENGTH)

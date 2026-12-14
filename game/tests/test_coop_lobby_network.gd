@@ -3,8 +3,8 @@ extends RefCounted
 ## The co-op lobby on the network (#2297 part 3, MP-4, MP-5): a host's
 ## lobby lets joiners in over 127.0.0.1, both ends see the same players and
 ## ready marks, the launch reaches every joiner, a joiner leaving or the host
-## closing is seen by the other end, a full lobby says so, and the host is
-## announced for the network list.
+## closing is seen by the other end, a full lobby and another build's join
+## are refused with the reason, and the host is announced for the network list.
 
 const SHIP_PATH: String = "res://data/ships/default_ship.json"
 const TRIES: int = 400
@@ -129,6 +129,37 @@ func test_anything_else_sent_to_the_lobby_is_ignored() -> String:
 	host.stop()
 	if not sent:
 		return "the stranger never connected"
+	return "" if players == "1 Noa: not ready" else "the lobby became %s" % players
+
+
+func test_a_join_from_another_build_is_refused_at_once() -> String:
+	var host: CoopLobbyHost = _host()
+	var stranger: ENetConnection = ENetConnection.new()
+	stranger.create_host(1, 1)
+	var peer: ENetPacketPeer = stranger.connect_to_host("127.0.0.1", host.port, 1)
+	var join: PackedByteArray = CoopLobbyMessages.encode_join("Tal", _ship())
+	join[1] = CoopLobbyMessages.VERSION + 1
+	var answer: Dictionary = {}
+	var left: bool = false
+	for tries: int in TRIES:
+		var event: Array = stranger.service(0)
+		if event[0] == ENetConnection.EVENT_CONNECT:
+			peer.send(0, join, ENetPacketPeer.FLAG_RELIABLE)
+		elif event[0] == ENetConnection.EVENT_RECEIVE:
+			answer = CoopLobbyMessages.decode(peer.get_packet())
+		elif event[0] == ENetConnection.EVENT_DISCONNECT:
+			left = true
+		host.poll(0.0)
+		if left:
+			break
+		OS.delay_msec(2)
+	stranger.destroy()
+	var players: String = host.lobby.describe()
+	host.stop()
+	if int(answer.get("type", -1)) != CoopLobbyMessages.REFUSED or not str(answer.get("reason", "")).contains("version"):
+		return "another build's join got %s" % answer
+	if not left:
+		return "another build's joiner was left connected"
 	return "" if players == "1 Noa: not ready" else "the lobby became %s" % players
 
 

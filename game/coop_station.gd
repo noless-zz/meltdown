@@ -10,9 +10,10 @@ extends RefCounted
 ##
 ## Hosting opens the lobby to this network (`CoopLobbyHost`, announced so
 ## other headsets list it); joining a listed game connects to its lobby
-## (`CoopLobbyGuest`) and shows it once the host lets this player in. Joining
-## by room code needs the room-code server, and flying the co-op run from the
-## base comes after this part. The station listens for games on this network
+## (`CoopLobbyGuest`) and shows it once the host lets this player in. The
+## host's Launch, and a joiner's launch from the host, leave a `flight` for
+## the hub to fly (`CoopFlight`, #2297 part 4). Joining by room code needs the
+## room-code server. The station listens for games on this network
 ## (`LanListener`) only while its first screen is up.
 ##
 ## It writes no simulation state, no profile and no fitting (MP-2, ARC-3):
@@ -41,6 +42,8 @@ var guest: CoopLobbyGuest = null
 ## Where the host announces its game; tests point it at their own listener.
 var beacon_address: String = LanBeacon.BROADCAST
 var beacon_port: int = LanListener.PORT
+## A co-op level ready to fly, which the hub takes with `take_flight`; null otherwise.
+var flight: CoopFlight = null
 ## Set when the network changed what the station shows (`poll`); the caller
 ## redraws and clears it. A press is drawn by the press itself.
 var changed: bool = false
@@ -105,8 +108,13 @@ func press(action: String) -> String:
 			elif me != null:
 				lobby.set_ready(me.id, not me.ready)
 		CoopStationRows.LAUNCH:
-			var problem: String = lobby.launch_problem() if lobby != null else ""
-			return problem if problem != "" else str(rows_maker.labels.get("launch_soon", ""))
+			if lobby_host == null:
+				return ""
+			var problem: String = lobby.launch_problem()
+			if problem != "":
+				return problem
+			flight = CoopFlight.hosting(lobby_host, _muted_ships())
+			lobby_host = null  # The flight keeps the lobby open until the launch is sent.
 		CoopStationRows.LEAVE:
 			stop_lobby()
 	return ""
@@ -122,6 +130,8 @@ func poll(seconds: float) -> void:
 	if guest != null and guest.poll():
 		changed = true
 		_follow_guest()
+	if guest != null and guest.lobby.launched != null:
+		_follow_guest()  # The launch can come with no other change.
 	if lan == null or _screen != CoopStationRows.MENU:
 		return
 	if lan.port() == 0 and lan.error == "":
@@ -130,6 +140,14 @@ func poll(seconds: float) -> void:
 	lan.poll(_seconds)
 	if lan.hosts().hash() != before:
 		changed = true
+
+
+## The co-op level to fly, once; the station goes back to its first screen.
+func take_flight() -> CoopFlight:
+	var taken: CoopFlight = flight
+	flight = null
+	stop_lobby()
+	return taken
 
 
 ## Leaves any lobby, back to the first screen.
@@ -151,6 +169,9 @@ func stop_lobby() -> void:
 
 ## The base is closing: leaves the lobby and stops listening.
 func stop() -> void:
+	if flight != null:
+		flight.stop()
+		flight = null
 	stop_lobby()
 	if lan != null:
 		lan.stop()
@@ -188,7 +209,11 @@ func _ask_to_join(game: String) -> String:
 ## Moves to the lobby once the host lets this player in, and back to the
 ## JOINING screen with the reason when the game refuses them or ends.
 func _follow_guest() -> void:
-	if guest.problem != "":
+	if guest.lobby.launched != null and flight == null:
+		flight = CoopFlight.joining(guest.lobby.launched, joining.left(joining.rfind(":")), _muted_ships())
+		guest.stop()  # The game is joined on its own port; the lobby is done.
+		guest = null
+	elif guest.problem != "":
 		join_problem = guest.problem
 		lobby = null
 		_screen = CoopStationRows.JOINING
@@ -196,6 +221,17 @@ func _follow_guest() -> void:
 		lobby = guest.lobby
 		hosting = false
 		_screen = CoopStationRows.LOBBY
+
+
+## The ships of the players this player muted: a lobby's order is its ship order.
+func _muted_ships() -> Array[int]:
+	var ships: Array[int] = []
+	if lobby == null:
+		return ships
+	for index: int in lobby.players.size():
+		if muted.get(lobby.players[index].id, false):
+			ships.append(index)
+	return ships
 
 
 func _name() -> String:

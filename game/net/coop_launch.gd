@@ -9,6 +9,9 @@ var run_seed: int = 0
 var level_seed: int = 0
 ## `ReplayShipLines.ship_text` per ship, player order = ship index.
 var ships: Array[String] = []
+## The port the host's game listens on (#2297 part 4): each joiner's
+## `NetClient` connects there, at the address it reached the lobby on.
+var game_port: int = 0
 
 
 func _init(p_run_seed: int = 0, p_level_seed: int = 0, p_ships: Array[String] = []) -> void:
