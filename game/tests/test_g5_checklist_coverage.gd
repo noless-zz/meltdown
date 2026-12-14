@@ -11,7 +11,6 @@ const NameCheck := preload("res://tests/name_check.gd")
 const PATH: String = "res://data/checklists/g5.json"
 const G6_PATH: String = "res://data/checklists/g6.json"
 const DROPPED: String = "dropped: "
-const NOT_IN_GAME: String = DROPPED + "not in the game yet: "
 
 ## Every issue of milestone M5 but the gate and this checklist.
 const M5_ISSUES: Array[int] = [2286, 2287, 2288, 2289, 2290, 2291, 2292, 2293, 2294, 2295, 2296, 2297,
@@ -50,12 +49,11 @@ const M5_CHECKS: Dictionary[String, String] = {
 	"#2312: two headsets at home plus one remote finish a run with voice": "gate_run",
 	"#2288 / #2318: robots scale with players": DROPPED + "the pull request found nothing to check",
 	"#2290 / #2326: rollback": DROPPED + "nothing in the game uses it yet (the pull request)",
-	"#2298 / #2329: the host picks the shaft": NOT_IN_GAME + "a co-op flight is one level, then home",
+	"#2298 / #2329 / #2391 / #2413: the host picks the shaft, the run goes on deeper": "level_end",
 	"#2300 / #2333 / #2392: a destroyed ship leaves a pod to tow, easy to find": "escape_pod",
 	"#2301 / #2334 / #2392: a towed pod is restored at the repair point, towing feels clear": "escape_pod",
-	"#2303 / #2339: rejoin within five minutes": NOT_IN_GAME + "the Co-op station offers no rejoin",
-	"#2308 / #2336: the headset-off overlay, judged in the G5 session":
-		NOT_IN_GAME + "the overlay is used only in tests",
+	"#2303 / #2339 / #2393: rejoin within five minutes, easy to find": "rejoin",
+	"#2308 / #2336 / #2394: the headset-off overlay is calm, the others see who is away": "headset_off",
 }
 
 
@@ -106,7 +104,7 @@ func test_every_step_answers_an_m5_check() -> String:
 
 func test_the_owners_run_is_its_own_last_part() -> String:
 	var g5: Checklist = _g5()
-	var want: Array[String] = ["Base and lobby", "Joining", "Flying together", "Voice", "Ending a level",
+	var want: Array[String] = ["Base and lobby", "Joining", "Flying together", "Voice", "Ending a level", "Dropping out",
 		"Device runs", "The gate run"]
 	if g5.parts != want:
 		return "parts %s" % [g5.parts]

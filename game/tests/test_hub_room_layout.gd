@@ -155,7 +155,7 @@ func test_misspelt_or_unknown_ids_are_refused_with_the_field_named() -> String:
 		"a side room past the wall": [func(data: Dictionary) -> void: data["side_rooms"][0]["along_m"] = 1.0,
 			"run past the main room"],
 		"an area in no room": [func(data: Dictionary) -> void: data["floor_areas"][0]["room"] = "cellar", "floor_areas[0]"],
-		"an area outside its room": [func(data: Dictionary) -> void: data["floor_areas"][3]["rect_m"] = [-8.0, -2.7, -3.6, 1.7],
+		"an area outside its room": [func(data: Dictionary) -> void: data["floor_areas"][3]["rect_m"] = [-10.0, -5.3, -3.6, 1.7],
 			"floor_areas[3]"],
 		"a frame as a detail": [func(data: Dictionary) -> void: (data["details"][0] as Dictionary)["shape"] = "frame",
 			"details[0]"],

@@ -8,7 +8,9 @@ extends RefCounted
 ##     {"places": [{"station": a station id of the room, "at": the room prop it
 ##       stands by, "spot_m": [x, z] where the pilot stands, "facing_deg": the
 ##       way the pilot faces there (0 is the seat's straight ahead, -z; positive
-##       turns left), "console_m": [x, z] where the station's console stands}]}
+##       turns left), "console_m": [x, z] where the station's console stands}],
+##      "lower_screen_min_m": the least distance from the pilot's eye at a
+##       place to its station's screen (#2232), optional}
 ##
 ## Room space, as `HubRoom`: the seated eye is the origin. Every station of the
 ## room has one place, in the order the stick hops through them. A spot must
@@ -16,12 +18,21 @@ extends RefCounted
 ## reach in front of it, so the station there is the one the pilot faces. The
 ## pilot's eye at a place keeps the seat's height: only the plan moves.
 ##
+## The station's screen sits low, under the eye (the owner on #2215: "lower
+## screen in terminal is to close to body"), so every place must stand its eye
+## at least `lower_screen_min_m` from the screen's centre, or the file is
+## refused. On preset 1 the place is where a hop leaves the pilot for good, so
+## this is the distance he reads the screen from (#2232, CMF-1).
+##
 ## Presentation only (ARC-3, MP-2): placing moves the room's station nodes and
 ## the hop moves the room around the rig; no simulation, profile or fitting
 ## state is read or written.
 
 const DEFAULT_FILE: String = "res://xr/hub_places.json"
 const PLACE_KEYS: Array[String] = ["station", "at", "spot_m", "facing_deg", "console_m"]
+const FILE_KEYS: Array[String] = ["places", "lower_screen_min_m"]
+## The range `lower_screen_min_m` must lie in, metres.
+const LOWER_SCREEN_RANGE_M: Vector2 = Vector2(0.3, 1.5)
 ## How far in front of the spot a console may stand, metres.
 const REACH_M: Vector2 = Vector2(0.3, 1.2)
 ## How far off the facing a console may stand, degrees.
@@ -29,9 +40,17 @@ const MAX_OFF_FACING_DEG: float = 30.0
 ## Stations at places no longer come towards the eye (#1772): the pilot stands
 ## at the console instead. They still grow in place as the look file says.
 const SCREEN_FORWARD_M: float = 0.0
+## How large the station in use grows at its place. The places stand the eye
+## about a metre from the screen (`lower_screen_min_m`, #2232), a fifth further
+## than before, so the screen grows more than the look's 1.8 for the seat and
+## its rows still read at the look's `min_text_deg`.
+const SCREEN_FOCUS_SCALE: float = 2.1
 
-## [{"station", "at", "spot": Vector2, "facing_deg": float, "console": Vector2}], in hop order.
+## [{"station", "at", "spot": Vector2, "facing_deg": float, "console": Vector2,
+## "screen_y": the screen's height from the room spec}], in hop order.
 var places: Array[Dictionary] = []
+## The least eye-to-screen distance at a place, metres; 0 when the file sets none.
+var lower_screen_min: float = 0.0
 ## "" when the file was read; otherwise the first fault, naming the field.
 var error: String = ""
 
@@ -47,18 +66,30 @@ static func parse(text: String, spec: HubRoomSpec) -> HubPlaces:
 	if spec == null or spec.error != "":
 		return _failed("the room was not read")
 	var data: Variant = JSON.parse_string(text)
-	if typeof(data) != TYPE_DICTIONARY or (data as Dictionary).keys() != ["places"] \
-			or typeof(data["places"]) != TYPE_ARRAY:
-		return _failed("the file must be {\"places\": [...]}")
+	if typeof(data) != TYPE_DICTIONARY or not (data as Dictionary).has("places") \
+			or typeof(data["places"]) != TYPE_ARRAY \
+			or (data as Dictionary).keys().any(func(key: Variant) -> bool: return not FILE_KEYS.has(key)):
+		return _failed("the file must be {\"places\": [...]}, with \"lower_screen_min_m\" at most")
 	var props: Array[String] = []
 	for prop: Dictionary in spec.props:
 		props.append(str(prop["id"]))
 	var read: HubPlaces = HubPlaces.new()
+	if (data as Dictionary).has("lower_screen_min_m"):
+		var least: Variant = data["lower_screen_min_m"]
+		if (typeof(least) != TYPE_FLOAT and typeof(least) != TYPE_INT) \
+				or float(least) < LOWER_SCREEN_RANGE_M.x or float(least) > LOWER_SCREEN_RANGE_M.y:
+			return _failed("\"lower_screen_min_m\" must be a number within %.1f..%.1f" % [
+				LOWER_SCREEN_RANGE_M.x, LOWER_SCREEN_RANGE_M.y])
+		read.lower_screen_min = float(least)
 	for i: int in (data["places"] as Array).size():
 		var place: Variant = _place(data["places"][i], "places[%d]" % i, spec, props, read.places)
 		if typeof(place) == TYPE_STRING:
 			return _failed(place)
 		read.places.append(place)
+		var distance: float = read.screen_distance(i)
+		if distance < read.lower_screen_min:
+			return _failed("places[%d]: the screen is %.2f m from the eye, under \"lower_screen_min_m\" %.2f" % [
+				i, distance, read.lower_screen_min])
 	for station: Dictionary in spec.stations:
 		if read.index_of(station["id"]) < 0:
 			return _failed("station \"%s\" has no place" % station["id"])
@@ -90,6 +121,15 @@ func eye(index: int) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(places[index]["facing_deg"]))), Vector3(spot.x, 0.0, spot.y))
 
 
+## The distance from the pilot's eye at place `index` to the centre of its
+## station's screen, metres; 0 for an unknown index.
+func screen_distance(index: int) -> float:
+	if index < 0 or index >= places.size():
+		return 0.0
+	var console: Vector2 = places[index]["console"]
+	return eye(index).origin.distance_to(Vector3(console.x, float(places[index]["screen_y"]), console.y))
+
+
 ## Stands each station of `room` at its console, its screen's height kept and
 ## its face turned to the place's spot, as `HubRoomParts.station` turns it to
 ## the seat. Call before the stations hang their screens on the room.
@@ -105,10 +145,12 @@ func place_stations(room: HubRoom) -> void:
 		node.basis = Basis.looking_at(-to_spot)  # Its back to the spot, so +z faces the pilot.
 
 
-## The screen look `looks` with no station coming towards the eye.
+## The screen look `looks` with no station coming towards the eye, and the
+## one in use growing to `SCREEN_FOCUS_SCALE`.
 static func screen_look(looks: Dictionary = HubScreenLook.load_file()) -> Dictionary:
 	var kept: Dictionary = looks.duplicate()
 	kept["focus_forward_m"] = SCREEN_FORWARD_M
+	kept["focus_scale"] = maxf(SCREEN_FOCUS_SCALE, float(looks.get("focus_scale", 1.0)))
 	return kept
 
 
@@ -120,6 +162,10 @@ static func _place(raw: Variant, field: String, spec: HubRoomSpec, props: Array[
 		if not PLACE_KEYS.has(key):
 			return "%s: unknown key \"%s\"" % [field, str(key)]
 	var station: String = str(raw.get("station", ""))
+	var screen_y: float = 0.0
+	for each: Dictionary in spec.stations:
+		if each["id"] == station:
+			screen_y = (each["position"] as Vector3).y
 	if not spec.stations.any(func(each: Dictionary) -> bool: return each["id"] == station) \
 			or seen.any(func(each: Dictionary) -> bool: return each["station"] == station):
 		return "%s: \"station\" must be one of the room's stations, each once" % field
@@ -142,7 +188,8 @@ static func _place(raw: Variant, field: String, spec: HubRoomSpec, props: Array[
 	var off: float = rad_to_deg(Vector2(ahead.x, ahead.z).angle_to(console - spot))
 	if absf(off) > MAX_OFF_FACING_DEG:
 		return "%s: the console is %.0f degrees off the facing" % [field, off]
-	return {"station": station, "at": str(raw["at"]), "spot": spot, "facing_deg": float(facing), "console": console}
+	return {"station": station, "at": str(raw["at"]), "spot": spot, "facing_deg": float(facing), "console": console,
+		"screen_y": screen_y}
 
 
 ## True when `at` (plan x, z) lies on one of `spec`'s floor areas.
