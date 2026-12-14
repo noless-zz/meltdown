@@ -9,11 +9,20 @@ extends Node3D
 ##
 ## It is handed copies of ship states and reads them only; it holds no
 ## simulation object, so it can never write simulation state (MP-2).
+##
+## With `crew` on, as in co-op (#2306, MP-10), each model also carries
+## `CrewMarks`: the pilot's helmet turned where the pilot looks, the ship's
+## headlight and the held map. The stress scene leaves it off, so its frame
+## times stay what G6 measured.
 
 const NODE_NAME: String = "OtherShips"
 
+## Whether each model shows its pilot, headlight and held map (co-op).
+var crew: bool = false
+
 var _look: ShipLook = null
 var _models: Array[ShipModel] = []
+var _crew: Array[CrewMarks] = []
 
 
 func _init(look: ShipLook = null) -> void:
@@ -23,8 +32,11 @@ func _init(look: ShipLook = null) -> void:
 
 ## Shows one ship per entry of `current`, at `fraction` (0..1) of the way from
 ## its pose in `previous` (the same order; a missing entry is drawn where
-## `current` has it). Models beyond `current` are hidden.
-func show_ships(previous: Array[ShipState], current: Array[ShipState], fraction: float) -> void:
+## `current` has it). Models beyond `current` are hidden. With `crew` on,
+## `heads` and `maps` give each pilot's head in its ship's frame and its held
+## map, in the order of `current`; a missing entry looks ahead with no map.
+func show_ships(previous: Array[ShipState], current: Array[ShipState], fraction: float,
+		heads: Array[Vector3] = [], maps: Array[bool] = []) -> void:
 	while _models.size() < current.size():
 		if _look == null:
 			_look = ShipLook.load_file()
@@ -39,11 +51,24 @@ func show_ships(previous: Array[ShipState], current: Array[ShipState], fraction:
 		if model.visible:
 			var before: ShipState = previous[index] if index < previous.size() else ship
 			model.show_at(pose_between(before, ship, fraction), thrust_of(ship))
+			if crew:
+				crew_of(index).show_crew(ship.headlight_on,
+						heads[index] if index < heads.size() else Vector3.FORWARD,
+						maps[index] if index < maps.size() else false)
 
 
 ## The models, ship 1 first, shown or not.
 func models() -> Array[ShipModel]:
 	return _models.duplicate()
+
+
+## The pilot marks of model `index`, made on first use.
+func crew_of(index: int) -> CrewMarks:
+	while _crew.size() <= index:
+		var marks: CrewMarks = CrewMarks.create(_look)
+		_models[_crew.size()].add_child(marks)
+		_crew.append(marks)
+	return _crew[index]
 
 
 ## Number of ships drawn this frame.

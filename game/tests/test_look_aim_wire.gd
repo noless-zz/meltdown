@@ -104,9 +104,9 @@ func test_malformed_aim_packets_are_refused() -> String:
 	if not NetMessages.decode(short).get("error", "").contains("truncated input"):
 		return "an aim flag without the aim decoded: %s" % NetMessages.decode(short)
 	var nose: PackedByteArray = bytes.duplicate()
-	nose.encode_s32(NetMessages.INPUT_SIZE, 0)
-	nose.encode_s32(NetMessages.INPUT_SIZE + 4, 0)
-	nose.encode_s32(NetMessages.INPUT_SIZE + 8, -ShipInput.SCALE)
+	nose.encode_s16(NetMessages.INPUT_SIZE, 0)
+	nose.encode_s16(NetMessages.INPUT_SIZE + 2, 0)
+	nose.encode_s16(NetMessages.INPUT_SIZE + 4, -ShipInput.SCALE)
 	if not NetMessages.decode(nose).get("error", "").contains("off the nose"):
 		return "a nose aim sent as an aim decoded: %s" % NetMessages.decode(nose)
 	var bad: ShipInput = _aimed(Vector3i(5000, 0, 0))

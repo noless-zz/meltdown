@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Stand-in adb for tools/test_quest_pc_runner.sh: `adb devices` lists $STUB_ADB_DEVICES.
+printf 'List of devices attached\n%b\n' "${STUB_ADB_DEVICES:-}"

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Stand-in git for tools/test_quest_pc_runner.sh: `git lfs version` answers unless $STUB_NO_LFS is set.
+if [ "${1:-}" = "lfs" ] && [ -z "${STUB_NO_LFS:-}" ]; then
+	echo "git-lfs/3.6.1 (GitHub; windows amd64; go 1.23.3)"
+	exit 0
+fi
+echo "git: '${1:-}' is not a git command." >&2
+exit 1

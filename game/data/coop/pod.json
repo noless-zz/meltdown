@@ -1,0 +1,8 @@
+{
+	"radius": 0.6,
+	"tow_reach": 6.0,
+	"tow_speed": 18.0,
+	"trail": 3.0,
+	"repair_reach": 4.0,
+	"restore_hull": 0.5
+}

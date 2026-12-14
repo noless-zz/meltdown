@@ -55,9 +55,13 @@ var checklist: ChecklistWiring = ChecklistWiring.new()  # In-headset test checkl
 var level_build_held: bool = false
 ## Tests only, never set by shipped code: called inside a held build, just before it, to slow it (#1980).
 var level_build_hook: Callable = Callable()
+## The dedicated server with `-- --host`, run in place of the scene (#2292, MP-3).
+var server: ServerMain = null
 
 
 func _ready() -> void:
+	server = ServerMain.from_launch(OS.get_cmdline_user_args(), build_info.commit)
+	if server != null: return  # Nothing of the scene starts on a dedicated server.
 	MainDevice.start(self, head_recentre)  # OpenXR when a runtime is present, else flat (#2029).
 	var args: PackedStringArray = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	set_comfort_preset(ComfortSwitch.number_from_launch(args))  # --comfort=custom too (#806).
@@ -92,6 +96,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if server != null:
+		if server.advance(roundi(delta * 1000.0)): get_tree().quit(server.exit_code)
+		return
 	apply_controls(sample_controls())
 	advance_frame(delta)
 	refresh_rate.advance_frame()
