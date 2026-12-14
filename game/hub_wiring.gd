@@ -58,6 +58,7 @@ func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 	_camera = rig.get_node_or_null("Camera") as Camera3D
 	aiming.rig = rig
 	launching.attach(_camera, room if room.is_built() else null)
+	HubShipped.warm()  # Read while the scene is built, not on the opening's first frame (#2262).
 
 
 ## Called on the end screen's restart press. When `session` ended the run,
@@ -77,7 +78,7 @@ func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if not HubOpening.ends_run(p_level_start, session):
 		return false
 	level_start = p_level_start
-	var config: HubConfig = HubConfig.load_shipped()
+	var config: HubConfig = HubShipped.config()
 	if config.error != "":
 		print("%s the hub cannot open, flying the next run: %s" % [LOG_PREFIX, config.error])
 		return false
@@ -125,7 +126,7 @@ func _bank_coop(p_level_start: LevelStart, session: LocalSession) -> void:
 ## line, when the hub file is rejected.
 func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 	if config == null:
-		config = HubConfig.load_shipped()
+		config = HubShipped.config()
 	if config.error != "":
 		print("%s the hub cannot open: %s" % [LOG_PREFIX, config.error])
 		return false
