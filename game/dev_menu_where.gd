@@ -88,7 +88,14 @@ func hub_object() -> HubWiring:
 
 ## Once a frame: the sign names `version` at the base, and hides elsewhere or
 ## for "", with the download's `progress` under it (#1652; null for none).
-func show_sign(version: String, progress: UpdateProgress = null) -> void:
-	if sign != null:
-		sign.show_version(version if place() == DevMenuPlaces.BASE else "")
-		sign.show_progress(progress)
+## `head`, the head's pose in the rig's space, keeps it with the view; null
+## leaves it where it is.
+func show_sign(version: String, progress: UpdateProgress = null, head: Variant = null) -> void:
+	if sign == null:
+		return
+	sign.show_version(version if place() == DevMenuPlaces.BASE else "")
+	sign.show_progress(progress)
+	if head is Transform3D:
+		var parent: Node3D = sign.get_parent() as Node3D
+		var into: Transform3D = parent.transform.affine_inverse() if parent is HubRoom else Transform3D.IDENTITY
+		sign.follow_head(into * (head as Transform3D))

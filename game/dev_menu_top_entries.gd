@@ -34,4 +34,4 @@ func show_waiting(menu: DevMenu, where: DevMenuWhere, wiring: UpdateWiring) -> v
 	var progress: UpdateProgress = wiring.progress if wiring != null else null
 	menu.set_update(wiring.waiting_version() if wiring != null else "",
 		wiring != null and wiring.download_busy(), progress)
-	where.show_sign(menu.model.update_version, progress)
+	where.show_sign(menu.model.update_version, progress, menu.eye())

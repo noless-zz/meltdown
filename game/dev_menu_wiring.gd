@@ -214,7 +214,7 @@ func _toggle() -> void:
 	menu.model.place = where.place()  # Before the rows are chosen (#1450).
 	for entry: DevMenuEntry in entries:
 		entry.show_on(menu.model)
-	menu.place(head())  # In front of the eyes as they are now, then world-locked (#1206).
+	menu.place(head())  # In front of the eyes as they are now; it follows the view once they turn away.
 	var controls: DevMenuControls = _controls.controls
 	menu.open(_level_start.source if _level_start != null else "",
 		controls.scheme_shown(), controls.left_handed(), controls.invert_pitch(),

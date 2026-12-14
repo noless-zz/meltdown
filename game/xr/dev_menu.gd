@@ -11,8 +11,10 @@ extends DevMenuText
 ## It is hung under the rig origin and `place` puts it where the head looks
 ## as it opens (#1206): its centre `distance_m` along the head's forward
 ## direction, moved by `offset_m` (both from `dev_menu.json`), its rows
-## centred on that point and its face turned to the head, upright. It then
-## stays there in the cockpit while the head moves, until the next open.
+## centred on that point and its face turned to the head, upright. It stays
+## still while the head looks around it, and once the head turns more than
+## `ViewFollow.FOLLOW_DEG` away it eases back in front of the view (owner's
+## request: it follows the pilot's view, not the seat).
 ## It appears and goes without a fade, pauses nothing and moves no view
 ## (CMF-8). It draws over everything: no depth test, a render priority just
 ## under the fade quad's.
@@ -24,8 +26,9 @@ extends DevMenuText
 ## switch, marks or a bar (#1458, `DevMenuRow`); only the highlighted row adds
 ## the value's words and note. The rows stand on a plate in the base screens'
 ## colour (`DevMenuLook`). Neither ever touches the simulation (MP-2, ARC-3).
-## At the home base it opens at a place fixed to the seat, clear of the
-## station screens (`DevMenuBasePlace`, #1548), and outside the mine whatever
+## At the home base it opens above the station screens at the base place's
+## height and distance from the seat's eye point, turned to where the head
+## looks (`DevMenuBasePlace`, #1548), and outside the mine whatever
 ## would draw over its plate from behind is hidden while it shows (`DevMenuCover`).
 ##
 ## Its words' look and row texts are its base, `DevMenuText` (#2078).
@@ -43,6 +46,8 @@ var pointing: DevMenuPointing = DevMenuPointing.new()
 ## Where it opens at the home base, and what it hides behind its plate (#1548).
 var base_place: DevMenuBasePlace = DevMenuBasePlace.load_file()
 var cover: DevMenuCover = DevMenuCover.new()
+## Brings it back in front of the view once the head turns away (`ViewFollow`).
+var follow: ViewFollow = ViewFollow.new()
 ## The head pose the last `place` was given, for the cover without a rig camera.
 var _head: Transform3D = DEFAULT_HEAD
 var _lines: Array[Label3D] = []
@@ -111,14 +116,23 @@ func open(source: String, scheme: String = "", left_handed: bool = false,
 
 
 ## Puts the menu in front of `head`, a pose in the parent's (the rig's) space;
-## at the home base, at the base place in front of the seat instead (#1548).
+## at the home base, at the base place turned to where the head looks (#1548).
 func place(head: Transform3D) -> void:
 	_head = head
+	follow.reset()
+	transform = target(head)
+
+
+## Where the menu belongs in front of `head`: `distance_m` along its forward
+## direction, or at the home base the base place in front of the seat's eye
+## point turned to the head's heading, so it stays above the station screens
+## (#1548) yet faces where the pilot looks.
+func target(head: Transform3D) -> Transform3D:
 	var seat: Variant = DevMenuBasePlace.seat_in(get_parent()) if model.place == DevMenuPlaces.BASE else null
 	if seat is Transform3D:
-		transform = base_place.placement(seat as Transform3D)
-	else:
-		transform = placement(head, model.spec.distance_m, model.spec.offset_m)
+		var eye_point: Transform3D = seat as Transform3D
+		return base_place.placement(Transform3D(ViewFollow.level(head).basis, eye_point.origin))
+	return placement(head, model.spec.distance_m, model.spec.offset_m)
 
 
 ## The menu's transform for `head`: centred `distance_m` along the head's
@@ -154,7 +168,9 @@ func update(held: Dictionary) -> String:
 	if visible and pointing.follow(self):
 		_refresh()  # The rows' places are the new list's only after the first refresh.
 	if visible:
-		cover.follow(self, _plate, eye(), model.place)
+		var head: Transform3D = eye()
+		transform = follow.step(transform, target(head), head)
+		cover.follow(self, _plate, head, model.place)
 	return result
 
 

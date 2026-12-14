@@ -83,7 +83,8 @@ func test_distance_and_offset_come_from_the_file() -> String:
 	return ""
 
 
-func test_the_open_menu_stays_where_it_opened_as_the_head_turns() -> String:
+func test_the_open_menu_stays_through_a_small_turn_and_eases_back_after_a_wide_one() -> String:
+	# Until the owner asked for it to follow his view it stayed put (#1206).
 	var rig: Node3D = Node3D.new()
 	var camera: Node3D = Node3D.new()
 	camera.name = "Camera"
@@ -95,15 +96,26 @@ func test_the_open_menu_stays_where_it_opened_as_the_head_turns() -> String:
 	wiring.read({"buttons": {ControllerSampler.MENU_BUTTON: true}}, 1.0)
 	wiring.read({"buttons": {}}, 1.2)
 	var opened: Vector3 = wiring.menu.transform.origin
-	camera.transform = _head(60.0, -30.0, Vector3(0.1, 1.5, 0.0))
+	camera.transform = _head(20.0, -10.0, Vector3(0.05, 1.58, 0.0))
 	wiring.read({"buttons": {}}, 1.3)
-	var later: Vector3 = wiring.menu.transform.origin
+	var small: Vector3 = wiring.menu.transform.origin
+	camera.transform = _head(60.0, -30.0, Vector3(0.1, 1.5, 0.0))
+	wiring.read({"buttons": {}}, 1.4)
+	var first: Vector3 = wiring.menu.transform.origin
+	for frame: int in 120:
+		wiring.read({"buttons": {}}, 1.5 + frame * 0.014)
+	var settled: Vector3 = wiring.menu.transform.origin
+	var want: Vector3 = wiring.menu.target(camera.transform).origin
 	var open: bool = wiring.is_open()
 	rig.free()
 	if not open or opened.distance_to(Vector3(0.0, 1.6, -1.0)) > TOLERANCE_M:
 		return "the menu opened %s at %s, not 1 m ahead of the camera" % [open, opened]
-	if later != opened:
-		return "the menu followed the head from %s to %s" % [opened, later]
+	if small != opened:
+		return "a small turn moved the menu from %s to %s" % [opened, small]
+	if first == opened or first.distance_to(want) < TOLERANCE_M:
+		return "after a wide turn the menu jumped or stayed: %s" % first
+	if settled.distance_to(want) > TOLERANCE_M:
+		return "the menu settled at %s, not in front of the view at %s" % [settled, want]
 	return ""
 
 
