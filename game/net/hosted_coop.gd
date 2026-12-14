@@ -28,6 +28,9 @@ var links: Array[NetLink] = []
 ## hands the launch to each joiner in turn (`CoopLobbyHost`), then is closed
 ## (#2297 part 4); null when none.
 var lobby: CoopLobbyHost = null
+## The room-code relay a code-joined game passes through, polled with the game
+## (`CoopRelay`, #2297); null when everyone is on this network.
+var relay: CoopRelay = null
 
 ## Calls to `tick`, which move the links' clocks on by a 60 Hz tick each.
 var _ticks_run: int = 0
@@ -179,6 +182,9 @@ func stop() -> void:
 		client.stop()
 	if host != null:
 		host.stop()
+	if relay != null:
+		relay.stop()
+		relay = null
 
 
 ## Moves the links on by one tick in whole milliseconds, so 60 ticks move a
@@ -202,6 +208,8 @@ func _poll(elapsed_msec: int = 0) -> void:
 			lobby = null
 	for bot: NetBot in bots:
 		bot.poll()
+	if relay != null:
+		relay.poll()
 	if client != null:
 		client.poll()
 

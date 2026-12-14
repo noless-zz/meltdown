@@ -3,31 +3,51 @@ extends RefCounted
 
 ## The host's end of the relay (MP-4, #2295). The host's `RoomClient` holds
 ## its room on the room-code server; this gives each relayed joiner its own
-## connection to the host's `NetHost` on this machine, so the game sees an
+## connection to the host's game on this machine, so the game sees an
 ## ordinary client and needs no change. Packets from a seat go to that seat's
-## local connection and back. A joiner that leaves loses its connection, and a
-## joiner the game drops (a refused version, a full game) loses its seat.
-## Holds no nodes and runs only when polled (ARC-1).
-
-const CHANNEL: int = 0
+## local connection and back, on the channel they came on (`RelayFrames`), so
+## voice keeps its own channel (#2310). A joiner that leaves loses its
+## connection, and a joiner the game drops (a refused version, a full game)
+## loses its seat. Holds no nodes and runs only when polled (ARC-1).
+##
+## A code join carries the lobby and then the game over one seat (#2297):
+## `phases` is 2, the seat's first phase reaches the lobby's port and its
+## second `game_port`. A joiner moving on closes its lobby connection and opens
+## one to the game; the lobby dropping a joiner then keeps its seat.
 
 ## The host's room connection, already registered.
 var room: RoomClient
 ## The most recent problem; empty if none.
 var error: String = ""
-## Bytes of game packets handed to the relay, without its header, so a test
-## can tell the header's share of `room.meter` (MP-7).
+## Bytes of game packets handed to the relay, without any header, so a test
+## can tell the headers' share of `room.meter` (MP-7).
 var sent_to_relay: int = 0
+## How many local ports a seat moves through: 1 for a game alone, 2 for a
+## lobby then its game.
+var phases: int = 1
+## The port of a seat's second phase, the game after the lobby; 0 until the
+## game is open, and a seat that moves on before then waits.
+var game_port: int = 0
 
-var _game_port: int = 0
-## Seat to `[connection, peer, connected, waiting packets]`.
-var _seats: Dictionary[int, Array] = {}
+var _first_port: int = 0
+## Seat to its `_Seat`.
+var _seats: Dictionary[int, _Seat] = {}
 
 
-## `game_port` is the local port the host's `NetHost` listens on.
-func _init(host_room: RoomClient, game_port: int) -> void:
+class _Seat:
+	var connection: ENetConnection
+	var peer: ENetPacketPeer
+	var connected: bool = false
+	var phase: int = 0
+	## `[channel, packet]` waiting for the connection.
+	var waiting: Array[Array] = []
+
+
+## `first_port` is the local port of a seat's first phase: the host's game,
+## or its lobby when `phases` is 2.
+func _init(host_room: RoomClient, first_port: int) -> void:
 	room = host_room
-	_game_port = game_port
+	_first_port = first_port
 
 
 ## Number of seats with a local connection.
@@ -54,63 +74,99 @@ func stop() -> void:
 		_close(number, false)
 
 
-func _to_game(number: int, packet: PackedByteArray) -> void:
-	if not _seats.has(number):
-		var connection: ENetConnection = ENetConnection.new()
-		if connection.create_host(1, 1) != OK:
-			error = "could not open a local connection for seat %d" % number
-			room.release_seat(number)
+func _port(phase: int) -> int:
+	return _first_port if phase == 0 else game_port
+
+
+func _to_game(number: int, framed: PackedByteArray) -> void:
+	var unwrapped: Dictionary = RelayFrames.unwrap(framed)
+	if unwrapped.has("error"):
+		return
+	var phase: int = unwrapped["phase"]
+	if phase >= phases:
+		return
+	var seat: _Seat = _seats.get(number)
+	if seat != null and phase < seat.phase:
+		return  # Late from a phase the joiner has left.
+	if seat != null and phase > seat.phase:
+		_close(number, false)  # The joiner moved on: its seat stays.
+		seat = null
+	if seat == null:
+		seat = _open(number, phase)
+		if seat == null:
 			return
-		var peer: ENetPacketPeer = connection.connect_to_host("127.0.0.1", _game_port, 1)
-		if peer == null:
-			error = "could not reach the game on port %d for seat %d" % [_game_port, number]
-			room.release_seat(number)
-			return
-		_seats[number] = [connection, peer, false, []]
-	var seat: Array = _seats[number]
-	if seat[2]:
-		_pass_to_game(seat[1], packet)
+	if seat.connected:
+		_pass_to_game(seat.peer, unwrapped["channel"], unwrapped["packet"])
 	else:
-		seat[3].append(packet)
+		seat.waiting.append([unwrapped["channel"], unwrapped["packet"]])
+
+
+func _open(number: int, phase: int) -> _Seat:
+	var seat: _Seat = _Seat.new()
+	seat.phase = phase
+	_seats[number] = seat
+	if _port(phase) == 0:
+		return seat  # Waits for the game to open; `_poll_seat` connects it.
+	if not _connect(number, seat):
+		_seats.erase(number)
+		room.release_seat(number)
+		return null
+	return seat
+
+
+func _connect(number: int, seat: _Seat) -> bool:
+	seat.connection = ENetConnection.new()
+	if seat.connection.create_host(1, NetVoice.CHANNELS) != OK:
+		error = "could not open a local connection for seat %d" % number
+		return false
+	seat.peer = seat.connection.connect_to_host("127.0.0.1", _port(seat.phase), NetVoice.CHANNELS)
+	if seat.peer == null:
+		error = "could not reach the game on port %d for seat %d" % [_port(seat.phase), number]
+		seat.connection.destroy()
+		return false
+	return true
 
 
 func _poll_seat(number: int) -> void:
-	var seat: Array = _seats[number]
-	var connection: ENetConnection = seat[0]
+	var seat: _Seat = _seats[number]
+	if seat.connection == null:
+		if _port(seat.phase) == 0 or not _connect(number, seat):
+			return
 	while true:
-		var event: Array = connection.service(0)
+		var event: Array = seat.connection.service(0)
 		var type: int = event[0]
 		if type == ENetConnection.EVENT_NONE or type == ENetConnection.EVENT_ERROR:
 			break
 		if type == ENetConnection.EVENT_CONNECT:
-			seat[2] = true
-			for waiting: PackedByteArray in seat[3]:
-				_pass_to_game(seat[1], waiting)
-			seat[3].clear()
+			seat.connected = true
+			for waiting: Array in seat.waiting:
+				_pass_to_game(seat.peer, waiting[0], waiting[1])
+			seat.waiting.clear()
 		elif type == ENetConnection.EVENT_RECEIVE:
-			var packet: PackedByteArray = seat[1].get_packet()
+			var packet: PackedByteArray = seat.peer.get_packet()
 			sent_to_relay += packet.size()
-			room.relay_send(number, packet)
+			room.relay_send(number, RelayFrames.wrap(seat.phase, event[3], packet))
 		elif type == ENetConnection.EVENT_DISCONNECT:
-			# The game dropped this joiner; its last packets have been passed on.
-			_close(number, true)
+			# Its last packets have been passed on. The game dropped this joiner
+			# and the seat goes; a lobby that let it go keeps it for the game.
+			_close(number, seat.phase == phases - 1)
 			return
-	connection.flush()
+	seat.connection.flush()
 
 
-func _pass_to_game(peer: ENetPacketPeer, packet: PackedByteArray) -> void:
-	peer.send(CHANNEL, packet, ENetPacketPeer.FLAG_RELIABLE)
+func _pass_to_game(peer: ENetPacketPeer, channel: int, packet: PackedByteArray) -> void:
+	peer.send(channel, packet, RelayFrames.flags_for(channel))
 
 
 func _close(number: int, release: bool) -> void:
 	if not _seats.has(number):
 		return
-	var connection: ENetConnection = _seats[number][0]
-	var peer: ENetPacketPeer = _seats[number][1]
+	var seat: _Seat = _seats[number]
 	_seats.erase(number)
-	if peer.is_active():
-		peer.peer_disconnect()
-		connection.flush()
-	connection.destroy()
+	if seat.connection != null:
+		if seat.peer != null and seat.peer.is_active():
+			seat.peer.peer_disconnect()
+			seat.connection.flush()
+		seat.connection.destroy()
 	if release:
 		room.release_seat(number)

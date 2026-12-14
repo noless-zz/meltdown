@@ -12,9 +12,14 @@ extends RefCounted
 ## other headsets list it); joining a listed game connects to its lobby
 ## (`CoopLobbyGuest`) and shows it once the host lets this player in. The
 ## host's Launch, and a joiner's launch from the host, leave a `flight` for
-## the hub to fly (`CoopFlight`, #2297 part 4). Joining by room code needs the
-## room-code server. The station listens for games on this network
-## (`LanListener`) only while its first screen is up.
+## the hub to fly (`CoopFlight`, #2297 part 4). The station listens for games
+## on this network (`LanListener`) only while its first screen is up.
+##
+## With a room-code server set (`use_room_server`), hosting also registers a
+## room and shows its code, and a typed code joins through the server's relay
+## (`CoopRelay`): the lobby and then the game pass through one seat, so a
+## player at another home needs no port opened. The relay goes with the
+## flight at launch.
 ##
 ## It writes no simulation state, no profile and no fitting (MP-2, ARC-3):
 ## only its lobby, pad and screen. It sits beside `main.gd` because it holds
@@ -30,6 +35,9 @@ var hosting: bool = false
 var room_code: String = ""
 ## The room-code server's address; "" when none is set, so only this network can join.
 var server_address: String = ""
+var server_port: int = RoomServerSettings.DEFAULT_PORT
+## The room and its relay while hosting with a code or joined by one; null otherwise.
+var relay: CoopRelay = null
 ## Lobby ids this player muted; carried to the voice inbox when the run flies.
 var muted: Dictionary[int, bool] = {}
 ## The game asked for on the JOINING screen: a room code or "address:port".
@@ -48,6 +56,9 @@ var flight: CoopFlight = null
 ## redraws and clears it. A press is drawn by the press itself.
 var changed: bool = false
 
+## A code join's lobby and game reach the relay's seat on this machine.
+const LOCAL_ADDRESS: String = "127.0.0.1"
+
 var _screen: String = CoopStationRows.MENU
 var _ship: Callable
 var _seconds: float = 0.0
@@ -59,6 +70,16 @@ var _seconds: float = 0.0
 func _init(ship: Callable, listener: LanListener = null) -> void:
 	_ship = ship
 	lan = listener
+
+
+## Points the station at the room-code server in `settings`; a rejected or
+## empty file leaves only this network.
+func use_room_server(settings: RoomServerSettings) -> void:
+	if settings.error != "":
+		print("%s no room-code server: %s" % [CoopFlight.LOG_PREFIX, settings.error])
+		return
+	server_address = settings.address
+	server_port = settings.port
 
 
 func title() -> String:
@@ -74,7 +95,8 @@ func rows() -> Array[Dictionary]:
 	var heard: Array[Dictionary] = []
 	if lan != null and _screen == CoopStationRows.MENU:
 		heard = lan.hosts()
-	return rows_maker.rows(_screen, heard, pad, lobby, hosting, room_code, muted, server_address == "", joining,
+	var local_only: bool = server_address == "" or (hosting and relay == null)
+	return rows_maker.rows(_screen, heard, pad, lobby, hosting, room_code, muted, local_only, joining,
 		join_problem)
 
 
@@ -114,6 +136,7 @@ func press(action: String) -> String:
 			if problem != "":
 				return problem
 			flight = CoopFlight.hosting(lobby_host, _muted_ships())
+			_hand_relay_to_flight()
 			lobby_host = null  # The flight keeps the lobby open until the launch is sent.
 		CoopStationRows.LEAVE:
 			stop_lobby()
@@ -125,6 +148,8 @@ func press(action: String) -> String:
 ## `changed` when anything shown changed.
 func poll(seconds: float) -> void:
 	_seconds += seconds
+	if relay != null:
+		_follow_relay()
 	if lobby_host != null and lobby_host.poll(_seconds):
 		changed = true
 	if guest != null and guest.poll():
@@ -158,6 +183,9 @@ func stop_lobby() -> void:
 		guest.stop()
 	lobby_host = null
 	guest = null
+	if relay != null:
+		relay.stop()
+	relay = null
 	join_problem = ""
 	lobby = null
 	hosting = false
@@ -188,6 +216,9 @@ func _host() -> String:
 	lobby = opened.lobby
 	hosting = true
 	_screen = CoopStationRows.LOBBY
+	if server_address != "":
+		relay = CoopRelay.hosting(server_address, server_port, opened.port)
+		_follow_relay()
 	return ""
 
 
@@ -199,10 +230,14 @@ func _ask_to_join(game: String) -> String:
 	stop_lobby()
 	joining = game
 	_screen = CoopStationRows.JOINING
-	if at < 0:
-		return ""  # Joining by code through the room-code server comes with it.
 	guest = CoopLobbyGuest.new()
-	join_problem = guest.start(game.left(at), int(game.substr(at + 1)), _name(), str(_ship.call()))
+	if at >= 0:
+		join_problem = guest.start(game.left(at), int(game.substr(at + 1)), _name(), str(_ship.call()))
+		return ""
+	relay = CoopRelay.joining(server_address, server_port, game)
+	join_problem = relay.problem()
+	if join_problem == "":  # The lobby connects as soon as the seat is taken.
+		join_problem = guest.start(LOCAL_ADDRESS, relay.local_port(), _name(), str(_ship.call()))
 	return ""
 
 
@@ -210,7 +245,13 @@ func _ask_to_join(game: String) -> String:
 ## JOINING screen with the reason when the game refuses them or ends.
 func _follow_guest() -> void:
 	if guest.lobby.launched != null and flight == null:
-		flight = CoopFlight.joining(guest.lobby.launched, joining.left(joining.rfind(":")), _muted_ships())
+		var launch: CoopLaunch = guest.lobby.launched
+		var address: String = joining.left(joining.rfind(":"))
+		if relay != null:
+			launch.game_port = relay.local_port()  # The game follows the lobby through the seat.
+			address = LOCAL_ADDRESS
+		flight = CoopFlight.joining(launch, address, _muted_ships())
+		_hand_relay_to_flight()
 		guest.stop()  # The game is joined on its own port; the lobby is done.
 		guest = null
 	elif guest.problem != "":
@@ -221,6 +262,36 @@ func _follow_guest() -> void:
 		lobby = guest.lobby
 		hosting = false
 		_screen = CoopStationRows.LOBBY
+
+
+## Shows the room's code once the server answers, and why the room or the seat
+## failed. A host whose room fails keeps its lobby for this network.
+func _follow_relay() -> void:
+	relay.poll()
+	if hosting and relay.code() != room_code:
+		room_code = relay.code()
+		changed = true
+	var problem: String = relay.problem()
+	if problem == "":
+		return
+	print("%s room code: %s" % [CoopFlight.LOG_PREFIX, problem])
+	relay.stop()
+	relay = null
+	room_code = ""
+	changed = true
+	if not hosting and joining != "":
+		if guest != null:
+			guest.stop()
+		guest = null
+		lobby = null
+		join_problem = problem
+		_screen = CoopStationRows.JOINING
+
+
+## The relay outlives the station's lobby: the game polls it from launch on.
+func _hand_relay_to_flight() -> void:
+	flight.relay = relay
+	relay = null
 
 
 ## The ships of the players this player muted: a lobby's order is its ship order.
