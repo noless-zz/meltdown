@@ -23,7 +23,7 @@ func test_the_lobby_rows_follow_the_lobby() -> String:
 	var tal: int = lobby.join("Tal", _ship())
 	lobby.set_ready(lobby.my_id, true)
 	rows = station.rows(CoopStationRows.LOBBY, [], null, lobby, true, "ACDEF")
-	if _texts(rows) != ["Room code ACDEF", "Noa  ready", "Tal  not ready", "Not ready yet", "Launch", "Leave"]:
+	if _texts(rows) != ["Room code ACDEF", "Noa  ready", "Tal  not ready", "Mute Tal", "Not ready yet", "Launch", "Leave"]:
 		return "rows after Tal joined %s" % [_texts(rows)]
 	lobby.set_ready(tal, true)
 	rows = station.rows(CoopStationRows.LOBBY, [], null, lobby, true, "ACDEF")

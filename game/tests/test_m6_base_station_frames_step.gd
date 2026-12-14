@@ -123,7 +123,7 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		var worst: Dictionary = measured.get("worst_ms", {})
 		var stations: int = int(measured.get("stations", 0))
-		if stations != 6 or measured.get("made") != NOTHING or bool(measured.get("times_judged", true)):
+		if stations != HubRoomSpec.STATION_IDS.size() or measured.get("made") != NOTHING or bool(measured.get("times_judged", true)):
 			problem = "the step measured %s" % measured
 		elif worst.size() != stations * BaseStationFrames.MOMENTS.size() + 1 or not worst.has("craft/build") \
 				or str(measured.get("built", "")) == "":

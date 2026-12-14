@@ -20,9 +20,12 @@ const ACTION_RESUME: String = "resume"
 const ACTION_STRIP: String = "strip"
 ## Switches the Workbench between its tree and its Parts Locker (#1413).
 const ACTION_FACE: String = "face"
+## A row of a station whose rows come from outside the meta layer (`HubOutside`, #2297).
+const ACTION_OUTSIDE: String = "outside"
 ## The actions whose press only changes what a station shows, never the model:
-## a Fitting Bay slot's item list and the Workbench's other face.
-const VIEW_ACTIONS: Array[String] = ["slot", ACTION_FACE]
+## a Fitting Bay slot's item list, the Workbench's other face and an outside
+## station's rows (whose provider changes no model either).
+const VIEW_ACTIONS: Array[String] = ["slot", ACTION_FACE, ACTION_OUTSIDE]
 ## Upgrade kind that fits each slot kind; a kind not listed offers no upgrade.
 ## A part slot (#1094) takes only upgrades of its own kind.
 const FITS: Dictionary[String, String] = {"primary": "weapon", "secondary": "secondary", "utility": "module",
@@ -51,3 +54,6 @@ var keep: HubTextKeep = HubTextKeep.new()
 ## or null to follow the selection: a window that scrolled to each node the aim
 ## reached slid the next node under the ray, and the selection with it.
 var window_on: Variant = null
+## Station id to the object that gives an outside station its title and rows
+## (`HubOutside`, #2297); a station with none shows no rows.
+var outside: Dictionary[String, Object] = {}

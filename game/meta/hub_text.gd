@@ -41,7 +41,18 @@ func choose_station(id: String) -> void:
 ## (`HubTextKeep.read_ahead`, #2236); false, reading nothing, once all of it
 ## is kept. Changes no selection and no model.
 func read_ahead(id: String) -> bool:
-	return keep.read_ahead(model, id)
+	return false if HubOutside.is_outside(id) else keep.read_ahead(model, id)
+
+
+## After an outside station's rows changed from outside (`HubOutside`, #2297):
+## keeps the selection on a row, or the first row when the object shows
+## another screen than `screen_before`. Reads no model, so nothing kept is lost.
+func outside_changed(screen_before: String) -> void:
+	var from: Object = HubOutside.provider(self)
+	if from != null and str(from.call("screen")) != screen_before:
+		_first_row()
+	else:
+		_reselect(0)
 
 
 ## Back from a station to the pages, on the page shown before.
@@ -53,8 +64,12 @@ func leave_station() -> void:
 ## few frames after a build, a Workbench row out of any window's reach may
 ## still read as before it (#1993); every row a window can show is fresh.
 func lines() -> Array[String]:
-	var title_page: String = page_id() if station == "" else str(HubStationPages.STATIONS[station]["pages"][0])
-	var out: Array[String] = [model.page_title(title_page)]
+	var out: Array[String] = []
+	if HubOutside.is_outside(station):
+		out.append(HubOutside.title(self))
+	else:
+		var title_page: String = page_id() if station == "" else str(HubStationPages.STATIONS[station]["pages"][0])
+		out.append(model.page_title(title_page))
 	for entry: Dictionary in rows():
 		out.append(entry["text"])
 	return out

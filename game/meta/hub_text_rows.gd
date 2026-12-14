@@ -16,8 +16,13 @@ extends RefCounted
 ## upgrade (#1300); they cannot be selected, so hiding them moves no selection.
 ## A row with no action id may own detail rows by its `owns` key (#1357).
 static func listed(text: HubText) -> Array[Dictionary]:
-	var all: Array[Dictionary] = HubStationPages.page_rows(text.model, text.page_id()) if text.station == "" \
-		else text.keep.rows(text.model, text.station, text.fit_slot, text.shows_locker())
+	var all: Array[Dictionary] = []
+	if text.station == "":
+		all = HubStationPages.page_rows(text.model, text.page_id())
+	elif HubOutside.is_outside(text.station):
+		all = HubOutside.rows(text)  # Read afresh: the lobby and the network change on their own (#2297).
+	else:
+		all = text.keep.rows(text.model, text.station, text.fit_slot, text.shows_locker())
 	if text.station == HubCraftTree.STATION and not text.keep.stale_nodes.is_empty() and not text.shows_locker():
 		all = text.keep.fresh_near(text.model, all, text.row, text.rows_shown() - 1)  # Nothing shown is stale (#1993).
 	var owner: String = ""

@@ -38,6 +38,8 @@ var level_start: LevelStart = null
 var launching: HubLaunch = HubLaunch.new()  # The glow, sound and fades of leaving and arriving (#1396).
 ## The hand whose aim picks stations and slots (#1470); its rig is set by `attach`.
 var aiming: AimHand = AimHand.new()
+## The Co-op station's lobby and screens (#2297); made when the hub first opens.
+var coop: CoopStation = null
 
 var _actions: Dictionary = {}
 var _camera: Camera3D = null
@@ -59,6 +61,8 @@ func alpha() -> float:
 
 func close() -> void:
 	text = null
+	if coop != null:
+		coop.stop()  # Leaves its lobby and stops listening on the network.
 	_actions = {}
 	if stations != null:
 		stations.close()
@@ -73,6 +77,28 @@ func reason_text() -> String:
 	if stations != null:
 		return stations.reason_text()
 	return panel.reason_text() if panel != null else ""
+
+
+## This player's fitted ship as a co-op lobby sends it (#2297): the ship the
+## next run would fly, so the host's lobby holds the real fitting.
+func coop_ship() -> String:
+	if run == null or run.ship == null:
+		return ""
+	var tuning: ShipTuning = run.ship.tuning_for(run.profile, run.roles)
+	return ReplayShipLines.ship_text(tuning, tuning.loadout)
+
+
+## One frame of the Co-op station: hears the network, and redraws when what
+## it shows changed (`HubText.outside_changed`).
+func step_coop(seconds: float) -> void:
+	if coop == null or text == null:
+		return
+	coop.poll(seconds)
+	if coop.changed:
+		coop.changed = false
+		text.outside_changed(coop.screen())
+		if stations != null:
+			stations.redraw()
 
 
 ## Saves the run's profile; a failure is logged and the hub stays usable.
