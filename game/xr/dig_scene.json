@@ -9,7 +9,7 @@
 	"still_presets": [1],
 	"hangar_half_width_m": 2.5,
 	"floor_y_m": -1.2,
-	"roof_y_m": 1.8,
+	"roof_y_m": 2.2,
 	"port_distance_m": 4.0,
 	"port_half_width_m": 1.4,
 	"port_half_height_m": 0.8,
@@ -24,5 +24,21 @@
 	"rock_color": [0.32, 0.24, 0.18],
 	"seam_color": [0.12, 0.08, 0.06],
 	"readout_color": [0.95, 0.75, 0.3],
-	"gauge_color": [0.95, 0.75, 0.3]
+	"gauge_color": [0.95, 0.75, 0.3],
+	"progress": {
+		"text": "LEVEL {level} OF {count}",
+		"position_m": [0.0, 1.55, -3.55],
+		"pip_size_m": 0.1,
+		"pip_step_m": 0.22,
+		"row_width_m": 2.2,
+		"next_scale": 1.5,
+		"text_drop_m": 0.15,
+		"font_size": 48,
+		"pixel_size": 0.002,
+		"done_color": [0.95, 0.75, 0.3],
+		"next_color": [1.0, 0.95, 0.7],
+		"ahead_color": [0.3, 0.26, 0.2],
+		"rail_color": [0.2, 0.17, 0.12],
+		"text_color": [0.95, 0.75, 0.3]
+	}
 }

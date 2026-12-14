@@ -58,6 +58,7 @@ func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 	_camera = rig.get_node_or_null("Camera") as Camera3D
 	aiming.rig = rig
 	launching.attach(_camera, room if room.is_built() else null)
+	HubShipped.warm()  # Read while the scene is built, not on the opening's first frame (#2262).
 
 
 ## Called on the end screen's restart press. When `session` ended the run,
@@ -66,6 +67,9 @@ func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 ## when the hub's data cannot be read, so the next run flies at once as before.
 func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if p_level_start.coop_flown != null:
+		if CoopNextLevel.of(p_level_start.coop_flown) != null:
+			_bank_coop(p_level_start, session)  # On to the run's next level (#2391).
+			return false
 		return _home_from_coop(p_level_start, session)
 	if p_level_start.run != null and p_level_start.run.suspended:
 		p_level_start.run.suspended = false
@@ -74,7 +78,7 @@ func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if not HubOpening.ends_run(p_level_start, session):
 		return false
 	level_start = p_level_start
-	var config: HubConfig = HubConfig.load_shipped()
+	var config: HubConfig = HubShipped.config()
 	if config.error != "":
 		print("%s the hub cannot open, flying the next run: %s" % [LOG_PREFIX, config.error])
 		return false
@@ -87,14 +91,9 @@ func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 ## base opens on the run as it was.
 func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 	var flight: CoopFlight = p_level_start.coop_flown
+	_bank_coop(p_level_start, session)
 	p_level_start.coop_flown = null
-	level_start = p_level_start
 	var flown: RunWiring = p_level_start.run
-	if flown != null and flown.profile != null and flown.roles != null:
-		var agreed: Sim = flight.agreed_sim()
-		var problem: String = flight.bank(flown.profile, flown.roles, agreed if agreed != null else session.sim)
-		if problem != "":
-			print("%s co-op banking: %s" % [LOG_PREFIX, problem])
 	var back: CoopRejoin = CoopRejoin.after(flight, 0.0)  # Read before the game closes (#2393).
 	flight.stop()
 	if flown == null or not open_for(flown):
@@ -107,12 +106,29 @@ func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 	return true
 
 
+## Banks the co-op level's end into this pilot's own profile (COOP-5): on the
+## way home, and after each escape that goes on to the run's next level
+## (#2391), when the profile is saved at once.
+func _bank_coop(p_level_start: LevelStart, session: LocalSession) -> void:
+	var flight: CoopFlight = p_level_start.coop_flown
+	level_start = p_level_start
+	var flown: RunWiring = p_level_start.run
+	if flown == null or flown.profile == null or flown.roles == null:
+		return
+	var agreed: Sim = flight.agreed_sim()
+	var problem: String = flight.bank(flown.profile, flown.roles, agreed if agreed != null else session.sim)
+	if problem != "":
+		print("%s co-op banking: %s" % [LOG_PREFIX, problem])
+	if CoopNextLevel.of(flight) != null:
+		save_profile()
+
+
 ## Opens the hub on `p_run`'s profile, crew roles and fitting, with the hub
 ## file's `config` (the shipped one when not given). False, with a logged
 ## line, when the hub file is rejected.
 func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 	if config == null:
-		config = HubConfig.load_shipped()
+		config = HubShipped.config()
 	if config.error != "":
 		print("%s the hub cannot open: %s" % [LOG_PREFIX, config.error])
 		return false

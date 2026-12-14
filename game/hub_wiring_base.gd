@@ -104,9 +104,9 @@ func step_coop(seconds: float) -> void:
 
 
 ## Hands the station's co-op level to the level start and starts the
-## launch's fade; `launch` flies it once the view is dark. The host draws the
-## level from the run it opened on, so it is a level of the pilot's own run's
-## depth; a joiner flies the host's.
+## launch's fade; `launch` flies it once the view is dark. The host starts the
+## team's own run (`CoopRun`, #2391), seeded from the run it opened on, and
+## flies its first level; a joiner flies the host's.
 func _launch_coop(flight: CoopFlight) -> void:
 	if level_start == null:
 		flight.stop()
@@ -114,8 +114,7 @@ func _launch_coop(flight: CoopFlight) -> void:
 		return
 	if flight.is_host():
 		var active: bool = run != null and run.active()
-		flight.run_seed = run.state.plan.run_seed if active else randi()
-		flight.level_seed = run.state.current_level_seed() if active else randi()
+		flight.start_run(run.state.plan.run_seed if active else randi())  # The team's own run (#2391).
 	level_start.coop = flight
 	launching.start()
 

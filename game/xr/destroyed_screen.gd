@@ -11,7 +11,9 @@ extends Node3D
 ## Nothing here moves or animates (CMF-3, CMF-8). Under the prompt, in a run,
 ## it lists what earlier escapes kept and what this level lost (#1376,
 ## `EndScreenLists`), drawn as icons with counts under their headings (#1810,
-## `EndScreenIconRows`).
+## `EndScreenIconRows`). All of it stands on a board in a small lit room
+## (#2370, `EndScreenScene`) that comes up with the fade, and a loss that ends
+## the run puts the lost banner over the board.
 
 const NODE_NAME: String = "DestroyedScreen"
 const LINE_NAME: String = "Line"
@@ -37,10 +39,13 @@ var _line: Label3D
 var _prompt: Label3D
 var _lists: String = ""
 var _rows: EndScreenIconRows
+var _scene: EndScreenScene
 
 
 func _init(lists: EndScreenLists = EndScreenLists.new()) -> void:
 	name = NODE_NAME
+	_scene = EndScreenScene.new(EndScreenSceneLook.load_file())
+	add_child(_scene)
 	_line = _label(LINE_NAME, LINE_TEXT, LINE_POSITION, LINE_FONT, LINE_COLOR)
 	_prompt = _label(PROMPT_NAME, ConfirmPrompt.fill(PROMPT_XR, AimHand.RIGHT), PROMPT_POSITION, PROMPT_FONT, PROMPT_COLOR)
 	_rows = lists.make_rows(lists.look["destroyed_position_m"],
@@ -55,10 +60,15 @@ func _init(lists: EndScreenLists = EndScreenLists.new()) -> void:
 ## under the prompt and `lists` is their wording, and `base_prompt`, when not
 ## empty, replaces the prompt's words: the press ends the run and opens the
 ## base (#1376). `waiting` shows `WAIT_TEXT` where the prompt goes (#2392).
+## `fade` is the end screen's fade this frame, which the room behind the words
+## follows; a `base_prompt` means the loss ends the run, so the room shows the
+## lost banner (#2370).
 func show_state(line: bool, prompt: bool, xr_running: bool, lists: String = "", base_prompt: String = "",
-		rows: Array[Dictionary] = [], waiting: bool = false) -> void:
+		rows: Array[Dictionary] = [], waiting: bool = false, fade: float = 1.0) -> void:
 	visible = line
 	_prompt.visible = line and (prompt or waiting)
+	if line:
+		_scene.show_scene(banner_for(base_prompt), fade)
 	var wanted: String = PROMPT_XR if xr_running else PROMPT_FLAT
 	if base_prompt != "":
 		wanted = base_prompt
@@ -90,6 +100,16 @@ func lists_text() -> String:
 
 func list_rows() -> EndScreenIconRows:
 	return _rows
+
+
+func scene() -> EndScreenScene:
+	return _scene
+
+
+## The banner a loss shows: the lost one when the press ends the run, which
+## the screen learns from the base prompt it is handed, else none.
+static func banner_for(base_prompt: String) -> String:
+	return EndScreenScene.BANNER_LOST if base_prompt != "" else EndScreenScene.BANNER_NONE
 
 
 func _label(label_name: String, text: String, at: Vector3, font_size: int, color: Color) -> Label3D:

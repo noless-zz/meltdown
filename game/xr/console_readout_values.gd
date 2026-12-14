@@ -90,6 +90,19 @@ static func rounds_of(ship: ShipState) -> Array[int]:
 	return found
 
 
+## True when `other` would draw every read-out exactly as these values do, so
+## the console can skip the frame (#2324). The countdown counts by its shown
+## time and whether it is in the warning colour, not by its raw seconds.
+func same_as(other: ConsoleReadoutValues) -> bool:
+	return other != null and primary == other.primary and secondary == other.secondary \
+		and held == other.held and held_id == other.held_id and primary_ids == other.primary_ids \
+		and secondary_ids == other.secondary_ids and rounds == other.rounds \
+		and carried_counts == other.carried_counts and carried == other.carried \
+		and miners == other.miners and cued == other.cued and cue_color == other.cue_color \
+		and countdown_text(countdown) == countdown_text(other.countdown) \
+		and _warns(countdown) == _warns(other.countdown)
+
+
 ## What `readout` reads now; "" only for a countdown that is not running.
 func text_for(readout: CockpitReadout) -> String:
 	if cued.has(readout.shows):
@@ -129,6 +142,11 @@ static func countdown_text(seconds: float) -> String:
 		return ""
 	var whole: int = floori(seconds)
 	return "%d:%02d" % [floori(whole / 60.0), whole % 60]
+
+
+## Whether `seconds` draws the countdown in the warning colour (`ConsoleReadouts`).
+static func _warns(seconds: float) -> bool:
+	return seconds >= 0.0 and seconds < StatusPanel.MELTDOWN_WARNING_SECONDS
 
 
 static func _slot_text(names: Array[String], slot: int) -> String:

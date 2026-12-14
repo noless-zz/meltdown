@@ -192,6 +192,13 @@ func choose(kind: String) -> bool:
 	return true
 
 
+## True when the shaft into the current level was chosen somewhere else
+## while the panel was open: a co-op client took the host's choice
+## (`CoopRun`, #2391). A solo run's choice is always its own panel's.
+func chosen_elsewhere() -> bool:
+	return false
+
+
 ## True when a session with `outcome` and ship `hull` has ended its level:
 ## escaped, or the ship is lost.
 static func ends_level(outcome: int, hull: float) -> bool:

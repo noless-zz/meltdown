@@ -116,7 +116,7 @@ func update(session: LocalSession, delta_seconds: float, recentre: HeadRecentre,
 		screen.transform = RigViews.head_point(recentre)
 		screen.show_state(sequence.line_shown(), sequence.prompt_shown(), xr_running, lists_shown,
 			escape.lists.base_prompt(xr_running, aiming.hand()) if escape.to_base else "", rows,
-			sequence.wait_shown())
+			sequence.wait_shown(), sequence.fade_alpha())
 	var escape_due: bool = escape.update(session, delta_seconds, _restart_held, RigViews.head_point(recentre),
 		xr_running)
 	_watch_fade()

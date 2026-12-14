@@ -75,7 +75,7 @@ func test_the_preview_shows_the_test_image_on_the_exit() -> String:
 			problem = preview.show_view(index, lighting) if problem == "" else problem
 		var dressed: int = 0
 		for node: Node in preview.find_children("*", "ExitIris", true, false):
-			var blades: ShaderMaterial = ((node as ExitIris).blades.multimesh.mesh as BoxMesh).material as ShaderMaterial
+			var blades: ShaderMaterial = (node as ExitIris).material
 			if blades.get_shader_parameter("skin_albedo") == Skins.texture("exit.albedo"):
 				dressed += 1
 		for node: Node in preview.find_children("*", "ExitMarker", true, false):

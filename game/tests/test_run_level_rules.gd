@@ -165,6 +165,9 @@ func test_shipped_replays_have_no_rules_and_stay_version_17() -> String:
 		# The rolled drop step (#1918) flies the rolls table on purpose.
 		if file == "rolled_drop.replay" and replay.primary_rolls != null:
 			continue
+		# The co-op pods step (#2392) flies the escape pod rules on purpose.
+		if file == "m5_pods.replay" and replay.pod_rules != null:
+			continue
 		if replay.component_rules != null or replay.rescue_rules != null:
 			return "%s carries rules" % file
 		# An alarm line alone (#1342) needs version 20; the shipped alarm replay has one.

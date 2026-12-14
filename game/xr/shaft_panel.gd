@@ -16,6 +16,12 @@ extends Node3D
 ## It only shows the `ShaftPanelModel` it is handed and never reads the run or
 ## the session. Nothing moves or animates (CMF-3, CMF-8). Words, colours, sizes
 ## and placement come from `ShaftPanelLook` and `ShaftPanelShapes` (ARC-4).
+##
+## Under the prompt a `ShaftPanelProgress` shows which level comes next, of
+## how many, and how deep (#2371): the model's `place`. Its `position_m` is
+## its place with the prompt on the title's line; it moves down with the
+## prompt, so a "Suspend run" row never runs into it, and it stays clear of the
+## dig scene's own marks and readout above the title.
 
 const NODE_NAME: String = "ShaftPanel"
 
@@ -26,6 +32,8 @@ var _prompt: Label3D
 var _labels: Array[Label3D] = []
 var _details: Array[Label3D] = []
 var _cards: Array[ShaftPanelCard] = []
+## Null for a look without a `progress` block.
+var _progress: ShaftPanelProgress = null
 ## Where each shown entry can be pointed at, by kind, in the panel's space.
 var _points: Dictionary[String, Vector3] = {}
 
@@ -37,6 +45,9 @@ func _init(look: Dictionary = ShaftPanelLook.FALLBACK, shapes: ShaftPanelShapes 
 	_title = _label("Title", look["title_text"], look["title_position_m"], look["title_font_size"],
 		look["title_color"])
 	_prompt = _label("Prompt", "", look["title_position_m"], look["detail_font_size"], look["title_color"])
+	if look.get("progress") is Dictionary and not (look["progress"] as Dictionary).has("error"):
+		_progress = ShaftPanelProgress.new(look["progress"])
+		add_child(_progress)
 	visible = false
 
 
@@ -74,11 +85,19 @@ func show_model(model: ShaftPanelModel, xr_running: bool) -> void:
 		else _look["prompt_flat"]
 	_put_line(_prompt, prompt,
 		row_top + step * (model.kinds.size() - first_row + 1.2), _look["title_color"])
+	if _progress != null:
+		_progress.position = _prompt.position - _look["title_position_m"]
+		_progress.show_place(model.place)
 
 
 ## Each shown entry's point to aim at, by kind, in the panel's space.
 func entry_points() -> Dictionary[String, Vector3]:
 	return _points
+
+
+## The run's level marks, or null for a look without them.
+func progress() -> ShaftPanelProgress:
+	return _progress
 
 
 ## The shown cards, left to right, for tests.

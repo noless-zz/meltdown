@@ -36,6 +36,8 @@ var max_in_view: int = LightBudgetLook.FALLBACK["max_in_view"]
 var reserved_slots: int = LightBudgetLook.FALLBACK["reserved_slots"]
 ## Seconds a light takes to fade fully in or out.
 var fade_seconds: float = LightBudgetLook.FALLBACK["fade_seconds"]
+## Energies the last `step` wrote; a steady frame writes none (#2324).
+var energy_writes: int = 0
 
 
 func _init() -> void:
@@ -156,17 +158,28 @@ func advance(seconds: float, viewer: Vector3) -> void:
 
 
 ## `advance` for the lights `all`; public so tests can drive it without a tree.
+## Each light's parents are walked once a frame, and only an energy that
+## changed is written: both cost every frame in a lit level (#2324).
 func step(all: Array[Light3D], seconds: float, viewer: Vector3) -> void:
-	var kept: Array[Light3D] = nearest(candidates(all), viewer, slots())
+	var visible: Array[bool] = []
+	var wanting: Array[Light3D] = []
+	for light: Light3D in all:
+		visible.append(shown(light))
+		if visible[visible.size() - 1] and wanted_of(light) > 0.0:
+			wanting.append(light)
+	var kept: Dictionary[Light3D, bool] = {}
+	for light: Light3D in nearest(wanting, viewer, slots()):
+		kept[light] = true
 	var fade: float = maxf(seconds, 0.0) / fade_seconds
 	var lit: int = 0
 	# Leaving lights first, so one that goes dark now frees its slot this frame.
-	for light: Light3D in all:
-		if not shown(light):
+	for index: int in all.size():
+		var light: Light3D = all[index]
+		if not visible[index]:
 			light.set_meta(META_LEVEL, 0.0)  # Hidden, so nothing shows the drop.
 		elif not kept.has(light):
 			light.set_meta(META_LEVEL, maxf(level_of(light) - fade, 0.0))
-		if shown(light) and level_of(light) > 0.0:
+		if visible[index] and level_of(light) > 0.0:
 			lit += 1
 	for light: Light3D in kept:
 		var level: float = level_of(light)
@@ -175,8 +188,10 @@ func step(all: Array[Light3D], seconds: float, viewer: Vector3) -> void:
 		elif fade > 0.0 and lit < slots():
 			light.set_meta(META_LEVEL, minf(fade, 1.0))
 			lit += 1
+	energy_writes = 0
 	for light: Light3D in all:
-		_apply(light)
+		if _apply(light):
+			energy_writes += 1
 
 
 ## Budgeted lights shown with energy above zero, for tests and reports.
@@ -211,8 +226,13 @@ static func where(light: Light3D) -> Vector3:
 	return at.origin
 
 
-static func _apply(light: Light3D) -> void:
-	light.light_energy = wanted_of(light) * level_of(light)
+## Writes `light`'s energy when it differs; true when it wrote.
+static func _apply(light: Light3D) -> bool:
+	var energy: float = wanted_of(light) * level_of(light)
+	if light.light_energy == energy:
+		return false
+	light.light_energy = energy
+	return true
 
 
 func _on_node_added(node: Node) -> void:

@@ -163,6 +163,19 @@ func client_count() -> int:
 	return door.clients.size() - door.clients.count(null)
 
 
+## Sends `bytes` reliably to the player flying `ship` (#2391: the next co-op
+## level, one player at a time). False when that ship has no player now.
+func send_to_ship(ship: int, bytes: PackedByteArray) -> bool:
+	if _connection == null or bytes.is_empty() or ship < 0 or ship >= door.clients.size():
+		return false
+	var peer: ENetPacketPeer = door.clients[ship]
+	if peer == null:
+		return false
+	_send(peer, bytes)
+	_connection.flush()
+	return true
+
+
 ## Clients accepted since the start, gone or not.
 func accepted_count() -> int:
 	return door.clients.size()

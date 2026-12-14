@@ -1,0 +1,13 @@
+{
+	"steps": [
+		{
+			"id": "exit_iris_round",
+			"seed": 43,
+			"replay": "res://acceptance/replays/bot_generated_escape.replay",
+			"checks": ["level_hash", "outcome", "no_script_errors"],
+			"expected_level_hash": 1257485783,
+			"expected_outcome": "ESCAPED",
+			"screenshot_at_ticks": [4646, 4768, 4810, 4814]
+		}
+	]
+}

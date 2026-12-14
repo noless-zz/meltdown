@@ -12,6 +12,9 @@ extends Node3D
 ## from `EscapeScreenLook` (ARC-4). Under the prompt, in a run, it lists what
 ## the level banked and the miners brought out (#1376, `EndScreenLists`),
 ## drawn as icons with counts under their headings (#1810, `EndScreenIconRows`).
+## All of it stands on a board in a small lit room (#2370, `EndScreenScene`)
+## that comes up with the fade, and the escape that wins the run puts the
+## won banner over the board.
 
 const NODE_NAME: String = "EscapeScreen"
 const LINE_NAME: String = "Line"
@@ -24,11 +27,14 @@ var _time: Label3D
 var _prompt: Label3D
 var _lists: String = ""
 var _rows: EndScreenIconRows
+var _scene: EndScreenScene
 
 
 func _init(look: Dictionary = EscapeScreenLook.FALLBACK, lists: EndScreenLists = EndScreenLists.new()) -> void:
 	name = NODE_NAME
 	_look = look
+	_scene = EndScreenScene.new(EndScreenSceneLook.load_file())
+	add_child(_scene)
 	_line = _label(LINE_NAME, look["line_text"], look["line_position_m"], look["line_font_size"], look["line_color"])
 	_time = _label(TIME_NAME, "", look["time_position_m"], look["time_font_size"], look["time_color"])
 	_prompt = _label(PROMPT_NAME, ConfirmPrompt.fill(look["prompt_xr"], AimHand.RIGHT), look["prompt_position_m"],
@@ -44,13 +50,15 @@ func _init(look: Dictionary = EscapeScreenLook.FALLBACK, lists: EndScreenLists =
 ## button the prompt names. `won` shows the run's won line in place of the
 ## escape's (#989). `rows` (`EndScreenLists.escape_rows`) are drawn under the
 ## prompt and `lists` is their wording, and `base_prompt`, when not empty,
-## replaces the prompt's words (#1376).
+## replaces the prompt's words (#1376). `fade` is the end screen's fade this
+## frame, which the room behind the words follows (#2370).
 func show_state(line: bool, prompt: bool, seconds_left: float, xr_running: bool, won: bool = false,
-		lists: String = "", base_prompt: String = "", rows: Array[Dictionary] = []) -> void:
+		lists: String = "", base_prompt: String = "", rows: Array[Dictionary] = [], fade: float = 1.0) -> void:
 	visible = line
 	_prompt.visible = line and prompt
 	if not line:
 		return
+	_scene.show_scene(EndScreenScene.BANNER_WON if won else EndScreenScene.BANNER_NONE, fade)
 	var line_text: String = _look["won_text"] if won else _look["line_text"]
 	if _line.text != line_text:
 		_line.text = line_text
@@ -95,6 +103,10 @@ func lists_text() -> String:
 
 func list_rows() -> EndScreenIconRows:
 	return _rows
+
+
+func scene() -> EndScreenScene:
+	return _scene
 
 
 func _label(label_name: String, text: String, at: Vector3, font_size: float, color: Color) -> Label3D:

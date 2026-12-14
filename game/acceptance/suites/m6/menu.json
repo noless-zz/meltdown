@@ -32,6 +32,20 @@
 			"id": "menu_labels",
 			"replay": "res://acceptance/replays/basic_flight.replay",
 			"checks": ["no_script_errors", "menu_labels"]
+		},
+		{
+			"id": "end_summary",
+			"run": 12345,
+			"replay": "res://acceptance/replays/run_advances.replay",
+			"checks": ["outcome", "no_script_errors", "end_summary_scene"],
+			"expected_outcome": "ESCAPED"
+		},
+		{
+			"id": "run_place",
+			"run": 12345,
+			"replay": "res://acceptance/replays/run_advances.replay",
+			"checks": ["outcome", "no_script_errors", "run_place"],
+			"expected_outcome": "ESCAPED"
 		}
 	]
 }

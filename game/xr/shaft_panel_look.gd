@@ -11,7 +11,8 @@ extends RefCounted
 ##      "title_color": [r, g, b], "text_color": [r, g, b], "highlight_color": [r, g, b],
 ##      "title_position_m": [x, y, z], "entry_step_m": 0.05..0.3,
 ##      "title_font_size": 16..256, "label_font_size": 16..256,
-##      "detail_font_size": 16..256, "pixel_size": 0.0001..0.002}
+##      "detail_font_size": 16..256, "pixel_size": 0.0001..0.002,
+##      "progress": {...}}
 ##
 ## A shaft's risk reads as its multipliers with one decimal, `{robots}` and
 ## `{alarm}`. Its reward reads as the text of the first `rewards` entry whose
@@ -20,6 +21,8 @@ extends RefCounted
 ## shaft gets a reward text. `mark_text` goes before the highlighted shaft.
 ## The title sits at `title_position_m` (from the eye point, forward as -z);
 ## each shaft and then the prompt sit `entry_step_m` lower than the line above.
+## `progress` places and words the run's level marks over the title (#2371,
+## `ShaftPanelProgress.parse`).
 
 const DEFAULT_FILE: String = "res://xr/shaft_panel.json"
 const TEXT_KEYS: Array[String] = ["title_text", "prompt_xr", "prompt_flat", "mark_text", "detail_text"]
@@ -57,6 +60,22 @@ const FALLBACK: Dictionary = {
 	"label_font_size": 48.0,
 	"detail_font_size": 36.0,
 	"pixel_size": 0.001,
+	"progress": {
+		"text": "LEVEL {level} OF {count}   DEPTH {depth}",
+		"position_m": Vector3(0.0, 0.2, -1.5),
+		"pip_size_m": 0.05,
+		"pip_step_m": 0.09,
+		"row_width_m": 0.6,
+		"next_scale": 1.5,
+		"text_drop_m": 0.065,
+		"font_size": 32.0,
+		"pixel_size": 0.001,
+		"done_color": Color(0.35, 1.0, 0.45),
+		"next_color": Color(1.0, 0.85, 0.3),
+		"ahead_color": Color(0.3, 0.35, 0.42),
+		"rail_color": Color(0.2, 0.24, 0.3),
+		"text_color": Color(0.6, 0.7, 0.8),
+	},
 }
 
 
@@ -141,6 +160,10 @@ static func parse(text: String) -> Dictionary:
 	if typeof(rewards) == TYPE_STRING:
 		return {"error": rewards}
 	look["rewards"] = rewards
+	var progress: Dictionary = ShaftPanelProgress.parse(data["progress"])
+	if progress.has("error"):
+		return progress
+	look["progress"] = progress
 	return look
 
 

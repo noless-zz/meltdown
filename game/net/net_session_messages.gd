@@ -13,12 +13,16 @@ extends RefCounted
 ## head, client to host and host to the others, unreliable (#2305): type, ship
 ## (u8), sequence (u32), direction in the ship's frame (3 x s16, `NetHeads`),
 ## flags (u8; bit 0: the map is held up, #2306).
+## next, host to one client after a co-op level's shaft choice (#2391): type,
+## level index the choice was made for (u8), the next game's port (u16), its
+## level seed (s64), the shaft's kind (length u8, UTF-8).
 
 const TYPE_WELCOME: int = 4
 const TYPE_REJOIN: int = 5
 const TYPE_STATE: int = 6
 const TYPE_SHIP_LOST: int = 7
 const TYPE_HEAD: int = 8
+const TYPE_NEXT: int = 11
 
 const WELCOME_SIZE: int = 6
 const REJOIN_SIZE: int = 6
@@ -26,6 +30,8 @@ const STATE_HEADER_SIZE: int = 5
 const SHIP_LOST_SIZE: int = 6
 const HEAD_SIZE: int = 13
 const HEAD_MAP_HELD: int = 1
+const NEXT_HEADER_SIZE: int = 13
+const MAX_KIND_BYTES: int = 64
 ## A state larger than this is refused rather than sent: ENet would carry it,
 ## but a sim this big means something is wrong.
 const MAX_STATE_BYTES: int = 4 * 1024 * 1024
@@ -81,9 +87,29 @@ static func encode_head(ship: int, sequence: int, direction: Vector3,
 	return bytes
 
 
+## The next co-op level for one client: the host chose `kind` after level
+## `level_index`, and the level with `level_seed` is hosted on `port`. Empty
+## when a field does not fit.
+static func encode_next(level_index: int, kind: String, level_seed: int, port: int) -> PackedByteArray:
+	var text: PackedByteArray = kind.to_utf8_buffer()
+	if level_index < 0 or level_index > 0xFF or port < 0 or port > 0xFFFF or text.is_empty() \
+			or text.size() > MAX_KIND_BYTES:
+		return PackedByteArray()
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(NEXT_HEADER_SIZE)
+	bytes.encode_u8(0, TYPE_NEXT)
+	bytes.encode_u8(1, level_index)
+	bytes.encode_u16(2, port)
+	bytes.encode_s64(4, level_seed)
+	bytes.encode_u8(12, text.size())
+	bytes.append_array(text)
+	return bytes
+
+
 ## welcome and rejoin: `type`, `ship`, `token`. state: `type`, `tick`,
 ## `state`. ship_lost: `type`, `tick`, `ship`. head: `type`, `ship`, `sequence`,
-## `direction` (a unit `Vector3`), `map_held`. Otherwise `error`.
+## `direction` (a unit `Vector3`), `map_held`. next: `type`, `level_index`,
+## `kind`, `level_seed`, `port`. Otherwise `error`.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	var type: int = bytes.decode_u8(0)
 	match type:
@@ -114,7 +140,19 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 				return {"error": "head direction is zero"}
 			return {"type": type, "ship": bytes.decode_u8(1), "sequence": bytes.decode_u32(2),
 				"direction": NetHeads.unquantize(q), "map_held": bytes.decode_u8(12) & HEAD_MAP_HELD != 0}
+		TYPE_NEXT:
+			return _decode_next(bytes)
 	return {"error": "unknown message type %d" % type}
+
+
+static func _decode_next(bytes: PackedByteArray) -> Dictionary:
+	if bytes.size() < NEXT_HEADER_SIZE:
+		return {"error": "truncated next: %d bytes, header needs %d" % [bytes.size(), NEXT_HEADER_SIZE]}
+	var length: int = bytes.decode_u8(12)
+	if length == 0 or bytes.size() != NEXT_HEADER_SIZE + length:
+		return {"error": "next names a shaft of %d bytes in a packet of %d" % [length, bytes.size()]}
+	return {"type": TYPE_NEXT, "level_index": bytes.decode_u8(1), "port": bytes.decode_u16(2),
+		"level_seed": bytes.decode_s64(4), "kind": bytes.slice(NEXT_HEADER_SIZE).get_string_from_utf8()}
 
 
 static func _ship_and_token(type: int, ship: int, token: int) -> PackedByteArray:

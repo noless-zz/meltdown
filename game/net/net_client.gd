@@ -71,6 +71,9 @@ var heads: NetHeads = NetHeads.new()
 var voice: NetVoice = NetVoice.new()
 ## Called with this client after each tick `sim` steps, the agreed state (#2306).
 var agreed_tick: Callable = Callable()
+## The host's last next-level message after a co-op shaft choice (#2391), as
+## `NetSessionMessages.decode` gives it; empty until one comes.
+var next_level: Dictionary = {}
 
 var _input_source: ShipInputSource
 var _build: String = ""
@@ -245,6 +248,8 @@ func _receive(bytes: PackedByteArray) -> void:
 			lockstep.lose(message["tick"], message["ship"])
 		NetMessages.TYPE_STATE_HASH:
 			lockstep.hashes.host(message["tick"], message["hash"])
+		NetSessionMessages.TYPE_NEXT:
+			next_level = message  # The co-op run's next level (#2391); `CoopFlight` follows it.
 		NetSessionMessages.TYPE_HEAD:
 			heads.take(message["ship"], message["sequence"], message["direction"], message["map_held"])
 

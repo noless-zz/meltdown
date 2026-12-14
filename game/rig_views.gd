@@ -61,11 +61,15 @@ static func place_rig(rig: Node3D, recentre: HeadRecentre, comfort: ComfortWirin
 
 
 ## Puts `frame` and `panel` (either may be null) at `at`, in the rig's space.
+## A transform is written only when it moved: each write tells every node under
+## the frame its place changed, and a still head moves neither (#2324).
 static func place_at(at: Transform3D, frame: CockpitFrame, panel: StatusPanel) -> void:
-	if frame != null:
+	if frame != null and frame.transform != at:
 		frame.transform = at
 	if panel != null:
-		panel.transform = StatusPanel.rig_transform(at)
+		var panel_at: Transform3D = StatusPanel.rig_transform(at)
+		if panel.transform != panel_at:
+			panel.transform = panel_at
 
 
 ## Places `comfort`'s frame and `panel` where its `ViewGuard` says for the

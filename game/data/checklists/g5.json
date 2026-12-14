@@ -68,6 +68,11 @@
 					"id": "own_comfort",
 					"do": "Before launch, set a different comfort preset on each headset; fly the level together.",
 					"look_for": "Each player keeps the preset they chose (turning, vignette, cockpit), and changing yours changes nothing on anyone else's headset."
+				},
+				{
+					"id": "escape_pod",
+					"do": "With two headsets on one level, let one ship be destroyed, by flying hard into walls or letting the robots wear it down. The other player flies to the blue pod it leaves, comes within a few metres to take it in tow, and brings it back to the ring marked REPAIR at the start of the level.",
+					"look_for": "The lost player sees that their escape pod is waiting for a tow, not the restart prompt. The pod is easy to find, a line joins it to the towing ship, and when it reaches the ring the lost ship comes back there with half its hull. Each of the three moments has its own sound."
 				}
 			]
 		},
@@ -116,7 +121,7 @@
 				{
 					"id": "device_run_m5",
 					"do": "From the PC, run the m5 device suite on the headset.",
-					"look_for": "host_four_players stays inside the frame budget while the headset hosts four players, with the host's traffic under 370 kbps; the coop_other_ships screenshots show three other ships with their crew marks; the report is posted to the gate issue."
+					"look_for": "host_four_players stays inside the frame budget while the headset hosts four players, with the host's traffic under 370 kbps; the coop_other_ships screenshots show three other ships with their crew marks; the coop_pods screenshots show the blue escape pod ahead and then the ring marked REPAIR; the report is posted to the gate issue."
 				},
 				{
 					"id": "coop_soak",

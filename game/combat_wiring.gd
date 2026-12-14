@@ -22,6 +22,8 @@ var salvage_ring: SalvageRing = null
 var component_view: ComponentView = null
 ## The trapped miners and their rescue rings (#1034), beside the heaps.
 var miner_view: MinerView = null
+## Co-op escape pods, their tows and the repair point (#2392).
+var pod_view: CoopPodView = null
 ## The ships flown beside the local one, drawn with the ship look (#1354).
 var ships_view: OtherShipsView = null
 ## Says on the hold row what was just picked up or slotted (#605).
@@ -74,6 +76,8 @@ func attach(world: Node3D) -> void:
 	world.add_child(component_view)
 	miner_view = MinerView.new()
 	world.add_child(miner_view)
+	pod_view = CoopPodView.new()
+	world.add_child(pod_view)
 	ships_view = OtherShipsView.new()
 	world.add_child(ships_view)
 	aim_reticle = AimReticle.new()
@@ -146,10 +150,11 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	component_view.boxes = boxes
 	miner_view.boxes = boxes
 	# Read only: the weapons tell each bolt's look, the rest where it ended (#1309).
-	projectile_view.set_scene([session.current_ship()] as Array[ShipState], session.previous_robots(),
-		session.sim.walls)
+	# Every ship by its number, so each bolt starts at its own ship's guns (#2402).
+	var shooters: ShotShips = ShotShips.of(session, pose)
+	projectile_view.set_scene(shooters.ships, session.previous_robots(), session.sim.walls)
 	projectile_view.show_projectiles(session.current_projectiles(), session.interpolation_fraction,
-		[pose] as Array[Transform3D])
+		shooters.poses)
 	aim_reticle.show_aim(pose, session.current_ship().gun_direction, session.current_robots(),
 		weapon_range(session.current_ship()))
 	robot_view.show_robots(session.previous_robots(), session.current_robots(),
@@ -173,6 +178,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 		dropped)
 	component_view.show_heaps(session.sim, delta, NodePoints.point_in(component_view, camera) if camera != null else Vector3.INF)
 	miner_view.show_miners(session.sim.rescue, session.current_ship(), session.sim.walls, delta)
+	pod_view.show_pods(session.sim, session.own_ship, delta)
 	sound.feed(session)
 
 
