@@ -150,10 +150,11 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	component_view.boxes = boxes
 	miner_view.boxes = boxes
 	# Read only: the weapons tell each bolt's look, the rest where it ended (#1309).
-	projectile_view.set_scene([session.current_ship()] as Array[ShipState], session.previous_robots(),
-		session.sim.walls)
+	# Every ship by its number, so each bolt starts at its own ship's guns (#2402).
+	var shooters: ShotShips = ShotShips.of(session, pose)
+	projectile_view.set_scene(shooters.ships, session.previous_robots(), session.sim.walls)
 	projectile_view.show_projectiles(session.current_projectiles(), session.interpolation_fraction,
-		[pose] as Array[Transform3D])
+		shooters.poses)
 	aim_reticle.show_aim(pose, session.current_ship().gun_direction, session.current_robots(),
 		weapon_range(session.current_ship()))
 	robot_view.show_robots(session.previous_robots(), session.current_robots(),
