@@ -4,12 +4,15 @@ extends RefCounted
 ## Where the dev menu opens at the home base (#1548, CRW-2, CMF-8, ARC-4). In
 ## the mine, at the shaft choice and on the end screens the menu opens where the
 ## head looks (`DevMenu.placement`). At the base that put it over the station
-## screens, which sit in an arc below the eye, so there it opens at one place
-## fixed to the seat instead: `distance_m` straight ahead of the seat's eye
-## point, moved by `offset_m` (`[right, up]`), facing the seat upright. The
-## shipped place keeps the plate above every station screen, the one in use
-## included, at its tallest list, with every corner within `max_view_deg` of
-## straight ahead, so it reads without turning the head.
+## screens, which sit in an arc below the eye, so there it opens `distance_m`
+## ahead of the seat's eye point, moved by `offset_m` (`[right, up]`), facing
+## that point upright. Since the owner asked for the menu to follow his view,
+## "ahead" is the head's heading, not the seat's (`DevMenu.target`): the
+## height keeps it above the station screens whichever way he turns. Looking
+## straight ahead from the seat, the shipped place keeps the plate above every
+## station screen, the one in use included, at its tallest list, with every
+## corner within `max_view_deg` of straight ahead, so it reads without
+## turning the head.
 ##
 ## Data, not code (ARC-4): `res://xr/dev_menu_base_place.json`. A bad file
 ## names its field and the built-in place is used. The seat is the home base
