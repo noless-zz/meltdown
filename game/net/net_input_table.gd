@@ -1,0 +1,69 @@
+class_name NetInputTable
+extends RefCounted
+
+## Inputs waiting for their tick, one slot per ship, on the host (as they
+## arrive from clients) and on a client (as the host relays them), and the
+## ships the host lost before a tick (#2303). Plain data: no nodes or clock
+## (ARC-1). Split out of `NetHost` and `NetClient` to keep them small (#2305).
+
+var ship_count: int = 0
+
+## Tick to one input per ship, null until it arrives.
+var _ticks: Dictionary[int, Array] = {}
+## Tick to the ships lost just before it.
+var _losses: Dictionary[int, Array] = {}
+
+
+func _init(ships: int) -> void:
+	ship_count = ships
+
+
+## Keeps `input` for `ship` at `tick`; the first one for a slot wins.
+func put(tick: int, ship: int, input: ShipInput) -> void:
+	if not _ticks.has(tick):
+		var slots: Array = []
+		slots.resize(ship_count)
+		_ticks[tick] = slots
+	if _ticks[tick][ship] == null:
+		_ticks[tick][ship] = input
+
+
+## True when every ship has input for `tick`, leaving out ships for which
+## `waived` (a ship index to bool) returns true.
+func is_complete(tick: int, waived: Callable = Callable()) -> bool:
+	if not _ticks.has(tick):
+		return false
+	for ship: int in ship_count:
+		if _ticks[tick][ship] == null and not (waived.is_valid() and waived.call(ship)):
+			return false
+	return true
+
+
+## Removes and returns the inputs for `tick`, an idle input in each empty slot.
+func take(tick: int) -> Array[ShipInput]:
+	var inputs: Array[ShipInput] = []
+	for slot: Variant in _ticks.get(tick, []):
+		inputs.append(slot if slot != null else ShipInput.new())
+	_ticks.erase(tick)
+	return inputs
+
+
+## Forgets every input `ship` sent ahead, as when its player drops.
+func clear_ship(ship: int) -> void:
+	for tick: int in _ticks:
+		_ticks[tick][ship] = null
+
+
+## `ship` is lost just before `tick` is stepped.
+func lose(tick: int, ship: int) -> void:
+	if not _losses.has(tick):
+		_losses[tick] = []
+	_losses[tick].append(ship)
+
+
+## Removes and returns the ships lost just before `tick`.
+func take_losses(tick: int) -> Array[int]:
+	var ships: Array[int] = []
+	ships.assign(_losses.get(tick, []))
+	_losses.erase(tick)
+	return ships

@@ -50,6 +50,18 @@ func _init(agreed: Sim) -> void:
 		_guess.append(ShipInput.new())
 
 
+## Starts again from `agreed`, after a rejoin put a new state in it (#2303).
+func restart(agreed: Sim, ship: int) -> void:
+	SimSnapshot.copy(agreed, predicted)
+	own_ship = ship
+	local_tick = agreed.tick
+	_own_inputs.clear()
+	_first.clear()
+	_guess.clear()
+	for i: int in agreed.ships.size():
+		_guess.append(ShipInput.new())
+
+
 ## Whether another tick may be sampled with the agreed sim at `agreed_tick`.
 func can_sample(agreed_tick: int) -> bool:
 	return own_ship >= 0 and local_tick < agreed_tick + MAX_AHEAD

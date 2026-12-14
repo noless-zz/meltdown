@@ -7,6 +7,7 @@ extends RefCounted
 ## The rates are per simulated second, so a slow test machine does not change
 ## them. The headset estimate is `NetMeter.per_tick_bytes` (one flush a tick);
 ## the worst case, every message in its own datagram, is printed beside it.
+## The four-player run also sends every player's head direction (#2305).
 
 const SHIP: String = "res://data/ships/default_ship.json"
 const SEED: int = 2287
@@ -15,6 +16,10 @@ const TICKS: int = 600
 const TIME_LIMIT_MSEC: int = 20000
 const CLIENT_LIMIT_KBPS: float = 128.0
 const HOST_LIMIT_KBPS: float = 512.0
+## The game's own share, so voice on the same connection still fits under MP-7
+## (#2350): the rest of each limit is the room voice has.
+const HOST_GAME_BUDGET_KBPS: float = 370.0
+const CLIENT_GAME_BUDGET_KBPS: float = 64.0
 
 
 ## Thrusts, turns, fires and aims off the nose every tick, so every input
@@ -125,12 +130,13 @@ func test_the_counters_match_the_encoded_sizes_of_a_short_exchange() -> String:
 			problem = "client counted %d payload bytes, its hello and %d inputs encode to %d" % [
 					client.meter.payload_sent, inputs, expected]
 	if problem.is_empty():
-		# The host: its hello and welcome, one relayed input a tick, one hash
-		# every HASH_INTERVAL.
+		# The host: its hello and welcome, one tick message a tick (#2350), one
+		# hash every HASH_INTERVAL.
 		var ticks: int = host.sim.tick
 		var hashes: int = ticks / NetHost.HASH_INTERVAL
-		var expected: int = NetMessages.encode_hello("host-build").size() + NetMessages.WELCOME_SIZE \
-				+ ticks * NetMessages.INPUT_AIM_SIZE + hashes * NetMessages.STATE_HASH_SIZE
+		var expected: int = NetMessages.encode_hello("host-build").size() + NetSessionMessages.WELCOME_SIZE \
+				+ ticks * (NetMessages.TICK_HEADER_SIZE + NetInputWire.SIZE + NetInputWire.AIM_BYTES) \
+				+ hashes * NetMessages.STATE_HASH_SIZE
 		if host.meter.messages_sent != 2 + ticks + hashes or host.meter.payload_sent != expected:
 			problem = "host counted %d messages of %d bytes, expected %d of %d" % [
 					host.meter.messages_sent, host.meter.payload_sent, 2 + ticks + hashes, expected]
@@ -145,6 +151,7 @@ func test_four_players_stay_under_the_mp7_upstream_limits() -> String:
 	var clients: Array[NetClient] = []
 	for i: int in PLAYERS:
 		var client: NetClient = NetClient.new(_sim(), BusyPilot.new(), "client-%d" % i)
+		client.heads.source = func() -> Vector3: return Vector3(0.3, -0.1, -1.0)
 		if client.connect_to(host.port) != OK:
 			_stop(host, clients)
 			return "client %d could not start connecting: %s" % [i, client.error]
@@ -156,6 +163,7 @@ func test_four_players_stay_under_the_mp7_upstream_limits() -> String:
 	host.meter.reset()
 	for client: NetClient in clients:
 		client.meter.reset()
+		client.heads.sent = 0
 	if problem.is_empty() and not _run_until(host, clients, func() -> bool:
 			return host.sim.tick >= start + TICKS):
 		problem = "%d ticks did not finish in %d ms (host at %d)" % [TICKS, TIME_LIMIT_MSEC, host.sim.tick]
@@ -181,27 +189,39 @@ func _check_errors(host: NetHost, clients: Array[NetClient]) -> String:
 
 func _check_rates(host: NetHost, clients: Array[NetClient], ticks: int) -> String:
 	var problem: String = ""
+	var client_worst: float = 0.0
 	for i: int in clients.size():
 		var meter: NetMeter = clients[i].meter
+		var heads: int = clients[i].heads.sent
+		var inputs: int = meter.messages_sent - heads
 		# Inputs run ahead of the tick by INPUT_LEAD, so allow that many extra.
-		if meter.messages_sent < ticks or meter.messages_sent > ticks + NetClient.INPUT_LEAD:
-			problem = "client %d sent %d inputs in %d ticks" % [i, meter.messages_sent, ticks]
-		elif meter.payload_sent != meter.messages_sent * NetMessages.INPUT_AIM_SIZE:
-			problem = "client %d sent %d payload bytes for %d aimed inputs" % [
-					i, meter.payload_sent, meter.messages_sent]
+		if inputs < ticks or inputs > ticks + NetClient.INPUT_LEAD:
+			problem = "client %d sent %d inputs in %d ticks" % [i, inputs, ticks]
+		elif heads < ticks / NetHeads.INTERVAL_TICKS or heads > ticks / NetHeads.INTERVAL_TICKS + 1:
+			problem = "client %d sent %d heads in %d ticks" % [i, heads, ticks]
+		elif meter.payload_sent != inputs * NetMessages.INPUT_AIM_SIZE + heads * NetSessionMessages.HEAD_SIZE:
+			problem = "client %d sent %d payload bytes for %d aimed inputs and %d heads" % [
+					i, meter.payload_sent, inputs, heads]
 		var rate: float = NetMeter.kbps(meter.per_tick_bytes(ticks), ticks)
 		print("  client %d upstream: %.1f kbps (worst case %.1f, limit %.0f)" % [
 				i, rate, NetMeter.kbps(meter.worst_case_bytes(), ticks), CLIENT_LIMIT_KBPS])
-		if problem.is_empty() and rate >= CLIENT_LIMIT_KBPS:
-			problem = "client %d sends %.1f kbps, over MP-7's %.0f" % [i, rate, CLIENT_LIMIT_KBPS]
+		if problem.is_empty() and rate >= CLIENT_GAME_BUDGET_KBPS:
+			problem = "client %d sends %.1f kbps, over the game's %.0f of MP-7's %.0f" % [
+					i, rate, CLIENT_GAME_BUDGET_KBPS, CLIENT_LIMIT_KBPS]
+		client_worst = maxf(client_worst, rate)
 	var host_rate: float = NetMeter.kbps(host.meter.per_tick_bytes(ticks), ticks)
 	print("  host upstream with %d clients: %.1f kbps (worst case %.1f, limit %.0f)" % [
 			PLAYERS, host_rate, NetMeter.kbps(host.meter.worst_case_bytes(), ticks), HOST_LIMIT_KBPS])
-	# Every tick the host relays each player's input to every player.
-	var relays: int = ticks * PLAYERS * PLAYERS
+	# Every tick the host sends every player one tick message (#2350), and
+	# each head to the other players.
+	var relays: int = ticks * PLAYERS \
+			+ ticks / NetHeads.INTERVAL_TICKS * PLAYERS * (PLAYERS - 1)
 	if problem.is_empty() and host.meter.messages_sent < relays:
 		problem = "host sent %d messages in %d ticks, expected at least %d relays" % [
 				host.meter.messages_sent, ticks, relays]
-	if problem.is_empty() and host_rate >= HOST_LIMIT_KBPS:
-		problem = "host sends %.1f kbps, over MP-7's %.0f" % [host_rate, HOST_LIMIT_KBPS]
+	print("  room left for voice under MP-7: host %.1f kbps, each client %.1f kbps" % [
+			HOST_LIMIT_KBPS - host_rate, CLIENT_LIMIT_KBPS - client_worst])
+	if problem.is_empty() and host_rate >= HOST_GAME_BUDGET_KBPS:
+		problem = "host sends %.1f kbps, over the game's %.0f of MP-7's %.0f" % [
+				host_rate, HOST_GAME_BUDGET_KBPS, HOST_LIMIT_KBPS]
 	return problem

@@ -2,7 +2,8 @@ extends RefCounted
 
 ## The dedicated server (MP-3, #2292): an in-process server with two clients
 ## runs a generated level for 600 ticks with matching hashes and ends when
-## both clients leave; a refused launch ends with its reason and exit code 1;
+## both clients leave and the rejoin hold runs out, which a rejoin restarts
+## (#2303); a refused launch ends with its reason and exit code 1;
 ## and the server path builds no node and touches nothing the headless main
 ## scene does not already load.
 ##
@@ -88,11 +89,60 @@ func _fly(server: DedicatedServer, clients: Array[NetClient]) -> String:
 	if server.ended:
 		return "the server ended with one client still connected"
 	clients[1].stop()
-	if not _run_until(server, [], func() -> bool: return server.ended):
-		return "the server did not end when both clients left"
+	return _ends_after_the_hold(server)
+
+
+## With every client gone, the server stays open for `hold_msec` and then ends.
+func _ends_after_the_hold(server: DedicatedServer) -> String:
+	if not _run_until(server, [], func() -> bool: return server.connected() == 0):
+		return "the server did not see every client leave"
+	server.advance(server.hold_msec - 1)
+	if server.ended:
+		return "the server ended before the rejoin hold ran out: %s" % server.end_reason
+	server.advance(1)
+	if not server.ended:
+		return "the server did not end when the rejoin hold ran out"
 	if not server.end_reason.begins_with("every player left"):
 		return "ended for '%s'" % server.end_reason
 	return ""
+
+
+func test_a_player_who_rejoins_in_time_keeps_the_empty_server_open() -> String:
+	var problem: Array[String] = []
+	var header: Replay = ServerMain.header_for(SEED, 2, problem)
+	if header == null:
+		return problem[0]
+	var server: DedicatedServer = DedicatedServer.new(header, "test")
+	server.hold_msec = 1000
+	if server.start(0, "127.0.0.1") != OK:
+		return server.error
+	var clients: Array[NetClient] = []
+	for i: int in 2:
+		clients.append(NetClient.new(header.run(), SlowPilot.new(1), "test"))
+		clients[i].connect_to(server.port())
+	var result: String = ""
+	if not _run_until(server, clients, func() -> bool: return clients[0].sim.tick >= 120):
+		result = "the two clients did not fly"
+	var ship: int = clients[0].own_ship
+	var token: int = clients[0].rejoin_token
+	for client: NetClient in clients:
+		client.stop()
+	if result.is_empty() and not _run_until(server, [], func() -> bool: return server.connected() == 0):
+		result = "the server did not see both clients leave"
+	if result.is_empty():
+		server.advance(server.hold_msec - 1)
+		var back: NetClient = NetClient.new(header.run(), SlowPilot.new(1), "test")
+		back.rejoin_as(ship, token)
+		back.connect_to(server.port())
+		if not _run_until(server, [back], func() -> bool: return back.rejoined_at >= 0 or server.ended):
+			result = "the rejoin never finished"
+		elif server.ended:
+			result = "the server ended while a player rejoined: %s" % server.end_reason
+		back.stop()
+	if result.is_empty():
+		result = _ends_after_the_hold(server)
+	server.stop()
+	return result
 
 
 func test_a_refused_launch_ends_with_its_reason_and_exit_code_1() -> String:
