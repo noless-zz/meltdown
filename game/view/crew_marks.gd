@@ -22,6 +22,7 @@ var _helmet: MeshInstance3D = MeshInstance3D.new()
 var _visor: MeshInstance3D = MeshInstance3D.new()
 var _map: MeshInstance3D = MeshInstance3D.new()
 var _headlight: SpotLight3D = SpotLight3D.new()
+var _mark: PilotMark = PilotMark.create()
 var _facing: Vector3 = Vector3.FORWARD
 var _shown_once: bool = false
 
@@ -47,6 +48,15 @@ func show_crew(headlight_on: bool, head: Vector3, map_held: bool) -> void:
 	_map.visible = map_held
 	LightBudget.want(_headlight, float(_look["headlight_energy"]) if headlight_on else 0.0)
 	_headlight.visible = headlight_on
+
+
+## Shows the word over the ship for the pilot's `state` (`PilotMark`), "" for none (#2393).
+func show_mark(state: String) -> void:
+	_mark.show_state(state)
+
+
+func mark() -> PilotMark:
+	return _mark
 
 
 ## Where the helmet looks now, in the ship's frame.
@@ -112,6 +122,7 @@ func _build(ship_look: ShipLook, look: Dictionary) -> void:
 	add_child(_headlight)
 	LightBudget.want(_headlight, 0.0)
 	_headlight.visible = false
+	add_child(_mark)
 
 
 static func _glow_material(color: Color, energy: float, alpha: float = 1.0) -> StandardMaterial3D:

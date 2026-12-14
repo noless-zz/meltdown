@@ -163,11 +163,14 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	# Hosted co-op draws each other pilot's helmet, headlight and held map (#2306).
 	var heads: Array[Vector3] = []
 	var maps: Array[bool] = []
+	var dropped: Array[bool] = []
 	if session.hosted != null:
 		heads = session.hosted.others.heads()
 		maps = session.hosted.others.maps()
+		dropped = session.hosted.others.dropped()  # Reconnecting over a dropped pilot (#2393).
 	ships_view.crew = session.hosted != null
-	ships_view.show_ships(session.previous_others(), session.current_others(), session.interpolation_fraction, heads, maps)
+	ships_view.show_ships(session.previous_others(), session.current_others(), session.interpolation_fraction, heads, maps,
+		dropped)
 	component_view.show_heaps(session.sim, delta, NodePoints.point_in(component_view, camera) if camera != null else Vector3.INF)
 	miner_view.show_miners(session.sim.rescue, session.current_ship(), session.sim.walls, delta)
 	sound.feed(session)

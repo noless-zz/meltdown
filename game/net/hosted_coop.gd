@@ -31,6 +31,10 @@ var lobby: CoopLobbyHost = null
 ## The room-code relay a code-joined game passes through, polled with the game
 ## (`CoopRelay`, #2297); null when everyone is on this network.
 var relay: CoopRelay = null
+## Set before `join` to take back a dropped player's ship with its token
+## (#2393, MP-8): the client asks the host for its ship and state (`NetClient.rejoin_as`).
+var rejoin_ship: int = -1
+var rejoin_token: int = 0
 
 ## Calls to `tick`, which move the links' clocks on by a 60 Hz tick each.
 var _ticks_run: int = 0
@@ -57,6 +61,8 @@ func start(header: Replay, own_source: ShipInputSource, bot_sources: Array[ShipI
 		return "the host could not open a port: %s" % host.error
 	client = NetClient.new(own_sim, own_source, "hosting")
 	client.enable_prediction()
+	if rejoin_ship >= 0:
+		client.rejoin_as(rejoin_ship, rejoin_token)
 	others.follow(client)
 	if client.connect_to(host.port) != OK:
 		return client.error

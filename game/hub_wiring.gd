@@ -95,6 +95,7 @@ func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 		var problem: String = flight.bank(flown.profile, flown.roles, agreed if agreed != null else session.sim)
 		if problem != "":
 			print("%s co-op banking: %s" % [LOG_PREFIX, problem])
+	var back: CoopRejoin = CoopRejoin.after(flight, 0.0)  # Read before the game closes (#2393).
 	flight.stop()
 	if flown == null or not open_for(flown):
 		return false
@@ -102,6 +103,7 @@ func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if flight.end_reason != "":
 		print("%s co-op level ended early: %s" % [LOG_PREFIX, flight.end_reason])
 		coop.show_ended(flight.end_reason)
+		coop.offer_rejoin(back)
 	return true
 
 

@@ -23,6 +23,8 @@ const LOBBY: String = "lobby"
 const JOINING: String = "joining"
 ## Row actions; a network game's row carries its address and port after JOIN_LAN.
 const HOST: String = "host"
+## Back into the game this player dropped out of (#2393).
+const REJOIN: String = "rejoin"
 const TYPE_CODE: String = "type_code"
 const JOIN_LAN: String = "join_lan:"
 const JOIN_CODE: String = "join_code"
@@ -53,13 +55,18 @@ func _init(path: String = LABELS_PATH) -> void:
 ## this player hosts `lobby`. `muted` holds the lobby ids this player muted;
 ## `no_server` says no room-code server is set, so only this network can join;
 ## `joining` names the game asked for while JOINING, and `join_problem` why
-## it could not be joined or ended.
+## it could not be joined or ended. `rejoin_seconds` above 0 offers Rejoin
+## with that much time left (#2393).
 func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, lobby: CoopLobby = null,
 		hosting: bool = false, room_code: String = "", muted: Dictionary = {}, no_server: bool = false,
-		joining: String = "", join_problem: String = "", ended: String = "") -> Array[Dictionary]:
+		joining: String = "", join_problem: String = "", ended: String = "",
+		rejoin_seconds: int = 0) -> Array[Dictionary]:
 	match screen:
 		MENU:
 			var menu: Array[Dictionary] = _menu(lan)
+			if rejoin_seconds > 0:  # First, so the selection starts on it (#2393).
+				menu.push_front(_row("rejoin", REJOIN, true, {"minutes": rejoin_seconds / 60,
+					"seconds": "%02d" % (rejoin_seconds % 60)}))
 			if ended != "":
 				menu.push_front(_row("ended_early", "", false, {"reason": ended}))
 			return menu
