@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The hub's pages on the home base room's stations (#1299, CRW-2, CRF-3, CRF-4,
-## RUN-8, PLT-5, ARC-3, MP-2): the stick steps through the six stations in
+## RUN-8, PLT-5, ARC-3, MP-2): the stick steps through the seven stations in
 ## order and wraps, A takes the highlighted one into use and shows its rows
 ## from the same hub text, stick left goes back, and crafting and fitting
 ## through the stations leaves the same profile and fitting as through the
@@ -10,7 +10,7 @@ extends RefCounted
 
 const SHIP_PATH: String = "res://data/ships/default_ship.json"
 const ROLES_PATH: String = "res://data/crew/roles.json"
-const ORDER: Array[String] = ["crew", "logbook", "craft", "fit", "resume", "launch"]
+const ORDER: Array[String] = ["crew", "logbook", "craft", "fit", "resume", "launch", "coop"]
 const STATION_FILES: Array[String] = ["res://xr/hub_stations.gd", "res://xr/hub_stations_base.gd",
 	"res://xr/hub_station_screen.gd"]
 
@@ -115,7 +115,7 @@ static func _bench_items(hub: HubText) -> Array[String]:
 	return out
 
 
-func test_the_stick_steps_through_all_six_in_order_and_wraps() -> String:
+func test_the_stick_steps_through_all_seven_in_order_and_wraps() -> String:
 	var stations: HubStations = _open(_hub(Profile.new()))
 	var result: String = ""
 	if stations.ids != ORDER:
@@ -133,7 +133,7 @@ func test_the_stick_steps_through_all_six_in_order_and_wraps() -> String:
 	if result == "" and stations.highlighted_id() != ORDER[ORDER.size() - 1]:
 		result = "stick left from %s wraps to %s" % [ORDER[0], stations.highlighted_id()]
 	_tap(stations, DevMenuModel.DOWN)
-	if result == "" and (stations.in_use != "" or stations.highlighted_id() != "launch"):
+	if result == "" and (stations.in_use != "" or stations.highlighted_id() != ORDER[ORDER.size() - 1]):
 		result = "stick down while choosing did something"
 	_free(stations)
 	return result

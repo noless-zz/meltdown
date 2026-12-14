@@ -31,8 +31,9 @@ const HANDS_LAYER_BIT: int = 1 << 18
 const SHOWN_MASK: int = LAYER_BIT | HANDS_LAYER_BIT
 ## The room's share of PRF-4's 150 draw calls: the rest is for the station
 ## screens' words and icons, the hands and the controllers (#1369). Lowered
-## from 80 to 60 with the hangar details (#1397).
-const MAX_DRAW_CALLS: int = 60
+## from 80 to 60 with the hangar details (#1397); 63 with the Co-op station's
+## screen, pedestal and sign (#2297), a seventh station the 60 did not hold.
+const MAX_DRAW_CALLS: int = 63
 
 var spec: HubRoomSpec = null
 ## The rescued miners in the tavern (#1769); null when the room has none.

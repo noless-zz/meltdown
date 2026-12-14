@@ -4,7 +4,7 @@ extends RefCounted
 ## the room file's details parse and hold each kind of hangar piece the issue
 ## names; pieces that share a material are one mesh, each vertex keeping its
 ## piece's values for the worn surface; the whole room stays within 60 draw
-## calls with no light added; and nothing stands between the seat and a
+## calls (63 with the Co-op station, #2297) with no light added; and nothing stands between the seat and a
 ## station's screen, in the shipped file or in a file that tries.
 
 const ROOM_FILE: String = "res://data/hub/room.json"
@@ -98,8 +98,8 @@ func test_the_room_is_within_sixty_draw_calls() -> String:
 	var room: HubRoom = HubRoom.new()
 	var cost: Dictionary = room.cost()
 	room.free()
-	if HubRoom.MAX_DRAW_CALLS > 60:
-		return "the room's budget is %d, over the issue's 60" % HubRoom.MAX_DRAW_CALLS
+	if HubRoom.MAX_DRAW_CALLS > 63:  # The issue's 60, and the Co-op station's three (#2297).
+		return "the room's budget is %d, over the issue's 60 and the Co-op station's 3" % HubRoom.MAX_DRAW_CALLS
 	if int(cost["draw_calls"]) > HubRoom.MAX_DRAW_CALLS:
 		return "%d draw calls, over %d" % [cost["draw_calls"], HubRoom.MAX_DRAW_CALLS]
 	return ""

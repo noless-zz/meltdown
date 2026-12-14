@@ -93,6 +93,9 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 	var model: HubModel = HubOpening.model_for(run, config, components_dir)
 	fitting = model.fitting
 	text = HubText.new(model)
+	if coop == null:
+		coop = CoopStation.new(coop_ship, LanListener.new())
+	text.outside["coop"] = coop  # The Co-op station's rows (#2297).
 	if room != null:
 		room.seat_crew(CrewRoster.roles_of(run.profile))  # One figure per rescued miner (#1769).
 	if stations != null:
@@ -144,6 +147,7 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 		launch()
 		return true
 	panel.transform = head_point
+	step_coop(0.0 if paused else seconds)
 	if room != null:
 		HubHop.hang(hop, room, head_point)  # Only a recentre or a hop moves the room.
 		if not room.visible:

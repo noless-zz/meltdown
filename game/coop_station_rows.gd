@@ -19,6 +19,8 @@ const LABELS_PATH: String = "res://data/coop/station.json"
 const MENU: String = "menu"
 const TYPING: String = "typing"
 const LOBBY: String = "lobby"
+## Asked to join a game and waiting to be let in (#2297 part 2).
+const JOINING: String = "joining"
 ## Row actions; a network game's row carries its address and port after JOIN_LAN.
 const HOST: String = "host"
 const TYPE_CODE: String = "type_code"
@@ -28,6 +30,10 @@ const BACK: String = "back"
 const READY: String = "ready"
 const LAUNCH: String = "launch"
 const LEAVE: String = "leave"
+## A letter pad key's row carries the key after KEY; a player's mute toggle
+## their lobby id after MUTE.
+const KEY: String = "key:"
+const MUTE: String = "mute:"
 
 var labels: Dictionary = {}
 ## Why the labels could not be read; empty when they were.
@@ -44,16 +50,21 @@ func _init(path: String = LABELS_PATH) -> void:
 
 ## The rows of `screen` (MENU, TYPING or LOBBY). `lan` is `LanListener.hosts()`,
 ## `room_code` the host's code ("" while it is on its way), `hosting` whether
-## this player hosts `lobby`.
+## this player hosts `lobby`. `muted` holds the lobby ids this player muted;
+## `no_server` says no room-code server is set, so only this network can join;
+## `joining` names the game asked for while JOINING.
 func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, lobby: CoopLobby = null,
-		hosting: bool = false, room_code: String = "") -> Array[Dictionary]:
+		hosting: bool = false, room_code: String = "", muted: Dictionary = {}, no_server: bool = false,
+		joining: String = "") -> Array[Dictionary]:
 	match screen:
 		MENU:
 			return _menu(lan)
 		TYPING:
 			return _typing(pad if pad != null else CoopCodePad.new())
 		LOBBY:
-			return _lobby(lobby if lobby != null else CoopLobby.new(), hosting, room_code)
+			return _lobby(lobby if lobby != null else CoopLobby.new(), hosting, room_code, muted, no_server)
+		JOINING:
+			return [_row("joining", "", false, {"game": joining}), _row("back", LEAVE)]
 	return []
 
 
@@ -78,17 +89,30 @@ func _typing(pad: CoopCodePad) -> Array[Dictionary]:
 	var join: Dictionary = _row("join", JOIN_CODE, pad.code() != "")
 	if pad.code() == "":
 		join["detail"] = _text("wrong_length", {"length": RoomCodes.LENGTH})
-	return [_row("typed", "", false, {"typed": " ".join(shown.split(""))}), join, _row("back", BACK)]
+	var out: Array[Dictionary] = [_row("typed", "", false, {"typed": " ".join(shown.split(""))}), join,
+		_row("back", BACK)]
+	# One row per key, after Join and Back so those stay in reach; a key that
+	# can take nothing more is off, so the selection skips it.
+	for key: String in CoopCodePad.keys():
+		var takes: bool = pad.typed.length() < RoomCodes.LENGTH if key != CoopCodePad.DELETE else not pad.typed.is_empty()
+		out.append(_row("delete" if key == CoopCodePad.DELETE else "key", KEY + key, takes, {"key": key}))
+	return out
 
 
-func _lobby(lobby: CoopLobby, hosting: bool, room_code: String) -> Array[Dictionary]:
+func _lobby(lobby: CoopLobby, hosting: bool, room_code: String, muted: Dictionary,
+		no_server: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if hosting:
+	if hosting and no_server:
+		out.append(_row("room_code_local", "", false))
+	elif hosting:
 		out.append(_row("room_code", "", false, {"code": room_code}) if room_code != "" \
 			else _row("room_code_waiting", "", false))
 	for player: CoopLobbyPlayer in lobby.players:
 		out.append(_row("player", "", false, {"name": player.name,
 			"state": _text("ready" if player.ready else "not_ready", {})}))
+		if player.id != lobby.my_id:  # Voice: each other player can be muted here (#2310).
+			out.append(_row("unmute" if muted.get(player.id, false) else "mute", MUTE + str(player.id), true,
+				{"name": player.name}))
 	var me: CoopLobbyPlayer = lobby.find(lobby.my_id)
 	if me != null:
 		out.append(_row("mark_not_ready" if me.ready else "mark_ready", READY))
