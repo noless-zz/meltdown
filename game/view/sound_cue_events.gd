@@ -30,6 +30,7 @@ const AT_VECTOR: Array[SimEvent.Kind] = [
 	SimEvent.Kind.REACTOR_DESTROYED, SimEvent.Kind.SHIP_ESCAPED,
 	SimEvent.Kind.DEBRIS_HELD, SimEvent.Kind.SHIP_DESTROYED,
 	SimEvent.Kind.COMPONENT_COLLECTED, SimEvent.Kind.MINER_RESCUED,
+	SimEvent.Kind.POD_EJECTED, SimEvent.Kind.POD_TOWED, SimEvent.Kind.SHIP_RESTORED,
 ]
 
 ## Each bolt seen on the last feed: [owner_index, position, velocity, ticks_left,

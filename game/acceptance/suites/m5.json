@@ -14,6 +14,13 @@
 			"screenshot_at_ticks": [300, 420]
 		},
 		{
+			"id": "coop_pods",
+			"replay": "res://acceptance/replays/m5_pods.replay",
+			"coop_host": true,
+			"checks": ["coop_pods", "no_script_errors"],
+			"screenshot_at_ticks": [130, 340]
+		},
+		{
 			"id": "coop_station",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
