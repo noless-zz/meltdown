@@ -16,7 +16,9 @@ extends RefCounted
 ## (`mask`), so a turn cannot hop. Pointing the aim at a station chooses it
 ## without a hop; only taking it into use brings the pilot to its place
 ## (`HubHop.follow`, #1862). Walking up to a station's spot chooses it, as a hop does.
-## Preset 1 keeps the hops alone. Nothing here writes simulation, profile or
+## While a station is in use the walk stick steps him towards and away from
+## its screens and nothing else (`HubHop.step_in_use`, #2232); the station
+## stays in use. Preset 1 keeps the hops alone. Nothing here writes simulation, profile or
 ## fitting state; only the pilot's eye in the room moves.
 
 var comfort: ComfortWiring = null
@@ -71,12 +73,20 @@ func step(hop: HubHop, stations: HubStations, seconds: float, still: bool) -> vo
 	hop.walking = free_for(hop)
 	if not hop.walking:
 		return
-	if still or stations == null or stations.in_use != "" or hop.hopping():
+	if still or stations == null or hop.hopping():
 		hop.walk.rest()
 		return
 	var input: ShipInput = mapping.map_controls(_values.get("left_stick", Vector2.ZERO),
 		_values.get("right_stick", Vector2.ZERO), 0.0, 0.0, 0.0, 0.0)
 	var move: Vector2 = Vector2(input.thrust().x, -input.thrust().z)
+	if stations.in_use != "":
+		# Only the walk's ahead and back: the turn stick steps the station's rows (#2232).
+		if hop.places.index_of(stations.in_use) == hop.at and hop.stands_by(hop.at):
+			hop.step_in_use(comfort.preset, move.y, seconds)
+		else:
+			hop.walk.rest()
+		_near = hop.walk.near_station()
+		return
 	var turn: float = -input.turn().y / ThumbstickMapping.MAX_YAW_RATE
 	hop.walk.step(comfort.preset, move, turn, seconds)
 	var near: String = hop.walk.near_station()
