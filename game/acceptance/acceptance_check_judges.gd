@@ -10,6 +10,7 @@ extends RefCounted
 var frames: AcceptanceFrameBudgetCheck = null
 var cpu_parts: AcceptanceCpuParts = null  # A frame_budget step's CPU split, on every platform (#1855).
 var warm: AcceptanceFrameWarm = null  # A frame_budget step's shader warm-up in its settle frames (#1953).
+var perf: AcceptancePerfNotices = null  # A frame_budget step's performance levels and notices (#2239).
 var comfort: AcceptanceComfortCheck = null
 var view: AcceptanceViewFlatCheck = null
 var flight: AcceptanceFlightTestCheck = null
@@ -94,6 +95,7 @@ func _frame_budget(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 		step, frames, measurements)
 	if warm != null: warm.report(measurements)
 	if cpu_parts != null: cpu_parts.over_budget.log_step(step, runner.main, measurements)  # #1953.
+	if perf != null: verdict = [verdict[0], "%s; %s" % [verdict[1], perf.report(measurements)]]
 	return verdict if cpu_parts == null else [verdict[0], "%s; %s" % [verdict[1], cpu_parts.report(measurements)]]
 
 
