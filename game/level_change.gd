@@ -42,6 +42,11 @@ const CONFIRMED: int = 3
 ## opens the hub at once, as before.
 static func due(hub: HubWiring, destroyed: DestroyedWiring, level_start: LevelStart, session: LocalSession,
 		recentre: HeadRecentre, delta_seconds: float, xr_running: bool) -> int:
+	var flight: CoopFlight = level_start.coop_flown
+	if flight != null and not hub.is_open() and flight.ended_early(Time.get_ticks_msec()):
+		destroyed.reset()
+		if hub.open_after(level_start, session):  # Back to the base with the reason (MP-8).
+			return NONE
 	if hub.update(session.paused, RigViews.head_point(recentre), delta_seconds):
 		destroyed.reset()  # Their fade is done: the hub's own fades the mine in (#1396).
 		return LAUNCH
