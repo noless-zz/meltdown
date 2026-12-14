@@ -11,7 +11,8 @@ extends RefCounted
 ## does not read back is not offered.
 ##
 ## `model_for` reads the run's upgrade tree, ship file, stored fitting and crew
-## into the `HubModel` the pages show. Nothing here touches nodes; it reads
+## into the `HubModel` the pages show; the shipped files among them are read
+## once and kept (`HubShipped`, #2262). Nothing here touches nodes; it reads
 ## files and the run, and changes neither (MP-2).
 
 
@@ -43,16 +44,15 @@ static func waiting_save(saves: RunSaveStore) -> RunSave:
 ## hub file's `config` and the components in `components_dir`. The fitting the
 ## hub changes is the model's `fitting`.
 static func model_for(run: RunWiring, config: HubConfig, components_dir: String) -> HubModel:
-	var tree: UpgradeTree = UpgradeTree.parse(RunShip.upgrade_texts(run.ship.upgrades_dir))
+	var tree: UpgradeTree = HubShipped.tree(run.ship.upgrades_dir)
 	var ship_data: Dictionary = ship_data_at(run.ship.ship_path)
 	var stored: Fitting = run.ship.fittings.load_fitting() if run.ship.fittings != null else Fitting.new()
 	# A stale slot would make every fit fail the check; the run drops it anyway.
 	var fitting: Fitting = FittingStore.valid_for(stored, tree, run.profile.crafted, ship_data)
 	var roles: CrewRoles = run.roles if run.roles != null else CrewRoles.parse_json("")
 	var model: HubModel = HubModel.create(config, run.profile, roles,
-		ComponentList.parse(RunShip.upgrade_texts(components_dir)), tree, fitting, ship_data)
-	model.parts = HubPartInfo.load_shipped()
-	model.parts.sources = ComponentSourcesFiles.load_shipped().sources
+		HubShipped.components(components_dir), tree, fitting, ship_data)
+	model.parts = HubShipped.parts()
 	model.set_waiting(waiting_save(run.saves))
 	model.shafts = run.shafts  # Read only: the hangar door names them (#1775).
 	model.first_mine = HubFirstMine.of(run.state)  # The door's pick among the first offer (#1920).
