@@ -1,0 +1,99 @@
+extends RefCounted
+
+## The `coop_run` check (#2391, RUN-1, MP-1, MP-2, decision record 0005): a
+## co-op run goes on to one shared shaft choice and both pilots fly level 2.
+## In `suites/m5.json`:
+##
+##     {"id": "coop_run", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
+##      "checks": ["no_script_errors", "coop_run"]}
+##
+## After the replay a host and a bot joiner (`AcceptanceCoopRunPair`) launch
+## the team's run at the step's run seed and fly level 1 in-process. Both
+## escape it: the scene's own shaft panel opens on the host's run, plays its
+## dig and must list the offer the bot was given; one screenshot is saved of
+## the shared offer. The bot's pick must be refused. A pressed through the
+## panel takes the highlighted shaft for the team, then both fly level 2 with
+## the run's level seed and the bot on the ship it flew before. Screenshots
+## are skipped on a headless display; how the shared panel reads to the
+## joiner stays a headset check (G5).
+
+const CHECK: String = "coop_run"
+const SHIP_CHECK: GDScript = preload("res://acceptance/checks/fitting_ship_check.gd")
+## The dig before the panel is a few seconds; 30 s of frames is ample.
+const WAIT_FRAMES: int = 1800
+## Frames each scripted press or release is held.
+const HOLD_FRAMES: int = 3
+
+
+static func judges() -> Dictionary[String, Callable]:
+	return {CHECK: _judge}
+
+
+static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	if not runner.flown():
+		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
+	var destroyed: DestroyedWiring = runner.main.get("destroyed") as DestroyedWiring
+	if destroyed == null:
+		return [AcceptanceReport.RESULT_FAIL, "the scene has no escape screen"]
+	var pair: AcceptanceCoopRunPair = AcceptanceCoopRunPair.new()
+	var problem: String = pair.start(step.run_seed)
+	var verdict: Array = [AcceptanceReport.RESULT_FAIL, problem]
+	if problem == "":
+		verdict = _choose_and_fly(runner, step.id, destroyed.escape.choice, pair, measurements)
+	if destroyed.escape.choice.is_open():
+		destroyed.escape.choice.close()
+	pair.stop()
+	return verdict
+
+
+static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, choice: ShaftChoiceWiring,
+		pair: AcceptanceCoopRunPair, measurements: Dictionary) -> Array:
+	var head: Transform3D = RigViews.head_point(runner.main.get("head_recentre") as HeadRecentre)
+	var team: CoopRun = pair.host.coop_run
+	if not choice.open(team, {}):
+		return [AcceptanceReport.RESULT_FAIL, "the host's escape from level 1 opened no shaft panel"]
+	var bot_offer: Array[String] = pair.bot.coop_run.escape_for_choice({})
+	var waited: int = 0
+	while not choice.choosing() and waited < WAIT_FRAMES:
+		_frame(choice, team, head, false, pair)
+		waited += 1
+	if not choice.choosing():
+		return [AcceptanceReport.RESULT_FAIL, "the shaft panel never showed after the dig"]
+	var offered: Array[String] = choice.model.kinds.duplicate()
+	measurements["offered"] = ",".join(offered)
+	measurements["bot_offered"] = ",".join(bot_offer)
+	measurements["screenshot_offer"] = SHIP_CHECK._screenshot(runner, step_id, "coop_offer")
+	if offered.is_empty() or offered != bot_offer:
+		return [AcceptanceReport.RESULT_FAIL, "the host's panel lists %s, the bot was offered %s" % [offered, bot_offer]]
+	if pair.bot.coop_run.choose(offered[0]):
+		return [AcceptanceReport.RESULT_FAIL, "the bot's pick was taken"]
+	for i: int in HOLD_FRAMES:
+		_frame(choice, team, head, false, pair)
+	var taken: bool = _frame(choice, team, head, true, pair)
+	if not taken or choice.is_open() or team.chose == "":
+		return [AcceptanceReport.RESULT_FAIL, "A on the panel did not take a shaft for the team"]
+	measurements["chosen"] = team.chose
+	var problem: String = pair.move_on()
+	if problem != "":
+		return [AcceptanceReport.RESULT_FAIL, problem]
+	var seed: int = pair.host.coop_run.state.current_level_seed()
+	measurements["level_two_seed"] = seed
+	if pair.host.level_seed != seed or pair.bot.level_seed != seed or pair.bot.level_index != 1:
+		return [AcceptanceReport.RESULT_FAIL, "level 2 flies seed %d on the host and %d on the bot, the run's is %d" % [
+			pair.host.level_seed, pair.bot.level_seed, seed]]
+	if pair.bot.coop.client.own_ship != 1:
+		return [AcceptanceReport.RESULT_FAIL, "the bot flies ship %d on level 2" % pair.bot.coop.client.own_ship]
+	return [AcceptanceReport.RESULT_PASS, "both chose from %s, the host took %s, and both fly level 2 at seed %d" % [
+		offered, team.chose, seed]]
+
+
+## One frame of the open panel with A `pressed` or not; true when it took a shaft.
+static func _frame(choice: ShaftChoiceWiring, team: CoopRun, head: Transform3D, pressed: bool,
+		pair: AcceptanceCoopRunPair) -> bool:
+	var values: Dictionary = ControllerSampler.idle_values()
+	if pressed:
+		values["buttons"] = {DestroyedWiring.RESTART_BUTTON: true}
+	choice.read(values)
+	var taken: bool = choice.update(team, false, head, false, ShipState.TICK_DT)
+	pair.tick()
+	return taken

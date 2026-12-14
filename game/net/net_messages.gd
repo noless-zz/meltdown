@@ -35,11 +35,12 @@ extends RefCounted
 ## the head direction (#2305), protocol 10 the held map beside it (#2306); those
 ## live in `NetSessionMessages`. Protocol 11 made inputs compact and the host's
 ## relay one tick message (#2350). Protocol 12 added voice on a second ENet
-## channel (`NetVoice`, #2310).
+## channel (`NetVoice`, #2310). Protocol 13 added the next co-op level after
+## a shaft choice (#2391).
 
 ## Raised whenever any packet layout changes, so mismatched builds refuse each
 ## other at hello instead of misreading inputs (MP-11).
-const PROTOCOL_VERSION: int = 12
+const PROTOCOL_VERSION: int = 13
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
@@ -173,7 +174,7 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			return _decode_tick(bytes)
 		NetSessionMessages.TYPE_WELCOME, NetSessionMessages.TYPE_REJOIN, \
 				NetSessionMessages.TYPE_STATE, NetSessionMessages.TYPE_SHIP_LOST, \
-				NetSessionMessages.TYPE_HEAD:
+				NetSessionMessages.TYPE_HEAD, NetSessionMessages.TYPE_NEXT:
 			return NetSessionMessages.decode(bytes)
 	return _error("unknown message type %d" % type)
 

@@ -66,6 +66,9 @@ func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 ## when the hub's data cannot be read, so the next run flies at once as before.
 func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if p_level_start.coop_flown != null:
+		if CoopNextLevel.of(p_level_start.coop_flown) != null:
+			_bank_coop(p_level_start, session)  # On to the run's next level (#2391).
+			return false
 		return _home_from_coop(p_level_start, session)
 	if p_level_start.run != null and p_level_start.run.suspended:
 		p_level_start.run.suspended = false
@@ -87,14 +90,9 @@ func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 ## base opens on the run as it was.
 func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 	var flight: CoopFlight = p_level_start.coop_flown
+	_bank_coop(p_level_start, session)
 	p_level_start.coop_flown = null
-	level_start = p_level_start
 	var flown: RunWiring = p_level_start.run
-	if flown != null and flown.profile != null and flown.roles != null:
-		var agreed: Sim = flight.agreed_sim()
-		var problem: String = flight.bank(flown.profile, flown.roles, agreed if agreed != null else session.sim)
-		if problem != "":
-			print("%s co-op banking: %s" % [LOG_PREFIX, problem])
 	flight.stop()
 	if flown == null or not open_for(flown):
 		return false
@@ -103,6 +101,23 @@ func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 		print("%s co-op level ended early: %s" % [LOG_PREFIX, flight.end_reason])
 		coop.show_ended(flight.end_reason)
 	return true
+
+
+## Banks the co-op level's end into this pilot's own profile (COOP-5): on the
+## way home, and after each escape that goes on to the run's next level
+## (#2391), when the profile is saved at once.
+func _bank_coop(p_level_start: LevelStart, session: LocalSession) -> void:
+	var flight: CoopFlight = p_level_start.coop_flown
+	level_start = p_level_start
+	var flown: RunWiring = p_level_start.run
+	if flown == null or flown.profile == null or flown.roles == null:
+		return
+	var agreed: Sim = flight.agreed_sim()
+	var problem: String = flight.bank(flown.profile, flown.roles, agreed if agreed != null else session.sim)
+	if problem != "":
+		print("%s co-op banking: %s" % [LOG_PREFIX, problem])
+	if CoopNextLevel.of(flight) != null:
+		save_profile()
 
 
 ## Opens the hub on `p_run`'s profile, crew roles and fitting, with the hub

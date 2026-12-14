@@ -26,6 +26,9 @@ extends RefCounted
 ## stick still steps and its lower button still confirms (A, or X when left-handed, #1496). It is
 ## presentation only: the shafts' rules and data are not read from here.
 ##
+## In co-op (#2391, `CoopRun`) only the host's confirm is taken: a client's is
+## refused, and its panel closes as on a confirm once the host's choice comes.
+##
 ## A run with a save store gets one more row after the shafts, "Suspend run"
 ## (#1107, RUN-8, `RunSuspend`): confirming it saves the run and answers the
 ## restart too, and `HubWiring.open_after` then opens the hub instead of a level.
@@ -158,6 +161,8 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 		kind = model.update(_actions)
 		if kind != "" and run != null:
 			taken = run.suspend() if kind == RunSuspend.ROW_KIND else run.choose(kind)
+	if not taken and run != null and run.chosen_elsewhere():
+		taken = true  # A co-op host chose for the team (#2391): this panel closes as on a confirm.
 	if not taken and panel != null:
 		panel.transform = head_point
 		if not paused:

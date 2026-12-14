@@ -194,7 +194,11 @@ func choose(p_source: String, profiles: ProfileStore = null) -> RunWiring:
 ## changed leaves the run; one the shaft panel's escape moved on does not.
 func fresh_session(world: Node3D, input: ShipInputSource, ended: LocalSession = null) -> LocalSession:
 	if coop_flown != null:
-		coop_flown.stop()  # Any new level leaves the co-op game.
+		var next: CoopFlight = CoopNextLevel.of(coop_flown)  # The co-op run's next level (#2391).
+		if next != null:
+			CoopNextLevel.hand_on(coop_flown, next)
+			coop = next
+		coop_flown.stop()  # Any other level leaves the co-op game.
 		coop_flown = null
 		ended = null  # A co-op level is not one of the run's.
 	if coop != null:
