@@ -1,0 +1,11 @@
+{
+	"name": "m5_soak",
+	"manual_only": true,
+	"steps": [
+		{
+			"id": "coop_soak_30min",
+			"checks": ["no_script_errors", "coop_soak"],
+			"time_limit_seconds": 2100.0
+		}
+	]
+}

@@ -26,6 +26,10 @@ extends RefCounted
 ## `depth` (#1540, CRF-7) is the run depth the level is built for: the robot
 ## types come from `RobotPlan.for_depth`, so a type with a `first_level` waits
 ## for it. `--seed` and the sweep keep depth 1, a run's first level.
+##
+## `ship_count` (#2288, COOP-1) multiplies the robot scale by the count factor
+## `data/run/coop.json` gives for that many ships (`CoopScaling`). One ship is
+## 1.0, so `--seed`, the sweep and single-player runs build the same levels.
 
 ## Modules per level, as the validator sweep builds them.
 const MODULE_COUNT: int = 10
@@ -37,6 +41,7 @@ const ROBOTS_FILE: String = "res://data/gen/robots.json"
 const DEBRIS_FILE: String = "res://data/gen/debris.json"
 const MINERS_FILE: String = "res://data/gen/miners.json"
 const EXIT_IRIS_FILE: String = "res://data/gen/exit_iris.json"
+const COOP_FILE: String = "res://data/run/coop.json"
 const ROBOTS_DIR: String = "res://data/robots/"
 const SHIP_FILE: String = "res://data/ships/default_ship.json"
 
@@ -49,6 +54,8 @@ var debris_plan: DebrisPlan = null
 var miner_plan: MinerPlan = null
 ## Where the start stands from its wall and how the iris there is checked (#1956).
 var exit_iris: ExitIrisWall = null
+## Robot count and health factors by ship count (#2288).
+var coop: CoopScaling = null
 var tuning: ShipTuning = null
 var robot_radii: Dictionary[String, int] = {}
 ## The first broken data file as "<file name>: <its message>"; empty when all
@@ -72,13 +79,14 @@ static func load_inputs(validator_text: String = "", overrides: Dictionary = {})
 	inputs.miner_plan = MinerPlan.parse_json(read_text(MINERS_FILE, overrides))
 	inputs.exit_iris = ExitIrisWall.parse_json(read_text(EXIT_IRIS_FILE, overrides))
 	inputs.tuning = ShipTuning.parse_json(read_text(SHIP_FILE, overrides))
+	inputs.coop = CoopScaling.parse_json(read_text(COOP_FILE, overrides))
 	# A broken data file must not quietly give a level without a reactor,
 	# loops, robots or debris, nor let a sweep pass every seed on defaults.
 	for problem: Array in [[VALIDATOR_FILE, inputs.validator.error],
 			[REACTOR_FILE, inputs.reactor_plan.error], [GENERATOR_FILE, inputs.bridges.error],
 			[ROBOTS_FILE, inputs.robot_plan.error], [DEBRIS_FILE, inputs.debris_plan.error],
 			[MINERS_FILE, inputs.miner_plan.error], [EXIT_IRIS_FILE, inputs.exit_iris.error],
-			[SHIP_FILE, inputs.tuning.error]]:
+			[SHIP_FILE, inputs.tuning.error], [COOP_FILE, inputs.coop.error]]:
 		if problem[1] != "":
 			inputs.error = "%s: %s" % [(problem[0] as String).get_file(), problem[1]]
 			return inputs
@@ -99,7 +107,7 @@ static func load_inputs(validator_text: String = "", overrides: Dictionary = {})
 ## like a level file's that leaves it out (ARC-4).
 static func load_level(level_seed: int, defaults_path: String = LevelSwitch.DEFAULTS_FILE,
 		validator_text: String = "", overrides: Dictionary = {},
-		robot_scale: float = 1.0, depth: int = 1) -> LevelDef:
+		robot_scale: float = 1.0, depth: int = 1, ship_count: int = 1) -> LevelDef:
 	var defaults: LevelDefaults = LevelSwitch.load_defaults(defaults_path)
 	if defaults == null:
 		return _rejected(level_seed, ["level defaults %s rejected" % defaults_path])
@@ -107,7 +115,7 @@ static func load_level(level_seed: int, defaults_path: String = LevelSwitch.DEFA
 	if inputs.error != "":
 		return _rejected(level_seed, [inputs.error])
 	var generator: MineGenerator = inputs.generate(level_seed)
-	var level: LevelDef = inputs.level_of(generator, robot_scale, depth)
+	var level: LevelDef = inputs.level_of(generator, robot_scale, depth, ship_count)
 	if level.error != "":
 		return _rejected(level_seed, ["level: %s" % level.error])
 	level.exit_radius_mm = defaults.exit_radius_mm
@@ -129,8 +137,12 @@ func generate(level_seed: int, module_count: int = MODULE_COUNT) -> MineGenerato
 
 ## The generated level with its reactor, robots, debris and miners, not yet
 ## validated, with the robot types of run depth `depth` and the robot count
-## range scaled by `robot_scale`. A bad scale gives a level whose `error` says so.
-func level_of(generator: MineGenerator, robot_scale: float = 1.0, depth: int = 1) -> LevelDef:
+## range scaled by `robot_scale` and the count factor for `ship_count` ships.
+## A bad scale gives a level whose `error` says so.
+func level_of(generator: MineGenerator, robot_scale: float = 1.0, depth: int = 1,
+		ship_count: int = 1) -> LevelDef:
+	if coop != null:
+		robot_scale = coop.robot_scale(ship_count, robot_scale)
 	var robots: RobotPlan = robot_plan if depth <= 1 else robot_plan.for_depth(depth)
 	if robot_scale != 1.0:
 		robots = robots.scaled(robot_scale, generator.placements.size())

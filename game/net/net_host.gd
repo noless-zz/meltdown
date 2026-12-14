@@ -10,12 +10,16 @@ extends RefCounted
 ## A client sends `hello` first. The host answers every hello with its own, so
 ## the client learns the host's protocol and build, and then refuses a client
 ## whose protocol differs by disconnecting it with `REFUSED_PROTOCOL` (MP-11).
-## Ships are handed out in the order clients are accepted.
+## Ships are handed out in the order clients are accepted, and each accepted
+## client is told its ship in a welcome right after the host's hello (#2291).
 ##
 ## Tick `t` is stepped only once every client's input for `t` has arrived:
 ## guessing a missing input would fork the clients from the host. After the
 ## step every client is sent each ship's applied input for `t`, and, whenever
 ## the tick count reaches a multiple of `HASH_INTERVAL`, the host's state hash.
+##
+## `meter` counts every byte the host sends and receives (MP-7, #2287). A test
+## may set `link` to hold incoming packets back as a slow, lossy link would (#2286).
 
 ## Ticks between state hashes sent to the clients: one a second at 60 Hz.
 const HASH_INTERVAL: int = 60
@@ -38,6 +42,13 @@ var started: bool = false
 var refusals: Array[String] = []
 ## The most recent problem with the socket, a client or a packet; empty if none.
 var error: String = ""
+## Accepted clients that have disconnected since, so a dedicated server knows
+## when every player has left (#2292).
+var left: int = 0
+## Bytes sent and received, for the MP-7 bandwidth check (#2287).
+var meter: NetMeter = NetMeter.new()
+## Conditions every packet received, for tests; null hands them on at once.
+var link: NetLink = null
 
 var _build: String = ""
 var _connection: ENetConnection = null
@@ -89,12 +100,22 @@ func poll() -> int:
 			break
 		var peer: ENetPacketPeer = event[1]
 		if type == ENetConnection.EVENT_RECEIVE:
-			_receive(peer, peer.get_packet())
+			var bytes: PackedByteArray = peer.get_packet()
+			meter.received(peer, bytes.size())
+			if link == null:
+				_receive(peer, bytes)
+			else:
+				link.push(peer, bytes)
 		elif type == ENetConnection.EVENT_DISCONNECT and _refused.has(peer):
 			_refused.erase(peer)
 		elif type == ENetConnection.EVENT_DISCONNECT and _ships.has(peer):
 			error = "client for ship %d disconnected at tick %d" % [_ships[peer], sim.tick]
+			left += 1
+	if link != null:
+		for packet: Dictionary in link.take_due():
+			_receive(packet["peer"], packet["bytes"])
 	var stepped: int = _step_ready_ticks()
+	meter.flush()
 	_connection.flush()
 	return stepped
 
@@ -104,7 +125,8 @@ func stop() -> void:
 	if _connection == null:
 		return
 	for peer: ENetPacketPeer in _clients:
-		peer.peer_disconnect()
+		if peer.is_active():  # A client that left has no connection to close (#2292).
+			peer.peer_disconnect()
 	_connection.flush()
 	_connection.destroy()
 	_connection = null
@@ -160,13 +182,15 @@ func _greet(peer: ENetPacketPeer, message: Dictionary) -> void:
 		refusals.append("every ship already has a client")
 	if is_hello:
 		# Answered even when refusing, so the client can name the host's version.
-		peer.send(CHANNEL, NetMessages.encode_hello(_build), ENetPacketPeer.FLAG_RELIABLE)
+		_send(peer, NetMessages.encode_hello(_build))
 	if reason != 0:
 		_refused[peer] = true
 		peer.peer_disconnect_later(reason)
 		return
 	_ships[peer] = _clients.size()
 	_clients.append(peer)
+	# Which ship it flies, so the client can predict it (#2291).
+	_send(peer, NetMessages.encode_welcome(_ships[peer]))
 	started = _clients.size() == sim.ships.size()
 
 
@@ -197,4 +221,9 @@ func _is_complete(tick: int) -> bool:
 
 func _send_all(bytes: PackedByteArray) -> void:
 	for peer: ENetPacketPeer in _clients:
-		peer.send(CHANNEL, bytes, ENetPacketPeer.FLAG_RELIABLE)
+		_send(peer, bytes)
+
+
+func _send(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
+	meter.sent(peer, bytes.size())
+	peer.send(CHANNEL, bytes, ENetPacketPeer.FLAG_RELIABLE)

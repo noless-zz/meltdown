@@ -83,6 +83,15 @@ func button_at(aim: Transform3D) -> String:
 	return board.button_at(transform.affine_inverse() * aim)  # The board hangs at the page's origin.
 
 
+## Where `aim` (a pose in the parent's space) meets the face of the board
+## button it points at, in the parent's space, or null when it points at none
+## (#2260): the aim ray ends there, so ray and highlight agree.
+func button_point(aim: Transform3D) -> Variant:
+	if button_at(aim) == "":
+		return null
+	return transform * (board.face_hit(transform.affine_inverse() * aim)["point"] as Vector3)
+
+
 ## Moves the open board to `pose` (in the parent's space), as a drag does.
 func place(pose: Transform3D) -> void:
 	transform = pose

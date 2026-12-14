@@ -191,7 +191,7 @@ func fresh_session(world: Node3D, input: ShipInputSource, ended: LocalSession = 
 	if run != null and run.active() and ended != null:
 		if source != run.level_source() and not run.escape_taken:  # A shaft choice moved it on (#990).
 			run.stop()
-		elif RunWiring.ends_level(ended.sim.outcome(), ended.current_ship().hull):
+		elif RunWiring.ends_level_in(ended.sim, ended.current_ship().hull):
 			source = run.after_session(ended)
 	var session: LocalSession = session_for(world, source, input)
 	if session != null:
