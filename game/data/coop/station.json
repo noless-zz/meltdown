@@ -31,5 +31,6 @@
 	"pilot": "Pilot",
 	"join_failed": "Could not join {game}: {reason}",
 	"ended_early": "The co-op level ended early: {reason}. Nothing from it was banked.",
+	"rejoin": "Rejoin the game  {minutes}:{seconds} left",
 	"code_needs_server": "Joining by room code needs the room-code server; join a game on this network instead"
 }

@@ -31,6 +31,10 @@ var lobby: CoopLobbyHost = null
 ## The room-code relay a code-joined game passes through, polled with the game
 ## (`CoopRelay`, #2297); null when everyone is on this network.
 var relay: CoopRelay = null
+## Set before `join` to take back a dropped player's ship with its token
+## (#2393, MP-8): the client asks the host for its ship and state (`NetClient.rejoin_as`).
+var rejoin_ship: int = -1
+var rejoin_token: int = 0
 ## The game of the level before, handing its players on to this one
 ## (`CoopHandoff`, #2391); null when none or once everyone is in.
 var handoff: CoopHandoff = null
@@ -60,6 +64,8 @@ func start(header: Replay, own_source: ShipInputSource, bot_sources: Array[ShipI
 		return "the host could not open a port: %s" % host.error
 	client = NetClient.new(own_sim, own_source, "hosting")
 	client.enable_prediction()
+	if rejoin_ship >= 0:
+		client.rejoin_as(rejoin_ship, rejoin_token)
 	others.follow(client)
 	if client.connect_to(host.port) != OK:
 		return client.error
@@ -229,6 +235,8 @@ func _connect_own(header: Replay, own_source: ShipInputSource, address: String, 
 		return "the level could not be built: %s" % header.run_error
 	client = NetClient.new(own_sim, own_source, "hosting")
 	client.enable_prediction()
+	if rejoin_ship >= 0:
+		client.rejoin_as(rejoin_ship, rejoin_token)
 	others.follow(client)
 	if client.connect_to(port, address) != OK:
 		return client.error

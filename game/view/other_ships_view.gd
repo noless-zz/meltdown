@@ -35,8 +35,9 @@ func _init(look: ShipLook = null) -> void:
 ## `current` has it). Models beyond `current` are hidden. With `crew` on,
 ## `heads` and `maps` give each pilot's head in its ship's frame and its held
 ## map, in the order of `current`; a missing entry looks ahead with no map.
+## `dropped` marks each pilot who dropped out of the game (#2393).
 func show_ships(previous: Array[ShipState], current: Array[ShipState], fraction: float,
-		heads: Array[Vector3] = [], maps: Array[bool] = []) -> void:
+		heads: Array[Vector3] = [], maps: Array[bool] = [], dropped: Array[bool] = []) -> void:
 	while _models.size() < current.size():
 		if _look == null:
 			_look = ShipLook.load_file()
@@ -55,6 +56,8 @@ func show_ships(previous: Array[ShipState], current: Array[ShipState], fraction:
 				crew_of(index).show_crew(ship.headlight_on,
 						heads[index] if index < heads.size() else Vector3.FORWARD,
 						maps[index] if index < maps.size() else false)
+				var gone: bool = index < dropped.size() and dropped[index]
+				crew_of(index).show_mark(PilotMark.DROPPED if gone else "")
 
 
 ## The models, ship 1 first, shown or not.

@@ -94,6 +94,7 @@ func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 	_bank_coop(p_level_start, session)
 	p_level_start.coop_flown = null
 	var flown: RunWiring = p_level_start.run
+	var back: CoopRejoin = CoopRejoin.after(flight, 0.0)  # Read before the game closes (#2393).
 	flight.stop()
 	if flown == null or not open_for(flown):
 		return false
@@ -101,6 +102,7 @@ func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if flight.end_reason != "":
 		print("%s co-op level ended early: %s" % [LOG_PREFIX, flight.end_reason])
 		coop.show_ended(flight.end_reason)
+		coop.offer_rejoin(back)
 	return true
 
 

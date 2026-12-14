@@ -19,6 +19,10 @@ extends RefCounted
 
 ## Sent every this many ticks: ten times a second at 60 Hz.
 const INTERVAL_TICKS: int = 6
+## A pilot whose newest head is this many ticks older than the agreed game is
+## shown as dropped out (#2393): heads come ten times a second while a player
+## is connected, so a second and a half of none means it is gone.
+const SILENT_TICKS: int = 90
 ## Each axis is sent as a signed 16-bit fraction of this.
 const SCALE: int = 32767
 
@@ -80,6 +84,13 @@ func relay(ship: int, message: Dictionary) -> PackedByteArray:
 ## The newest direction for `ship`, or straight ahead if none came yet.
 func direction(ship: int) -> Vector3:
 	return directions.get(ship, Vector3.FORWARD)
+
+
+## Whether `ship`'s heads stopped coming by `tick` (#2393, MP-8): its player
+## dropped out and has not rejoined. False for a ship that never sent one, so a
+## player without a head source is never shown as gone.
+func silent(ship: int, tick: int) -> bool:
+	return _sequences.has(ship) and tick - _sequences[ship] > SILENT_TICKS
 
 
 ## Whether `ship`'s pilot holds the map up; false if no head came yet.
