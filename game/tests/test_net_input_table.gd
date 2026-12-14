@@ -1,0 +1,59 @@
+extends RefCounted
+
+## `NetInputTable` (#2305): the per-tick input slots shared by the host and the
+## client, and the ships lost before a tick.
+
+
+func _input(thrust: float) -> ShipInput:
+	return ShipInput.from_floats(Vector3(0.0, 0.0, -thrust), Vector3.ZERO)
+
+
+func test_a_tick_is_complete_once_every_ship_has_input_and_the_first_wins() -> String:
+	var table: NetInputTable = NetInputTable.new(2)
+	if table.is_complete(5):
+		return "an empty tick was complete"
+	table.put(5, 0, _input(1.0))
+	if table.is_complete(5):
+		return "a tick with one of two inputs was complete"
+	table.put(5, 1, _input(0.5))
+	table.put(5, 1, _input(0.25))
+	if not table.is_complete(5):
+		return "a full tick was not complete"
+	var inputs: Array[ShipInput] = table.take(5)
+	if inputs.size() != 2 or inputs[1].thrust_q != _input(0.5).thrust_q:
+		return "the first input for a slot was not kept"
+	if table.is_complete(5) or not table.take(5).is_empty():
+		return "a taken tick was still there"
+	return ""
+
+
+func test_waived_ships_fly_idle_and_a_cleared_ship_loses_its_inputs() -> String:
+	var table: NetInputTable = NetInputTable.new(3)
+	table.put(1, 0, _input(1.0))
+	table.put(2, 0, _input(1.0))
+	table.put(2, 1, _input(1.0))
+	table.put(2, 2, _input(1.0))
+	var away: Callable = func(ship: int) -> bool: return ship != 0
+	if not table.is_complete(1, away):
+		return "waived ships still held the tick"
+	var inputs: Array[ShipInput] = table.take(1)
+	if inputs[1] == null or inputs[1].thrust_q != Vector3i.ZERO:
+		return "an empty slot was not an idle input"
+	table.clear_ship(2)
+	if table.is_complete(2):
+		return "a cleared ship's input was kept"
+	return ""
+
+
+func test_losses_come_back_once_for_their_tick() -> String:
+	var table: NetInputTable = NetInputTable.new(4)
+	table.lose(9, 3)
+	table.lose(9, 1)
+	if not table.take_losses(8).is_empty():
+		return "a loss came back for the wrong tick"
+	var lost: Array[int] = table.take_losses(9)
+	if lost != [3, 1]:
+		return "losses for tick 9 were %s" % [lost]
+	if not table.take_losses(9).is_empty():
+		return "a loss came back twice"
+	return ""
