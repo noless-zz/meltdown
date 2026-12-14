@@ -99,9 +99,9 @@ func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if flown == null or not open_for(flown):
 		return false
 	save_profile()
-	if flight.lost_reason != "":
-		print("%s co-op host lost: %s" % [LOG_PREFIX, flight.lost_reason])
-		coop.show_ended(flight.lost_reason)
+	if flight.end_reason != "":
+		print("%s co-op level ended early: %s" % [LOG_PREFIX, flight.end_reason])
+		coop.show_ended(flight.end_reason)
 	return true
 
 

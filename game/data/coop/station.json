@@ -30,6 +30,6 @@
 	"you": "You",
 	"pilot": "Pilot",
 	"join_failed": "Could not join {game}: {reason}",
-	"host_lost": "Host lost: {reason}. What you carried out is lost with the level.",
+	"ended_early": "The co-op level ended early: {reason}. Nothing from it was banked.",
 	"code_needs_server": "Joining by room code needs the room-code server; join a game on this network instead"
 }

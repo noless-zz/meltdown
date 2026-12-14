@@ -43,7 +43,7 @@ const CONFIRMED: int = 3
 static func due(hub: HubWiring, destroyed: DestroyedWiring, level_start: LevelStart, session: LocalSession,
 		recentre: HeadRecentre, delta_seconds: float, xr_running: bool) -> int:
 	var flight: CoopFlight = level_start.coop_flown
-	if flight != null and not hub.is_open() and flight.host_lost(Time.get_ticks_msec()):
+	if flight != null and not hub.is_open() and flight.ended_early(Time.get_ticks_msec()):
 		destroyed.reset()
 		if hub.open_after(level_start, session):  # Back to the base with the reason (MP-8).
 			return NONE

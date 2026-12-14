@@ -47,7 +47,7 @@ func test_a_lost_host_brings_the_pilot_home_with_the_reason() -> String:
 	var level_start: LevelStart = LevelStart.new()
 	level_start.run = RunWiring.new(RUN_SEED, ProfileStore.new(PROFILE_PATH))
 	var flight: CoopFlight = CoopFlight.joining(CoopLaunch.new(2297, 7, []), "127.0.0.1", [])
-	flight.lost_reason = "the host left the game"
+	flight.end_reason = "the host left the game"
 	level_start.coop_flown = flight
 	var session: LocalSession = LocalSession.for_level(LevelSwitch.load_level(flight.level_path()))
 	session.sim.collected = {"scrap_alloy": 4}
@@ -57,13 +57,13 @@ func test_a_lost_host_brings_the_pilot_home_with_the_reason() -> String:
 		result = "the base did not open after the host was lost"
 	else:
 		var first: String = str(hub.coop.rows()[0]["text"])
-		if not first.begins_with("Host lost: the host left the game"):
+		if not first.begins_with("The co-op level ended early: the host left the game"):
 			result = "the station's first row reads '%s'" % first
 		elif flight.banked or ProfileStore.new(PROFILE_PATH).load_profile().count_of("scrap_alloy") != 0:
 			result = "the unfinished level was banked"
 		else:
 			hub.coop.press(CoopStationRows.BACK)
-			if str(hub.coop.rows()[0]["text"]).begins_with("Host lost"):
+			if str(hub.coop.rows()[0]["text"]).begins_with("The co-op level ended early"):
 				result = "the reason stayed after the pilot moved on"
 	if hub.coop != null:
 		hub.coop.stop()

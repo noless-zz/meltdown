@@ -61,7 +61,7 @@ func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, 
 		MENU:
 			var menu: Array[Dictionary] = _menu(lan)
 			if ended != "":
-				menu.push_front(_row("host_lost", "", false, {"reason": ended}))
+				menu.push_front(_row("ended_early", "", false, {"reason": ended}))
 			return menu
 		TYPING:
 			return _typing(pad if pad != null else CoopCodePad.new())

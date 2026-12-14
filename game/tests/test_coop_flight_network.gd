@@ -30,15 +30,15 @@ func test_a_joiner_whose_host_leaves_is_told_and_banks_nothing() -> String:
 	var sessions: Array[LocalSession] = [null, null]
 	var problem: String = _fly_two(host, joiner, flights, sessions)
 	if problem == "":
-		if flights[1].host_lost(Time.get_ticks_msec()):
+		if flights[1].ended_early(Time.get_ticks_msec()):
 			problem = "the host was lost while it flew"
 		flights[0].stop()  # The host quits.
 	if problem == "" and not _until([], [flights[1]], func() -> bool:
-			return flights[1].host_lost(Time.get_ticks_msec())):
+			return flights[1].ended_early(Time.get_ticks_msec())):
 		problem = "the joiner never saw its host go"
 	if problem == "":
-		if flights[1].lost_reason == "" or flights[0].host_lost(Time.get_ticks_msec()):
-			problem = "the host loss read '%s' on the joiner" % flights[1].lost_reason
+		if flights[1].end_reason == "" or flights[0].ended_early(Time.get_ticks_msec()):
+			problem = "the host loss read '%s' on the joiner" % flights[1].end_reason
 		var profile: Profile = Profile.new()
 		flights[1].bank(profile, CrewRoles.parse_json(FileAccess.get_file_as_string(CrewRoles.ROLES_FILE)),
 			flights[1].agreed_sim())
@@ -48,16 +48,60 @@ func test_a_joiner_whose_host_leaves_is_told_and_banks_nothing() -> String:
 	return problem
 
 
-## Hosts on `host`, joins from `joiner`, mutes the host, readies, launches and
-## flies both flights until the joiner is in. Returns "" or what went wrong.
-func _fly_two(host: CoopStation, joiner: CoopStation, flights: Array[CoopFlight],
-		sessions: Array[LocalSession]) -> String:
+func test_a_host_whose_joiner_never_reaches_the_game_gives_up() -> String:
+	var host: CoopStation = _station(20.0)
+	var joiner: CoopStation = _station(24.0)
+	var flights: Array[CoopFlight] = [null, null]
+	var problem: String = _launch_two(host, joiner, flights)
+	if problem == "" and not _until([joiner], [flights[0]], func() -> bool: return joiner.flight != null):
+		problem = "the launch never reached the joiner"
+	if problem == "":
+		joiner.take_flight().stop()  # Its headset goes before it reaches the game.
+		var missing: String = flights[0].coop.lobby.lobby.players[1].name
+		var start: int = 50000
+		if flights[0].ended_early(start) or flights[0].ended_early(start + CoopFlight.START_WAIT_MSEC - 1):
+			problem = "the host gave up early: %s" % flights[0].end_reason
+		elif not flights[0].ended_early(start + CoopFlight.START_WAIT_MSEC):
+			problem = "the host waits forever for its joiner"
+		elif flights[0].end_reason != "%s did not reach the game" % missing:
+			problem = "the host was told '%s'" % flights[0].end_reason
+	_stop(host, joiner, flights)
+	return problem
+
+
+func test_a_joiner_whose_game_never_starts_gives_up() -> String:
+	var host: CoopStation = _station(20.0)
+	var joiner: CoopStation = _station(24.0)
+	var flights: Array[CoopFlight] = [null, null]
+	var problem: String = _launch_two(host, joiner, flights)
+	if problem == "" and not _until([joiner], [flights[0]], func() -> bool: return joiner.flight != null):
+		problem = "the launch never reached the joiner"
+	if problem == "":
+		flights[1] = joiner.take_flight()
+		flights[1].launched.game_port = 9  # A game nobody answers for.
+		problem = flights[1].fly(_session(flights[1]), ShipInputSource.new())
+	if problem == "":
+		var start: int = 50000
+		var wait: int = CoopFlight.START_WAIT_MSEC + CoopFlight.JOINER_EXTRA_WAIT_MSEC
+		if flights[1].ended_early(start) or flights[1].ended_early(start + wait - 1):
+			problem = "the joiner gave up early: %s" % flights[1].end_reason
+		elif not flights[1].ended_early(start + wait) or flights[1].end_reason == "":
+			problem = "the joiner waits forever for its game"
+	_stop(host, joiner, flights)
+	return problem
+
+
+## `_fly_two` up to the host flying, the joiner muting the host when `mute`:
+## the joiner's launch is on its way.
+func _launch_two(host: CoopStation, joiner: CoopStation, flights: Array[CoopFlight],
+		sessions: Array[LocalSession] = [null, null], mute: bool = false) -> String:
 	if host.press(CoopStationRows.HOST) != "":
 		return "the host could not open its lobby"
 	joiner.press("%s127.0.0.1:%d" % [CoopStationRows.JOIN_LAN, host.lobby_host.port])
 	if not _until([host, joiner], [], func() -> bool: return joiner.screen() == CoopStationRows.LOBBY):
 		return "the joiner never got in: %s" % [joiner.rows()]
-	joiner.press(CoopStationRows.MUTE + str(joiner.lobby.players[0].id))
+	if mute:
+		joiner.press(CoopStationRows.MUTE + str(joiner.lobby.players[0].id))
 	joiner.press(CoopStationRows.READY)
 	host.press(CoopStationRows.READY)
 	_until([host, joiner], [], func() -> bool: return host.lobby.launch_problem() == "")
@@ -68,7 +112,14 @@ func _fly_two(host: CoopStation, joiner: CoopStation, flights: Array[CoopFlight]
 	flights[0].run_seed = RUN_SEED
 	flights[0].level_seed = LEVEL_SEED
 	sessions[0] = _session(flights[0])
-	var problem: String = flights[0].fly(sessions[0], ShipInputSource.new())
+	return flights[0].fly(sessions[0], ShipInputSource.new())
+
+
+## Hosts on `host`, joins from `joiner`, mutes the host, readies, launches and
+## flies both flights until the joiner is in. Returns "" or what went wrong.
+func _fly_two(host: CoopStation, joiner: CoopStation, flights: Array[CoopFlight],
+		sessions: Array[LocalSession]) -> String:
+	var problem: String = _launch_two(host, joiner, flights, sessions, true)
 	if problem != "":
 		return problem
 	var flown: bool = _until([joiner], flights, func() -> bool:

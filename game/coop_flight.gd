@@ -15,6 +15,13 @@ extends RefCounted
 ## built from the launch's header.
 
 const LOG_PREFIX: String = "Meltdown: co-op:"
+## How long the host waits for every launched player to reach the game. The
+## launch goes to one joiner at a time, each connecting in well under a
+## second, so this only runs out when one never comes.
+const START_WAIT_MSEC: int = 20000
+## A joiner waits this much longer, so a host that gave up has closed the
+## game and the joiner reads that instead of its own timeout.
+const JOINER_EXTRA_WAIT_MSEC: int = 5000
 
 ## The host's open lobby; null on a joiner.
 var lobby_host: CoopLobbyHost = null
@@ -30,9 +37,12 @@ var level_seed: int = 0
 var coop: HostedCoop = null
 ## True once `bank` banked the level's end.
 var banked: bool = false
-## Why a joiner's host was lost (MP-8); empty while it is there.
-var lost_reason: String = ""
+## Why the level ended early for this pilot: a joiner's host was lost
+## (MP-8), or the game never started; empty while it goes on.
+var end_reason: String = ""
 var _watch: CoopHostWatch = null
+## When `ended_early` first saw the game waiting for its players; -1 before.
+var _wait_from_msec: int = -1
 
 
 static func hosting(lobby: CoopLobbyHost, muted: Array[int]) -> CoopFlight:
@@ -112,21 +122,29 @@ func bank(profile: Profile, roles: CrewRoles, sim: Sim) -> String:
 	return CoopBanking.bank(profile, roles, run_seed, [escape])
 
 
-## True from the frame a joiner's host is lost (MP-8): its connection
-## dropped or it went silent once the game had started (`CoopHostWatch`).
-## There is no host migration, so the level ends for this pilot. Never true
-## on the host. `now_msec` is the scene's clock.
-func host_lost(now_msec: int) -> bool:
-	if lost_reason != "":
+## True from the frame the level ends early for this pilot, with the reason
+## in `end_reason`. Before the game starts: on the host, a launched player
+## left or never reached the game within `START_WAIT_MSEC`; on a joiner, it
+## was refused, or the host closed the game or never started it. Once the
+## game is under way, only a joiner's host can be lost (MP-8): its connection
+## dropped or it went silent (`CoopHostWatch`). There is no host migration,
+## so the level ends for this pilot. `now_msec` is the scene's clock.
+func ended_early(now_msec: int) -> bool:
+	if end_reason != "":
 		return true
-	if is_host() or coop == null or coop.client == null or coop.waiting():
+	if coop == null or coop.client == null:
 		return false
-	if _watch == null:
-		_watch = CoopHostWatch.new()
-		_watch.start(coop.client, now_msec)
-	elif _watch.observe(coop.client, now_msec):
-		lost_reason = _watch.reason
-	return lost_reason != ""
+	if coop.waiting():
+		if _wait_from_msec < 0:
+			_wait_from_msec = now_msec
+		end_reason = _start_problem(now_msec - _wait_from_msec)
+	elif not is_host():
+		if _watch == null:
+			_watch = CoopHostWatch.new()
+			_watch.start(coop.client, now_msec)
+		elif _watch.observe(coop.client, now_msec):
+			end_reason = _watch.reason
+	return end_reason != ""
 
 
 ## The sim every headset agrees on, or null before `fly` started the game.
@@ -142,6 +160,36 @@ func stop() -> void:
 	if coop != null:
 		coop.stop()
 		coop = null
+
+
+## Why a game still waiting for its players after `waited_msec` will not
+## start; "" while it still may.
+func _start_problem(waited_msec: int) -> String:
+	if is_host():
+		var lobby: CoopLobbyHost = coop.lobby
+		var gone: String = lobby.left_before_launch if lobby != null else ""
+		if gone != "":
+			return "%s left before the level started" % gone
+		if coop.host != null and coop.host.error != "":
+			return "a player left before the level started"
+		if waited_msec >= START_WAIT_MSEC:
+			return "%s did not reach the game" % _first_missing()
+		return ""
+	var why: String = coop.join_problem()
+	if why == "" and coop.client.disconnected:
+		why = "the host closed the game before it started"
+	if why == "" and waited_msec >= START_WAIT_MSEC + JOINER_EXTRA_WAIT_MSEC:
+		why = "the host's game never started"
+	return why
+
+
+## The name of the first launched player not yet in the host's game.
+func _first_missing() -> String:
+	var lobby: CoopLobbyHost = coop.lobby
+	var index: int = coop.host.client_count() if coop.host != null else 0
+	if lobby != null and index < lobby.lobby.players.size():
+		return lobby.lobby.players[index].name
+	return "a player"
 
 
 ## The host's launch as it will be sent: the lobby's players' ships in order.
