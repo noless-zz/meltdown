@@ -211,3 +211,23 @@ Decision:
   a cache step in `ci.yml` (protected). A warm-up run inside the script would cost about
   as much as it saves. If the job grows slow again, that cache step is the next thing to
   propose to the owner.
+
+## Addendum 2026-12-14: a prebuilt image (issue #2431)
+
+The job installed Monado, lavapipe and Xvfb from the Ubuntu archive on every run. That
+usually took about 15 s, but the archive mirror sometimes stalled: one run in 201 between
+13 and 14 Dec took 6.5 minutes in the install, and PR #2421 ran into the 15-minute job
+limit there. The owner chose this job's stability over speed work elsewhere in CI.
+
+Decision:
+
+- The job runs inside an image, `ghcr.io/<owner>/meltdown-xr-smoke:<tag>`, built from
+  `tools/xr_smoke_image/Dockerfile` with the same packages plus Godot. It installs
+  nothing itself.
+- The tag is a hash of the Dockerfile and `GODOT_VERSION` (`tools/xr_smoke_image_tag.sh`).
+  A job before the smoke test looks the name up in the registry and builds it only when
+  it is missing, so a recipe change or a new Godot version rebuilds it once and every
+  other run skips the build.
+- The build's apt retries a stalled mirror (5 tries, 30 s timeouts), and each of its
+  three build attempts may take 6 minutes at most.
+- The frame count stays 120, and the job stays out of the required checks.

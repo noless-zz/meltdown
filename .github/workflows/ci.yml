@@ -419,13 +419,68 @@ jobs:
           path: build/meltdown-quest-debug.apk
           if-no-files-found: error
 
+  xr-image:
+    # The XR smoke test's machine, built once per recipe (issue #2431). The name comes
+    # from tools/xr_smoke_image/Dockerfile and GODOT_VERSION, so most runs only find
+    # it in the registry and move on. A build happens when the recipe changes; its
+    # package install retries a stalled mirror, and each try has a time limit.
+    name: XR smoke image
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Name the image after its recipe
+        id: name
+        run: tools/xr_smoke_image_tag.sh "$GITHUB_REPOSITORY" "$GODOT_VERSION" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Log in to the GitHub container registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push the image unless the registry has it
+        timeout-minutes: 20
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+        run: |
+          if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+            echo "Already in the registry: $IMAGE"
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            if timeout 360 docker build --pull --build-arg "GODOT_VERSION=$GODOT_VERSION" \
+                -t "$IMAGE" tools/xr_smoke_image; then
+              docker push "$IMAGE"
+              exit 0
+            fi
+            echo "::warning::image build attempt $attempt failed or ran past 6 minutes"
+          done
+          echo "::error::the XR smoke image could not be built in three tries"
+          exit 1
+
   xr-smoke:
     # Experiment from issue #26, see docs/decisions/0002-monado-in-ci.md.
-    # Self-contained: no other job needs it and it needs none, so it cannot
-    # slow them down. Do not add it to the required checks.
+    # No other job needs it, so it cannot slow them down. It runs inside the image
+    # above and installs nothing itself (issue #2431). Do not add it to the
+    # required checks.
     name: XR smoke test (Monado)
     runs-on: ubuntu-latest
+    needs: xr-image
     timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: ${{ needs.xr-image.outputs.image }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -447,20 +502,11 @@ jobs:
         if: steps.scope.outputs.devlog_only != 'true'
         run: tools/fetch_twovoip.sh
 
-      - name: Install Monado, software Vulkan and a virtual display
+      # Monado, lavapipe, Xvfb and Godot come from the image (issue #2431).
+      - name: Show the runtime and Godot in the image
         if: steps.scope.outputs.devlog_only != 'true'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            monado-service libopenxr1-monado mesa-vulkan-drivers xvfb
           dpkg-query -W monado-service libopenxr1-monado mesa-vulkan-drivers xvfb
-
-      - name: Download Godot
-        if: steps.scope.outputs.devlog_only != 'true'
-        run: |
-          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          unzip -q godot.zip
-          sudo mv "Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
           godot --version
 
       - name: Import project
