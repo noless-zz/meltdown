@@ -160,7 +160,14 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	salvage_ring.show_rings(session.previous_salvage(), session.current_salvage(),
 		session.interpolation_fraction, session.current_ship(), session.sim.salvage_rules)
 	# Heaps and miners do not move; the views read the sim's lists and write nothing.
-	ships_view.show_ships(session.previous_others(), session.current_others(), session.interpolation_fraction)
+	# Hosted co-op draws each other pilot's helmet, headlight and held map (#2306).
+	var heads: Array[Vector3] = []
+	var maps: Array[bool] = []
+	if session.hosted != null:
+		heads = session.hosted.others.heads()
+		maps = session.hosted.others.maps()
+	ships_view.crew = session.hosted != null
+	ships_view.show_ships(session.previous_others(), session.current_others(), session.interpolation_fraction, heads, maps)
 	component_view.show_heaps(session.sim, delta, NodePoints.point_in(component_view, camera) if camera != null else Vector3.INF)
 	miner_view.show_miners(session.sim.rescue, session.current_ship(), session.sim.walls, delta)
 	sound.feed(session)

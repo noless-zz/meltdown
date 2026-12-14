@@ -118,6 +118,10 @@ var map_place: String = ""
 ## Seconds the step may run before it fails as timed out, or `AcceptanceTimeLimit.UNSET` for the
 ## suite's default (#1444).
 var time_limit_seconds: float = AcceptanceTimeLimit.UNSET
+## The headset hosts the replay's ships as a co-op game with bots (#2311, `AcceptanceCoopHost`).
+var coop_host: bool = false
+## Its link's `{"latency_msec", "loss"}`, or empty for a clean one (`AcceptanceCoopHost.KEY_LINK`).
+var coop_link: Dictionary = {}
 
 
 func has_check(check: String) -> bool:

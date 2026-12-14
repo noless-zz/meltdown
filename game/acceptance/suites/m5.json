@@ -5,6 +5,13 @@
 			"id": "host_four_players",
 			"checks": ["no_script_errors", "coop_host"],
 			"time_limit_seconds": 300.0
+		},
+		{
+			"id": "coop_other_ships",
+			"replay": "res://acceptance/replays/m5_hosting.replay",
+			"coop_host": true,
+			"checks": ["coop_hosting", "no_script_errors"],
+			"screenshot_at_ticks": [300, 420]
 		}
 	]
 }
