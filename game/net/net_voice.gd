@@ -18,13 +18,15 @@ const CHANNELS: int = 2
 ## Unreliable and sequenced within the channel: ENet drops a frame that
 ## arrives after a newer one, which a listener would drop anyway.
 const FLAGS: int = 0
-## Each speaker's frames the host passes on, counted in host ticks: one
-## talker's real rate, plus a short burst for frames that arrive bunched up.
-## The host fans every frame out to three players, so a flooding peer would
-## otherwise multiply its own traffic by three against MP-7's host limit.
+## Each speaker's frames the host passes on, by the time the host was given
+## (`pass_time`): one talker's real rate, plus a short burst for frames that
+## arrive bunched up. The host fans every frame out to three players, so a
+## flooding peer would otherwise multiply its own traffic by three against
+## MP-7's host limit. Not by sim ticks: the sim stands still in the lobby and
+## while lockstep waits for a late input, and players still talk then.
 const BURST_FRAMES: int = 10
-## A speaker earns `FRAMES_PER_SECOND` credit a tick and spends this a frame.
-const CREDIT_PER_FRAME: int = NetMeter.TICKS_PER_SECOND
+## A speaker earns `FRAMES_PER_SECOND` credit a millisecond and spends this a frame.
+const CREDIT_PER_FRAME: int = 1000
 const CREDIT_LIMIT: int = BURST_FRAMES * CREDIT_PER_FRAME
 
 ## What this end received to play (clients only).
@@ -37,9 +39,11 @@ var refused: int = 0
 var over_budget: int = 0
 
 var _sequence: int = 0
-## Host: each ship's unspent credit, and the tick it was last topped up.
+## Host: milliseconds passed, as told by `pass_time`.
+var _now_msec: int = 0
+## Host: each ship's unspent credit, and the time it was last topped up.
 var _credit: Dictionary[int, int] = {}
-var _credit_tick: Dictionary[int, int] = {}
+var _credit_msec: Dictionary[int, int] = {}
 
 
 ## Client: sends one Opus frame of this player's voice to the host. Returns
@@ -59,14 +63,19 @@ func hear(bytes: PackedByteArray, own_ship: int) -> void:
 	inbox.take(bytes)
 
 
+## Host: `msec` more milliseconds have passed (ARC-1: net reads no clock).
+func pass_time(msec: int) -> void:
+	_now_msec += maxi(msec, 0)
+
+
 ## Host: passes a frame from `ship`'s player at `from` to every other player,
-## if that ship is within its budget at host tick `tick`.
+## if that ship is within its budget.
 func relay(from: ENetPacketPeer, ship: int, clients: Array[ENetPacketPeer], meter: NetMeter,
-		bytes: PackedByteArray, tick: int) -> void:
+		bytes: PackedByteArray) -> void:
 	if VoiceMessages.decode(bytes).has("error"):
 		refused += 1
 		return
-	if not _spend(ship, tick):
+	if not _spend(ship):
 		over_budget += 1
 		return
 	var labelled: PackedByteArray = VoiceMessages.from_ship(bytes, ship)
@@ -75,11 +84,11 @@ func relay(from: ENetPacketPeer, ship: int, clients: Array[ENetPacketPeer], mete
 			_send(peer, meter, labelled)
 
 
-func _spend(ship: int, tick: int) -> bool:
+func _spend(ship: int) -> bool:
 	var credit: int = _credit.get(ship, CREDIT_LIMIT)
-	var since: int = maxi(0, tick - _credit_tick.get(ship, tick))
+	var since: int = _now_msec - _credit_msec.get(ship, _now_msec)
 	credit = mini(CREDIT_LIMIT, credit + since * VoiceMessages.FRAMES_PER_SECOND)
-	_credit_tick[ship] = tick
+	_credit_msec[ship] = _now_msec
 	if credit < CREDIT_PER_FRAME:
 		_credit[ship] = credit
 		return false

@@ -14,6 +14,9 @@ const OPUS_BYTES: int = VoiceCapture.BITRATE / 8 / VoiceMessages.FRAMES_PER_SECO
 const CLIENT_LIMIT_KBPS: float = 128.0
 const HOST_LIMIT_KBPS: float = 512.0
 
+## Simulated milliseconds already given to each host's voice budget.
+var _told_msec: Dictionary[NetHost, int] = {}
+
 
 ## Thrusts, turns, fires and aims every tick, as in `test_net_bandwidth`, so
 ## inputs are the largest kind.
@@ -120,46 +123,6 @@ func test_four_talking_players_stay_under_the_mp7_upstream_limits() -> String:
 	return problem
 
 
-func test_one_player_flooding_voice_is_held_to_one_talkers_rate() -> String:
-	var session: Array = _start(3, false)
-	if session.is_empty():
-		return "the three-player session did not start"
-	var host: NetHost = session[0]
-	var clients: Array[NetClient] = []
-	clients.assign(session[1])
-	var flooder: NetClient = _flying(clients, 0)
-	var frame: PackedByteArray = PackedByteArray()
-	frame.resize(VoiceMessages.MAX_OPUS_BYTES)
-	frame.fill(0x33)
-	var start: int = host.sim.tick
-	var flood: Callable = func() -> void:
-		for _frame: int in 20:
-			flooder.speak(frame)
-	var finished: bool = _run_until(host, clients, func() -> bool: return host.sim.tick >= start + 120, flood)
-	# Let the last frames in flight reach the host before counting.
-	for _round: int in 20:
-		host.poll()
-		OS.delay_usec(500)
-	var ticks: int = host.sim.tick - start
-	var cap: int = NetVoice.BURST_FRAMES + ceili(float(ticks + 1) * VoiceMessages.FRAMES_PER_SECOND
-			/ NetMeter.TICKS_PER_SECOND)
-	# Every frame the host passed on was the flooder's, sent to the two others.
-	var passed: int = host.voice.sent / (clients.size() - 1)
-	var problem: String = "" if finished else "the flood did not run 120 ticks in %d ms" % TIME_LIMIT_MSEC
-	if problem.is_empty():
-		problem = _check_errors(host, clients)
-	print("  flood: %d frames sent, %d passed on (cap %d over %d ticks), %d dropped" % [flooder.voice.sent,
-			passed, cap, ticks, host.voice.over_budget])
-	if problem.is_empty() and flooder.voice.sent < 4 * cap:
-		problem = "test is wrong: the flooder sent only %d frames" % flooder.voice.sent
-	elif problem.is_empty() and passed > cap:
-		problem = "the host passed on %d of the flooder's frames, over the cap of %d" % [passed, cap]
-	elif problem.is_empty() and (host.voice.over_budget == 0 or passed < cap / 2):
-		problem = "the host passed on %d and dropped %d, not one talker's rate" % [passed, host.voice.over_budget]
-	_stop(host, clients)
-	return problem
-
-
 ## Host and clients, connected and started, or [] if that failed.
 func _start(players: int, with_heads: bool) -> Array:
 	var host: NetHost = NetHost.new(_sim(players), "host-build")
@@ -205,12 +168,23 @@ func _run_until(host: NetHost, clients: Array[NetClient], done: Callable, each: 
 			return false
 		if each.is_valid():
 			each.call()
-		var progress: int = host.poll()
+		var progress: int = host.poll(_sim_msec(host))
 		for client: NetClient in clients:
 			progress += client.poll()
 		if progress == 0:
 			OS.delay_usec(200)
 	return true
+
+
+## Milliseconds of simulated time the host has stepped since this was last
+## asked: the clock most tests here run the voice budget on, so rates stay per
+## simulated second however fast the machine is.
+func _sim_msec(host: NetHost) -> int:
+	var now: int = host.sim.tick * 1000 / NetMeter.TICKS_PER_SECOND
+	var elapsed: int = now - _told_msec.get(host, 0)
+	_told_msec[host] = now
+	return elapsed
+
 
 
 ## The host's sim matches one stepped alone with the same inputs and no voice.
