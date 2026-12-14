@@ -19,6 +19,10 @@ const KEY: String = "coop_host"
 const KEY_LINK: String = "coop_link"
 const MAX_LATENCY_MSEC: int = 1000
 const MAX_LOSS: float = 0.5
+## A step with this check has the first bot talk a tone the whole way (#2310).
+const VOICE_CHECK: String = "coop_voice"
+## Frames of tone the talking bot repeats: three seconds.
+const VOICE_FRAMES: int = 150
 const LOG_PREFIX: String = "Meltdown: acceptance:"
 ## How far and how slowly each bot's pilot looks about, in the ship's frame.
 const LOOK_SWAY: float = 0.6
@@ -74,6 +78,9 @@ static func new_session(step: AcceptanceStep, replay: Replay, source: ReplayInpu
 		print("%s hosting did not start: %s" % [LOG_PREFIX, problem])
 		return session
 	coop.bots[coop.bots.size() - 1].holds_map = true
+	if step.checks.has(VOICE_CHECK):
+		var tone: Array[PackedByteArray] = VoiceTone.frames(VOICE_FRAMES)
+		coop.bots[0].voice_source = func(frame: int) -> PackedByteArray: return tone[frame % tone.size()]
 	if not step.coop_link.is_empty():
 		coop.condition(step.coop_link["latency_msec"], step.coop_link["loss"], replay.run_seed)
 	session.fly_hosted(coop)
