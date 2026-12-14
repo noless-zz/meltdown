@@ -163,6 +163,51 @@ func test_a_join_from_another_build_is_refused_at_once() -> String:
 	return "" if players == "1 Noa: not ready" else "the lobby became %s" % players
 
 
+func test_a_player_leaving_before_their_launch_is_named() -> String:
+	var host: CoopLobbyHost = _host()
+	var first: CoopLobbyGuest = _guest(host, "Tal")
+	var second: CoopLobbyGuest = _guest(host, "Ori")
+	var guests: Array[CoopLobbyGuest] = [first, second]
+	_until(host, guests, func() -> bool: return first.is_in() and second.is_in())
+	for guest: CoopLobbyGuest in guests:
+		guest.set_ready(true)
+	host.set_ready(true)
+	_until(host, guests, func() -> bool: return host.lobby.launch_problem() == "")
+	var problem: String = "the host could not launch: %s" % host.lobby.refusal
+	if host.launch(41, 42) != null:
+		problem = ""
+	# Only the host is in the game, so Tal's launch goes and Ori waits a turn.
+	if problem == "" and not _polled(host, guests, 1, func() -> bool: return first.lobby.launched != null):
+		problem = "Tal's launch never came"
+	if problem == "":
+		first.stop()  # As the station does once it has its launch.
+		_polled(host, [second], 1, func() -> bool: return host.joiner_count() == 1)
+		if host.left_before_launch != "":
+			problem = "Tal leaving with a launch read as a drop: %s" % host.left_before_launch
+	if problem == "":
+		second.stop()
+		if not _polled(host, [], 1, func() -> bool: return host.left_before_launch != ""):
+			problem = "Ori leaving before the launch was not seen"
+		elif host.left_before_launch != "Ori":
+			problem = "the drop was named %s" % host.left_before_launch
+	host.stop()
+	for guest: CoopLobbyGuest in guests:
+		guest.stop()
+	return problem
+
+
+## Polls as `_until` does, with `in_game` players already in the game.
+func _polled(host: CoopLobbyHost, guests: Array[CoopLobbyGuest], in_game: int, done: Callable) -> bool:
+	for tries: int in TRIES:
+		host.poll(0.0, in_game)
+		for guest: CoopLobbyGuest in guests:
+			guest.poll()
+		if done.call():
+			return true
+		OS.delay_msec(2)
+	return false
+
+
 func _host() -> CoopLobbyHost:
 	var host: CoopLobbyHost = CoopLobbyHost.new()
 	# The beacon goes to this machine's discard port: tests put nothing on the real network.

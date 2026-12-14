@@ -25,6 +25,9 @@ var lobby: CoopLobby = CoopLobby.new()
 var port: int = 0
 ## The most recent socket problem; empty if none.
 var error: String = ""
+## The first launched player who left before their launch was sent, so will
+## never reach the game; empty while none has.
+var left_before_launch: String = ""
 var beacon: LanBeacon = LanBeacon.new()
 
 var _connection: ENetConnection = null
@@ -156,9 +159,17 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 
 
 func _left(peer: ENetPacketPeer) -> void:
-	if _ids.has(peer):
-		lobby.leave(_ids[peer])
-		_ids.erase(peer)
+	if not _ids.has(peer):
+		return
+	var id: int = _ids[peer]
+	# A launched player leaves the lobby once it has its launch; one that goes
+	# before then will never reach the game, which then cannot start.
+	if lobby.launched != null and not _launch_sent.has(id) and left_before_launch == "":
+		for player: CoopLobbyPlayer in lobby.players:
+			if player.id == id:
+				left_before_launch = player.name
+	lobby.leave(id)
+	_ids.erase(peer)
 
 
 ## `name`, or the first of "name 2", "name 3", ... not in the lobby.
