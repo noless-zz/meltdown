@@ -1,0 +1,140 @@
+{
+	"id": "g5",
+	"title": "Gate G5: co-op",
+	"issue": 2312,
+	"remarks": ["too hard", "unclear", "looks wrong", "broken"],
+	"parts": [
+		{
+			"title": "Base and lobby",
+			"steps": [
+				{
+					"id": "station_reads",
+					"do": "Walk or hop to the Co-op station and read its first screen.",
+					"look_for": "The station reads at a glance from where you stand: Host a game, Join with a room code, and the games heard on this network, each easy to point at.",
+					"action": {"station": "coop"},
+					"remarks": ["unclear", "too small", "looks wrong", "broken"]
+				},
+				{
+					"id": "letter_pad",
+					"do": "Choose Join with a room code, type a few letters, delete one, then go Back.",
+					"look_for": "Every key on the letter pad is easy to reach and hit with the pointer; the typed code shows as you type; Delete a letter and Back do what they say.",
+					"action": {"station": "coop"},
+					"remarks": ["too hard", "too small", "unclear", "broken"]
+				},
+				{
+					"id": "lobby_ready",
+					"do": "Host a game, then press I'm ready and Not ready yet; press Leave.",
+					"look_for": "The lobby shows you as a player with your ready mark, and a room code (or that players on this network can join); Leave takes you back to the first screen.",
+					"action": {"station": "coop"}
+				}
+			]
+		},
+		{
+			"title": "Joining",
+			"steps": [
+				{
+					"id": "local_join",
+					"do": "With two headsets on one Wi-Fi network: one hosts; on the other, open the Co-op station and pick the game under On this network; both press I'm ready.",
+					"look_for": "The joining headset lists the host's game within a couple of seconds with no internet needed; it joins and marks ready, and each lobby shows both players with the right ready marks."
+				},
+				{
+					"id": "code_join",
+					"do": "Host at home; have a player on another network (a phone hotspot will do) choose Join with a room code and type the code your lobby shows.",
+					"look_for": "Your lobby shows a room code; the remote player gets into your lobby with it, appears in both lobbies, and later flies the same level as you."
+				}
+			]
+		},
+		{
+			"title": "Flying together",
+			"steps": [
+				{
+					"id": "launch_together",
+					"do": "With everyone in the lobby marked ready, the host presses Launch.",
+					"look_for": "Every headset leaves the base and starts the same level within a few seconds; nobody is left waiting at the base or on a frozen level."
+				},
+				{
+					"id": "other_ships",
+					"do": "Fly near your teammates, in front of them and beside them, while they turn their heads.",
+					"look_for": "Their ships move smoothly, with no jumps, even with the remote player far away; their headlights and held maps show; through each canopy the pilot's head turns the way that player is looking.",
+					"remarks": ["jerky", "looks wrong", "unclear", "broken"]
+				},
+				{
+					"id": "own_ship_feel",
+					"do": "Fly your own ship hard (turns, boosts, stops) while the remote player is in the game.",
+					"look_for": "Your ship answers the stick at once, as in a solo run; it never snaps back or jumps when the network catches up.",
+					"remarks": ["jerky", "too slow", "broken"]
+				},
+				{
+					"id": "own_comfort",
+					"do": "Before launch, set a different comfort preset on each headset; fly the level together.",
+					"look_for": "Each player keeps the preset they chose (turning, vignette, cockpit), and changing yours changes nothing on anyone else's headset."
+				}
+			]
+		},
+		{
+			"title": "Voice",
+			"steps": [
+				{
+					"id": "voice_mic",
+					"do": "In a co-op level, squeeze both grips and talk, then let go.",
+					"look_for": "The first time, the Quest asks for the microphone once; while you talk the ship does not roll or lift, and it flies normally again when you let go.",
+					"remarks": ["unclear", "broken"]
+				},
+				{
+					"id": "voice_heard",
+					"do": "Take turns talking while you fly apart and together, with the remote player too.",
+					"look_for": "Every voice is clear and easy to follow, and each one comes from that player's ship, moving as the ship moves round you.",
+					"remarks": ["too quiet", "too loud", "unclear", "broken"]
+				},
+				{
+					"id": "voice_mute",
+					"do": "In the lobby, press Mute next to one player, then launch and have everyone talk.",
+					"look_for": "In flight that player is silent to you only, while the others still hear them; the lobby row said Unmute for them before launch.",
+					"action": {"station": "coop"}
+				}
+			]
+		},
+		{
+			"title": "Ending a level",
+			"steps": [
+				{
+					"id": "level_end",
+					"do": "Fly the co-op level until one ship escapes, after picking up components and rescuing a miner.",
+					"look_for": "The level ends for everyone when one ship escapes; each headset returns to its own base, and each pilot's own run gains what the crew carried out and the miners the escaped ships carry."
+				},
+				{
+					"id": "host_lost",
+					"do": "In another co-op level, have the host quit the game (or take the Quest off Wi-Fi).",
+					"look_for": "Each joiner is brought home to the base within a few seconds, and the Co-op station says the level ended early and why; nothing from that level is banked.",
+					"action": {"station": "coop"}
+				}
+			]
+		},
+		{
+			"title": "Device runs",
+			"steps": [
+				{
+					"id": "device_run_m5",
+					"do": "From the PC, run the m5 device suite on the headset.",
+					"look_for": "host_four_players stays inside the frame budget while the headset hosts four players, with the host's traffic under 370 kbps; the coop_other_ships screenshots show three other ships with their crew marks; the report is posted to the gate issue."
+				},
+				{
+					"id": "coop_soak",
+					"do": "From the PC, run the m5_soak suite on the headset and leave it for its 30 minutes.",
+					"look_for": "Thirty minutes of hosting four players at 150 ms and 2% loss with no desync and no crash; the report is posted to the gate issue."
+				}
+			]
+		},
+		{
+			"title": "The gate run",
+			"steps": [
+				{
+					"id": "gate_run",
+					"do": "Two headsets at home and one remote player: everyone joins one game (at home by the list or the code, the remote by the code), launches and flies the level together, talking, until a ship escapes.",
+					"look_for": "All three finish the level together, with voice working the whole way, and it is fun to fly as a crew.",
+					"remarks": ["too hard", "unclear", "jerky", "broken"]
+				}
+			]
+		}
+	]
+}
