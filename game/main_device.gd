@@ -25,6 +25,7 @@ static func start(host: Node, recentre: HeadRecentre) -> void:
 			openxr.session_loss_pending.connect(Callable(host, "on_session_loss_pending"))
 			openxr.session_stopping.connect(Callable(host, "on_session_stopping"))
 			openxr.pose_recentered.connect(recentre.request)
+			XrPerfLevels.watch(openxr)  # Steady clocks for the frame budget (#2239).
 		print("Meltdown: OpenXR session active")
 	else:
 		recentre.request()
