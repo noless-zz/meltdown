@@ -32,10 +32,10 @@ extends LevelViewParts
 ## The look lives in `res://view/level_look.json` and is parsed by
 ## `LevelLook`, so it can be retuned without code (ARC-4).
 ##
-## A generated level's rooms are dressed with large props by their module
-## (`RoomProps` in `res://view/room_props.json`, #2366), under each box node so
-## they are hidden with their room; a level read from a file has no modules
-## and gets none.
+## Rooms are dressed with large props by their module (`RoomProps` in
+## `res://view/room_props.json`, #2366), under each box node so they are hidden
+## with their room. A generated level names its modules; a level read from a
+## file names its rooms with the optional `rooms` key, and without it gets none.
 
 const NODE_NAME: String = "LevelView"
 const ENVIRONMENT_NAME: String = "Environment"
@@ -147,8 +147,8 @@ func look() -> Dictionary:
 
 ## Replaces whatever was drawn with the inside of `union`. `reactor` is the
 ## reactor's position in the union's space, or null for a level without one.
-## `box_modules` and `module_ids` (`LevelDef`'s) say which room module each box
-## belongs to, for its props; left empty, no room gets any.
+## `box_modules` (`LevelDef.view_box_modules()`) and `module_ids` say which
+## room module each box belongs to, for its props; left empty, no room gets any.
 func build(union: BoxUnion, reactor: Variant = null, box_modules: Array[int] = [],
 		module_ids: Array[String] = []) -> void:
 	for child: Node in get_children():

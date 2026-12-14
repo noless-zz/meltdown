@@ -34,8 +34,9 @@ extends LevelDefBoxes
 ## writes them back in the same form.
 ## `rooms` is optional too (#2366): which boxes stand for which room module, so a
 ## hand-built level is dressed like a generated one. Each entry is one module,
-## read into `module_ids` and `box_modules` as a generated level fills them;
-## a box may be in one entry at most. Only the view reads it.
+## read into `module_ids` and `room_boxes`; a box may be in one entry at most.
+## It is view data only: `box_modules` stays empty for a level file, so the
+## generator's checks (`ReactorFar`, `MinerPlan`) treat it as before.
 ##
 ## A level is rejected, with a message naming the problem, when a box's min is
 ## not below its max, a box cannot be reached from box 0, the start or a robot
@@ -66,11 +67,16 @@ var miners: Array[Vector3i] = []
 ## or -1 for a doorway or loop bridge box; empty for a level read from a file,
 ## which has no modules. `ReactorFar` reads it to tell modules apart (#912).
 var box_modules: Array[int] = []
-## The id of each placed module, indexed as `box_modules` counts them: a
-## generated level's placements, or a level file's `rooms`; empty for a file
-## without them. The view reads it to dress rooms by their module
-## (`RoomProps`, #2366); the simulation never does.
+## The id of each placed module: a generated level's placements, indexed as
+## `box_modules` counts them, or a level file's `rooms` entries, indexed as
+## `room_boxes` counts them; empty for a file without `rooms`. The view reads it
+## to dress rooms by their module (`RoomProps`, #2366); the simulation and the
+## generator's checks never do.
 var module_ids: Array[String] = []
+## For a level file with `rooms`, the entry each box belongs to, or -1; empty
+## otherwise. Kept apart from `box_modules` so that a level file's rooms reach
+## only the view and never `ReactorFar` or `MinerPlan` (#2366).
+var room_boxes: Array[int] = []
 ## Radius of the exit sphere around the start (RUN-3), also set on `reactor`.
 var exit_radius_mm: int = LevelDefaults.FALLBACK_EXIT_RADIUS_MM
 ## Set by `parse_json` when the text was rejected; empty otherwise.
@@ -120,6 +126,12 @@ static func parse_json(text: String, defaults: LevelDefaults = null) -> LevelDef
 
 
 ## Where the player starts, metres.
+## The module index of each box for the view to dress rooms by, matching
+## `module_ids`: `box_modules` for a generated level, `room_boxes` for a file.
+func view_box_modules() -> Array[int]:
+	return box_modules if not box_modules.is_empty() else room_boxes
+
+
 func start_position() -> Vector3:
 	return Vector3(start_position_mm) / float(RobotSpawn.SCALE)
 
@@ -205,7 +217,7 @@ func _read_rooms(value: Variant) -> String:
 			owners[int(box)] = ids.size()
 		ids.append(str(entry["module"]))
 	module_ids = ids
-	box_modules = owners
+	room_boxes = owners
 	return ""
 
 
