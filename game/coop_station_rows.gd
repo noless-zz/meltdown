@@ -1,0 +1,109 @@
+class_name CoopStationRows
+extends RefCounted
+
+## The rows the base's Co-op station shows (#2297, MP-4, MP-5, CRW-2): the
+## first screen (host, join with a code, the games heard on this network), the
+## letter pad's screen and the lobby (the room code for the host, each player
+## with their ready mark, the ready toggle, launch for the host, leave). Rows
+## are worked out afresh from the lobby, the network list and the pad on every
+## call, so a change in any of them shows on the next frame.
+##
+## The words are data (`data/coop/station.json`, ARC-4). Each row is
+## {"text", "action", "enabled"} and, where it helps, "detail" (why it is off);
+## the station's view draws them like the other stations' rows and sends the
+## pressed row's action back. It sits beside `main.gd` because it reads the
+## net layer's lobby for the view, which may not. It writes nothing: not the
+## lobby, not the simulation (MP-2, ARC-3).
+
+const LABELS_PATH: String = "res://data/coop/station.json"
+const MENU: String = "menu"
+const TYPING: String = "typing"
+const LOBBY: String = "lobby"
+## Row actions; a network game's row carries its address and port after JOIN_LAN.
+const HOST: String = "host"
+const TYPE_CODE: String = "type_code"
+const JOIN_LAN: String = "join_lan:"
+const JOIN_CODE: String = "join_code"
+const BACK: String = "back"
+const READY: String = "ready"
+const LAUNCH: String = "launch"
+const LEAVE: String = "leave"
+
+var labels: Dictionary = {}
+## Why the labels could not be read; empty when they were.
+var error: String = ""
+
+
+func _init(path: String = LABELS_PATH) -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		error = "%s is not a JSON object" % path
+		return
+	labels = parsed
+
+
+## The rows of `screen` (MENU, TYPING or LOBBY). `lan` is `LanListener.hosts()`,
+## `room_code` the host's code ("" while it is on its way), `hosting` whether
+## this player hosts `lobby`.
+func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, lobby: CoopLobby = null,
+		hosting: bool = false, room_code: String = "") -> Array[Dictionary]:
+	match screen:
+		MENU:
+			return _menu(lan)
+		TYPING:
+			return _typing(pad if pad != null else CoopCodePad.new())
+		LOBBY:
+			return _lobby(lobby if lobby != null else CoopLobby.new(), hosting, room_code)
+	return []
+
+
+func _menu(lan: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = [_row("host", HOST), _row("type_code", TYPE_CODE), _row("local_title", "", false)]
+	if lan.is_empty():
+		out.append(_row("local_none", "", false))
+	for host: Dictionary in lan:
+		var key: String = "local_row"
+		if int(host.get("protocol", -1)) != NetMessages.PROTOCOL_VERSION:
+			key = "local_other_build"
+		elif not bool(host.get("joinable", false)):
+			key = "local_full"
+		out.append(_row(key, "%s%s:%d" % [JOIN_LAN, host.get("address", ""), int(host.get("port", 0))],
+			key == "local_row", {"name": host.get("name", ""), "players": host.get("players", 0),
+				"max": host.get("max_players", 0)}))
+	return out
+
+
+func _typing(pad: CoopCodePad) -> Array[Dictionary]:
+	var shown: String = pad.typed + "_".repeat(maxi(0, RoomCodes.LENGTH - pad.typed.length()))
+	var join: Dictionary = _row("join", JOIN_CODE, pad.code() != "")
+	if pad.code() == "":
+		join["detail"] = _text("wrong_length", {"length": RoomCodes.LENGTH})
+	return [_row("typed", "", false, {"typed": " ".join(shown.split(""))}), join, _row("back", BACK)]
+
+
+func _lobby(lobby: CoopLobby, hosting: bool, room_code: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if hosting:
+		out.append(_row("room_code", "", false, {"code": room_code}) if room_code != "" \
+			else _row("room_code_waiting", "", false))
+	for player: CoopLobbyPlayer in lobby.players:
+		out.append(_row("player", "", false, {"name": player.name,
+			"state": _text("ready" if player.ready else "not_ready", {})}))
+	var me: CoopLobbyPlayer = lobby.find(lobby.my_id)
+	if me != null:
+		out.append(_row("mark_not_ready" if me.ready else "mark_ready", READY))
+	if hosting:
+		var launch: Dictionary = _row("launch", LAUNCH, lobby.launch_problem() == "")
+		if not launch["enabled"]:
+			launch["detail"] = lobby.launch_problem()
+		out.append(launch)
+	out.append(_row("leave", LEAVE))
+	return out
+
+
+func _row(key: String, action: String, enabled: bool = true, values: Dictionary = {}) -> Dictionary:
+	return {"text": _text(key, values), "action": action, "enabled": enabled and action != ""}
+
+
+func _text(key: String, values: Dictionary) -> String:
+	return String(labels.get(key, key)).format(values)
