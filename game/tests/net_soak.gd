@@ -7,6 +7,9 @@ extends RefCounted
 ##
 ## Each client is flown by a `BotPilot` reading its own copy of the sim, and
 ## the session is four armed ships against armed drones from the same seed.
+## With `predict` each client flies its own ship ahead (#2291): its bot reads
+## the predicted sim, and it samples one input per 60 Hz tick of link time
+## from the moment it is welcomed, as a headset would.
 ##
 ## Time is the links' clock. A frame polls every end, then keeps polling until
 ## every message sent has been received (the meters' counts agree), and only
@@ -24,6 +27,13 @@ const FRAME_MSEC: int = 14
 ## Wall-clock limit for one frame's messages to cross the sockets.
 const DRAIN_LIMIT_MSEC: int = 3000
 
+## Set before `start` to change the session: how many ships and drones, where
+## the ships start (empty: 4 m apart), and scripted pilots by ship (empty:
+## each client's `BotPilot`).
+var players: int = PLAYERS
+var drones: int = DRONES
+var positions: Array[Vector3] = []
+var pilots: Array[ShipInputSource] = []
 var host: NetHost = null
 var clients: Array[NetClient] = []
 ## The host's link first, then each client's.
@@ -33,13 +43,17 @@ var frames: int = 0
 var error: String = ""
 
 var _seed: int = 0
+var _predict: bool = false
+## Link time each client was welcomed at, or -1.
+var _welcomed_at: Array[int] = []
 
 
 ## `link_seed` seeds every link (each end adds its own index), so the same
 ## value drops and delays the same packets.
 func _init(sim_seed: int, link_seed: int, latency_msec: int, loss: float, resend: bool = true,
-		jitter_msec: int = 0) -> void:
+		jitter_msec: int = 0, predict: bool = false) -> void:
 	_seed = sim_seed
+	_predict = predict
 	for i: int in PLAYERS + 1:
 		var link: NetLink = NetLink.new(link_seed * 31 + i, latency_msec, loss, jitter_msec)
 		link.resend = resend
@@ -54,9 +68,15 @@ func start(max_frames: int) -> String:
 	if host.start() != OK:
 		error = "the host could not open a port on 127.0.0.1"
 		return error
-	for i: int in PLAYERS:
+	links.resize(players + 1)
+	for i: int in players:
 		var sim: Sim = _sim()
 		var client: NetClient = NetClient.new(sim, BotPilot.new(sim, i), "soak")
+		if _predict:
+			client.set_input_source(BotPilot.new(client.enable_prediction().predicted, i))
+		if not pilots.is_empty():
+			client.set_input_source(pilots[i])
+		_welcomed_at.append(-1)
 		client.link = links[i + 1]
 		if client.connect_to(host.port) != OK:
 			error = "client %d could not start connecting: %s" % [i, client.error]
@@ -81,6 +101,8 @@ func run_until(done: Callable, max_frames: int) -> bool:
 ## One frame: poll, drain the sockets, move the clocks on.
 func frame() -> bool:
 	var deadline: int = Time.get_ticks_msec() + DRAIN_LIMIT_MSEC
+	if _predict:
+		_sample()
 	_poll_all()
 	while not _drained():
 		if Time.get_ticks_msec() > deadline:
@@ -136,16 +158,32 @@ func stop() -> void:
 
 
 func _sim() -> Sim:
-	var sim: Sim = Sim.new(_seed, PLAYERS)
+	var sim: Sim = Sim.new(_seed, players)
 	sim.equip(LocalSession.load_tuning(SHIP).loadout)
 	var def: RobotDef = RobotDef.parse_json(FileAccess.get_file_as_string(DRONE))
 	var weapon: WeaponDef = WeaponDef.parse_json(
 			FileAccess.get_file_as_string(WEAPONS + def.weapon + ".json"))
-	for i: int in DRONES:
+	for i: int in drones:
 		sim.spawn_robot(def, Vector3(-12.0 + 12.0 * i, 0.0, -40.0), Basis.IDENTITY, weapon)
-	for ship: int in PLAYERS:
-		sim.set_start_pose(ship, Vector3(-6.0 + 4.0 * ship, 0.0, 0.0), Basis.IDENTITY)
+	for ship: int in players:
+		var position: Vector3 = positions[ship] if ship < positions.size() \
+				else Vector3(-6.0 + 4.0 * ship, 0.0, 0.0)
+		sim.set_start_pose(ship, position, Basis.IDENTITY)
 	return sim
+
+
+## Each welcomed client samples every 60 Hz tick its link clock has passed.
+func _sample() -> void:
+	for i: int in clients.size():
+		var client: NetClient = clients[i]
+		if client.own_ship < 0:
+			continue
+		var now: int = links[i + 1].now_msec
+		if _welcomed_at[i] < 0:
+			_welcomed_at[i] = now
+		var due: int = (now - _welcomed_at[i]) * 60 / 1000 + 1
+		while client.prediction.local_tick < due and client.tick_local():
+			pass
 
 
 func _poll_all() -> void:
