@@ -52,6 +52,8 @@ var banked: bool = false
 ## Why the level ended early for this pilot: a joiner's host was lost
 ## (MP-8), or the game never started; empty while it goes on.
 var end_reason: String = ""
+## Set on a dropped joiner's way back (#2393): it takes back its ship.
+var rejoin: CoopRejoin = null
 ## The run the team flies (#2391); null for a launch of one level.
 var coop_run: CoopRun = null
 ## The co-op run's level this flight flies, 0 for the first.
@@ -128,6 +130,9 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 		return problem[0] if not problem.is_empty() else "the co-op level could not be built"
 	coop = HostedCoop.new()
 	coop.relay = relay
+	if rejoin != null:
+		coop.rejoin_ship = rejoin.ship
+		coop.rejoin_token = rejoin.token
 	var why: String = coop.open(header, input) if is_host() else \
 		coop.join(header, input, address, launched.game_port)
 	if why == "" and is_host():

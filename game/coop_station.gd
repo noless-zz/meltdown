@@ -52,6 +52,9 @@ var beacon_address: String = LanBeacon.BROADCAST
 var beacon_port: int = LanListener.PORT
 ## A co-op level ready to fly, which the hub takes with `take_flight`; null otherwise.
 var flight: CoopFlight = null
+## The way back into a game this player dropped out of (#2393), offered on the
+## first screen until the host lets the ship go; null when there is none.
+var rejoin: CoopRejoin = null
 ## Why the last co-op level ended early, shown at the top of the first screen
 ## until the pilot does something else here (MP-8); empty otherwise.
 var ended: String = ""
@@ -99,8 +102,9 @@ func rows() -> Array[Dictionary]:
 	if lan != null and _screen == CoopStationRows.MENU:
 		heard = lan.hosts()
 	var local_only: bool = server_address == "" or (hosting and relay == null)
+	var left: int = ceili(rejoin.seconds_left(_seconds)) if rejoin != null else 0
 	return rows_maker.rows(_screen, heard, pad, lobby, hosting, room_code, muted, local_only, joining,
-		join_problem, ended)
+		join_problem, ended, left)
 
 
 ## Acts on a row's `action`; why it could not, or "".
@@ -118,6 +122,10 @@ func press(action: String) -> String:
 	match action:
 		CoopStationRows.HOST:
 			return _host()
+		CoopStationRows.REJOIN:
+			if rejoin != null and rejoin.seconds_left(_seconds) > 0.0:
+				flight = rejoin.flight()
+				rejoin = null
 		CoopStationRows.TYPE_CODE:
 			pad.clear()
 			_screen = CoopStationRows.TYPING
@@ -152,8 +160,12 @@ func press(action: String) -> String:
 ## `changed` when anything shown changed.
 func poll(seconds: float) -> void:
 	_seconds += seconds
-	if relay != null:
-		_follow_relay()
+	if rejoin != null and ceili(rejoin.seconds_left(_seconds)) != ceili(rejoin.seconds_left(_seconds - seconds)):
+		changed = true  # The time left on the Rejoin row went down a second.
+	if rejoin != null and rejoin.seconds_left(_seconds) <= 0.0:
+		rejoin = null  # The host has let the ship go.
+	if relay != null and CoopStationRelay.follow(self):
+		_screen = CoopStationRows.JOINING
 	if lobby_host != null and lobby_host.poll(_seconds):
 		changed = true
 	if guest != null and guest.poll():
@@ -174,6 +186,14 @@ func poll(seconds: float) -> void:
 ## Shows why the last co-op level ended early (MP-8) on the first screen.
 func show_ended(reason: String) -> void:
 	ended = reason
+	changed = true
+
+
+## Offers Rejoin on the first screen from now (`CoopRejoin.after`); null takes it away.
+func offer_rejoin(offer: CoopRejoin) -> void:
+	rejoin = offer
+	if offer != null:
+		offer.since_seconds = _seconds
 	changed = true
 
 
@@ -228,7 +248,7 @@ func _host() -> String:
 	_screen = CoopStationRows.LOBBY
 	if server_address != "":
 		relay = CoopRelay.hosting(server_address, server_port, opened.port)
-		_follow_relay()
+		CoopStationRelay.follow(self)
 	return ""
 
 
@@ -272,30 +292,6 @@ func _follow_guest() -> void:
 		lobby = guest.lobby
 		hosting = false
 		_screen = CoopStationRows.LOBBY
-
-
-## Shows the room's code once the server answers, and why the room or the seat
-## failed. A host whose room fails keeps its lobby for this network.
-func _follow_relay() -> void:
-	relay.poll()
-	if hosting and relay.code() != room_code:
-		room_code = relay.code()
-		changed = true
-	var problem: String = relay.problem()
-	if problem == "":
-		return
-	print("%s room code: %s" % [CoopFlight.LOG_PREFIX, problem])
-	relay.stop()
-	relay = null
-	room_code = ""
-	changed = true
-	if not hosting and joining != "":
-		if guest != null:
-			guest.stop()
-		guest = null
-		lobby = null
-		join_problem = problem
-		_screen = CoopStationRows.JOINING
 
 
 ## The relay outlives the station's lobby: the game polls it from launch on.

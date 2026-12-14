@@ -22,6 +22,7 @@ var _previous: Array[ShipState] = []
 var _current: Array[ShipState] = []
 var _heads: Array[Vector3] = []
 var _maps: Array[bool] = []
+var _dropped: Array[bool] = []
 
 
 ## Copies the other ships of `sim` after a tick; the last copies become the
@@ -38,9 +39,11 @@ func take(sim: Sim, own_ship: int, heads: NetHeads) -> void:
 	_current = copies
 	_heads.clear()
 	_maps.clear()
+	_dropped.clear()
 	for ship: int in ships:
 		_heads.append(heads.direction(ship))
 		_maps.append(heads.map_held(ship))
+		_dropped.append(heads.silent(ship, sim.tick))
 
 
 ## The other ships after the tick before the latest one. A new array of
@@ -62,6 +65,11 @@ func heads() -> Array[Vector3]:
 ## Whether each pilot holds the map up, in the order of `ships`.
 func maps() -> Array[bool]:
 	return _maps.duplicate()
+
+
+## Whether each pilot has dropped out of the game (#2393), in the order of `ships`.
+func dropped() -> Array[bool]:
+	return _dropped.duplicate()
 
 
 func _on_agreed(client: NetClient) -> void:
