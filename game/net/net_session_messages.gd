@@ -22,7 +22,7 @@ const TYPE_REJOIN: int = 5
 const TYPE_STATE: int = 6
 const TYPE_SHIP_LOST: int = 7
 const TYPE_HEAD: int = 8
-const TYPE_NEXT: int = 10
+const TYPE_NEXT: int = 11
 
 const WELCOME_SIZE: int = 6
 const REJOIN_SIZE: int = 6
