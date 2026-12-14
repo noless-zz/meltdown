@@ -7,6 +7,8 @@ extends RefCounted
 
 ## State hashes that matched the host's.
 var matched: int = 0
+## The tick of the first hash that matched; -1 until one has.
+var first_match: int = -1
 ## One `{"tick", "host_hash", "client_hash"}` per mismatched hash, in order.
 var desyncs: Array[Dictionary] = []
 
@@ -39,5 +41,7 @@ func _compare(tick: int) -> void:
 	_own.erase(tick)
 	if host_hash == own_hash:
 		matched += 1
+		if first_match < 0:
+			first_match = tick
 	else:
 		desyncs.append({"tick": tick, "host_hash": host_hash, "client_hash": own_hash})

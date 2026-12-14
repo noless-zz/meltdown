@@ -11,6 +11,14 @@ extends RefCounted
 ## - found (server to joiner): type, port u16, address length u8, address ASCII.
 ## - refused (server to either): type, reason length u16, reason UTF-8.
 ## - close (host to server): type.
+## - relay join (joiner to server): type, version u8, code ASCII letters. The
+##   joiner keeps its connection and the server relays for it (#2295).
+## - seated (server to joiner): type, seat u8.
+## - data (relayed game packet): type, seat u8, packet. From a joiner the seat
+##   is ignored; the server writes the sender's seat for the host, and the host
+##   writes the seat it is for. `DATA_HEADER_BYTES` is what relaying adds.
+## - left (server to host, or host to server): type, seat u8: that seat's
+##   joiner has gone, or the host wants it gone.
 ##
 ## `decode` returns `{"error"}` or a whole message with its `"type"`.
 
@@ -22,6 +30,11 @@ const TYPE_JOIN: int = 3
 const TYPE_FOUND: int = 4
 const TYPE_REFUSED: int = 5
 const TYPE_CLOSE: int = 6
+const TYPE_RELAY_JOIN: int = 7
+const TYPE_SEATED: int = 8
+const TYPE_DATA: int = 9
+const TYPE_LEFT: int = 10
+const DATA_HEADER_BYTES: int = 2
 const MAX_ADDRESS_BYTES: int = 255
 const MAX_REASON_BYTES: int = 1024
 
@@ -42,6 +55,26 @@ static func encode_join(code: String) -> PackedByteArray:
 	bytes[1] = VERSION
 	bytes.append_array(code.to_ascii_buffer())
 	return bytes
+
+
+static func encode_relay_join(code: String) -> PackedByteArray:
+	var bytes: PackedByteArray = encode_join(code)
+	bytes[0] = TYPE_RELAY_JOIN
+	return bytes
+
+
+static func encode_seated(seat: int) -> PackedByteArray:
+	return _with_seat(TYPE_SEATED, seat)
+
+
+static func encode_data(seat: int, packet: PackedByteArray) -> PackedByteArray:
+	var bytes: PackedByteArray = _with_seat(TYPE_DATA, seat)
+	bytes.append_array(packet)
+	return bytes
+
+
+static func encode_left(seat: int) -> PackedByteArray:
+	return _with_seat(TYPE_LEFT, seat)
 
 
 static func encode_found(address: String, port: int) -> PackedByteArray:
@@ -78,7 +111,7 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			return {"type": type, "port": bytes.decode_u16(2)}
 		TYPE_ROOM:
 			return _code_message(type, bytes.slice(1))
-		TYPE_JOIN:
+		TYPE_JOIN, TYPE_RELAY_JOIN:
 			if bytes.size() < 2:
 				return {"error": "join packet has no version"}
 			if bytes[1] != VERSION:
@@ -96,6 +129,14 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			if bytes.size() != 1:
 				return {"error": "close packet is %d bytes, not 1" % bytes.size()}
 			return {"type": type}
+		TYPE_SEATED, TYPE_LEFT:
+			if bytes.size() != 2:
+				return {"error": "seat packet is %d bytes, not 2" % bytes.size()}
+			return {"type": type, "seat": bytes[1]}
+		TYPE_DATA:
+			if bytes.size() < DATA_HEADER_BYTES:
+				return {"error": "data packet has no seat"}
+			return {"type": type, "seat": bytes[1], "packet": bytes.slice(DATA_HEADER_BYTES)}
 	return {"error": "unknown packet type %d" % type}
 
 
@@ -113,6 +154,12 @@ static func _start(type: int, size: int) -> PackedByteArray:
 	var bytes: PackedByteArray = PackedByteArray()
 	bytes.resize(size)
 	bytes[0] = type
+	return bytes
+
+
+static func _with_seat(type: int, seat: int) -> PackedByteArray:
+	var bytes: PackedByteArray = _start(type, 2)
+	bytes[1] = clampi(seat, 0, 255)
 	return bytes
 
 

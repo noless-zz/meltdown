@@ -17,9 +17,6 @@ const TIME_LIMIT_MSEC: int = 60000
 ## Ticks of coasting after which a ship with no input has stopped: damping 2
 ## per second takes 20 m/s under a millimetre per second in five seconds.
 const SETTLE_TICKS: int = 300
-## One poll can step a few ticks, so a check made between polls may land a
-## little past the tick it waits for.
-const POLL_SLACK_TICKS: int = 10
 
 
 ## Full thrust forward and fire, every tick: a ship flown by it never stops.
@@ -180,19 +177,19 @@ func _rejoin(predict: bool) -> String:
 	if problem.is_empty() and not session.run_until(func() -> bool:
 			return player.hash_checks > 0 or not player.desyncs.is_empty()):
 		problem = "no hash was compared after the rejoin"
-	var matched_by: int = player.sim.tick
+	var matched_at: int = player.first_hash_match
 	if problem.is_empty():
 		problem = _problems(session)
 	if problem.is_empty():
 		var first_hash: int = (back_at / NetHost.HASH_INTERVAL + 1) * NetHost.HASH_INTERVAL
-		print("  %s: rejoined at tick %d, a hash matched by tick %d (first hash tick %d)" % [
-				"predicting" if predict else "lockstep", back_at, matched_by, first_hash])
+		print("  %s: rejoined at tick %d, first hash matched at tick %d (first hash tick %d)" % [
+				"predicting" if predict else "lockstep", back_at, matched_at, first_hash])
 		if player.own_ship != 1 or host.client_count() != 2 or host.rejoins != 1:
 			problem = "the player got ship %d back; host has %d clients" % [player.own_ship, host.client_count()]
 		elif back_at < 500:
 			problem = "the state was for tick %d, before the host's" % back_at
-		elif matched_by > first_hash + POLL_SLACK_TICKS or player.hash_checks == 0:
-			problem = "no hash matched within one interval of the rejoin"
+		elif matched_at != first_hash:
+			problem = "the first hash matched at tick %d, not at the first hash tick %d" % [matched_at, first_hash]
 	if problem.is_empty():
 		# Flown again by its player, the ship moves.
 		var at: Vector3 = player.sim.ships[1].position
@@ -265,3 +262,27 @@ func test_after_five_minutes_the_slot_is_released_and_the_ship_lost() -> String:
 			problem = "a late rejoin was refused as: %s" % host.refusals
 	session.stop()
 	return problem
+
+
+## `hash_checks` stays writable as it was before the count moved into
+## `NetHashCheck`, so a test can zero it to judge a session with no checks.
+func test_the_hash_check_count_can_be_reset() -> String:
+	var client: NetClient = NetClient.new(Sim.new(1, 1))
+	client.hash_checks = 5
+	if client.hash_checks != 5:
+		return "hash_checks reads %d after setting 5" % client.hash_checks
+	client.hash_checks = 0
+	return "" if client.hash_checks == 0 else "hash_checks reads %d after setting 0" % client.hash_checks
+
+
+func test_the_first_matching_hash_keeps_its_own_tick() -> String:
+	var check: NetHashCheck = NetHashCheck.new()
+	check.own(60, 7)
+	check.host(60, 8)
+	check.host(120, 9)
+	check.own(180, 3)
+	check.own(120, 9)
+	check.host(180, 3)
+	if check.first_match != 120 or check.matched != 2 or check.desyncs.size() != 1:
+		return "first match %d, %d matched, %d desyncs" % [check.first_match, check.matched, check.desyncs.size()]
+	return ""

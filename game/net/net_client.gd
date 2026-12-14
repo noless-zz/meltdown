@@ -40,6 +40,12 @@ var host_build: String = ""
 var hash_checks: int:
 	get:
 		return _hashes.matched
+	set(value):
+		_hashes.matched = value
+## The tick of the first state hash that matched the host's; -1 until one has.
+var first_hash_match: int:
+	get:
+		return _hashes.first_match
 ## One `{"tick", "host_hash", "client_hash"}` per mismatched hash, in order.
 var desyncs: Array[Dictionary]:
 	get:
