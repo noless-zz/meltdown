@@ -41,7 +41,9 @@ static func follow(flight: CoopFlight) -> void:
 ## joiner, the host's game for it is known); null before or without a run.
 static func of(flight: CoopFlight) -> CoopFlight:
 	var run: CoopRun = flight.coop_run
-	if flight.chosen_next != null or run == null or run.chose == "" or not run.active():
+	# Only a shaft chosen past this flight's own level leads on (#2413).
+	if flight.chosen_next != null or run == null or run.chose == "" or not run.active() \
+			or run.state.level_index <= flight.level_index:
 		return flight.chosen_next
 	var next: CoopFlight = null
 	if flight.is_host():
