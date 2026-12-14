@@ -8,11 +8,12 @@ extends RefCounted
 ## mark and a mute toggle for their voice, the host's room code, ready, launch
 ## and leave.
 ##
-## This part runs the lobby on this headset: hosting makes a lobby with this
-## player in it, and a join is held as asked (`joining`). Opening the game to
-## the network, letting joiners in and flying the co-op run from the base come
-## with the network lobby, after it. The station listens for games on this
-## network (`LanListener`) only while its first screen is up.
+## Hosting opens the lobby to this network (`CoopLobbyHost`, announced so
+## other headsets list it); joining a listed game connects to its lobby
+## (`CoopLobbyGuest`) and shows it once the host lets this player in. Joining
+## by room code needs the room-code server, and flying the co-op run from the
+## base comes after this part. The station listens for games on this network
+## (`LanListener`) only while its first screen is up.
 ##
 ## It writes no simulation state, no profile and no fitting (MP-2, ARC-3):
 ## only its lobby, pad and screen. It sits beside `main.gd` because it holds
@@ -32,6 +33,14 @@ var server_address: String = ""
 var muted: Dictionary[int, bool] = {}
 ## The game asked for on the JOINING screen: a room code or "address:port".
 var joining: String = ""
+## Why joining failed or the joined game ended, shown on the JOINING screen.
+var join_problem: String = ""
+## The open lobby when hosting, or the joined one; null otherwise.
+var lobby_host: CoopLobbyHost = null
+var guest: CoopLobbyGuest = null
+## Where the host announces its game; tests point it at their own listener.
+var beacon_address: String = LanBeacon.BROADCAST
+var beacon_port: int = LanListener.PORT
 ## Set when the network changed what the station shows (`poll`); the caller
 ## redraws and clears it. A press is drawn by the press itself.
 var changed: bool = false
@@ -62,7 +71,8 @@ func rows() -> Array[Dictionary]:
 	var heard: Array[Dictionary] = []
 	if lan != null and _screen == CoopStationRows.MENU:
 		heard = lan.hosts()
-	return rows_maker.rows(_screen, heard, pad, lobby, hosting, room_code, muted, server_address == "", joining)
+	return rows_maker.rows(_screen, heard, pad, lobby, hosting, room_code, muted, server_address == "", joining,
+		join_problem)
 
 
 ## Acts on a row's `action`; why it could not, or "".
@@ -88,7 +98,11 @@ func press(action: String) -> String:
 			_screen = CoopStationRows.MENU
 		CoopStationRows.READY:
 			var me: CoopLobbyPlayer = lobby.find(lobby.my_id) if lobby != null else null
-			if me != null:
+			if me != null and lobby_host != null:
+				lobby_host.set_ready(not me.ready)
+			elif me != null and guest != null:
+				guest.set_ready(not me.ready)  # Shown once the host answers.
+			elif me != null:
 				lobby.set_ready(me.id, not me.ready)
 		CoopStationRows.LAUNCH:
 			var problem: String = lobby.launch_problem() if lobby != null else ""
@@ -98,10 +112,16 @@ func press(action: String) -> String:
 	return ""
 
 
-## Once a frame with the frame's `seconds`: hears the games on this network
-## while the first screen is up. Sets `changed` when the list changed.
+## Once a frame with the frame's `seconds`: runs the lobby on the network and
+## hears the games on this network while the first screen is up. Sets
+## `changed` when anything shown changed.
 func poll(seconds: float) -> void:
 	_seconds += seconds
+	if lobby_host != null and lobby_host.poll(_seconds):
+		changed = true
+	if guest != null and guest.poll():
+		changed = true
+		_follow_guest()
 	if lan == null or _screen != CoopStationRows.MENU:
 		return
 	if lan.port() == 0 and lan.error == "":
@@ -114,6 +134,13 @@ func poll(seconds: float) -> void:
 
 ## Leaves any lobby, back to the first screen.
 func stop_lobby() -> void:
+	if lobby_host != null:
+		lobby_host.stop()
+	if guest != null:
+		guest.stop()
+	lobby_host = null
+	guest = null
+	join_problem = ""
 	lobby = null
 	hosting = false
 	room_code = ""
@@ -130,17 +157,46 @@ func stop() -> void:
 
 
 func _host() -> String:
-	var hosted: CoopLobby = CoopLobby.new()
-	hosted.my_id = hosted.join(str(rows_maker.labels.get("you", "")), str(_ship.call()))
-	if hosted.my_id == 0:
-		return hosted.refusal
-	lobby = hosted
+	var opened: CoopLobbyHost = CoopLobbyHost.new()
+	var problem: String = opened.start(_name(), str(_ship.call()), 0, "*", beacon_address, beacon_port)
+	if problem != "":
+		opened.stop()
+		return problem
+	stop_lobby()
+	lobby_host = opened
+	lobby = opened.lobby
 	hosting = true
 	_screen = CoopStationRows.LOBBY
 	return ""
 
 
+## `game` is "address:port" from the network list, or a typed room code.
 func _ask_to_join(game: String) -> String:
+	var at: int = game.rfind(":")
+	if at < 0 and server_address == "":
+		return str(rows_maker.labels.get("code_needs_server", ""))
+	stop_lobby()
 	joining = game
 	_screen = CoopStationRows.JOINING
+	if at < 0:
+		return ""  # Joining by code through the room-code server comes with it.
+	guest = CoopLobbyGuest.new()
+	join_problem = guest.start(game.left(at), int(game.substr(at + 1)), _name(), str(_ship.call()))
 	return ""
+
+
+## Moves to the lobby once the host lets this player in, and back to the
+## JOINING screen with the reason when the game refuses them or ends.
+func _follow_guest() -> void:
+	if guest.problem != "":
+		join_problem = guest.problem
+		lobby = null
+		_screen = CoopStationRows.JOINING
+	elif guest.is_in():
+		lobby = guest.lobby
+		hosting = false
+		_screen = CoopStationRows.LOBBY
+
+
+func _name() -> String:
+	return str(rows_maker.labels.get("pilot", ""))

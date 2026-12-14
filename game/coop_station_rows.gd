@@ -52,10 +52,11 @@ func _init(path: String = LABELS_PATH) -> void:
 ## `room_code` the host's code ("" while it is on its way), `hosting` whether
 ## this player hosts `lobby`. `muted` holds the lobby ids this player muted;
 ## `no_server` says no room-code server is set, so only this network can join;
-## `joining` names the game asked for while JOINING.
+## `joining` names the game asked for while JOINING, and `join_problem` why
+## it could not be joined or ended.
 func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, lobby: CoopLobby = null,
 		hosting: bool = false, room_code: String = "", muted: Dictionary = {}, no_server: bool = false,
-		joining: String = "") -> Array[Dictionary]:
+		joining: String = "", join_problem: String = "") -> Array[Dictionary]:
 	match screen:
 		MENU:
 			return _menu(lan)
@@ -64,7 +65,10 @@ func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, 
 		LOBBY:
 			return _lobby(lobby if lobby != null else CoopLobby.new(), hosting, room_code, muted, no_server)
 		JOINING:
-			return [_row("joining", "", false, {"game": joining}), _row("back", LEAVE)]
+			var asked: Dictionary = _row("joining", "", false, {"game": joining})
+			if join_problem != "":
+				asked = _row("join_failed", "", false, {"game": joining, "reason": join_problem})
+			return [asked, _row("back", LEAVE)]
 	return []
 
 
@@ -108,7 +112,7 @@ func _lobby(lobby: CoopLobby, hosting: bool, room_code: String, muted: Dictionar
 		out.append(_row("room_code", "", false, {"code": room_code}) if room_code != "" \
 			else _row("room_code_waiting", "", false))
 	for player: CoopLobbyPlayer in lobby.players:
-		out.append(_row("player", "", false, {"name": player.name,
+		out.append(_row("player_you" if player.id == lobby.my_id else "player", "", false, {"name": player.name,
 			"state": _text("ready" if player.ready else "not_ready", {})}))
 		if player.id != lobby.my_id:  # Voice: each other player can be muted here (#2310).
 			out.append(_row("unmute" if muted.get(player.id, false) else "mute", MUTE + str(player.id), true,

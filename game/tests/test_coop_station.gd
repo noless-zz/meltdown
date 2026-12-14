@@ -16,14 +16,14 @@ func test_the_lobby_rows_follow_the_lobby() -> String:
 	var lobby: CoopLobby = CoopLobby.new()
 	lobby.my_id = lobby.join("Noa", _ship())
 	var rows: Array[Dictionary] = station.rows(CoopStationRows.LOBBY, [], null, lobby, true, "")
-	if _texts(rows) != ["Getting a room code", "Noa  not ready", "I'm ready", "Launch", "Leave"]:
+	if _texts(rows) != ["Getting a room code", "Noa (you)  not ready", "I'm ready", "Launch", "Leave"]:
 		return "first rows %s" % [_texts(rows)]
 	if _row(rows, CoopStationRows.LAUNCH)["enabled"] or not String(_row(rows, CoopStationRows.LAUNCH)["detail"]).contains("Noa"):
 		return "launch was offered before Noa was ready: %s" % _row(rows, CoopStationRows.LAUNCH)
 	var tal: int = lobby.join("Tal", _ship())
 	lobby.set_ready(lobby.my_id, true)
 	rows = station.rows(CoopStationRows.LOBBY, [], null, lobby, true, "ACDEF")
-	if _texts(rows) != ["Room code ACDEF", "Noa  ready", "Tal  not ready", "Mute Tal", "Not ready yet", "Launch", "Leave"]:
+	if _texts(rows) != ["Room code ACDEF", "Noa (you)  ready", "Tal  not ready", "Mute Tal", "Not ready yet", "Launch", "Leave"]:
 		return "rows after Tal joined %s" % [_texts(rows)]
 	lobby.set_ready(tal, true)
 	rows = station.rows(CoopStationRows.LOBBY, [], null, lobby, true, "ACDEF")
@@ -31,7 +31,7 @@ func test_the_lobby_rows_follow_the_lobby() -> String:
 		return "launch stayed off with everyone ready"
 	lobby.leave(tal)
 	rows = station.rows(CoopStationRows.LOBBY, [], null, lobby, false, "")
-	return "" if _texts(rows) == ["Noa  ready", "Not ready yet", "Leave"] else "a joiner's rows %s" % [_texts(rows)]
+	return "" if _texts(rows) == ["Noa (you)  ready", "Not ready yet", "Leave"] else "a joiner's rows %s" % [_texts(rows)]
 
 
 func test_the_first_screen_lists_the_games_heard() -> String:

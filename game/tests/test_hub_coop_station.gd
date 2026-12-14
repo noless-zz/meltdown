@@ -13,7 +13,7 @@ const WEAPON_DIR: String = "res://data/weapons"
 
 func test_the_station_shows_the_co_op_rows_and_its_screens() -> String:
 	var hub: HubText = _hub()
-	var coop: CoopStation = CoopStation.new(_ship)
+	var coop: CoopStation = _station()
 	hub.outside["coop"] = coop
 	hub.choose_station("coop")
 	if hub.lines() != ["Co-op", "Host a game", "Join with a room code", "On this network",
@@ -39,14 +39,17 @@ func test_the_station_shows_the_co_op_rows_and_its_screens() -> String:
 	hub.press()  # Host.
 	if coop.screen() != CoopStationRows.LOBBY or not coop.hosting:
 		return "host showed %s" % coop.screen()
-	if hub.lines() != ["Co-op", "Players on this network can join", "You  not ready", "I'm ready", "Launch", "Leave"]:
+	if hub.lines() != ["Co-op", "Players on this network can join", "Pilot (you)  not ready", "I'm ready", "Launch", "Leave"]:
+		coop.stop()
 		return "the host's lobby reads %s" % [hub.lines()]
-	return "" if hub.selected()["do"] == CoopStationRows.READY else "the lobby opened on %s" % hub.selected()
+	var on: Dictionary = hub.selected()
+	coop.stop()
+	return "" if on["do"] == CoopStationRows.READY else "the lobby opened on %s" % on
 
 
 func test_a_player_joining_shows_without_a_press_and_can_be_muted() -> String:
 	var hub: HubText = _hub()
-	var coop: CoopStation = CoopStation.new(_ship)
+	var coop: CoopStation = _station()
 	hub.outside["coop"] = coop
 	hub.choose_station("coop")
 	hub.press()  # Host.
@@ -56,9 +59,10 @@ func test_a_player_joining_shows_without_a_press_and_can_be_muted() -> String:
 	if not hub.lines().has("Tal  not ready") or hub.selected()["do"] != CoopStationRows.MUTE + str(tal):
 		return "after Tal joined: %s, on %s" % [hub.lines(), hub.selected()]
 	hub.press()
-	if not coop.muted.get(tal, false) or not hub.lines().has("Unmute Tal"):
-		return "mute left %s" % [hub.lines()]
-	return ""
+	var shown: Array[String] = hub.lines()
+	var muted: bool = coop.muted.get(tal, false)
+	coop.stop()
+	return "" if muted and shown.has("Unmute Tal") else "mute left %s" % [shown]
 
 
 func test_the_co_op_launch_never_fires_the_solo_launch() -> String:
@@ -67,7 +71,7 @@ func test_the_co_op_launch_never_fires_the_solo_launch() -> String:
 	var fitting_before: String = hub.model.fitting.to_json()
 	var sim: Sim = Sim.new(2297, 2)
 	var sim_before: int = sim.state_hash()
-	var coop: CoopStation = CoopStation.new(_ship)
+	var coop: CoopStation = _station()
 	hub.outside["coop"] = coop
 	hub.choose_station("coop")
 	hub.press()  # Host.
@@ -78,6 +82,7 @@ func test_the_co_op_launch_never_fires_the_solo_launch() -> String:
 		elif hub.selected().get("do", "") == CoopStationRows.READY:
 			hub.press()
 		hub.move(1)
+	coop.stop()
 	if launch_reason == "" or not hub.launched.is_empty() or hub.model.launch_asking:
 		return "the co-op launch row gave '%s' and launched %s" % [launch_reason, hub.launched]
 	if hub.model.profile.to_json() != profile_before or hub.model.fitting.to_json() != fitting_before:
@@ -97,7 +102,7 @@ func test_the_station_hears_games_on_this_network() -> String:
 	var listener: LanListener = LanListener.new()
 	if listener.start(0, "127.0.0.1") != OK:
 		return listener.error
-	var coop: CoopStation = CoopStation.new(_ship, listener)
+	var coop: CoopStation = _station(listener)
 	var sender: PacketPeerUDP = PacketPeerUDP.new()
 	sender.set_dest_address("127.0.0.1", listener.port())
 	sender.put_packet(LanAnnouncement.encode("Noa's room", 24750, 1, 4))
@@ -116,6 +121,15 @@ func test_the_station_hears_games_on_this_network() -> String:
 		if str(row["text"]).begins_with("Noa's room") and str(row["action"]).begins_with(CoopStationRows.JOIN_LAN):
 			return ""
 	return "the first screen lists %s" % [rows]
+
+
+## A station whose host announces only to this machine's discard port, so tests
+## put nothing on the real network.
+func _station(listener: LanListener = null) -> CoopStation:
+	var coop: CoopStation = CoopStation.new(_ship, listener)
+	coop.beacon_address = "127.0.0.1"
+	coop.beacon_port = 9
+	return coop
 
 
 func _ship() -> String:
