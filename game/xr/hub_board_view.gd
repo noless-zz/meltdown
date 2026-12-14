@@ -15,7 +15,8 @@ extends Node3D
 ##
 ## Each item is made once for what it shows and kept (`HubKept`, #1537): a
 ## stick step shows the kept card, bar or tile for the new selection and
-## hides the old, so it costs no frame.
+## hides the old, so it costs no frame. What goes inside an item, a bar strip,
+## a pair or a tile, is drawn by `HubBoardStrips` (#2192).
 
 const NODE_NAME: String = "BoardView"
 ## The item types the drawing names (the hub text's; `xr/` names no meta class).
@@ -26,18 +27,16 @@ const BAR: String = "bar"
 const PAIR: String = "pair"
 ## A Parts Locker component: its icon and count (#1413).
 const PART: String = "part"
-## In front of the face like the words: backs, then bars and frames, then icons and words.
-const BACK_Z_M: float = 0.0008
-const BAR_Z_M: float = 0.0014
-const ICON_Z_M: float = 0.0025
-const TEXT_Z_M: float = 0.004
-## Gap between parts of a strip, and the frame's width, in metres.
-const GAP_M: float = 0.004
-const FRAME_M: float = 0.0015
-## A strip's back fills this much of its height, leaving a gap to the next.
-const BACK_FILL: float = 0.88
-## The stock tick stands this much taller than the bar.
-const TICK_HEIGHT: float = 1.8
+## The strips' depths, gaps and sizes, kept here by name for callers (#2192);
+## `HubBoardStrips` draws with them.
+const BACK_Z_M: float = HubBoardStrips.BACK_Z_M
+const BAR_Z_M: float = HubBoardStrips.BAR_Z_M
+const ICON_Z_M: float = HubBoardStrips.ICON_Z_M
+const TEXT_Z_M: float = HubBoardStrips.TEXT_Z_M
+const GAP_M: float = HubBoardStrips.GAP_M
+const FRAME_M: float = HubBoardStrips.FRAME_M
+const BACK_FILL: float = HubBoardStrips.BACK_FILL
+const TICK_HEIGHT: float = HubBoardStrips.TICK_HEIGHT
 
 ## Item id to the node drawn for it.
 var items: Dictionary[String, Node3D] = {}
@@ -56,6 +55,7 @@ var _icons: HubIcons
 var _screen: Dictionary
 var _layers: int
 var _kept: HubKept = HubKept.new()
+var _strips: HubBoardStrips
 
 
 func _init(icons: HubIcons, screen: Dictionary, layers: int = 1) -> void:
@@ -63,6 +63,7 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int = 1) -> void:
 	_icons = icons
 	_screen = screen
 	_layers = layers
+	_strips = HubBoardStrips.new(icons, screen, layers)
 
 
 ## Draws `drawing` (the hub text's `drawing()`) on a face of `face` metres.
@@ -104,11 +105,11 @@ func _make_item(item: Dictionary, drawing: Dictionary, width: float) -> Node3D:
 			HubCrewFigure.fill(spot, HubCrewFigure.sized(item, drawing, width, HubCrewLook.FALLBACK), _icons, _screen,
 				_layers)
 		BAR:
-			_bar(spot, item, drawing, width)
+			_strips.bar(spot, item, drawing, width)
 		PAIR:
-			_pair(spot, item, drawing, width)
+			_strips.pair(spot, item, drawing, width)
 		PART:
-			_part(spot, item, drawing, width / float(item["columns"]))
+			_strips.part(spot, item, drawing, width / float(item["columns"]))
 	return spot
 
 
@@ -142,117 +143,6 @@ func item_texts(id: String) -> Array[String]:
 		for label: Node in items[id].find_children("*", "Label3D", true, false):
 			out.append((label as Label3D).text)
 	return out
-
-
-func _bar(spot: Node3D, item: Dictionary, drawing: Dictionary, width: float) -> void:
-	var height: float = float(drawing["strip_height_m"])
-	var icon: float = drawing["icon_size_m"]
-	var length: float = drawing["bar_length_m"]
-	var thick: float = drawing["bar_height_m"]
-	_back(spot, Vector2(width, height * BACK_FILL), item["selected"])
-	var left: float = -width * 0.5 + GAP_M
-	_put_icon(spot, item["icon"], icon, Vector2(left + icon * 0.5, 0.0))
-	var start: float = left + icon + GAP_M
-	_draw_bar(spot, start, 0.0, length, thick, float(item["fill"]), float(item["mark"]))
-	_text(spot, item["figure"], Vector2(start + length + GAP_M, 0.0), HORIZONTAL_ALIGNMENT_LEFT, item["selected"])
-
-
-## Two bars on one scale, the before over the after, one stock tick across
-## both, so the change is seen as a difference in length (#1385). The words
-## ("Speed 20 to 22") stand on their own line above the bars: since the list
-## keeps to the station template's picture side (#1669) there is no room for
-## them beside the bars, which are as long as the data asks or the strip
-## allows.
-func _pair(spot: Node3D, item: Dictionary, drawing: Dictionary, width: float) -> void:
-	var strip: float = float(drawing["strip_height_m"])
-	var back: float = strip * BACK_FILL
-	var icon: float = drawing["icon_size_m"]
-	var thick: float = drawing["pair_bar_height_m"]
-	_back(spot, Vector2(width, back), false)
-	var left: float = -width * 0.5 + GAP_M
-	_put_icon(spot, item["icon"], icon, Vector2(left + icon * 0.5, 0.0))
-	var start: float = left + icon + GAP_M
-	var length: float = minf(float(drawing["pair_bar_length_m"]), width * 0.5 - GAP_M - start)
-	var half: float = thick * 0.5 + FRAME_M * 0.5
-	var bars: float = -back * 0.5 + FRAME_M + half + thick * 0.5  # The middle of the two bars, at the strip's foot.
-	_draw_bar(spot, start, bars + half, length, thick, float(item["before"]), -1.0, drawing["before_color"])
-	_draw_bar(spot, start, bars - half, length, thick, float(item["after"]), -1.0, drawing["after_color"])
-	var mark: float = float(item["mark"])
-	if mark >= 0.0:
-		spot.add_child(HubFlat.box(Vector3(start + length * mark, bars, BAR_Z_M + 0.0004),
-			Vector3(FRAME_M, half * 2.0 + thick, HubIcon.THICK_M), _screen["frame_color"], _layers, "Stock"))
-	# The words' line takes the strip's top; its letters stand on the back, its ascent above.
-	_text(spot, item["figure"], Vector2(start, strip * 0.5 - _line_m() * 0.5), HORIZONTAL_ALIGNMENT_LEFT, false)
-
-
-## A component's icon with its count beside it, framed when selected.
-func _part(spot: Node3D, item: Dictionary, drawing: Dictionary, tile: float) -> void:
-	var icon: float = drawing["icon_size_m"]
-	_back(spot, Vector2(tile - GAP_M, float(drawing["tile_height_m"]) * BACK_FILL), item["selected"])
-	_put_icon(spot, item["icon"], icon, Vector2(-icon * 0.5 - GAP_M * 0.5, 0.0))
-	_text(spot, item["figure"], Vector2(GAP_M * 0.5, 0.0), HORIZONTAL_ALIGNMENT_LEFT, item["selected"])
-
-
-## A track from `start` of `length`, filled to `fill` in `color` (the text's
-## when unset), with a tick at `mark` (none below 0).
-func _draw_bar(spot: Node3D, start: float, y: float, length: float, thick: float, fill: float, mark: float,
-		color: Variant = null) -> void:
-	spot.add_child(HubFlat.box(Vector3(start + length * 0.5, y, BAR_Z_M), Vector3(length, thick, HubIcon.THICK_M),
-		(_screen["text_color"] as Color).darkened(0.7), _layers, "Track"))
-	if fill > 0.0:
-		spot.add_child(HubFlat.box(Vector3(start + length * fill * 0.5, y, BAR_Z_M + 0.0002),
-			Vector3(length * fill, thick, HubIcon.THICK_M), _screen["text_color"] if color == null else color, _layers, "Fill"))
-	if mark >= 0.0:
-		spot.add_child(HubFlat.box(Vector3(start + length * mark, y, BAR_Z_M + 0.0004),
-			Vector3(FRAME_M, thick * TICK_HEIGHT, HubIcon.THICK_M), _screen["frame_color"], _layers, "Stock"))
-
-
-## The item's back, a shade lighter than the face, framed when selected.
-func _back(spot: Node3D, size: Vector2, selected: bool) -> void:
-	spot.add_child(HubFlat.box(Vector3(0.0, 0.0, BACK_Z_M), Vector3(size.x, size.y, HubIcon.THICK_M),
-		(_screen["screen_color"] as Color).lightened(0.08), _layers, "Back"))
-	if not selected:
-		return
-	var frame: Node3D = Node3D.new()
-	frame.name = "Selected"
-	var half: Vector2 = size * 0.5
-	for side: Array in [[Vector2(0.0, half.y), Vector2(size.x, FRAME_M)], [Vector2(0.0, -half.y), Vector2(size.x, FRAME_M)],
-			[Vector2(half.x, 0.0), Vector2(FRAME_M, size.y)], [Vector2(-half.x, 0.0), Vector2(FRAME_M, size.y)]]:
-		var at: Vector2 = side[0]
-		var long: Vector2 = side[1]
-		frame.add_child(HubFlat.box(Vector3(at.x, at.y, BAR_Z_M), Vector3(long.x, long.y, HubIcon.THICK_M),
-			_screen["selected_color"], _layers, "Bar"))
-	spot.add_child(frame)
-
-
-func _put_icon(spot: Node3D, icon: Dictionary, size: float, at: Vector2) -> void:
-	var drawn: HubIcon = HubIcon.new(_icons.fallback if icon.is_empty() else _icons.icon(str(icon["group"]), str(icon["id"])),
-		size, _layers)
-	drawn.position = Vector3(at.x, at.y, ICON_Z_M)
-	spot.add_child(drawn)
-
-
-func _text(spot: Node3D, text: String, at: Vector2, align: HorizontalAlignment, selected: bool) -> Label3D:
-	var label: Label3D = Label3D.new()
-	label.name = "Text%d" % spot.get_child_count()
-	label.pixel_size = float(_screen["pixel_size"])
-	label.font_size = int(_screen["row_font_size"])
-	label.outline_size = 0
-	label.shaded = false
-	label.double_sided = false
-	label.horizontal_alignment = align
-	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	label.layers = _layers
-	label.modulate = _screen["selected_color"] if selected else _screen["text_color"]
-	label.text = text
-	# An edge-aligned Label3D hangs its text from that edge at its position.
-	label.position = Vector3(at.x, at.y, TEXT_Z_M)
-	spot.add_child(label)
-	return label
-
-
-func _line_m() -> float:
-	return ThemeDB.fallback_font.get_height(int(_screen["row_font_size"])) * float(_screen["pixel_size"])
 
 
 ## Frees the items no drawing used since the last call (`HubKept.forget_unseen`).
