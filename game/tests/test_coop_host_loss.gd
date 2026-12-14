@@ -109,7 +109,7 @@ func test_nothing_is_saved_twice_when_the_host_comes_back() -> String:
 	final.record_escape(2, {"scrap_plate": 9}, 2, [1, 2, 3])
 	var late: String = losses[0].take_results(final.message())
 	for _round: int in 50:
-		host.poll()
+		host.poll(1000 / NetMeter.TICKS_PER_SECOND)
 		now += STEP_MSEC
 		for index: int in clients.size():
 			clients[index].poll()
@@ -139,7 +139,7 @@ func test_a_playing_host_is_never_taken_for_lost() -> String:
 	while clients.any(func(client: NetClient) -> bool: return client.sim.tick < target):
 		if Time.get_ticks_msec() > deadline:
 			break
-		host.poll()
+		host.poll(1000 / NetMeter.TICKS_PER_SECOND)
 		for index: int in clients.size():
 			clients[index].poll()
 			losses[index].poll(clients[index], Time.get_ticks_msec())
@@ -213,7 +213,7 @@ func _play() -> Dictionary:
 		if Time.get_ticks_msec() > deadline:
 			_cleanup(game)
 			return {"error": "the clients did not reach tick 120 in time"}
-		host.poll()
+		host.poll(1000 / NetMeter.TICKS_PER_SECOND)
 		for index: int in clients.size():
 			clients[index].poll()
 			if not started and clients.all(func(c: NetClient) -> bool: return c.accepted):

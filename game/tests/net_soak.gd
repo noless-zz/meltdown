@@ -187,7 +187,7 @@ func _sample() -> void:
 
 
 func _poll_all() -> void:
-	host.poll()
+	host.poll(1000 / NetMeter.TICKS_PER_SECOND)
 	for client: NetClient in clients:
 		client.poll()
 

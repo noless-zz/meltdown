@@ -157,7 +157,7 @@ func _run(host: NetHost, clients: Array[NetClient]) -> bool:
 	while clients[0].prediction.local_tick < TICKS:
 		if Time.get_ticks_msec() > deadline:
 			return false
-		var progress: int = host.poll()
+		var progress: int = host.poll(1000 / NetMeter.TICKS_PER_SECOND)
 		for i: int in clients.size():
 			progress += clients[i].poll()
 			while clients[i].tick_local():

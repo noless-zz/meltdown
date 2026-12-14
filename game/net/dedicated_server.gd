@@ -57,12 +57,12 @@ func start(port: int, address: String = "*") -> Error:
 
 
 ## Handles the network and steps every ready tick, then ends the run if it is
-## over. `msec` is the time since the last call, which only the wait for a
-## player to rejoin counts. Returns the ticks stepped.
+## over. `msec` is the time since the last call, which the wait for a player
+## to rejoin and the voice budget count. Returns the ticks stepped.
 func advance(msec: int = 0) -> int:
 	if host == null or ended:
 		return 0
-	var stepped: int = host.poll()
+	var stepped: int = host.poll(msec)
 	if host.started and host.sim.outcome() != ExitRule.Outcome.RUNNING:
 		_end("the run ended (%s) at tick %d" % [
 				ExitRule.Outcome.keys()[host.sim.outcome()].to_lower(), host.sim.tick])

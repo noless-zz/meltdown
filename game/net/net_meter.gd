@@ -60,11 +60,13 @@ func sent(peer: Object, size: int) -> void:
 	_peers[peer] = true
 
 
-## A reliable message of `size` payload bytes arrived from `peer`.
-func received(peer: Object, size: int) -> void:
+## A message of `size` payload bytes arrived from `peer`; a reliable one owes
+## an ack, an unreliable one (voice, #2310) does not.
+func received(peer: Object, size: int, reliable: bool = true) -> void:
 	payload_received += size
 	messages_received += 1
-	_owed[peer] = int(_owed.get(peer, 0)) + 1
+	if reliable:
+		_owed[peer] = int(_owed.get(peer, 0)) + 1
 	_peers[peer] = true
 
 

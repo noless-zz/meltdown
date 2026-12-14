@@ -72,6 +72,8 @@ var rejoins: int:
 var door: NetHostDoor = null
 ## Every player's newest head direction (#2305).
 var heads: NetHeads = NetHeads.new()
+## Voice frames passed between players on their own channel (#2310).
+var voice: NetVoice = NetVoice.new()
 
 var _connection: ENetConnection = null
 ## Inputs per tick from the clients, null until they arrive.
@@ -95,7 +97,7 @@ func start(listen_port: int = 0, address: String = "127.0.0.1") -> Error:
 		error = "the host needs a sim with at least one ship"
 		return ERR_INVALID_PARAMETER
 	_connection = ENetConnection.new()
-	var result: Error = _connection.create_host_bound(address, listen_port, sim.ships.size() + 1, 1)
+	var result: Error = _connection.create_host_bound(address, listen_port, sim.ships.size() + 1, NetVoice.CHANNELS)
 	if result != OK:
 		error = "could not open %s:%d (%s)" % [address, listen_port, error_string(result)]
 		_connection = null
@@ -105,10 +107,14 @@ func start(listen_port: int = 0, address: String = "127.0.0.1") -> Error:
 
 
 ## Handles every waiting network event and steps every tick whose inputs are
-## complete. Returns the number of ticks stepped.
-func poll() -> int:
+## complete. `elapsed_msec` is the real time since the last call, which only
+## the voice budget counts. It has no default: a host polled without time
+## never refills its talkers' credit and goes silent after the burst (#2310).
+## Returns the number of ticks stepped.
+func poll(elapsed_msec: int) -> int:
 	if _connection == null:
 		return 0
+	voice.pass_time(elapsed_msec)
 	while true:
 		var event: Array = _connection.service(0)
 		var type: int = event[0]
@@ -120,8 +126,12 @@ func poll() -> int:
 		var peer: ENetPacketPeer = event[1]
 		if type == ENetConnection.EVENT_RECEIVE:
 			var bytes: PackedByteArray = peer.get_packet()
-			meter.received(peer, bytes.size())
-			if link == null:
+			meter.received(peer, bytes.size(), event[3] != NetVoice.CHANNEL)
+			if event[3] == NetVoice.CHANNEL:
+				var ship: int = door.ship_of(peer)
+				if ship >= 0:
+					voice.relay(peer, ship, door.clients, meter, bytes)
+			elif link == null:
 				_receive(peer, bytes)
 			else:
 				link.push(peer, bytes)

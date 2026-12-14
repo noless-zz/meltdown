@@ -34,11 +34,12 @@ extends RefCounted
 ## token in it and the rejoin, state and ship-lost messages (#2303), protocol 9
 ## the head direction (#2305), protocol 10 the held map beside it (#2306); those
 ## live in `NetSessionMessages`. Protocol 11 made inputs compact and the host's
-## relay one tick message (#2350).
+## relay one tick message (#2350). Protocol 12 added voice on a second ENet
+## channel (`NetVoice`, #2310).
 
 ## Raised whenever any packet layout changes, so mismatched builds refuse each
 ## other at hello instead of misreading inputs (MP-11).
-const PROTOCOL_VERSION: int = 11
+const PROTOCOL_VERSION: int = 12
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
