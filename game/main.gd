@@ -97,7 +97,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if server != null:
-		if server.advance(): get_tree().quit(server.exit_code)
+		if server.advance(roundi(delta * 1000.0)): get_tree().quit(server.exit_code)
 		return
 	apply_controls(sample_controls())
 	advance_frame(delta)

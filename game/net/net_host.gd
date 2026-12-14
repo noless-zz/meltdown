@@ -13,6 +13,15 @@ extends RefCounted
 ## Ships are handed out in the order clients are accepted, and each accepted
 ## client is told its ship in a welcome right after the host's hello (#2291).
 ##
+## A client that drops once the game has started keeps its ship for
+## `NetSlots.REJOIN_TICKS` (#2303, MP-8). Meanwhile its ship takes no input:
+## the host applies an empty one for it every tick and the others play on. The
+## player comes back with a new connection, a hello and then a rejoin carrying
+## the token from its welcome; the host welcomes it again and sends the agreed
+## state, and from that tick it is in lockstep like the others. When the hold
+## runs out the ship is lost: every client is told the tick, and host and
+## clients take the ship's hull to zero before stepping it.
+##
 ## Tick `t` is stepped only once every client's input for `t` has arrived:
 ## guessing a missing input would fork the clients from the host. After the
 ## step every client is sent each ship's applied input for `t`, and, whenever
@@ -30,6 +39,7 @@ const MAX_INPUT_LEAD: int = 120
 const REFUSED_PROTOCOL: int = 1
 const REFUSED_FULL: int = 2
 const REFUSED_NOT_HELLO: int = 3
+const REFUSED_REJOIN: int = 4
 const CHANNEL: int = 0
 
 var sim: Sim
@@ -42,20 +52,26 @@ var started: bool = false
 var refusals: Array[String] = []
 ## The most recent problem with the socket, a client or a packet; empty if none.
 var error: String = ""
-## Accepted clients that have disconnected since, so a dedicated server knows
-## when every player has left (#2292).
+## Accepted clients away now (dropped and not rejoined), so a dedicated server
+## knows when every player has left (#2292, #2303).
 var left: int = 0
 ## Bytes sent and received, for the MP-7 bandwidth check (#2287).
 var meter: NetMeter = NetMeter.new()
 ## Conditions every packet received, for tests; null hands them on at once.
 var link: NetLink = null
+## Tokens, dropped and lost ships (#2303).
+var slots: NetSlots = null
+## Players who dropped and came back, in order.
+var rejoins: int = 0
 
 var _build: String = ""
 var _connection: ENetConnection = null
 ## Ship index of every accepted client, by its peer.
 var _ships: Dictionary[ENetPacketPeer, int] = {}
-## Clients in ship order, for relaying.
+## Clients in ship order, for relaying; null while a ship's player is away.
 var _clients: Array[ENetPacketPeer] = []
+## Clients that said hello after the start, until their rejoin arrives.
+var _rejoining: Dictionary[ENetPacketPeer, bool] = {}
 ## Refused clients still waiting to be disconnected; their packets are ignored.
 var _refused: Dictionary[ENetPacketPeer, bool] = {}
 ## Tick to one input per ship, null until it arrives.
@@ -67,6 +83,7 @@ var _pending: Dictionary[int, Array] = {}
 func _init(game_sim: Sim, build: String = "") -> void:
 	sim = game_sim
 	_build = build
+	slots = NetSlots.new(game_sim.ships.size() if game_sim != null else 0)
 
 
 ## Opens the socket on `address` and `listen_port` (0 for any free port).
@@ -108,9 +125,11 @@ func poll() -> int:
 				link.push(peer, bytes)
 		elif type == ENetConnection.EVENT_DISCONNECT and _refused.has(peer):
 			_refused.erase(peer)
+		elif type == ENetConnection.EVENT_DISCONNECT and _rejoining.has(peer):
+			_rejoining.erase(peer)
 		elif type == ENetConnection.EVENT_DISCONNECT and _ships.has(peer):
-			error = "client for ship %d disconnected at tick %d" % [_ships[peer], sim.tick]
 			left += 1
+			_drop(peer)
 	if link != null:
 		for packet: Dictionary in link.take_due():
 			_receive(packet["peer"], packet["bytes"])
@@ -125,15 +144,20 @@ func stop() -> void:
 	if _connection == null:
 		return
 	for peer: ENetPacketPeer in _clients:
-		if peer.is_active():  # A client that left has no connection to close (#2292).
+		if peer != null and peer.is_active():  # A client that left has no connection to close (#2292).
 			peer.peer_disconnect()
 	_connection.flush()
 	_connection.destroy()
 	_connection = null
 
 
-## Number of clients accepted so far.
+## Number of clients connected and flying their ship.
 func client_count() -> int:
+	return _clients.size() - _clients.count(null)
+
+
+## Clients accepted since the start, gone or not.
+func accepted_count() -> int:
 	return _clients.size()
 
 
@@ -141,6 +165,9 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 	if _refused.has(peer):
 		return
 	var message: Dictionary = NetMessages.decode(bytes)
+	if _rejoining.has(peer):
+		_rejoin(peer, message)
+		return
 	if not _ships.has(peer):
 		_greet(peer, message)
 		return
@@ -177,30 +204,83 @@ func _greet(peer: ENetPacketPeer, message: Dictionary) -> void:
 	elif not is_hello:
 		reason = REFUSED_NOT_HELLO
 		refusals.append("first packet was not a hello")
-	elif started:
-		reason = REFUSED_FULL
-		refusals.append("every ship already has a client")
 	if is_hello:
 		# Answered even when refusing, so the client can name the host's version.
 		_send(peer, NetMessages.encode_hello(_build))
 	if reason != 0:
-		_refused[peer] = true
-		peer.peer_disconnect_later(reason)
+		_refuse(peer, reason)
 		return
-	_ships[peer] = _clients.size()
+	if started:
+		# Only a player taking back a dropped ship gets in now (#2303).
+		_rejoining[peer] = true
+		return
+	var ship: int = _clients.size()
+	_ships[peer] = ship
 	_clients.append(peer)
-	# Which ship it flies, so the client can predict it (#2291).
-	_send(peer, NetMessages.encode_welcome(_ships[peer]))
+	# Which ship it flies, so the client can predict it (#2291), and the token
+	# that takes it back after a drop (#2303).
+	_send(peer, NetSessionMessages.encode_welcome(ship, slots.token(ship)))
 	started = _clients.size() == sim.ships.size()
+
+
+## After the start a hello must be followed by a rejoin for a dropped ship.
+func _rejoin(peer: ENetPacketPeer, message: Dictionary) -> void:
+	_rejoining.erase(peer)
+	if message.get("type", -1) != NetSessionMessages.TYPE_REJOIN:
+		refusals.append("every ship already has a client")
+		_refuse(peer, REFUSED_FULL)
+		return
+	var ship: int = message["ship"]
+	var problem: String = slots.check_rejoin(ship, message["token"])
+	if not problem.is_empty():
+		refusals.append(problem)
+		_refuse(peer, REFUSED_REJOIN)
+		return
+	slots.rejoin(ship)
+	left -= 1
+	_ships[peer] = ship
+	_clients[ship] = peer
+	rejoins += 1
+	_send(peer, NetSessionMessages.encode_welcome(ship, slots.token(ship)))
+	_send(peer, NetSessionMessages.encode_state(sim.tick, SimWire.encode(sim)))
+
+
+func _refuse(peer: ENetPacketPeer, reason: int) -> void:
+	_refused[peer] = true
+	peer.peer_disconnect_later(reason)
+
+
+## Before the start a lost client means the game cannot start; after it, the
+## ship waits for its player (#2303).
+func _drop(peer: ENetPacketPeer) -> void:
+	var ship: int = _ships[peer]
+	if not started:
+		error = "client for ship %d disconnected before the start" % ship
+		return
+	_ships.erase(peer)
+	_clients[ship] = null
+	slots.drop(ship, sim.tick)
+	# Inputs it sent ahead are not used: from the drop on it takes none.
+	for tick: int in _pending:
+		_pending[tick][ship] = null
 
 
 func _step_ready_ticks() -> int:
 	var stepped: int = 0
-	while started and _is_complete(sim.tick):
+	# With every player away the game waits rather than racing ahead.
+	while started and client_count() > 0:
+		for ship: int in slots.expire(sim.tick):
+			_send_all(NetSessionMessages.encode_ship_lost(sim.tick, ship))
+			NetSlots.lose_ship(sim, ship)
+		if not _is_complete(sim.tick):
+			break
 		var applied: int = sim.tick
 		var inputs: Array[ShipInput] = []
 		inputs.assign(_pending[applied])
 		_pending.erase(applied)
+		for ship: int in inputs.size():
+			if slots.is_empty(ship):
+				inputs[ship] = ShipInput.new()
 		sim.step(inputs)
 		stepped += 1
 		for ship: int in inputs.size():
@@ -213,15 +293,16 @@ func _step_ready_ticks() -> int:
 func _is_complete(tick: int) -> bool:
 	if not _pending.has(tick):
 		return false
-	for input: Variant in _pending[tick]:
-		if input == null:
+	for ship: int in sim.ships.size():
+		if _pending[tick][ship] == null and not slots.is_empty(ship):
 			return false
 	return true
 
 
 func _send_all(bytes: PackedByteArray) -> void:
 	for peer: ENetPacketPeer in _clients:
-		_send(peer, bytes)
+		if peer != null:
+			_send(peer, bytes)
 
 
 func _send(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:

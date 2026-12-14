@@ -8,6 +8,11 @@ extends RefCounted
 ## ship is also flown ahead in `prediction.predicted` (#2291, MP-6): input is
 ## then sampled by `tick_local`, once per 60 Hz tick, instead of in `poll`.
 ##
+## A player who dropped comes back with a new client: `rejoin_as` the ship and
+## token from the old one's welcome, then `connect_to`. Its sim, built like the
+## host's, is replaced by the agreed state the host sends, and it carries on
+## from that tick (#2303, MP-8).
+##
 ## Every state hash the host sends is compared with this sim's hash at the same
 ## tick; a difference is recorded in `desyncs` with the tick. Like `NetHost`,
 ## it uses ENet directly, holds no nodes and runs only when `poll` is called
@@ -29,13 +34,27 @@ var disconnected: bool = false
 ## The host's build string from its hello, for a mismatch report.
 var host_build: String = ""
 ## State hashes that matched the host's.
-var hash_checks: int = 0
+var hash_checks: int:
+	get:
+		return _hashes.matched
+	set(value):
+		_hashes.matched = value
+## The tick of the first state hash that matched the host's; -1 until one has.
+var first_hash_match: int:
+	get:
+		return _hashes.first_match
 ## One `{"tick", "host_hash", "client_hash"}` per mismatched hash, in order.
-var desyncs: Array[Dictionary] = []
+var desyncs: Array[Dictionary]:
+	get:
+		return _hashes.desyncs
 ## Bytes sent and received, for the MP-7 bandwidth check (#2287).
 var meter: NetMeter = NetMeter.new()
 ## Which ship this client flies, from the host's welcome; -1 until then.
 var own_ship: int = -1
+## The token that takes `own_ship` back after a drop, from the welcome.
+var rejoin_token: int = -1
+## The tick the host's agreed state arrived at after a rejoin, or -1.
+var rejoined_at: int = -1
 ## The own ship flown ahead of `sim`, or null without prediction.
 var prediction: ClientPrediction = null
 ## Conditions every packet received, for tests (#2286); null hands them on at once.
@@ -50,11 +69,14 @@ var _host: ENetPacketPeer = null
 var _next_send_tick: int = 0
 ## Tick to one input per ship, as relayed by the host.
 var _relayed: Dictionary[int, Array] = {}
-## Hashes waiting for their counterpart, by tick.
-var _host_hashes: Dictionary[int, int] = {}
-var _own_hashes: Dictionary[int, int] = {}
+var _hashes: NetHashCheck = NetHashCheck.new()
 ## The inputs of the last tick `sim` stepped, for the prediction's guesses.
 var _last_applied: Array[ShipInput] = []
+## Ships the host said were lost before each tick (#2303).
+var _losses: Dictionary[int, Array] = {}
+## Set by `rejoin_as`: nothing is sent or stepped until the state arrives.
+var _rejoin_ship: int = -1
+var _awaiting_state: bool = false
 
 
 ## `client_sim` must be built exactly as the host's (seed, ship count, loadout,
@@ -76,6 +98,14 @@ func enable_prediction() -> ClientPrediction:
 	return prediction
 
 
+## Takes back `ship` after a drop with the `token` its welcome carried; call
+## before `connect_to`.
+func rejoin_as(ship: int, token: int) -> void:
+	_rejoin_ship = ship
+	rejoin_token = token
+	_awaiting_state = true
+
+
 ## Replaces the input source, for one that reads `prediction.predicted`.
 func set_input_source(source: ShipInputSource) -> void:
 	_input_source = source
@@ -86,7 +116,8 @@ func set_input_source(source: ShipInputSource) -> void:
 ## when it cannot yet (no welcome, or `ClientPrediction.MAX_AHEAD` ticks ahead
 ## of the agreed sim).
 func tick_local() -> bool:
-	if prediction == null or not accepted or disconnected or not prediction.can_sample(sim.tick):
+	if prediction == null or not accepted or disconnected or _awaiting_state \
+			or not prediction.can_sample(sim.tick):
 		return false
 	var input: ShipInput = _input_source.next_input(prediction.local_tick)
 	var bytes: PackedByteArray = NetMessages.encode_input(prediction.local_tick, 0, input)
@@ -128,6 +159,8 @@ func poll() -> int:
 			break
 		if type == ENetConnection.EVENT_CONNECT:
 			_send(NetMessages.encode_hello(_build, _protocol))
+			if _rejoin_ship >= 0:
+				_send(NetSessionMessages.encode_rejoin(_rejoin_ship, rejoin_token))
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			_on_disconnect(event[2])
 			break
@@ -182,13 +215,19 @@ func _receive(bytes: PackedByteArray) -> void:
 				accepted = true
 		NetMessages.TYPE_INPUT:
 			_store_input(message)
-		NetMessages.TYPE_WELCOME:
+		NetSessionMessages.TYPE_WELCOME:
 			own_ship = message["ship"]
-			if prediction != null:
+			rejoin_token = message["token"]
+			if prediction != null and not _awaiting_state:
 				prediction.own_ship = own_ship
+		NetSessionMessages.TYPE_STATE:
+			_take_state(message["tick"], message["state"])
+		NetSessionMessages.TYPE_SHIP_LOST:
+			if not _losses.has(message["tick"]):
+				_losses[message["tick"]] = []
+			_losses[message["tick"]].append(message["ship"])
 		NetMessages.TYPE_STATE_HASH:
-			_host_hashes[message["tick"]] = message["hash"]
-			_compare_hashes(message["tick"])
+			_hashes.host(message["tick"], message["hash"])
 
 
 func _store_input(message: Dictionary) -> void:
@@ -211,32 +250,36 @@ func _step_ready_ticks() -> int:
 		var inputs: Array[ShipInput] = []
 		inputs.assign(_relayed[sim.tick])
 		_relayed.erase(sim.tick)
+		for ship: int in _losses.get(sim.tick, []):
+			NetSlots.lose_ship(sim, ship)
+		_losses.erase(sim.tick)
 		sim.step(inputs)
 		_last_applied = inputs
 		stepped += 1
 		if sim.tick % NetHost.HASH_INTERVAL == 0:
-			_own_hashes[sim.tick] = sim.state_hash()
-			_compare_hashes(sim.tick)
+			_hashes.own(sim.tick, sim.state_hash())
 	return stepped
 
 
-## Compares once both sides' hash for `tick` is known. The host's hash can
-## arrive before this client has stepped to that tick, or after.
-func _compare_hashes(tick: int) -> void:
-	if not _host_hashes.has(tick) or not _own_hashes.has(tick):
+## The agreed state after a rejoin: everything before it is the host's.
+func _take_state(tick: int, state: PackedByteArray) -> void:
+	if not _awaiting_state:
+		error = "host sent a state this client did not ask for"
 		return
-	var host_hash: int = _host_hashes[tick]
-	var own_hash: int = _own_hashes[tick]
-	_host_hashes.erase(tick)
-	_own_hashes.erase(tick)
-	if host_hash == own_hash:
-		hash_checks += 1
-	else:
-		desyncs.append({"tick": tick, "host_hash": host_hash, "client_hash": own_hash})
+	var problem: String = SimWire.decode(state, sim)
+	if not problem.is_empty() or sim.tick != tick:
+		error = "the host's state for tick %d could not be read: %s" % [tick, problem]
+		return
+	_awaiting_state = false
+	_hashes.clear_waiting()
+	rejoined_at = tick
+	_next_send_tick = tick
+	if prediction != null:
+		prediction.restart(sim, own_ship)
 
 
 func _send_inputs() -> void:
-	if not accepted or disconnected or prediction != null:
+	if not accepted or disconnected or prediction != null or _awaiting_state:
 		return
 	while _next_send_tick < sim.tick + INPUT_LEAD:
 		var input: ShipInput = _input_source.next_input(_next_send_tick)
@@ -265,6 +308,8 @@ func _on_disconnect(reason: int) -> void:
 				refusal = "host refused: every ship already has a client"
 			NetHost.REFUSED_NOT_HELLO:
 				refusal = "host refused: the first packet was not a hello"
+			NetHost.REFUSED_REJOIN:
+				refusal = "host refused: the ship cannot be taken back"
 			_:
 				error = "disconnected from the host at tick %d" % sim.tick
 	_connection.destroy()

@@ -106,21 +106,22 @@ func start(options: ServerOptions, build: String = "", address: String = "*") ->
 			options.level_seed, options.players, server.port(), build if build != "" else "unknown"])
 
 
-## Runs the server one poll. Returns true when the process should end, with
-## `exit_code` set.
-func advance() -> bool:
+## Runs the server one poll, `msec` after the last. Returns true when the
+## process should end, with `exit_code` set.
+func advance(msec: int = 0) -> bool:
 	if _failed:
 		return true
 	if room_service != null:
 		return _advance_rooms()
 	if server == null:
 		return true
-	server.advance()
+	var connected: int = server.connected()
+	server.advance(msec)
 	if server.joined() != _joined:
 		_joined = server.joined()
 		_log("%d of %d player(s) joined" % [_joined, server.host.sim.ships.size()])
-		if _paces_engine:
-			Engine.max_fps = polls_per_second()
+	if server.connected() != connected and _paces_engine:
+		Engine.max_fps = polls_per_second()
 	if server.ended:
 		_log(server.end_reason)
 		exit_code = 0
@@ -159,7 +160,7 @@ func _advance_rooms() -> bool:
 func polls_per_second() -> int:
 	if room_service != null:
 		return MAX_POLLS_PER_SECOND if room_service.relaying() else ROOMS_POLLS_PER_SECOND
-	var connected: int = 0 if server == null else server.joined() - server.host.left
+	var connected: int = 0 if server == null else server.connected()
 	return MAX_POLLS_PER_SECOND if connected > 0 else IDLE_POLLS_PER_SECOND
 
 
