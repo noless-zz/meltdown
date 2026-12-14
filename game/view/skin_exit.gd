@@ -8,7 +8,7 @@ extends RefCounted
 ## the plain material before it was, so a pack adds no material or draw.
 ##
 ## The blades are lit metal laid by `SkinObjectUV` (`skin_object.gdshader`) in
-## each blade's own space: the box a blade is drawn from, in metres, so on the
+## each blade's own space: the mesh a blade is drawn from, in metres, so on the
 ## blade's broad faces the picture's top is the blade's own up (its width) and
 ## it reads unmirrored from either side. How far the iris stands open is the
 ## blades' turn, which no pack reaches, so open and shut read apart under any

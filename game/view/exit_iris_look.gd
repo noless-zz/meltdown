@@ -4,19 +4,27 @@ extends RefCounted
 ## Parses `res://view/exit_iris.json`, the size, blades, colours and times of
 ## the carrier's pressure iris at the exit (#1887, RUN-3, CMF-3, GFX-2, ARC-4):
 ##
-##     {"blade_count": 5..16, "blade_length_ratio": 1.05..1.6,
-##      "blade_width_ratio": 0.25..0.8, "blade_thickness_m": 0.01..0.2,
-##      "blade_gap_m": 0..0.05, "closed_deg": -40..-5, "open_deg": 90,
+##     {"blade_count": 5..16, "blade_length_ratio": 1.05..2.0,
+##      "blade_width_ratio": 0.25..0.8, "blade_curve_ratio": 1..3,
+##      "blade_segments": 2..8, "blade_thickness_m": 0.01..0.2,
+##      "blade_gap_m": 0..0.05, "wall_clearance_m": 0..0.2,
+##      "closed_deg": -40..40, "closed_gap_m": 0..0.5, "open_deg": 90,
 ##      "launch_openness": 0.55..0.95, "open_seconds": 1..10,
 ##      "close_seconds": 0.3..3, "blade_color": [r, g, b], "metallic": 0..1,
 ##      "roughness": 0..1, "fade_close_presets": [preset numbers],
 ##      "open_distance_m": 0..200}
 ##
-## Lengths and widths are fractions of the exit ring's radius, which is the
-## iris's opening (`EscapeCueLook`). A blade turns about a pin on the rim from
-## `closed_deg` (past the centre, so the blades overlap there) to `open_deg`,
-## where it lies along the rim outside the opening; 90 is the only angle at
-## which no part of a blade is inside the ring.
+## Lengths, widths and the curve are fractions of the exit ring's radius,
+## which is the iris's opening (`EscapeCueLook`). A blade is curved
+## (`ExitIrisBlade`, #2230): its leading edge is an arc of
+## `blade_curve_ratio` times the ring's radius, `blade_length_ratio` long and
+## drawn in `blade_segments` pieces, and its body is `blade_width_ratio` wide
+## behind it. It turns about a pin on the rim from `closed_deg`, where the
+## blades overlap over the whole ring, leaving no gap wider than
+## `closed_gap_m`, to `open_deg`, where it lies along the rim outside the
+## opening; 90 is the only angle at which no part of a blade is inside the
+## ring. The blades are stacked in front of the wall the iris is set into, the
+## rearmost `wall_clearance_m` off its face.
 ##
 ## Once the level's objective is done the iris opens as a ship comes within
 ## `open_distance_m` of it; 0 opens it as soon as the objective is done (#1958).
@@ -36,11 +44,15 @@ const EASE_PEAK: float = 1.5
 ## Inclusive ranges of the number keys.
 const RANGES: Dictionary[String, Array] = {
 	"blade_count": [5.0, 16.0],
-	"blade_length_ratio": [1.05, 1.6],
+	"blade_length_ratio": [1.05, 2.0],
 	"blade_width_ratio": [0.25, 0.8],
+	"blade_curve_ratio": [1.0, 3.0],
+	"blade_segments": [2.0, 8.0],
 	"blade_thickness_m": [0.01, 0.2],
 	"blade_gap_m": [0.0, 0.05],
-	"closed_deg": [-40.0, -5.0],
+	"wall_clearance_m": [0.0, 0.2],
+	"closed_deg": [-40.0, 40.0],
+	"closed_gap_m": [0.0, 0.5],
 	"open_deg": [90.0, 90.0],
 	"launch_openness": [0.55, 0.95],
 	"open_seconds": [1.0, 10.0],
@@ -49,16 +61,20 @@ const RANGES: Dictionary[String, Array] = {
 	"roughness": [0.0, 1.0],
 	"open_distance_m": [0.0, 200.0],
 }
-const INTEGER_KEYS: Array[String] = ["blade_count"]
+const INTEGER_KEYS: Array[String] = ["blade_count", "blade_segments"]
 
 ## Look used when the file is missing or rejected; matches the shipped file.
 const FALLBACK: Dictionary = {
-	"blade_count": 8,
-	"blade_length_ratio": 1.15,
-	"blade_width_ratio": 0.45,
-	"blade_thickness_m": 0.04,
+	"blade_count": 10,
+	"blade_length_ratio": 1.7,
+	"blade_width_ratio": 0.43,
+	"blade_curve_ratio": 1.02,
+	"blade_segments": 4,
+	"blade_thickness_m": 0.02,
 	"blade_gap_m": 0.006,
-	"closed_deg": -15.0,
+	"wall_clearance_m": 0.02,
+	"closed_deg": 6.0,
+	"closed_gap_m": 0.02,
 	"open_deg": 90.0,
 	"launch_openness": 0.7,
 	"open_seconds": 3.0,
@@ -94,7 +110,7 @@ static func load_file(path: String) -> Dictionary:
 
 
 ## Returns the look with the colour as `Color`, numbers as floats (the blade
-## count as an int) and the presets as ints, or a dictionary holding only
+## count and segments as ints) and the presets as ints, or a dictionary holding only
 ## `"error"`, which names the field.
 static func parse(text: String) -> Dictionary:
 	var json: JSON = JSON.new()
