@@ -19,6 +19,12 @@ extends RefCounted
 ## eye is the walk's, a hop's cut stands the walk at the new place, walking up
 ## to a station's spot chooses it with no hop (`settle`), and pointing at a
 ## station chooses it with no hop either: only taking it into use hops (#1862).
+##
+## While a station is in use on those presets the pilot steps towards and away
+## from its screens (`step_in_use`, #2232) within the walk's `use_reach` of its
+## spot, and the station stays in use. Where he stood is kept for that place:
+## taking a station into use from within its reach needs no hop, and a hop to
+## it stands him where he last chose, not back at the spot.
 
 enum Phase { STILL, OUT, IN }
 
@@ -38,6 +44,12 @@ var _elapsed: float = 0.0
 ## A hop back to the place the view is already at: the pilot walked away from
 ## it and then took its station into use (`follow`).
 var _rejoin: bool = false
+## Where the pilot last stood while using each place's station, from its spot
+## in plan (x, z), by place index (#2232).
+var kept: Dictionary[int, Vector2] = {}
+## The station in use as `follow` last saw it while walking, so only taking a
+## station into use can bring the pilot to it, not stepping while he uses it.
+var _using: String = ""
 
 
 func _init(p_places: HubPlaces, fade: LaunchFade = LaunchFade.load_file()) -> void:
@@ -68,6 +80,7 @@ func open_at(id: String) -> void:
 	phase = Phase.STILL
 	_elapsed = 0.0
 	_rejoin = false
+	_using = ""
 	if walk != null:
 		walk.stand_at(places.eye(at))
 
@@ -111,7 +124,7 @@ func advance(seconds: float) -> float:
 	if phase == Phase.OUT and _elapsed >= _out_seconds:
 		at = target  # The cut, under the full cover.
 		if walk != null:
-			walk.stand_at(places.eye(at))
+			walk.stand_at(kept_eye(at))
 		phase = Phase.IN
 		_elapsed = 0.0
 	elif phase == Phase.IN and _elapsed >= _in_seconds:
@@ -126,14 +139,64 @@ func advance(seconds: float) -> float:
 ## thing that moves his view there (CMF-8; on the headset the resting hand's
 ## aim swept over the stations and hopped him mid-walk, #1862). Taking a
 ## station into use still brings him to its place under a full cover, unless
-## he already stands at its spot.
+## he already stands within its reach; stepping while he uses it never hops
+## (#2232).
 func follow(stations: HubStations, seconds: float) -> float:
 	if not walking or walk == null:
 		go_to(stations.highlighted_id())
-	elif stations.in_use != "":
-		go_to(stations.in_use)
-		_rejoin = phase == Phase.STILL and target == at and walk.near_station() != stations.in_use
+		_using = ""
+	else:
+		if stations.in_use != "" and stations.in_use != _using:
+			_take_into_use(stations.in_use)
+		_using = stations.in_use
 	return advance(seconds)
+
+
+## Brings the walking pilot to station `id` as he takes it into use: no hop
+## when he stands within its reach (the place becomes his), else a hop.
+func _take_into_use(id: String) -> void:
+	var index: int = places.index_of(id)
+	if index < 0:
+		return
+	if phase == Phase.STILL and stands_by(index):
+		at = index
+		target = index
+		return
+	go_to(id)
+	_rejoin = phase == Phase.STILL and target == at
+
+
+## True when the walk stands within its `use_reach` of place `index`'s spot.
+func stands_by(index: int) -> bool:
+	if walk == null or index < 0 or index >= places.places.size():
+		return false
+	return walk.position.distance_to(places.places[index]["spot"]) <= walk.settings.use_reach + 0.0001
+
+
+## Where a hop to place `index` stands the walking pilot: its eye, moved to
+## where he last stood while using its station.
+func kept_eye(index: int) -> Transform3D:
+	var eye_at: Transform3D = places.eye(index)
+	if kept.has(index):
+		eye_at.origin += Vector3(kept[index].x, 0.0, kept[index].y)
+	return eye_at
+
+
+## One frame of `seconds` while the station at the view's place is in use:
+## the walk stick's `forward` (-1..1, + ahead) steps the pilot towards or away
+## from its screens, never sideways and never turning, as far as the floor
+## and the walk's `use_reach` of the spot allow; where he ends is kept.
+func step_in_use(preset: ComfortPreset, forward: float, seconds: float) -> void:
+	if walk == null:
+		return
+	var spot: Vector2 = places.places[at]["spot"]
+	var from: Vector2 = walk.position
+	walk.step(preset, Vector2(0.0, forward), 0.0, seconds)
+	var reach: float = walk.settings.use_reach
+	if walk.position.distance_to(spot) > reach and walk.position.distance_to(spot) > from.distance_to(spot):
+		walk.position = from  # No further out than the reach.
+		walk.speed = 0.0
+	kept[at] = walk.position - spot
 
 
 ## The cover over the room this frame, 0..1: full on the frame the view moves.

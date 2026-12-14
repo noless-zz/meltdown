@@ -15,6 +15,9 @@ extends RefCounted
 ##      "console_half_m": half the width of a station's console, which stops
 ##        the pilot like a prop,
 ##      "near_station_m": how close to a station's spot makes it the chosen one,
+##      "use_reach_m": how far from a station's spot the pilot may stand while
+##        he uses it: he steps in and out within it, and taking the station
+##        into use from within it needs no hop (#2232),
 ##      "walk_through": ids of room pieces the pilot passes through (the seat
 ##        he gets up from)}
 ##
@@ -31,9 +34,10 @@ const RANGES: Dictionary[String, Vector2] = {
 	"body_radius_m": Vector2(0.05, 0.5),
 	"console_half_m": Vector2(0.0, 0.5),
 	"near_station_m": Vector2(0.05, 1.5),
+	"use_reach_m": Vector2(0.1, 1.5),
 }
 const KEYS: Array[String] = ["walk_speed_m_per_s", "smooth_turn_deg_per_s", "snap_press", "snap_release",
-	"body_radius_m", "body_band_m", "console_half_m", "near_station_m", "walk_through"]
+	"body_radius_m", "body_band_m", "console_half_m", "near_station_m", "use_reach_m", "walk_through"]
 
 var walk_speed: float = 1.4
 var smooth_turn_deg_per_s: float = 90.0
@@ -44,6 +48,7 @@ var body_radius: float = 0.15
 var body_band: Vector2 = Vector2(0.1, 1.9)
 var console_half: float = 0.18
 var near_station: float = 0.45
+var use_reach: float = 0.6
 var walk_through: Array[String] = []
 ## "" when the file was read; otherwise the first fault, naming the field.
 var error: String = ""
@@ -71,6 +76,8 @@ static func parse(text: String) -> BaseWalkSettings:
 			return _failed("\"%s\" must be a number within %s..%s" % [key, range_.x, range_.y])
 	if float(data["snap_release"]) >= float(data["snap_press"]):
 		return _failed("\"snap_release\" must be below \"snap_press\"")
+	if float(data["use_reach_m"]) < float(data["near_station_m"]):
+		return _failed("\"use_reach_m\" must not be under \"near_station_m\"")
 	var band: Variant = data["body_band_m"]
 	if not HubRoomValues.is_vector(band, 2, 0.0, 3.0) or float(band[1]) <= float(band[0]):
 		return _failed("\"body_band_m\" must be [low, high] metres above the floor")
@@ -85,6 +92,7 @@ static func parse(text: String) -> BaseWalkSettings:
 	read.body_band = Vector2(float(band[0]), float(band[1]))
 	read.console_half = float(data["console_half_m"])
 	read.near_station = float(data["near_station_m"])
+	read.use_reach = float(data["use_reach_m"])
 	for id: Variant in data["walk_through"]:
 		read.walk_through.append(str(id))
 	return read
