@@ -1,0 +1,11 @@
+{
+	"steps": [
+		{
+			"id": "station_distance",
+			"run": 12345,
+			"preset": 1,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "station_distance"]
+		}
+	]
+}
