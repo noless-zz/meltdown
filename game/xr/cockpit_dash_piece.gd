@@ -9,7 +9,15 @@ extends RefCounted
 ## `size_m` is width along the yaw, height along the pitch and depth toward
 ## the eye; the piece's face toward the eye sits `distance_m` from it. `tone`
 ## scales the structure colour; `lamp_color` makes it glow, for indicator
-## lamps, and adds no light (GFX-4). Both are optional.
+## lamps, and adds no light (GFX-4). `tilt_deg` rakes the piece about its
+## width: positive leans its top back toward the window, so a wide panel reads
+## as a console face set at an angle on the ledge rather than a block (#2373).
+## All three are optional.
+##
+## Since #2373 two more shapes: a `"dial"`, a round instrument face built like
+## a knob, and a `"rib"`, a box that is part of the canopy rather than the
+## dash, so it may stand beside the window off the ledge. Both go into parts
+## the frame already draws, so they add instances, not draw calls.
 ##
 ## The dash stays inside the preset's frame limits (CMF-1): `CockpitSpec`
 ## rejects a piece that reaches past the shell, or into the window unless the
@@ -17,15 +25,21 @@ extends RefCounted
 ## window and what it shows never change beyond that. View only (ARC-3).
 
 const LIST_KEY: String = "dash"
-const SHAPES: Array[String] = ["box", "knob"]
+const SHAPES: Array[String] = ["box", "knob", "dial", "rib"]
+## The shapes that sit on the dash; a `"rib"` belongs to the canopy.
+const DASH_SHAPES: Array[String] = ["box", "knob", "dial"]
+## The shapes built as a cylinder with its axis toward the eye.
+const ROUND_SHAPES: Array[String] = ["knob", "dial"]
 ## The part each shape is built into (`CockpitFrame.PARTS`).
-const SHAPE_PART: Dictionary[String, String] = {"box": "Dash", "knob": "Knobs"}
+const SHAPE_PART: Dictionary[String, String] = {"box": "Dash", "knob": "Knobs", "dial": "Knobs", "rib": "Dash"}
 const REQUIRED_KEYS: Array[String] = ["shape", "yaw_deg", "pitch_deg", "distance_m", "size_m"]
-const OPTIONAL_KEYS: Array[String] = ["tone", "lamp_color"]
+const OPTIONAL_KEYS: Array[String] = ["tone", "lamp_color", "tilt_deg"]
 ## Nearest a piece may come to the eye, metres, like the frame's shapes.
 const MIN_DISTANCE_M: float = 0.3
 const SIZE_RANGE_M: Vector2 = Vector2(0.002, 0.3)
 const TONE_RANGE: Vector2 = Vector2(0.3, 1.5)
+## Steepest rake, degrees either way: past it a panel turns its edge to the eye.
+const TILT_RANGE_DEG: Vector2 = Vector2(-45.0, 45.0)
 
 var shape: String = "box"
 var yaw_deg: float = 0.0
@@ -34,13 +48,18 @@ var distance_m: float = 0.4
 var size_m: Vector3 = Vector3(0.05, 0.02, 0.02)
 var tone: float = 1.0
 var lamp_color: Color = Color.BLACK
+var tilt_deg: float = 0.0
 
 
 ## The piece placed in the frame's space as a unit box (or unit cylinder for
-## a knob, its axis toward the eye) scaled to `size_m`.
+## a knob or dial, its axis toward the eye) scaled to `size_m`, raked by
+## `tilt_deg` about its width.
 func placed() -> Transform3D:
 	var basis: Basis = CockpitGeometry.facing_basis(yaw_deg, pitch_deg)
-	if shape == "knob":
+	if tilt_deg != 0.0:
+		# Turning Y toward -Z leans the top away from the eye.
+		basis = basis * Basis(Vector3.RIGHT, deg_to_rad(-tilt_deg))
+	if ROUND_SHAPES.has(shape):
 		# A cylinder's axis is its Y; turn it toward the eye.
 		basis = (basis * Basis(Vector3.RIGHT, PI * 0.5)).scaled_local(Vector3(size_m.x, size_m.z, size_m.y))
 	else:
@@ -95,7 +114,7 @@ static func parse_entry(entry: Variant, field: String) -> Variant:
 	piece.shape = data["shape"]
 	var limits: Dictionary[String, Vector2] = {
 		"yaw_deg": Vector2(-90.0, 90.0), "pitch_deg": Vector2(-80.0, 80.0),
-		"distance_m": Vector2(MIN_DISTANCE_M, 0.95), "tone": TONE_RANGE,
+		"distance_m": Vector2(MIN_DISTANCE_M, 0.95), "tone": TONE_RANGE, "tilt_deg": TILT_RANGE_DEG,
 	}
 	for key: String in limits:
 		if not data.has(key):
