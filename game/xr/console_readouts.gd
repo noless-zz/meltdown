@@ -50,6 +50,8 @@ var updates: int = 0
 var shown: Dictionary[String, String] = {}
 ## What each read-out draws now, by id.
 var faces: Dictionary[String, ConsoleFace] = {}
+## Frames `show_values` drew anew since built, for the tests (#2324).
+var redraws: int = 0
 
 var _plates: MultiMeshInstance3D = null
 var _places: Array[Transform3D] = []
@@ -57,6 +59,8 @@ var _labels: Array[Label3D] = []
 var _faces: Array[ConsoleFaceView] = []
 ## Each read-out's plate: 1 hidden, 0 shown, -1 not yet set.
 var _hidden: Array[int] = []
+## The values last drawn; a frame that reads the same draws nothing (#2324).
+var _last_values: ConsoleReadoutValues = null
 
 
 func _init(list: Array[CockpitReadout] = [], p_look: ConsoleReadoutLook = null) -> void:
@@ -80,6 +84,13 @@ static func feed(frame: Node3D, values: ConsoleReadoutValues) -> void:
 
 func show_values(values: ConsoleReadoutValues) -> void:
 	updates += 1
+	# Most frames read as the last one did; building every face again cost the
+	# headset each frame for nothing (#2324). The look and the list are fixed.
+	# The same object again may have been changed in place, so it draws.
+	if values != null and values != _last_values and values.same_as(_last_values):
+		return
+	_last_values = values
+	redraws += 1
 	for index: int in readouts.size():
 		var readout: CockpitReadout = readouts[index]
 		var text: String = values.text_for(readout)
@@ -170,6 +181,7 @@ func _build() -> void:
 		_set_hidden(index, readout.shows == CockpitReadout.COUNTDOWN)
 	show_values(ConsoleReadoutValues.new())
 	updates = 0
+	redraws = 0
 
 
 func _set_hidden(index: int, hidden: bool) -> void:
