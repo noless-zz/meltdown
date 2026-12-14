@@ -38,6 +38,7 @@ var build_info: BuildInfo = BuildInfo.load_from(BuildInfo.DEFAULT_PATH)  # On th
 var boost_haptics: HandHaptics = HandHaptics.new()  # Afterburner (#170), shots and meltdown alarm (#1611).
 var combat: CombatWiring = CombatWiring.new()  # Bolts, robots, shield, hull from session copies (#189, #228, MP-2).
 var map: MapWiring = MapWiring.new()  # Hologram map in the hand, filled in as the ship explores (#339).
+var voice: VoiceWiring = VoiceWiring.new()  # Co-op voice: both grips talk, voices sit at the ships (#2310).
 var meltdown: MeltdownWiring = MeltdownWiring.new()  # Reactor, countdown and outcome row (#359, RUN-2).
 var pickup_hint: PickupHint = PickupHint.load_file()  # Fly through a part to pick it up (#606, #600).
 var refresh_rate: RefreshRate = RefreshRate.new()  # Preset's rate, asked for and read back (#598).
@@ -81,6 +82,7 @@ func _ready() -> void:
 	attach_status_panel()
 	flight_test.attach(self, comfort, level_start.source, $XRRig)  # After the panel it sits above.
 	combat.attach(self)  # Main's space is the simulation's; the tunnel is offset.
+	voice.attach(self)  # Voices play where `combat` draws the other ships.
 	map.attach($XRRig, mapping, level_start.crew_totals_for)  # A Surveyor reveals the level (#1393).
 	meltdown.attach(self, session, map.route_wiring)  # One route search for map and arrow (#695).
 	destroyed.attach($XRRig, boost_haptics.left_controller, boost_haptics.right_controller, level_start)  # #1376.
@@ -122,6 +124,7 @@ func apply_controls(values: Dictionary) -> void:
 	if comfort.read_label_button(buttons):
 		$XRRig.toggle_labels()  # View only (ARC-3, #181); in every label setting (#1852).
 	map.buttons = buttons
+	voice.hold(values, scheme.is_gripped())
 	destroyed.read_buttons(buttons)
 	reset_hold.press(ResetHold.is_held(values) and not flight_test.takes_menu_hold())  # Skips the test.
 	var held: bool = ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.alpha() > 0.0  # Also while the mine fades in (#1396).
@@ -162,6 +165,7 @@ func advance_frame(delta_seconds: float) -> void:
 	flight_test.update(delta_seconds, session.paused)
 	break_prompt.update(delta_seconds, BreakPromptWiring.is_flying(session, flight_test, destroyed), _xr_running)
 	combat.update(session, get_node_or_null("XRRig/Camera") as Node3D, status_panel, delta_seconds, hub.is_open(), level_start.run)
+	voice.update(session)
 	$XRRig.pickup_hint = pickup_hint.is_due(session.current_ship(), session.current_salvage())  # View only.
 	map.update(session, delta_seconds, comfort.shared_click_hold(), comfort.number)  # Effects by preset (#1996).
 	meltdown.update(session, status_panel)

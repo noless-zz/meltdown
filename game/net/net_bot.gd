@@ -18,6 +18,8 @@ var disconnected: bool = false
 ## Ticks the host has stepped, as far as its relays have arrived.
 var relayed_tick: int = 0
 var inputs_sent: int = 0
+## Voice frames the host passed to this bot; it never plays them.
+var voice_heard: int = 0
 var heads_sent: int = 0
 ## Returns where the bot's pilot looks for a tick, a `Vector3` in the ship's frame; unset sends none.
 var head_source: Callable = Callable()
@@ -38,9 +40,10 @@ func _init(source: ShipInputSource, build: String = "bot") -> void:
 
 func connect_to(host_port: int, address: String = "127.0.0.1") -> Error:
 	_connection = ENetConnection.new()
-	var result: Error = _connection.create_host(1, 1)
+	# Two channels like a player, so the host can pass voice to a bot (#2310).
+	var result: Error = _connection.create_host(1, NetVoice.CHANNELS)
 	if result == OK:
-		_host = _connection.connect_to_host(address, host_port, 1)
+		_host = _connection.connect_to_host(address, host_port, NetVoice.CHANNELS)
 		if _host == null:
 			result = ERR_CANT_CONNECT
 	if result != OK:
@@ -70,7 +73,11 @@ func poll() -> int:
 			_connection = null
 			return 0
 		elif type == ENetConnection.EVENT_RECEIVE:
-			_receive(_host.get_packet())
+			var bytes: PackedByteArray = _host.get_packet()
+			if int(event[3]) == NetVoice.CHANNEL:
+				voice_heard += 1  # A bot has no ears; it only counts what it was sent.
+			else:
+				_receive(bytes)
 	var sent: int = 0
 	while own_ship >= 0 and _next_send_tick < relayed_tick + NetClient.INPUT_LEAD:
 		var tick: int = _next_send_tick

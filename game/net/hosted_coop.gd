@@ -27,6 +27,8 @@ var links: Array[NetLink] = []
 
 ## Calls to `tick`, which move the links' clocks on by a 60 Hz tick each.
 var _ticks_run: int = 0
+## Microseconds waited in `start` not yet handed to the host as whole msec.
+var _waited_usec: int = 0
 
 
 ## Hosts `header`, a replay header with no ticks and one ship per player, on
@@ -83,8 +85,8 @@ func sim() -> Sim:
 ## Handles the network for host, player and bots and flies one local tick.
 ## False when the tick could not be flown because the host is too far behind.
 func tick() -> bool:
-	_advance_links()
-	_poll()
+	# The host's voice budget runs on this time (#2310): net/ reads no clock.
+	_poll(_advance_links())
 	if not client.tick_local():
 		_poll()
 		if not client.tick_local():
@@ -117,16 +119,19 @@ func stop() -> void:
 		host.stop()
 
 
-## Whole milliseconds since the last call, so 60 ticks move a link one second.
-func _advance_links() -> void:
+## Moves the links on by one tick in whole milliseconds, so 60 ticks move a
+## link one second, and returns those milliseconds.
+func _advance_links() -> int:
 	var msec: int = (_ticks_run + 1) * 1000 / 60 - _ticks_run * 1000 / 60
 	_ticks_run += 1
 	for link: NetLink in links:
 		link.advance(msec)
+	return msec
 
 
-func _poll() -> void:
-	host.poll()
+## `elapsed_msec` is the time since the last poll that the host is told about.
+func _poll(elapsed_msec: int = 0) -> void:
+	host.poll(elapsed_msec)
 	for bot: NetBot in bots:
 		bot.poll()
 	if client != null:
@@ -137,6 +142,8 @@ func _wait(done: Callable) -> bool:
 	for wait: int in CONNECT_WAITS:
 		if done.call():
 			return true
-		_poll()
+		_poll(_waited_usec / 1000)
+		_waited_usec %= 1000
 		OS.delay_usec(WAIT_USEC)
+		_waited_usec += WAIT_USEC
 	return done.call()
