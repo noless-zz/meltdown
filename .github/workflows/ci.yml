@@ -419,68 +419,16 @@ jobs:
           path: build/meltdown-quest-debug.apk
           if-no-files-found: error
 
-  xr-image:
-    # The XR smoke test's machine, built once per recipe (issue #2431). The name comes
-    # from tools/xr_smoke_image/Dockerfile and GODOT_VERSION, so most runs only find
-    # it in the registry and move on. A build happens when the recipe changes; its
-    # package install retries a stalled mirror, and each try has a time limit.
-    name: XR smoke image
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
-      packages: write
-    outputs:
-      image: ${{ steps.name.outputs.image }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Name the image after its recipe
-        id: name
-        run: tools/xr_smoke_image_tag.sh "$GITHUB_REPOSITORY" "$GODOT_VERSION" | tee -a "$GITHUB_OUTPUT"
-
-      - name: Log in to the GitHub container registry
-        env:
-          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-
-      - name: Build and push the image unless the registry has it
-        timeout-minutes: 20
-        env:
-          IMAGE: ${{ steps.name.outputs.image }}
-        run: |
-          if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
-            echo "Already in the registry: $IMAGE"
-            exit 0
-          fi
-          for attempt in 1 2 3; do
-            if timeout 360 docker build --pull --build-arg "GODOT_VERSION=$GODOT_VERSION" \
-                -t "$IMAGE" tools/xr_smoke_image; then
-              docker push "$IMAGE"
-              exit 0
-            fi
-            echo "::warning::image build attempt $attempt failed or ran past 6 minutes"
-          done
-          echo "::error::the XR smoke image could not be built in three tries"
-          exit 1
-
   xr-smoke:
     # Experiment from issue #26, see docs/decisions/0002-monado-in-ci.md.
-    # No other job needs it, so it cannot slow them down. It runs inside the image
-    # above and installs nothing itself (issue #2431). Do not add it to the
-    # required checks.
+    # Self-contained: no other job needs it and it needs none, so it cannot
+    # slow them down. Do not add it to the required checks.
+    # Monado, lavapipe, Xvfb and Godot come from a prebuilt image kept in the
+    # Actions cache, so the job installs nothing from the Ubuntu archive
+    # (issue #2431). The image is built only when its recipe changes.
     name: XR smoke test (Monado)
     runs-on: ubuntu-latest
-    needs: xr-image
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      packages: read
-    container:
-      image: ${{ needs.xr-image.outputs.image }}
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -502,20 +450,60 @@ jobs:
         if: steps.scope.outputs.devlog_only != 'true'
         run: tools/fetch_twovoip.sh
 
-      # Monado, lavapipe, Xvfb and Godot come from the image (issue #2431).
-      - name: Show the runtime and Godot in the image
+      # Named after tools/xr_smoke_image/Dockerfile and GODOT_VERSION, so a recipe
+      # change or a new Godot version builds a new image and nothing else does.
+      - name: Name the image after its recipe
+        id: image
         if: steps.scope.outputs.devlog_only != 'true'
+        run: tools/xr_smoke_image_tag.sh "$GITHUB_REPOSITORY" "$GODOT_VERSION" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        id: image-cache
+        if: steps.scope.outputs.devlog_only != 'true'
+        with:
+          path: ${{ runner.temp }}/xr-smoke-image.tar
+          key: xr-smoke-image-${{ steps.image.outputs.tag }}
+
+      # Only on a cache miss. The image's apt retries a stalled mirror with 30 s
+      # timeouts, and each of the three tries here is cut off after 5 minutes.
+      - name: Build the image
+        if: steps.scope.outputs.devlog_only != 'true' && steps.image-cache.outputs.cache-hit != 'true'
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          TARBALL: ${{ runner.temp }}/xr-smoke-image.tar
         run: |
-          dpkg-query -W monado-service libopenxr1-monado mesa-vulkan-drivers xvfb
-          godot --version
+          for attempt in 1 2 3; do
+            if timeout 300 docker build --build-arg "GODOT_VERSION=$GODOT_VERSION" \
+                -t "$IMAGE" tools/xr_smoke_image; then
+              docker save -o "$TARBALL" "$IMAGE"
+              exit 0
+            fi
+            echo "::warning::image build attempt $attempt failed or ran past 5 minutes"
+          done
+          echo "::error::the XR smoke image could not be built in three tries"
+          exit 1
 
-      - name: Import project
-        if: steps.scope.outputs.devlog_only != 'true'
-        run: godot --headless --path game --import
+      - name: Load the image
+        if: steps.scope.outputs.devlog_only != 'true' && steps.image-cache.outputs.cache-hit == 'true'
+        env:
+          TARBALL: ${{ runner.temp }}/xr-smoke-image.tar
+        run: docker load -i "$TARBALL"
 
-      - name: Run 120 frames in OpenXR mode on a simulated headset
+      - name: Import the project and run 120 frames in OpenXR mode on a simulated headset
         if: steps.scope.outputs.devlog_only != 'true'
-        run: tools/xr_smoke.sh 120
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$IMAGE" bash -c '
+            set -euo pipefail
+            dpkg-query -W monado-service libopenxr1-monado mesa-vulkan-drivers xvfb
+            godot --version
+            godot --headless --path game --import
+            status=0
+            tools/xr_smoke.sh 120 || status=$?
+            chmod -R a+rwX build game/.godot || true
+            exit "$status"
+          '
 
       - name: Show the result
         if: always() && steps.scope.outputs.devlog_only != 'true'

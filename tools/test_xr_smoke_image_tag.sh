@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Checks tools/xr_smoke_image_tag.sh (issue #2431): the name is a lower-case GHCR
-# name with a 16-digit tag, stays the same for the same recipe, and changes when the
-# Dockerfile or the Godot version does. Then checks that ci.yml runs the XR smoke
-# test inside that image and installs no packages in the job itself.
+# Checks tools/xr_smoke_image_tag.sh (issue #2431): a 16-digit tag and a lower-case
+# image name that uses it, the same for the same recipe and different when the
+# Dockerfile or the Godot version changes. Then checks that ci.yml runs the XR smoke
+# test inside that image, keyed in the cache on the tag, and installs no packages
+# in the job itself.
 # Usage: tools/test_xr_smoke_image_tag.sh
 set -euo pipefail
 
@@ -20,7 +21,9 @@ fail() {
 
 printf 'FROM ubuntu:26.04\n' >"$scratch/Dockerfile"
 first="$("$script" Some-Owner/meltdown 4.7.2-stable "$scratch/Dockerfile")"
-if ! [[ "$first" =~ ^image=ghcr\.io/some-owner/meltdown-xr-smoke:[0-9a-f]{16}$ ]]; then
+pattern=$'^tag=([0-9a-f]{16})\nimage=meltdown-xr-smoke-some-owner:([0-9a-f]{16})$'
+if ! [[ "$first" =~ $pattern ]] \
+	|| [ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]; then
 	fail "unexpected name: $first"
 fi
 
@@ -44,10 +47,12 @@ fi
 # The real recipe gives a name too.
 "$script" noless-zz/meltdown 4.7.2-stable >/dev/null || fail "the repository's Dockerfile gave no name"
 
-# The job itself: inside the image, no package install of its own.
+# The job itself: the image keyed on the tag, run in it, no package install of its own.
 job="$(awk '/^  xr-smoke:/{on=1; print; next} on && /^  [a-z][a-z-]*:$/{exit} on' "$workflow")"
-# shellcheck disable=SC2016 # the workflow's own expression, matched as written
-grep -qF 'image: ${{ needs.xr-image.outputs.image }}' <<<"$job" || fail "xr-smoke does not run in the xr-image image"
+# shellcheck disable=SC2016 # the workflow's own expressions, matched as written
+grep -qF 'key: xr-smoke-image-${{ steps.image.outputs.tag }}' <<<"$job" || fail "the cached image is not keyed on the tag"
+# shellcheck disable=SC2016
+grep -qF 'docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$IMAGE"' <<<"$job" || fail "xr-smoke does not run in the image"
 if grep -q 'apt-get' <<<"$job"; then
 	fail "xr-smoke still installs packages itself"
 fi

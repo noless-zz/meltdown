@@ -221,13 +221,17 @@ limit there. The owner chose this job's stability over speed work elsewhere in C
 
 Decision:
 
-- The job runs inside an image, `ghcr.io/<owner>/meltdown-xr-smoke:<tag>`, built from
-  `tools/xr_smoke_image/Dockerfile` with the same packages plus Godot. It installs
-  nothing itself.
-- The tag is a hash of the Dockerfile and `GODOT_VERSION` (`tools/xr_smoke_image_tag.sh`).
-  A job before the smoke test looks the name up in the registry and builds it only when
-  it is missing, so a recipe change or a new Godot version rebuilds it once and every
-  other run skips the build.
+- The job runs the import and the smoke test inside an image built from
+  `tools/xr_smoke_image/Dockerfile`: the same packages plus Godot. It installs nothing
+  from the archive itself.
+- The image's tag is a hash of the Dockerfile and `GODOT_VERSION`
+  (`tools/xr_smoke_image_tag.sh`). The job keeps the image as a tarball in the Actions
+  cache under that tag and loads it; it builds the image only on a cache miss, so a
+  recipe change, a new Godot version or an evicted cache rebuilds it once.
 - The build's apt retries a stalled mirror (5 tries, 30 s timeouts), and each of its
-  three build attempts may take 6 minutes at most.
+  three build attempts may take 5 minutes at most. The job limit is 25 minutes so that a
+  rebuild and the run both fit.
+- The Actions cache was chosen over GitHub's container registry: on PR #2432 the
+  registry refused the workflow's push of a new package, and the cache needs no
+  package, login or setting.
 - The frame count stays 120, and the job stays out of the required checks.
