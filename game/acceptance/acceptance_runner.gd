@@ -173,7 +173,7 @@ func _start_step(step: AcceptanceStep) -> void:
 		return  # `replay_problem` reports it when the step is recorded.
 	replay_source = AcceptanceControlsScript.source_for(step, replay, main)  # Its inputs, or scripted controls (#818).
 	if step.level_seed == AcceptanceStep.NO_SEED:
-		main.set("session", replay_source.new_session())
+		main.set("session", AcceptanceCoopHost.new_session(step, replay, replay_source))  # Hosted co-op (#2311).
 	else:
 		level_problem = AcceptanceStepLevel.fly_seed(main, step.level_seed, replay, replay_source, seed_overrides)
 		if level_problem != "":
@@ -193,7 +193,7 @@ func _step_ready(step: AcceptanceStep) -> bool:
 			main.call("advance_frame", ShipState.TICK_DT)
 			checks.after_tick(main)
 			return false
-		replay_source.finish()
+		AcceptanceCoopHost.finish(main, replay_source)  # Also closes a hosted game (#2311).
 		if AcceptanceShaftStep.flies_on(self, step, checks):  # Level 2 of a shaft step (#1065).
 			return false
 		main.set_process(true)
