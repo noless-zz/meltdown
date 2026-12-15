@@ -64,6 +64,12 @@ func update(recentre_point: Transform3D, head: Transform3D, tracked: bool, spec:
 	return frame_point
 
 
+## True while the head is lost from the window and the guard is timing it:
+## the next placement depends on the clock, so it must run (#2445).
+func timing() -> bool:
+	return _lost_since_s >= 0.0
+
+
 ## Seconds since the frame was last placed.
 func placed_age_s(now_s: float) -> float:
 	return now_s - placed_at_s

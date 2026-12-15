@@ -8,6 +8,8 @@ extends RefCounted
 ## Split out of `main.gd` to keep it under 300 lines. Everything here reads
 ## copies of ship state and never writes `ShipState` or `Sim` (ARC-3, MP-2).
 
+const CAMERA: NodePath = ^"Camera"
+
 
 ## Adds a fade quad under `rig`'s camera and returns it, or null when the rig
 ## has no camera. The fade must cover the eyes, so it turns with the head.
@@ -47,17 +49,28 @@ static func place(recentre: HeadRecentre, frame: CockpitFrame, panel: StatusPane
 ## tracked camera and controllers ride along. A requested recentre takes the head pose here.
 ## The hit shake goes on after the pose; the cockpit frame and `panel` follow the head point.
 ## `main.gd`'s `place_rig` (#2029); reads copies of the ship only (MP-2).
+## With `still`, a frame where nothing placement reads has changed does
+## nothing at all (#2445, `RigStill`).
 static func place_rig(rig: Node3D, recentre: HeadRecentre, comfort: ComfortWiring, panel: StatusPanel,
-		session: LocalSession, xr_running: bool) -> void:
+		session: LocalSession, xr_running: bool, still: RigStill = null) -> void:
 	if rig == null:
 		return
-	var camera: Node3D = rig.get_node_or_null("Camera") as Node3D
-	if camera != null:
-		recentre.update(camera.transform, xr_running)
-	var pose: Transform3D = ComfortWiring.interpolated_pose(session.previous_ship(),
-		session.current_ship(), session.interpolation_fraction, comfort.latest_tick_snapped)
-	rig.transform = recentre.rig_transform(pose * comfort.shake_offset)
-	place_guarded(recentre, comfort, panel, camera, session.current_ship(), xr_running)
+	var camera: Node3D = rig.get_node_or_null(CAMERA) as Node3D
+	var head: Transform3D = camera.transform if camera != null else Transform3D.IDENTITY
+	var ship: ShipState = session.current_ship()
+	var tracked: bool = HeadRecentre.head_tracked() if xr_running else true
+	var shaken: Transform3D = ComfortWiring.interpolated_pose(session.previous_ship(), ship,
+		session.interpolation_fraction, comfort.latest_tick_snapped) * comfort.shake_offset
+	var rig_at: Transform3D = recentre.rig_transform(shaken)
+	if still != null and still.still(rig, rig_at, head, ship, recentre, comfort, panel, xr_running, tracked):
+		return
+	if camera != null and recentre.update(head, xr_running):
+		rig_at = recentre.rig_transform(shaken)  # A recentre moves the rig this frame.
+	if rig.transform != rig_at:
+		rig.transform = rig_at
+	place_guarded(recentre, comfort, panel, camera, ship, xr_running)
+	if still != null:
+		still.remember(rig, rig_at, head, ship, comfort, panel, xr_running, tracked)
 
 
 ## Puts `frame` and `panel` (either may be null) at `at`, in the rig's space.
