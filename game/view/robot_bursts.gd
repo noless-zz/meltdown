@@ -55,6 +55,8 @@ func set_viewer(at: Vector3) -> void:
 
 ## Draws `bursts` (`RobotHitTracker.bursts`) at time `now` with `effects`.
 func show_bursts(bursts: Array[Dictionary], effects: Dictionary, now: float) -> void:
+	if bursts.is_empty() and _count == 0 and _sparked.is_empty():
+		return  # Nothing shown and nothing to show: no work and no allocation (#2411).
 	var seconds: float = effects["burst_seconds"]
 	var color: Color = effects["burst_color"]
 	while _shells.size() < bursts.size():

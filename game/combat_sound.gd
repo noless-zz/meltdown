@@ -18,6 +18,10 @@ var robot_voices: RobotVoices = null
 ## The adaptive music (#1303), beside the cues once `attach` has run.
 var music: MusicWiring = MusicWiring.new()
 var _sound_sim: Sim = null
+## The tick last heard, so a frame with no new tick does nothing (#2411).
+var _heard_tick: int = -1
+## Times the cues, reverb and voices were fed; read by tests.
+var fed: int = 0
 
 
 ## Puts the reverb, the cues, the voices and the music under `world`, in that
@@ -46,6 +50,13 @@ func feed(session: LocalSession) -> void:
 		room_reverb.reset()
 		robot_voices.reset()
 		_sound_sim = session.sim
+		_heard_tick = -1
+	# Between ticks (a 72 or 90 Hz frame on a 60 Hz tick) there is no event and
+	# nothing moved: the cues, reverb and voices stay as the last tick left them.
+	if session.sim.tick == _heard_tick and session.ticks_last_advance == 0:
+		return
+	_heard_tick = session.sim.tick
+	fed += 1
 	room_reverb.follow(session.sim.walls, session.current_ship().position, session.sim.tick)
 	sound_cues.feed(session.frame_events(), session.current_projectiles(),
 		[session.current_ship()] as Array[ShipState])
