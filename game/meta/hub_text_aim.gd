@@ -49,7 +49,7 @@ static func drawing(text: HubText) -> Dictionary:
 	if text.shows_locker():
 		return HubLocker.drawing(model, text.rows(), at)
 	if text.shows_tree():
-		return HubCraftTree.drawing(model, text.rows(), at, text.window_on, text.keep.tree_layout(model))
+		return text.keep.tree_drawing(model, text.rows(), at, text.window_on, text.row)
 	if HubBoard.shows(model, text.station):
 		return HubBoard.drawing(model, text.station, text.rows(), at)
 	if text.station != HubFitBay.STATION:

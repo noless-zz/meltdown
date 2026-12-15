@@ -25,6 +25,9 @@ static func listed(text: HubText) -> Array[Dictionary]:
 		all = text.keep.rows(text.model, text.station, text.fit_slot, text.shows_locker())
 	if text.station == HubCraftTree.STATION and not text.keep.stale_nodes.is_empty() and not text.shows_locker():
 		all = text.keep.fresh_near(text.model, all, text.row, text.rows_shown() - 1)  # Nothing shown is stale (#1993).
+	var kept: bool = text.station != "" and not HubOutside.is_outside(text.station)
+	if kept and text.keep.listed_from(all, text.row) != null:
+		return text.keep.listed_from(all, text.row)  # A step asks many times (#2405).
 	var owner: String = ""
 	var selectable: int = 0
 	for entry: Dictionary in all:
@@ -32,7 +35,10 @@ static func listed(text: HubText) -> Array[Dictionary]:
 			if selectable == text.row:
 				owner = str(entry.get("owns", (entry["action"] as Dictionary).get("id", "")))
 			selectable += 1
-	return all.filter(func(entry: Dictionary) -> bool: return str(entry.get("detail_of", owner)) == owner)
+	var out: Array[Dictionary] = all.filter(func(entry: Dictionary) -> bool: return str(entry.get("detail_of", owner)) == owner)
+	if kept:
+		text.keep.keep_listed(all, text.row, out)
+	return out
 
 
 ## Indexes into `rows` of the selectable rows.

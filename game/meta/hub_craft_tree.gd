@@ -120,9 +120,11 @@ static func window_middle(model: HubModel, selected: String, laid: Dictionary = 
 ## scrolled to the selected node, or to node `window_on` when one is given
 ## (`HubText` holds it still while the aim selects, #1710). `laid` is the
 ## tree's `layout_of` as kept since the last profile change; without one it is
-## worked out afresh, and either gives the same drawing (#1568).
+## worked out afresh, and either gives the same drawing (#1568). `captions`
+## holds node captions by id as kept since then (`HubTextKeep`, #2405): one
+## found there is not worked out again, and one worked out is put there.
 static func drawing(model: HubModel, rows: Array[Dictionary], selected: int, window_on: Variant = null,
-		laid: Dictionary = {}) -> Dictionary:
+		laid: Dictionary = {}, captions: Dictionary = {}) -> Dictionary:
 	var layout: HubTreeLayout = model.config.craft_tree
 	if not layout.has_tree():
 		return {}
@@ -146,7 +148,14 @@ static func drawing(model: HubModel, rows: Array[Dictionary], selected: int, win
 		icons.append(row.get("icon", {}))
 	return {"kind": "tree", "nodes": nodes, "edges": edges, "node_size_m": layout.node_size_m,
 		"edge_width_m": layout.edge_width_m, "text_floor_m": layout.text_floor_m, "row_icons": icons,
-		"bands": HubTreeCaption.bands(model, placed, half), "caption": HubTreeCaption.of(model, chosen) if chosen != "" else HubTreeCaption.of_row(rows, selected)}
+		"bands": HubTreeCaption.bands(model, placed, half), "caption": _caption(model, chosen, captions) if chosen != "" else HubTreeCaption.of_row(rows, selected)}
+
+
+## Node `id`'s caption from `captions`, or worked out and put there.
+static func _caption(model: HubModel, id: String, captions: Dictionary) -> Dictionary:
+	if not captions.has(id):
+		captions[id] = HubTreeCaption.of(model, id)
+	return captions[id]
 
 
 ## Every node's place on the face with the window scrolled to `selected`
