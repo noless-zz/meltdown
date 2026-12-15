@@ -26,8 +26,9 @@ const BUTTON_PREFIX: String = "Button"
 const BAR_NAME: String = "Bar"
 ## The bar's words: what the grip does there.
 const BAR_WORDS: String = "Hold grip here to move the board"
-## The most buttons a step shows: eight, its remark, its action, pin and close.
-const MAX_BUTTONS: int = 12
+## The most buttons a step shows: the board's seven, its remark, its action,
+## pin and close, the switch to another gate's checklist (#2389) and the board's pin.
+const MAX_BUTTONS: int = 13
 const OPEN: String = "open"
 const STATE_COLORS: Dictionary = {
 	"open": Color(0.36, 0.4, 0.45),

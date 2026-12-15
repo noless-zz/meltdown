@@ -20,6 +20,9 @@ extends RefCounted
 ## Last comes the board's own pin (#2229, `STAY`): pinned, the board keeps its
 ## offset from the pilot (`ChecklistBoardPlace`); the wiring says which with
 ## `pinned_here`. The page's Pin still shrinks the page to one line.
+##
+## When the build ships more than one gate's checklist, a switch button before
+## the pin (`SWITCH`, #2389) names the next one; the wiring sets `switch_to`.
 
 ## The buttons always on the board, left to right (the issue's order).
 const BUTTONS: Array[String] = [ChecklistPageModel.BACK, ChecklistPageModel.NEXT, ChecklistPageModel.PASS,
@@ -30,6 +33,9 @@ const WORDS: Dictionary = {ChecklistPageModel.BACK: "Back", ChecklistPageModel.N
 const STAY: String = "stay"
 const STAY_WORDS: String = "Pin to me"
 const UNSTAY_WORDS: String = "Unpin"
+## The switch to the next gate's checklist (#2389), a press the wiring takes.
+const SWITCH: String = "switch"
+const SWITCH_WORDS: String = "Switch to %s"
 ## The note button's words while it can record.
 const RECORD_WORDS: String = "Record note"
 ## A disabled button's reason as short as its face has room for; the words
@@ -39,6 +45,8 @@ const SHORT_REASONS: Dictionary = {ChecklistPageModel.PLAY: "no note", Checklist
 var page: ChecklistPageModel
 ## Whether the board is pinned to the pilot now; the wiring sets it.
 var pinned_here: bool = false
+## The next checklist's short name (its id in capitals, "G5"), or "" for none; the wiring sets it.
+var switch_to: String = ""
 ## The button the aim was on last frame, or "".
 var _aimed: String = ""
 
@@ -48,12 +56,15 @@ func _init(p_page: ChecklistPageModel) -> void:
 
 
 ## The board's buttons: `BUTTONS`, then the page's other choices for the step
-## shown (its remark, its action, pin and close) in the page's order, then `STAY`.
+## shown (its remark, its action, pin and close) in the page's order, then
+## `SWITCH` while there is another checklist, then `STAY`.
 func buttons() -> Array[String]:
 	var listed: Array[String] = BUTTONS.duplicate()
 	for name: String in page.choices():
 		if not listed.has(name):
 			listed.append(name)
+	if switch_to != "":
+		listed.append(SWITCH)
 	listed.append(STAY)
 	return listed
 
@@ -73,6 +84,8 @@ func button_text(name: String) -> String:
 		return WORDS[name]
 	if name == STAY:
 		return UNSTAY_WORDS if pinned_here else STAY_WORDS
+	if name == SWITCH:
+		return SWITCH_WORDS % switch_to
 	if name == ChecklistPageModel.NOTE:
 		return page.choice_text(ChecklistPageModel.NOTE) if page.recording else RECORD_WORDS
 	return page.choice_text(name)
