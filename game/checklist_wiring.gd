@@ -28,6 +28,8 @@ extends RefCounted
 ## `station` action takes the station into use with the stick's own presses
 ## (`HubStationSelect`); away from the base it does nothing and says so.
 ##
+## What a step's action does is `ChecklistStepActions`' (#2365).
+##
 ## Each step can carry a spoken note, held on the page's Note choice
 ## (`ChecklistNoteWiring`, #1541); it records only while the page is open.
 ##
@@ -212,45 +214,19 @@ func mark(p_mark: String) -> String:
 	return problem
 
 
-## Takes `step`'s action through the dev menu's own choice, or a station
-## through the stick's presses, then pins the page.
+## Takes `step`'s action, then pins the page (`ChecklistStepActions`).
 func do_action(step: ChecklistStep) -> void:
-	if step.action == ChecklistStep.ACTION_STATION:
-		do_station(step)
-		return
-	var choice: String = menu_choice(step)
-	if choice == "":
-		return
-	print("%s %s does %s" % [LOG_PREFIX, step.id, choice])
-	pin()
-	if apply_choice.is_valid():
-		apply_choice.call(choice)
+	ChecklistStepActions.do_action(self, step)
 
 
-## Pins the page and takes `step`'s station into use; away from the base,
-## or with no stations, leaves the page open saying so.
+## Takes `step`'s station into use, or says why not (`ChecklistStepActions`).
 func do_station(step: ChecklistStep) -> void:
-	if not at_base() or hub.stations == null:
-		model.notice = "Only at the home base: %s" % step.action_text()
-		print("%s %s: not at the base" % [LOG_PREFIX, step.id])
-		return
-	print("%s %s does station:%s" % [LOG_PREFIX, step.id, step.action_value])
-	pin()
-	HubStationSelect.select(hub.stations, step.action_value)
+	ChecklistStepActions.do_station(self, step)
 
 
 ## The dev menu result that takes `step`'s action, or "" for none.
 static func menu_choice(step: ChecklistStep) -> String:
-	match step.action:
-		ChecklistStep.ACTION_COMFORT:
-			return DevMenuModel.COMFORT_PREFIX + step.action_value
-		ChecklistStep.ACTION_SEED:
-			return DevMenuModel.LEVEL_PREFIX + LevelSwitch.SEED_PREFIX + step.action_value
-		ChecklistStep.ACTION_LEVEL:
-			return DevMenuModel.LEVEL_PREFIX + step.action_value
-		ChecklistStep.ACTION_TUNNEL:
-			return DevMenuModel.LEVEL_PREFIX
-	return ""
+	return ChecklistStepActions.menu_choice(step)
 
 
 ## What the game is doing now, saved with a mark: the comfort preset and the

@@ -10,7 +10,7 @@
 				"ship_alive"
 			],
 			"expected_hash": 1302297426,
-			"screenshot_at_ticks": [2, 12, 46, 52, 99, 103],
+			"screenshot_at_ticks": [2, 12, 17, 46, 52, 99, 103],
 			"screenshot_at_end": true
 		},
 		{
@@ -52,7 +52,8 @@
 			"level": "g2",
 			"replay": "res://acceptance/replays/bot_g2_level.replay",
 			"checks": ["final_hash", "no_script_errors", "ship_alive", "portal_visibility_counted", "ambient_tints_baked"],
-			"expected_hash": 3933338129
+			"expected_hash": 3933338129,
+			"screenshot_at_ticks": [2475, 2925]
 		},
 		{
 			"id": "pickup_marks",

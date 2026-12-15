@@ -25,8 +25,8 @@
 		"styles": {
 			"glass": {"window_deg": [90, 75], "distance_m": 0.65, "windows": 1, "frame_deg": 0},
 			"open": {"window_deg": [75, 55], "distance_m": 0.6, "windows": 1, "frame_deg": 0},
-			"guided": {"window_deg": [50, 30], "distance_m": 0.55, "windows": 1, "frame_deg": 6},
-			"anchored": {"window_deg": [38, 26], "distance_m": 0.5, "windows": 1, "frame_deg": 8}
+			"guided": {"window_deg": [50, 30], "distance_m": 0.55, "windows": 1, "frame_deg": 10},
+			"anchored": {"window_deg": [38, 26], "distance_m": 0.5, "windows": 1, "frame_deg": 12}
 		}
 	},
 	"mounts": {

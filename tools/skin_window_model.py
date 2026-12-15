@@ -12,16 +12,16 @@ save rewrites tools/skin_recipes/<id>.json in the layout the recipes are kept in
 only the shared words and the one slot's words.
 
 A Run (#2200) builds the same command line skin_workbench.py takes and calls its
-main() with a line sink, so the window and the terminal share one path to ComfyUI.
-Preview and Push (#2201) start tools/skin_preview.ps1 and tools/push_skin.ps1 with the
-arguments docs/skins.md tells the owner to type (display_command), so they cannot drift.
+main() with a line sink (tools/skin_window_run.py), so the window and the terminal share
+one path to ComfyUI. Preview and Push (#2201) start tools/skin_preview.ps1 and
+tools/push_skin.ps1 with the arguments docs/skins.md tells the owner to type
+(tools/skin_window_ship.py), so they cannot drift. Both re-export here.
 
 Standard library only; no service, account or key.
 """
 
 import json
 import os
-import re
 import sys
 
 sys.dont_write_bytecode = True
@@ -31,6 +31,9 @@ if TOOLS not in sys.path:
 import make_skin  # noqa: E402
 import skin_recipes  # noqa: E402
 import skin_workbench  # noqa: E402
+# Moved out to keep this file short (#2375); re-exported so every caller still says model.<name>.
+from skin_window_run import problem_line, progress_status, run_slots, saved_slot  # noqa: E402,F401
+from skin_window_ship import POWERSHELL, REPO, display_command, preview_argv, push_argv, run_command  # noqa: E402,F401
 
 SLOTS = make_skin.SLOTS_FILE
 PROMPTS = skin_workbench.PROMPTS
@@ -196,58 +199,6 @@ def run_argv(pack, recipe_id, slot, seed=None, settings_path=SETTINGS, slots_pat
 	return argv + ["--", pack]
 
 
-def run_slots(argv, say):
-	"""Runs skin_workbench.main with `argv`, passing each line it says to `say`, in order.
-
-	Returns (exit code, the one line to show when it failed, else ""). Called off the
-	window's thread; anything unexpected still ends as one line rather than a trace.
-	"""
-	lines = []
-
-	def hear(line):
-		lines.append(line)
-		say(line)
-
-	try:
-		code = skin_workbench.main(argv, hear)
-	except Exception as error:  # noqa: BLE001 - the window must always get its line back
-		hear("Stopped: %s" % error)
-		code = 1
-	return code, problem_line(lines) if code else ""
-
-
-def problem_line(lines):
-	"""The one line a failed run is shown by: its "Stopped" line, or the pack refusal with its first reason."""
-	for index, line in enumerate(lines):
-		if line.startswith("Stopped"):
-			return line
-		if line.startswith("Pack ") and " refused" in line:
-			reason = lines[index + 1].strip() if index + 1 < len(lines) else ""
-			return ("%s %s" % (line, reason)).strip()
-	return lines[-1] if lines else "Stopped: the run said nothing"
-
-
-_STEP = re.compile(r"^\[([^\]]+)\] (\d/3 [a-z ]+?)(?: \(seed \d+\))? \.\.\.$")
-_SAVED = re.compile(r"^\[([^\]]+)\] saved ")
-
-
-def progress_status(line):
-	"""The progress line for a line the run said ("<slot>: 1/3 picture"), or "" when it is not a step."""
-	match = _STEP.match(line)
-	if match:
-		return "%s: %s" % (match.group(1), match.group(2))
-	match = _SAVED.match(line)
-	if match:
-		return "%s: saved" % match.group(1)
-	return ""
-
-
-def saved_slot(line):
-	"""The slot whose new picture was just written, or "" for any other line."""
-	match = _SAVED.match(line)
-	return match.group(1) if match else ""
-
-
 def slot_images(pack, folder, targets):
 	"""{slot: path} of each slot's latest picture in the pack's images folder; {} for a bad name."""
 	if pack_name_problem(pack):
@@ -261,44 +212,6 @@ def slot_images(pack, folder, targets):
 	return found
 
 
-POWERSHELL = ["powershell", "-ExecutionPolicy", "Bypass", "-File"]
-REPO = os.path.dirname(TOOLS)
-
-
 def ship_pack(pack, recipe_id):
 	"""The pack Preview and Push mean: the pack name, else the recipe's id, as the workbench names it."""
 	return pack or ("" if recipe_id == NO_RECIPE else recipe_id)
-
-
-def preview_argv(pack, folder):
-	return POWERSHELL + ["tools\\skin_preview.ps1", pack, "-Root", folder]
-
-
-def push_argv(pack, folder):
-	return POWERSHELL + ["tools\\push_skin.ps1", os.path.join(folder, pack)]
-
-
-def display_command(argv, home=None):
-	"""`argv` as typed in PowerShell: the home folder as $HOME, Windows separators, spaces quoted."""
-	home, parts = os.path.expanduser("~") if home is None else home, []
-	for part in argv:
-		if home and (part == home or part.startswith(home + os.sep)):
-			part = "$HOME" + part[len(home):]
-		part = part.replace("/", "\\")
-		parts.append('"%s"' % part if " " in part else part)
-	return " ".join(parts)
-
-
-def run_command(argv, cwd=REPO, ok_prefix=""):
-	"""Runs a script to its end; (exit code, one line): its own last line when it failed, never a trace."""
-	import subprocess  # only a Preview or Push needs it
-	try:
-		done = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, errors="replace",
-			creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-	except OSError as error:
-		return 1, "Stopped: cannot start %s: %s" % (argv[0], error.strerror or error)
-	# The scripts say their reason on stdout; stderr holds PowerShell's error records.
-	said = [line.strip() for line in done.stdout.splitlines() if line.strip()]
-	if done.returncode == 0:
-		return 0, next((line for line in said if ok_prefix and line.startswith(ok_prefix)), "Done.")
-	return done.returncode, said[-1] if said else "Stopped: %s ended with code %d" % (argv[0], done.returncode)

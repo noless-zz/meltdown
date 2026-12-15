@@ -26,8 +26,9 @@ extends CockpitFrameShapes
 const PARTS: Array[String] = ["Solid", "Glass", "Ledge", "Pillars", "Rim", "Dash", "Knobs"]
 ## The parts that are boxes, or fill their unit box; the others are flat.
 const BOX_PARTS: Array[String] = ["Ledge", "Pillars", "Rim", "Dash", "Knobs"]
-## Sides of a dash knob: enough to read round at arm's length.
-const KNOB_SIDES: int = 12
+## Sides of a dash knob or dial: enough for the centre dial, the largest
+## round piece, to read round at arm's length (#2373).
+const KNOB_SIDES: int = 24
 
 ## Instance transforms of each built part, by part name. Kept here because a
 ## headless renderer does not store multimesh transforms for reading back.

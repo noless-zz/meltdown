@@ -2,15 +2,12 @@ extends RefCounted
 
 ## The modelled dash (#1306, GFX-2, CMF-1, ARC-4): presets with a ledge ship
 ## boxes and knobs on it, every piece stays below the window and inside the
-## shell, so the window shows what it showed before; the dash leaves room for
-## a cockpit-mounted map; and the frame builds each piece with its tone and
-## lamp and no light of its own.
+## shell, so the window shows what it showed before; the dash keeps clear of
+## the cockpit map's place; and the frame builds each piece with its tone and
+## lamp and no light of its own. A canopy rib (#2373) is not a dash piece: it
+## stands beside the window, not on the ledge.
 
 const FrameTests := preload("res://tests/test_cockpit_frame.gd")
-## Where a cockpit-mounted map may go (owner's comment on #1306, 23 Nov): the
-## dash right of centre, away from the status panel he keeps bottom-left.
-## Degrees of yaw no dash piece may reach.
-const MAP_PLACE_YAW: Vector2 = Vector2(0.0, 35.0)
 
 
 static func _spec_with_dash(dash: Variant) -> CockpitSpec:
@@ -31,9 +28,9 @@ func test_presets_with_a_ledge_ship_a_dash() -> String:
 		var has_ledge: bool = spec.ledge_height_deg > 0.0
 		var shapes: Array[String] = []
 		for piece: CockpitDashPiece in spec.dash:
-			if not shapes.has(piece.shape):
+			if CockpitDashPiece.DASH_SHAPES.has(piece.shape) and not shapes.has(piece.shape):
 				shapes.append(piece.shape)
-		if has_ledge and shapes.size() != CockpitDashPiece.SHAPES.size():
+		if has_ledge and shapes.size() != CockpitDashPiece.DASH_SHAPES.size():
 			return "preset %d dash has only %s" % [number, shapes]
 		# A file with a view budget hangs its dash in the window, on no ledge (#1546).
 		if not has_ledge and not spec.dash.is_empty() and spec.max_view_blocked == 0.0:
@@ -49,6 +46,8 @@ func test_shipped_pieces_stay_below_the_window_and_on_the_ledge() -> String:
 		frame.free()
 		for index: int in spec.dash.size():
 			var piece: CockpitDashPiece = spec.dash[index]
+			if not CockpitDashPiece.DASH_SHAPES.has(piece.shape):
+				continue  # A canopy rib stands beside the window (#2373).
 			for corner: Vector3 in CockpitGeometry.corners(piece.placed(), true):
 				var angles: Vector2 = CockpitGeometry.yaw_pitch(corner)
 				if -angles.y < spec.window_half_angle_v_deg or -angles.y > band.y:
@@ -58,9 +57,11 @@ func test_shipped_pieces_stay_below_the_window_and_on_the_ledge() -> String:
 	return ""
 
 
-## On the ledge the whole band of yaw is kept. A piece in the window (preset
-## 4's dash edge under the console, #1546) must only stay off the map's own
-## place, the square `map_mount` names.
+## The map hangs at the square `map_mount` names (#1321), in the window above
+## the dash. Before that the owner kept the dash right of centre free for a
+## map (#1306, 23 Nov), a band of yaw 0..35 on the ledge; with the map on its
+## mount that band only kept the centre instrument and panels off the dash
+## (#2373), so every piece now stays off the mount's square instead.
 func test_the_dash_leaves_a_place_for_a_map() -> String:
 	for number: int in range(1, 5):
 		var spec: CockpitSpec = FrameTests.spec_for(number)
@@ -74,15 +75,10 @@ func test_the_dash_leaves_a_place_for_a_map() -> String:
 				var angles: Vector2 = CockpitGeometry.yaw_pitch(corner)
 				low = low.min(angles)
 				high = high.max(angles)
-			var in_window: bool = high.y > -spec.window_half_angle_v_deg and low.y < spec.window_half_angle_v_deg \
-				and high.x > -spec.window_half_angle_h_deg and low.x < spec.window_half_angle_h_deg
-			if in_window:
-				if high.x > mount.yaw_deg - half and low.x < mount.yaw_deg + half \
-						and high.y > mount.pitch_deg - half and low.y < mount.pitch_deg + half:
-					return "preset %d dash[%d] covers the map's place at yaw %.1f, pitch %.1f" % [
-						number, index, mount.yaw_deg, mount.pitch_deg]
-			elif high.x > MAP_PLACE_YAW.x and low.x < MAP_PLACE_YAW.y:
-				return "preset %d dash[%d] takes yaw %.1f..%.1f, kept for a cockpit map" % [number, index, low.x, high.x]
+			if high.x > mount.yaw_deg - half and low.x < mount.yaw_deg + half \
+					and high.y > mount.pitch_deg - half and low.y < mount.pitch_deg + half:
+				return "preset %d dash[%d] covers the map's place at yaw %.1f, pitch %.1f" % [
+					number, index, mount.yaw_deg, mount.pitch_deg]
 	return ""
 
 
@@ -148,6 +144,7 @@ func test_rejected_pieces_name_the_field() -> String:
 		["huge", {"size_m": [0.5, 0.1, 0.1]}, "dash[0].size_m"],
 		["dark tone", {"tone": 0.0}, "dash[0].tone"],
 		["bad lamp", {"lamp_color": "red"}, "dash[0].lamp_color"],
+		["too steep", {"tilt_deg": 60}, "dash[0].tilt_deg"],
 		["unknown key", {"spin": 1}, "spin"],
 	]
 	for case: Array in cases:

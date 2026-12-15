@@ -26,5 +26,8 @@
 		{"id": "skimmer", "position": [0.0, -5.0, -12.0], "facing": [0.0, 0.0, 1.0]}
 	],
 	"reactor": {"position": [0.0, 0.0, 0.0], "radius": 2.5, "hull": 16.0, "meltdown_seconds": 120.0},
-	"exit_radius": 1.0
+	"exit_radius": 1.0,
+	"rooms": [
+		{"module": "room_four_way", "boxes": [0]}
+	]
 }

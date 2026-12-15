@@ -42,7 +42,19 @@ func bevels_of(index: int) -> MeshInstance3D:
 	return box.get_node_or_null(BEVELS_NAME) as MeshInstance3D if box != null else null
 
 
-## Surfaces (one draw call each) that box `index` draws.
+## The props mesh of box `index` (`RoomPropMeshes`, #2366), or null when it has none.
+func props_of(index: int) -> MeshInstance3D:
+	var box: Node3D = box_node(index)
+	return box.get_node_or_null(RoomPropMeshes.NODE_NAME) as MeshInstance3D if box != null else null
+
+
+## Draw calls box `index`'s props add: one per prop material in the room.
+func prop_surfaces_of(index: int) -> int:
+	return RoomPropMeshes.surfaces(props_of(index))
+
+
+## Surfaces (one draw call each) that box `index` draws for its walls and
+## bevels; its props are counted apart (`prop_surfaces_of`).
 func surfaces_of(index: int) -> int:
 	var count: int = 0
 	for part: MeshInstance3D in [walls_of(index), bevels_of(index)]:

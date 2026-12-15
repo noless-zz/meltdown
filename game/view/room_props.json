@@ -1,0 +1,40 @@
+{
+	"shade_low": 0.55,
+	"materials": {
+		"steel": {"color": [0.5, 0.52, 0.55], "roughness": 0.55, "metallic": 0.2},
+		"painted": {"color": [0.6, 0.44, 0.18], "roughness": 0.7, "metallic": 0.0},
+		"rock": {"color": [0.4, 0.35, 0.29], "roughness": 0.95, "metallic": 0.0}
+	},
+	"modules": {
+		"room_four_way": [
+			{"part": 0, "shape": "beam", "material": "steel", "at": [-0.8, -1.0, 0.0], "size": [1.2, 1.0, 22.0], "axis": "z"},
+			{"part": 0, "shape": "beam", "material": "steel", "at": [0.8, -1.0, 0.0], "size": [1.2, 1.0, 22.0], "axis": "z"},
+			{"part": 0, "shape": "beam", "material": "steel", "at": [-1.0, 0.0, -1.0], "size": [1.2, 16.0, 1.2], "axis": "y"},
+			{"part": 0, "shape": "beam", "material": "steel", "at": [1.0, 0.0, 1.0], "size": [1.2, 16.0, 1.2], "axis": "y"},
+			{"part": 0, "shape": "cylinder", "material": "painted", "at": [0.0, 0.85, -0.75], "size": [26.0, 1.4, 1.4], "axis": "x"},
+			{"part": 0, "shape": "cylinder", "material": "painted", "at": [0.0, 0.85, -0.55], "size": [26.0, 0.8, 0.8], "axis": "x"},
+			{"part": 0, "shape": "box", "material": "painted", "at": [0.85, -1.0, -0.85], "size": [4.0, 4.5, 3.5], "axis": "y"},
+			{"part": 0, "shape": "cylinder", "material": "painted", "at": [0.55, -1.0, -0.9], "size": [3.0, 6.0, 3.0], "axis": "y"},
+			{"part": 0, "shape": "rock", "material": "rock", "at": [-0.85, -1.0, 0.85], "size": [6.0, 4.0, 5.0], "axis": "y"},
+			{"part": 0, "shape": "rock", "material": "rock", "at": [-0.8, 1.0, -0.8], "size": [5.0, 3.0, 6.0], "axis": "y"}
+		],
+		"room_six_way": [
+			{"part": 0, "shape": "beam", "material": "steel", "at": [-1.0, 0.0, -1.0], "size": [1.2, 24.0, 1.2], "axis": "y"},
+			{"part": 0, "shape": "beam", "material": "steel", "at": [1.0, 0.0, -1.0], "size": [1.2, 24.0, 1.2], "axis": "y"},
+			{"part": 0, "shape": "beam", "material": "steel", "at": [-1.0, 0.0, 1.0], "size": [1.2, 24.0, 1.2], "axis": "y"},
+			{"part": 0, "shape": "beam", "material": "steel", "at": [1.0, 0.0, 1.0], "size": [1.2, 24.0, 1.2], "axis": "y"},
+			{"part": 0, "shape": "cylinder", "material": "painted", "at": [0.0, -1.0, 0.9], "size": [20.0, 1.2, 1.2], "axis": "x"},
+			{"part": 0, "shape": "cylinder", "material": "painted", "at": [0.9, 1.0, 0.0], "size": [1.2, 1.2, 20.0], "axis": "z"},
+			{"part": 0, "shape": "rock", "material": "rock", "at": [0.85, -1.0, -0.85], "size": [5.0, 4.0, 5.0], "axis": "y"},
+			{"part": 0, "shape": "rock", "material": "rock", "at": [-0.85, 1.0, 0.85], "size": [5.0, 4.0, 5.0], "axis": "y"}
+		],
+		"dead_end_alcove": [
+			{"part": 1, "shape": "box", "material": "painted", "at": [0.0, -1.0, -1.0], "size": [7.0, 4.0, 3.0], "axis": "x"},
+			{"part": 1, "shape": "cylinder", "material": "painted", "at": [-0.6, -1.0, -1.0], "size": [2.5, 7.0, 2.5], "axis": "y"},
+			{"part": 1, "shape": "cylinder", "material": "painted", "at": [0.6, -1.0, -1.0], "size": [2.5, 7.0, 2.5], "axis": "y"},
+			{"part": 1, "shape": "beam", "material": "steel", "at": [0.0, 1.0, 0.0], "size": [1.0, 1.0, 20.0], "axis": "z"},
+			{"part": 1, "shape": "rock", "material": "rock", "at": [-0.85, -1.0, 0.3], "size": [4.0, 3.5, 5.0], "axis": "y"},
+			{"part": 1, "shape": "rock", "material": "rock", "at": [0.85, 1.0, -0.4], "size": [4.0, 3.0, 5.0], "axis": "y"}
+		]
+	}
+}

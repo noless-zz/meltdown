@@ -17,6 +17,7 @@ const KEYS: Array[String] = [
 	"bolt_shape", "bolt_length_m", "bolt_radius_m", "emission_color",
 	"trail_length_m", "trail_color", "muzzle_flash_radius_m", "spark_color",
 	"impact_flash_radius_m",
+	"muzzle_light_color", "muzzle_light_energy", "muzzle_light_range_m", "muzzle_light_s",
 ]
 ## The row robot bolts fall back to before the file's own values.
 const ROBOT_ROW: String = "robot"
