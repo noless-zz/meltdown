@@ -74,6 +74,21 @@ func lay(costs: Array, box: Rect2, top: float, most: int) -> float:
 	return top - at
 
 
+## The height `lay` would give for the same arguments, touching no label or
+## icon: the card measures with it before it lays (#2405).
+func height(costs: Array, box: Rect2, most: int) -> float:
+	var icon_size: float = icon_m()
+	var text_left: float = box.position.x + icon_size + float(_template["item_gap_m"])
+	var across: float = 0.0
+	for cost: Dictionary in costs:
+		if not cost.get("short", false):
+			continue
+		for source: Dictionary in (cost.get("sources", []) as Array).slice(0, maxi(most, 1)):
+			across += maxf(HubCardWords.height_of(str(source["caption"]), box.end.x - text_left, _screen, font_size()),
+				icon_size)
+	return across
+
+
 ## The lines shown, top first: {"component", "icon", "caption", "missing"}.
 func shown() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []

@@ -49,10 +49,25 @@ var _ahead: Dictionary = {}
 var _ahead_order: Array[String] = []
 ## Pieces `read_ahead` read since this keep was made, for the tests (#2236).
 var pieces_read: int = 0
+## The Workbench tree's last drawing (`HubCraftTree.drawing`), what it was
+## drawn for, and the node captions worked out (#2405, PRF-2): a frame that
+## asks again with the same selection and window gets the same one, and a
+## stick step works out only the caption of a node not captioned yet. All of
+## it goes with the tree's rows, its layout or the model (`forget`, a build).
+var _drawn: Dictionary = {}
+var _drawn_for: Array = []
+var _captions: Dictionary = {}
+## How many tree drawings were made, for the tests (#2405).
+var drawings_made: int = 0
+## The rows `HubTextRows.listed` last made from a kept set: [the set, the
+## selection, the rows]. Kept while both hold; a renewed set is a new array.
+var _listed: Array = [null, -1, null]
 
 
 ## Reads everything afresh on the next ask.
 func forget() -> void:
+	_listed = [null, -1, null]
+	_drop_drawn()
 	_drop_ahead()
 	_rows.clear()
 	_layout = {}
@@ -70,6 +85,7 @@ func rows(model: HubModel, station: String, fit_slot: String, locker: bool) -> A
 		reads.append("rows:" + wanted)
 		if wanted == TREE_KEY:
 			stale_nodes.clear()
+			_drop_drawn()
 		if station == HubFitBay.STATION:
 			_rows[wanted] = HubFitBay.rows(model, fit_slot)
 		else:
@@ -124,7 +140,36 @@ func tree_layout(model: HubModel) -> Dictionary:
 	if _layout.is_empty():
 		reads.append("layout")
 		_layout = HubCraftTree.layout_of(model)
+		_drop_drawn()
 	return _layout
+
+
+## The Workbench tree's drawing (`HubCraftTree.drawing`) of `rows` with row
+## `selected` selected and the window on `window_on`, for the hub text's
+## selection `row`: the one kept while none of that changed (#2405).
+func tree_drawing(model: HubModel, rows: Array[Dictionary], selected: int, window_on: Variant, row: int) -> Dictionary:
+	var laid: Dictionary = tree_layout(model)
+	var wanted: Array = [row, selected, window_on]
+	if _drawn.is_empty() or wanted != _drawn_for:
+		_drawn = HubCraftTree.drawing(model, rows, selected, window_on, laid, _captions)
+		_drawn_for = wanted
+		drawings_made += 1
+	return _drawn
+
+
+## The rows listed from kept set `all` with selection `row`, or null when not kept (#2405).
+func listed_from(all: Array[Dictionary], row: int) -> Variant:
+	return _listed[2] if is_same(_listed[0], all) and int(_listed[1]) == row else null
+
+
+func keep_listed(all: Array[Dictionary], row: int, listed: Array[Dictionary]) -> void:
+	_listed = [all, row, listed]
+
+
+func _drop_drawn() -> void:
+	_drawn = {}
+	_drawn_for = []
+	_captions.clear()
 
 
 ## The Workbench's pages (`HubBenchPages.pages`) as of the last `forget`; a
@@ -152,6 +197,7 @@ func after_build(model: HubModel, built: String) -> bool:
 		return false
 	reads.clear()
 	_queue.clear()
+	_drop_drawn()  # What is held and built changed every caption.
 	_drop_ahead()  # Read before the build.
 	if _pages != null:
 		_pages = null  # The Locker's tile lines follow what is held.
@@ -179,6 +225,7 @@ func after_build(model: HubModel, built: String) -> bool:
 func renew_nodes(model: HubModel, ids: Array[String]) -> bool:
 	if ids.is_empty() or not _rows.has(TREE_KEY):
 		return true
+	_drop_drawn()
 	var fresh: Variant = HubTreeRenew.spliced(model, _rows[TREE_KEY], ids)
 	if fresh == null:
 		_rows.erase(TREE_KEY)

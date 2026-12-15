@@ -47,6 +47,8 @@ var numbers_shown: int = 0
 var sources_shown: int = 0
 ## How many of the card's comparison lines are shown (#1744).
 var compare_shown: int = 0
+## How many times a card was laid, for the tests (#2405): once per new card.
+var lays: int = 0
 ## The from row's lines (#1559).
 var sources: HubCardSources
 
@@ -62,6 +64,8 @@ var _needs_text: Label3D
 var _have_text: Label3D
 var _cost_row: HubCardCosts
 var _rows: Array[Dictionary] = []
+var _shown: Dictionary = {}
+var _shown_once: bool = false
 
 
 func _init(icons: HubIcons, screen: Dictionary, layers: int, template: Dictionary = HubStationTemplate.load_file()) -> void:
@@ -85,8 +89,13 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int, template: Dictionar
 ## Shows `card` (`HubTreeCaption.of`: "name", "numbers", "costs" of {"icon",
 ## "have", "need", "short"}, "status", "can_craft", "compare"; or `HubFitCaption.card`,
 ## with "needs_text" and "have_text" in place of costs) in the template's box;
-## an empty card hides it.
+## an empty card hides it. The card shown already is left as it is, and a
+## new one is laid once: what it gives up is measured first (#2405, PRF-2).
 func show_card(card: Dictionary) -> void:
+	if card == _shown and _shown_once:
+		return
+	_shown = card.duplicate(true)  # A caller's dictionary changed in place still counts as new.
+	_shown_once = true
 	_rows.clear()
 	visible = not card.is_empty()
 	_cost_row.reset(card.get("costs", []) if visible else [])
@@ -99,9 +108,10 @@ func show_card(card: Dictionary) -> void:
 	sources_shown = int(_template["most_sources"])
 	compare_shown = (card.get("compare", []) as Array).size()
 	var floor_m: float = HubStationTemplate.card_rect(_template).position.y
-	var bottom: float = _lay(card)
-	while bottom < floor_m - 0.0001 and _give_up():
-		bottom = _lay(card)
+	while measure(card) < floor_m - 0.0001 and _give_up():
+		pass
+	_lay(card)
+	lays += 1
 
 
 ## Gives up one line in the template's `give_up` order; false when nothing is left to give.
@@ -117,6 +127,12 @@ func _give_up() -> bool:
 			compare_shown -= 1
 			return true
 	return false
+
+
+## Where `_lay` would end `card`'s last row with what is shown now, touching
+## no label or icon (`HubCardMeasure`).
+func measure(card: Dictionary) -> float:
+	return HubCardMeasure.bottom(card, _template, _screen, sources, Vector3i(numbers_shown, compare_shown, sources_shown))
 
 
 ## Lays `card`'s rows with `numbers_shown` numbers; where the last row ends.

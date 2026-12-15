@@ -108,7 +108,7 @@ static func of(view: HubFittingView) -> HubFittingPicture:
 func fit(view: HubFittingView, drawing: Dictionary, face: Vector2) -> void:
 	filled = fills(drawing)
 	_share = -1.0
-	card.show_card({})
+	var shown: Dictionary = {}  # Shown once: hidden and shown again, it was laid on every step (#2405).
 	offset_x = HubStationTemplate.picture_middle(_template)
 	var spot_scale: Vector3 = Vector3.ONE
 	if filled:
@@ -123,12 +123,13 @@ func fit(view: HubFittingView, drawing: Dictionary, face: Vector2) -> void:
 		var grown: float = icon_m / float(drawing["slot_size_m"])
 		spot_scale = Vector3(grown / scale_by.x, grown / scale_by.y, 1.0)
 		if planned["selected"] != "":
-			card.show_card(drawing["caption"])
+			shown = drawing["caption"]
 	else:
 		planned = {}
 		hull_share = 0.0
 		icon_m = float(drawing.get("slot_size_m", 0.0))
 		view.ship.scale = Vector3.ONE
+	card.show_card(shown)
 	for slot: String in view.slot_nodes:
 		view.slot_nodes[slot].scale = spot_scale
 		var ring: Node3D = view.slot_nodes[slot].get_node_or_null(RING_NAME) as Node3D
