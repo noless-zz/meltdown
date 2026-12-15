@@ -131,13 +131,13 @@ func _check_launch(main: Node) -> String:
 	var ended: LocalSession = main.get("session")
 	hub.launching.start()
 	var frames: int = 0
-	while main.get("session") == ended and frames < 200:
+	while main.get("session") == ended and frames < ceili(hub.launching.fade.launch_seconds() / FRAME) + 20:
 		if not hub.is_open():
 			return "the hub closed before the launch was due"
 		_frame(main, {} if frames % 2 == 0 else {DestroyedWiring.RESTART_BUTTON: true})  # Presses are ignored.
 		frames += 1
 	var due_after: float = frames * FRAME
-	var want: float = hub.launching.fade.glow_seconds + hub.launching.fade.fade_out_seconds
+	var want: float = hub.launching.fade.launch_seconds()  # The glow, the iris (#2364) and the fade out.
 	if main.get("session") == ended or absf(due_after - want) > 2.0 * FRAME:
 		return "the level started after %.2f s, expected %.2f s" % [due_after, want]
 	var fade: FadeOverlay = main.get("fade_overlay")

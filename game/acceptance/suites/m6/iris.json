@@ -8,6 +8,13 @@
 			"expected_level_hash": 1257485783,
 			"expected_outcome": "ESCAPED",
 			"screenshot_at_ticks": [4646, 4768, 4810, 4814]
+		},
+		{
+			"id": "launch_iris",
+			"run": 12345,
+			"preset": 1,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "launch_iris"]
 		}
 	]
 }
