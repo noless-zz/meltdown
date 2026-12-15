@@ -102,6 +102,11 @@ func light(index: int) -> OmniLight3D:
 	return _lamps.light(index)
 
 
+## Ship `ship`'s muzzle light (#2367), or null before its first shot.
+func muzzle_light(ship: int) -> OmniLight3D:
+	return _lamps.muzzle(ship)
+
+
 ## Number of bolt nodes in the pool, shown or hidden.
 func bolt_count() -> int:
 	return _bolts.size()

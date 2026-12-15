@@ -10,8 +10,16 @@ extends RefCounted
 ## The light nodes are children of `host` (the projectile view), so the scene
 ## tree is as it was before the move. Pure view: it reads bolt positions and
 ## writes nothing back to the simulation (MP-2).
+##
+## Each ship also has one muzzle light (#2367, LGT-1): a shot lights it at the
+## muzzle in the weapon's colour for the weapon's duration, so firing tints the
+## cockpit and nearby walls. A new shot restarts the same light, so rapid fire
+## never adds lights. It goes through the budget like the bolt lights, whose
+## fade-in keeps it from flashing the view, and casts no shadow (GFX-4: only
+## the headlight does).
 
 const LIGHT_PREFIX: String = "BoltLight"
+const MUZZLE_PREFIX: String = "MuzzleLight"
 
 ## Where the camera is, in the host's space; the bolts nearest to it get lights.
 var viewer: Vector3 = Vector3.ZERO
@@ -20,6 +28,10 @@ var _host: Node3D = null
 var _lights: Array[OmniLight3D] = []
 ## Bolt index each pooled light sits on, in light order; -1 when unused.
 var _lit: Array[int] = []
+## Each ship's muzzle light, by ship index, made on its first shot.
+var _muzzles: Dictionary[int, OmniLight3D] = {}
+## Per muzzle light, by ship: [where in the ship's axes, seconds lit, age].
+var _muzzle_shots: Dictionary[int, Array] = {}
 
 
 func _init(host: Node3D) -> void:
@@ -100,6 +112,55 @@ func count() -> int:
 ## The pooled light at `index`.
 func light(index: int) -> OmniLight3D:
 	return _lights[index]
+
+
+## Lights ship `ship`'s muzzle light at `at` (this host's space), `local` in
+## the ship's axes, with the weapon look `look` (`ProjectileWeaponLooks`). A
+## look whose `muzzle_light_s` is 0 lights nothing.
+func fire_muzzle(ship: int, at: Vector3, local: Vector3, look: Dictionary) -> void:
+	var seconds: float = float(look["muzzle_light_s"])
+	if seconds <= 0.0:
+		return
+	if not _muzzles.has(ship):
+		var made: OmniLight3D = OmniLight3D.new()
+		made.name = "%s%d" % [MUZZLE_PREFIX, ship]
+		made.shadow_enabled = false
+		_host.add_child(made)
+		_muzzles[ship] = made
+	var lamp: OmniLight3D = _muzzles[ship]
+	lamp.position = at
+	lamp.omni_range = float(look["muzzle_light_range_m"])
+	lamp.light_color = look["muzzle_light_color"]
+	lamp.visible = true
+	_muzzle_shots[ship] = [local, seconds, 0.0]
+	LightBudget.want(lamp, float(look["muzzle_light_energy"]))
+
+
+## Moves each muzzle light on by `seconds`, hiding it once its shot's
+## duration has passed; a hidden light takes no slot in the budget.
+func age_muzzles(seconds: float) -> void:
+	for ship: int in _muzzle_shots:
+		var shot: Array = _muzzle_shots[ship]
+		shot[2] = float(shot[2]) + maxf(seconds, 0.0)
+		if float(shot[2]) >= float(shot[1]):
+			_muzzles[ship].visible = false
+
+
+## Keeps each lit muzzle light at its muzzle; `poses[i]` is ship `i`'s pose.
+func follow_muzzles(poses: Array[Transform3D]) -> void:
+	for ship: int in _muzzle_shots:
+		if ship < poses.size() and _muzzles[ship].visible:
+			_muzzles[ship].position = poses[ship] * (_muzzle_shots[ship][0] as Vector3)
+
+
+## Ship `ship`'s muzzle light, or null before its first shot.
+func muzzle(ship: int) -> OmniLight3D:
+	return _muzzles.get(ship, null)
+
+
+## Number of muzzle lights made, lit or hidden: at most one per ship.
+func muzzle_count() -> int:
+	return _muzzles.size()
 
 
 func _add_light(light_range: float, energy: float, color: Color) -> void:

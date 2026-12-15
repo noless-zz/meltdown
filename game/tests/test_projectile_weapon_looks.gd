@@ -11,6 +11,8 @@ const OTHER: Dictionary = {
 	"bolt_shape": "capsule", "bolt_length_m": 1.7, "bolt_radius_m": 0.21,
 	"emission_color": [0.1, 0.2, 0.9], "trail_length_m": 5.5, "trail_color": [0.9, 0.1, 0.1],
 	"muzzle_flash_radius_m": 0.33, "spark_color": [0.2, 0.9, 0.2], "impact_flash_radius_m": 2.7,
+	"muzzle_light_color": [0.3, 0.1, 0.7], "muzzle_light_energy": 7.5, "muzzle_light_range_m": 11.0,
+	"muzzle_light_s": 0.45,
 }
 
 
