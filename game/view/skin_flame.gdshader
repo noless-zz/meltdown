@@ -13,6 +13,10 @@
 // glow and never below `energy_floor`, the lowest the look's own flicker
 // reaches. The flame never changes colour and never goes dimmer than the look
 // lets it (SKN-2). `HazardSkin.flame_energy` holds this rule in GDScript.
+//
+// Over that the flame glows at its silhouette in the one hazard warning
+// colour, more solid there than its see-through body
+// (`hazard_outline.gdshaderinc`, #2442). No pack reaches the outline.
 shader_type spatial;
 render_mode blend_mix, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
@@ -36,14 +40,17 @@ uniform sampler2D skin_emission : source_color, filter_linear_mipmap, repeat_ena
 uniform float skin_tile = 1.0;
 
 #include "res://view/skin_object_uv.gdshaderinc"
+#include "res://view/hazard_outline.gdshaderinc"
 
 varying vec3 piece_metres;
 varying vec3 piece_normal;
+varying vec3 piece_half;
 
 void vertex() {
 	vec3 piece_scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	piece_metres = VERTEX * piece_scale;
 	piece_normal = NORMAL / piece_scale;
+	piece_half = 0.5 * piece_scale;
 }
 
 void fragment() {
@@ -59,4 +66,7 @@ void fragment() {
 	METALLIC = metallic;
 	ROUGHNESS = roughness;
 	EMISSION = emission_color * energy;
+	float outline = hazard_outline(NORMAL, VIEW, piece_metres, piece_half);
+	EMISSION = mix(EMISSION, outline_color * outline_energy, outline);
+	ALPHA = mix(ALPHA, 1.0, outline);
 }

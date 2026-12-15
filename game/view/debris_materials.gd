@@ -10,6 +10,12 @@ extends RefCounted
 ## which a skin pack's `hazards` target dresses (#1988); the warnings and the
 ## held shell stay plain materials no pack reaches, so a coming danger and a
 ## cave-in that did not come down look the same under every pack (SKN-2).
+##
+## Those three hazard materials are outlined in the one warning colour of
+## `res://view/hazard_look.json` (`HazardLook`, #2442): the rock and the fire
+## at their silhouette, the slab, which also draws a shut blast door, along its
+## box edges. Still one material per state, so the outline adds no material,
+## draw call or light however many pieces fall (GFX-4); it is steady (CMF-3).
 
 var solid: HazardSkin
 var warn: StandardMaterial3D
@@ -26,6 +32,23 @@ func _init() -> void:
 	slab = HazardSkin.new()
 	slab_warn = _new_material(true)
 	fire = HazardSkin.new(true)
+	outline(HazardLook.load_or_fallback())
+
+
+## Outlines the rock, the slab and the fire with `hazard_look` (`HazardLook`).
+func outline(hazard_look: Dictionary) -> void:
+	for material: HazardSkin in hazard_materials():
+		material.outline_color = hazard_look["outline_color"]
+		material.outline_energy = float(hazard_look["outline_energy"])
+		material.outline_rim = float(hazard_look["rim_width"])
+		material.outline_edge_m = float(hazard_look["edge_width_m"])
+		material.outline_box = material == slab
+
+
+## The materials hazards are drawn with once they are there: the fallen rock,
+## the fallen slab or shut door, and the burning fire.
+func hazard_materials() -> Array[HazardSkin]:
+	return [solid, slab, fire]
 
 
 ## Paints every material from `look`, with the fire glow as at `fire_tick`.

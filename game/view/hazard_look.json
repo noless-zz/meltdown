@@ -1,0 +1,8 @@
+{
+	"outline_color": [1.0, 0.15, 0.7],
+	"outline_energy": 3.0,
+	"rim_width": 0.35,
+	"edge_width_m": 0.12,
+	"min_hue_degrees": 40.0,
+	"min_saturation": 0.2
+}
