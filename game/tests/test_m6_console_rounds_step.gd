@@ -33,7 +33,7 @@ func test_the_step_is_in_the_look_part() -> String:
 	var found: AcceptanceStep = _step()
 	if found == null:
 		return "m6 look has no %s step" % STEP_ID
-	var want: Array[String] = ["final_hash", STEP_ID, "no_script_errors"]
+	var want: Array[String] = ["final_hash", STEP_ID, "canopy_weapons", "no_script_errors"]
 	if found.checks != want:
 		return "the step checks %s" % [found.checks]
 	if found.replay_path != REPLAY:

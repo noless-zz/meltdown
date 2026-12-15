@@ -101,7 +101,7 @@
 		{
 			"id": "console_readouts",
 			"replay": "res://acceptance/replays/slot_choice_replace.replay",
-			"checks": ["final_hash", "ship_alive", "console_readouts", "no_script_errors"],
+			"checks": ["final_hash", "ship_alive", "canopy_weapons", "console_readouts", "no_script_errors"],
 			"expected_hash": 2581100220
 		},
 		{
@@ -116,7 +116,7 @@
 		{
 			"id": "console_rounds",
 			"replay": "res://acceptance/replays/secondary_empty.replay",
-			"checks": ["final_hash", "console_rounds", "no_script_errors"],
+			"checks": ["final_hash", "console_rounds", "canopy_weapons", "no_script_errors"],
 			"expected_hash": 2077032182
 		},
 		{
