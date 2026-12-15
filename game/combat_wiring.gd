@@ -126,7 +126,9 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 			RunWiring.rescued_in(session.sim), run.state.banked.duplicate() if in_run else {}, in_run)
 		panel.show_hold_message(message)
 		console_cues.take(hold_messages, panel.tally_row.tally, delta)
-	ConsoleReadouts.feed(frame, ConsoleReadoutValues.take(ship, panel, gauges, console_cues))
+	var readout_values: ConsoleReadoutValues = ConsoleReadoutValues.take(ship, panel, gauges, console_cues)
+	ConsoleReadouts.feed(frame, readout_values)
+	CanopyWeapons.feed(frame, readout_values)  # The same snapshot beside the aim point (#2450).
 	# Read only (#1919); a new session starts it over (#2234).
 	drop_compare.update(ship, session.current_salvage(), session.sim.part, session.sim.tick, session.sim.get_instance_id())
 	DropCompareView.feed(frame, drop_compare)
