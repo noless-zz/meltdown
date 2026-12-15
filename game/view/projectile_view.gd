@@ -25,6 +25,10 @@ func _init() -> void:
 	load_look()
 
 
+func _process(delta: float) -> void:
+	_lamps.age_muzzles(delta)
+
+
 ## Applies the look file at `path`. A missing or rejected file leaves the default
 ## look, sets `look_error` (returned) and pushes a warning naming the field.
 func load_look(path: String = DEFAULT_LOOK_FILE) -> String:
@@ -105,6 +109,7 @@ func show_projectiles(projectiles: Array[Projectile], alpha: float,
 	_first_seen = seen
 	_offsets = offsets
 	muzzle_flashes.follow(ship_poses)
+	_lamps.follow_muzzles(ship_poses)
 	_lamps.light_nearest(positions, shown, max_lights, light_range, light_energy, emission_color)
 
 
@@ -147,14 +152,15 @@ func _show_trail(bolt_node: MeshInstance3D, weapon: String, flown_m: float) -> v
 
 ## The muzzle offset of a bolt shown for the first time: the muzzle of the
 ## slot that fired it, turned by that ship's pose, or none. Starts that
-## muzzle's flash.
+## muzzle's flash and the ship's muzzle light (#2367).
 func _new_bolt_offset(projectile: Projectile, ship_poses: Array[Transform3D]) -> Vector3:
 	var ship: int = projectile.owner_index
 	if projectile.is_robot_owned() or ship >= ship_poses.size():
 		return Vector3.ZERO
 	var local: Vector3 = muzzles.for_slot(projectile.slot)
-	muzzle_flashes.flash(ship_poses[ship] * local, ship, local,
-		meshes.look(_weapons.get(projectile, ProjectileWeaponLooks.NO_WEAPON))["muzzle_flash_radius_m"])
+	var look: Dictionary = meshes.look(_weapons.get(projectile, ProjectileWeaponLooks.NO_WEAPON))
+	muzzle_flashes.flash(ship_poses[ship] * local, ship, local, look["muzzle_flash_radius_m"])
+	_lamps.fire_muzzle(ship, ship_poses[ship] * local, local, look)
 	return ship_poses[ship].basis * local
 
 

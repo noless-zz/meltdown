@@ -10,7 +10,9 @@ extends RefCounted
 ## (#602): `muzzle_side_m` to each side, `muzzle_drop_m` down and
 ## `muzzle_forward_m` ahead, in the ship's own axes. The drawn bolt closes onto
 ## the simulated line, which starts at the ship's centre, within `converge_m`
-## of flight. Flashes last `*_flash_s` seconds; 0 turns that flash off.
+## of flight. Flashes last `*_flash_s` seconds; 0 turns that flash off. A shot
+## also lights the cockpit and nearby walls for `muzzle_light_s` from a short
+## muzzle light (#2367, LGT-1); 0 turns it off.
 ##
 ## Each weapon may change its bolt under `weapons`, keyed by weapon id (a
 ## robot's bolts use its weapon's id, then `robot`); see `ProjectileWeaponLooks`.
@@ -31,6 +33,7 @@ const KEYS: Array[String] = [
 	"spark_count", "spark_speed_mps", "spark_s", "spark_color",
 	"scorch_radius_m", "scorch_fade_s", "scorch_color",
 	"hit_color", "hit_flash_radius_m", "hit_flash_s", "hit_spark_count", "hit_spark_color",
+	"muzzle_light_color", "muzzle_light_energy", "muzzle_light_range_m", "muzzle_light_s",
 ]
 ## The keys the file had before #1309.
 const FIRST_KEYS: Array[String] = [
@@ -41,7 +44,7 @@ const FIRST_KEYS: Array[String] = [
 ]
 ## Keys holding [red, green, blue].
 const COLOR_KEYS: Array[String] = ["emission_color", "impact_color", "trail_color", "spark_color",
-	"scorch_color", "hit_color", "hit_spark_color"]
+	"scorch_color", "hit_color", "hit_spark_color", "muzzle_light_color"]
 ## Keys that must hold a whole number.
 const WHOLE_KEYS: Array[String] = ["max_lights", "spark_count", "hit_spark_count"]
 ## Keys holding one of a list of names: the allowed names.
@@ -84,10 +87,15 @@ const RANGES: Dictionary[String, Array] = {
 	"hit_flash_s": [0.0, 1.0],
 	"hit_spark_count": [0, 32],
 	"hit_spark_color": [0.0, 1.0],
+	"muzzle_light_color": [0.0, 1.0],
+	"muzzle_light_energy": [0.0, 16.0],
+	"muzzle_light_range_m": [0.5, 30.0],
+	# Short, so it reads as a shot leaving and never as a light left on.
+	"muzzle_light_s": [0.0, 0.5],
 }
 
 ## The look used for a missing file or key: the look before #1309, with no
-## trail, sparks or scorch, and robot hits flashed like wall hits.
+## trail, sparks, scorch or muzzle light, and robot hits flashed like wall hits.
 const DEFAULTS: Dictionary[String, Variant] = {
 	"bolt_length_m": 0.6,
 	"bolt_radius_m": 0.03,
@@ -119,6 +127,10 @@ const DEFAULTS: Dictionary[String, Variant] = {
 	"hit_flash_s": 0.15,
 	"hit_spark_count": 0,
 	"hit_spark_color": Color(0.6, 0.85, 1.0),
+	"muzzle_light_color": Color(1.0, 0.55, 0.15),
+	"muzzle_light_energy": 2.0,
+	"muzzle_light_range_m": 5.0,
+	"muzzle_light_s": 0.0,
 }
 
 
