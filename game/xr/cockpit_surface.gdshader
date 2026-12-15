@@ -35,6 +35,15 @@
 // the glow. Each is read only when its `skin_use_` flag is set; with none set,
 // as under the pack `default`, the surface draws exactly as before.
 //
+// Since #2374 the structure also takes the home base's plating and wear
+// (`hub_room_wear.gdshaderinc`, GFX-2), so ship, base and mine read as one
+// world: the same noise at the same sizes darkens and roughens worn patches,
+// and the long edges (`edge_axis`) wear to bare metal in a band as wide as the
+// base's. The patches are laid in the cockpit's own space, so they run on
+// across the cells. The cockpit's own panel lines stand in for the base's
+// seams. A skin pack's colour and roughness stand in for the surface's own
+// under the plating, as on the base. With both values 0 nothing changes.
+//
 // Not fogged: the cockpit is inside the ship, like the status panel.
 shader_type spatial;
 render_mode blend_mix, cull_disabled, fog_disabled, shadows_disabled;
@@ -65,6 +74,9 @@ uniform float bolt_height_m = 0.0;
 // Share of the surface worn toward bare metal, and the size of a worn patch.
 uniform float wear = 0.0;
 uniform float wear_scale_m = 0.05;
+// The base's plating (#2374): its `wear` and `edge`, 0..1 (`CockpitFinish`).
+uniform float plating_wear = 0.0;
+uniform float plating_edge = 0.0;
 // The dash: each instance's colour scales the base colour, and its custom
 // data is the colour of the lamp it carries (`CockpitDash`).
 uniform bool instance_tint = false;
@@ -79,9 +91,12 @@ uniform sampler2D skin_emission : source_color, filter_linear_mipmap, repeat_ena
 uniform float skin_tile = 0.5;
 
 #include "res://view/skin_object_uv.gdshaderinc"
+#include "res://xr/cockpit_plating.gdshaderinc"
 
 // How bright a dash lamp glows; it lights nothing else (GFX-4).
 const float LAMP_ENERGY = 1.5;
+// Width of the bare band along a worn edge, metres: the base's `EDGE_M`.
+const float PLATING_EDGE_M = 0.025;
 
 varying vec2 face_uv;
 varying vec2 face_size;
@@ -198,6 +213,29 @@ void fragment() {
 		color *= 1.0 + 0.35 * worn;
 		rough = mix(rough, rough * 0.45, worn);
 		metal = mix(metal, 1.0, worn * 0.6);
+	}
+	if (plating_wear > 0.0 || plating_edge > 0.0) {
+		// The point in the cockpit's own space: in fragment() MODEL_MATRIX is
+		// the part node's transform (see the skin above), a rotation and an
+		// offset, so its transpose undoes the rotation without an inverse.
+		vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 p = transpose(mat3(MODEL_MATRIX)) * (world - MODEL_MATRIX[3].xyz);
+		float n = plating_noise(p * 2.1) * 0.7 + plating_noise(p * 8.3) * 0.3;
+		float worn = plating_wear > 0.0 ? smoothstep(1.0 - plating_wear - 0.12, 1.0 - plating_wear + 0.12, n) : 0.0;
+		float bare = 0.0;
+		if (plating_edge > 0.0) {
+			vec2 to_edge = min(face_uv, 1.0 - face_uv) * face_size;
+			float along = min(mix(1e3, to_edge.x, edge_axis.x), mix(1e3, to_edge.y, edge_axis.y));
+			// A rim or pillar can be narrower than two of the base's bands;
+			// it keeps a fifth of its width either side, not a bare face.
+			float across = min(mix(1e3, face_size.x, edge_axis.x), mix(1e3, face_size.y, edge_axis.y));
+			float band = min(PLATING_EDGE_M, 0.2 * across);
+			float blur = max(fwidth(along), 1e-4);
+			bare = plating_edge * (1.0 - smoothstep(band - blur, band + blur, along));
+		}
+		color = mix(color * mix(1.0, 0.8, worn), max(color * 1.7, vec3(0.55)), bare);
+		metal = mix(metal, 0.85, bare);
+		rough = clamp(mix(rough + 0.18 * worn, 0.3, bare), 0.05, 1.0);
 	}
 	if (seam_depth_m > 0.0 || bolt_height_m > 0.0) {
 		// A height in metres: seams pressed in with a bevel as wide as the
