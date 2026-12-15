@@ -15,6 +15,11 @@ const PLATE_PAD_M: float = 0.001
 ## the plates and heights to what the label draws.
 const WRAP_FLAGS: int = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 
+## How many times a card word's text was actually assigned, for the tests
+## (#2405): `Label3D` rebuilds its glyphs on every assignment, so a step that
+## changes nothing on the card must assign none.
+static var texts_set: int = 0
+
 
 ## A label of `font_size` in `color` named `part`, hidden, with its plate; a
 ## `wraps` label wraps at its width and hangs from its top.
@@ -44,14 +49,9 @@ static func label(part: String, color: Color, wraps: bool, screen: Dictionary, f
 ## wide; the height it takes, one line at least.
 static func wrapped(label: Label3D, text: String, left: float, top: float, width: float, screen: Dictionary) -> float:
 	label.visible = true
-	if label.text != text:
-		label.text = text  # Label3D rebuilds its glyphs on every assignment.
-	var pixel: float = screen["pixel_size"]
-	label.width = width / pixel
-	var font: Font = ThemeDB.fallback_font
-	var height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, label.width, label.font_size, -1,
-		WRAP_FLAGS).y * pixel
-	height = maxf(height, line_m(screen, label.font_size))
+	_set_text(label, text)
+	label.width = width / float(screen["pixel_size"])
+	var height: float = height_of(text, width, screen, label.font_size)
 	# A left-aligned Label3D starts its lines at its own origin, whatever its
 	# width (#1713): placed at the box's middle, the words ran half a box past
 	# its right edge and out of the screen.
@@ -65,13 +65,24 @@ static func wrapped(label: Label3D, text: String, left: float, top: float, width
 ## Writes `text` on one-line `label` with its left edge at `left` and its middle at `y`.
 static func put(label: Label3D, text: String, left: float, y: float, screen: Dictionary) -> void:
 	label.visible = true
-	if label.text != text:
-		label.text = text
+	_set_text(label, text)
 	var across: float = width(text, screen, label.font_size)
 	label.position = Vector3(left + across * 0.5, y, TEXT_Z_M)
 	var plate: Node3D = label.get_node("Plate") as Node3D
 	plate.position = Vector3(0.0, 0.0, PLATE_Z_M - TEXT_Z_M)
 	plate.scale = Vector3(across + PLATE_PAD_M * 2.0, line_m(screen, label.font_size) + PLATE_PAD_M * 2.0, HubIcon.THICK_M)
+
+
+## How tall `text` wraps `width` metres wide at `font_size`, one line at
+## least: what `wrapped` gives, without touching a label, so the card can
+## measure what it gives up before it lays anything (#2405).
+static func height_of(text: String, width: float, screen: Dictionary, font_size: int) -> float:
+	var pixel: float = screen["pixel_size"]
+	# Rounded as `Label3D.width` stores it, so a line breaks here where it breaks on the label.
+	var across: float = PackedFloat32Array([width / pixel])[0]
+	var height: float = ThemeDB.fallback_font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, across,
+		font_size, -1, WRAP_FLAGS).y * pixel
+	return maxf(height, line_m(screen, font_size))
 
 
 ## How wide `text` is at `font_size`, metres.
@@ -83,3 +94,9 @@ static func width(text: String, screen: Dictionary, font_size: int) -> float:
 ## One line at `font_size`, metres.
 static func line_m(screen: Dictionary, font_size: int) -> float:
 	return ThemeDB.fallback_font.get_height(font_size) * float(screen["pixel_size"])
+
+
+static func _set_text(label: Label3D, text: String) -> void:
+	if label.text != text:
+		label.text = text  # Label3D rebuilds its glyphs on every assignment.
+		texts_set += 1
