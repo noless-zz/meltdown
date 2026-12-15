@@ -1,0 +1,12 @@
+{
+	"capacity": 24,
+	"margin": 1.4,
+	"min_degrees": 1.5,
+	"corner_share": 0.28,
+	"line_share": 0.07,
+	"target_scale": 1.35,
+	"fade_start_m": 30.0,
+	"fade_end_m": 90.0,
+	"color": [1.0, 0.62, 0.18, 0.9],
+	"target_color": [1.0, 0.2, 0.15, 1.0]
+}

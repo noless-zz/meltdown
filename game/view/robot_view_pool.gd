@@ -47,6 +47,18 @@ func thruster_material(index: int) -> StandardMaterial3D:
 	return _thruster_materials[index]
 
 
+## Whether the robot at `index` was drawn on the last frame: in the eye's cone
+## and a box the level draws. What `RobotBrackets` marks (#2446).
+func is_drawn(index: int) -> bool:
+	return index >= 0 and index < _nodes.size() and _nodes[index].visible
+
+
+## The transform last written to node `index`: the drawn pose, scaled by the
+## robot's drawn size.
+func drawn_transform(index: int) -> Transform3D:
+	return _posed[index]
+
+
 ## The body material of the robot node at `index`, for tests; see `RobotSkin`.
 func body_material(index: int) -> ShaderMaterial:
 	return _body_materials[index]
