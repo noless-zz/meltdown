@@ -10,7 +10,7 @@ extends RefCounted
 ## debris and fire (#1988, part 3e), and the exit, the iris's blades and the
 ## sign's ring (#1989, part 3f), and the miners, their pods in the mine and
 ## the crew figures at the base (#1990, part 3g), and the home base's props
-## (#1991, part 3h).
+## (#1991, part 3h), and the mine rooms' large props (#2451).
 ##
 ##     {"max_pack_bytes": int, "min_texture_px": int, "max_texture_px": int,
 ##      "max_tile_seam_excess": float,
@@ -62,6 +62,10 @@ extends RefCounted
 ## rim and every unmarked piece sharing a marked one's material are drawn as
 ## before, and a pack may give it no values, since a value would reach every
 ## piece of that material (#1991, `HubRoomSkin`).
+## The `mine_props` target dresses the mine rooms' girders, pipes, machinery
+## and rock outcrops (`RoomPropMeshes`, #2451), laid in each prop's own space:
+## a pack may give it no values, since one value would paint the steel, the
+## painted metal and the rock of `view/room_props.json` alike.
 
 const DEFAULT_FILE: String = "res://data/skins/slots.json"
 
@@ -77,9 +81,10 @@ const TEXTURE_KINDS: Array[String] = ["albedo", "normal", "roughness", "emission
 ## machine's housing and pipes (#1985), the guns and shots (#1986) and the
 ## component heaps and the salvage ring (#1987), the meltdown debris and
 ## fire (#1988), the exit iris and sign (#1989), the miners' pods and the
-## crew's suits (#1990) and the home base's props (#1991).
+## crew's suits (#1990), the home base's props (#1991) and the mine rooms'
+## props (#2451).
 const MATERIALS: Array[String] = ["mine_wall", "cockpit", "ship_hull", "base_room", "robot", "reactor", "weapon",
-		"pickup", "hazard", "exit", "miner", "base_prop"]
+		"pickup", "hazard", "exit", "miner", "base_prop", "mine_prop"]
 ## The material whose targets take a whole wall theme as their values.
 const VALUES_MATERIAL: String = "mine_wall"
 ## The materials whose targets take textures only, never values: their
@@ -88,8 +93,9 @@ const VALUES_MATERIAL: String = "mine_wall"
 ## and its shot's own colours, each component kind's and the ring's glow, and
 ## a hazard's warning tint and a fire's colour, the exit sign's colour, a
 ## crew role's suit colour, and the unmarked base pieces that share a prop's
-## material.
-const TEXTURES_ONLY: Array[String] = ["robot", "reactor", "weapon", "pickup", "hazard", "exit", "miner", "base_prop"]
+## material, and the mine props' three materials, which one value would merge.
+const TEXTURES_ONLY: Array[String] = ["robot", "reactor", "weapon", "pickup", "hazard", "exit", "miner", "base_prop",
+		"mine_prop"]
 
 const LIMIT_KEYS: Array[String] = ["max_pack_bytes", "min_texture_px", "max_texture_px"]
 

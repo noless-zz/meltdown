@@ -61,6 +61,6 @@ func test_a_full_pack_with_the_base_props_fits_the_budget() -> String:
 	var base_props: int = SkinPack.texture_bytes(256) * 4
 	if total > int(list["max_pack_bytes"]):
 		return "a full pack needs %d bytes, over %d" % [total, list["max_pack_bytes"]]
-	# 57.3 MiB of the 64 MiB budget with the base props (#1991); the base props' four 256 px images are 1.3 MiB.
-	return "" if total == 60118340 and base_props == 1398100 \
+	# 58.7 MiB of the 64 MiB budget with the base props (#1991); the base props' four 256 px images are 1.3 MiB.
+	return "" if total == 61516440 and base_props == 1398100 \
 			else "a full pack needs %d bytes (base_props %d); update the pinned figures and docs/skins.md" % [total, base_props]

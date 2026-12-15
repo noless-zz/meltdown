@@ -20,11 +20,11 @@ const SIZE_PX: int = 512
 ## floor (#1954), the mine walls (#1955), the robots (#1984), the reactor
 ## (#1985), the guns and shots (#1986), the other pickups (#1987), the
 ## hazards (#1988), the exit (#1989), the miners (#1990), the base's
-## props (#1991) and the cockpit (#2026).
+## props (#1991), the cockpit (#2026) and the mine rooms' props (#2451).
 const TARGETS: Array[String] = [Skins.WALL_TARGET, Skins.BASE_WALLS_TARGET, Skins.BASE_FLOOR_TARGET,
 		Skins.ROBOTS_TARGET, Skins.REACTOR_TARGET, Skins.WEAPONS_TARGET, Skins.PICKUPS_TARGET,
 		Skins.HAZARDS_TARGET, Skins.EXIT_TARGET, Skins.MINERS_TARGET, Skins.BASE_PROPS_TARGET,
-		Skins.COCKPIT_TARGET]
+		Skins.COCKPIT_TARGET, Skins.MINE_PROPS_TARGET]
 const GROUND: Color = Color(0.85, 0.85, 0.82)
 const ARROW: Color = Color(0.8, 0.1, 0.08)
 const LETTER: Color = Color(0.08, 0.15, 0.75)

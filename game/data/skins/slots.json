@@ -82,6 +82,12 @@
 			"tile_m": 0.5,
 			"texture_px": 256,
 			"textures": ["albedo", "normal", "roughness", "emission"]
+		},
+		"mine_props": {
+			"material": "mine_prop",
+			"tile_m": 1.0,
+			"texture_px": 256,
+			"textures": ["albedo", "normal", "roughness", "emission"]
 		}
 	}
 }

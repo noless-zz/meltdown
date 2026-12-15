@@ -13,7 +13,8 @@ extends RefCounted
 ##        "camera": {"position": [x, y, z], "look_at": [x, y, z], "fov_deg": float},
 ##        "cockpit_preset": 1..4,
 ##        "lightings": ["normal", "emergency"],
-##        "props": [<a SkinPreviewProps prop>, ...]}]}
+##        "props": [<a SkinPreviewProps prop>, ...],
+##        "room_modules": ["<room_props.json module id>" | "", ...]}]}
 ##
 ## `mine` views stand in a level drawn from `mine_boxes` (a tunnel and a room),
 ## `base` views in the home base room, in the room's own space (its origin is
@@ -25,6 +26,10 @@ extends RefCounted
 ## list only `normal`. `fov_deg` is optional. `props` (optional, mine views
 ## only, #1816) places a hazard, a pickup or a robot, drawn as in the game, so
 ## their readability under a pack can be judged (SKN-2, `SkinPreviewProps`).
+## `room_modules` (optional, mine views only, #2451) names, for each of
+## `mine_boxes` in order, the room module of `view/room_props.json` whose
+## first part dresses that box, or "" for none: the game's own `LevelView`
+## then draws the room's large props there, shrunk to fit as in a run.
 
 const DEFAULT_FILE: String = "res://data/skins/preview_views.json"
 const PLACE_MINE: String = "mine"
@@ -34,14 +39,15 @@ const NORMAL: String = "normal"
 const EMERGENCY: String = "emergency"
 const LIGHTINGS: Array[String] = [NORMAL, EMERGENCY]
 const DEFAULT_FOV_DEG: float = 70.0
-const VIEW_KEYS: Array[String] = ["id", "place", "targets", "camera", "cockpit_preset", "lightings", "props"]
+const VIEW_KEYS: Array[String] = ["id", "place", "targets", "camera", "cockpit_preset", "lightings", "props",
+		"room_modules"]
 const MAX_COCKPIT_PRESET: int = 4
 
 
 ## The parsed file: {"emergency_seconds": float, "mine_boxes": Array[BoxBounds],
 ## "views": [{"id", "place", "targets": Array[String], "camera": Transform3D,
 ## "fov_deg", "cockpit_preset" (0 for none), "lightings": Array[String],
-## "props": Array[Dictionary]}]}, or
+## "props": Array[Dictionary], "room_modules": Array[String]}]}, or
 ## {"error"} naming the field. `targets` must name targets of `slots_list`
 ## (`SkinSlots.parse`).
 static func parse(text: String, slots_list: Dictionary) -> Dictionary:
@@ -68,6 +74,8 @@ static func parse(text: String, slots_list: Dictionary) -> Dictionary:
 			return {"error": "views[%d]: %s" % [index, view]}
 		if ids.has(view["id"]):
 			return {"error": "views[%d]: id \"%s\" is used twice" % [index, view["id"]]}
+		if (view["room_modules"] as Array).size() > (boxes as Array).size():
+			return {"error": "views[%d]: \"room_modules\" names more rooms than \"mine_boxes\" has boxes" % index}
 		ids.append(view["id"])
 		views.append(view)
 	return {"emergency_seconds": float(seconds), "mine_boxes": boxes, "views": views}
@@ -121,9 +129,30 @@ static func _view(raw: Variant, known: Dictionary) -> Variant:
 	var props: Variant = SkinPreviewProps.parse(data.get("props"))
 	if props is String:
 		return props
+	if data.has("room_modules") and data["place"] != PLACE_MINE:
+		return "\"room_modules\" are only for a mine view"
+	var modules: Variant = _room_modules(data.get("room_modules"))
+	if modules is String:
+		return modules
 	return {"id": String(data["id"]), "place": String(data["place"]), "targets": targets,
 		"camera": camera["transform"], "fov_deg": camera["fov_deg"], "cockpit_preset": preset,
-		"lightings": lightings, "props": props}
+		"lightings": lightings, "props": props, "room_modules": modules}
+
+
+## The module ids of `raw` (a view's "room_modules", or null for none), each
+## "" or a module of the shipped `RoomProps` file; or a String naming the problem.
+static func _room_modules(raw: Variant) -> Variant:
+	var modules: Array[String] = []
+	if raw == null:
+		return modules
+	if typeof(raw) != TYPE_ARRAY:
+		return "\"room_modules\" must be a list"
+	var known: RoomProps = RoomProps.load_file()
+	for id: Variant in raw:
+		if typeof(id) != TYPE_STRING or (id != "" and not known.modules.has(id)):
+			return "\"room_modules\": \"%s\" is not a module of %s" % [str(id), RoomProps.DEFAULT_FILE]
+		modules.append(String(id))
+	return modules
 
 
 static func _camera(raw: Variant) -> Variant:
