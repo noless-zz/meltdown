@@ -20,6 +20,9 @@ var look: Dictionary = AimReticleLook.FALLBACK
 var on_target: bool = false
 ## The ring's distance from the ship after the last `show_aim`, in metres.
 var shown_distance: float = 0.0
+## The index in the last `show_aim`'s robots of the one the ring sits on, or -1
+## (#2446): the robot whose bracket stands out.
+var target_index: int = -1
 
 var _ring: MeshInstance3D = null
 var _material: StandardMaterial3D = null
@@ -63,8 +66,8 @@ func show_aim(pose: Transform3D, gun_direction: Vector3, robots: Array[RobotStat
 		weapon_range: float = 0.0) -> void:
 	visible = true
 	var along: Vector3 = AimReticle.aim_axis(pose, gun_direction)
-	var target: float = AimReticle.target_distance(pose.origin, along, robots, weapon_range,
-		float(look["cone_degrees"]))
+	target_index = AimReticle.target_of(pose.origin, along, robots, weapon_range, float(look["cone_degrees"]))
+	var target: float = robots[target_index].position.distance_to(pose.origin) if target_index >= 0 else -1.0
 	on_target = target > 0.0
 	shown_distance = target if on_target else float(look["distance_m"])
 	var at: Transform3D = AimReticle.placed(pose, gun_direction, shown_distance)
@@ -100,9 +103,18 @@ static func aim_axis(pose: Transform3D, gun_direction: Vector3) -> Vector3:
 ## -1 when there is none.
 static func target_distance(origin: Vector3, along: Vector3, robots: Array[RobotState],
 		weapon_range: float, cone_degrees: float) -> float:
+	var index: int = AimReticle.target_of(origin, along, robots, weapon_range, cone_degrees)
+	return robots[index].position.distance_to(origin) if index >= 0 else -1.0
+
+
+## The index in `robots` of the robot `target_distance` measures to, or -1.
+static func target_of(origin: Vector3, along: Vector3, robots: Array[RobotState],
+		weapon_range: float, cone_degrees: float) -> int:
 	var best: float = -1.0
+	var best_index: int = -1
 	var limit: float = deg_to_rad(cone_degrees)
-	for robot: RobotState in robots:
+	for index: int in robots.size():
+		var robot: RobotState = robots[index]
 		if not robot.is_alive():
 			continue
 		var offset: Vector3 = robot.position - origin
@@ -111,7 +123,8 @@ static func target_distance(origin: Vector3, along: Vector3, robots: Array[Robot
 			continue
 		if best < 0.0 or length < best:
 			best = length
-	return best
+			best_index = index
+	return best_index
 
 
 ## The ring's transform: `distance` metres from the ship along the guns, its

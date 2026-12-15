@@ -14,6 +14,8 @@ extends RefCounted
 var projectile_view: ProjectileView = null
 ## The robots, beside the bolts once `attach` has run, null before.
 var robot_view: RobotView = null
+## A bracket on every robot in view, the aim target's standing out (#2446).
+var robot_brackets: RobotBrackets = null
 ## The floating parts, beside the robots once `attach` has run, null before.
 var salvage_view: SalvageView = null
 ## The rings that show when a part is within reach (#600), beside the parts.
@@ -68,6 +70,8 @@ func attach(world: Node3D) -> void:
 	world.add_child(projectile_view)
 	robot_view = RobotView.new()
 	world.add_child(robot_view)
+	robot_brackets = RobotBrackets.new()
+	world.add_child(robot_brackets)
 	salvage_view = SalvageView.new()
 	world.add_child(salvage_view)
 	salvage_ring = SalvageRing.new()
@@ -163,6 +167,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 		weapon_range(session.current_ship()))
 	robot_view.show_robots(session.previous_robots(), session.current_robots(),
 		session.interpolation_fraction)
+	RobotBrackets.feed(robot_brackets, robot_view, session.current_robots(), aim_reticle.target_index, camera)
 	salvage_view.show_salvage(session.previous_salvage(), session.current_salvage(),
 		session.interpolation_fraction)
 	# The rules are fixed before the first tick; reading them writes nothing.
