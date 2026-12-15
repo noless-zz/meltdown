@@ -54,6 +54,9 @@ var boxes: VisibleBoxes = null
 var view_cone: ViewCone = null
 ## Robots posed and painted on the last `show_robots`; read by tests.
 var updated_last: int = 0
+## Of those, the robots whose transform or paint changed and was written (#2411).
+var posed_last: int = 0
+var painted_last: int = 0
 var _bursts: RobotBursts = RobotBursts.new()
 var _tracker: RobotHitTracker = RobotHitTracker.new()
 
@@ -124,6 +127,8 @@ func show_robots(previous: Array[RobotState], current: Array[RobotState], alpha:
 	var blend: float = clampf(alpha, 0.0, 1.0)
 	_tracker.observe(previous, current, now)
 	updated_last = 0
+	posed_last = 0
+	painted_last = 0
 	while _nodes.size() < current.size():
 		_add_node()
 	for index: int in current.size():
@@ -150,12 +155,20 @@ func show_robots(previous: Array[RobotState], current: Array[RobotState], alpha:
 		var to_rotation: Quaternion = robot.orientation.orthonormalized().get_rotation_quaternion()
 		var rotation: Quaternion = from_rotation.slerp(to_rotation, blend)
 		var leaned: Basis = RobotTells.drawn_basis(rotation, robot, look["tell"])
-		node.transform = Transform3D(leaned.scaled(Vector3.ONE * size), drawn_at)
+		_pose(index, Transform3D(leaned.scaled(Vector3.ONE * size), drawn_at))
 		var hull_fraction: float = robot.hull / robot.def.hull if robot.def.hull > 0.0 else 1.0
-		_paint(index, look, RobotHitTracker.glow(_effects, hull_fraction, _tracker.since_hit(index, now), now,
-				RobotHitTracker.windup_fraction(robot)), robot.awake, RobotTells.eye_share(robot, look["tell"]))
-		RobotFinish.paint_thruster(_thruster_materials[index], look["emission_color"],
-				RobotFinish.thrust_energy(look["thrust"], robot.velocity.length()))
+		# A still, unhurt robot keeps its paint: only a changed value is written (#2411).
+		var paint: Vector4 = Vector4(RobotHitTracker.flash_share(_effects, _tracker.since_hit(index, now)),
+				RobotHitTracker.brightness(_effects, hull_fraction, now), RobotHitTracker.windup_fraction(robot),
+				RobotTells.eye_share(robot, look["tell"]) if robot.awake else -1.0)
+		if paint != _painted[index]:
+			_painted[index] = paint
+			painted_last += 1
+			_paint(index, look, paint)
+		var thrust: float = RobotFinish.thrust_energy(look["thrust"], robot.velocity.length())
+		if thrust != _thrusted[index]:
+			_thrusted[index] = thrust
+			RobotFinish.paint_thruster(_thruster_materials[index], look["emission_color"], thrust)
 		node.visible = true
 	for index: int in range(current.size(), _nodes.size()):
 		_nodes[index].visible = false
@@ -204,6 +217,8 @@ func _build_parts(index: int, id: String, look: Dictionary) -> void:
 	if not _merged.has(id):
 		_merged[id] = RobotPartsMesh.build(look, _mesh)
 	root.mesh = _merged[id]
+	_painted[index] = Vector4(NAN, NAN, NAN, NAN)  # The new look's colours paint afresh.
+	_thrusted[index] = NAN
 	var roles: Array[String] = RobotPartsMesh.roles(look)
 	for surface: int in roles.size():
 		root.set_surface_override_material(surface, _role_material(index, roles[surface]))
@@ -219,16 +234,28 @@ func _role_material(index: int, role: String) -> Material:
 	return _body_materials[index]
 
 
-## `eye_share` (0..1) scales an awake eye, from `RobotTells.eye_share`.
-func _paint(index: int, look: Dictionary, glow: Dictionary, awake: bool, eye_share: float = 1.0) -> void:
+## Writes `transform` to node `index` only when it differs from the last one
+## written: a write tells the node and the renderer even when nothing moved.
+func _pose(index: int, transform: Transform3D) -> void:
+	if transform == _posed[index]:
+		return
+	_posed[index] = transform
+	_nodes[index].transform = transform
+	posed_last += 1
+
+
+## Paints node `index` drawn as `look` with `paint`: the hit flash, the body's
+## brightness and the wind-up (0..1 each, `RobotHitTracker`), and the eye's
+## share when awake (`RobotTells.eye_share`) or below 0 while asleep.
+func _paint(index: int, look: Dictionary, paint: Vector4) -> void:
 	var base: Color = look["emission_color"]
-	var flash: float = glow["flash"]
+	var flash: float = paint.x
 	var flash_color: Color = _effects["hit_flash_color"]
 	# The glow grows over the wind-up, so the pilot sees a burst coming (#612).
-	var windup: float = float(glow["windup"]) * float(_effects["windup_energy"])
-	RobotSkin.paint(_body_materials[index], base, float(glow["brightness"]), flash, flash_color,
+	var windup: float = paint.z * float(_effects["windup_energy"])
+	RobotSkin.paint(_body_materials[index], base, paint.y, flash, flash_color,
 			1.0 + FLASH_ENERGY * flash + windup)
 	var eye: Color = look["eye_color"]
-	_eye_materials[index].emission = eye * eye_share if awake else eye * ASLEEP_EYE
+	_eye_materials[index].emission = eye * paint.w if paint.w >= 0.0 else eye * ASLEEP_EYE
 	_eye_materials[index].albedo_color = _eye_materials[index].emission
 	_eye_materials[index].emission_energy_multiplier = 1.0 + 2.0 * windup
