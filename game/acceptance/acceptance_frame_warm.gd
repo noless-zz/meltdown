@@ -9,6 +9,9 @@ extends RefCounted
 ## weapon effects, robots, salvage, pickup marks). The pieces sit behind the
 ## fade overlay, which is held black while they show, so the pilot sees a
 ## short fade and the step's settle frames take any first-use compile.
+## On a preset with the climb view a picture viewport made like the climb
+## view's draws the pieces as well, for the pipelines only it uses
+## (`AcceptancePictureWarm`, #2378).
 ## After `warm_frames` frames the pieces go and the fade is the scene's again.
 ##
 ## The settings are a data file (ARC-4). A unit test pins that the warm-up
@@ -21,6 +24,7 @@ const KEYS: Array[String] = ["warm_frames", "distance_m", "piece_m"]
 const MOST_FRAMES: int = 600
 const CAMERA_PATH: String = "XRRig/Camera"
 const MEASUREMENT_KEY: String = "warmed_kinds"
+const PICTURE_KEY: String = "warmed_climb_view"
 
 var warm_frames: int = 0
 ## How far in front of the eyes the pieces sit: past the fade overlay.
@@ -31,6 +35,10 @@ var error: String = ""
 var node: MaterialWarm = null
 ## Kinds warmed, once started.
 var kinds: int = 0
+## The climb view's picture while it draws the pieces; null without one.
+var picture: AcceptancePictureWarm = null
+## Whether a picture was warmed too, once started.
+var warmed_picture: bool = false
 
 var _frames_left: int = 0
 var _started: bool = false
@@ -78,6 +86,8 @@ func after_tick(main: Node) -> void:
 	var fade: FadeOverlay = main.get("fade_overlay") as FadeOverlay
 	if fade != null:
 		fade.set_alpha(1.0)  # `main.advance_frame` sets the scene's own fade again next frame.
+	if picture != null:
+		picture.follow()
 	_frames_left -= 1
 	if _frames_left <= 0:
 		end()
@@ -90,6 +100,9 @@ func warming() -> bool:
 
 ## Takes the pieces away, once.
 func end() -> void:
+	if picture != null:
+		picture.end()
+		picture = null
 	if node != null:
 		if node.is_inside_tree():
 			node.queue_free()
@@ -101,6 +114,7 @@ func end() -> void:
 ## Adds what was warmed to `measurements`.
 func report(measurements: Dictionary) -> void:
 	measurements[MEASUREMENT_KEY] = kinds if error == "" else error
+	measurements[PICTURE_KEY] = warmed_picture
 
 
 ## A warm-up of everything `main` draws and the samples, not yet placed.
@@ -122,4 +136,7 @@ func _start(main: Node) -> void:
 	node.build(distance_m, piece_m)
 	kinds = node.kinds.size()
 	camera.add_child(node)
+	var comfort: ComfortWiring = main.get("comfort") as ComfortWiring
+	picture = AcceptancePictureWarm.start(main, camera, comfort.preset if comfort != null else null)
+	warmed_picture = picture != null
 	_frames_left = warm_frames

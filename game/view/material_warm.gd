@@ -13,8 +13,10 @@ extends Node3D
 ## `ShaderMaterial`, its shader), its next pass, the mesh's vertex format and
 ## whether it is drawn instanced. Two surfaces of one kind compile once, so one
 ## piece each is enough. A piece shares the source's mesh and material and is
-## scaled down to `piece_m`; `HubWarm`'s labels and the reactor's particles
-## are not surfaces of this kind and are left out.
+## scaled down to `piece_m`. A `Label3D` builds its material from its own
+## switches, so a label is a kind of its own and its piece is a small label
+## with the same switches (`LabelWarm`, #2378). The reactor's particles are
+## not surfaces of this kind and are left out.
 ##
 ## Presentation only (ARC-3, MP-2): it reads the scene's nodes and adds its own.
 
@@ -23,7 +25,8 @@ const PIECES_PER_ROW: int = 12
 ## The `BaseMaterial3D` properties that do not change its shader.
 const NOT_SHADER: Array[String] = ["render_priority", "resource_local_to_scene"]
 
-## Kind to [material, mesh, source multimesh or null, layers, cast_shadow], in the order found.
+## Kind to [material, mesh, source multimesh or null, layers, cast_shadow], in the order found;
+## for a label, [its `LabelWarm.settings_of`, null, null, layers, cast_shadow].
 var kinds: Dictionary[String, Array] = {}
 
 
@@ -61,24 +64,34 @@ func build(distance_m: float, piece_m: float) -> void:
 	var index: int = 0
 	for kind: String in kinds:
 		var entry: Array = kinds[kind]
-		var piece: GeometryInstance3D = _piece(entry[0], entry[1], entry[2])
-		var mesh: Mesh = entry[1]
-		var size: float = maxf(mesh.get_aabb().get_longest_axis_size(), 0.000001)
 		var column: int = index % PIECES_PER_ROW
 		var row: int = index / PIECES_PER_ROW
 		var at: Vector3 = Vector3((column - PIECES_PER_ROW / 2.0) * piece_m * 1.5, (row - 2) * piece_m * 1.5,
 			-distance_m)
-		var basis: Basis = Basis.IDENTITY.scaled(Vector3.ONE * piece_m / size)
-		if piece is MultiMeshInstance3D:
-			(piece as MultiMeshInstance3D).multimesh.set_instance_transform(0, Transform3D(basis, Vector3.ZERO))
-			piece.position = at
-		else:
-			piece.transform = Transform3D(basis, at)
+		var piece: GeometryInstance3D = _placed_piece(entry, at, piece_m)
 		piece.layers = entry[3]
 		piece.cast_shadow = entry[4]
 		piece.name = "Piece%d" % index
 		add_child(piece)
 		index += 1
+
+
+## The piece for one kind's `entry`, `piece_m` across at `at`.
+static func _placed_piece(entry: Array, at: Vector3, piece_m: float) -> GeometryInstance3D:
+	var mesh: Mesh = entry[1]
+	if mesh == null:
+		var label: Label3D = LabelWarm.piece(entry[0], piece_m)  # Sized by its pixel size; turns to the camera.
+		label.position = at
+		return label
+	var piece: GeometryInstance3D = _piece(entry[0], mesh, entry[2])
+	var size: float = maxf(mesh.get_aabb().get_longest_axis_size(), 0.000001)
+	var basis: Basis = Basis.IDENTITY.scaled(Vector3.ONE * piece_m / size)
+	if piece is MultiMeshInstance3D:
+		(piece as MultiMeshInstance3D).multimesh.set_instance_transform(0, Transform3D(basis, Vector3.ZERO))
+		piece.position = at
+	else:
+		piece.transform = Transform3D(basis, at)
+	return piece
 
 
 ## The kind of `material` drawn on `mesh`'s `surface`, alone or by `multimesh`
@@ -114,6 +127,12 @@ static func material_key(material: Material) -> String:
 func _add_geometry(geometry: GeometryInstance3D) -> void:
 	var mesh: Mesh = null
 	var multimesh: MultiMesh = null
+	var label: Label3D = geometry as Label3D
+	if label != null:
+		var kind: String = LabelWarm.kind_of(label)
+		if not kinds.has(kind):
+			kinds[kind] = [LabelWarm.settings_of(label), null, null, label.layers, label.cast_shadow]
+		return
 	var drawn: MeshInstance3D = geometry as MeshInstance3D
 	var many: MultiMeshInstance3D = geometry as MultiMeshInstance3D
 	if drawn != null:
