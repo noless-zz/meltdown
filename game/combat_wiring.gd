@@ -109,6 +109,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	var gauges: ShipGauges = ShipGauges.take(ship, SessionSnapshots.reactor(session.sim.reactor))
 	var frame: Node3D = MapPlacement.cockpit_frame(camera.get_parent() if camera != null else null)
 	ConsoleGauges.feed(frame, gauges, delta)
+	CanopyBars.feed(frame, gauges)  # The same snapshot beside the aim point (#2449).
 	if panel != null:
 		panel.show_gauges(gauges)
 		if hit_flash != null:

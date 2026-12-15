@@ -77,6 +77,8 @@ var look: CockpitLook = CockpitLook.new()
 var instruments: Array[CockpitInstrument] = []
 ## The console's other read-outs (#1462): the optional `"readouts"` list.
 var readouts: Array[CockpitReadout] = []
+## Shield and energy beside the aim point (#2449): the optional `"canopy_bars"` list.
+var canopy_bars: Array[CockpitCanopyBar] = []
 
 ## The surfaces' physically based finish and the glass's edge reflection:
 ## the file's optional `"finish"` object (#1306); neutral without one.
@@ -111,7 +113,8 @@ static func parse_json(text: String) -> CockpitSpec:
 	for key: Variant in data:
 		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or COLOR_KEYS.has(key) or key == GLASS_TINT_KEY
 				or key == LOOK_KEY
-				or key == CockpitInstrument.LIST_KEY or key == CockpitReadout.LIST_KEY or key == FINISH_KEY or key == CockpitDashPiece.LIST_KEY
+				or key == CockpitInstrument.LIST_KEY or key == CockpitReadout.LIST_KEY or key == CockpitCanopyBar.LIST_KEY
+				or key == FINISH_KEY or key == CockpitDashPiece.LIST_KEY
 				or key == CockpitMapMount.KEY or key == CockpitViewBlock.KEY or key == ClimbViewMount.KEY):
 			return _rejected("unknown key \"%s\"" % str(key))
 	var spec: CockpitSpec = CockpitSpec.new()
@@ -165,6 +168,12 @@ static func parse_json(text: String) -> CockpitSpec:
 		if listed is String:
 			return _rejected(listed)
 		spec.readouts = listed
+	if data.has(CockpitCanopyBar.LIST_KEY):
+		var bars: Variant = CockpitCanopyBar.parse_list(data[CockpitCanopyBar.LIST_KEY], spec.frame_distance_m,
+			CockpitViewBlock.CLEAR_AHEAD_DEG)
+		if bars is String:
+			return _rejected(bars)
+		spec.canopy_bars = bars
 	if data.has(CockpitMapMount.KEY):
 		var mount: Variant = CockpitMapMount.parse(data[CockpitMapMount.KEY])
 		if mount is String:
