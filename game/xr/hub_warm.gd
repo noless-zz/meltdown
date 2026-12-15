@@ -11,6 +11,14 @@ extends Node3D
 ##
 ## It hangs behind a station screen's face, inside the screen's box, so it is
 ## in the room and drawn but never seen. Presentation only (ARC-3, MP-2).
+##
+## The letters are drawn at every size the stations write in and at every size
+## the room's own pictures and the station template write in too (`ROOM_LOOKS`:
+## the Logbook billboard, the door panel, the crew's figures, the cards and the
+## tree's legend, #2441). Before, those sizes were met for the first time in the
+## opening walk's first drawing of the Crew Quarters and the Workbench. It is
+## built as the scene is (`HubWiring.attach`), so the letters cost no frame of
+## the opening.
 
 const NODE_NAME: String = "Warm"
 ## Marks its words as never read, so the checks of what the pilot reads pass them by.
@@ -22,6 +30,19 @@ const PIECE_M: float = 0.004
 const PIXEL_M: float = 0.00002
 const FIRST_LETTER: int = 32
 const LAST_LETTER: int = 126
+## The look files of what the room draws beside the stations' rows; every
+## `*_font_size` in them is a size its words are written in.
+const ROOM_LOOKS: Array[String] = [
+	"res://xr/hub_log_billboard.json",
+	"res://xr/hub_door_panel.json",
+	"res://xr/hub_crew.json",
+	"res://xr/hub_station_template.json",
+	"res://xr/hub_tree.json",
+]
+const FONT_SIZE_SUFFIX: String = "_font_size"
+
+## Every font size the letters were drawn at, smallest first.
+var warmed_sizes: Array[int] = []
 
 var seconds_left: float = 0.0
 
@@ -50,9 +71,10 @@ func _init(screen: Dictionary, sizes: Array[int], marks: String, layers: int) ->
 	var letters: String = marks
 	for letter: int in range(FIRST_LETTER, LAST_LETTER + 1):
 		letters += String.chr(letter)
-	render_letters(sizes, letters)
-	for index: int in sizes.size():
-		add_child(_words(letters, sizes[index], PIECE_M * (index + 1), layers))
+	warmed_sizes = with_room_sizes(sizes)
+	render_letters(warmed_sizes, letters)
+	for index: int in warmed_sizes.size():
+		add_child(_words(letters, warmed_sizes[index], PIECE_M * (index + 1), layers))
 
 
 ## Shows the pieces for `seconds`.
@@ -66,6 +88,31 @@ func advance(seconds: float) -> void:
 		return
 	seconds_left -= seconds
 	visible = seconds_left > 0.0
+
+
+## `sizes` and every size `ROOM_LOOKS` names, each once, smallest first.
+static func with_room_sizes(sizes: Array[int]) -> Array[int]:
+	var out: Array[int] = []
+	for size: int in sizes + room_sizes():
+		if size > 0 and not out.has(size):
+			out.append(size)
+	out.sort()
+	return out
+
+
+## Every `*_font_size` value in the room's look files (`ROOM_LOOKS`), read as
+## the files are written; a file that cannot be read gives none.
+static func room_sizes(paths: Array[String] = ROOM_LOOKS) -> Array[int]:
+	var out: Array[int] = []
+	for path: String in paths:
+		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		if not data is Dictionary:
+			continue
+		for key: Variant in (data as Dictionary).keys():
+			var value: Variant = (data as Dictionary)[key]
+			if str(key).ends_with(FONT_SIZE_SUFFIX) and (value is float or value is int):
+				out.append(int(value))
+	return out
 
 
 ## Has the stations' font draw `letters` at each of `sizes` now, so no row
