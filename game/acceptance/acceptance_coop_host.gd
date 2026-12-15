@@ -23,6 +23,10 @@ const MAX_LOSS: float = 0.5
 const VOICE_CHECK: String = "coop_voice"
 ## Frames of tone the talking bot repeats: three seconds.
 const VOICE_FRAMES: int = 150
+## A step with this check has the first bot's pilot away from the start and
+## takes the headset itself off at `OWN_AWAY_TICK` (#2394).
+const AWAY_CHECK: String = "coop_away"
+const OWN_AWAY_TICK: int = 400
 const LOG_PREFIX: String = "Meltdown: acceptance:"
 ## How far and how slowly each bot's pilot looks about, in the ship's frame.
 const LOOK_SWAY: float = 0.6
@@ -71,13 +75,16 @@ static func new_session(step: AcceptanceStep, replay: Replay, source: ReplayInpu
 		return source.new_session()
 	var session: LocalSession = LocalSession.new(replay.run_seed, source)
 	var coop: HostedCoop = HostedCoop.new()
+	var own: ShipInputSource = AcceptanceAwayAt.new(source, coop, OWN_AWAY_TICK) \
+		if step.checks.has(AWAY_CHECK) else source
 	var problem: String = "the replay flies one ship" if replay.ship_count < 2 else \
-		coop.start(header_of(replay), source, _bots(replay, step.loop_replay), _looks(replay.ship_count - 1))
+		coop.start(header_of(replay), own, _bots(replay, step.loop_replay), _looks(replay.ship_count - 1))
 	if problem != "":
 		coop.stop()
 		print("%s hosting did not start: %s" % [LOG_PREFIX, problem])
 		return session
 	coop.bots[coop.bots.size() - 1].holds_map = true
+	coop.bots[0].away = step.checks.has(AWAY_CHECK)
 	if step.checks.has(VOICE_CHECK):
 		var tone: Array[PackedByteArray] = VoiceTone.frames(VOICE_FRAMES)
 		coop.bots[0].voice_source = func(frame: int) -> PackedByteArray: return tone[frame % tone.size()]

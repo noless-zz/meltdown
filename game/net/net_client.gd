@@ -251,7 +251,8 @@ func _receive(bytes: PackedByteArray) -> void:
 		NetSessionMessages.TYPE_NEXT:
 			next_level = message  # The co-op run's next level (#2391); `CoopFlight` follows it.
 		NetSessionMessages.TYPE_HEAD:
-			heads.take(message["ship"], message["sequence"], message["direction"], message["map_held"])
+			heads.take(message["ship"], message["sequence"], message["direction"], message["map_held"],
+				message["away"])
 
 
 func _on_agreed_step() -> void:

@@ -30,6 +30,10 @@ const STATE_HEADER_SIZE: int = 5
 const SHIP_LOST_SIZE: int = 6
 const HEAD_SIZE: int = 13
 const HEAD_MAP_HELD: int = 1
+## The pilot's headset is off (#2394, PLT-7). A spare bit of the same flags
+## byte, so the layout and the protocol stay as they were; an older build
+## ignores it and shows no away mark.
+const HEAD_AWAY: int = 2
 const NEXT_HEADER_SIZE: int = 13
 const MAX_KIND_BYTES: int = 64
 ## A state larger than this is refused rather than sent: ENet would carry it,
@@ -72,7 +76,7 @@ static func encode_ship_lost(tick: int, ship: int) -> PackedByteArray:
 ## Empty if the ship or sequence does not fit. A client sends 0 as the ship:
 ## the host fills it in from the connection.
 static func encode_head(ship: int, sequence: int, direction: Vector3,
-		map_held: bool = false) -> PackedByteArray:
+		map_held: bool = false, away: bool = false) -> PackedByteArray:
 	if ship < 0 or ship > NetMessages.MAX_SHIP_INDEX or sequence < 0 or sequence > NetMessages.MAX_TICK:
 		return PackedByteArray()
 	var q: Vector3i = NetHeads.quantize(direction)
@@ -83,7 +87,7 @@ static func encode_head(ship: int, sequence: int, direction: Vector3,
 	bytes.encode_u32(2, sequence)
 	for axis: int in 3:
 		bytes.encode_s16(6 + axis * 2, q[axis])
-	bytes.encode_u8(12, HEAD_MAP_HELD if map_held else 0)
+	bytes.encode_u8(12, (HEAD_MAP_HELD if map_held else 0) | (HEAD_AWAY if away else 0))
 	return bytes
 
 
@@ -139,7 +143,8 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			if q == Vector3i.ZERO:
 				return {"error": "head direction is zero"}
 			return {"type": type, "ship": bytes.decode_u8(1), "sequence": bytes.decode_u32(2),
-				"direction": NetHeads.unquantize(q), "map_held": bytes.decode_u8(12) & HEAD_MAP_HELD != 0}
+				"direction": NetHeads.unquantize(q), "map_held": bytes.decode_u8(12) & HEAD_MAP_HELD != 0,
+				"away": bytes.decode_u8(12) & HEAD_AWAY != 0}
 		TYPE_NEXT:
 			return _decode_next(bytes)
 	return {"error": "unknown message type %d" % type}

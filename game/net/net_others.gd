@@ -23,6 +23,7 @@ var _current: Array[ShipState] = []
 var _heads: Array[Vector3] = []
 var _maps: Array[bool] = []
 var _dropped: Array[bool] = []
+var _away: Array[bool] = []
 
 
 ## Copies the other ships of `sim` after a tick; the last copies become the
@@ -40,10 +41,12 @@ func take(sim: Sim, own_ship: int, heads: NetHeads) -> void:
 	_heads.clear()
 	_maps.clear()
 	_dropped.clear()
+	_away.clear()
 	for ship: int in ships:
 		_heads.append(heads.direction(ship))
 		_maps.append(heads.map_held(ship))
 		_dropped.append(heads.silent(ship, sim.tick))
+		_away.append(heads.away(ship))
 
 
 ## The other ships after the tick before the latest one. A new array of
@@ -74,3 +77,8 @@ func dropped() -> Array[bool]:
 
 func _on_agreed(client: NetClient) -> void:
 	take(client.sim, client.own_ship, client.heads)
+
+
+## Whether each pilot has the headset off (#2394), in the order of `ships`.
+func away() -> Array[bool]:
+	return _away.duplicate()

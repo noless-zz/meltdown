@@ -35,6 +35,10 @@ var relay: CoopRelay = null
 ## (#2393, MP-8): the client asks the host for its ship and state (`NetClient.rejoin_as`).
 var rejoin_ship: int = -1
 var rejoin_token: int = 0
+## This player's headset off or on (#2394, PLT-7): it sits between the player's
+## input and the client, so while away the ship gets neutral input, the shared
+## game goes on, and the head message tells the others.
+var away: HeadsetAway = null
 ## The game of the level before, handing its players on to this one
 ## (`CoopHandoff`, #2391); null when none or once everyone is in.
 var handoff: CoopHandoff = null
@@ -62,11 +66,7 @@ func start(header: Replay, own_source: ShipInputSource, bot_sources: Array[ShipI
 	host = NetHost.new(host_sim, "hosting")
 	if host.start() != OK:
 		return "the host could not open a port: %s" % host.error
-	client = NetClient.new(own_sim, own_source, "hosting")
-	client.enable_prediction()
-	if rejoin_ship >= 0:
-		client.rejoin_as(rejoin_ship, rejoin_token)
-	others.follow(client)
+	_new_client(own_sim, own_source)
 	if client.connect_to(host.port) != OK:
 		return client.error
 	if not _wait(func() -> bool: return client.own_ship >= 0 or not client.refusal.is_empty()):
@@ -233,11 +233,7 @@ func _connect_own(header: Replay, own_source: ShipInputSource, address: String, 
 	var own_sim: Sim = header.run()
 	if own_sim == null:
 		return "the level could not be built: %s" % header.run_error
-	client = NetClient.new(own_sim, own_source, "hosting")
-	client.enable_prediction()
-	if rejoin_ship >= 0:
-		client.rejoin_as(rejoin_ship, rejoin_token)
-	others.follow(client)
+	_new_client(own_sim, own_source)
 	if client.connect_to(port, address) != OK:
 		return client.error
 	if not wait:
@@ -250,6 +246,18 @@ func _connect_own(header: Replay, own_source: ShipInputSource, address: String, 
 		return "the game did not let this player in: %s" % client.refusal
 	others.take(client.sim, client.own_ship, client.heads)
 	return ""
+
+
+## The player's own client, its input behind `away`, taking back a dropped
+## ship when `rejoin_ship` is set (#2393).
+func _new_client(own_sim: Sim, own_source: ShipInputSource) -> void:
+	away = HeadsetAway.new(own_source, true)
+	client = NetClient.new(own_sim, away, "hosting")
+	client.heads.away_source = func() -> bool: return away.away
+	client.enable_prediction()
+	if rejoin_ship >= 0:
+		client.rejoin_as(rejoin_ship, rejoin_token)
+	others.follow(client)
 
 
 func _wait(done: Callable) -> bool:
