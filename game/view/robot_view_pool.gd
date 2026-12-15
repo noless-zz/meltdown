@@ -17,6 +17,12 @@ var _node_ids: Array[String] = []
 var _body_materials: Array[ShaderMaterial] = []
 var _eye_materials: Array[StandardMaterial3D] = []
 var _thruster_materials: Array[StandardMaterial3D] = []
+## Per node, the transform last written and the paint last applied (flash,
+## brightness, wind-up, eye; then thrust), so a frame writes only what changed
+## (#2411). NAN never equals itself, so a fresh or rebuilt node always paints.
+var _posed: Array[Transform3D] = []
+var _painted: Array[Vector4] = []
+var _thrusted: PackedFloat32Array = PackedFloat32Array()
 
 
 ## Number of robot nodes in the pool, shown or hidden.
@@ -55,6 +61,9 @@ func _add_node() -> void:
 	_nodes.append(instance)
 	_node_ids.append("")
 	_node_roles.append([])
+	_posed.append(instance.transform)
+	_painted.append(Vector4(NAN, NAN, NAN, NAN))
+	_thrusted.append(NAN)
 	var body: ShaderMaterial = RobotSkin.make_material()
 	# The pack in use dresses the body's metal, on this material: no new
 	# material or draw per robot (#1984, PRF-4).

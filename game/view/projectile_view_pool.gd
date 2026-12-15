@@ -41,7 +41,24 @@ var meshes: BoltMeshes = BoltMeshes.new()
 
 ## The boxes drawn this frame (#1382); null draws everything.
 var boxes: VisibleBoxes = null
+## Where the eye looks this frame, in this node's space (#2411); null draws
+## everything. A bolt and its trail wholly outside it are hidden and not posed.
+var view_cone: ViewCone = null
+## Bolts posed on the last `show_projectiles` (in view), and of those the ones
+## whose transform moved and was written; read by tests (#2411).
+var updated_last: int = 0
+var posed_last: int = 0
 var _bolts: Array[MeshInstance3D] = []
+## Per bolt, the transform last written to it and to its trail (#2411).
+var _posed: Array[Transform3D] = []
+var _trail_posed: Array[Transform3D] = []
+## The list drawn last call and this call's buffers, kept between calls so a
+## frame builds no new array or dictionary (#2411).
+var _drawn_list: Array[Projectile] = []
+var _positions: Array[Vector3] = []
+var _shown: Array[bool] = []
+var _seen_next: Dictionary[Projectile, Vector3] = {}
+var _offsets_next: Dictionary[Projectile, Vector3] = {}
 var _lamps: BoltLights = null
 ## Each projectile shown on the last call, with the position it had when it
 ## was first shown. Holding it keeps its identity from being reused meanwhile.

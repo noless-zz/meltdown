@@ -68,6 +68,8 @@ static func nearest(from: Vector3, positions: Array[Vector3], shown: Array[bool]
 ## the rest.
 func light_nearest(positions: Array[Vector3], shown: Array[bool], budget: int,
 		light_range: float, energy: float, color: Color) -> void:
+	if not shown.has(true) and _lit.count(-1) == _lit.size():
+		return  # No bolt and no light on: nothing to choose or hide (#2411).
 	var chosen: Array[int] = nearest(viewer, positions, shown, budget)
 	while _lights.size() < chosen.size():
 		_add_light(light_range, energy, color)
