@@ -101,19 +101,9 @@ static func _mount_for(preset: ComfortPreset) -> ClimbViewMount:
 
 func _build() -> void:
 	transform = mount.placement()
-	picture = SubViewport.new()
-	picture.name = VIEWPORT_NAME
-	picture.size = Vector2i(mount.pixels, mount.pixels)
-	picture.msaa_3d = Viewport.MSAA_DISABLED
-	picture.positional_shadow_atlas_size = 0  # No shadow pass for a picture this small.
-	picture.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	picture = new_picture(mount.pixels)
 	add_child(picture)
-	camera = Camera3D.new()
-	camera.name = CAMERA_NAME
-	camera.fov = FOV_DEG
-	camera.near = NEAR_M
-	camera.far = FAR_M
-	picture.add_child(camera)
+	camera = picture.get_node(CAMERA_NAME) as Camera3D
 	screen = MeshInstance3D.new()
 	screen.name = SCREEN_NAME
 	var quad: QuadMesh = QuadMesh.new()
@@ -132,6 +122,26 @@ func _build() -> void:
 	caption.modulate = BORDER_COLOR
 	caption.position = Vector3(0.0, mount.size_m * 0.5 + 0.012, 0.001)
 	add_child(caption)
+
+
+## A picture viewport and its camera as the panel draws them. The frame
+## warm-up of a step on a preset with the climb view makes one too (#2378):
+## the picture draws without MSAA into one view, so every surface it shows
+## needs pipelines of its own, which warming the head's view does not build.
+static func new_picture(pixels: int) -> SubViewport:
+	var viewport: SubViewport = SubViewport.new()
+	viewport.name = VIEWPORT_NAME
+	viewport.size = Vector2i(pixels, pixels)
+	viewport.msaa_3d = Viewport.MSAA_DISABLED
+	viewport.positional_shadow_atlas_size = 0  # No shadow pass for a picture this small.
+	viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
+	var eye: Camera3D = Camera3D.new()
+	eye.name = CAMERA_NAME
+	eye.fov = FOV_DEG
+	eye.near = NEAR_M
+	eye.far = FAR_M
+	viewport.add_child(eye)
+	return viewport
 
 
 ## A plain frame just behind the picture's edge, so it reads as a screen on the console.
