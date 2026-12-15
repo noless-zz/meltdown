@@ -80,6 +80,9 @@ func test_frame_is_primitive_meshes_without_collision() -> String:
 		elif child is ConsoleReadouts or (child is Label3D and child.get_parent() is ConsoleReadouts):
 			# The console's read-outs and their texts (#1462); `test_console_readouts.gd`.
 			continue
+		elif child is CanopyBars:
+			# Shield and energy beside the aim point (#2449); its multimesh is checked below.
+			continue
 		elif _in_readout_face(child):
 			# The read-outs' icons and numbers (#1686): primitive meshes and texts only.
 			if child is MeshInstance3D and not (child as MeshInstance3D).mesh is PrimitiveMesh:
@@ -140,7 +143,8 @@ func test_switching_preset_swaps_the_frame_without_touching_a_sim() -> String:
 	if solid_after >= solid_before:
 		return "solid panels %d before, %d after: the frame was not swapped" % [solid_before, solid_after]
 	# Preset 4's dash edge and canopy struts are its only modelled parts (#1546).
-	if parts != ["Solid", "Glass", "Dash", ConsoleGauges.NODE_NAME, ConsoleReadouts.NODE_NAME, CockpitMaterials.LIGHT_NAME]:
+	if parts != ["Solid", "Glass", "Dash", ConsoleGauges.NODE_NAME, ConsoleReadouts.NODE_NAME, CanopyBars.NODE_NAME,
+			CockpitMaterials.LIGHT_NAME]:
 		return "parts %s after the swap; the old frame was not removed" % [parts]
 	if sim.state_hash() != hash_before:
 		return "switching the cockpit changed the simulation"

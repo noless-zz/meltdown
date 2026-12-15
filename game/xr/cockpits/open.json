@@ -69,6 +69,10 @@
 	],
 	"map_mount": {"yaw_deg": 27, "pitch_deg": -10, "distance_m": 0.4, "size_m": 0.1},
 	"climb_view": {"yaw_deg": 0, "pitch_deg": -17, "distance_m": 0.42, "size_m": 0.11, "pixels": 256},
+	"canopy_bars": [
+		{"id": "shield", "gauge": "shield", "yaw_deg": -24, "pitch_deg": 3, "distance_m": 0.4, "size_m": [0.008, 0.055], "slant_deg": 10, "digit_m": 0.011, "color": [0.35, 0.7, 1.0]},
+		{"id": "energy", "gauge": "energy", "yaw_deg": 24, "pitch_deg": 3, "distance_m": 0.4, "size_m": [0.008, 0.055], "slant_deg": -10, "digit_m": 0.011, "color": [1.0, 0.72, 0.25]}
+	],
 	"instruments": [
 		{"id": "hull_bar", "gauge": "hull", "yaw_deg": 1.5, "pitch_deg": -34, "distance_m": 0.4, "size_m": [0.0729, 0.0376], "label": "HULL"},
 		{"id": "shield_bar", "gauge": "shield", "yaw_deg": 14.95, "pitch_deg": -34, "distance_m": 0.4, "size_m": [0.0729, 0.0376], "label": "SHIELD"},
