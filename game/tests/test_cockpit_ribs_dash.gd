@@ -2,9 +2,10 @@ extends RefCounted
 
 ## A balanced, complete cockpit (#2373, CMF-1, CMF-6, ARC-3, ARC-4, GFX-2):
 ## every preset has canopy ribs at both edges of its window, heaviest on
-## preset 1 and lightest on preset 4's minimal glass canopy; presets 1 to 3
-## have dash panels raked toward the eye and one round instrument at the
-## centre of the dash; and no preset draws more frame parts than before, as
+## preset 1 and lightest on preset 4's minimal glass canopy; every preset has
+## dash panels raked toward the eye and one instrument at the centre of the
+## dash, a round dial on presets 1 to 3 and a bezel with a lit face built from
+## boxes on preset 4, whose canopy has no knob part; and no preset draws more frame parts than before, as
 ## the ribs, panels and dial are instances of parts the frame already had.
 
 const FrameTests := preload("res://tests/test_cockpit_frame.gd")
@@ -16,6 +17,9 @@ const PANEL_MIN_WIDTH_M: float = 0.06
 const CENTRE_YAW_DEG: float = 2.0
 ## Widest a preset 4 rib may be, metres: a strut, not a frame.
 const GLASS_RIB_MAX_WIDTH_M: float = 0.015
+## Raked panels each preset's dash has at least: preset 4's minimal canopy
+## carries one, under its centre instrument.
+const MIN_PANELS: Dictionary[int, int] = {1: 2, 2: 2, 3: 2, 4: 1}
 
 
 ## Angular width of the ribs beside the window at the horizon, degrees: the
@@ -41,6 +45,29 @@ static func _panels(spec: CockpitSpec) -> Array[CockpitDashPiece]:
 	return result
 
 
+## The centre instrument's pieces: a dial, or on preset 4, which has no knob
+## part to build one in (#2433 review), a lit box face narrower than a panel.
+static func _instruments(spec: CockpitSpec) -> Array[CockpitDashPiece]:
+	var result: Array[CockpitDashPiece] = []
+	for piece: CockpitDashPiece in spec.dash:
+		var lit_face: bool = (piece.shape == "box" and piece.tilt_deg != 0.0
+			and piece.size_m.x < PANEL_MIN_WIDTH_M and piece.lamp_color != Color.BLACK)
+		if piece.shape == "dial" or lit_face:
+			result.append(piece)
+	return result
+
+
+## Whether `piece` lies on the face of one of `panels`: same place and rake,
+## and no deeper than the panel's face.
+static func _seated(piece: CockpitDashPiece, panels: Array[CockpitDashPiece]) -> bool:
+	for panel: CockpitDashPiece in panels:
+		if (is_equal_approx(panel.tilt_deg, piece.tilt_deg) and is_equal_approx(panel.pitch_deg, piece.pitch_deg)
+				and is_equal_approx(panel.yaw_deg, piece.yaw_deg)
+				and piece.distance_m + piece.size_m.z <= panel.distance_m + 1e-4):
+			return true
+	return false
+
+
 func test_every_preset_has_ribs_at_both_edges_heaviest_on_preset_1() -> String:
 	var last: float = INF
 	for number: int in range(1, 5):
@@ -56,12 +83,12 @@ func test_every_preset_has_ribs_at_both_edges_heaviest_on_preset_1() -> String:
 	return ""
 
 
-func test_presets_1_to_3_have_raked_panels_and_a_centre_dial() -> String:
-	for number: int in range(1, 4):
+func test_every_preset_has_raked_panels_and_a_centre_instrument() -> String:
+	for number: int in range(1, 5):
 		var spec: CockpitSpec = FrameTests.spec_for(number)
 		var panels: Array[CockpitDashPiece] = _panels(spec)
-		if panels.size() < 2:
-			return "preset %d has %d raked dash panels, want at least 2" % [number, panels.size()]
+		if panels.size() < MIN_PANELS[number]:
+			return "preset %d has %d raked dash panels, want at least %d" % [number, panels.size(), MIN_PANELS[number]]
 		for panel: CockpitDashPiece in panels:
 			var face: Vector3 = panel.placed().basis.z.normalized()
 			var toward_eye: Vector3 = -panel.placed().origin.normalized()
@@ -69,22 +96,14 @@ func test_presets_1_to_3_have_raked_panels_and_a_centre_dial() -> String:
 			if face.dot(toward_eye) > cos(deg_to_rad(1.0)) or face.dot(toward_eye) < cos(deg_to_rad(45.0)):
 				return "preset %d panel at yaw %.1f faces %.1f degrees from the eye" % [
 					number, panel.yaw_deg, rad_to_deg(face.angle_to(toward_eye))]
-		var dials: Array[CockpitDashPiece] = []
-		for piece: CockpitDashPiece in spec.dash:
-			if piece.shape == "dial":
-				dials.append(piece)
-		if dials.is_empty():
+		var instruments: Array[CockpitDashPiece] = _instruments(spec)
+		if instruments.is_empty():
 			return "preset %d has no centre instrument" % number
-		for dial: CockpitDashPiece in dials:
-			if absf(dial.yaw_deg) > CENTRE_YAW_DEG:
-				return "preset %d dial at yaw %.1f, not at the centre" % [number, dial.yaw_deg]
-			var seated: bool = false
-			for panel: CockpitDashPiece in panels:
-				seated = seated or (is_equal_approx(panel.tilt_deg, dial.tilt_deg)
-					and is_equal_approx(panel.pitch_deg, dial.pitch_deg) and is_equal_approx(panel.yaw_deg, dial.yaw_deg)
-					and dial.distance_m + dial.size_m.z <= panel.distance_m + 1e-4)
-			if not seated:
-				return "preset %d dial at yaw %.1f does not sit on a panel's face" % [number, dial.yaw_deg]
+		for instrument: CockpitDashPiece in instruments:
+			if absf(instrument.yaw_deg) > CENTRE_YAW_DEG:
+				return "preset %d instrument at yaw %.1f, not at the centre" % [number, instrument.yaw_deg]
+			if not _seated(instrument, panels):
+				return "preset %d instrument at yaw %.1f does not sit on a panel's face" % [number, instrument.yaw_deg]
 	return ""
 
 
