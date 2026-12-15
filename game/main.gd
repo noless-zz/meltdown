@@ -32,6 +32,7 @@ var reset_hold: ResetHold = ResetHold.new()
 ## The black quad under the camera, added by `attach_fade_overlay`.
 var fade_overlay: FadeOverlay = null
 var head_recentre: HeadRecentre = HeadRecentre.new()  # Eye point at the ship's centre (#102).
+var rig_still: RigStill = RigStill.new()  # A still frame places nothing again (#2445).
 var _resume_frame: bool = false  # Set when focus returns; the next frame may run one tick.
 var status_panel: StatusPanel = null  # Under the rig, added by `attach_status_panel` (#146).
 var build_info: BuildInfo = BuildInfo.load_from(BuildInfo.DEFAULT_PATH)  # On the panel; unknown in an editor.
@@ -244,7 +245,7 @@ func update_status_panel(delta_seconds: float) -> void:
 
 ## Puts the rig at the ship's pose with the head at the ship's centre (`RigViews.place_rig`).
 func place_rig() -> void:
-	RigViews.place_rig(get_node_or_null("XRRig") as Node3D, head_recentre, comfort, status_panel, session, _xr_running)
+	RigViews.place_rig(get_node_or_null("XRRig") as Node3D, head_recentre, comfort, status_panel, session, _xr_running, rig_still)
 
 
 func _on_session_begun(openxr: OpenXRInterface) -> void:
