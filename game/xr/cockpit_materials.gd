@@ -33,8 +33,9 @@ static func shader() -> Shader:
 
 
 ## The material for part `part_name` (a key of `EDGE_AXES`) in colour `base`
-## with the finish of its surface (#1306), dressed in the skin pack in use
-## (#1648). `overlap` is how much larger than
+## with the finish of its surface (#1306), the base's plating and wear among
+## it (#2374), dressed in the skin pack in use (#1648), which replaces the
+## colour, roughness and metalness under the plating. `overlap` is how much larger than
 ## its cell each piece is drawn.
 static func surface(part_name: String, base: Color, look: CockpitLook, overlap: float,
 		finish: CockpitFinish = null) -> ShaderMaterial:

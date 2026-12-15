@@ -33,6 +33,12 @@ const SURFACE_NEUTRAL: Dictionary[String, float] = {
 	"bolt_height_m": 0.0,
 	# Share of the surface rubbed to bare metal: lighter, smoother, more metallic.
 	"wear": 0.0,
+	# The home base's plating and wear (#2374, `hub_room_wear.gdshaderinc`'s
+	# `wear` and `edge`), so ship, base and mine read as one world: the share
+	# of the surface in darker, rougher worn patches, and how strongly the long
+	# edges (`CockpitMaterials.EDGE_AXES`) are worn to bare metal.
+	"plating_wear": 0.0,
+	"plating_edge": 0.0,
 }
 const SURFACE_RANGES: Dictionary[String, Array] = {
 	"roughness": [0.05, 1.0],
@@ -40,6 +46,8 @@ const SURFACE_RANGES: Dictionary[String, Array] = {
 	"seam_depth_m": [0.0, 0.004],
 	"bolt_height_m": [0.0, 0.004],
 	"wear": [0.0, 1.0],
+	"plating_wear": [0.0, 1.0],
+	"plating_edge": [0.0, 1.0],
 }
 ## The keys beside the surfaces, today's look and their ranges.
 const NEUTRAL: Dictionary[String, float] = {
