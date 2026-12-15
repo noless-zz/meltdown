@@ -38,6 +38,15 @@ var reserved_slots: int = LightBudgetLook.FALLBACK["reserved_slots"]
 var fade_seconds: float = LightBudgetLook.FALLBACK["fade_seconds"]
 ## Energies the last `step` wrote; a steady frame writes none (#2324).
 var energy_writes: int = 0
+## The choice of lights, made again only when a candidate, its place or the
+## viewer changed (#2445); `picker.picks` counts the times it was.
+var picker: LightBudgetPick = LightBudgetPick.new()
+
+# Each frame's lists, kept between frames and filled in place (#2445).
+var _all: Array[Light3D] = []
+var _visible: Array[bool] = []
+var _wanting: Array[Light3D] = []
+var _points: PackedVector3Array = PackedVector3Array()
 
 
 func _init() -> void:
@@ -137,6 +146,7 @@ static func candidates(all: Array[Light3D]) -> Array[Light3D]:
 
 ## The at most `count` of `wanting` nearest `viewer`, nearest first. Equal
 ## distances keep the order of `wanting`, so the choice is the same each frame.
+## The reference sort: `step` makes the same choice through `LightBudgetPick`.
 static func nearest(wanting: Array[Light3D], viewer: Vector3, count: int) -> Array[Light3D]:
 	var order: Array[int] = []
 	var distances: Array[float] = []
@@ -154,32 +164,47 @@ static func nearest(wanting: Array[Light3D], viewer: Vector3, count: int) -> Arr
 ## Moves every fade on by `seconds`, keeping the lights nearest `viewer`, and
 ## writes each budgeted light's energy.
 func advance(seconds: float, viewer: Vector3) -> void:
-	step(lights(), seconds, viewer)
+	var count: int = 0
+	if is_inside_tree():
+		var nodes: Array[Node] = get_tree().get_nodes_in_group(LIGHTS_GROUP)
+		_all.resize(nodes.size())
+		for node: Node in nodes:
+			if node is Light3D:
+				_all[count] = node as Light3D
+				count += 1
+	_all.resize(count)
+	step(_all, seconds, viewer)
 
 
 ## `advance` for the lights `all`; public so tests can drive it without a tree.
 ## Each light's parents are walked once a frame, and only an energy that
 ## changed is written: both cost every frame in a lit level (#2324).
+## The choice is `nearest`'s, made by `picker` and only when it changed; no
+## list is built afresh on a frame (#2445).
 func step(all: Array[Light3D], seconds: float, viewer: Vector3) -> void:
-	var visible: Array[bool] = []
-	var wanting: Array[Light3D] = []
-	for light: Light3D in all:
-		visible.append(shown(light))
-		if visible[visible.size() - 1] and wanted_of(light) > 0.0:
-			wanting.append(light)
-	var kept: Dictionary[Light3D, bool] = {}
-	for light: Light3D in nearest(wanting, viewer, slots()):
-		kept[light] = true
+	_visible.resize(all.size())
+	_wanting.resize(all.size())
+	_points.resize(all.size())
+	var wanted: int = 0
+	for index: int in all.size():
+		var light: Light3D = all[index]
+		_visible[index] = shown(light)
+		if _visible[index] and wanted_of(light) > 0.0:
+			_wanting[wanted] = light
+			_points[wanted] = where(light)
+			wanted += 1
+	picker.pick(_wanting, _points, wanted, viewer, slots())
+	var kept: Array[Light3D] = picker.kept
 	var fade: float = maxf(seconds, 0.0) / fade_seconds
 	var lit: int = 0
 	# Leaving lights first, so one that goes dark now frees its slot this frame.
 	for index: int in all.size():
 		var light: Light3D = all[index]
-		if not visible[index]:
+		if not _visible[index]:
 			light.set_meta(META_LEVEL, 0.0)  # Hidden, so nothing shows the drop.
 		elif not kept.has(light):
 			light.set_meta(META_LEVEL, maxf(level_of(light) - fade, 0.0))
-		if visible[index] and level_of(light) > 0.0:
+		if _visible[index] and level_of(light) > 0.0:
 			lit += 1
 	for light: Light3D in kept:
 		var level: float = level_of(light)

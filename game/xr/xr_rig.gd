@@ -34,6 +34,8 @@ extends XrRigMounts
 const LEFT_COLOR: Color = Color(0.2, 0.6, 1.0)
 const RIGHT_COLOR: Color = Color(1.0, 0.5, 0.2)
 const MODEL_NAME: String = "Controller"
+## `LabelHint.NODE_NAME` under the left hand, built once rather than each frame.
+const HINT_PATH: NodePath = ^"LeftHand/LabelHint"
 
 ## The mapping whose bindings the labels show. The scene that owns the real
 ## mapping assigns it here; until then the default layout is shown.
@@ -64,6 +66,10 @@ var _shown_signature: int = 0
 ## refused file leaves no labels there, never the flight ones.
 var base_labels: BaseLabels = _load_base_labels()
 var _base_shown: bool = false
+## The hands' shapes and positions, kept between frames: `_process` fills
+## them in place, so a frame allocates no array or dictionary (#2445).
+var _model_list: Array[ControllerModel] = []
+var _hand_positions: Dictionary = {}
 
 
 func _ready() -> void:
@@ -78,10 +84,15 @@ func _process(delta: float) -> void:
 	var camera: Node3D = get_node_or_null(CAMERA_NAME) as Node3D
 	if camera == null or not is_inside_tree():
 		return
-	var hands: Dictionary = {}
+	fade_labels(delta, camera.global_transform, hand_positions())
+
+
+## Each hand's global position by `"left"`/`"right"`, in one dictionary kept
+## between frames and refilled here (#2445).
+func hand_positions() -> Dictionary:
 	for model: ControllerModel in _models():
-		hands[model.hand] = model.global_position
-	fade_labels(delta, camera.global_transform, hands)
+		_hand_positions[model.hand] = model.global_position
+	return _hand_positions
 
 
 ## Advances each hand's label fade by `delta` seconds. `view` is the eye's
@@ -122,11 +133,14 @@ func toggle_labels() -> void:
 
 ## The hint under the left controller, or null before `build`.
 func label_hint() -> LabelHint:
-	return get_node_or_null(NodePath("LeftHand/" + LabelHint.NODE_NAME)) as LabelHint
+	return get_node_or_null(HINT_PATH) as LabelHint
 
 
 func _show_hint() -> void:
-	var left: ControllerModel = model_for("left")
+	var left: ControllerModel = null
+	for model: ControllerModel in _models():
+		if model.hand == "left":
+			left = model
 	if label_hint() != null and left != null:
 		label_hint().show_for(left.label_alpha() if left.labels_visible() else 0.0)
 
@@ -202,20 +216,37 @@ func _add_model(hand_node: Node3D, hand: String, color: Color) -> void:
 	model.build()
 
 
+## Both hands' shapes, left first: one array kept between frames, looked up
+## again only when a shape left the rig or none was found yet (#2445).
 func _models() -> Array[ControllerModel]:
-	var models: Array[ControllerModel] = []
+	if _models_current():
+		return _model_list
+	_model_list.clear()
 	for hand: String in ["left", "right"]:
 		var model: ControllerModel = model_for(hand)
 		if model != null:
-			models.append(model)
-	return models
+			_model_list.append(model)
+	return _model_list
 
 
-## Dictionary hashes follow content, so this is cheap enough to check every frame.
+## True while every kept shape is still a hand's shape under this rig and
+## there are two of them.
+func _models_current() -> bool:
+	if _model_list.size() != 2:
+		return false
+	for model: ControllerModel in _model_list:
+		if not is_instance_valid(model) or model.is_queued_for_deletion() or model.get_parent() == null \
+				or model.get_parent().get_parent() != self:
+			return false
+	return true
+
+
+## Dictionary hashes follow content, so this is cheap enough to check every
+## frame; the two switches are folded in by hand, not through a new array.
 func _signature() -> int:
 	if mapping == null:
 		return 0
-	return hash([mapping.layout, mapping.left_handed, mapping.invert_pitch])
+	return hash(mapping.layout) * 4 + (2 if mapping.left_handed else 0) + (1 if mapping.invert_pitch else 0)
 
 
 static func _load_base_labels() -> BaseLabels:
