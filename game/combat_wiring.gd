@@ -183,34 +183,14 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 
 
 ## Takes in the events of one session advance and `ship`, the local ship (0)
-## after it, a session copy (#618). Every shot that hit it starts the flash on
-## its side and pulses that side's hand; every part it picked up pulses both.
-## The strongest wall impact of the advance pulses the hand on that wall's side
-## (#828), so a corner hit reported twice is still one pulse. Taken heaps and rescued miners show (#1375).
+## after it, a session copy (#618): `CombatHitCues` flashes and pulses for
+## them. Taken heaps and rescued miners show (#1375).
 ## Call it after every advance, so a frame split for a snap loses no event.
 func feed_events(events: Array[SimEvent], ship: ShipState, xr_running: bool) -> void:
 	if component_view != null:
 		component_view.feed(events)
 		miner_view.feed(events)
-	if hit_flash != null:
-		for side: String in hit_flash.feed(events, 0, ship.orientation, ship.shield, ship.hull):
-			hit_haptics.hit(side, xr_running)
-	else:
-		for event: SimEvent in events:
-			if event.ship == 0 and event.kind == SimEvent.Kind.SHIP_HIT:
-				hit_haptics.hit(HitFlash.side_for(event.vector, ship.orientation), xr_running)
-	for event: SimEvent in events:
-		if event.ship == 0 and event.kind == SimEvent.Kind.SALVAGE_COLLECTED:
-			hit_haptics.pickup(xr_running)
-	var strongest: SimEvent = null
-	for event: SimEvent in events:
-		if event.ship == 0 and event.kind == SimEvent.Kind.WALL_IMPACT \
-				and (strongest == null or event.magnitude > strongest.magnitude):
-			strongest = event
-	if strongest != null:
-		# The normal points back into the tunnel, as a shot from the wall would fly.
-		hit_haptics.wall(HitFlash.side_for(strongest.vector, ship.orientation),
-			strongest.magnitude, xr_running)
+	CombatHitCues.feed(events, ship, xr_running, hit_flash, hit_haptics)
 
 
 ## The slot popup's step on one frame's mapped `input` (#1263): `values` are
@@ -259,33 +239,16 @@ static func load_hit_flash(path: String) -> HitFlash:
 	return flash
 
 
-## The part `ship`, a session copy, would slot next: its hold's first id, or "".
+## The part `ship`, a session copy, would slot next (`CombatReadouts`).
 static func held_part(ship: ShipState) -> String:
-	return ship.hold[0] if not ship.hold.is_empty() else ""
+	return CombatReadouts.held_part(ship)
 
 
-## The name of the weapon in each of `ship`'s primary slots, "" for an empty
-## slot (#1210): the `name` from the weapon's data file, or its part id made
-## readable ("needle_gun" as "Needle Gun") for a file that names none, never
-## blank for a filled slot.
+## The weapon name in each of `ship`'s primary slots (`CombatReadouts`, #1210).
 static func weapon_names(ship: ShipState) -> Array[String]:
-	var names: Array[String] = []
-	for slot: int in ship.primary_slots.size():
-		var weapon: WeaponDef = ship.primary_slots[slot]
-		var id: String = ship.primary_ids[slot] if slot < ship.primary_ids.size() else ""
-		if weapon == null:
-			names.append("")
-		elif not weapon.name.is_empty():
-			names.append(weapon.name)
-		else:
-			names.append(id.capitalize() if not id.is_empty() else "Weapon")
-	return names
+	return CombatReadouts.weapon_names(ship)
 
 
-## How far, in metres, a shot from `ship`'s longest-reaching primary flies (0 with
-## both slots empty): both fire together (#1261), so the reticle reaches the furthest.
+## How far a shot from `ship`'s longest-reaching primary flies (`CombatReadouts`).
 static func weapon_range(ship: ShipState) -> float:
-	var weapon: WeaponDef = ship.aim_primary()
-	if weapon == null:
-		return 0.0
-	return weapon.projectile_speed * weapon.lifetime
+	return CombatReadouts.weapon_range(ship)
