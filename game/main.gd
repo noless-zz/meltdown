@@ -1,3 +1,4 @@
+class_name MainScene
 extends Node3D
 
 ## Entry scene. Starts an XR session when an OpenXR runtime is present and falls back to a
@@ -65,39 +66,7 @@ var server: ServerMain = null
 func _ready() -> void:
 	server = ServerMain.from_launch(OS.get_cmdline_user_args(), build_info.commit)
 	if server != null: return  # Nothing of the scene starts on a dedicated server.
-	MainDevice.start(self, head_recentre)  # OpenXR when a runtime is present, else flat (#2029).
-	var args: PackedStringArray = OS.get_cmdline_args() + OS.get_cmdline_user_args()
-	set_comfort_preset(ComfortSwitch.number_from_launch(args))  # --comfort=custom too (#806).
-	_smoke_probe = XrSmokeProbe.new(XrSmokeProbe.frames_from_args(OS.get_cmdline_user_args()))
-	$XRRig.mapping = mapping  # One mapping: a remap or left-handed mode reaches the labels (#110).
-	scheme.attach_models($XRRig)  # The gripped stick and throttle in the hands (#789).
-	boost_haptics.left_controller = get_node_or_null("XRRig/LeftHand") as XRController3D
-	boost_haptics.right_controller = get_node_or_null("XRRig/RightHand") as XRController3D
-	controllers = ControllerSampler.for_controllers(
-		boost_haptics.left_controller, boost_haptics.right_controller)
-	var opens_hub: bool = StartChoice.opens_hub(self)  # A normal start opens the hub on a new run (#1171).
-	destroyed.escape.run = level_start.choose(StartChoice.source(opens_hub, LevelSwitch.requested_path()))  # #291, #989.
-	if not use_level(level_start.source): level_start.source = ""  # The tunnel flies; the panel says so (#747).
-	place_tunnel()
-	attach_cockpit_frame()
-	attach_fade_overlay()
-	attach_status_panel()
-	flight_test.attach(self, comfort, level_start.source, $XRRig)  # After the panel it sits above.
-	combat.attach(self)  # Main's space is the simulation's; the tunnel is offset.
-	voice.attach(self)  # Voices play where `combat` draws the other ships.
-	away.attach($XRRig)
-	map.attach($XRRig, mapping, level_start.crew_totals_for)  # A Surveyor reveals the level (#1393).
-	meltdown.attach(self, session, map.route_wiring)  # One route search for map and arrow (#695).
-	destroyed.attach($XRRig, boost_haptics.left_controller, boost_haptics.right_controller, level_start)  # #1376.
-	hub.attach($XRRig, HubWalking.new(comfort, mapping))  # The walk turns as the preset does (#1774).
-	if opens_hub: StartChoice.open_hub(hub, level_start, destroyed)  # After `destroyed` and the hub attach.
-	place_rig()
-	InstallerProbe.run_if_requested()  # Debug builds, only when asked (#130).
-	update.attach(self, status_panel, build_info)
-	break_prompt.attach($XRRig, comfort, update)  # Takes the menu tap while it shows.
-	dev_menu.attach($XRRig, update, level_start, restart_level, flight_test, destroyed, null, hub.is_open, get.bind("session"))
-	checklist.attach($XRRig, dev_menu, comfort, level_start, get.bind("session"), build_info.commit, "", hub)  # After the menu it joins.
-	AcceptanceStepLabelWiring.attach(self, AcceptanceRunner.start_if_requested(self))  # Only with --acceptance=<suite> (#165); step label #1438.
+	MainStart.wire(self)  # The wirings, in the order they depend on each other (#2490).
 
 
 func _process(delta: float) -> void:
@@ -120,77 +89,20 @@ func sample_controls() -> Dictionary:
 	return MainDevice.sample(_xr_running, controllers, keyboard)
 
 
-## Maps raw values through the comfort filter to the input ticks fly until the next frame; public for tests.
+## Maps raw values through the comfort filter (`MainFrame`); public for tests.
 func apply_controls(values: Dictionary) -> void:
-	values = hub.read(destroyed.escape.read(checklist.read(dev_menu.read(values))))  # An open menu or panel takes the controls.
-	values = voice.hold(values, scheme.is_gripped())  # Grips held to talk in co-op fly nothing (#2310).
-	var buttons: Dictionary = flight_test.read_buttons(values.get("buttons", {}), ResetHold.is_held(values))
-	if comfort.read_label_button(buttons):
-		$XRRig.toggle_labels()  # View only (ARC-3, #181); in every label setting (#1852).
-	map.buttons = buttons
-	destroyed.read_buttons(buttons)
-	reset_hold.press(ResetHold.is_held(values) and not flight_test.takes_menu_hold())  # Skips the test.
-	var held: bool = ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.alpha() > 0.0  # Also while the mine fades in (#1396).
-	var input: ShipInput = combat.slot_input(flight_test.held(scheme.map_values(mapping, values)), values, mapping, session, held)  # #1263.
-	comfort.hand_input(input, session.current_ship().orientation, reset_hold.reset_due(), held)
+	MainFrame.apply_controls(self, values)
 
 
-## Runs the simulation for one frame and moves the rig to the ship; public so tests can drive frames.
-## A pending snap or reset gets a tick of its own: the frame is split where
-## the next tick falls, so a hitch frame cannot fly it twice.
+## Runs the simulation for one frame and moves the rig to the ship (`MainFrame`); public so tests can drive frames.
 func advance_frame(delta_seconds: float) -> void:
-	reset_hold.advance(delta_seconds)
-	var resuming: bool = _resume_frame
-	_resume_frame = false
-	var to_tick: float = (1.0 - session.interpolation_fraction) * ShipState.TICK_DT
-	if comfort.one_tick_pending and not session.paused and not hub.is_open() and delta_seconds > to_tick:
-		session.advance(to_tick)
-		_end_one_tick_if_flown()
-		# The session limits a resumed frame to one tick; the split must too.
-		session.advance(0.0 if resuming else delta_seconds - to_tick)
-		_end_one_tick_if_flown()  # A later tick ends the snap's showing.
-	else:
-		session.advance(0.0 if hub.is_open() else delta_seconds)  # Nothing flies behind the hub (#1171).
-		_end_one_tick_if_flown()
-	# A paused view holds still (CMF-8), shake included.
-	comfort.advance_hit_shake(0.0 if session.paused else delta_seconds)
-	var held: bool = level_build_held  # A shaft confirm's level is built a frame after it, behind the dark (#1980).
-	var asked: int = LevelChange.NONE if held else LevelChange.due(hub, destroyed, level_start, session, head_recentre, delta_seconds, _xr_running)
-	level_build_held = asked == LevelChange.CONFIRMED
-	var change: int = LevelChange.to_build(held, asked)
-	if held and level_build_hook.is_valid(): level_build_hook.call()
-	if change != LevelChange.NONE: restart_level(change == LevelChange.LAUNCH)  # The hub's launch moved the run on.
-	if fade_overlay != null: fade_overlay.set_alpha(LevelChange.fade_alpha(reset_hold, destroyed, dev_menu, hub, level_build_held))
-	boost_haptics.follow(session, mapping, _xr_running, ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # #170, #1611.
-	place_rig()
-	vignette.update(comfort, session, delta_seconds, get_node_or_null("XRRig"), hub.walk_motion())  # View only (ARC-3).
-	ClimbViewPanel.update_on(comfort.cockpit_frame, comfort.preset, ClimbView.flown_lift(session.replay), ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # View only (#1777).
-	flight_test.update(delta_seconds, session.paused)
-	break_prompt.update(delta_seconds, BreakPromptWiring.is_flying(session, flight_test, destroyed), _xr_running)
-	combat.update(session, get_node_or_null("XRRig/Camera") as Node3D, status_panel, delta_seconds, hub.is_open(), level_start.run)
-	voice.update(session)
-	away.update(session)
-	$XRRig.pickup_hint = pickup_hint.is_due(session.current_ship(), session.current_salvage())  # View only.
-	map.update(session, delta_seconds, comfort.shared_click_hold(), comfort.number)  # Effects by preset (#1996).
-	meltdown.update(session, status_panel)
-	update_status_panel(delta_seconds)
+	MainFrame.advance_frame(self, delta_seconds)
 
 
 ## Makes preset `number` (1..4) the active one; see `ComfortWiring.set_preset`.
 func set_comfort_preset(number: int) -> void:
 	comfort.set_preset(number)
 	refresh_rate.apply(comfort.preset)  # Display only; the tick stays at 60 Hz (ARC-3).
-
-
-## Runs after every `session.advance`. The ticks' wall impacts reach the hit
-## shake with the ship's orientation (#169). A flown reset is followed by the
-## fade back in and a recentre.
-func _end_one_tick_if_flown() -> void:
-	comfort.feed_hit_shake(session.frame_events(), 0, session.current_ship().orientation)
-	combat.feed_events(session.frame_events(), session.current_ship(), _xr_running)  # #618.
-	if comfort.end_one_tick_if_flown(session.ticks_last_advance):
-		reset_hold.reset_flown()
-		head_recentre.request()
 
 
 ## Flies the level file at `path` in place of the test tunnel (#291): a new
