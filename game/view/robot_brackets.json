@@ -8,5 +8,13 @@
 	"fade_start_m": 30.0,
 	"fade_end_m": 90.0,
 	"color": [1.0, 0.62, 0.18, 0.9],
-	"target_color": [1.0, 0.2, 0.15, 1.0]
+	"target_color": [1.0, 0.2, 0.15, 1.0],
+	"pickups": {
+		"capacity": 32,
+		"margin": 1.6,
+		"min_degrees": 1.2,
+		"fade_start_m": 20.0,
+		"fade_end_m": 60.0,
+		"alpha": 0.85
+	}
 }
