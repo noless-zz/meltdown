@@ -26,7 +26,7 @@ func _opened(hub: HubWiring) -> LevelStart:
 	level_start.run.saves = RunSaveStore.new(SAVE_PATH)
 	level_start.source = level_start.run.level_source()
 	level_start.run.escape_for_choice({}, 0)
-	level_start.run.suspend()
+	RunLevelEnd.suspend(level_start.run)
 	hub.open_after(level_start, null)
 	return level_start
 

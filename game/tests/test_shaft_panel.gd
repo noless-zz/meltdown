@@ -64,7 +64,7 @@ func test_a_confirm_on_the_second_entry_flies_that_shafts_level() -> String:
 	if choice.is_open() or run.state.current_shaft() != PINNED_OFFER[1]:
 		return "after the confirm: open %s, shaft '%s'" % [choice.is_open(), run.state.current_shaft()]
 	# The level is named with its shaft's robot scale (#1011).
-	var want: String = LevelSwitch.seed_source(run.state.current_level_seed(), run.level_robot_scale(), 2)
+	var want: String = LevelSwitch.seed_source(run.state.current_level_seed(), RunLevelTerms.level_robot_scale(run), 2)
 	var through: int = run.state.plan.level_seed_through(1, run.shafts, PINNED_OFFER[1])
 	var next: String = run.after_level(ExitRule.Outcome.ESCAPED, 50.0, {})
 	if next != want or run.state.current_level_seed() != through or run.state.level_index != 1 or run.escape_taken:

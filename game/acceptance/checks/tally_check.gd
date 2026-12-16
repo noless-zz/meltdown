@@ -26,7 +26,7 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	measurements["tally"] = String(panel.texts().get(StatusPanelTallyRow.NAME, ""))
 	measurements["tally_collected_confirmations"] = tally.collected_confirmations
 	measurements["tally_miner_confirmations"] = tally.miner_confirmations
-	return judge(tally, measurements["tally"], session.sim.collected, RunWiring.rescued_in(session.sim))
+	return judge(tally, measurements["tally"], session.sim.collected, RunLevelEnd.rescued_in(session.sim))
 
 
 ## [result, why] for `tally` and the carried line `shown`, against the sim's

@@ -168,7 +168,7 @@ func test_abandon_keeps_earlier_escapes_and_loses_the_level() -> String:
 	var crew: Array[Dictionary] = run.profile.crew.duplicate(true)
 	var lost: int = run.profile.stats.runs_lost
 	var played: RunState = run.state
-	if not run.abandon():
+	if not RunLevelEnd.abandon(run):
 		return "abandon refused a run in flight"
 	var read: Profile = ProfileStore.new(path).load_profile()
 	for id: String in LEVEL_1_CARRY:

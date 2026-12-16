@@ -82,7 +82,7 @@ func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if config.error != "":
 		print("%s the hub cannot open, flying the next run: %s" % [LOG_PREFIX, config.error])
 		return false
-	level_start.source = level_start.run.after_session(session)
+	level_start.source = RunLevelEnd.after_session(level_start.run, session)
 	return open_for(level_start.run, config)
 
 

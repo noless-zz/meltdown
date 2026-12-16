@@ -27,7 +27,7 @@ static func ends_run(level_start: LevelStart, session: LocalSession) -> bool:
 	if session.sim.outcome() == ExitRule.Outcome.ESCAPED:
 		return flown.on_last_level() and not flown.escape_taken
 	if session.sim.ships.size() > 1:
-		return RunWiring.ends_level_in(session.sim, session.current_ship().hull)
+		return RunLevelEnd.ends_level_in(session.sim, session.current_ship().hull)
 	return session.current_ship().hull <= 0.0
 
 

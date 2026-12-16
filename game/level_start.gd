@@ -127,7 +127,7 @@ func flies_run_level(path: String) -> bool:
 func run_drop_seed(path: String) -> int:
 	if not flies_run_level(path):
 		return SINGLE_LEVEL_SEED
-	return run.level_drop_seed()
+	return RunLevelTerms.level_drop_seed(run)
 
 
 ## The launch's start (#1050): `session_for(path)`, or, for "" or a rejected
@@ -167,8 +167,8 @@ func run_rules(path: String) -> RunLevelRules:
 	if run == null or not run.active() or not run.level_rules or path != run.level_source():
 		return null
 	return RunLevelRules.load_files(RunLevelRules.COMPONENTS_DIR, RunLevelRules.RESCUE_FILE,
-		run.level_reward(), RunLevelRules.ALARM_FILE, run.level_alarm_scale(), run.crew_bonus(),
-		run.state.current_depth())
+		RunLevelTerms.level_reward(run), RunLevelRules.ALARM_FILE, RunLevelTerms.level_alarm_scale(run),
+		RunLevelTerms.crew_bonus(run), run.state.current_depth())
 
 
 ## Takes what the launch asks to fly (`LevelSwitch.requested_path`). A run,
@@ -206,8 +206,8 @@ func fresh_session(world: Node3D, input: ShipInputSource, ended: LocalSession = 
 	if run != null and run.active() and ended != null:
 		if source != run.level_source() and not run.escape_taken:  # A shaft choice moved it on (#990).
 			run.stop()
-		elif RunWiring.ends_level_in(ended.sim, ended.current_ship().hull):
-			source = run.after_session(ended)
+		elif RunLevelEnd.ends_level_in(ended.sim, ended.current_ship().hull):
+			source = RunLevelEnd.after_session(run, ended)
 	var session: LocalSession = session_for(world, source, input)
 	if session != null:
 		return session

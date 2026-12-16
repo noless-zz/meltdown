@@ -28,7 +28,7 @@ static func flying_run(level_start: LevelStart) -> bool:
 ## the run has already moved on. False, changing nothing, when no run flies.
 static func abandon(level_start: LevelStart, hub: HubWiring, destroyed: DestroyedWiring,
 		restart: Callable) -> bool:
-	if not flying_run(level_start) or not level_start.run.abandon():
+	if not flying_run(level_start) or not RunLevelEnd.abandon(level_start.run):
 		return false
 	level_start.source = level_start.run.level_source()
 	if restart.is_valid():
