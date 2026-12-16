@@ -1,0 +1,8 @@
+{
+	"reference_m": 0.5,
+	"reference_radius_m": 1.2,
+	"size_power": 1.3,
+	"max_shell_m": 9.0,
+	"min_sparks": 12,
+	"max_sparks": 40
+}
