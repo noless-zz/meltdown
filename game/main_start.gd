@@ -7,9 +7,9 @@ extends RefCounted
 ## state (MP-2, ARC-3). The dedicated server returns before this runs.
 
 
-## Everything `_ready` starts once `main` knows it is not a dedicated server.
+## What `_ready` starts between the device and the menus: `main` has started its device and
+## then attaches the dev menu, the checklist and the acceptance runner itself.
 static func wire(main: MainScene) -> void:
-	MainDevice.start(main, main.head_recentre)  # OpenXR when a runtime is present, else flat (#2029).
 	var args: PackedStringArray = OS.get_cmdline_args() + OS.get_cmdline_user_args()
 	main.set_comfort_preset(ComfortSwitch.number_from_launch(args))  # --comfort=custom too (#806).
 	main._smoke_probe = XrSmokeProbe.new(XrSmokeProbe.frames_from_args(OS.get_cmdline_user_args()))
@@ -40,6 +40,3 @@ static func wire(main: MainScene) -> void:
 	InstallerProbe.run_if_requested()  # Debug builds, only when asked (#130).
 	main.update.attach(main, main.status_panel, main.build_info)
 	main.break_prompt.attach(rig, main.comfort, main.update)  # Takes the menu tap while it shows.
-	main.dev_menu.attach(rig, main.update, main.level_start, main.restart_level, main.flight_test, main.destroyed, null, main.hub.is_open, main.get.bind("session"))
-	main.checklist.attach(rig, main.dev_menu, main.comfort, main.level_start, main.get.bind("session"), main.build_info.commit, "", main.hub)  # After the menu it joins.
-	AcceptanceStepLabelWiring.attach(main, AcceptanceRunner.start_if_requested(main))  # Only with --acceptance=<suite> (#165); step label #1438.
