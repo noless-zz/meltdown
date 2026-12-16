@@ -36,6 +36,9 @@ extends RefCounted
 ## took a station into use and drew it in one step, so a dear drawing or
 ## piece could start after a cheap step with little of the budget left.
 ##
+## The Workbench's view and first page's nodes are made in a step of their own
+## before its first drawing (#2470); no other station gets one.
+##
 ## It also shows `HubWarm` for the look's `warm_seconds`, so the renderer and
 ## the font meet every kind of piece and letter under the fade.
 
@@ -48,6 +51,7 @@ const READ: String = "read"
 const ENTER: String = "enter"
 const FIRST: String = "first"
 const ROW: String = "row"
+const MAKE: String = "make"
 ## Kinds expected to cost nothing before they are timed.
 const LIGHT: Array[String] = [READ, ENTER]
 
@@ -82,6 +86,10 @@ var _paging: bool = false
 var _read: bool = false
 ## Whether the station in use is still to be drawn the first time.
 var _first: bool = false
+## Whether the station in use still has its view made ahead of its first drawing.
+var _make: bool = false
+var _icons: HubIcons
+var _screen_look: Dictionary
 
 
 ## Hangs the warm pieces behind `screen`'s face.
@@ -91,6 +99,8 @@ func _init(screen: HubStationScreen, look: Dictionary, screen_look: Dictionary, 
 			screen_look["row_font_size"], icons.numbers["count_font_size"]]:
 		if not sizes.has(int(size)):
 			sizes.append(int(size))
+	_icons = icons
+	_screen_look = screen_look
 	warm = HubWarm.new(screen_look, sizes, str(look["mark_text"]), layers)
 	screen.add_child(warm)
 	_seconds = float(screen_look.get("warm_seconds", HubScreenLook.FALLBACK["warm_seconds"]))
@@ -120,6 +130,7 @@ func begin(stations: HubStations, views: Array, redraw: Callable) -> void:
 	_entered = false
 	_read = false
 	_first = false
+	_make = false
 	costs.clear()
 	warm.start(_seconds)
 
@@ -172,6 +183,8 @@ func _next_kind() -> String:
 		return READ
 	if not _entered:
 		return ENTER
+	if _make:
+		return MAKE + "/" + _stations.ids[_station]
 	return (FIRST if _first else ROW) + "/" + _stations.ids[_station]
 
 
@@ -188,6 +201,8 @@ func _take_step() -> void:
 		_read = not _read_piece()
 	elif not _entered:
 		_enter()
+	elif _make:
+		_make_view()
 	else:
 		_draw_next()
 
@@ -200,6 +215,7 @@ func _enter() -> void:
 	_stations.hub.call("move", -MAX_ROWS)
 	_entered = true
 	_first = true
+	_make = _makes_view(_stations.hub, id)
 	_step = 0
 	_inner = false
 	_paging = false
@@ -266,3 +282,20 @@ func _paged_on(hub: Object) -> bool:
 	var page: int = hub.call("page_shown")
 	hub.call("flip", 1)
 	return int(hub.call("page_shown")) != page
+
+
+## Whether station `id`, just taken into use, shows a tree or locker face with no view yet.
+func _makes_view(hub: Object, id: String) -> bool:
+	if _stations._views.has(id) or not hub.has_method("shows_tree"):
+		return false
+	return bool(hub.call("shows_tree")) or bool(hub.call("shows_locker"))
+
+
+## Makes the Workbench's view and the nodes its first drawing places, hidden until it shows them.
+func _make_view() -> void:
+	var id: String = _stations.ids[_station]
+	var kind: String = "tree" if bool(_stations.hub.call("shows_tree")) else "locker"
+	var view: HubTreeView = HubStationDraw.make(_stations._views, _stations.screen(id), id, kind, _icons, _screen_look)
+	view.visible = false
+	view.make_ahead(_stations.hub.call("drawing"))
+	_make = false

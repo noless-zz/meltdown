@@ -16,10 +16,20 @@ static func draw(views: Dictionary[String, Node3D], screen: HubStationScreen, id
 		if views.has(id):
 			views[id].visible = false
 		return
-	if not views.has(id):
-		var kinds: Dictionary = {"tree": HubTreeView, "locker": HubTreeView, "board": HubBoardView}
-		var made: GDScript = kinds.get(str(drawing.get("kind", "")), HubFittingView)
-		views[id] = made.new(icons, look, HubRoom.LAYER_BIT)
-		screen.add_child(views[id])
+	make(views, screen, id, str(drawing.get("kind", "")), icons, look)
 	HubStationList.place(views[id], drawing, template, icons, look, HubRoom.LAYER_BIT)
 	HubFittingPicture.draw(views[id], drawing, screen.shown_rows(), first, face, look, icons)
+
+
+## Makes station `id`'s view for drawings of `kind` on `screen`, unless
+## `views` holds it already; returns it. The opening walk makes the Workbench's
+## view as a step of its own (`HubStationKeep`, #2470), so the station's
+## first drawing only draws.
+static func make(views: Dictionary[String, Node3D], screen: HubStationScreen, id: String, kind: String,
+		icons: HubIcons, look: Dictionary) -> Node3D:
+	if not views.has(id):
+		var kinds: Dictionary = {"tree": HubTreeView, "locker": HubTreeView, "board": HubBoardView}
+		var made: GDScript = kinds.get(kind, HubFittingView)
+		views[id] = made.new(icons, look, HubRoom.LAYER_BIT)
+		screen.add_child(views[id])
+	return views[id]

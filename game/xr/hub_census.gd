@@ -68,6 +68,10 @@ static func _count(node: Node, found: Dictionary) -> void:
 	if node.has_method("kept_materials"):
 		for kept: Material in node.call("kept_materials"):
 			_material(kept, found)
+	# Likewise the meshes a node swaps between (`HubTreeFrame`'s two shapes, #2470).
+	if node.has_method("kept_meshes"):
+		for kept: Mesh in node.call("kept_meshes"):
+			found[MESHES][kept.get_instance_id()] = true
 	var instance: MeshInstance3D = node as MeshInstance3D
 	if instance != null:
 		_material(instance.material_override, found)
