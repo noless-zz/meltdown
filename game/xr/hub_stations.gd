@@ -92,7 +92,7 @@ func open(p_hub: Object, spread: bool = false) -> void:
 	if keep == null:
 		_refresh()
 	elif spread:
-		keep.begin(self, _views.values(), _refresh)  # Under the arrival fade: nothing is made once the pilot looks.
+		keep.begin(self, _views.values(), _refresh, _refresh_row)  # Under the arrival fade: nothing is made once the pilot looks.
 	else:
 		keep.prepare(self, _views.values(), _refresh)
 		_refresh()
@@ -198,16 +198,35 @@ func _refresh() -> void:
 				_views[id].visible = false
 			if HubStationCues.of(_screens[id]) != null:
 				HubStationCues.of(_screens[id]).hide_cues()
-			continue
-		var lines: Array[String] = []
-		lines.assign(hub.call("lines"))
-		var first: int = hub.call("first_shown")
-		var drawing: Dictionary = hub.call("drawing") if hub.has_method("drawing") else {}
-		var rows: Array[String] = HubFittingPicture.rows_for(drawing, lines.slice(1 + first, 1 + first + int(hub.call("rows_shown"))))
-		var chosen: int = int(hub.call("selected_line")) - 1 - first
-		_screens[id].text_floor_m = float(drawing.get("text_floor_m", -INF))
-		var face: Vector2 = HubStationList.lay_rows(_screens[id], drawing, _template)  # A list keeps to the template (#1669).
-		_screens[id].show_rows(_labels[id], rows, chosen, HubStationList.note_for(drawing, str(hub.call("note"))), _reason)
-		HubStationDraw.draw(_views, _screens[id], id, first, drawing, face, _template, _icons, _screen_look)
-		# The confirm and back cues, in the template's one place; the rig above holds the hand mode (#1663).
-		HubStationCues.on(_screens[id], _template, _screen_look, HubRoom.LAYER_BIT).show_for(AimHand.hand_on(get_parent()))
+	_refresh_in_use()
+
+
+## The opening walk's drawing of a station's later rows (#2463). A Workbench
+## row (its tree or Parts Locker) changes nothing the room's shared pictures
+## or the other stations show, so only the Workbench is drawn; a Fitting Bay
+## row moves the cradle ship's selected mount and a launch or resume row the
+## door's selected button, so those still draw everything.
+func _refresh_row() -> void:
+	if _views.get(in_use, null) is HubTreeView:
+		_refresh_in_use()
+	else:
+		_refresh()
+
+
+## Draws only the station in use: its rows, note, drawing and cues.
+func _refresh_in_use() -> void:
+	if not _screens.has(in_use):
+		return
+	var id: String = in_use
+	var lines: Array[String] = []
+	lines.assign(hub.call("lines"))
+	var first: int = hub.call("first_shown")
+	var drawing: Dictionary = hub.call("drawing") if hub.has_method("drawing") else {}
+	var rows: Array[String] = HubFittingPicture.rows_for(drawing, lines.slice(1 + first, 1 + first + int(hub.call("rows_shown"))))
+	var chosen: int = int(hub.call("selected_line")) - 1 - first
+	_screens[id].text_floor_m = float(drawing.get("text_floor_m", -INF))
+	var face: Vector2 = HubStationList.lay_rows(_screens[id], drawing, _template)  # A list keeps to the template (#1669).
+	_screens[id].show_rows(_labels[id], rows, chosen, HubStationList.note_for(drawing, str(hub.call("note"))), _reason)
+	HubStationDraw.draw(_views, _screens[id], id, first, drawing, face, _template, _icons, _screen_look)
+	# The confirm and back cues, in the template's one place; the rig above holds the hand mode (#1663).
+	HubStationCues.on(_screens[id], _template, _screen_look, HubRoom.LAYER_BIT).show_for(AimHand.hand_on(get_parent()))

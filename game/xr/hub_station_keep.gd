@@ -12,9 +12,8 @@ extends RefCounted
 ## the Workbench's other face) is pressed and its rows are walked too, and
 ## the Workbench's pages are flipped through as its stick does (#1771). Rows
 ## that craft, fit, launch or resume are never pressed, so the walk changes no
-## profile, fitting or simulation state (MP-2); it ends where the hub opens,
-## choosing a station. It calls the hub text by method name, as `HubStations`
-## does, and names no meta class.
+## profile, fitting or simulation state (MP-2); it ends choosing a station. It
+## calls the hub text by method name, as `HubStations` does: no meta class.
 ##
 ## The walk is spread over frames (#1567, PRF-7): `begin` sets it up and each
 ## `walk` draws on, in the same order, within the frame's budget of drawing
@@ -32,14 +31,13 @@ extends RefCounted
 ## its kind is expected to cost still fits in what is left of the frame's
 ## budget. A drawing not yet timed only starts a frame; reading and taking a
 ## station into use are light, and before one is timed it is expected to cost
-## nothing. Before #2440 the walk guessed from the last step of any kind and
-## took a station into use and drew it in one step, so a dear drawing or
-## piece could start after a cheap step with little of the budget left.
+## nothing (before #2440 a dear step could start after a cheap one). The
+## Workbench's view and first page's nodes are made in a step of their own
+## before its first drawing (#2470); no other station gets one. A station's
+## later rows are drawn with the stations' row drawing, which at the Workbench
+## leaves out the room's shared pictures and the other stations (#2463).
 ##
-## The Workbench's view and first page's nodes are made in a step of their own
-## before its first drawing (#2470); no other station gets one.
-##
-## It also shows `HubWarm` for the look's `warm_seconds`, so the renderer and
+## It also shows `HubWarm` for the look's `warm_seconds`: the renderer and
 ## the font meet every kind of piece and letter under the fade.
 
 ## The hub text's actions whose press only changes what a station shows.
@@ -71,6 +69,7 @@ var costs: HubWalkCosts = HubWalkCosts.new()
 var _seconds: float = 0.0
 var _stations: HubStations = null
 var _redraw: Callable
+var _redraw_row: Callable
 ## Index into the stations' ids of the station being walked.
 var _station: int = 0
 ## Whether the walk's current station was taken into use yet.
@@ -115,10 +114,10 @@ func prepare(stations: HubStations, views: Array, redraw: Callable) -> void:
 		pass
 
 
-## Starts a walk of every station's every row with `redraw`, to be drawn by
-## `walk`, and starts the warm pieces' time. `views` are the drawings made so
-## far; what they kept and no longer show is freed first.
-func begin(stations: HubStations, views: Array, redraw: Callable) -> void:
+## Starts a walk of every station's every row with `redraw` (its later rows
+## with `redraw_row`, when given), to be drawn by `walk`, and starts the warm
+## pieces' time. `views`' kept pieces no longer shown are freed first.
+func begin(stations: HubStations, views: Array, redraw: Callable, redraw_row: Callable = Callable()) -> void:
 	forgotten = 0
 	for view: Node3D in views:
 		forgotten += int(view.call("forget_unseen"))
@@ -126,6 +125,7 @@ func begin(stations: HubStations, views: Array, redraw: Callable) -> void:
 	frames = 0
 	_stations = stations
 	_redraw = redraw
+	_redraw_row = redraw_row if redraw_row.is_valid() else redraw
 	_station = 0
 	_entered = false
 	_read = false
@@ -224,7 +224,7 @@ func _enter() -> void:
 ## Draws the walk's next row and moves on to the one after it.
 func _draw_next() -> void:
 	var hub: Object = _stations.hub
-	_redraw.call()
+	(_redraw if _first else _redraw_row).call()
 	_first = false
 	drawn += 1
 	if _inner:
