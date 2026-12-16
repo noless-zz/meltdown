@@ -11,6 +11,7 @@
 		"cockpit": "matte dark grey panels with crisp black edges, plain and unlit",
 		"exit": "broad safety yellow and black bands around the ring, crisp clean edges",
 		"hazards": "plain dark charcoal broken rock with clean sharp edges, no colour",
+		"mine_props": "plain mid grey matte metal with crisp dark seams, flat faces, no colour",
 		"mine_wall_rock": "mid grey rock in large simple slabs with crisp dark cracks between them",
 		"miners": "plain white coverall fabric with one broad safety yellow band across the chest",
 		"pickups": "",

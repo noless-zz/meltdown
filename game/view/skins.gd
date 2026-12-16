@@ -13,7 +13,7 @@ extends RefCounted
 ## debris and fire (`HazardSkin` under `DebrisView`, #1988), and the exit
 ## iris's blades and the exit sign's ring (`ExitSkin`, #1989), the miners'
 ## pods and the crew's suits (#1990), and the base's props (`HubRoomSkin`,
-## #1991). So `apply`
+## #1991), and the mine rooms' props (`RoomPropMeshes`, #2451). So `apply`
 ## changes the ones already drawn as well as the ones built later.
 ## Presentation only: nothing here reads or writes simulation state (ARC-3,
 ## SKN-2), and only targets in the slot list are reachable; on a robot only the bare metal (`robot_skin.gdshader`), on the
@@ -63,6 +63,9 @@ const MINERS_TARGET: String = "miners"
 ## The home base's marked props: the cradle, the tool racks, the stations'
 ## pedestals and the shaft mouth's frame (`HubRoomSkin`), #1991.
 const BASE_PROPS_TARGET: String = "base_props"
+## The mine rooms' girders, pipes, machinery and rock outcrops
+## (`RoomPropMeshes`), #2451.
+const MINE_PROPS_TARGET: String = "mine_props"
 ## The material whose meshes carry UVs laid along the ship (`ShipHullUV`, #1905).
 const LAID_MATERIAL: String = "ship_hull"
 ## The tile size when the slot list gives none.

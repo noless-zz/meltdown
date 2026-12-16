@@ -69,6 +69,7 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `exit` | the exit iris's blades, the pattern on the exit sign's ring | 256 x 256 | 0.5 m |
 | `miners` | the trapped miners' pods, the crew figures' suits at the base | 256 x 256 | 0.25 m |
 | `base_props` | the home base's props: the ship's cradle, the tool racks, the stations' pedestals, the shaft mouth's frame | 256 x 256 | 0.5 m |
+| `mine_props` | the mine rooms' large props: girders, pipes, machinery and rock outcrops | 256 x 256 | 1 m |
 
 ### How the image lies on the home base walls and floor
 
@@ -418,9 +419,40 @@ draws with), so the props add no material and no draw call (PRF-4). The skin pre
 the shaft mouth and the racks, with the test picture on them under `--test-image`; it is
 lit normally only, as the base has no emergency light.
 
+### How the image lies on the mine room props
+
+The mine's rooms are dressed with large props by their module (`game/view/room_props.json`,
+#2366): steel girders and columns, pipes, machinery housings and tanks, and rock outcrops.
+Props are never turned, so their image is laid by the robots' rule in each prop's own
+space, which is the mine's (#2451, SKN-6):
+
+- **On its sides, the image's top is up** and it reads unmirrored as you look at that side.
+- **On its top and underside, the image's top points to the mine's -Z.**
+- **One repeat covers 1 m each way on every side**, counted from the prop's centre (a
+  girder's centre is that of the whole girder, flanges and web together), so a long
+  girder or pipe shows the image again every metre along it.
+- A pipe, a tank or a rock takes the side each of its flat faces leans most towards, as a
+  box around it would, so the image lies square on its front, back, sides, top and
+  bottom and meets itself at an angle where two of them join.
+- The pack's colour image stands in for the material's own colour (the steel's, the
+  paint's and the rock's in `room_props.json`); the room's baked light still falls on it
+  and still darkens each prop towards its foot, so the shapes read in the dark (GFX-4,
+  GFX-5). Its roughness and normal images are the surface, and its emission image adds
+  to the room's light on it.
+- A pack may give `mine_props` no colour values (`"values": {"mine_props": {}}` or
+  nothing); one that does is refused, since one value would paint the steel, the paint
+  and the rock alike.
+
+`RoomPropMeshes` works the rule out for every corner of the props' mesh and stores it in
+the mesh's UVs, in metres; `game/view/room_prop.gdshader` divides by the repeat and, for
+the normal image, leans the surface along the same picture axes. The props keep one
+material per material name, so a pack adds no draw call (PRF-4). The skin preview's
+`mine_props` view looks into the mine room dressed as a four-way room, with the test
+picture on the props under `--test-image`.
+
 Each target takes four textures: `albedo` (colour), `normal` (a tangent-space normal map),
 `roughness` (greyscale, black glossy, white matt) and `emission` (black except what
-glows). A pack that fills all fifty-two slots at these sizes uses about 57.3 MiB of
+glows). A pack that fills all fifty-six slots at these sizes uses about 58.7 MiB of
 the 64 MiB budget (`max_pack_bytes`).
 
 ## Make a pack on your PC
@@ -714,8 +746,8 @@ clone and after a pull; `tools\skin_preview.ps1` does that for you.
   (`game/view/skin_test_image.gd`) and saved as the pack `test_image` in the game's own
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
   acceptance step shows it on the mine tunnel, the robots, the reactor, the guns and
-  shots, the component heaps and rings, the hazards, the exit, the miners, the mine room and
-  the home base views (`skin_preview_test_image_*` screenshots). On the base props' sides
+  shots, the component heaps and rings, the hazards, the exit, the miners, the mine room, the
+  mine room's props and the home base views (`skin_preview_test_image_*` screenshots). On the base props' sides
   every arrow points up and every F reads normally.
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no

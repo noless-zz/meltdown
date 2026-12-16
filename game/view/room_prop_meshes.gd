@@ -7,6 +7,10 @@ extends RefCounted
 ## when the visibility cull hides it. Each vertex carries the room's baked
 ## ambient (`AmbientBake`, GFX-5) in CUSTOM0, darkened towards the prop's base
 ## by `shade_low`, so the shape reads with no light or texture added (GFX-4).
+## Each vertex also carries in UV where a skin pack's picture lies on it, in
+## metres: the object rule (`SkinObjectUV`) from the prop's own centre, the
+## level's axes being the prop's since props are never turned (#2451, SKN-6).
+## The materials are dressed by the pack's `mine_props` target.
 ## View only: no collision, nothing written back (ARC-1, MP-2).
 
 ## The props' node under a box node.
@@ -27,6 +31,7 @@ static func materials(props: RoomProps, look: Dictionary) -> Dictionary[String, 
 		material.set_shader_parameter("metallic_value", float(entry["metallic"]))
 		material.set_shader_parameter("fog_color", look["fog_color"])
 		material.set_shader_parameter("fog_density", float(look["fog_density"]))
+		Skins.dress(material, Skins.MINE_PROPS_TARGET)
 		made[name] = material
 	return made
 
@@ -62,7 +67,7 @@ static func build(list: Array[Dictionary], union: BoxUnion, index: int, props: R
 			continue
 		var name: String = prop["material"]
 		if not by_material.has(name):
-			by_material[name] = [PackedVector3Array(), PackedVector3Array(), PackedFloat32Array()]
+			by_material[name] = [PackedVector3Array(), PackedVector3Array(), PackedFloat32Array(), PackedVector2Array()]
 			order.append(name)
 		_append(by_material[name], prop, room, index * 1000 + number, props.shade_low, bake, index, global)
 	if order.is_empty():
@@ -74,6 +79,7 @@ static func build(list: Array[Dictionary], union: BoxUnion, index: int, props: R
 		arrays[Mesh.ARRAY_VERTEX] = by_material[name][0]
 		arrays[Mesh.ARRAY_NORMAL] = by_material[name][1]
 		arrays[Mesh.ARRAY_CUSTOM0] = by_material[name][2]
+		arrays[Mesh.ARRAY_TEX_UV] = by_material[name][3]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, LevelViewMeshes.AMBIENT_FORMAT)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, made[name])
 		mesh.surface_set_name(mesh.get_surface_count() - 1, name)
@@ -87,6 +93,8 @@ static func _append(into: Array, prop: Dictionary, room: Dictionary, salt: int, 
 	var vertices: PackedVector3Array = into[0]
 	var normals: PackedVector3Array = into[1]
 	var ambient: PackedFloat32Array = into[2]
+	var skin_uv: PackedVector2Array = into[3]
+	var centre: Vector3 = (low + high) * 0.5
 	for part: PackedVector3Array in RoomPropShapes.parts(prop["shape"], low, high, int(prop["axis"]), salt):
 		for start: int in range(0, part.size(), 3):
 			var a: Vector3 = part[start]
@@ -97,6 +105,7 @@ static func _append(into: Array, prop: Dictionary, room: Dictionary, salt: int, 
 			for point: Vector3 in [a, b, c]:
 				vertices.append(point)
 				normals.append(normal)
+				skin_uv.append(SkinObjectUV.uv(point - centre, normal))
 				var lift: float = clampf((point.y - low.y) / maxf(high.y - low.y, 0.001), 0.0, 1.0)
 				var light: Color = (bake.at(point, index) if bake != null else global) \
 						* lerpf(shade_low, 1.0, lift)
@@ -104,6 +113,7 @@ static func _append(into: Array, prop: Dictionary, room: Dictionary, salt: int, 
 	into[0] = vertices
 	into[1] = normals
 	into[2] = ambient
+	into[3] = skin_uv
 
 
 ## Draw calls the props of `node` add: one per surface; none without props.
