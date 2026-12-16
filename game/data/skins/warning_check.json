@@ -1,0 +1,7 @@
+{
+	"targets": ["pickups", "robots", "hazards"],
+	"textures": ["albedo", "emission"],
+	"max_share": 0.05,
+	"min_value": 0.2,
+	"sample_px": 64
+}
