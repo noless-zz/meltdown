@@ -44,7 +44,7 @@ const EDGE_Z_M: float = 0.0012
 const FRAME_Z_M: float = 0.0018
 const ICON_Z_M: float = 0.0025
 ## Sizes against a node's: a locked icon, the square frame's side and bar,
-## the round frame, the selection ring.
+## the round frame, the selection ring (one for the view, `HubTreeNode.choose`).
 const LOCKED_SCALE: float = 0.68
 const SQUARE: float = 1.3
 const SQUARE_BAR: float = 0.12
@@ -76,6 +76,8 @@ var _screen: Dictionary
 var _layers: int
 var _drawn: Node3D
 var _kept: HubKept = HubKept.new()
+## The one selection ring, hung on the selected node (#2470).
+var _chosen: HubIcon
 
 
 func _init(icons: HubIcons, screen: Dictionary, layers: int = 1) -> void:
@@ -120,6 +122,10 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 		_edge(edge["from"], edge["to"], drawing["edge_width_m"], edge["lit"])
 	for node: Dictionary in drawing.get("nodes", []):
 		_node(node, size)
+	if _chosen != null or selected_node != "":
+		if _chosen == null:
+			_chosen = HubTreeNode.chosen_ring(_screen, _layers)
+		HubTreeNode.choose(_chosen, nodes.get(selected_node, null), size, _drawn)
 	moment.reserve_glows(nodes.size())  # Every node a craft could unlock in view.
 	var tiles: Dictionary = drawing.get("board", {})
 	board.visible = not tiles.is_empty()
@@ -183,19 +189,40 @@ func point_on(origin: Vector3, direction: Vector3, ancestor: Node) -> Variant:
 ## shown in its state and selection (#1568).
 func _node(node: Dictionary, size: float) -> void:
 	var id: String = node["id"]
-	var key: String = "node|%s|%s|%s" % [id, node["icon"], size]
-	var spot: Node3D = _kept.take(key)
-	if spot == null:
-		var icon: Dictionary = node["icon"]
-		spot = _kept.keep(key, HubTreeNode.build(id, size, _screen, _layers, func(across: float) -> HubIcon:
-			return _icon(icon, across)))
-		_drawn.add_child(spot)
-	HubTreeNode.show_as(spot, node["state"], node["selected"])
+	var spot: Node3D = _kept.take(_node_key(node, size))
+	var made: bool = spot == null
+	if made:
+		spot = _kept.keep(_node_key(node, size), _build(node, size))
+	HubTreeNode.show_as(spot, node["state"])
 	spot.position = Vector3((node["at"] as Vector2).x, (node["at"] as Vector2).y, 0.0)
+	if made:  # Shaped and placed first: changes to a node in the tree each tell the renderer.
+		_drawn.add_child(spot)
 	if node["selected"]:
 		selected_node = id
 	nodes[id] = spot
 	states[id] = node["state"]
+
+
+## Makes and keeps, hidden, the nodes `drawing` will place, so its drawing
+## only places them: the opening walk's step before the Workbench's first
+## drawing (`HubStationKeep`, #2470).
+func make_ahead(drawing: Dictionary) -> void:
+	var size: float = drawing.get("node_size_m", 0.0)
+	_kept.begin()
+	for node: Dictionary in drawing.get("nodes", []):
+		if _kept.take(_node_key(node, size)) == null:
+			_drawn.add_child(_kept.keep(_node_key(node, size), _build(node, size)))
+	_kept.end()
+
+
+func _node_key(node: Dictionary, size: float) -> String:
+	return "node|%s|%s|%s" % [node["id"], node["icon"], size]
+
+
+func _build(node: Dictionary, size: float) -> Node3D:
+	var icon: Dictionary = node["icon"]
+	return HubTreeNode.build(node["id"], size, _screen, _layers, func(across: float) -> HubIcon:
+		return _icon(icon, across))
 
 
 func _edge(from: Vector2, to: Vector2, width: float, lit: bool) -> void:

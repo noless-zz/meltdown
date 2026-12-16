@@ -38,10 +38,10 @@ func test_each_state_is_a_shape() -> String:
 			var size: float = drawing["node_size_m"]
 			match view.states[id]:
 				HubTreeView.BUILT:
-					if frame == null or frame.get_child_count() != 4:
+					if HubTreeNode.frame_kind(view.nodes[id]) != HubTreeFrame.SQUARE_KIND:
 						result = "built %s has no square frame" % id
 				HubTreeView.READY:
-					if not frame is HubIcon:
+					if HubTreeNode.frame_kind(view.nodes[id]) != HubTreeFrame.ROUND_KIND:
 						result = "ready %s has no round frame" % id
 				_:
 					if frame != null or icon.size_m >= size:
