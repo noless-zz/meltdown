@@ -131,7 +131,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 		panel.tally_row.advance(delta)
 		# A rise is cued on the console's Carried or Miners line, never on the hold's (#1597).
 		panel.tally_row.show_counts(session.sim.collected.duplicate(),
-			RunWiring.rescued_in(session.sim), run.state.banked.duplicate() if in_run else {}, in_run)
+			RunLevelEnd.rescued_in(session.sim), run.state.banked.duplicate() if in_run else {}, in_run)
 		panel.show_hold_message(message)
 		console_cues.take(hold_messages, panel.tally_row.tally, delta)
 	var readout_values: ConsoleReadoutValues = ConsoleReadoutValues.take(ship, panel, gauges, console_cues)

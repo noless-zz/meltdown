@@ -119,7 +119,7 @@ func test_a_suspended_run_keeps_its_length_when_the_count_changed() -> String:
 	var run: RunWiring = _wiring(0)
 	run.saves = RunSaveStore.new(SAVE_PATH)
 	run.escape_for_choice({}, 0)
-	if not run.suspend():
+	if not RunLevelEnd.suspend(run):
 		_clean()
 		return "the run did not suspend: '%s'" % run.error
 	var fresh: RunWiring = _wiring(4, NEXT_SEED)

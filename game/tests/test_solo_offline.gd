@@ -165,7 +165,7 @@ func _fly_once(network: String) -> Dictionary:
 		var again: Sim = session.replay.run()
 		seen["replayed"] = again != null and SimHash.of(again) == SimHash.of(session.sim)
 		seen["peers"] = ScanScript.find(main)
-		if not run.abandon():
+		if not RunLevelEnd.abandon(run):
 			seen["problem"] = "Return to base found no run in flight"
 		var saved: Profile = ProfileStore.new(PROFILE_PATH).load_profile()
 		seen["started"] = saved.stats.runs_started

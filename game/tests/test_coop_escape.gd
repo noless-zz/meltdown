@@ -74,10 +74,10 @@ func test_one_destroyed_and_one_escaped_win_the_level_and_the_run_goes_on() -> S
 		return "ship 0 did not escape"
 	if sim.outcome() != ExitRule.Outcome.ESCAPED:
 		return "outcome %s, expected ESCAPED" % sim.outcome()
-	if not RunWiring.ends_level_in(sim, sim.ships[1].hull):
+	if not RunLevelEnd.ends_level_in(sim, sim.ships[1].hull):
 		return "the destroyed player's level did not end once ship 0 escaped"
 	var run: RunWiring = _wiring()
-	run.after_level(sim.outcome(), sim.ships[1].hull, {}, RunWiring.rescued_in(sim))
+	run.after_level(sim.outcome(), sim.ships[1].hull, {}, RunLevelEnd.rescued_in(sim))
 	if run.state.level_index != 1 or run.state.lost or run.ended != null:
 		return "the run did not go on to level 2: index %d, lost %s" % [run.state.level_index, run.state.lost]
 	return ""
@@ -89,10 +89,10 @@ func test_both_destroyed_lose_the_level() -> String:
 	sim.ships[1].hull = 0.0
 	if sim.outcome() != ExitRule.Outcome.LOST:
 		return "outcome %s, expected LOST" % sim.outcome()
-	if RunWiring.rescued_in(sim) != 0:
-		return "%d miners counted with both ships destroyed" % RunWiring.rescued_in(sim)
+	if RunLevelEnd.rescued_in(sim) != 0:
+		return "%d miners counted with both ships destroyed" % RunLevelEnd.rescued_in(sim)
 	var run: RunWiring = _wiring()
-	run.after_level(sim.outcome(), 0.0, {}, RunWiring.rescued_in(sim))
+	run.after_level(sim.outcome(), 0.0, {}, RunLevelEnd.rescued_in(sim))
 	if run.ended == null or not run.ended.lost:
 		return "the run was not lost"
 	if not run.profile.crew.is_empty():
@@ -108,10 +108,10 @@ func test_only_the_escaped_ships_miners_are_counted_and_banked() -> String:
 	_idle(sim, 2)
 	if not sim.ships[0].escaped or sim.outcome() != ExitRule.Outcome.ESCAPED:
 		return "ship 0 did not escape"
-	if MinerRescue.counted(sim) != 1 or RunWiring.rescued_in(sim) != 1:
+	if MinerRescue.counted(sim) != 1 or RunLevelEnd.rescued_in(sim) != 1:
 		return "counted %d, expected only ship 0's miner" % MinerRescue.counted(sim)
 	var run: RunWiring = _wiring()
-	run.after_level(sim.outcome(), 0.0, {}, RunWiring.rescued_in(sim))
+	run.after_level(sim.outcome(), 0.0, {}, RunLevelEnd.rescued_in(sim))
 	if run.profile.crew.size() != 1:
 		return "%d crew joined, expected the escaped ship's one miner (%s)" \
 				% [run.profile.crew.size(), run.crew_error]
@@ -132,7 +132,7 @@ func test_one_escaped_while_the_other_flies_is_not_decided() -> String:
 				% [sim.ships[0].escaped, sim.ships[1].escaped, sim.ships[1].is_destroyed()]
 	if sim.outcome() != ExitRule.Outcome.RUNNING:
 		return "outcome %s while ship 1 still flies" % sim.outcome()
-	if RunWiring.ends_level_in(sim, sim.ships[0].hull):
+	if RunLevelEnd.ends_level_in(sim, sim.ships[0].hull):
 		return "the level ended for the escaped player while ship 1 still flies"
 	# Ship 1 is destroyed: now the level is decided, and won.
 	sim.ships[1].hull = 0.0
@@ -144,7 +144,7 @@ func test_one_escaped_while_the_other_flies_is_not_decided() -> String:
 func test_a_destroyed_player_waits_while_a_teammate_flies() -> String:
 	var sim: Sim = _sim()
 	sim.ships[0].hull = 0.0
-	if sim.outcome() != ExitRule.Outcome.RUNNING or RunWiring.ends_level_in(sim, 0.0):
+	if sim.outcome() != ExitRule.Outcome.RUNNING or RunLevelEnd.ends_level_in(sim, 0.0):
 		return "the level ended with ship 1 still flying"
 	return ""
 
@@ -174,15 +174,15 @@ func test_one_ship_counts_every_rescue_and_ends_as_before() -> String:
 	for tick: int in HOLD_TICKS + 2:
 		var inputs: Array[ShipInput] = [ShipInput.new()]
 		sim.step(inputs)
-	if sim.rescue.rescued != 1 or RunWiring.rescued_in(sim) != 1:
-		return "one ship: rescued %d, counted %d" % [sim.rescue.rescued, RunWiring.rescued_in(sim)]
+	if sim.rescue.rescued != 1 or RunLevelEnd.rescued_in(sim) != 1:
+		return "one ship: rescued %d, counted %d" % [sim.rescue.rescued, RunLevelEnd.rescued_in(sim)]
 	for case: Array in [[ExitRule.Outcome.RUNNING, 40.0, false], [ExitRule.Outcome.RUNNING, 0.0, true],
 			[ExitRule.Outcome.ESCAPED, 40.0, true]]:
 		sim.ships[0].hull = case[1]
 		sim.ships[0].escaped = case[0] == ExitRule.Outcome.ESCAPED
-		if RunWiring.ends_level_in(sim, case[1]) != RunWiring.ends_level(case[0], case[1]):
+		if RunLevelEnd.ends_level_in(sim, case[1]) != RunLevelEnd.ends_level(case[0], case[1]):
 			return "one ship: ends_level_in differs from ends_level for %s" % [case]
-		if RunWiring.ends_level_in(sim, case[1]) != case[2]:
+		if RunLevelEnd.ends_level_in(sim, case[1]) != case[2]:
 			return "one ship: ends_level_in(%s) is not %s" % [case, case[2]]
 	return ""
 

@@ -161,7 +161,7 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 	if not paused and not _actions.is_empty():  # No frame read since opening: nothing pressed yet.
 		kind = model.update(_actions)
 		if kind != "" and run != null:
-			taken = run.suspend() if kind == RunSuspend.ROW_KIND else run.choose(kind)
+			taken = RunLevelEnd.suspend(run) if kind == RunSuspend.ROW_KIND else run.choose(kind)
 	if not taken and run != null and run.chosen_elsewhere():
 		taken = true  # A co-op host chose for the team (#2391): this panel closes as on a confirm.
 	if not taken and panel != null:

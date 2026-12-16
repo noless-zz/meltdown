@@ -89,8 +89,8 @@ func test_a_restart_mid_level_flies_the_same_level() -> String:
 	var next: String = run.after_level(ExitRule.Outcome.RUNNING, 40.0, {"power_cell": 1})
 	if next != _seed_source(RUN_SEED, 1) or run.state.state_hash() != hash_before:
 		return "a mid-level restart flew %s and moved the run" % next
-	if RunWiring.ends_level(ExitRule.Outcome.RUNNING, 40.0) or not RunWiring.ends_level(ExitRule.Outcome.RUNNING, 0.0) \
-			or not RunWiring.ends_level(ExitRule.Outcome.ESCAPED, 40.0):
+	if RunLevelEnd.ends_level(ExitRule.Outcome.RUNNING, 40.0) or not RunLevelEnd.ends_level(ExitRule.Outcome.RUNNING, 0.0) \
+			or not RunLevelEnd.ends_level(ExitRule.Outcome.ESCAPED, 40.0):
 		return "ends_level judged wrong"
 	return ""
 

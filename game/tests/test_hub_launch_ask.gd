@@ -173,7 +173,7 @@ func test_a_single_confirm_never_scraps_the_saved_run() -> String:
 	level_start.run.saves = RunSaveStore.new(SAVE_PATH)
 	level_start.source = level_start.run.level_source()
 	level_start.run.escape_for_choice({}, 0)
-	level_start.run.suspend()
+	RunLevelEnd.suspend(level_start.run)
 	hub.open_after(level_start, null)
 	var result: String = ""
 	if not hub.is_open() or not hub.text.model.run_waits():

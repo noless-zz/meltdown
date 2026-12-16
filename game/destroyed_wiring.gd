@@ -135,7 +135,7 @@ func lost_lists(session: LocalSession) -> String:
 	if run == null or run.state == null:
 		return ""
 	return escape.lists.destroyed_text(run.state.banked.duplicate(), session.sim.collected.duplicate(),
-		RunWiring.rescued_in(session.sim))
+		RunLevelEnd.rescued_in(session.sim))
 
 
 ## `lost_lists` as the screen's icon rows (#1810); empty outside a run.
@@ -144,7 +144,7 @@ func lost_rows(session: LocalSession) -> Array[Dictionary]:
 	if run == null or run.state == null:
 		return []
 	return escape.lists.destroyed_rows(run.state.banked.duplicate(), session.sim.collected.duplicate(),
-		RunWiring.rescued_in(session.sim))
+		RunLevelEnd.rescued_in(session.sim))
 
 
 ## True from the frame either end screen starts its fade until the press that

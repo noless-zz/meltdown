@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Turns component drops, miner rescue and the alarm on for a level a run
 ## flies (#1028, #1342, CRF-1, CRF-2, SLV-3, RUN-6), with the crew's bonus (#1386, CRW-1).
-## The alarm rises by the chosen shaft's `risk.alarm` (`RunWiring.level_alarm_scale`). The rules come from the data files; core opens no
+## The alarm rises by the chosen shaft's `risk.alarm` (`RunLevelTerms.level_alarm_scale`). The rules come from the data files; core opens no
 ## files, so they are read here and handed to the `Sim` and the `Replay`
 ## together, so a replay of the level installs the same rules (ARC-2).
 ##
@@ -46,8 +46,8 @@ var rolls: PrimaryRolls = null
 
 ## Reads the component kinds and pickup rules from `components_dir` and the
 ## rescue rules from `rescue_file`. `tier_weights`, when not empty, weighs the
-## drops (`RunWiring.level_reward`). The alarm is read from `alarm_file` and
-## rises by `p_alarm_risk`. `p_crew` is the crew's bonus (`RunWiring.crew_bonus`).
+## drops (`RunLevelTerms.level_reward`). The alarm is read from `alarm_file` and
+## rises by `p_alarm_risk`. `p_crew` is the crew's bonus (`RunLevelTerms.crew_bonus`).
 ## `depth` is the level's run depth (`RunState.current_depth`).
 static func load_files(components_dir: String = COMPONENTS_DIR,
 		rescue_file: String = RESCUE_FILE, tier_weights: Array = [],

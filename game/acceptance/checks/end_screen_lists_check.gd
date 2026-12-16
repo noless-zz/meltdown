@@ -34,7 +34,7 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 		return [AcceptanceReport.RESULT_FAIL, "the escape screen is not shown"]
 	var shown: String = end.screen.lists_text() if end.screen != null else end.lists_shown
 	var base: String = end.lists.base_prompt(true)
-	var rescued: int = RunWiring.rescued_in(session.sim)
+	var rescued: int = RunLevelEnd.rescued_in(session.sim)
 	measurements["end_screen_lists"] = shown
 	measurements["end_screen_base_prompt"] = base
 	# The last drawn frame shows the escape screen: the replay has ended with its line shown.
