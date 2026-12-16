@@ -30,7 +30,7 @@ func _budget() -> int:
 
 func test_the_panel_passes_default() -> String:
 	var rows: Array[Dictionary] = SkinPreviewPanel.rows(Skins.DEFAULT_ID)
-	if rows.size() != 3 or not SkinPreviewPanel.all_pass(rows):
+	if rows.size() != 4 or not SkinPreviewPanel.all_pass(rows):
 		return "default's rows: %s" % [rows]
 	var memory: String = _row(rows, SkinPreviewPanel.MEMORY)["value"]
 	var expected: String = "0.0 of %.1f MiB" % (_budget() / SkinPreviewPanel.MIB)

@@ -26,8 +26,10 @@ extends RefCounted
 ## `surfaces` when the pack names a slot or target outside the slot list (the
 ## SKN-2 readability check: a robot, reactor, weapons, pickups, hazards or
 ## exit target takes only textures, never colours), `budget`
-## with the measured `bytes` when the textures are over the budget, `pack` for
-## anything else.
+## with the measured `bytes` when the textures are over the budget, `warning`
+## (with the measured `bytes`) when an image paints a pickup, component heap,
+## robot or hazard in the hazards' reserved warning colour (`SkinWarningColour`,
+## #2452), `pack` for anything else.
 
 const MANIFEST: String = "skin.json"
 const KEYS: Array[String] = ["id", "name", "slots", "values"]
@@ -35,13 +37,15 @@ const LICENCE_KEYS: Array[String] = ["file", "source", "generator", "licence"]
 const CHECK_PACK: String = "pack"
 const CHECK_SURFACES: String = "surfaces"
 const CHECK_BUDGET: String = "budget"
+const CHECK_WARNING: String = "warning"
 
 
 ## The pack in folder `dir`, checked against the slot list `slots_list`
 ## (`SkinSlots.parse`): {"id", "name", "images": {slot: Image}, "values":
 ## {target: theme values}, "bytes": int}, or a refusal: {"error": the reason,
-## "check": which `CHECK_*` failed}, plus "bytes" for a `budget` refusal.
-static func load_dir(dir: String, slots_list: Dictionary) -> Dictionary:
+## "check": which `CHECK_*` failed}, plus "bytes" for a `budget` or `warning`
+## refusal. `warning_rule` is `SkinWarningColour.load_rule()` when left empty.
+static func load_dir(dir: String, slots_list: Dictionary, warning_rule: Dictionary = {}) -> Dictionary:
 	var path: String = dir.path_join(MANIFEST)
 	if not FileAccess.file_exists(path):
 		return _refused(dir, "%s not found" % MANIFEST)
@@ -70,6 +74,10 @@ static func load_dir(dir: String, slots_list: Dictionary) -> Dictionary:
 	var bytes: int = 0
 	for slot: String in images:
 		bytes += texture_bytes((images[slot] as Image).get_width())
+	var rule: Dictionary = warning_rule if not warning_rule.is_empty() else SkinWarningColour.load_rule()
+	var warning: String = SkinWarningColour.image_problem(images, rule)
+	if warning != "":
+		return _refused(dir, warning, CHECK_WARNING, {"bytes": bytes})
 	if bytes > int(slots_list["max_pack_bytes"]):
 		return _refused(dir, "textures need %d bytes, over the budget of %d" % [bytes, slots_list["max_pack_bytes"]],
 				CHECK_BUDGET, {"bytes": bytes})
@@ -99,6 +107,9 @@ static func reach_problem(data: Dictionary, slots_list: Dictionary) -> String:
 				return "values for unknown target \"%s\"" % str(target)
 			var material: String = String(slots_list["targets"][target]["material"])
 			var given: Variant = values[target]
+			var outline: String = SkinWarningColour.values_problem(str(target), given)
+			if outline != "":
+				return outline
 			if SkinSlots.TEXTURES_ONLY.has(material) and (typeof(given) != TYPE_DICTIONARY or not (given as Dictionary).is_empty()):
 				return "values for \"%s\" must be {}: its colours are the game's own (SKN-2)" % str(target)
 	return ""

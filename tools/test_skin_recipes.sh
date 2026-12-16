@@ -229,8 +229,10 @@ else
 fi
 
 # DEV-10, SKN-5: standard library only, no key or address, and nothing in the game reads a recipe.
-output="$(grep -nE '^(import|from) ' "$tools/skin_recipes.py" | grep -vE '^[0-9]+:import (argparse|json|os|re|sys)$' || true)"
-output="$output$(grep -niE 'token|api[_-]?key|password|secret|https?://' "$tools/skin_recipes.py" "$tools"/skin_recipes/*.json || true)"
+# skin_warning.py (#2452), the one sibling it imports, is held to the same.
+output="$(grep -nE '^(import|from) ' "$tools/skin_recipes.py" | grep -vE '^[0-9]+:import (argparse|json|os|re|sys|skin_warning)( +# noqa: E402)?$' || true)"
+output="$output$(grep -nE '^(import|from) ' "$tools/skin_warning.py" | grep -vE '^[0-9]+:import (colorsys|json|os|re)$' || true)"
+output="$output$(grep -niE 'token|api[_-]?key|password|secret|https?://' "$tools/skin_recipes.py" "$tools/skin_warning.py" "$tools"/skin_recipes/*.json || true)"
 output="$output$(grep -rln 'skin_recipes' "$tools/../game" || true)"
 if [ -z "$output" ]; then
 	pass "standard library only, no key or address, and nothing under game/ reads the recipes"
