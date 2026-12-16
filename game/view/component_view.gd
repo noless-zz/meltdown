@@ -173,10 +173,16 @@ func feed(events: Array[SimEvent]) -> void:
 ## `delta` seconds, kept clear of `viewer`, the eye in this node's space.
 func show_heaps(sim: Sim, delta: float = 0.0, viewer: Vector3 = Vector3.INF) -> void:
 	marks.advance(delta, viewer)
+	draw_heaps(ComponentView.heaps_of(sim))
+
+
+## The heaps `show_heaps` draws of `sim`: its list, or none while component
+## drops are off. The pickup brackets mark the same list (#2448).
+static func heaps_of(sim: Sim) -> Array[ComponentItem]:
 	var heaps: Array[ComponentItem] = []
 	if sim.component_rules != null:
 		heaps = sim.components
-	draw_heaps(heaps)
+	return heaps
 
 
 ## Draws one node per heap of `heaps`, as `show_heaps` does for a sim's; the

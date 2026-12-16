@@ -22,6 +22,8 @@ var salvage_view: SalvageView = null
 var salvage_ring: SalvageRing = null
 ## The component heaps (#1034), beside the parts once `attach` has run.
 var component_view: ComponentView = null
+## A bracket on every part, weapon and heap in view, as the robots have (#2448).
+var pickup_brackets: PickupBrackets = null
 ## The trapped miners and their rescue rings (#1034), beside the heaps.
 var miner_view: MinerView = null
 ## Co-op escape pods, their tows and the repair point (#2392).
@@ -78,6 +80,8 @@ func attach(world: Node3D) -> void:
 	world.add_child(salvage_ring)
 	component_view = ComponentView.new()
 	world.add_child(component_view)
+	pickup_brackets = PickupBrackets.new()
+	world.add_child(pickup_brackets)
 	miner_view = MinerView.new()
 	world.add_child(miner_view)
 	pod_view = CoopPodView.new()
@@ -188,6 +192,8 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	ships_view.show_ships(session.previous_others(), session.current_others(), session.interpolation_fraction, heads, maps,
 		dropped, away)
 	component_view.show_heaps(session.sim, delta, NodePoints.point_in(component_view, camera) if camera != null else Vector3.INF)
+	PickupBrackets.feed(pickup_brackets, salvage_view, session.current_salvage(), component_view,
+		ComponentView.heaps_of(session.sim), camera)
 	miner_view.show_miners(session.sim.rescue, session.current_ship(), session.sim.walls, delta)
 	pod_view.show_pods(session.sim, session.own_ship, delta)
 	sound.feed(session)
