@@ -24,7 +24,7 @@ static func listed(text: HubText) -> Array[Dictionary]:
 	else:
 		all = text.keep.rows(text.model, text.station, text.fit_slot, text.shows_locker())
 	if text.station == HubCraftTree.STATION and not text.keep.stale_nodes.is_empty() and not text.shows_locker():
-		all = text.keep.fresh_near(text.model, all, text.row, text.rows_shown() - 1)  # Nothing shown is stale (#1993).
+		all = HubKeepRenew.fresh_near(text.keep, text.model, all, text.row, text.rows_shown() - 1)  # Nothing shown is stale (#1993).
 	var kept: bool = text.station != "" and not HubOutside.is_outside(text.station)
 	if kept and text.keep.listed_from(all, text.row) != null:
 		return text.keep.listed_from(all, text.row)  # A step asks many times (#2405).

@@ -144,7 +144,7 @@ func press() -> String:
 		_reselect(0)  # Only the view changed: the rows kept still hold (#1863).
 		return reason
 	if reason == "" and action.get("action", "") == ACTION_CRAFT and shows_tree() \
-			and keep.after_build(model, str(action["id"])):
+			and HubKeepRenew.after_build(keep, model, str(action["id"])):
 		_reselect(0)  # Only the page shown was read again; the rest over later frames (#1993).
 		return reason
 	keep.forget()  # The press may have changed the model.
@@ -154,10 +154,10 @@ func press() -> String:
 	return reason
 
 
-## Reads one set a build left stale (`HubTextKeep.renew_next`, #1993); the
+## Reads one set a build left stale (`HubKeepRenew.renew_next`, #1993); the
 ## stations call it on a frame with no press. What it read, or "".
 func renew_next() -> String:
-	return keep.renew_next(model)
+	return HubKeepRenew.renew_next(keep, model)
 
 
 ## The selected row, or {}.
