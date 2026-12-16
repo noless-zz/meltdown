@@ -7,7 +7,8 @@ extends RefCounted
 ##     {"capacity": 1..256, "margin": 1..4, "min_degrees": 0.2..20,
 ##      "corner_share": 0.05..0.5, "line_share": 0.01..0.3,
 ##      "target_scale": 1..3, "fade_start_m": 1..500, "fade_end_m": 2..1000,
-##      "color": [r, g, b, a], "target_color": [r, g, b, a]}
+##      "color": [r, g, b, a], "target_color": [r, g, b, a],
+##      "pickups": {...}}
 ##
 ## `capacity` is how many brackets the one multimesh holds before it must grow
 ## (the stress scene has 20 robots, so the shipped 24 never grows there).
@@ -16,7 +17,8 @@ extends RefCounted
 ## mark. Each of its four corners has arms `corner_share` of the side long and
 ## `line_share` of it thick. The robot the guns would hit is `target_scale`
 ## larger and drawn in `target_color`. From `fade_start_m` to `fade_end_m` the
-## alpha falls to nothing; past it no bracket is drawn.
+## alpha falls to nothing; past it no bracket is drawn. `pickups` is the look
+## of the pickups' brackets (#2448), parsed by `PickupBracketsLook`.
 
 const DEFAULT_FILE: String = "res://view/robot_brackets.json"
 
@@ -44,6 +46,7 @@ const FALLBACK: Dictionary = {
 	"fade_end_m": 90.0,
 	"color": Color(1.0, 0.62, 0.18, 0.9),
 	"target_color": Color(1.0, 0.2, 0.15, 1.0),
+	"pickups": PickupBracketsLook.FALLBACK,
 }
 
 
@@ -99,6 +102,10 @@ static func parse(text: String) -> Dictionary:
 			if float(part) < 0.0 or float(part) > 1.0:
 				return _rejected("\"%s\" has %s, must be within 0..1" % [key, part])
 		look[key] = Color(float(parts[0]), float(parts[1]), float(parts[2]), float(parts[3]))
+	var pickups: Dictionary = PickupBracketsLook.parse_section(data[PickupBracketsLook.KEY])
+	if pickups.has("error"):
+		return _rejected(pickups["error"])
+	look[PickupBracketsLook.KEY] = pickups
 	return look
 
 
