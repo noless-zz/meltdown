@@ -3,7 +3,7 @@ extends HubWiringBase
 
 ## The hub between runs (#1093, CRW-2, CRF-3, CRF-4, RUN-1, RUN-7). When a run
 ## ends, the end screen's restart press opens the hub instead of flying the next
-## run: the run is moved on first (`RunWiring.after_session` banks, adds crew and
+## run: the run is moved on first (`RunLevelEnd.after_session` banks, adds crew and
 ## picks the next seed), so what was just banked can be crafted at once.
 ## Launching saves the profile and fitting, then answers the restart through the
 ## end screen's fade (CMF-8), so `RunShip` reads the fitting just chosen. A
@@ -82,7 +82,7 @@ func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if config.error != "":
 		print("%s the hub cannot open, flying the next run: %s" % [LOG_PREFIX, config.error])
 		return false
-	level_start.source = level_start.run.after_session(session)
+	level_start.source = RunLevelEnd.after_session(level_start.run, session)
 	return open_for(level_start.run, config)
 
 

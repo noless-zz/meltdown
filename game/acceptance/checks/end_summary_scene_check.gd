@@ -71,7 +71,7 @@ static func judge_escape(runner: AcceptanceRunner, end: EscapeEndWiring, session
 	if scene.banner_kind() != EndScreenScene.BANNER_NONE:
 		return [AcceptanceReport.RESULT_FAIL, "the escape from level 1 of 3 shows the %s banner" % scene.banner_kind()]
 	var problem: String = _rows_problem(end.screen.list_rows(),
-		end.lists.escape_rows(session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim)))
+		end.lists.escape_rows(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim)))
 	if problem != "":
 		return [AcceptanceReport.RESULT_FAIL, "the escape summary %s" % problem]
 	measurements["escape_summary_screenshot"] = _shot(runner, "escape_summary")
@@ -82,7 +82,7 @@ static func judge_escape(runner: AcceptanceRunner, end: EscapeEndWiring, session
 static func judge_won(runner: AcceptanceRunner, end: EscapeEndWiring, session: LocalSession,
 		measurements: Dictionary) -> Array:
 	var collected: Dictionary = session.sim.collected.duplicate()
-	var rescued: int = RunWiring.rescued_in(session.sim)
+	var rescued: int = RunLevelEnd.rescued_in(session.sim)
 	end.screen.show_state(true, true, EscapeEndWiring.seconds_left(session), true, true,
 		end.lists.escape_text(collected, rescued), end.lists.base_prompt(true), end.lists.escape_rows(collected, rescued))
 	var scene: EndScreenScene = end.screen.scene()
@@ -102,7 +102,7 @@ static func judge_lost(runner: AcceptanceRunner, wiring: DestroyedWiring, sessio
 	var lists: EndScreenLists = wiring.escape.lists
 	var kept: Dictionary = wiring.escape.run.state.banked.duplicate()
 	var lost: Dictionary = session.sim.collected.duplicate()
-	var miners: int = RunWiring.rescued_in(session.sim)
+	var miners: int = RunLevelEnd.rescued_in(session.sim)
 	wiring.screen.transform = wiring.escape.screen.transform
 	wiring.screen.show_state(true, true, true, lists.destroyed_text(kept, lost, miners), lists.base_prompt(true),
 		lists.destroyed_rows(kept, lost, miners))

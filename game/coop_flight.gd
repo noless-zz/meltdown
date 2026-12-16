@@ -173,7 +173,7 @@ func bank(profile: Profile, roles: CrewRoles, sim: Sim) -> String:
 		return ""
 	banked = true
 	var escape: Dictionary = {"level_index": level_index, "components": sim.collected.duplicate(),
-		"rescued": RunWiring.rescued_in(sim)}
+		"rescued": RunLevelEnd.rescued_in(sim)}
 	return CoopBanking.bank(profile, roles, run_seed, [escape])
 
 

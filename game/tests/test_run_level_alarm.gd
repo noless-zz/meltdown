@@ -32,7 +32,7 @@ func test_a_run_level_has_the_alarm_and_its_replay_records_it() -> String:
 	var session: LocalSession = _session(run, run.level_source())
 	if session == null or session.sim.alarm == null:
 		return "the run's level flies without an alarm"
-	if session.sim.alarm.risk != 1.0 or run.level_alarm_scale() != 1.0:
+	if session.sim.alarm.risk != 1.0 or RunLevelTerms.level_alarm_scale(run) != 1.0:
 		return "level 1 rises by %s" % session.sim.alarm.risk
 	if session.replay.alarm_rules == null or not session.replay.to_text().contains("\nalarm {"):
 		return "the replay does not record the alarm"
@@ -63,8 +63,8 @@ func test_the_chosen_shaft_scales_the_alarm() -> String:
 	var run: RunWiring = _wiring(true)
 	if run.shafts == null or run.escape_for_choice({}).is_empty() or not run.choose("loud"):
 		return "the run did not take the loud shaft"
-	if run.level_alarm_scale() != 1.5:
-		return "after loud the alarm scale is %s" % run.level_alarm_scale()
+	if RunLevelTerms.level_alarm_scale(run) != 1.5:
+		return "after loud the alarm scale is %s" % RunLevelTerms.level_alarm_scale(run)
 	var session: LocalSession = _session(run, run.level_source())
 	if session == null or session.sim.alarm == null or session.sim.alarm.risk != 1.5:
 		return "the loud shaft's level does not rise by 1.5"

@@ -214,11 +214,12 @@ func test_a_bad_first_offer_is_refused_with_the_reason() -> String:
 
 func test_the_wiring_starts_through_a_named_or_seeded_shaft() -> String:
 	var run: RunWiring = RunWiring.new(12345, null, func() -> int: return 77)
-	if run.state.first_shaft() != "hot" or run.level_robot_scale() != 1.1 or run.level_alarm_scale() != 1.5:
-		return "seeded start took %s, robots %s" % [run.state.first_shaft(), run.level_robot_scale()]
+	if run.state.first_shaft() != "hot" or RunLevelTerms.level_robot_scale(run) != 1.1 \
+			or RunLevelTerms.level_alarm_scale(run) != 1.5:
+		return "seeded start took %s, robots %s" % [run.state.first_shaft(), RunLevelTerms.level_robot_scale(run)]
 	if run.level_source() != LevelSwitch.seed_source(976855984, 1.1, 1):
 		return "seeded start flies %s" % run.level_source()
-	if not run.start(12345, "crawl") or run.state.first_shaft() != "crawl" or run.level_robot_scale() != 1.0:
+	if not run.start(12345, "crawl") or run.state.first_shaft() != "crawl" or RunLevelTerms.level_robot_scale(run) != 1.0:
 		return "start through crawl took %s" % run.state.first_shaft()
 	if run.level_source() != LevelSwitch.seed_source(2349910740, 1.0, 1):
 		return "crawl flies %s" % run.level_source()

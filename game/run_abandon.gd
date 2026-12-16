@@ -5,7 +5,7 @@ extends RefCounted
 ## (#1246, RUN-1, RUN-7, CRW-2), and that the `abandon_run` acceptance step
 ## makes too, so both judge the same path.
 ##
-## The run ends through `RunWiring.abandon`, the run-end path a destroyed ship
+## The run ends through `RunLevelEnd.abandon`, the run-end path a destroyed ship
 ## takes, then the new run's first level is loaded behind the dark view and the
 ## hub opens on it exactly as at a normal start (`StartChoice.open_hub`): the
 ## ship is held, and the hub's launch fades the view in. Nothing here writes
@@ -28,7 +28,7 @@ static func flying_run(level_start: LevelStart) -> bool:
 ## the run has already moved on. False, changing nothing, when no run flies.
 static func abandon(level_start: LevelStart, hub: HubWiring, destroyed: DestroyedWiring,
 		restart: Callable) -> bool:
-	if not flying_run(level_start) or not level_start.run.abandon():
+	if not flying_run(level_start) or not RunLevelEnd.abandon(level_start.run):
 		return false
 	level_start.source = level_start.run.level_source()
 	if restart.is_valid():

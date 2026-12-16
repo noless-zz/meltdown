@@ -22,7 +22,9 @@ extends RefCounted
 ##
 ## The end-of-level bookkeeping (banking, settling a choice, a won or lost
 ## run and the next seed) lives in `RunOutcome` (#1284), a run's start in
-## `RunStart` and its resume in `RunSuspend` (#2029).
+## `RunStart` and its resume in `RunSuspend` (#2029). What the current level
+## is flown with is in `RunLevelTerms`, and how a level ends or the run is
+## left early in `RunLevelEnd` (#2491).
 ##
 ## It sits beside `main.gd` because it reads the `net/` session's outcome and
 ## `collected` counts; it only hands back a level source for `main.gd` (MP-2).
@@ -104,59 +106,16 @@ func use_roles(text: String) -> void:
 	roles = RunEscapeBank.read_roles(text)
 
 
-## How many miners `sim` has rescued so far; 0 when it flies without rescue.
-## With two or more ships only the miners in ships that escaped count
-## (`MinerRescue.counted`, COOP-4, #2289).
-static func rescued_in(sim: Sim) -> int:
-	return MinerRescue.counted(sim)
-
-
 ## Whether a run is being flown.
 func active() -> bool:
 	return state != null and not state.is_over()
-
-
-## The tier weights the current level's drops roll with (#1000, CRF-7): the
-## chosen shaft's `reward.tier_weights` (the first level's too since #1837), or
-## empty for a run without shafts, or no run.
-func level_reward() -> Array[float]:
-	return state.current_reward() if active() else ([] as Array[float])
-
-
-## The robot count scale the current level is built with (#1011, RUN-1, GEN-2):
-## the chosen shaft's `risk.robot_count` (the first level's too since #1837),
-## or 1.0 for a run without shafts, or no run.
-func level_robot_scale() -> float:
-	return float(state.current_risk()["robot_count"]) if active() else 1.0
-
-
-## The alarm multiplier the current level's alarm rises by (#1342, RUN-6): the
-## chosen shaft's `risk.alarm` (the first level's too since #1837), or 1.0
-## for a run without shafts, or no run.
-func level_alarm_scale() -> float:
-	return float(state.current_risk()["alarm"]) if active() else 1.0
-
-
-## The sim `run_seed` the current level's session is built with (#1697,
-## CRF-1, ARC-2): the level's own drop stream (`RunPlan.drop_seed`), so the
-## same spawn number rolls different drops on different levels. Without a run,
-## `LevelStart.SINGLE_LEVEL_SEED`.
-func level_drop_seed() -> int:
-	return state.current_drop_seed() if active() else LevelStart.SINGLE_LEVEL_SEED
-
-
-## The crew's salvage slots and seconds before meltdown for the run's levels
-## (#1386, CRW-1, CRW-3): `profile`'s crew summed and capped by `roles`. A crew
-## that cannot be read adds nothing; `RunShip` already notes why.
-func crew_bonus() -> CrewBonus:
-	return CrewBenefits.bonus(CrewBenefits.totals(profile, roles))
 
 
 ## The level source of the run's current level, or "" without a run:
 ## `seed:<n>`, with `:depth=<d>` below the first level (#1540) and
 ## `:robots=<scale>` when its shaft scales the robots (#1011).
 func level_source() -> String:
-	return LevelSwitch.seed_source(state.current_level_seed(), level_robot_scale(),
+	return LevelSwitch.seed_source(state.current_level_seed(), RunLevelTerms.level_robot_scale(self),
 		state.current_depth()) if active() else ""
 
 
@@ -199,58 +158,11 @@ func chosen_elsewhere() -> bool:
 	return false
 
 
-## True when a session with `outcome` and ship `hull` has ended its level:
-## escaped, or the ship is lost.
-static func ends_level(outcome: int, hull: float) -> bool:
-	return outcome == ExitRule.Outcome.ESCAPED or hull <= 0.0
-
-
-## Whether `sim`'s level has ended for a player whose ship has `hull` left.
-## One ship: `ends_level`, as always. Two or more (COOP-4, #2289): only once
-## the level is decided, so a destroyed player waits while a teammate flies.
-static func ends_level_in(sim: Sim, hull: float) -> bool:
-	if sim.ships.size() > 1:
-		return sim.outcome() != ExitRule.Outcome.RUNNING
-	return ends_level(sim.outcome(), hull)
-
-
 ## Called on the restart press with the ended session's outcome, ship hull,
 ## `collected` counts and `rescued` miners. Moves the run on as the class
 ## comment says and returns the level source to fly next.
 func after_level(outcome: int, hull: float, collected: Dictionary, rescued: int = 0) -> String:
 	return RunOutcome.after_level(self, outcome, hull, collected, rescued)  # #2029.
-
-
-## The menu's "Return to base" (#1246, RUN-7, CRF-2): ends the run as a
-## destroyed ship does (`RunOutcome.lose`), and deletes a suspended-run save
-## so it cannot come back. False, changing nothing, without a run in flight.
-func abandon() -> bool:
-	if not active():
-		return false
-	escape_taken = false
-	RunOutcome.lose(self, "abandoned")
-	if saves != null and saves.has_save() and not saves.discard():
-		print("%s: %s" % [LOG_PREFIX, saves.message])
-	return true
-
-
-## The source after a session ended with `session`: the run's next level when
-## it ended its level, otherwise the current one again.
-func after_session(session: LocalSession) -> String:
-	return after_level(session.sim.outcome(), session.current_ship().hull, session.sim.collected.duplicate(),
-		rescued_in(session.sim))
-
-
-## The shaft panel's suspend row (#1107, RUN-8): saves the run at its choice
-## through `RunSuspend` and leaves it, so the hub opens. False, changing
-## nothing, when the save is refused.
-func suspend() -> bool:
-	if not RunSuspend.save(self):
-		return false
-	suspended = true
-	escape_taken = false
-	state = null
-	return true
 
 
 ## Flies `saved`, a run `saves` handed out, from the level it was suspended

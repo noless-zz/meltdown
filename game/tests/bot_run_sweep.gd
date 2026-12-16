@@ -26,7 +26,7 @@ extends SceneTree
 ## levels. The offer's order is drawn per level from `shafts.json`, so a
 ## position is not a fixed shaft. Each level after the first is built with the
 ## chosen shaft's `risk.robot_count`, as the game builds it
-## (`RunWiring.level_robot_scale`, `RobotPlan.scaled`), and level 1 at 1.0. An escape calls
+## (`RunLevelTerms.level_robot_scale`, `RobotPlan.scaled`), and level 1 at 1.0. An escape calls
 ## `advance`; anything else (ship destroyed, countdown run out, still flying at
 ## the tick limit, or a level that could not be flown) calls `lose` and ends
 ## the run. A run is complete once `is_over` after its last escape.

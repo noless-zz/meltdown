@@ -152,12 +152,12 @@ func test_escape_for_choice_adds_the_crew_once() -> String:
 
 func test_rescued_in_reads_the_sims_count() -> String:
 	var sim: Sim = Sim.new()
-	if RunWiring.rescued_in(sim) != 0:
-		return "a sim without rescue counted %d" % RunWiring.rescued_in(sim)
+	if RunLevelEnd.rescued_in(sim) != 0:
+		return "a sim without rescue counted %d" % RunLevelEnd.rescued_in(sim)
 	var rules: MinerRescue = MinerRescue.parse_json("{\"rescue_reach\": 4.0, \"hold_seconds\": 2.0}")
 	if sim.set_rescue_rules(rules, [Vector3i(0, 0, 0)]) != "":
 		return "the rescue rules were refused"
 	sim.rescue.rescued = 3
-	if RunWiring.rescued_in(sim) != 3:
-		return "counted %d, expected 3" % RunWiring.rescued_in(sim)
+	if RunLevelEnd.rescued_in(sim) != 3:
+		return "counted %d, expected 3" % RunLevelEnd.rescued_in(sim)
 	return ""

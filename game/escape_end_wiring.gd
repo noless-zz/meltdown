@@ -80,7 +80,7 @@ func update(session: LocalSession, delta_seconds: float, restart_held: bool, hea
 			run_won(), lists_shown, lists.base_prompt(xr_running, choice.aiming.hand()) if to_base else "", rows,
 			sequence.fade_alpha())
 	if due and escaped and flying != null and flying.choice_due_after_escape() \
-			and choice.open(flying, session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim)):
+			and choice.open(flying, session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim)):
 		return choice.update(flying, session.paused, head_point, xr_running, delta_seconds)
 	return due
 
@@ -101,7 +101,7 @@ func banked_lists(session: LocalSession) -> String:
 	var flying: RunWiring = flown()
 	if flying == null or flying.state == null:
 		return ""
-	return lists.escape_text(session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim))
+	return lists.escape_text(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim))
 
 
 ## `banked_lists` as the screen's icon rows (#1810); empty outside a run.
@@ -109,7 +109,7 @@ func banked_rows(session: LocalSession) -> Array[Dictionary]:
 	var flying: RunWiring = flown()
 	if flying == null or flying.state == null:
 		return []
-	return lists.escape_rows(session.sim.collected.duplicate(), RunWiring.rescued_in(session.sim))
+	return lists.escape_rows(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim))
 
 
 ## The meltdown time `session`'s reactor holds, in seconds; 0 without a reactor.

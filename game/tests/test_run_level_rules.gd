@@ -90,7 +90,7 @@ func test_the_escape_banks_the_collected_component() -> String:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE_PATH))
 	var store: ProfileStore = ProfileStore.new(PROFILE_PATH)
 	var run: RunWiring = _run(store)
-	var next: String = run.after_session(_flight())
+	var next: String = RunLevelEnd.after_session(run, _flight())
 	var saved: Profile = ProfileStore.new(PROFILE_PATH).load_profile()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE_PATH))
 	if next != LevelSwitch.seed_source(run.state.plan.level_seed(1), 1.0, 2):

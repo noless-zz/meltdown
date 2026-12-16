@@ -209,6 +209,6 @@ func test_choosing_through_the_new_look_keeps_the_runs_rules() -> String:
 	plain.choose(PINNED_OFFER[1])
 	drawn.choose(choice.model.kinds[1])
 	if plain.state.current_level_seed() != drawn.state.current_level_seed() \
-			or plain.level_robot_scale() != drawn.level_robot_scale():
+			or RunLevelTerms.level_robot_scale(plain) != RunLevelTerms.level_robot_scale(drawn):
 		return "the drawn panel changed what the shaft flies"
 	return ""
