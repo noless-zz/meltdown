@@ -6,6 +6,7 @@
 			"checks": [
 				"final_hash",
 				"weapon_effects_shown",
+				"robot_blast_sizes",
 				"no_script_errors",
 				"ship_alive"
 			],
