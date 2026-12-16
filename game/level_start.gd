@@ -18,7 +18,7 @@ const ROBOT_SPAWNS_PATH: String = "res://data/levels/test_tunnel_robots.json"  #
 ## The sim `run_seed` of every session outside a run: the test tunnel, a level
 ## file or seed flown alone (dev menu, `--level`, `--seed`) and suite steps
 ## that fly one level. Fixed, so those replays and pinned hashes never move. A
-## run's levels use their own drop stream instead (`RunWiring.level_drop_seed`, #1697).
+## run's levels use their own drop stream instead (`RunLevelTerms.level_drop_seed`, #1697).
 const SINGLE_LEVEL_SEED: int = 0
 
 ## What this launch flies, from `LevelSwitch.requested_path`: a level file
@@ -161,8 +161,8 @@ func hand_loadout(session: LocalSession) -> LocalSession:
 
 ## The rules a session for `path` gets: the data files' when the run flies
 ## `path` now and has `RunWiring.level_rules` on, otherwise null. Drops are
-## weighted by the run's chosen shaft (`RunWiring.level_reward`, #1000), and the
-## crew's bonus grows the hold and the countdown (`RunWiring.crew_bonus`, #1386).
+## weighted by the run's chosen shaft (`RunLevelTerms.level_reward`, #1000), and the
+## crew's bonus grows the hold and the countdown (`RunLevelTerms.crew_bonus`, #1386).
 func run_rules(path: String) -> RunLevelRules:
 	if run == null or not run.active() or not run.level_rules or path != run.level_source():
 		return null

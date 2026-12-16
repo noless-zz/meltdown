@@ -5,7 +5,7 @@ extends RefCounted
 ## (#1246, RUN-1, RUN-7, CRW-2), and that the `abandon_run` acceptance step
 ## makes too, so both judge the same path.
 ##
-## The run ends through `RunWiring.abandon`, the run-end path a destroyed ship
+## The run ends through `RunLevelEnd.abandon`, the run-end path a destroyed ship
 ## takes, then the new run's first level is loaded behind the dark view and the
 ## hub opens on it exactly as at a normal start (`StartChoice.open_hub`): the
 ## ship is held, and the hub's launch fades the view in. Nothing here writes

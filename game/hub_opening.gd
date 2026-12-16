@@ -19,7 +19,7 @@ extends RefCounted
 ## True when `session` has just ended `level_start`'s run: the ship is lost
 ## or the run's last level is escaped, on the level the run flies now. With two
 ## or more ships a destroyed player's run goes on while a teammate flies, by the
-## same rule as `RunWiring.ends_level_in` (COOP-4, #2289).
+## same rule as `RunLevelEnd.ends_level_in` (COOP-4, #2289).
 static func ends_run(level_start: LevelStart, session: LocalSession) -> bool:
 	var flown: RunWiring = level_start.run
 	if flown == null or not flown.active() or level_start.source != flown.level_source():
