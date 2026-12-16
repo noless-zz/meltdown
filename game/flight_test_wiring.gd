@@ -105,12 +105,12 @@ func begin(p_start: Start, comfort: ComfortWiring, apply_preset: Callable, rig: 
 		return
 	choice.load_from(choice_path)
 	if start == Start.TUNNEL and (again or choice.first_launch()):
-		_begin_test(rig, again)
+		FlightTestRun.begin_test(self, rig, again)
 		return
 	var number: int = choice.preset()
 	if number == ComfortPresetFiles.CUSTOM_NUMBER and not comfort.custom_available():
 		number = choice.custom_base()  # The custom file is gone or now rejected (#806).
-	_apply(number)
+	FlightTestRun.apply(self, number)
 	_known_preset = number
 
 
@@ -185,90 +185,9 @@ func update(delta_seconds: float, paused: bool) -> void:
 			test.advance(0.0 if paused else delta_seconds)
 	if running():
 		if test.preset_now() != _comfort.number:
-			_apply(test.preset_now())
+			FlightTestRun.apply(self, test.preset_now())
 	elif test != null and not _finish_handled:
-		_finish()
+		FlightTestRun.finish(self)
 	elif _comfort.number != _known_preset:
-		_save(_comfort.number)
-	_show(delta_seconds)
-
-
-func _begin_test(rig: Node3D, again: bool) -> void:
-	_again = again
-	_preset_before = _comfort.number
-	_finish_handled = false
-	_result_left_s = 0.0
-	_menu_held_s = 0.0
-	_drop_panel()  # A result still showing from the last test.
-	answers = FlightTestAnswers.load_file(answers_path)
-	test = FlightTestSession.new(FlightTestPlan.load_file(plan_path))
-	if test.finished():
-		# A rejected plan cannot be flown; the next start tries again.
-		push_warning("Meltdown: flight test not run, its plan was rejected")
-		test = null
-		_apply(_preset_before if again else FlightTestSession.SKIP_PRESET)
-		_known_preset = _preset_before if again else choice.preset()
-		return
-	print("Meltdown: flight test started")
-	_apply(test.preset_now())
-	panel = FlightTestPanel.new()
-	if rig != null:
-		rig.add_child(panel)
-
-
-func _finish() -> void:
-	_finish_handled = true
-	if _again and test.skipped():
-		# A skipped rerun changes nothing: the old preset, the saved choice untouched.
-		_apply(_preset_before)
-		_known_preset = _preset_before
-		_result_left_s = 0.0  # No recommendation to show; the panel goes.
-		print("Meltdown: flight test skipped, preset %d kept" % _preset_before)
-		return
-	var number: int = test.recommended()
-	_apply(number)
-	choice.finish_test(number)
-	choice.save_to(choice_path)
-	_known_preset = number
-	_result_left_s = RESULT_SECONDS
-	print("Meltdown: flight test %s, preset %d" % ["skipped" if test.skipped() else "done", number])
-
-
-## A preset switch after the test (CMF-4 "changeable any time"); the custom
-## mode is saved with its file's base preset (#806).
-func _save(number: int) -> void:
-	var taken: bool = choice.set_custom(_comfort.custom().base) \
-		if number == ComfortPresetFiles.CUSTOM_NUMBER else choice.set_preset(number)
-	if taken:
-		choice.save_to(choice_path)
-	_known_preset = number
-
-
-func _apply(number: int) -> void:
-	if _comfort.number != number:
-		_apply_preset.call(number)
-
-
-## The panel sits where the status panel does, at the cockpit frame's head
-## point, so it moves only with a recentre (CMF-8).
-func _show(delta_seconds: float) -> void:
-	if panel == null:
-		return
-	if _finish_handled:
-		_result_left_s -= delta_seconds
-		if _result_left_s <= 0.0:
-			_drop_panel()
-			return
-	var frame: CockpitFrame = _comfort.cockpit_frame
-	panel.transform = panel.rig_transform(frame.transform if frame != null else Transform3D.IDENTITY)
-	panel.show_session(test)
-
-
-func _drop_panel() -> void:
-	if panel == null:
-		return
-	if panel.is_inside_tree():
-		panel.queue_free()
-	else:
-		panel.free()
-	panel = null
+		FlightTestRun.save(self, _comfort.number)
+	FlightTestRun.show(self, delta_seconds)
