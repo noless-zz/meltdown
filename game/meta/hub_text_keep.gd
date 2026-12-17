@@ -89,7 +89,8 @@ func rows(model: HubModel, station: String, fit_slot: String, locker: bool) -> A
 		if station == HubFitBay.STATION:
 			_rows[wanted] = HubFitBay.rows(model, fit_slot)
 		else:
-			_rows[wanted] = HubLocker.rows(model) if locker else HubStationPages.rows(model, station, _ahead)
+			_rows[wanted] = HubLocker.rows(model) if locker \
+				else HubTextCrew.with_opening(model, station, HubStationPages.rows(model, station, _ahead))
 		if wanted == TREE_KEY:
 			_drop_ahead()
 	return _rows[wanted]

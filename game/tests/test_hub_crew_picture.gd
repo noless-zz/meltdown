@@ -80,7 +80,7 @@ func test_only_the_selected_role_is_in_words_on_the_card() -> String:
 			words.row("crew_note", {"amount": group["total"], "stat": words.stat_name(group["stat"])})]
 		if view.selected_item != "crew:" + str(group["role"]) or picture.card.words() != said:
 			result = "on %s the card reads %s, expected %s" % [view.selected_item, picture.card.words(), said]
-		elif stations.texts().size() != 1:
+		elif stations.texts().size() != 2:  # The title and the opening line (#2530).
 			result = "the screen still shows rows of words: %s" % [stations.texts()]
 		for id: String in view.items:
 			for text: String in _labels(view.items[id]):
