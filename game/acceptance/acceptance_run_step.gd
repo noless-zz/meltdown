@@ -42,6 +42,8 @@ const CHECK_MENU_AT_SHAFT: String = "menu_at_shaft"
 const CHECK_AIM_RAY_TARGETS: String = "aim_ray_targets"
 ## The hangar door's first-mine step picks among the next run's first offer (#1920).
 const CHECK_DOOR_FIRST_MINE: String = "door_first_mine"
+## The check file's check that flies the second of the door's shaft cards (#2546), on the shafts.
+const CHECK_DOOR_THREE_SHAFTS: String = "door_three_shafts"
 ## The check file's check that watches the carrier dig behind the shaft choice (#1959).
 const CHECK_DIG_SCENE: String = "dig_scene"
 ## The check file's check that reads the run's level marks between flights (#2371).
@@ -155,6 +157,7 @@ static func run_for(step: AcceptanceStep) -> RunWiring:
 		step.has_check(AcceptanceStep.CHECK_SHAFT_CHOICE) or step.has_check(AcceptanceStep.CHECK_SUSPEND_RESUME)
 		or step.has_check(CHECK_SHAFT_CHOICE_LOOK) or step.has_check(CHECK_SHAFT_SOUNDS)
 		or step.has_check(CHECK_MENU_AT_SHAFT) or step.has_check(CHECK_AIM_RAY_TARGETS)
+		or step.has_check(CHECK_DOOR_THREE_SHAFTS)
 		or step.has_check(CHECK_DOOR_FIRST_MINE) or step.has_check(CHECK_DIG_SCENE) or step.has_check(CHECK_RUN_PLACE)
 		or step.has_check(CHECK_DIG_ENDS) or flies_on)
 	if run.shafts != null:

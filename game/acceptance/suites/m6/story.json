@@ -1,6 +1,13 @@
 {
 	"steps": [
 		{
+			"id": "door_three_shafts",
+			"run": 12345,
+			"preset": 2,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "door_three_shafts"]
+		},
+		{
 			"id": "dig_ends",
 			"run": 12345,
 			"replay": "res://acceptance/replays/run_advances.replay",

@@ -214,6 +214,9 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 			save_fitting()
 		HubText.ACTION_LAUNCH:
 			launching.start()  # `launch` runs once the view is dark.
+		HubDoor.ACTION_FLY:
+			if text != null and not text.model.launch_asking:  # A door card launches, unless a waiting run made it ask (#2546).
+				launching.start()
 		HubText.ACTION_RESUME:
 			return resume_run()
 	return false
