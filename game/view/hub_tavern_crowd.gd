@@ -27,6 +27,8 @@ const ROOM_ID: String = "tavern"
 ## How far round the places a figure may reach, seated knees and helmet included.
 const REACH_M: float = 1.0
 const FAR_NODE_NAME: String = "FarCrowd"
+## Bits of a split key that hold the place index; the hall caps miners at 2000.
+const PLACE_BITS: int = 16
 
 var spec: HubTavernCrowdSpec = null
 var places: Array[Dictionary] = []
@@ -103,21 +105,23 @@ func seat(roles: Array[String]) -> int:
 
 
 ## Draws each shown miner within the hall's `near_m` of `viewer` (in this
-## node's space), up to `max_near` of them in crew order, as the full figure
-## and the rest as stand-ins.
+## node's space), up to the `max_near` nearest of them, as the full figure and
+## the rest as stand-ins. Nearest first, so no stand-in stands nearer the
+## viewer than a full figure (a crowded hall has far more than `max_near`
+## within reach); equal distances go to the lower place, so a split is the
+## same every time.
 func split(viewer: Vector3) -> void:
 	split_from = viewer
 	near_count = 0
 	far_count = 0
 	near_places.clear()
 	far_places.clear()
-	var reach: float = spec.hall.near * spec.hall.near
-	var max_near: int = spec.hall.max_near
 	var from: Vector2 = Vector2(viewer.x, viewer.z)
+	var is_near: PackedByteArray = _nearest(from)
 	var near_many: MultiMesh = multimesh
 	var far_many: MultiMesh = far.multimesh
 	for i: int in shown_roles.size():
-		if near_count < max_near and spots[i].distance_squared_to(from) <= reach:
+		if is_near[i] == 1:
 			near_many.set_instance_transform(near_count, transforms[i])
 			near_many.set_instance_custom_data(near_count, customs[i])
 			near_count += 1
@@ -131,12 +135,35 @@ func split(viewer: Vector3) -> void:
 	far.multimesh.visible_instance_count = far_count
 
 
+## For each shown miner, 1 when it is one of the `max_near` nearest `from`
+## within `near_m`, else 0.
+func _nearest(from: Vector2) -> PackedByteArray:
+	var is_near: PackedByteArray = PackedByteArray()
+	is_near.resize(shown_roles.size())
+	is_near.fill(0)
+	var reach: float = spec.hall.near * spec.hall.near
+	# Each key is the squared distance in 0.1 mm² steps above the place index,
+	# so the engine's own sort orders by distance and then by place; a sort with
+	# a script comparator cost about ten times as much.
+	var keys: PackedInt64Array = PackedInt64Array()
+	for i: int in shown_roles.size():
+		var gap: float = spots[i].distance_squared_to(from)
+		if gap <= reach:
+			keys.append((int(gap * 10000.0) << PLACE_BITS) | i)
+	if keys.size() > spec.hall.max_near:
+		keys.sort()
+		keys.resize(spec.hall.max_near)
+	for key: int in keys:
+		is_near[key & ((1 << PLACE_BITS) - 1)] = 1
+	return is_near
+
+
 func _process(_delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera == null or not is_visible_in_tree() or shown_roles.is_empty():
 		return
 	var viewer: Vector3 = to_local(camera.global_position)
-	if Vector2(viewer.x - split_from.x, viewer.z - split_from.z).length() >= spec.hall.relod_step:
+	if Vector2(viewer.x - split_from.x, viewer.z - split_from.z).length() >= spec.hall.reload_step:
 		split(viewer)
 
 

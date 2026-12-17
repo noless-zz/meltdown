@@ -6,7 +6,7 @@ extends RefCounted
 ## drawn inside the frame budget.
 ##
 ##     "hall": {"max_miners", "max_draw_calls", "near_m", "max_near",
-##              "relod_step_m", "stand_in": [piece, ...]}
+##              "reload_step_m", "stand_in": [piece, ...]}
 ##
 ## `max_miners` caps the figures shown, whatever the crew; it is the number to
 ## lower if `m6/tavern_crowd_frames` fails on the headset. A miner within
@@ -14,14 +14,14 @@ extends RefCounted
 ## drawn as the full figure; every other one as the `stand_in`, a few pieces in
 ## the figure's own format (`HubTavernCrowdSpec.piece`), so the far miners keep
 ## their role colour, height and seat without the full figure's vertices. The
-## crowd is re-split when the viewer has moved `relod_step_m` since the last
+## crowd is re-split when the viewer has moved `reload_step_m` since the last
 ## split. `max_draw_calls` bounds the crowd's draw calls at any crew size.
 ## Presentation only (ARC-3, MP-2).
 
-const KEYS: Array[String] = ["max_miners", "max_draw_calls", "near_m", "max_near", "relod_step_m", "stand_in"]
+const KEYS: Array[String] = ["max_miners", "max_draw_calls", "near_m", "max_near", "reload_step_m", "stand_in"]
 const RANGES: Dictionary = {
 	"max_miners": [0.0, 2000.0], "max_draw_calls": [1.0, 60.0], "near_m": [0.0, 50.0],
-	"max_near": [0.0, 2000.0], "relod_step_m": [0.1, 10.0],
+	"max_near": [0.0, 2000.0], "reload_step_m": [0.1, 10.0],
 }
 const MAX_STAND_IN_PIECES: int = 8
 
@@ -29,7 +29,7 @@ var max_miners: int = 0
 var max_draw_calls: int = 1
 var near: float = 0.0
 var max_near: int = 0
-var relod_step: float = 1.0
+var reload_step: float = 1.0
 ## Each piece as `HubTavernCrowdSpec.pieces` holds them.
 var stand_in: Array[Dictionary] = []
 
@@ -45,7 +45,7 @@ func read(raw: Variant, crowd: HubTavernCrowdSpec) -> String:
 	max_draw_calls = int(raw["max_draw_calls"])
 	near = float(raw["near_m"])
 	max_near = int(raw["max_near"])
-	relod_step = float(raw["relod_step_m"])
+	reload_step = float(raw["reload_step_m"])
 	if max_draw_calls < 2:
 		return "\"hall.max_draw_calls\" must be at least 2: the near figures and the far stand-ins are one each"
 	var pieces: Variant = raw["stand_in"]

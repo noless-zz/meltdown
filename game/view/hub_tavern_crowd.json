@@ -72,7 +72,7 @@
 		"max_draw_calls": 2,
 		"near_m": 12.0,
 		"max_near": 240,
-		"relod_step_m": 1.0,
+		"reload_step_m": 1.0,
 		"stand_in": [
 			{"shape": "box", "size_m": [0.3, 0.45, 0.16], "centre_m": [0.0, 0.225, 0.0], "part": "shin", "paint": "boots"},
 			{"shape": "box", "size_m": [0.32, 0.45, 0.17], "centre_m": [0.0, 0.675, 0.0], "part": "thigh", "paint": "trousers"},

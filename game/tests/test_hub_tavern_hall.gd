@@ -129,6 +129,44 @@ func test_the_far_miners_are_the_cheap_stand_in_and_near_ones_full_figures() -> 
 	return problem
 
 
+## A crowded hall has far more than `max_near` miners within `near_m`: the
+## full figures must be the nearest ones, never a stand-in at the viewer's
+## elbow while full figures stand across the room (Reviewer on #2559).
+func test_no_stand_in_stands_nearer_the_viewer_than_a_full_figure() -> String:
+	var room: HubRoom = HubRoom.new()
+	room.seat_crew(_roles(FULL))
+	var crowd: HubTavernCrowd = room.crowd
+	var problem: String = ""
+	for x: float in [-10.0, -15.0, -20.0]:
+		var viewer: Vector3 = Vector3(x, 0.0, 0.0)
+		crowd.split(viewer)
+		var first: PackedInt32Array = crowd.near_places.duplicate()
+		var farthest_full: float = 0.0
+		for slot: int in crowd.near_count:
+			farthest_full = maxf(farthest_full, _gap(crowd, crowd.near_places[slot], viewer))
+		var nearest_stand_in: float = INF
+		for slot: int in crowd.far_count:
+			nearest_stand_in = minf(nearest_stand_in, _gap(crowd, crowd.far_places[slot], viewer))
+		if crowd.near_count != mini(crowd.spec.hall.max_near, FULL):
+			problem = "at x %.0f only %d full figures in a full hall" % [x, crowd.near_count]
+		elif nearest_stand_in < farthest_full:
+			problem = "at x %.0f a stand-in is %.2f m away while a full figure is %.2f m away" % [
+				x, nearest_stand_in, farthest_full]
+		else:
+			crowd.split(viewer)
+			if crowd.near_places != first:
+				problem = "at x %.0f splitting twice chose different full figures" % x
+		if problem != "":
+			break
+	room.free()
+	return problem
+
+
+func _gap(crowd: HubTavernCrowd, place: int, viewer: Vector3) -> float:
+	var at: Vector3 = crowd.places[place]["position"]
+	return Vector2(at.x - viewer.x, at.z - viewer.z).length()
+
+
 func test_a_crew_over_the_cap_shows_the_cap() -> String:
 	var data: Dictionary = _shipped()
 	data["hall"]["max_miners"] = 300
