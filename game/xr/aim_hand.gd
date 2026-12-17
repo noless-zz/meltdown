@@ -22,6 +22,12 @@ extends RefCounted
 ## not part of this: the tap and the reset hold stay on the left controller
 ## (decision records 0004, 0009).
 ##
+## Leaving a base station is the mirror of entering it (#2528, the owner's
+## headset notes of 17 Dec): the same hand's upper button (B, or Y left-handed)
+## or the other hand's trigger (the left one, or the right one left-handed),
+## read through `leave_held`. In flight B moves up and the other trigger fires
+## secondaries; neither reaches the base's stations from there.
+##
 ## In the flat simulator the controllers report untracked, so tests and
 ## acceptance checks can script a pose per hand (`script_pose`, DEV-6). A
 ## scripted pose is ignored while a headset session runs, so a headset never
@@ -38,6 +44,8 @@ const NODE_NAMES: Dictionary[String, String] = {LEFT: "LeftHand", RIGHT: "RightH
 ## The aiming hand's controls, named without the hand as `ControlLabelSet` does.
 const STICK: String = "stick"
 const CONFIRM_BUTTON: String = "button_lower"
+## The aiming hand's button that leaves a base station (#2528).
+const LEAVE_BUTTON: String = "button_upper"
 ## The button a pulled trigger becomes on a screen (`PointingTrigger`).
 const TRIGGER_PRESS: String = "trigger_press"
 ## The button the flat build's confirm key sets (`KeyboardSampler.CONFIRM_KEY`).
@@ -95,6 +103,11 @@ static func confirm_button(p_hand: String) -> String:
 	return "%s_%s" % [p_hand, CONFIRM_BUTTON]
 
 
+## The button that leaves a base station on `p_hand`: B (`right_button_upper`) or Y.
+static func leave_button(p_hand: String) -> String:
+	return "%s_%s" % [p_hand, LEAVE_BUTTON]
+
+
 ## The button `p_hand`'s pulled trigger becomes on a screen: `right_trigger_press` or the left one.
 static func trigger_button(p_hand: String) -> String:
 	return "%s_%s" % [p_hand, TRIGGER_PRESS]
@@ -111,6 +124,15 @@ static func confirm_held(values: Dictionary, p_hand: String) -> bool:
 	var buttons: Dictionary = values.get("buttons", {})
 	return bool(buttons.get(confirm_button(p_hand), false)) or bool(buttons.get(trigger_button(p_hand), false)) \
 		or bool(buttons.get(KEYBOARD_CONFIRM, false))
+
+
+## True while the pilot pointing with `p_hand` asks to leave a base station in
+## a frame's sampled `values`: that hand's upper button, or the other hand's
+## trigger pulled as a button (`PointingTrigger`, so a pull held across a
+## change of screen does not count until let go).
+static func leave_held(values: Dictionary, p_hand: String) -> bool:
+	var buttons: Dictionary = values.get("buttons", {})
+	return bool(buttons.get(leave_button(p_hand), false)) or bool(buttons.get(trigger_button(other(p_hand)), false))
 
 
 ## The aiming hand's controller node under `p_rig`, or null.
