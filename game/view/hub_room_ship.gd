@@ -13,6 +13,11 @@ extends RefCounted
 ## reads. The ship is scenery: it reads no simulation state and its engine
 ## stays at idle (MP-2).
 ##
+## It stands on the look's landing gear (#2565, `ShipLookGear`), the feet on
+## the cradle pad: the owner saw it floating on top of the cradle's blocks. The
+## gear hangs under the model as `GEAR_NAME`, apart from its pieces, so a flown
+## ship, built by `ShipModel` alone, never has it.
+##
 ## Its canopy is the one of the pilot's cockpit style (#1770): each frame the
 ## rig's views (`RigViews.place_guarded`) hand `follow_in` the cockpit file the
 ## comfort preset flies with. Only its name is read and only the look changes,
@@ -21,6 +26,7 @@ extends RefCounted
 ## of straight ahead, so it is seen without turning the head.
 
 const NODE_NAME: String = "Ship"
+const GEAR_NAME: String = "Gear"
 const DEFAULT_FACING_DEG: float = 35.0
 const DEFAULT_SCALE: float = 1.0
 ## The default view from the seat: a cone this wide about straight ahead (-Z).
@@ -72,6 +78,7 @@ static func build(data: Dictionary, layers: int, style: String = "") -> ShipMode
 	if hull != null:
 		Skins.dress(hull, Skins.SHIP_TARGET)
 	model.use_canopy(style)
+	_add_gear(model)
 	model.show_at(pose(data), 0.0)
 	_set_layers(model, layers)
 	return model
@@ -103,7 +110,7 @@ static func style_of(cockpit_file: String) -> String:
 ## straight ahead (-Z) and any corner of the box round any piece of `model`.
 static func view_angle_deg(model: ShipModel) -> float:
 	var widest: float = 0.0
-	for piece: MeshInstance3D in model.pieces():
+	for piece: MeshInstance3D in model.pieces() + gear_of(model):
 		var to_room: Transform3D = model.transform * piece.transform
 		var box: AABB = piece.mesh.get_aabb()
 		for corner: int in 8:
@@ -112,8 +119,33 @@ static func view_angle_deg(model: ShipModel) -> float:
 
 
 static func _set_layers(model: ShipModel, layers: int) -> void:
-	for piece: MeshInstance3D in model.pieces():
+	for piece: MeshInstance3D in model.pieces() + gear_of(model):
 		piece.layers = layers
+
+
+## The gear hung under `model` (one mesh, #2565); empty for a model without.
+static func gear_of(model: ShipModel) -> Array[MeshInstance3D]:
+	var found: Array[MeshInstance3D] = []
+	var gear: MeshInstance3D = model.get_node_or_null(GEAR_NAME) as MeshInstance3D
+	if gear != null:
+		found.append(gear)
+	return found
+
+
+## Hangs the look's gear under `model` as one mesh in the look's shared
+## material; nothing for a look without gear. Built once: a new canopy
+## rebuilds only the pieces.
+static func _add_gear(model: ShipModel) -> void:
+	var look: ShipLook = model.ship_look()
+	var mesh: ArrayMesh = ShipLookGear.mesh(look.gear()) if look != null else null
+	if mesh == null:
+		return
+	var gear: MeshInstance3D = MeshInstance3D.new()
+	gear.name = GEAR_NAME
+	gear.mesh = mesh
+	gear.material_override = look.material(look.gear()["material"])
+	gear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	model.add_child(gear)
 
 
 ## The angle in degrees, about the vertical, between the nose of `model` and
