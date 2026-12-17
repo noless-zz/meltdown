@@ -1,12 +1,12 @@
 extends RefCounted
 
 ## The home base room's stations, continued from `test_hub_stations.gd` (#1299,
-## CRW-2, RUN-8): the hub text's stations are the room's, every page is on a
-## station, the right controller's aim picks the station it passes nearest and
+## CRW-2, RUN-8): the hub text's stations are the room's, every page but the
+## Logbook's is on a station (the billboard shows that one since #2529), the right controller's aim picks the station it passes nearest and
 ## a still hand does not undo a stick step, and each station keeps its rows.
 
 const STATIONS_TEST: GDScript = preload("res://tests/test_hub_stations.gd")
-const ORDER: Array[String] = ["crew", "logbook", "craft", "fit", "resume", "launch"]
+const ORDER: Array[String] = ["crew", "craft", "fit", "resume", "launch"]
 
 
 static func _hub(profile: Profile) -> HubText:
@@ -42,8 +42,10 @@ func test_the_station_ids_match_the_room() -> String:
 			if not shown.has(str(page)):
 				shown.append(str(page))
 	for page: String in HubConfig.PAGE_IDS:
-		if not shown.has(page):
+		if page != HubConfig.STATS and not shown.has(page):
 			return "no station shows page %s" % page
+	if shown.has(HubConfig.STATS):
+		return "a station still shows the Logbook's page"
 	return ""
 
 

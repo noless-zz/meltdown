@@ -82,7 +82,7 @@ func test_the_signs_come_back_when_choosing_and_after_closing() -> String:
 		if stations.in_use != "" or not stations.signs.sign_of(id).visible:
 			result = "back to choosing, the sign over %s stays hidden" % id
 			break
-	Stations._use(stations, HubBoard.LOG_STATION)
+	Stations._use(stations, "craft")
 	stations.close()
 	for id: String in stations.ids:
 		if result == "" and not stations.signs.sign_of(id).visible:

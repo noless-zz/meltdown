@@ -48,19 +48,19 @@ static func _check_base(hub: HubWiring, rig: Node3D, hand: String) -> String:
 	# Each hand points at a different station: only the pointing hand's is picked.
 	var points: Dictionary[String, Vector3] = hub.room.station_points()
 	var side: float = -0.2 if hand == AimHand.LEFT else 0.2
-	AimHand.script_pose(rig, hand, Pointing._aim(Vector3(side, -0.4, -0.3), points["logbook"]))
+	AimHand.script_pose(rig, hand, Pointing._aim(Vector3(side, -0.4, -0.3), points["craft"]))
 	AimHand.script_pose(rig, Pointing._other(hand),
 			Pointing._aim(Vector3(-side, -0.4, -0.3), points["crew"]))
 	Pointing._hub_frame(hub, Pointing._values(hand))
-	if stations.highlighted_id() != "logbook":
-		return "pointing picked %s, not the pointing hand's logbook" % stations.highlighted_id()
+	if stations.highlighted_id() != "craft":
+		return "pointing picked %s, not the pointing hand's Workbench" % stations.highlighted_id()
 	Pointing._hub_frame(hub, Pointing._values(Pointing._other(hand), Vector2.ZERO, true))
 	Pointing._hub_frame(hub, Pointing._values(hand))
 	if stations.in_use != "":
 		return "the other hand's lower button took %s into use" % stations.in_use
 	Pointing._hub_frame(hub, Pointing._values(hand, Vector2.ZERO, true))
-	if stations.in_use != "logbook":
-		return "the pointing hand's lower button took '%s' into use, not the logbook" % stations.in_use
+	if stations.in_use != "craft":
+		return "the pointing hand's lower button took '%s' into use, not the Workbench" % stations.in_use
 	return ""
 
 
