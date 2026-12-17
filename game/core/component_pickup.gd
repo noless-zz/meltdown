@@ -26,7 +26,7 @@ static func parse_json(text: String) -> ComponentPickup:
 		return _rejected("top level must be a JSON object")
 	var data: Dictionary = json.data
 	for key: Variant in data:
-		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or key == GRANT_KEY):
+		if typeof(key) != TYPE_STRING or not (KEYS.has(key) or key == GRANT_KEY or key == DropSpread.KEY):
 			return _rejected("unknown key \"%s\"" % str(key))
 	if not data.has("pickup_reach"):
 		return _rejected("missing key \"pickup_reach\"")
@@ -43,6 +43,11 @@ static func parse_json(text: String) -> ComponentPickup:
 		rules.reactor_grant = ReactorGrant.read(data[GRANT_KEY], problem)
 		if not problem.is_empty():
 			return _rejected(problem[0])
+	if data.has(DropSpread.KEY):
+		var spread_problem: Array[String] = []
+		rules.spread = DropSpread.read(data[DropSpread.KEY], spread_problem)
+		if not spread_problem.is_empty():
+			return _rejected(spread_problem[0])
 	return rules
 
 
@@ -76,8 +81,10 @@ static func roll(def: RobotDef, run_seed: int, serial: int, position: Vector3,
 	return items
 
 
-## Leaves the components of every robot destroyed this tick, in robot order.
-## Called before the destroyed robots are removed. Does nothing without rules.
+## Leaves the components of every robot destroyed this tick, in robot order,
+## each heap starting out from the robot's spot to its place when the rules
+## spread drops (`DropSpread`, #2563). Called before the destroyed robots are
+## removed. Does nothing without rules.
 static func drop(sim: Sim) -> void:
 	if sim.component_rules == null:
 		return
@@ -85,8 +92,11 @@ static func drop(sim: Sim) -> void:
 		if robot.is_alive():
 			continue
 		var serial: int = sim.robot_serials.get(robot, -1)
-		sim.components.append_array(roll(robot.def, sim.run_seed, serial, robot.position,
-			sim.component_rules))
+		var items: Array[ComponentItem] = roll(robot.def, sim.run_seed, serial, robot.position,
+			sim.component_rules)
+		if sim.component_rules.spreads():
+			sim.component_rules.spread.place(sim, items, robot.position, sim.run_seed, serial)
+		sim.components.append_array(items)
 
 
 ## Lets every live ship take the components its centre passed within
@@ -97,9 +107,13 @@ static func drop(sim: Sim) -> void:
 ## the ship's hull instead (`repair`), leaves `sim.components` (keeping the
 ## order of the rest) and adds one COMPONENT_COLLECTED event. `sim.collected`
 ## is one pool for every ship: in co-op any ship's pickup adds to it (COOP-2).
+## Heaps still spreading move first (`DropSpread.advance`), so a ship takes a
+## heap where it is drawn this tick.
 static func collect(sim: Sim, from: Array[Vector3]) -> void:
 	if sim.component_rules == null or sim.components.is_empty():
 		return
+	if sim.component_rules.spreads():
+		DropSpread.advance(sim)
 	var kept: Array[ComponentItem] = sim.components.duplicate()
 	for i: int in sim.ships.size():
 		var ship: ShipState = sim.ships[i]

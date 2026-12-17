@@ -21,6 +21,9 @@ extends RefCounted
 ## The optional key `reactor_grant` (#1540, `ReactorGrant`) names a kind the
 ## reactor itself grants when destroyed, with a count that rises with depth.
 ##
+## The optional key `drop_spread` (#2563, `DropSpread`) spreads a robot's
+## heaps out of its spot.
+##
 ## Repair kinds (#1601, CMB-2): the caller hands over each repair kind's hull
 ## points (`set_repairs`, from `ComponentList.repairs`). A ship that takes a
 ## heap of one regains that many hull points per item, never above its
@@ -49,6 +52,8 @@ var kind_tiers: Dictionary[String, int] = {}
 var reactor_grant: ReactorGrant = null
 ## Hull points per item of each repair kind, by id; empty for none.
 var repairs: Dictionary[String, float] = {}
+## How a robot's heaps spread out of its spot, or null for not at all.
+var spread: DropSpread = null
 
 const TIERS: int = 3
 
@@ -56,11 +61,13 @@ const TIERS: int = 3
 ## Without weights this is the hash every earlier replay was pinned with, so
 ## the weights join the state hash only when set, and the reactor's grant only
 ## on a level where it grants something.
-## Repairs join only when set, for the same reason.
+## Repairs, and a drop spread that is on, join only when set, for the same reason.
 func values_hash() -> int:
 	var plain: int = _weights_hash()
 	if reactor_grant != null and reactor_grant.amount() > 0:
 		plain = hash([plain, reactor_grant.values_hash()])
+	if spreads():
+		plain = hash([plain, spread.values_hash()])
 	if repairs.is_empty():
 		return plain
 	var ids: Array[String] = []
@@ -144,6 +151,11 @@ func chance_of(drop: ComponentDrop) -> float:
 		total += weight
 	var mean: float = float(total) / float(TIERS)
 	return minf(drop.chance * float(tier_weights[kind_tiers[drop.id] - 1]) / mean, 1.0)
+
+
+## True when a robot's heaps spread out of its spot.
+func spreads() -> bool:
+	return spread != null and spread.is_on()
 
 
 ## A JSON number with no fraction; a bool is not one.

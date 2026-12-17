@@ -193,7 +193,8 @@ func test_repairs_join_the_hash_only_when_set() -> String:
 	return ""
 
 
-## Criterion 3: the repairs travel in the replay, which needs version 26, and
+## Criterion 3: the repairs travel in the replay, which needs version 26 (31
+## with the shipped drop spread, #2563), and
 ## the same seed and inputs fly to the same hash with a patch taken.
 func test_a_replay_with_patches_flies_to_the_same_hash() -> String:
 	var replay: Replay = Replay.new(7, 1)
@@ -208,7 +209,7 @@ func test_a_replay_with_patches_flies_to_the_same_hash() -> String:
 		var frame: Array[ShipInput] = [input]
 		replay.add_tick(frame)
 	var text: String = replay.to_text()
-	if not text.begins_with("meltdown-replay %d\n" % ReplayRulesLine.REPAIRS_VERSION) \
+	if not text.begins_with("meltdown-replay %d\n" % ReplayRulesLine.SPREAD_VERSION) \
 			or not text.contains("\"repairs\":{\"hull_patch\":"):
 		return "the replay text does not carry the repairs:\n" + text.substr(0, 400)
 	var hashes: Array[int] = []
@@ -225,7 +226,7 @@ func test_a_replay_with_patches_flies_to_the_same_hash() -> String:
 	var direct: Sim = replay.run()
 	if hashes[0] != hashes[1] or direct.state_hash() != hashes[0]:
 		return "hashes %s and %d" % [hashes, direct.state_hash()]
-	var old: String = text.replace("meltdown-replay %d\n" % ReplayRulesLine.REPAIRS_VERSION, "meltdown-replay 25\n")
+	var old: String = text.replace("meltdown-replay %d\n" % ReplayRulesLine.SPREAD_VERSION, "meltdown-replay 25\n")
 	if not Replay.from_text(old).error.contains("repairs"):
 		return "a version 25 replay was allowed repairs"
 	return ""

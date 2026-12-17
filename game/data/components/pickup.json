@@ -1,4 +1,5 @@
 {
 	"pickup_reach": 2.5,
-	"reactor_grant": {"id": "core_glass", "first_level": 2, "count": 1, "per_level": 1}
+	"reactor_grant": {"id": "core_glass", "first_level": 2, "count": 1, "per_level": 1},
+	"drop_spread": {"spread_m": 1.6, "min_gap_m": 0.8, "spread_seconds": 0.4, "clearance_m": 0.35}
 }
