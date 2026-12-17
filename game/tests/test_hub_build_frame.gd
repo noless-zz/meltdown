@@ -154,7 +154,7 @@ func test_each_station_shown_the_frame_after_a_build_is_fresh() -> String:
 			_build(stations, hub)
 			stations.update({})  # The next frame.
 			Stations._use(stations, id)
-			result = "%s was not taken into use" % id if stations.in_use != id and id != "logbook" else \
+			result = "%s was not taken into use" % id if stations.in_use != id else \
 				_shown_matches_fresh(stations, hub, "%s after a build" % id)
 		Stations._free(stations)
 		if result != "":

@@ -3,7 +3,8 @@ extends RefCounted
 ## The m6 `crew_look` step (#1557, CRW-2, DEV-1, decision record 0005): run
 ## through the acceptance runner on the real scene, the Crew Quarters' figures
 ## fill the station template's picture side and the selected role's card
-## stands in the template's card box. The pilot's own files are never touched.
+## stands in the template's card box, and the screen's one line is the
+## station's opening line (#2530). The pilot's own files are never touched.
 
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
 const CHECK: GDScript = preload("res://acceptance/checks/crew_look_check.gd")
@@ -46,15 +47,20 @@ func test_the_check_finds_rows_left_on_the_screen_and_words_on_a_figure() -> Str
 	view.items["crew:surveyor"].add_child(stray)
 	var worded: String = CHECK.screen_problem(stations, view, hub.model)
 	stray.free()
+	var screen: HubStationScreen = view.get_parent() as HubStationScreen
+	screen.show_rows("Crew Quarters", [], -1, "", "")  # The title alone: the opening line not drawn (#2530).
+	var unopened: String = CHECK.screen_problem(stations, view, hub.model)
+	Stations._tap(stations, DevMenuModel.UP)
+	Stations._tap(stations, DevMenuModel.DOWN)
 	for i: int in 40:
 		if view.selected_item.begins_with(HubSummaryRows.OWNS_PREFIX):
 			break
 		Stations._tap(stations, DevMenuModel.DOWN)
 	var bars: String = CHECK.screen_problem(stations, view, hub.model)
 	Stations._free(stations)
-	if clean != "" or worded == "" or bars == "":
-		return "the check said \"%s\" of the figures, \"%s\" with a word on a figure, \"%s\" on the bars" % [
-			clean, worded, bars]
+	if clean != "" or worded == "" or unopened == "" or bars == "":
+		return "the check said \"%s\" of the figures, \"%s\" with a word on a figure, \"%s\" without the opening line, \"%s\" on the bars" % [
+			clean, worded, unopened, bars]
 	return ""
 
 

@@ -7,8 +7,8 @@ extends RefCounted
 ## icon, count and what it gives as an attribute icon and a number, with the
 ## selected role's words on the template card) and, while a ship number's row
 ## is selected, the ship summary's attributes (#1357) as bars against stock.
-## The Logbook's console draws no board since #1827: its counters' gauges are
-## on the wall billboard (`HubLogFigures.billboard`, #1773) and nowhere else.
+## The Logbook has no station since #2529: its counters' gauges are on the
+## wall billboard (`HubLogFigures.billboard`, #1773) and nowhere else.
 ##
 ## The stick still walks the station's rows; each row names the board item it
 ## stands for (`item`, or a summary row's `owns`), and the board marks that
@@ -17,8 +17,6 @@ extends RefCounted
 ## nothing (MP-2).
 
 const CREW_STATION: String = "crew"
-## The Logbook's station id; its console draws no board (#1827).
-const LOG_STATION: String = "logbook"
 const CREW_PREFIX: String = "crew:"
 const STATS_PREFIX: String = "stats:"
 const BAR: String = "bar"
@@ -52,7 +50,9 @@ static func trim(model: HubModel, station: String, rows: Array[Dictionary]) -> A
 ## (its middle on the face; a strip spans the face, a figure has
 ## `column` of `columns`), and:
 ## - a figure: as `HubCrewFigures.figures`; the drawing then also has
-##   `caption`, the selected role's template card (`HubCrewFigures.card`);
+##   `caption`, the selected role's template card (`HubCrewFigures.card`),
+##   and `opening`, the station's opening line (`HubTextCrew`, #2530): the
+##   figures hide the rows, so the screen shows it in the title's place;
 ## - a bar: `icon`, `figure`, `fill` and `mark` (current and stock, 0..1 of its length).
 ## {} when the station draws no board.
 static func drawing(model: HubModel, station: String, rows: Array[Dictionary], selected: int) -> Dictionary:
@@ -72,6 +72,7 @@ static func drawing(model: HubModel, station: String, rows: Array[Dictionary], s
 		"tile_height_m": layout.tile_height_m, "items": items}
 	if not chosen.begins_with(HubSummaryRows.OWNS_PREFIX):
 		drawn["caption"] = caption
+		drawn["opening"] = str(HubTextCrew.opening(model)["text"])
 	return drawn
 
 

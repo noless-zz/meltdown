@@ -61,6 +61,8 @@ func test_every_shipped_text_fits_a_row() -> String:
 		# Ship summary numbers (#1357): wider than any ship file value or crew total.
 		"current": str(WIDE_COUNT), "stock": str(WIDE_COUNT), "before": str(WIDE_COUNT), "after": str(WIDE_COUNT),
 		"change": "+%d" % amounts.max(),
+		# The Crew station's opening line (#2530): no more roles held than the roles file names.
+		"roles": str(roles.ids.size()),
 	}
 	# One fact per Workbench line (#1367): one component's cost, one number, one reason.
 	filled["cost"] = words.row("cost_item", {"name": _longest(components), "have": WIDE_COUNT, "need": WIDE_COUNT})

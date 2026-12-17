@@ -1,25 +1,33 @@
 class_name DockScenePieces
 extends RefCounted
 
-## The docking scene's shapes as data (#2545, CRW-2, NAM-3, ARC-4): the bay
-## the ship flies into, its doors, the cradle it settles on and the clamps,
-## each a box named in `dock_scene.json` under `"pieces"`:
+## The docking scene's own shapes as data (#2545, CRW-2, NAM-3, ARC-4): in the
+## carrier's hangar (`DigSceneHangar`, #2543) the cradle the ship settles on,
+## the clamps that grip it and the bay doors that seal the port behind the
+## rock, each a box named in `dock_scene.json` under `"pieces"`:
 ##
-##     {"name": "Bay door left", "role": "bay_door", "material": "wall",
-##      "size_m": [x, y, z], "at_m": [x, y, z], "moves": "door", "from_m": [x, y, z]}
+##     {"name": "Bay door left", "role": "bay_door", "material": "door", "order": 0,
+##      "size_m": [x, y, z], "at_m": [x, y, z], "moves": "clamps", "from_m": [x, y, z]}
 ##
 ## `material` names one of the home base room's materials (`data/hub/room.json`),
-## so the dock is drawn in the base's own colours and reads as part of it; the
-## room file is read, never written. A piece that `moves` sits at `at_m` once
-## its movement is done and `from_m` away from there before it starts:
-## `clamps` close with the flight's last moments, `settle` lifts the cradle
-## under the ship as it docks, `door` opens the bay doors as the room fades in.
+## so the bay is drawn in the base's own colours; the room file is read, never
+## written. A piece that `moves` sits at `at_m` once its movement is done and
+## `from_m` away from there before it starts: `clamps` with the clamps closing
+## (the clamps themselves and the doors sealing the port), `settle` with the
+## cradle rising under the ship.
+##
+## `order` is the draw order among the pieces. The scene draws without the
+## depth test, so only the back-to-front sort on each box's centre orders it,
+## and a big near box (the cradle) would paint over a small one on it (its
+## pad) (#2545 review). A piece that sits on or in front of another takes a
+## higher `order`; `DockScene` turns it into a sort offset.
 
-const ROLES: Array[String] = ["bay_door", "door_frame", "bay_mouth", "cradle", "clamp", "rail"]
-const MOVES: Array[String] = ["", "clamps", "settle", "door"]
+const ROLES: Array[String] = ["bay_door", "door_frame", "cradle", "clamp"]
+const MOVES: Array[String] = ["", "clamps", "settle"]
 ## Every arrival shows these; the issue asks for each (#2545).
 const REQUIRED_ROLES: Array[String] = ["bay_door", "cradle", "clamp"]
 const MAX_PIECES: int = 48
+const MAX_ORDER: int = 7
 
 
 ## The pieces in `raw`, each with its room material's shown colour under
@@ -50,10 +58,14 @@ static func _parse_one(raw: Variant, field: String, materials: Dictionary) -> Va
 	var material: String = str(piece.get("material", ""))
 	if not materials.has(material):
 		return "%s: material \"%s\" is not one of the room's" % [field, material]
-	if not HubRoomValues.is_vector(piece.get("size_m"), 3, 0.01, 60.0):
-		return "%s: size_m must be [x, y, z], each 0.01..60" % field
-	if not HubRoomValues.is_vector(piece.get("at_m"), 3, -40.0, 40.0):
-		return "%s: at_m must be [x, y, z], each -40..40" % field
+	if not HubRoomValues.is_vector(piece.get("size_m"), 3, 0.01, 10.0):
+		return "%s: size_m must be [x, y, z], each 0.01..10" % field
+	if not HubRoomValues.is_vector(piece.get("at_m"), 3, -10.0, 10.0):
+		return "%s: at_m must be [x, y, z], each -10..10" % field
+	var order: Variant = piece.get("order", 0)
+	if not (order is float or order is int) or float(order) != floorf(float(order)) \
+			or int(order) < 0 or int(order) > MAX_ORDER:
+		return "%s: order must be a whole number 0..%d" % [field, MAX_ORDER]
 	var moves: String = str(piece.get("moves", ""))
 	if not MOVES.has(moves):
 		return "%s: moves must be one of %s" % [field, ", ".join(MOVES)]
@@ -61,7 +73,7 @@ static func _parse_one(raw: Variant, field: String, materials: Dictionary) -> Va
 		return "%s: from_m must be [x, y, z], each -10..10" % field
 	return {"name": str(piece["name"]), "role": str(piece["role"]), "material": material,
 		"color": shown_color(materials[material]), "size_m": HubRoomValues.vector3(piece["size_m"]),
-		"at_m": HubRoomValues.vector3(piece["at_m"]), "moves": moves,
+		"at_m": HubRoomValues.vector3(piece["at_m"]), "order": int(order), "moves": moves,
 		"from_m": HubRoomValues.vector3(piece["from_m"]) if moves != "" else Vector3.ZERO}
 
 

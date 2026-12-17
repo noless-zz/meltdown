@@ -36,7 +36,7 @@
 				},
 				{
 					"id": "station_cards",
-					"do": "Read Workbench, Fitting, Parts Locker, Crew and Logbook one after another.",
+					"do": "Read Workbench, Fitting, Parts Locker and Crew one after another, then the Logbook billboard on the wall (it has no station since #2529).",
 					"look_for": "One layout on every station: the picture is the big thing and text a short caption; the selected item's card always in the same place; Crew as figures with role icons, Logbook as gauges and bars.",
 					"remarks": ["unclear", "too small", "looks wrong", "broken"]
 				},

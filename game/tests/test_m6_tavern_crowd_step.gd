@@ -5,7 +5,8 @@ extends RefCounted
 ## crews of 0, 1, 5 and 60 miners each show exactly that many figures in the
 ## tavern, pictured through its doorway. Headless, the pictures are noted as
 ## skipped and never fail the step. `m6/perf.json` times the base with a
-## profile that fills every place in the tavern (PRF-1, #2418).
+## profile that fills every place in the tavern (PRF-1, #2418), a full hall of
+## 1000 since #2536.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const PERF_PART: String = "res://acceptance/suites/m6/perf.json"
@@ -36,7 +37,8 @@ func test_the_step_passes_and_notes_a_picture_per_crew() -> String:
 		if problem == "" and hub.is_open():
 			problem = "the check left the hub open"
 		var run: RunWiring = (runner.main.get("level_start") as LevelStart).run
-		if problem == "" and hub.room.crowd.shown() != mini(run.profile.crew.size(), hub.room.crowd.places.size()):
+		var cap: int = mini(hub.room.crowd.places.size(), hub.room.crowd.spec.hall.max_miners)
+		if problem == "" and hub.room.crowd.shown() != mini(run.profile.crew.size(), cap):
 			problem = "the check left %d figures for a crew of %d" % [hub.room.crowd.shown(), run.profile.crew.size()]
 	_done(runner)
 	return problem
@@ -51,8 +53,10 @@ func test_the_perf_part_times_the_base_with_a_full_tavern() -> String:
 			return "%s does not time the base's frames" % PERF_STEP_ID
 		var profile: Profile = Profile.parse_json(FileAccess.get_file_as_string(step["profile"]))
 		var planned: Variant = HubTavernPlaces.plan(HubTavernCrowdSpec.load_shipped(), HubRoomSpec.load_shipped())
-		var places: int = (planned as Array).size() if planned is Array else 0
-		if profile.error != "" or places == 0 or profile.crew.size() < places:
+		var spec: HubTavernCrowdSpec = HubTavernCrowdSpec.load_shipped()
+		var places: int = mini((planned as Array).size(), spec.hall.max_miners) if planned is Array else 0
+		# A full hall (#2536): the profile fills every place the cap allows, 1000 as shipped.
+		if profile.error != "" or places < 1000 or profile.crew.size() < places:
 			return "%s's profile holds %d crew for %d places (%s)" % [PERF_STEP_ID, profile.crew.size(), places, profile.error]
 		return ""
 	return "m6/perf.json has no %s step" % PERF_STEP_ID

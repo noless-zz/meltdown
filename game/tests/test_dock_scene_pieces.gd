@@ -1,16 +1,20 @@
 extends RefCounted
 
 ## The docking scene reads as the base's bay (#2545, CRW-2, CMF-8, NAM-3,
-## ARC-4): its bay doors, cradle and clamps are built from `dock_scene.json`
-## in the home base room's own materials; the clamps close, the cradle settles
-## under the ship only on presets 2 to 4, and the doors open as the room
-## fades in.
+## ARC-4): in the carrier's hangar its bay doors, cradle and clamps are built
+## from `dock_scene.json` in the home base room's own materials; the clamps
+## close, the cradle settles under the ship only on presets 2 to 4, the doors
+## seal the port as the clamps shut, and a piece on or in front of another
+## draws over it.
 
 const FRAME: float = 1.0 / 72.0
 
 
 static func _node(dock: DockScene, piece_name: String) -> MeshInstance3D:
-	return dock.get_node("Channel").get_node_or_null(piece_name) as MeshInstance3D
+	for each: MeshInstance3D in dock.bay_pieces():
+		if each.name == piece_name:
+			return each
+	return null
 
 
 func test_the_shipped_scene_has_a_bay_door_a_cradle_and_clamps_in_the_rooms_materials() -> String:
@@ -74,26 +78,40 @@ func test_on_preset_1_the_cradle_stays_put_and_the_clamps_still_close() -> Strin
 	return result
 
 
-func test_the_bay_doors_stay_shut_while_covered_and_open_as_the_room_fades_in() -> String:
-	var dock: DockScene = DockScene.new()
-	var doors: Array[Dictionary] = _pieces(dock, "bay_door")
-	dock.start(3, Transform3D.IDENTITY)
-	var result: String = ""
-	for piece: Dictionary in doors:
-		var node: MeshInstance3D = _node(dock, piece["name"])
-		var shut: Vector3 = DockScenePieces.position(piece, 0.0)
+func test_the_bay_doors_seal_the_port_as_the_clamps_shut() -> String:
+	for preset: int in [1, 3]:
+		var dock: DockScene = DockScene.new()
+		var doors: Array[Dictionary] = _pieces(dock, "bay_door")
+		dock.start(preset, Transform3D.IDENTITY)
+		var result: String = ""
+		for piece: Dictionary in doors:
+			var node: MeshInstance3D = _node(dock, piece["name"])
+			if not node.position.is_equal_approx(DockScenePieces.position(piece, 0.0)) or piece["moves"] != "clamps":
+				result = "preset %d: %s is not open with the clamps at the start" % [preset, piece["name"]]
+		var t: float = 0.0
+		while result == "" and t < dock.motion.flight_seconds + 0.1:
+			dock.advance(FRAME)
+			t += FRAME
 		dock.show_at(1.0)
-		if not node.position.is_equal_approx(shut):
-			result = "%s is not shut under the full cover: %s" % [piece["name"], node.position]
-		dock.show_at(0.5)
-		var half: Vector3 = node.position
-		dock.show_at(0.001)
-		if result == "" and not (half.distance_to(shut) > 0.0 and node.position.distance_to(shut) > half.distance_to(shut)):
-			result = "%s does not open as the cover lifts" % piece["name"]
+		var hangar: Dictionary = dock.hangar_look
+		var port_w: float = float(hangar["port_half_width_m"])
+		for piece: Dictionary in doors:
+			var node: MeshInstance3D = _node(dock, piece["name"])
+			if result == "" and not node.position.is_equal_approx(piece["at_m"]):
+				result = "preset %d: %s is not shut once the clamps are: %s" % [preset, piece["name"], node.position]
+		# Shut, the leaves meet in the middle and reach past the port's sides.
+		var leaves: Array[Dictionary] = doors.filter(func(p: Dictionary) -> bool: return p["material"] == "door")
+		var left: float = INF
+		var right: float = -INF
+		for piece: Dictionary in leaves:
+			left = minf(left, (piece["at_m"] as Vector3).x - (piece["size_m"] as Vector3).x * 0.5)
+			right = maxf(right, (piece["at_m"] as Vector3).x + (piece["size_m"] as Vector3).x * 0.5)
+		if result == "" and (leaves.size() < 2 or left > -port_w or right < port_w):
+			result = "the shut doors span %.2f..%.2f m, not the port's %.2f m either side" % [left, right, port_w]
+		dock.free()
 		if result != "":
-			break
-	dock.free()
-	return result
+			return result
+	return ""
 
 
 static func _pieces(dock: DockScene, role: String) -> Array[Dictionary]:

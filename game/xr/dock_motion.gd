@@ -81,13 +81,6 @@ func settle() -> float:
 	return 1.0 if still else clamps()
 
 
-## How far the bay doors ahead have opened, 0 to 1, for the room's `cover`
-## (1 full, 0 clear): they open as the room fades in, so the base appears
-## through them (#2545).
-static func door(cover: float) -> float:
-	return 1.0 - clampf(cover, 0.0, 1.0)
-
-
 ## Guide light `index`'s brightness, 0..1: a pulse runs from the nearest light
 ## to the dock, again and again.
 func light(index: int) -> float:

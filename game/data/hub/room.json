@@ -133,13 +133,11 @@
 		{"id": "tavern", "wall": "left", "layout": "hall", "doorway": "tavern_doorway"}
 	],
 	"floor_areas": [
-		{"id": "main_back", "room": "main", "rect_m": [-3.5, -0.6, 2.9, 1.7]},
-		{"id": "main_bench", "room": "main", "rect_m": [1.95, -4.6, 2.55, -0.6]},
+		{"id": "main", "room": "main", "rect_m": [-3.5, -5.3, 3.5, 1.7]},
 		{"id": "tavern_doorway", "room": "tavern_doorway", "rect_m": [-3.6, 0.2, -3.5, 1.2]}
 	],
 	"stations": [
 		{"id": "crew", "label": "Crew", "position_m": [-0.996, -0.55, -0.836], "skin": true},
-		{"id": "logbook", "label": "Logbook", "position_m": [-0.65, -0.55, -1.126], "skin": true},
 		{"id": "craft", "label": "Workbench", "position_m": [-0.226, -0.55, -1.28], "skin": true},
 		{"id": "fit", "label": "Fitting", "position_m": [0.226, -0.55, -1.28], "skin": true},
 		{"id": "resume", "label": "Resume", "position_m": [0.65, -0.55, -1.126], "skin": true},

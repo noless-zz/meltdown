@@ -27,6 +27,10 @@ extends Node3D
 ## Once the gauge is full the rock eases to a stop (#2542); if the next level
 ## is still `loading` then, the hangar holds still with a small "Arriving"
 ## sign in the port instead of streaming rock.
+##
+## Going home opens on the same hangar (#2543): `DigSceneHangar` builds it for
+## both, and `DockScene` closes its clamps in it under a "Returning to base"
+## sign while the rock holds still.
 
 const NODE_NAME: String = "DigScene"
 const DEFAULT_FILE: String = "res://xr/dig_scene.json"
@@ -40,6 +44,7 @@ var loading: bool = false
 
 var _content: Node3D = null
 var _strips: Array[MeshInstance3D] = []
+var _hangar: Array[MeshInstance3D] = []
 var _readout: Label3D = null
 var _arriving: Label3D = null
 var _fill: MeshInstance3D = null
@@ -85,11 +90,7 @@ func advance(seconds: float) -> void:
 ## Shows the motion's pose this frame.
 func show_frame() -> void:
 	_content.position = Vector3(0.0, motion.judder(), 0.0)
-	var spacing: float = float(look["rock_spacing_m"])
-	var count: int = _strips.size()
-	var bottom: float = -spacing * count * 0.5
-	for i: int in count:
-		_strips[i].position.y = bottom + fposmod(spacing * i + motion.rock_offset(), spacing * count)
+	DigSceneHangar.place_rock(_strips, look, motion.rock_offset())
 	_readout.text = str(look["readout_format"]) % motion.depth_shown()
 	_arriving.visible = motion.arriving(loading)
 	var width: float = float(look["gauge_width_m"]) * maxf(motion.progress(), 0.001)
@@ -114,6 +115,11 @@ func strip_heights() -> PackedFloat32Array:
 	for strip: MeshInstance3D in _strips:
 		heights.append(strip.position.y + _content.position.y)
 	return heights
+
+
+## The hangar's pieces, the same ones the way home opens on (#2543).
+func hangar_pieces() -> Array[MeshInstance3D]:
+	return _hangar
 
 
 func readout_text() -> String:
@@ -141,44 +147,16 @@ func piece_distances() -> PackedFloat32Array:
 	return PackedFloat32Array(found)
 
 
-## The hangar (floor, roof, two side walls), the front wall built round the
-## open port with its frame, the rock strips and a dark seam plate beyond it,
-## and the readout with its gauge over the port.
+## The hangar going home shows too (`DigSceneHangar`, #2543), and the readout
+## with its gauge over the port.
 func _build() -> void:
 	_content = Node3D.new()
 	_content.name = "Hangar"
 	add_child(_content)
-	var half: float = float(look["hangar_half_width_m"])
-	var floor_y: float = float(look["floor_y_m"])
-	var roof_y: float = float(look["roof_y_m"])
+	_hangar = DigSceneHangar.build(_content, look, DigSceneLook.piece_material)
+	_strips = DigSceneHangar.rock_strips(_hangar)
 	var port_z: float = -float(look["port_distance_m"])
-	var port_w: float = float(look["port_half_width_m"])
-	var port_h: float = float(look["port_half_height_m"])
-	var wall: StandardMaterial3D = DigSceneLook.piece_material(look["wall_color"])
-	var height: float = roof_y - floor_y
-	var mid_y: float = (floor_y + roof_y) * 0.5
-	var depth: float = -port_z + 1.0
-	var mid_z: float = (port_z + 1.0) * 0.5
-	_piece("Floor", Vector3(half * 2.0, 0.1, depth), Vector3(0.0, floor_y, mid_z), wall)
-	_piece("Roof", Vector3(half * 2.0, 0.1, depth), Vector3(0.0, roof_y, mid_z), wall)
-	for x: float in [-half, half]:
-		_piece("Side", Vector3(0.1, height, depth), Vector3(x, mid_y, mid_z), wall)
-	var side_w: float = half - port_w
-	for sign_x: float in [-1.0, 1.0]:
-		_piece("Front", Vector3(side_w, height, 0.1), Vector3(sign_x * (port_w + side_w * 0.5), mid_y, port_z), wall)
-	_piece("Front", Vector3(port_w * 2.0, roof_y - port_h, 0.1), Vector3(0.0, (roof_y + port_h) * 0.5, port_z), wall)
-	_piece("Front", Vector3(port_w * 2.0, port_h - floor_y, 0.1), Vector3(0.0, (floor_y - port_h) * 0.5, port_z), wall)
 	var frame: StandardMaterial3D = DigSceneLook.piece_material(look["frame_color"])
-	for sign_x: float in [-1.0, 1.0]:
-		_piece("Frame", Vector3(0.08, port_h * 2.0 + 0.16, 0.12), Vector3(sign_x * (port_w + 0.04), 0.0, port_z + 0.05), frame)
-	for sign_y: float in [-1.0, 1.0]:
-		_piece("Frame", Vector3(port_w * 2.0 + 0.16, 0.08, 0.12), Vector3(0.0, sign_y * (port_h + 0.04), port_z + 0.05), frame)
-	var rock_z: float = port_z - float(look["rock_behind_m"])
-	_piece("Seam", Vector3(port_w * 4.0, port_h * 4.0, 0.05), Vector3(0.0, 0.0, rock_z - 0.3), DigSceneLook.piece_material(look["seam_color"]))
-	var rock: StandardMaterial3D = DigSceneLook.piece_material(look["rock_color"])
-	var spacing: float = float(look["rock_spacing_m"])
-	for i: int in int(look["rock_strip_count"]):
-		_strips.append(_piece("Rock", Vector3(port_w * 3.0, spacing * 0.6, 0.1), Vector3(0.0, 0.0, rock_z), rock))
 	var readout_y: float = float(look["readout_y_m"])
 	var gauge_w: float = float(look["gauge_width_m"])
 	_piece("GaugeTrack", Vector3(gauge_w, 0.05, 0.02), Vector3(0.0, readout_y - 0.2, port_z + 0.3), frame)
@@ -208,13 +186,4 @@ func _label(label_name: String, font_size: int, at: Vector3) -> Label3D:
 
 
 func _piece(piece_name: String, size: Vector3, at: Vector3, material: StandardMaterial3D) -> MeshInstance3D:
-	var box: BoxMesh = BoxMesh.new()
-	box.size = size
-	var piece: MeshInstance3D = MeshInstance3D.new()
-	piece.name = piece_name
-	piece.mesh = box
-	piece.material_override = material
-	piece.position = at
-	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_content.add_child(piece)
-	return piece
+	return DigSceneHangar.piece(_content, piece_name, size, at, material)

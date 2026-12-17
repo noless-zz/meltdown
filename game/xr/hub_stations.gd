@@ -227,6 +227,8 @@ func _refresh_in_use() -> void:
 	_screens[id].text_floor_m = float(drawing.get("text_floor_m", -INF))
 	var face: Vector2 = HubStationList.lay_rows(_screens[id], drawing, _template)  # A list keeps to the template (#1669).
 	_screens[id].show_rows(_labels[id], rows, chosen, HubStationList.note_for(drawing, str(hub.call("note"))), _reason)
+	if HubCrewPicture.fills(drawing) and str(drawing.get("opening", "")) != "":
+		_screens[id].show_heading(drawing["opening"])  # Under the title; the figures hide the rows (#2530).
 	HubStationDraw.draw(_views, _screens[id], id, first, drawing, face, _template, _icons, _screen_look)
 	# The confirm and back cues, in the template's one place; the rig above holds the hand mode (#1663).
 	HubStationCues.on(_screens[id], _template, _screen_look, HubRoom.LAYER_BIT).show_for(AimHand.hand_on(get_parent()))
