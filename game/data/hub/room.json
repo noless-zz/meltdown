@@ -139,7 +139,6 @@
 	],
 	"stations": [
 		{"id": "crew", "label": "Crew", "position_m": [-0.996, -0.55, -0.836], "skin": true},
-		{"id": "logbook", "label": "Logbook", "position_m": [-0.65, -0.55, -1.126], "skin": true},
 		{"id": "craft", "label": "Workbench", "position_m": [-0.226, -0.55, -1.28], "skin": true},
 		{"id": "fit", "label": "Fitting", "position_m": [0.226, -0.55, -1.28], "skin": true},
 		{"id": "resume", "label": "Resume", "position_m": [0.65, -0.55, -1.126], "skin": true},

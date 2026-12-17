@@ -140,10 +140,14 @@ func test_the_same_crew_gets_the_same_seating() -> String:
 
 
 func test_a_crew_larger_than_the_places_shows_up_to_them() -> String:
-	var room: HubRoom = HubRoom.new()
-	var places: int = room.crowd.places.size()
-	var seated: int = room.seat_crew(_roles(places + 5))
-	room.free()
+	# The hall's cap (#2536) lifted past the places, so the places are the limit.
+	var data: Dictionary = _shipped()
+	data["hall"]["max_miners"] = 2000
+	var crowd: HubTavernCrowd = HubTavernCrowd.build(HubRoomSpec.load_shipped(), HubRoom.LAYER_BIT,
+		HubTavernCrowdSpec.parse(JSON.stringify(data)))
+	var places: int = crowd.places.size()
+	var seated: int = crowd.seat(_roles(places + 5))
+	crowd.free()
 	return "" if seated == places else "%d miners for %d places gave %d figures" % [places + 5, places, seated]
 
 
@@ -218,7 +222,7 @@ func test_bad_files_are_refused_with_the_field_named() -> String:
 		[func(d: Dictionary) -> void: d["seats"][1]["position_m"] = [-29.0, 0.0], "seats[1]"],
 		[func(d: Dictionary) -> void: d["standing"]["areas"][0]["floor_area"] = "cellar", "standing.areas[0].floor_area"],
 		[func(d: Dictionary) -> void: d["standing"]["gather_around"] = ["piano"], "standing.gather_around"],
-		[func(d: Dictionary) -> void: d["min_places"] = 400, "min_places"],
+		[func(d: Dictionary) -> void: d["min_places"] = 1900, "min_places"],
 	]
 	for case: Array in room_cases:
 		var data: Dictionary = _shipped()

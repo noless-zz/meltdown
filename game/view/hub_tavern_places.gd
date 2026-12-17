@@ -52,13 +52,24 @@ static func plan(spec: HubTavernCrowdSpec, room: HubRoomSpec) -> Variant:
 		if not footprints.has(id):
 			return "standing.gather_around: the room has no prop \"%s\"" % id
 		gather.append(footprints[id])
+	# The hall's barrels and pillars: kept clear like the props gathered round,
+	# but nobody turns to face them.
+	var avoid: Array[Rect2] = gather.duplicate()
+	# A prefix may match nothing: the snug layout has no barrels or pillars.
+	for prefix: String in standing["keep_off"]:
+		for piece: Dictionary in room.props + room.details:
+			if str(piece["id"]).begins_with(prefix):
+				avoid.append(footprint(piece))
 	var seats_end: int = taken.size()
 	for a: int in (standing["areas"] as Array).size():
 		var area: Dictionary = standing["areas"][a]
 		var rect: Variant = _floor_area(room, area["floor_area"])
+		if rect == null and area["optional"]:
+			continue
 		if rect == null:
 			return "standing.areas[%d].floor_area: the room has no floor area \"%s\"" % [a, area["floor_area"]]
-		var spots: Array[Vector2] = _grid(rect, standing, gather, taken, seats_end)
+		var spacing: float = float(area.get("spacing", standing["spacing_m"]))
+		var spots: Array[Vector2] = _grid(rect, spacing, standing, avoid, taken, seats_end)
 		var from: Vector2 = standing["from"]
 		var far_first: bool = area["fill"] == "far_first"
 		spots.sort_custom(func(p: Vector2, q: Vector2) -> bool:
@@ -105,8 +116,7 @@ static func yaw_towards(from: Vector2, to: Vector2) -> float:
 
 
 ## The grid points in `rect` (shrunk by the edge) clear of everything in the way.
-static func _grid(rect: Rect2, standing: Dictionary, gather: Array[Rect2], taken: Array[Vector2], seats_end: int) -> Array[Vector2]:
-	var spacing: float = standing["spacing_m"]
+static func _grid(rect: Rect2, spacing: float, standing: Dictionary, avoid: Array[Rect2], taken: Array[Vector2], seats_end: int) -> Array[Vector2]:
 	var inner: Rect2 = rect.grow(-float(standing["edge_m"]))
 	var spots: Array[Vector2] = []
 	var row: int = 0
@@ -115,7 +125,7 @@ static func _grid(rect: Rect2, standing: Dictionary, gather: Array[Rect2], taken
 		var x: float = inner.position.x + (spacing * 0.5 if row % 2 == 1 else 0.0)
 		while x <= inner.end.x + 0.0001:
 			var spot: Vector2 = Vector2(x, z)
-			if _clear(spot, standing, gather, taken, seats_end):
+			if _clear(spot, standing, avoid, taken, seats_end):
 				spots.append(spot)
 			x += spacing
 		z += spacing * sqrt(3.0) * 0.5
@@ -123,11 +133,11 @@ static func _grid(rect: Rect2, standing: Dictionary, gather: Array[Rect2], taken
 	return spots
 
 
-static func _clear(spot: Vector2, standing: Dictionary, gather: Array[Rect2], taken: Array[Vector2], seats_end: int) -> bool:
+static func _clear(spot: Vector2, standing: Dictionary, avoid: Array[Rect2], taken: Array[Vector2], seats_end: int) -> bool:
 	for rect: Rect2 in standing["keep_clear"]:
 		if rect.has_point(spot):
 			return false
-	for rect: Rect2 in gather:
+	for rect: Rect2 in avoid:
 		if nearest(rect, spot).distance_to(spot) < float(standing["prop_clear_m"]):
 			return false
 	for i: int in taken.size():

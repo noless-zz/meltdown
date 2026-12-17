@@ -3,8 +3,8 @@ extends RefCounted
 ## The Crew Quarters board (#1368, CRW-1, CRW-2, ARC-4): crew cards,
 ## attribute bars against stock from the ship summary (#1357), the selection
 ## followed by the board, few words, no ids, and the hub file's `boards`
-## section; and the Logbook's console with its title only (#1827). On the
-## shipped data files.
+## section; and no Logbook station (#2529), its page kept for the billboard.
+## On the shipped data files.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 
@@ -150,23 +150,18 @@ func test_the_bars_window_follows_the_selection() -> String:
 	return ""
 
 
-## The billboard is the Logbook (#1773); its console shows the title, has
-## nothing to select or draw, and A there changes nothing (#1827).
-func test_the_logbook_console_is_its_title_only() -> String:
+## The billboard is the Logbook (#1773) and the owner found it enough: the
+## Logbook has no station (#2529), but its page still feeds the billboard.
+func test_the_logbook_has_no_station_and_its_page_still_feeds_the_billboard() -> String:
+	if HubStationPages.STATIONS.has("logbook"):
+		return "the station pages still hold a Logbook"
 	var profile: Profile = Profile.new()
 	profile.stats.runs_started = 8
 	profile.stats.runs_won = 2
-	var hub: HubText = _at(profile, HubBoard.LOG_STATION)
-	var title: String = hub.model.page_title(HubConfig.STATS)
-	if hub.lines() != [title] or hub.selected_line() != -1 or hub.note() != "":
-		return "the Logbook's console shows %s, selected line %d" % [hub.lines(), hub.selected_line()]
-	if hub.drawing() != {} or hub.selected() != {}:
-		return "the Logbook's console draws %s and selects %s" % [hub.drawing(), hub.selected()]
-	var before: Dictionary = hub.model.stats()
-	hub.move(1)
-	var reason: String = hub.press()
-	if reason != "" or hub.station != HubBoard.LOG_STATION or hub.lines() != [title] or hub.model.stats() != before:
-		return "A at the Logbook gave \"%s\" and left %s on %s" % [reason, hub.lines(), hub.station]
+	var hub: HubText = _at(profile, HubBoard.CREW_STATION)
+	var items: Array = hub.log_board()["items"]
+	if hub.model.page_title(HubConfig.STATS) == "" or items.size() != ProfileStats.KEYS.size():
+		return "the Logbook's page gives the billboard %d gauges for %d counters" % [items.size(), ProfileStats.KEYS.size()]
 	return ""
 
 

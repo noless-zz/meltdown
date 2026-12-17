@@ -7,12 +7,16 @@ extends RefCounted
 ## named; a hop never moves the view without a full cover and never turns it
 ## smoothly; the stick hops in the places' order; the station at the pilot's
 ## spot does not come towards the eye, and its words read from the spot.
+## The Logbook has no station since #2529: no place is its, and the billboard
+## keeps a reading spot of its own on the floor.
 
 const STATIONS_TEST: GDScript = preload("res://tests/test_hub_stations.gd")
 const FRAME: float = 1.0 / 72.0
 ## The prop each station stands by, as #1772 names them.
-const BY: Dictionary[String, String] = {"craft": "workbench_bench", "logbook": "log_billboard",
+const BY: Dictionary[String, String] = {"craft": "workbench_bench",
 	"launch": "hangar_door", "fit": "cradle_pad", "crew": "tavern_doorway"}
+## The anchor no station stands by since the Logbook's station went (#2529).
+const BILLBOARD_ANCHOR: String = "log_billboard"
 
 
 static func _shipped() -> HubPlaces:
@@ -48,8 +52,28 @@ func test_every_station_has_one_place_by_its_prop_on_the_floor() -> String:
 		if not HubPlaces.on_floor(place["spot"], spec):
 			return "%s's spot %s is off the floor" % [place["station"], place["spot"]]
 	for id: String in HubRoomPlaces.ANCHOR_IDS:
-		if not places.places.any(func(place: Dictionary) -> bool: return place["at"] == id):
+		if id != BILLBOARD_ANCHOR and not places.places.any(func(place: Dictionary) -> bool: return place["at"] == id):
 			return "no station stands by %s" % id
+	if places.order().has("logbook") or places.places.any(func(place: Dictionary) -> bool: return place["at"] == BILLBOARD_ANCHOR):
+		return "a station still stands by the Logbook billboard: %s" % [places.order()]
+	if not places.has_billboard_spot or not HubPlaces.on_floor(places.billboard_spot, spec):
+		return "the billboard has no reading spot on the floor"
+	return ""
+
+
+func test_a_faulty_billboard_spot_is_refused_and_none_is_allowed() -> String:
+	var spec: HubRoomSpec = HubRoomSpec.load_shipped()
+	for bad: Variant in [[0.0, -3.3], [1.0], "here"]:
+		var data: Dictionary = _file()
+		data[HubPlaces.BILLBOARD_KEY] = bad
+		var read: HubPlaces = HubPlaces.parse(JSON.stringify(data), spec)
+		if not read.error.begins_with("\"%s\"" % HubPlaces.BILLBOARD_KEY):
+			return "%s = %s: \"%s\"" % [HubPlaces.BILLBOARD_KEY, bad, read.error]
+	var without: Dictionary = _file()
+	without.erase(HubPlaces.BILLBOARD_KEY)
+	var plain: HubPlaces = HubPlaces.parse(JSON.stringify(without), spec)
+	if plain.error != "" or plain.has_billboard_spot:
+		return "a file without a reading spot gave \"%s\", spot %s" % [plain.error, plain.has_billboard_spot]
 	return ""
 
 
@@ -132,7 +156,7 @@ func test_a_hop_moves_the_view_only_under_a_full_cover() -> String:
 func test_a_choice_during_a_hop_is_the_next_hop() -> String:
 	var hop: HubHop = HubHop.new(_shipped())
 	hop.open_at("crew")
-	hop.go_to("logbook")
+	hop.go_to("craft")
 	hop.advance(FRAME)
 	hop.go_to("fit")
 	for frame: int in 300:

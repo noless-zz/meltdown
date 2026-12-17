@@ -26,12 +26,14 @@ const SUIT_PAINTS: Array[String] = ["trousers"]
 const SUIT_FLOOR: float = 0.5
 
 
-static func build(spec: HubTavernCrowdSpec) -> ArrayMesh:
+## The figure, or with `pieces` given (the hall's stand-in, #2536) those pieces
+## in the same codes, so one material draws both.
+static func build(spec: HubTavernCrowdSpec, pieces: Array[Dictionary] = []) -> ArrayMesh:
 	var vertices: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var uvs: PackedVector2Array = PackedVector2Array()
 	var indices: PackedInt32Array = PackedInt32Array()
-	for piece: Dictionary in spec.pieces:
+	for piece: Dictionary in (pieces if not pieces.is_empty() else spec.pieces):
 		var arrays: Array = _unit(piece["shape"]).get_mesh_arrays()
 		var size: Vector3 = piece["size"]
 		var centre: Vector3 = piece["centre"]

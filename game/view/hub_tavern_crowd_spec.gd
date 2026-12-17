@@ -9,7 +9,7 @@ extends RefCounted
 ##                 "pieces": [{"shape", "size_m", "centre_m", "part", "paint"}]},
 ##      "roles": {role id: [r, g, b]}, "other_role": [r, g, b],
 ##      "seats": [{"position_m": [x, z], "face": prop id, "seat_m"}],
-##      "standing": {...}, "min_places"}
+##      "standing": {...}, "min_places", "hall": {...}}
 ##
 ## A figure stands on its own origin facing -z. Its pieces are the primitives of
 ## `SHAPES`, each on one of `PARTS`: a seated figure (`HubTavernFigureMesh`'s
@@ -21,17 +21,21 @@ extends RefCounted
 ## is data and later variety per miner is too.
 ##
 ## `seats` are filled first, in the order given; `standing` (`HubTavernPlaces`)
-## gives the free floor the rest stand on. `min_places` is the fewest places
-## the room must offer, so a crew that large is shown whole.
+## gives the free floor the rest stand on: a standing area may set its own
+## `spacing_m`, and an `optional` one is skipped when the room's layout has no
+## such floor (the snug has no hall); `keep_off` names prop or detail id
+## prefixes nobody stands in. `min_places` is the fewest places the room must
+## offer, so a crew that large is shown whole. `hall` is how a full hall is
+## drawn (`HubTavernHallSpec`, #2536).
 
 const DEFAULT_FILE: String = "res://view/hub_tavern_crowd.json"
-const KEYS: Array[String] = ["figure", "roles", "other_role", "seats", "standing", "min_places"]
+const KEYS: Array[String] = ["figure", "roles", "other_role", "seats", "standing", "min_places", "hall"]
 const FIGURE_KEYS: Array[String] = ["hip_m", "thigh_m", "sit_lift_m", "paints", "pieces"]
 const PIECE_KEYS: Array[String] = ["shape", "size_m", "centre_m", "part", "paint"]
 const SEAT_KEYS: Array[String] = ["position_m", "face", "seat_m"]
 const STANDING_KEYS: Array[String] = ["areas", "from_m", "spacing_m", "edge_m", "prop_clear_m", "seat_clear_m",
-	"gather_around", "keep_clear_m", "yaw_jitter_deg", "place_jitter_m", "height_jitter"]
-const AREA_KEYS: Array[String] = ["floor_area", "fill", "face_m"]
+	"gather_around", "keep_clear_m", "keep_off", "yaw_jitter_deg", "place_jitter_m", "height_jitter"]
+const AREA_KEYS: Array[String] = ["floor_area", "fill", "face_m", "spacing_m", "optional"]
 const FILLS: Array[String] = ["far_first", "near_first"]
 const SHAPES: Array[String] = ["box", "cylinder", "sphere", "capsule"]
 ## In this order; the shader is told a vertex's part by its index.
@@ -45,7 +49,7 @@ const RANGES: Dictionary = {
 	"hip_m": [0.4, 1.2], "thigh_m": [0.2, 0.8], "sit_lift_m": [0.0, 0.3], "seat_m": [0.2, 1.0],
 	"size_m": [0.01, 2.0], "centre_m": [-1.0, 2.0], "spacing_m": [0.3, 2.0], "edge_m": [0.0, 1.0],
 	"prop_clear_m": [0.0, 1.0], "seat_clear_m": [0.0, 1.0], "yaw_jitter_deg": [0.0, 90.0],
-	"place_jitter_m": [0.0, 0.2], "height_jitter": [0.0, 0.2], "min_places": [0.0, 500.0],
+	"place_jitter_m": [0.0, 0.2], "height_jitter": [0.0, 0.2], "min_places": [0.0, 2000.0],
 }
 
 ## Why the file was refused, naming the field, or "".
@@ -65,6 +69,8 @@ var seats: Array[Dictionary] = []
 ## `standing` as read, numbers as floats, points as Vector2 and rects as Rect2.
 var standing: Dictionary = {}
 var min_places: int = 0
+## How the full hall is drawn: the cap, the draw calls and the far stand-in.
+var hall: HubTavernHallSpec = null
 
 
 static func load_shipped(path: String = DEFAULT_FILE) -> HubTavernCrowdSpec:
@@ -93,6 +99,9 @@ static func parse(text: String) -> HubTavernCrowdSpec:
 	if spec.error == "":
 		spec.error = MinerLook.check_number("min_places", data["min_places"], RANGES["min_places"])
 		spec.min_places = int(data["min_places"]) if spec.error == "" else 0
+	if spec.error == "":
+		spec.hall = HubTavernHallSpec.new()
+		spec.error = spec.hall.read(data["hall"], spec)
 	return spec
 
 
@@ -125,14 +134,15 @@ func _read_figure(raw: Variant) -> String:
 	if typeof(raw["pieces"]) != TYPE_ARRAY or (raw["pieces"] as Array).is_empty() or (raw["pieces"] as Array).size() > MAX_PIECES:
 		return "\"figure.pieces\" must be a list of 1 to %d pieces" % MAX_PIECES
 	for i: int in (raw["pieces"] as Array).size():
-		var read: Variant = _piece(raw["pieces"][i], "figure.pieces[%d]." % i)
+		var read: Variant = piece(raw["pieces"][i], "figure.pieces[%d]." % i)
 		if read is String:
 			return read
 		pieces.append(read)
 	return ""
 
 
-func _piece(raw: Variant, field: String) -> Variant:
+## One figure piece read from `raw`, or a String naming the field at fault.
+func piece(raw: Variant, field: String) -> Variant:
 	var problem: String = _unknown_or_missing(raw, PIECE_KEYS, field)
 	if problem != "":
 		return problem
@@ -209,6 +219,9 @@ func _read_standing(raw: Variant) -> String:
 			return "\"standing.keep_clear_m[%d]\" must be [x0, z0, x1, z1] with x0 < x1 and z0 < z1" % i
 		clear.append(rect)
 	standing["keep_clear"] = clear
+	if typeof(raw["keep_off"]) != TYPE_ARRAY:
+		return "\"standing.keep_off\" must be a list of prop or detail id prefixes"
+	standing["keep_off"] = (raw["keep_off"] as Array).map(func(id: Variant) -> String: return str(id))
 	if typeof(raw["areas"]) != TYPE_ARRAY or (raw["areas"] as Array).is_empty():
 		return "\"standing.areas\" must be a list of floor areas"
 	var areas: Array[Dictionary] = []
@@ -222,12 +235,18 @@ func _read_standing(raw: Variant) -> String:
 				return "\"%s%s\" is not a key it knows" % [field, key]
 		if not FILLS.has(str(entry["fill"])):
 			return "\"%sfill\" must be one of %s" % [field, FILLS]
-		var area: Dictionary = {"floor_area": str(entry["floor_area"]), "fill": str(entry["fill"])}
+		var area: Dictionary = {"floor_area": str(entry["floor_area"]), "fill": str(entry["fill"]),
+			"optional": entry.get("optional", false) == true}
 		if entry.has("face_m"):
 			var face: Variant = _point(entry["face_m"], field + "face_m")
 			if face is String:
 				return face
 			area["face"] = face
+		if entry.has("spacing_m"):
+			problem = MinerLook.check_number(field + "spacing_m", entry["spacing_m"], RANGES["spacing_m"])
+			if problem != "":
+				return problem
+			area["spacing"] = float(entry["spacing_m"])
 		areas.append(area)
 	standing["areas"] = areas
 	return ""

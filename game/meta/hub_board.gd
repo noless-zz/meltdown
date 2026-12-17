@@ -7,8 +7,8 @@ extends RefCounted
 ## icon, count and what it gives as an attribute icon and a number, with the
 ## selected role's words on the template card) and, while a ship number's row
 ## is selected, the ship summary's attributes (#1357) as bars against stock.
-## The Logbook's console draws no board since #1827: its counters' gauges are
-## on the wall billboard (`HubLogFigures.billboard`, #1773) and nowhere else.
+## The Logbook has no station since #2529: its counters' gauges are on the
+## wall billboard (`HubLogFigures.billboard`, #1773) and nowhere else.
 ##
 ## The stick still walks the station's rows; each row names the board item it
 ## stands for (`item`, or a summary row's `owns`), and the board marks that
@@ -17,8 +17,6 @@ extends RefCounted
 ## nothing (MP-2).
 
 const CREW_STATION: String = "crew"
-## The Logbook's station id; its console draws no board (#1827).
-const LOG_STATION: String = "logbook"
 const CREW_PREFIX: String = "crew:"
 const STATS_PREFIX: String = "stats:"
 const BAR: String = "bar"
