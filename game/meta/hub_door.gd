@@ -22,6 +22,15 @@ extends RefCounted
 ## it names the shaft the seed took. With no offer (no run ready at its first
 ## level) it is read only and names every shaft in the file, as before.
 ##
+## Under the first mine's button, while the pilot can pick (#2546; the owner:
+## "a door should have like a screen ... which you can select, one of the
+## three doors or maybe press random"), its `cards`: the three offered shafts
+## side by side, each with its label and its risk and reward, then "Random".
+## A card's action flies that shaft at once (`ACTION_FLY`); Random's flies the
+## one the run's seed takes, the same for the same seed. The Launch station has
+## a row for each card under the first mine (`card_rows`), so the stick and A,
+## or the aim on a card, select and press the same action.
+##
 ## The buttons' actions are the Launch station's rows' actions, so pressing at
 ## the door is the Launch station's press and the run starts through the same
 ## code path. Nothing here changes the model (MP-2).
@@ -29,6 +38,10 @@ extends RefCounted
 const RESUME: String = "resume"
 const LAUNCH: String = "launch"
 const FIRST_MINE: String = "first_mine"
+## A door card's press (#2546): {"action": ACTION_FLY, "shaft": kind}, "" for Random.
+const ACTION_FLY: String = "first_mine_fly"
+## Random's card id; a shaft's card is `card_id(index)`.
+const RANDOM: String = "random"
 ## The stations at the door whose selected row the door's buttons show selected.
 const STATIONS: Array[String] = ["launch", "resume"]
 
@@ -66,7 +79,65 @@ static func first_mine_button(model: HubModel, selected: Dictionary) -> Dictiona
 	made["kind"] = kind
 	made["risk"] = model.shafts.risks.get(kind, {}) if model.shafts != null else {}
 	made["reward"] = model.shafts.rewards.get(kind, []) if model.shafts != null else []
+	made["cards"] = cards(model, selected)
 	return made
+
+
+## The first mine's cards (#2546): one per offered shaft in offer order,
+## {"id", "kind", "text" (its short name), "notes" ([the label after its
+## short name], so title and note read the whole label), "risk",
+## "reward", "action", "selected", "picked", "label"}, then Random's, with "kind" "",
+## no risk and the seed's line under it. [] while nothing can be picked.
+static func cards(model: HubModel, selected: Dictionary = {}) -> Array[Dictionary]:
+	var mine: HubFirstMine = model.first_mine
+	var out: Array[Dictionary] = []
+	if not mine.can_pick():
+		return out
+	var words: HubWords = model.config.words
+	for i: int in mine.offer.size():
+		var kind: String = mine.offer[i]
+		var label: String = _label(model, kind)
+		var card: Dictionary = _button(card_id(i), short_name(label), [label_tail(label)], fly_action(kind), false,
+			selected)
+		card["kind"] = kind
+		card["label"] = label
+		card["risk"] = model.shafts.risks.get(kind, {}) if model.shafts != null else {}
+		card["reward"] = model.shafts.rewards.get(kind, []) if model.shafts != null else []
+		card["picked"] = mine.shown() == kind
+		out.append(card)
+	var random: Dictionary = _button(RANDOM, words.row("first_mine_random_row"), [words.row("first_mine_random_note")],
+		fly_action(""), false, selected)
+	random["kind"] = ""
+	random["label"] = random["notes"][0]
+	random["picked"] = false
+	out.append(random)
+	return out
+
+
+## The Launch station's rows for the cards (#2546), under the first mine: "Fly
+## Long drop" per offered shaft with its label as the note, then Random. [] with no offer.
+static func card_rows(model: HubModel) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for card: Dictionary in cards(model):
+		var text: String = model.config.words.row("first_mine_fly_row", {"shaft": card["text"]}) \
+			if card["kind"] != "" else str(card["text"])
+		out.append(HubRows.noted(HubRows.acting(text, card["action"]), str(card["label"])))
+	return out
+
+
+## The shaft a card's press flies with `action` ({"action": ACTION_FLY,
+## "shaft"}): the card's shaft, or for Random the one the run's seed takes.
+static func flown_by(model: HubModel, action: Dictionary) -> String:
+	var kind: String = str(action.get("shaft", ""))
+	return kind if kind != "" else model.first_mine.seeded
+
+
+static func fly_action(kind: String) -> Dictionary:
+	return {"action": ACTION_FLY, "shaft": kind}
+
+
+static func card_id(index: int) -> String:
+	return "shaft_%d" % index
 
 
 ## The Launch station's first-mine row (#1920): "First mine: Long drop" for the
@@ -119,6 +190,12 @@ static func first_mine_notes(model: HubModel) -> Array[String]:
 ## gives "Service lift".
 static func short_name(label: String) -> String:
 	return label.get_slice(":", 0).strip_edges()
+
+
+## A shaft label's words after its short name: "Service lift: quiet, lean
+## pickings" gives "quiet, lean pickings"; "" for a label without a colon.
+static func label_tail(label: String) -> String:
+	return label.substr(label.find(":") + 1).strip_edges() if label.contains(":") else ""
 
 
 ## The button marked main: Resume while a run waits, otherwise Launch.
