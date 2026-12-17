@@ -181,7 +181,8 @@ func test_the_figure_mesh_carries_paint_and_part_codes() -> String:
 	var role_painted: bool = false
 	for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array:
 		var paint: int = roundi(uv.x)
-		if paint != HubTavernCrowdSpec.MAX_PAINTS and (paint < 0 or paint >= spec.paints.size()):
+		if paint != HubTavernCrowdSpec.MAX_PAINTS and paint != HubTavernCrowdSpec.ROLE_DARK \
+				and (paint < 0 or paint >= spec.paints.size()):
 			return "a vertex has paint %d" % paint
 		role_painted = role_painted or paint == HubTavernCrowdSpec.MAX_PAINTS
 		parts[roundi(uv.y)] = true

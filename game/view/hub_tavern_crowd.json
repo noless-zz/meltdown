@@ -3,18 +3,19 @@
 		"hip_m": 0.9,
 		"thigh_m": 0.45,
 		"sit_lift_m": 0.08,
+		"role_dark_share": 0.55,
 		"paints": {
 			"skin": [0.72, 0.53, 0.4],
-			"trousers": [0.17, 0.19, 0.22],
 			"boots": [0.08, 0.07, 0.06],
 			"helmet": [0.85, 0.66, 0.12],
-			"stool": [0.3, 0.2, 0.12]
+			"stool": [0.3, 0.2, 0.12],
+			"badge": [0.92, 0.91, 0.86]
 		},
 		"pieces": [
 			{"shape": "box", "size_m": [0.13, 0.45, 0.16], "centre_m": [-0.09, 0.225, 0.0], "part": "shin", "paint": "boots"},
 			{"shape": "box", "size_m": [0.13, 0.45, 0.16], "centre_m": [0.09, 0.225, 0.0], "part": "shin", "paint": "boots"},
-			{"shape": "box", "size_m": [0.15, 0.45, 0.17], "centre_m": [-0.09, 0.675, 0.0], "part": "thigh", "paint": "trousers"},
-			{"shape": "box", "size_m": [0.15, 0.45, 0.17], "centre_m": [0.09, 0.675, 0.0], "part": "thigh", "paint": "trousers"},
+			{"shape": "box", "size_m": [0.15, 0.45, 0.17], "centre_m": [-0.09, 0.675, 0.0], "part": "thigh", "paint": "role_dark"},
+			{"shape": "box", "size_m": [0.15, 0.45, 0.17], "centre_m": [0.09, 0.675, 0.0], "part": "thigh", "paint": "role_dark"},
 			{"shape": "capsule", "size_m": [0.38, 0.62, 0.24], "centre_m": [0.0, 1.19, 0.0], "part": "upper", "paint": "role"},
 			{"shape": "box", "size_m": [0.1, 0.52, 0.11], "centre_m": [-0.25, 1.17, 0.0], "part": "upper", "paint": "role"},
 			{"shape": "box", "size_m": [0.1, 0.52, 0.11], "centre_m": [0.25, 1.17, 0.0], "part": "upper", "paint": "role"},
@@ -34,6 +35,24 @@
 		"reactor_hand": [0.7, 0.18, 0.16]
 	},
 	"other_role": [0.45, 0.45, 0.45],
+	"badges": {
+		"surveyor": [
+			{"shape": "sphere", "size_m": [0.12, 0.12, 0.03], "centre_m": [-0.075, 1.27, -0.112], "part": "upper", "paint": "badge"}
+		],
+		"shield_tech": [
+			{"shape": "box", "size_m": [0.12, 0.07, 0.03], "centre_m": [-0.075, 1.305, -0.112], "part": "upper", "paint": "badge"},
+			{"shape": "sphere", "size_m": [0.12, 0.12, 0.03], "centre_m": [-0.075, 1.26, -0.112], "part": "upper", "paint": "badge"}
+		],
+		"cargo_rigger": [
+			{"shape": "box", "size_m": [0.14, 0.04, 0.03], "centre_m": [-0.075, 1.27, -0.112], "part": "upper", "paint": "badge"},
+			{"shape": "box", "size_m": [0.04, 0.14, 0.03], "centre_m": [-0.075, 1.27, -0.112], "part": "upper", "paint": "badge"}
+		],
+		"reactor_hand": [
+			{"shape": "sphere", "size_m": [0.06, 0.06, 0.03], "centre_m": [-0.075, 1.305, -0.112], "part": "upper", "paint": "badge"},
+			{"shape": "sphere", "size_m": [0.06, 0.06, 0.03], "centre_m": [-0.106, 1.25, -0.112], "part": "upper", "paint": "badge"},
+			{"shape": "sphere", "size_m": [0.06, 0.06, 0.03], "centre_m": [-0.044, 1.25, -0.112], "part": "upper", "paint": "badge"}
+		]
+	},
 	"seats": [
 		{"position_m": [-4.0, -1.2], "face": "tavern_table_0", "seat_m": 0.45},
 		{"position_m": [-4.75, -0.3], "face": "tavern_table_1", "seat_m": 0.45},
@@ -75,7 +94,7 @@
 		"reload_step_m": 1.0,
 		"stand_in": [
 			{"shape": "box", "size_m": [0.3, 0.45, 0.16], "centre_m": [0.0, 0.225, 0.0], "part": "shin", "paint": "boots"},
-			{"shape": "box", "size_m": [0.32, 0.45, 0.17], "centre_m": [0.0, 0.675, 0.0], "part": "thigh", "paint": "trousers"},
+			{"shape": "box", "size_m": [0.32, 0.45, 0.17], "centre_m": [0.0, 0.675, 0.0], "part": "thigh", "paint": "role_dark"},
 			{"shape": "box", "size_m": [0.56, 0.62, 0.24], "centre_m": [0.0, 1.19, 0.0], "part": "upper", "paint": "role"},
 			{"shape": "box", "size_m": [0.2, 0.25, 0.21], "centre_m": [0.0, 1.62, 0.0], "part": "upper", "paint": "skin"},
 			{"shape": "box", "size_m": [0.27, 0.08, 0.27], "centre_m": [0.0, 1.73, 0.0], "part": "upper", "paint": "helmet"}

@@ -6,10 +6,14 @@ extends RefCounted
 ## `HubTavernCrowdSpec`. Each piece is a unit primitive scaled to its size, so a
 ## round piece may be wider than deep; every vertex carries its paint in UV.x
 ## and its part in UV.y for `hub_tavern_figure.gdshader`, which reads the
-## miner's role colour and seat from the instance's custom data.
+## miner's role colour, seat and badge from the instance's custom data. The
+## full figure also carries every role's chest badge (#2539), each vertex with
+## its badge's number in UV2.x (0 on the rest of the figure); the shader folds
+## away every badge but the miner's own.
 ##
 ## The material takes a skin pack's `miners` target on the suit (#1990, SKN-1):
-## the role-coloured pieces and those painted one of `SUIT_PAINTS`. The
+## the role-coloured uniform (jacket and trousers, #2539) and the pieces
+## painted one of `SUIT_PAINTS`. The
 ## picture lies by `SkinObjectUV` in the standing figure's own space (feet at
 ## the origin, facing -Z), so it reads upright and unmirrored on the figure's
 ## front, back and sides; on a role-coloured piece it sets only the brightness
@@ -20,20 +24,34 @@ const SHADER: Shader = preload("res://view/hub_tavern_figure.gdshader")
 ## Few sides: sixty figures stand in one draw call on the headset.
 const ROUND_SIDES: int = 8
 const ROUND_RINGS: int = 4
-## The named paints of the suit besides the role's own colour.
-const SUIT_PAINTS: Array[String] = ["trousers"]
+## The named paints of the suit besides the role's own two (the uniform).
+const SUIT_PAINTS: Array[String] = []
 ## The share of the role's colour a black spot of the pack leaves.
 const SUIT_FLOOR: float = 0.5
 
 
-## The figure, or with `pieces` given (the hall's stand-in, #2536) those pieces
-## in the same codes, so one material draws both.
+## The figure with every role's badge, or with `pieces` given (the hall's
+## stand-in, #2536) those pieces alone in the same codes, so one material draws
+## both.
 static func build(spec: HubTavernCrowdSpec, pieces: Array[Dictionary] = []) -> ArrayMesh:
 	var vertices: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var uvs: PackedVector2Array = PackedVector2Array()
+	var badge_uvs: PackedVector2Array = PackedVector2Array()
 	var indices: PackedInt32Array = PackedInt32Array()
+	var drawn: Array[Dictionary] = []
+	var badge_of: PackedInt32Array = PackedInt32Array()
 	for piece: Dictionary in (pieces if not pieces.is_empty() else spec.pieces):
+		drawn.append(piece)
+		badge_of.append(0)
+	if pieces.is_empty():
+		for role: String in spec.badges.order:
+			for piece: Dictionary in spec.badges.pieces[role]:
+				drawn.append(piece)
+				badge_of.append(spec.badges.number(role))
+	for p: int in drawn.size():
+		var piece: Dictionary = drawn[p]
+		var badge: Vector2 = Vector2(float(badge_of[p]), 0.0)
 		var arrays: Array = _unit(piece["shape"]).get_mesh_arrays()
 		var size: Vector3 = piece["size"]
 		var centre: Vector3 = piece["centre"]
@@ -47,6 +65,7 @@ static func build(spec: HubTavernCrowdSpec, pieces: Array[Dictionary] = []) -> A
 			vertices.append(centre + local_vertices[i] * unit * size)
 			normals.append((local_normals[i] / (unit * size)).normalized())
 			uvs.append(code)
+			badge_uvs.append(badge)
 		var local_indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 		if local_indices.is_empty():
 			for i: int in local_vertices.size():
@@ -58,6 +77,7 @@ static func build(spec: HubTavernCrowdSpec, pieces: Array[Dictionary] = []) -> A
 	surface[Mesh.ARRAY_VERTEX] = vertices
 	surface[Mesh.ARRAY_NORMAL] = normals
 	surface[Mesh.ARRAY_TEX_UV] = uvs
+	surface[Mesh.ARRAY_TEX_UV2] = badge_uvs
 	surface[Mesh.ARRAY_INDEX] = indices
 	var mesh: ArrayMesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface)
@@ -75,16 +95,18 @@ static func material(spec: HubTavernCrowdSpec) -> ShaderMaterial:
 	made.set_shader_parameter("hip_m", spec.hip)
 	made.set_shader_parameter("thigh_m", spec.thigh)
 	made.set_shader_parameter("sit_lift_m", spec.sit_lift)
+	made.set_shader_parameter("role_dark_share", spec.role_dark_share)
+	made.set_shader_parameter("badge_stride", HubTavernBadges.STRIDE)
 	made.set_shader_parameter("suit_paints", suit_mask(spec))
 	made.set_shader_parameter("suit_floor", SUIT_FLOOR)
 	Skins.dress(made, Skins.MINERS_TARGET)
 	return made
 
 
-## The paints of the suit as bits of paint indices: the role's always, and
+## The paints of the suit as bits of paint indices: the role's two always, and
 ## each of `SUIT_PAINTS` the spec names.
 static func suit_mask(spec: HubTavernCrowdSpec) -> int:
-	var mask: int = 1 << HubTavernCrowdSpec.MAX_PAINTS
+	var mask: int = (1 << HubTavernCrowdSpec.MAX_PAINTS) | (1 << HubTavernCrowdSpec.ROLE_DARK)
 	for name: String in SUIT_PAINTS:
 		var index: int = spec.paint_names.find(name)
 		if index >= 0:
