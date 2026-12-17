@@ -16,7 +16,10 @@ extends RefCounted
 ##   on). Any other light the scene has stays as it is: that is what a pilot sees.
 ##   The test tunnel is not a generated level: it has no strips, so its edge
 ##   picture is lit by its three coloured lamps and ambient alone;
-## - judges the middle `middle_share` of the wall (both ways) in each picture:
+## - judges, in each picture, the middle `middle_share` of the wall (both
+##   ways); in the headlight picture only the part of that inside the lamp's
+##   spot (#2238). Both areas are projected with the camera that drew the
+##   picture, the left-eye mirror's on the headset (`AcceptanceWallView`):
 ##   the 10th to 90th percentile spread of local contrast (luminance less the
 ##   mean around it, so a lamp's broad falloff is not detail) must be at least
 ##   `min_spread`, so the face shows form, and the mean at most `max_mean`, so
@@ -25,7 +28,8 @@ extends RefCounted
 ##   their neutral values) and reports those numbers too, for comparison only.
 ##
 ## Both pictures are saved as `<step id>_headlight.png` and
-## `<step id>_edge_lights.png` under `m6/`. Everything is put back; the step's
+## `<step id>_edge_lights.png` under `m6/`, drawn without the comfort vignette
+## (only its renderer instance is hidden for the draw, CMF-6, #2238). Everything is put back; the step's
 ## pinned hash holds the simulation (ARC-1). Off a display that draws, skipped.
 ## Whether a face reads as a surface before its edge does stays a headset check.
 
@@ -35,6 +39,9 @@ const SHOT_FOLDER: String = "m6"
 const CONDITIONS: Array[String] = ["headlight", "edge_lights"]
 ## Uniforms turned to neutral for the "without detail" comparison.
 const DETAIL_KEYS: Array[String] = ["strata_strength", "vein_glow", "dot_glow"]
+## How far below the eye the check poses the lamp, in metres: as the ship's
+## lamp sits below the pilot's eye (`headlight_look.json`), so shadows show.
+const LAMP_DROP_M: float = 0.25
 ## How far beyond a wall a point is tested for an opening, in metres.
 const OPENING_PROBE_M: float = 0.3
 
@@ -68,11 +75,14 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	var shots: Dictionary = _draw_all(runner, scene, camera, lamp, wall, float(data["distance_m"]))
 	if shots.has("skipped"):
 		return AcceptanceEyeImage.missing_verdict(step, str(shots["skipped"]))
+	var share: float = float(data["middle_share"])
+	var parts: Dictionary = {"edge_lights": AcceptanceWallView.middle_part(wall, share),
+		"headlight": AcceptanceWallView.spot_part(wall, share, float(shots["distance"]), LAMP_DROP_M, lamp.spot_angle)}
 	var folder: String = runner.screenshots.dir.path_join(SHOT_FOLDER)
 	var lines: PackedStringArray = []
 	var faults: PackedStringArray = []
 	for condition: String in CONDITIONS:
-		var area: Rect2i = AcceptanceWallStats.middle_rect(camera, shots["pose"], wall, float(data["middle_share"]), (shots[condition] as Image).get_size())
+		var area: Rect2i = AcceptanceWallView.rect(shots["view"], wall, parts[condition], (shots[condition] as Image).get_size())
 		var got: Dictionary = AcceptanceWallStats.stats(shots[condition], area)
 		var plain: Dictionary = AcceptanceWallStats.stats(shots[condition + "_plain"], area)
 		var limits: Dictionary = data[condition]
@@ -178,13 +188,16 @@ static func _has_opening(union: BoxUnion, wall: Dictionary) -> bool:
 
 
 ## Draws the four pictures and puts everything back: `headlight`,
-## `edge_lights` and each `_plain` (detail off), with the camera's `pose` in
-## the level's space. Only renderer instances are posed, never a node.
+## `edge_lights` and each `_plain` (detail off), with `view` (the projection
+## and pose in the level's space that drew them, `AcceptanceWallView`) and the
+## eye's `distance` from the wall. Only renderer instances are posed or hidden,
+## never a node.
 static func _draw_all(runner: AcceptanceRunner, scene: Dictionary, camera: Camera3D, lamp: Headlight,
 		wall: Dictionary, distance: float) -> Dictionary:
 	var root: Node3D = scene["root"]
 	var view: LevelView = scene["view"]
-	var eye: Vector3 = wall["centre"] + wall["normal"] * minf(distance, float(wall["depth"]) * 0.9)
+	var away: float = minf(distance, float(wall["depth"]) * 0.9)
+	var eye: Vector3 = wall["centre"] + wall["normal"] * away
 	var to_level: Transform3D = Transform3D(Basis.IDENTITY, eye).looking_at(wall["centre"], Vector3.UP)
 	var pose: Transform3D = root.global_transform * to_level
 	var kept_camera: Transform3D = camera.global_transform
@@ -200,7 +213,9 @@ static func _draw_all(runner: AcceptanceRunner, scene: Dictionary, camera: Camer
 		view.cull(to_level.origin, to_level.basis)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), pose)
 	AcceptanceEyeImage.pose_mirror(camera, pose)  # The eye mirror sees the same pose (#1935).
-	var shots: Dictionary = {"pose": to_level}
+	var shots: Dictionary = {"distance": away}
+	var quads: Array[MeshInstance3D] = AcceptanceWallView.vignettes(runner.main)
+	AcceptanceWallView.hide_vignettes(quads, true)
 	for plain: bool in [false, true]:
 		for index: int in materials.size():
 			for key: String in DETAIL_KEYS:
@@ -210,7 +225,7 @@ static func _draw_all(runner: AcceptanceRunner, scene: Dictionary, camera: Camer
 			if view != null:
 				view.guide_lights.set_on(not headlight)
 			RenderingServer.instance_set_visible(lamp.get_instance(), headlight)
-			RenderingServer.instance_set_transform(lamp.get_instance(), pose.translated_local(Vector3(0.0, -0.25, 0.0)))
+			RenderingServer.instance_set_transform(lamp.get_instance(), pose.translated_local(Vector3(0.0, -LAMP_DROP_M, 0.0)))
 			RenderingServer.force_draw(true, 0.0)
 			var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
 			var missing: String = AcceptanceEyeImage.missing_reason(got)
@@ -218,12 +233,15 @@ static func _draw_all(runner: AcceptanceRunner, scene: Dictionary, camera: Camer
 				shots = {"skipped": "no image to measure: %s" % missing}
 				break
 			shots[condition + ("_plain" if plain else "")] = got
+			if not shots.has("view"):
+				shots["view"] = AcceptanceWallView.drawn_with(camera, to_level, got as Image)
 		if shots.has("skipped"):
 			break
 	for index: int in materials.size():
 		for key: String in DETAIL_KEYS:
 			materials[index].set_shader_parameter(key, kept_detail[index][key])
 	RenderingServer.instance_set_visible(lamp.get_instance(), lamp.is_visible_in_tree())
+	AcceptanceWallView.hide_vignettes(quads, false)
 	RenderingServer.instance_set_transform(lamp.get_instance(), lamp.global_transform)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), kept_camera)
 	AcceptanceEyeImage.pose_mirror(camera, kept_camera)  # The eye mirror sees the same pose (#1935).
