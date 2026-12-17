@@ -147,8 +147,7 @@ func test_the_sign_clamps_and_lights_stand_inside_the_hangar() -> String:
 		return "the sign is not in the port"
 	if float(look["dock_distance_m"]) + float(look["flight_m"]) > port:
 		return "the clamps start beyond the hangar's front wall"
-	if float(look["channel_half_width_m"]) + 0.6 + 0.35 > float(hangar["hangar_half_width_m"]):
-		return "the open clamps reach into the side walls"
+	# The open clamps and the rest of the bay stay off the side walls: test_dock_scene_draw_order (#2545).
 	return ""
 
 

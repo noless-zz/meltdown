@@ -5,7 +5,6 @@
 	"clamp_seconds": 0.8,
 	"still_presets": [1],
 	"dock_distance_m": 3.0,
-	"channel_half_width_m": 1.4,
 	"light_count": 8,
 	"light_runs_per_second": 1.2,
 	"sign_text": "RETURNING TO BASE",
@@ -13,7 +12,22 @@
 	"sign_y_m": 0.5,
 	"sign_font_size": 64,
 	"sign_pixel_size": 0.002,
-	"clamp_color": [0.85, 0.62, 0.2],
 	"light_color": [0.35, 0.85, 1.0],
-	"sign_color": [0.85, 0.92, 1.0]
+	"sign_color": [0.85, 0.92, 1.0],
+	"pieces": [
+		{"name": "Cradle", "role": "cradle", "material": "cradle", "order": 0, "size_m": [2.4, 0.14, 1.5], "at_m": [0.0, -1.04, 0.25], "moves": "settle", "from_m": [0.0, -0.08, 0.0]},
+		{"name": "Cradle arm left", "role": "cradle", "material": "cradle", "order": 1, "size_m": [0.2, 0.4, 1.4], "at_m": [-1.1, -0.84, 0.25], "moves": "settle", "from_m": [0.0, -0.08, 0.0]},
+		{"name": "Cradle arm right", "role": "cradle", "material": "cradle", "order": 1, "size_m": [0.2, 0.4, 1.4], "at_m": [1.1, -0.84, 0.25], "moves": "settle", "from_m": [0.0, -0.08, 0.0]},
+		{"name": "Cradle pad", "role": "cradle", "material": "pad", "order": 1, "size_m": [1.6, 0.03, 0.1], "at_m": [0.0, -0.955, -0.4], "moves": "settle", "from_m": [0.0, -0.08, 0.0]},
+		{"name": "Bay door left", "role": "bay_door", "material": "door", "order": 0, "size_m": [1.45, 1.7, 0.08], "at_m": [-0.7, 0.0, -3.88], "moves": "clamps", "from_m": [-1.075, 0.0, 0.0]},
+		{"name": "Bay door right", "role": "bay_door", "material": "door", "order": 0, "size_m": [1.45, 1.7, 0.08], "at_m": [0.7, 0.0, -3.88], "moves": "clamps", "from_m": [1.075, 0.0, 0.0]},
+		{"name": "Bay door stripe left", "role": "bay_door", "material": "marking", "order": 1, "size_m": [1.3, 0.12, 0.02], "at_m": [-0.7, -0.55, -3.83], "moves": "clamps", "from_m": [-1.075, 0.0, 0.0]},
+		{"name": "Bay door stripe right", "role": "bay_door", "material": "marking", "order": 1, "size_m": [1.3, 0.12, 0.02], "at_m": [0.7, -0.55, -3.83], "moves": "clamps", "from_m": [1.075, 0.0, 0.0]},
+		{"name": "Door frame post left", "role": "door_frame", "material": "beam", "order": 2, "size_m": [0.12, 1.9, 0.12], "at_m": [-1.5, 0.0, -3.78]},
+		{"name": "Door frame post right", "role": "door_frame", "material": "beam", "order": 2, "size_m": [0.12, 1.9, 0.12], "at_m": [1.5, 0.0, -3.78]},
+		{"name": "Door frame lintel", "role": "door_frame", "material": "beam", "order": 2, "size_m": [3.12, 0.12, 0.12], "at_m": [0.0, 0.95, -3.78]},
+		{"name": "Door frame sill", "role": "door_frame", "material": "beam", "order": 2, "size_m": [3.12, 0.12, 0.12], "at_m": [0.0, -0.95, -3.78]},
+		{"name": "Clamp left", "role": "clamp", "material": "marking", "order": 3, "size_m": [0.7, 0.5, 0.3], "at_m": [-0.45, 0.0, -3.0], "moves": "clamps", "from_m": [-1.55, 0.0, 0.0]},
+		{"name": "Clamp right", "role": "clamp", "material": "marking", "order": 3, "size_m": [0.7, 0.5, 0.3], "at_m": [0.45, 0.0, -3.0], "moves": "clamps", "from_m": [1.55, 0.0, 0.0]}
+	]
 }
