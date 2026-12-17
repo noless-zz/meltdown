@@ -28,7 +28,11 @@ const HELD: String = "held"
 const CARRIED: String = "carried"
 const MINERS: String = "miners"
 const COUNTDOWN: String = "countdown"
-const SHOWS: Array[String] = [PRIMARY, SECONDARY, HELD, CARRIED, MINERS, COUNTDOWN]
+## The alarm's step, and its chime's meaning for a moment (#2540).
+const ALARM: String = "alarm"
+const SHOWS: Array[String] = [PRIMARY, SECONDARY, HELD, CARRIED, MINERS, COUNTDOWN, ALARM]
+## The kinds whose plate is hidden while they read "" (no meltdown, no alarm).
+const HIDE_EMPTY: Array[String] = [COUNTDOWN, ALARM]
 ## The kinds that read one weapon slot and need `slot`.
 const SLOTTED: Array[String] = [PRIMARY, SECONDARY]
 ## A ship has at most this many slots of a kind.

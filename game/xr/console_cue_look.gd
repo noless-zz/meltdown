@@ -8,8 +8,10 @@ extends RefCounted
 ##     {"cue_seconds": 2.5, "cue_color": [r, g, b], "max_logged": 256,
 ##      "carried_text": "+{rise} {name}: {count}", "miners_text": "Miner aboard: {count}",
 ##      "picked_up_text": "Picked up {part}", "slotted_text": "Slotted {part}",
-##      "replaced_text": "{part} replaced {old}", "dumped_text": "Dumped {part}"}
+##      "replaced_text": "{part} replaced {old}", "dumped_text": "Dumped {part}",
+##      "alarm": {...}}
 ##
+## `alarm` is the Alarm read-out's words and its chime line (`ConsoleAlarmWords`, #2540).
 ## Each text must hold the tags listed for it in `TAGS`. A rejected file keeps
 ## the defaults below and names the problem in `error`.
 
@@ -45,6 +47,8 @@ var texts: Dictionary[String, String] = {
 	"replaced_text": "{part} replaced {old}",
 	"dumped_text": "Dumped {part}",
 }
+## The Alarm read-out's words (#2540).
+var alarm: ConsoleAlarmWords = ConsoleAlarmWords.new()
 ## Set when the text was rejected; empty otherwise.
 var error: String = ""
 
@@ -59,7 +63,7 @@ static func parse_json(text: String) -> ConsoleCueLook:
 	if typeof(json.data) != TYPE_DICTIONARY:
 		return _rejected("top level must be a JSON object")
 	var data: Dictionary = json.data
-	var known: Array[String] = ["cue_seconds", "cue_color", "max_logged"]
+	var known: Array[String] = ["cue_seconds", "cue_color", "max_logged", "alarm"]
 	known.append_array(TAGS.keys())
 	for key: Variant in data:
 		if not known.has(str(key)):
@@ -94,6 +98,10 @@ static func parse_json(text: String) -> ConsoleCueLook:
 			if not (words as String).contains(str(tag)):
 				return _rejected("\"%s\" must hold %s" % [key, tag])
 		look.texts[key] = words
+	var alarm_words: Variant = ConsoleAlarmWords.parse(data["alarm"])
+	if alarm_words is String:
+		return _rejected(alarm_words)
+	look.alarm = alarm_words
 	return look
 
 

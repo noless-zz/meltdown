@@ -134,7 +134,8 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 			RunLevelEnd.rescued_in(session.sim), run.state.banked.duplicate() if in_run else {}, in_run)
 		panel.show_hold_message(message)
 		console_cues.take(hold_messages, panel.tally_row.tally, delta)
-	var readout_values: ConsoleReadoutValues = ConsoleReadoutValues.take(ship, panel, gauges, console_cues)
+	var readout_values: ConsoleReadoutValues = ConsoleReadoutValues.take(ship, panel, gauges, console_cues,
+		session.sim.alarm)  # Read only: the Alarm read-out's step (#2540).
 	ConsoleReadouts.feed(frame, readout_values)
 	CanopyWeapons.feed(frame, readout_values)  # The same snapshot beside the aim point (#2450).
 	# Read only (#1919); a new session starts it over (#2234).
@@ -201,9 +202,11 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 
 ## Takes in the events of one session advance and `ship`, the local ship (0)
 ## after it, a session copy (#618): `CombatHitCues` flashes and pulses for
-## them. Taken heaps and rescued miners show (#1375).
+## them. Taken heaps and rescued miners show (#1375). Each alarm chime's
+## meaning shows on the console's Alarm read-out (#2540).
 ## Call it after every advance, so a frame split for a snap loses no event.
 func feed_events(events: Array[SimEvent], ship: ShipState, xr_running: bool) -> void:
+	console_cues.hear(events)
 	if component_view != null:
 		component_view.feed(events)
 		miner_view.feed(events)

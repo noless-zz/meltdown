@@ -14,7 +14,8 @@ extends RefCounted
 ## - carried: each kind's icon with its count, up to `carried_max` items; when
 ##   more kinds are carried the last item is "+<kinds left>";
 ## - miners: the miner icon with the count;
-## - the countdown: its time, no icon.
+## - the countdown: its time, no icon;
+## - the alarm (#2540): its step in words, or its chime's line, no icon.
 ##
 ## Each item is {"icon": icon key ("" for none), "count": text ("" for none),
 ## "dim": bool, "empty": bool}. `ConsoleFaceView` draws them. View only (ARC-3).
@@ -46,6 +47,10 @@ static func of(readout: CockpitReadout, values: ConsoleReadoutValues, look: Cons
 			var time: String = ConsoleReadoutValues.countdown_text(values.countdown)
 			if time != "":
 				face._add("", time)
+		CockpitReadout.ALARM:
+			var words: String = values.text_for(readout)
+			if words != "":
+				face._add("", words)
 	return face
 
 
