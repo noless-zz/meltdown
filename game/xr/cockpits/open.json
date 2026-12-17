@@ -91,6 +91,6 @@
 		{"id": "carried", "shows": "carried", "yaw_deg": 3.35, "pitch_deg": -42, "distance_m": 0.4, "size_m": [0.0911, 0.0345], "label": "CARRIED"},
 		{"id": "miners", "shows": "miners", "yaw_deg": 17.95, "pitch_deg": -42, "distance_m": 0.4, "size_m": [0.0489, 0.0345], "label": "MINERS"},
 		{"id": "countdown", "shows": "countdown", "yaw_deg": 29.6, "pitch_deg": -42, "distance_m": 0.4, "size_m": [0.063, 0.0345], "label": "MELTDOWN"},
-		{"id": "alarm", "shows": "alarm", "yaw_deg": -24.5, "pitch_deg": -42, "distance_m": 0.4, "size_m": [0.094, 0.0345], "label": "ALARM", "color": [1.0, 0.8, 0.45]}
+		{"id": "alarm", "shows": "alarm", "yaw_deg": -1.5, "pitch_deg": -22.7, "distance_m": 0.4, "size_m": [0.11, 0.0345], "label": "ALARM", "color": [1.0, 0.8, 0.45]}
 	]
 }
