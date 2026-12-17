@@ -8,7 +8,8 @@ extends RefCounted
 ## names. Then the free floor: each of the spec's standing areas is one of the
 ## room's walkable floor areas (#1767), filled on a staggered grid, keeping
 ## clear of the walls, of the props the miners gather around, of the seats and
-## of the spec's kept-clear rectangles. A `far_first` area fills from the point
+## of the pilot's seat, the stations' spots and the way in through the doorway
+## (`HubTavernKeepClear`, #2537: a seat that falls in one is left empty). A `far_first` area fills from the point
 ## farthest from `from_m` (the tavern's doorway), so the room fills towards
 ## the door; a `near_first` area from the nearest, so a large crew spills out
 ## through it. Each standing miner faces the area's `face_m`, or else the
@@ -24,12 +25,16 @@ const JITTER_SALT: String = "tavern_place"
 
 ## The places as [{"position": Vector3 on the floor, "yaw": radians, "seat":
 ## seat height in metres or 0 when standing, "scale"}], or a String naming
-## what in the files does not fit the room.
-static func plan(spec: HubTavernCrowdSpec, room: HubRoomSpec) -> Variant:
+## what in the files does not fit the room. `stations` replaces the stations
+## file's spots when given (a list of Vector2 in plan).
+static func plan(spec: HubTavernCrowdSpec, room: HubRoomSpec, stations: Variant = null) -> Variant:
 	if spec.error != "":
 		return spec.error
 	if room.error != "":
 		return room.error
+	var kept: Variant = HubTavernKeepClear.areas(spec, room, stations)
+	if kept is String:
+		return kept
 	var footprints: Dictionary[String, Rect2] = {}
 	for prop: Dictionary in room.props:
 		footprints[str(prop["id"])] = footprint(prop)
@@ -43,6 +48,8 @@ static func plan(spec: HubTavernCrowdSpec, room: HubRoomSpec) -> Variant:
 		if not _on_floor(seat["position"], room):
 			return "seats[%d] at %s is not on the room's walkable floor" % [i, seat["position"]]
 		var at: Vector2 = seat["position"]
+		if HubTavernKeepClear.blocks(kept, at, float(spec.standing["prop_clear_m"])):
+			continue
 		places.append({"position": Vector3(at.x, floor_y, at.y), "yaw": yaw_towards(at, nearest(footprints[seat["face"]], at)),
 			"seat": float(seat["seat"]), "scale": 1.0})
 		taken.append(at)
@@ -69,7 +76,7 @@ static func plan(spec: HubTavernCrowdSpec, room: HubRoomSpec) -> Variant:
 		if rect == null:
 			return "standing.areas[%d].floor_area: the room has no floor area \"%s\"" % [a, area["floor_area"]]
 		var spacing: float = float(area.get("spacing", standing["spacing_m"]))
-		var spots: Array[Vector2] = _grid(rect, spacing, standing, avoid, taken, seats_end)
+		var spots: Array[Vector2] = _grid(rect, spacing, standing, avoid, taken, seats_end, kept)
 		var from: Vector2 = standing["from"]
 		var far_first: bool = area["fill"] == "far_first"
 		spots.sort_custom(func(p: Vector2, q: Vector2) -> bool:
@@ -116,7 +123,8 @@ static func yaw_towards(from: Vector2, to: Vector2) -> float:
 
 
 ## The grid points in `rect` (shrunk by the edge) clear of everything in the way.
-static func _grid(rect: Rect2, spacing: float, standing: Dictionary, avoid: Array[Rect2], taken: Array[Vector2], seats_end: int) -> Array[Vector2]:
+static func _grid(rect: Rect2, spacing: float, standing: Dictionary, avoid: Array[Rect2], taken: Array[Vector2], seats_end: int,
+		kept: Dictionary) -> Array[Vector2]:
 	var inner: Rect2 = rect.grow(-float(standing["edge_m"]))
 	var spots: Array[Vector2] = []
 	var row: int = 0
@@ -125,7 +133,7 @@ static func _grid(rect: Rect2, spacing: float, standing: Dictionary, avoid: Arra
 		var x: float = inner.position.x + (spacing * 0.5 if row % 2 == 1 else 0.0)
 		while x <= inner.end.x + 0.0001:
 			var spot: Vector2 = Vector2(x, z)
-			if _clear(spot, standing, avoid, taken, seats_end):
+			if _clear(spot, standing, avoid, taken, seats_end, kept):
 				spots.append(spot)
 			x += spacing
 		z += spacing * sqrt(3.0) * 0.5
@@ -133,10 +141,14 @@ static func _grid(rect: Rect2, spacing: float, standing: Dictionary, avoid: Arra
 	return spots
 
 
-static func _clear(spot: Vector2, standing: Dictionary, avoid: Array[Rect2], taken: Array[Vector2], seats_end: int) -> bool:
-	for rect: Rect2 in standing["keep_clear"]:
-		if rect.has_point(spot):
-			return false
+static func _clear(spot: Vector2, standing: Dictionary, avoid: Array[Rect2], taken: Array[Vector2], seats_end: int,
+		kept: Dictionary) -> bool:
+	# A standing place moves by up to its jitter on each axis after this test,
+	# so the kept-clear areas are grown by the most it can move as well as by
+	# the clearance a body keeps from a prop.
+	var margin: float = float(standing["prop_clear_m"]) + float(standing["place_jitter_m"]) * sqrt(2.0) + 0.001
+	if HubTavernKeepClear.blocks(kept, spot, margin):
+		return false
 	for rect: Rect2 in avoid:
 		if nearest(rect, spot).distance_to(spot) < float(standing["prop_clear_m"]):
 			return false
