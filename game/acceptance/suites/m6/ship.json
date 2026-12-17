@@ -99,9 +99,9 @@
 			"id": "rock_soften",
 			"replay": "res://acceptance/replays/m1_afterburner.replay",
 			"rock_soften": true,
-			"checks": ["final_hash", "no_script_errors"],
+			"checks": ["final_hash", "no_script_errors", "rock_soften"],
 			"expected_hash": 319791679,
-			"screenshot_at_ticks": [300, 385]
+			"screenshot_at_ticks": [425]
 		},
 		{
 			"id": "drop_compare",

@@ -1,0 +1,6 @@
+{
+	"speed_mps": 25.0,
+	"max_vein_share": 0.5,
+	"vein_threshold": 0.01,
+	"look_from_m": 6.0
+}
