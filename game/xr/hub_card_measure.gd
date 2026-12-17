@@ -6,7 +6,7 @@ extends RefCounted
 ## comparison lines and sources shown. The card gives up lines until it fits
 ## by measuring, then lays its labels once; laying it again for every line it
 ## gave up set each label's text and moved its plate several times a step.
-## Must give what `HubItemCardView._lay` gives (`test_hub_card_lays_once.gd`
+## Must give what `HubCardLay.lay` gives (`test_hub_card_lays_once.gd`
 ## holds them together). Presentation only (ARC-3, MP-2).
 
 

@@ -92,83 +92,13 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int, template: Dictionar
 ## an empty card hides it. The card shown already is left as it is, and a
 ## new one is laid once: what it gives up is measured first (#2405, PRF-2).
 func show_card(card: Dictionary) -> void:
-	if card == _shown and _shown_once:
-		return
-	_shown = card.duplicate(true)  # A caller's dictionary changed in place still counts as new.
-	_shown_once = true
-	_rows.clear()
-	visible = not card.is_empty()
-	_cost_row.reset(card.get("costs", []) if visible else [])
-	for label: Label3D in _all_labels():
-		label.visible = false
-	sources.clear()
-	if not visible:
-		return
-	numbers_shown = mini((card.get("numbers", []) as Array).size(), int(_template["max_numbers"]))
-	sources_shown = int(_template["most_sources"])
-	compare_shown = (card.get("compare", []) as Array).size()
-	var floor_m: float = HubStationTemplate.card_rect(_template).position.y
-	while measure(card) < floor_m - 0.0001 and _give_up():
-		pass
-	_lay(card)
-	lays += 1
+	HubCardLay.show_card(self, card)
 
 
-## Gives up one line in the template's `give_up` order; false when nothing is left to give.
-func _give_up() -> bool:
-	for part: String in _template["give_up"]:
-		if part == "sources" and sources_shown > 1:
-			sources_shown -= 1
-			return true
-		if part == "numbers" and numbers_shown > 0:
-			numbers_shown -= 1
-			return true
-		if part == "compare" and compare_shown > 0:
-			compare_shown -= 1
-			return true
-	return false
-
-
-## Where `_lay` would end `card`'s last row with what is shown now, touching
+## Where `HubCardLay.lay` would end `card`'s last row with what is shown now, touching
 ## no label or icon (`HubCardMeasure`).
 func measure(card: Dictionary) -> float:
 	return HubCardMeasure.bottom(card, _template, _screen, sources, Vector3i(numbers_shown, compare_shown, sources_shown))
-
-
-## Lays `card`'s rows with `numbers_shown` numbers; where the last row ends.
-func _lay(card: Dictionary) -> float:
-	_rows.clear()
-	_cost_row.reset(_cost_row.costs())
-	_numbers.visible = false
-	_compare.visible = false
-	_needs_text.visible = false
-	_have_text.visible = false
-	var box: Rect2 = HubStationTemplate.card_rect(_template)
-	var gap: float = _template["row_gap_m"]
-	var top: float = box.end.y
-	var numbers: Array = card.get("numbers", [])
-	var height: float = _wrapped(_name, str(card["name"]), box.position.x, top, box.size.x)
-	if numbers_shown > 0:
-		var joined: String = str(_template["number_join"]).join(PackedStringArray(numbers.slice(0, numbers_shown)))
-		height += _wrapped(_numbers, joined, box.position.x, top - height, box.size.x)
-	top = _row("does", top, height, gap)
-	var compared: Array = card.get("compare", [])
-	var lines: String = "\n".join(PackedStringArray(compared.slice(0, compare_shown)))
-	top = _row("compare", top, _text_row(_compare, lines, box, top), gap)
-	var needs: float = _cost_row.lay_needs(box.position.x, top, box.size.x) if not _cost_row.is_empty() \
-		else _text_row(_needs_text, str(card.get("needs_text", "")), box, top)
-	top = _row("needs", top, needs, gap)
-	var have: float = _cost_row.lay_have(box.position.x, top) if not _cost_row.is_empty() \
-		else _text_row(_have_text, str(card.get("have_text", "")), box, top)
-	top = _row("have", top, have, gap)
-	top = _row("from", top, sources.lay(_cost_row.costs(), box, top, sources_shown), gap)
-	var status: String = str(card.get("status", ""))
-	var color: Color = _screen["selected_color"] if card.get("can_craft", false) else \
-		(_screen["reason_color"] if str(card.get("state", "")) == HubTreeView.LOCKED else _screen["text_color"])
-	_status.modulate = color
-	var last: float = _wrapped(_status, status, box.position.x, top, box.size.x) if status != "" else 0.0
-	_row("status", top, last, gap)
-	return top - last
 
 
 ## The card's rows as drawn, in order: {"kind" (`ROWS`), "top", "bottom"} in
@@ -249,20 +179,6 @@ func _all_labels() -> Array[Label3D]:
 	out.append_array(costs.slice(half))
 	out.append_array([_have_text, _status])
 	return out
-
-
-## Writes `text` across the card's `box` from `top`, its height; none for no text.
-func _text_row(label: Label3D, text: String, box: Rect2, top: float) -> float:
-	return _wrapped(label, text, box.position.x, top, box.size.x) if text != "" else 0.0
-
-
-func _row(kind: String, top: float, height: float, gap: float) -> float:
-	_rows.append({"kind": kind, "top": top, "bottom": top - height})
-	return top - height - (gap if height > 0.0 else 0.0)
-
-
-func _wrapped(label: Label3D, text: String, left: float, top: float, width: float) -> float:
-	return HubCardWords.wrapped(label, text, left, top, width, _screen)
 
 
 func _put(label: Label3D, text: String, left: float, y: float) -> void:
