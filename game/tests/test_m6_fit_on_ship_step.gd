@@ -3,7 +3,8 @@ extends RefCounted
 ## The m6 `fit_on_ship` step (#1776, CRF-4, CMB-1, CRW-2, DEV-6, decision
 ## record 0005): m4's craft-and-fit flight from the same scratch profile, then
 ## a secondary fitted at its mount on the cradle ship by pointing at it, with
-## scripted stick, aim and A presses. The pilot's own files are never touched.
+## scripted stick, aim and A presses, after every gun slot, the far side's
+## included, was pointed at (#2531). The pilot's own files are never touched.
 
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
 const M4_PATH: String = "res://acceptance/suites/m4.json"
@@ -66,7 +67,7 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		if measured.get("crafted", "") == "" or int(measured.get("marks", 0)) < 6 \
-				or measured.get("pointed", "") != "secondary[0]":
+				or measured.get("pointed", "") != "secondary[0]" or int(measured.get("guns_pointed", 0)) != 4:
 			problem = "the step measured %s" % measured
 	var check: GDScript = load(CHECK_SCRIPT)
 	for path: String in [check.PROFILE_FILE, check.FITTING_FILE]:

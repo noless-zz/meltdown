@@ -5,6 +5,7 @@ extends RefCounted
 ## ARC-4): the optional `mounts` object of `view/ship_look.json`,
 ##
 ##     "mounts": {"mark": "<material>", "mark_m": m, "pick_radius_m": m,
+##                "lift_max_m": m (optional),
 ##                "kinds": {"primary" | "secondary" | "utility": {
 ##                    "at": [[x, y, z], ...], "shape", "size": [x, y, z],
 ##                    "turn": [x, y, z] degrees, "material": "<material>"}}}
@@ -16,35 +17,42 @@ extends RefCounted
 ## across in the `mark` material; what is fitted there is one piece of the
 ## kind's shape, size, turn and material, the same for every item of the kind
 ## ("a simple shape per kind is enough"). `pick_radius_m` is how far, in ship
-## metres, the aim may pass a mount and still point at it.
+## metres, the aim may pass a mount and still point at it. `lift_max_m` (0 when
+## absent) is how high, in ship metres, a mark the hull hides from the Fitting
+## Bay may stand on a stalk so it can be seen and pointed at (#2531,
+## `ShipLookSight`).
 ##
 ## The base reads it to put the Fitting Bay on the ship itself; the slots and
 ## what they hold stay the fitting's (`meta/`), never this file's.
 
 const KEYS: Array[String] = ["mark", "mark_m", "pick_radius_m", "kinds"]
+const LIFT_MAX: String = "lift_max_m"
 const KIND_KEYS: Array[String] = ["at", "shape", "size", "turn", "material"]
 const UTILITY: String = "utility"
 ## The kinds in slot order, and how many points each must list.
 const KINDS: Array[String] = ["primary", "secondary", UTILITY]
 const MARK_RANGE: Array[float] = [0.02, 0.5]
 const PICK_RANGE: Array[float] = [0.02, 0.6]
+const LIFT_RANGE: Array[float] = [0.0, 1.5]
 
 
 ## The mounts in `raw` as {"mark": material, "mark_m", "pick_radius_m",
-## "kinds": {kind: {"at": Array[Vector3], "shape", "size": Vector3, "turn":
+## "lift_max_m", "kinds": {kind: {"at": Array[Vector3], "shape", "size": Vector3, "turn":
 ## Vector3, "material"}}}, or a String naming the bad field. `materials` are
 ## the look's.
 static func parse(raw: Variant, materials: Dictionary) -> Variant:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return "\"mounts\" must be an object"
 	var data: Dictionary = raw
-	var problem: String = PickupModel._keys("mounts", data, KEYS, [])
+	var problem: String = PickupModel._keys("mounts", data, KEYS, [LIFT_MAX])
 	if problem == "" and (typeof(data["mark"]) != TYPE_STRING or not materials.has(data["mark"])):
 		problem = "\"mounts.mark\" must be a name under \"materials\""
 	if problem == "":
 		problem = MinerLook.check_number("mounts.mark_m", data["mark_m"], MARK_RANGE)
 	if problem == "":
 		problem = MinerLook.check_number("mounts.pick_radius_m", data["pick_radius_m"], PICK_RANGE)
+	if problem == "" and data.has(LIFT_MAX):
+		problem = MinerLook.check_number("mounts." + LIFT_MAX, data[LIFT_MAX], LIFT_RANGE)
 	if problem == "" and typeof(data["kinds"]) != TYPE_DICTIONARY:
 		problem = "\"mounts.kinds\" must be an object"
 	if problem == "":
@@ -58,7 +66,7 @@ static func parse(raw: Variant, materials: Dictionary) -> Variant:
 			return parsed
 		kinds[kind] = parsed
 	return {"mark": data["mark"], "mark_m": float(data["mark_m"]), "pick_radius_m": float(data["pick_radius_m"]),
-		"kinds": kinds}
+		LIFT_MAX: float(data.get(LIFT_MAX, 0.0)), "kinds": kinds}
 
 
 ## How many points kind `kind` must list.
