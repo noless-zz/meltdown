@@ -33,7 +33,9 @@ const SHOWN_MASK: int = LAYER_BIT | HANDS_LAYER_BIT
 ## screens' words and icons, the hands and the controllers (#1369). Lowered
 ## from 80 to 60 with the hangar details (#1397); 63 with the Co-op station's
 ## screen, pedestal and sign (#2297), a seventh station the 60 did not hold.
-const MAX_DRAW_CALLS: int = 63
+## 64 with the full tavern hall's far stand-ins (#2536): the crowd is two draw
+## calls at any size, its own budget in `hub_tavern_crowd.json`'s `hall`.
+const MAX_DRAW_CALLS: int = 64
 
 var spec: HubRoomSpec = null
 ## The rescued miners in the tavern (#1769); null when the room has none.
@@ -157,7 +159,8 @@ func ship() -> ShipModel:
 
 ## What the room costs to draw: one draw call per mesh, per label and per
 ## multimesh (each has one surface and one material; the tavern's crowd is
-## one, however many miners it shows), the distinct materials, and the lights.
+## two, its near figures and far stand-ins, however many miners it shows),
+## the distinct materials, and the lights.
 func cost() -> Dictionary:
 	var draw_calls: int = 0
 	var materials: Array[Material] = []
