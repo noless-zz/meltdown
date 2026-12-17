@@ -136,3 +136,84 @@ func test_the_shipped_beat_asks_the_runtime_for_its_own_frequency() -> String:
 	if pulse.is_empty() or pulse["frequency_hz"] != 0.0:
 		return "the alarm pulse is %s" % [pulse]
 	return ""
+
+
+## A fake sender that keeps each call as [controller, action, frequency, amplitude, duration].
+static func _recording_sender(calls: Array[Array]) -> Callable:
+	return func(controller: XRController3D, action: String, frequency_hz: float, amplitude: float,
+			duration_s: float) -> void:
+		calls.append([controller, action, frequency_hz, amplitude, duration_s])
+
+
+func test_every_beat_is_handed_to_both_controllers_with_the_spec_pulse() -> String:
+	var left: XRController3D = XRController3D.new()
+	var right: XRController3D = XRController3D.new()
+	var session: LocalSession = _meltdown_session()
+	var haptics: HandHaptics = _haptics(left, right)
+	var calls: Array[Array] = []
+	haptics.alarm.sender = _recording_sender(calls)
+	_fly(session, haptics, 90 * 8)
+	var pulse: Dictionary = haptics.spec.pulse_for(HapticsSpec.MELTDOWN_ALARM)
+	var sent: Array[Array] = haptics.alarm.sent
+	var failure: String = ""
+	if calls.size() != 8:
+		failure = "4 beats on two hands made %d sends" % calls.size()
+	elif sent.size() != calls.size():
+		failure = "%d pulses noted as sent for %d sends" % [sent.size(), calls.size()]
+	for i: int in range(0, calls.size(), 2):
+		if failure != "":
+			break
+		if calls[i][0] != left or calls[i + 1][0] != right:
+			failure = "beat %d went to %s and %s, not the left and right controllers" % [i >> 1,
+				calls[i][0], calls[i + 1][0]]
+		for sent_call: Array in [calls[i], calls[i + 1]]:
+			if sent_call[1] != AlarmHaptics.HAPTIC_ACTION or sent_call[1] != "haptic":
+				failure = "a beat was sent to action %s" % sent_call[1]
+			elif sent_call[2] != float(pulse["frequency_hz"]) or sent_call[3] != float(pulse["amplitude"]) \
+					or sent_call[4] != float(pulse["duration_s"]):
+				failure = "a beat was sent as %s Hz, %s, %s s; the spec says %s" % [sent_call[2], sent_call[3], sent_call[4], pulse]
+	left.free()
+	right.free()
+	return failure
+
+
+func test_a_pulse_counts_as_reached_only_once_the_sender_ran() -> String:
+	var left: XRController3D = XRController3D.new()
+	var right: XRController3D = XRController3D.new()
+	var session: LocalSession = _meltdown_session()
+	var haptics: HandHaptics = _haptics(left, right)
+	haptics.alarm.sender = Callable()
+	_fly(session, haptics, 1)
+	left.free()
+	right.free()
+	var sent: Array[Array] = haptics.alarm.sent
+	if sent.size() != 2 or sent[0][2] or sent[1][2]:
+		return "with no sender the beat was noted as %s" % [sent]
+	return ""
+
+
+func test_the_shipped_sender_triggers_the_controllers_output_action() -> String:
+	var sender: Callable = AlarmHaptics.new().sender
+	if sender.get_method() != &"send_to_controller":
+		return "the alarm sends through %s" % sender
+	if not ClassDB.class_has_method("XRController3D", "trigger_haptic_pulse"):
+		return "XRController3D has no trigger_haptic_pulse"
+	return ""
+
+
+func test_the_haptic_action_is_bound_to_both_hands_on_touch_controllers() -> String:
+	var map: OpenXRActionMap = load("res://openxr_action_map.tres") as OpenXRActionMap
+	if map == null:
+		return "the action map does not load"
+	var wanted: Array[String] = ["/user/hand/left/output/haptic", "/user/hand/right/output/haptic"]
+	for profile: OpenXRInteractionProfile in map.interaction_profiles:
+		if profile.interaction_profile_path != "/interaction_profiles/oculus/touch_controller":
+			continue
+		for i: int in range(profile.get_binding_count()):
+			var binding: OpenXRIPBinding = profile.get_binding(i)
+			if binding.action.resource_name == AlarmHaptics.HAPTIC_ACTION:
+				wanted.erase(binding.binding_path)
+		if not wanted.is_empty():
+			return "action %s is not bound to %s" % [AlarmHaptics.HAPTIC_ACTION, wanted]
+		return ""
+	return "the action map has no Touch controller profile"

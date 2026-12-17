@@ -26,6 +26,11 @@ var right_controller: XRController3D = null
 ## Called with (hand: String, pulse: Dictionary) for every pulse asked for,
 ## sent or not, so tests can record the requests without a controller.
 var request_hook: Callable = Callable()
+## Hands one pulse to a controller's output action, called as (controller,
+## action, frequency_hz, amplitude, duration_s). It defaults to
+## `send_to_controller`; a test swaps in a fake to see what actually left
+## (#2541): a pulse counts as reached in `sent` only once this was called.
+var sender: Callable = send_to_controller
 ## The pulses handed to a hand's output action, newest last: [tick, hand,
 ## reached], `reached` false when no XR session was running to pass it to the
 ## controller (the simulator, a flat run). At most `SENT_KEPT` are kept.
@@ -75,16 +80,28 @@ func update(sounding: bool, tick: int, held: bool, xr_running: bool) -> bool:
 		var controller: XRController3D = left_controller if hand == "left" else right_controller
 		if controller == null:
 			continue
-		if xr_running:
-			controller.trigger_haptic_pulse(HAPTIC_ACTION, pulse["frequency_hz"], pulse["amplitude"],
-				pulse["duration_s"], 0.0)
-		_note_sent(tick, hand, xr_running)
+		_note_sent(tick, hand, xr_running and _send(controller, pulse))
 		hands.append(hand)
 	if log_beats:
 		print("Meltdown: alarm beat %d at tick %d sent to \"%s\" on %s (%s)" % [beat, tick, HAPTIC_ACTION,
 			" and ".join(hands) if not hands.is_empty() else "no hand",
 			"to the controllers" if xr_running else "no XR session, nothing can buzz"])
 	return true
+
+
+## Hands `pulse` to `controller` through `sender`; true once it was handed on.
+func _send(controller: XRController3D, pulse: Dictionary) -> bool:
+	if not sender.is_valid():
+		return false
+	sender.call(controller, HAPTIC_ACTION, float(pulse["frequency_hz"]), float(pulse["amplitude"]),
+		float(pulse["duration_s"]))
+	return true
+
+
+## The real sender: the pulse goes to the controller's OpenXR output action now.
+static func send_to_controller(controller: XRController3D, action: String, frequency_hz: float,
+		amplitude: float, duration_s: float) -> void:
+	controller.trigger_haptic_pulse(action, frequency_hz, amplitude, duration_s, 0.0)
 
 
 func _note_sent(tick: int, hand: String, reached: bool) -> void:
