@@ -53,9 +53,10 @@ static func _drawn_as_dropped(mounts: HubShipMounts, kind: String, item: String)
 	if piece.mesh != null:
 		return "the %s mount still draws its plain piece under the model" % kind
 	var size_m: float = float(mounts._mounts["kinds"][kind][ShipLookMounts.MODEL_M])
-	var want: Transform3D = Transform3D(Basis.from_scale(Vector3.ONE * size_m), ShipLookMounts.point(mounts._mounts, kind, 0))
+	var at: Vector3 = ShipLookMounts.point(mounts._mounts, kind, 0) + mounts._mounts["kinds"][kind][ShipLookMounts.MODEL_AT]
+	var want: Transform3D = Transform3D(Basis.from_scale(Vector3.ONE * size_m), at)
 	if size_m <= 0.0 or not piece.transform.is_equal_approx(want):
-		return "the %s model stands at %s, want the mount's point at %.2f m, muzzle to the nose" % [kind, piece.transform, size_m]
+		return "the %s model stands at %s, want the mount's point (moved by model_at_m) at %.2f m, muzzle to the nose" % [kind, piece.transform, size_m]
 	for index: int in built.get_child_count():
 		var part: MeshInstance3D = built.get_child(index) as MeshInstance3D
 		var spec: Dictionary = model["pieces"][index]
@@ -161,3 +162,18 @@ func test_fitting_and_swapping_dropped_guns_makes_no_mesh_or_material() -> Strin
 			problem = "fitting dropped guns made %d %s" % [made[kind], kind]
 	root.free()
 	return problem
+
+
+func test_bad_model_fields_are_named() -> String:
+	var cases: Dictionary = {
+		"\"mounts.kinds.primary.model_m\"": func(kind: Dictionary) -> void: kind["model_m"] = 3.0,
+		"\"mounts.kinds.primary.model_at_m\"": func(kind: Dictionary) -> void: kind["model_at_m"] = [0.0, 0.0],
+	}
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ShipLook.PATH))
+	for want: String in cases:
+		var copy: Dictionary = raw.duplicate(true)
+		(cases[want] as Callable).call(copy[ShipLook.MOUNTS]["kinds"]["primary"])
+		var parsed: Dictionary = ShipLook.parse(copy)
+		if not str(parsed.get("error", "")).contains(want):
+			return "a bad gun model field gave %s, want an error naming %s" % [parsed.get("error", "no error"), want]
+	return ""

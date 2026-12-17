@@ -10,7 +10,7 @@ extends RefCounted
 ##                    "at": [[x, y, z], ...], "shape", "size": [x, y, z],
 ##                    "turn": [x, y, z] degrees, "material": "<material>",
 ##                    "items": {"<upgrade id>": {"shape", "size", "turn", "material"}} (optional),
-##                    "model_m": m (optional)}}}
+##                    "model_m": m, "model_at_m": [x, y, z] (both optional)}}}
 ##
 ## Every kind lists one point per slot, in ship space as the look's pieces: two
 ## for each weapon kind (`ShipLoadout.SLOTS_PER_KIND`), as many utility
@@ -28,6 +28,9 @@ extends RefCounted
 ## `ShipLookSight`). `model_m` (0 when absent) is the size, in ship metres,
 ## at which a fitted gun of that kind is drawn as the model of the gun dropped
 ## in the mine (#2565, `HubShipGuns`); the owner saw a grey box where a gun was.
+## `model_at_m` (zero when absent) moves that model off the mount's point, so a
+## gun whose mount sits inside a pod can stand at the pod's front; the mark,
+## and so what the aim picks, stays at the point.
 ##
 ## The base reads it to put the Fitting Bay on the ship itself; the slots and
 ## what they hold stay the fitting's (`meta/`), never this file's.
@@ -38,6 +41,8 @@ const KIND_KEYS: Array[String] = ["at", "shape", "size", "turn", "material"]
 const ITEMS: String = "items"
 const MODEL_M: String = "model_m"
 const MODEL_RANGE: Array[float] = [0.0, 1.0]
+const MODEL_AT: String = "model_at_m"
+const MODEL_AT_RANGE: Array[float] = [-1.0, 1.0]
 const PIECE_KEYS: Array[String] = ["shape", "size", "turn", "material"]
 const UTILITY: String = "utility"
 ## The part slots, one mount each; the fitting's own names (`Fitting.PART_KEYS`),
@@ -129,7 +134,7 @@ static func _parse_kind(field: String, value: Variant, count: int, materials: Di
 	if typeof(value) != TYPE_DICTIONARY:
 		return "\"%s\" must be an object" % field
 	var data: Dictionary = value
-	var problem: String = PickupModel._keys(field, data, KIND_KEYS, [ITEMS, MODEL_M])
+	var problem: String = PickupModel._keys(field, data, KIND_KEYS, [ITEMS, MODEL_M, MODEL_AT])
 	if problem == "" and data.has(MODEL_M):
 		problem = MinerLook.check_number("%s.%s" % [field, MODEL_M], data[MODEL_M], MODEL_RANGE)
 	if problem != "":
@@ -158,6 +163,12 @@ static func _parse_kind(field: String, value: Variant, count: int, materials: Di
 	parsed["at"] = points
 	parsed[ITEMS] = items
 	parsed[MODEL_M] = float(data.get(MODEL_M, 0.0))
+	parsed[MODEL_AT] = Vector3.ZERO
+	if data.has(MODEL_AT):
+		var moved: Variant = PickupModel._vector("%s.%s" % [field, MODEL_AT], data[MODEL_AT], MODEL_AT_RANGE)
+		if typeof(moved) == TYPE_STRING:
+			return moved
+		parsed[MODEL_AT] = moved
 	return parsed
 
 

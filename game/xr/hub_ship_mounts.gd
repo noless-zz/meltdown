@@ -259,8 +259,9 @@ func _piece_for(slot: String, mount: Dictionary) -> MeshInstance3D:
 	piece_items[slot] = item
 	var piece: MeshInstance3D = pieces[slot]
 	var spec: Dictionary = ShipLookMounts.fitted_piece(_mounts, mount["kind"], int(mount["index"]), item)
-	var size_m: float = float(_mounts["kinds"][mount["kind"]][ShipLookMounts.MODEL_M]) if _guns.has(mount["kind"]) else 0.0
-	if _models.lay(piece, item, spec["offset"], size_m):
+	var kind: Dictionary = _mounts["kinds"][mount["kind"]]
+	var size_m: float = float(kind[ShipLookMounts.MODEL_M]) if _guns.has(mount["kind"]) else 0.0
+	if _models.lay(piece, item, spec["offset"] + kind[ShipLookMounts.MODEL_AT], size_m):
 		return piece
 	piece.mesh = ShipModel.mesh_for(spec["shape"])
 	var turn: Vector3 = (spec["turn"] as Vector3) * (PI / 180.0)

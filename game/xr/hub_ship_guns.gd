@@ -7,8 +7,8 @@ extends RefCounted
 ## primary or secondary whose weapon has a `model` in `view/salvage_look.json`
 ## is drawn with that model (`PickupModel`, as `SalvageView` draws it), its
 ## body in the `weapons` skin target and its core glowing in the weapon's
-## colour, at the mount's point, the muzzle to the nose, at the kind's
-## `model_m` (`ShipLookMounts`). A weapon the file gives no model keeps the
+## colour, at the mount's point moved by the kind's `model_at_m`, the muzzle to
+## the nose, at the kind's `model_m` (`ShipLookMounts`). A weapon the file gives no model keeps the
 ## kind's plain piece, as before.
 ##
 ## Every model's meshes and materials are made with the mounts (`kept_meshes`,

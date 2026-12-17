@@ -37,7 +37,7 @@
 		"pick_radius_m": 0.16,
 		"lift_max_m": 0.75,
 		"kinds": {
-			"primary": {"at": [[-1.0, -0.08, -0.92], [1.0, -0.08, -0.92]], "shape": "cylinder", "size": [0.04, 0.2, 0.04], "turn": [90.0, 0.0, 0.0], "material": "trim", "model_m": 0.3},
+			"primary": {"at": [[-1.0, -0.08, -0.45], [1.0, -0.08, -0.45]], "shape": "cylinder", "size": [0.04, 0.2, 0.04], "turn": [90.0, 0.0, 0.0], "material": "trim", "model_m": 0.3, "model_at_m": [0.0, 0.0, -0.47]},
 			"secondary": {"at": [[-0.6, -0.19, 0.35], [0.6, -0.19, 0.35]], "shape": "capsule", "size": [0.1, 0.12, 0.1], "turn": [90.0, 0.0, 0.0], "material": "accent", "model_m": 0.28},
 			"utility": {"at": [[0.0, 0.13, 0.42], [0.0, 0.13, 0.7], [-0.3, 0.13, 0.55], [0.3, 0.13, 0.55]], "shape": "box", "size": [0.05, 0.03, 0.05], "turn": [0.0, 0.0, 0.0], "material": "trim",
 				"items": {
