@@ -14,8 +14,8 @@ extends MultiMeshInstance3D
 ## again when the viewer has moved a step (`split`).
 ##
 ## The places and the instances are made once, with the room; `seat` only
-## writes each shown instance's transform and custom data (its role colour and
-## seat height) and how many are shown, so opening the base makes no node,
+## writes each shown instance's transform and custom data (its role colour,
+## seat height and badge, `HubTavernCrowdSpec.custom`) and how many are shown, so opening the base makes no node,
 ## mesh or material (`HubCensus`). It is handed the crew's roles as plain
 ## strings by the hub wiring, which reads them from the profile through
 ## `meta/`; nothing here reads or writes the profile or the simulation (MP-2,
@@ -34,8 +34,8 @@ var spec: HubTavernCrowdSpec = null
 var places: Array[Dictionary] = []
 ## The roles shown, in crew order; one figure each.
 var shown_roles: Array[String] = []
-## What each instance was last given as custom data: the role colour and the
-## seat height. Kept here because a headless renderer keeps no instance data.
+## What each instance was last given as custom data: the role colour, and the
+## seat height with the badge's number (`HubTavernBadges.pack`). Kept here because a headless renderer keeps no instance data.
 var customs: PackedColorArray = PackedColorArray()
 ## The far miners' stand-ins, a child sharing this node's material.
 var far: MultiMeshInstance3D = null
@@ -81,7 +81,7 @@ static func build(room: HubRoomSpec, layer_bit: int, crowd: HubTavernCrowdSpec =
 	made.customs.resize(made.places.size())
 	var bounds: AABB = AABB(made.places[0]["position"], Vector3.ZERO)
 	for i: int in made.places.size():
-		made.customs[i] = Color(crowd.other_role, float(made.places[i]["seat"]))
+		made.customs[i] = crowd.custom("", float(made.places[i]["seat"]))
 		made.transforms.append(made.placed(i))
 		made.spots.append(Vector2(made.places[i]["position"].x, made.places[i]["position"].z))
 		bounds = bounds.expand(made.places[i]["position"])
@@ -92,14 +92,14 @@ static func build(room: HubRoomSpec, layer_bit: int, crowd: HubTavernCrowdSpec =
 
 
 ## Shows one figure for each of `roles` (the crew's, in crew order), each in
-## its role's colour, in the places' order. A crew larger than the places or
+## its role's uniform and badge, in the places' order. A crew larger than the places or
 ## the hall's cap is shown up to them; returns how many figures stand in the
 ## tavern.
 func seat(roles: Array[String]) -> int:
 	var count: int = mini(mini(roles.size(), places.size()), spec.hall.max_miners)
 	shown_roles = roles.slice(0, count)
 	for i: int in count:
-		customs[i] = Color(spec.role_color(roles[i]), float(places[i]["seat"]))
+		customs[i] = spec.custom(roles[i], float(places[i]["seat"]))
 	split(split_from)
 	return count
 

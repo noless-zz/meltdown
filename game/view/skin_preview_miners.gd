@@ -53,7 +53,7 @@ static func build_crew(prop: Dictionary, parent: Node3D, eye: Vector3) -> MultiM
 	many.mesh = HubTavernFigureMesh.build(spec)
 	many.instance_count = 1
 	many.set_instance_transform(0, Transform3D.IDENTITY)
-	many.set_instance_custom_data(0, Color(spec.role_color(String(prop["id"])), 0.0))
+	many.set_instance_custom_data(0, spec.custom(String(prop["id"]), 0.0))
 	var figure: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	figure.name = "Crew_%s" % prop["id"]
 	figure.multimesh = many
