@@ -9,7 +9,7 @@ extends RefCounted
 ## static functions; `DigScene.load_file` forwards to `load_file`.
 ##
 ## `res://xr/dig_scene.json` holds the times (`DigMotion`), the sizes in
-## metres, the readout's words and the colours; `still_presets` are the
+## metres, the readout's and the "Arriving" sign's words and the colours; `still_presets` are the
 ## comfort presets on which the hangar holds still.
 
 ## The shaft panel's priority (`DestroyedScreen.RENDER_PRIORITY`), above the fade quad.
@@ -19,6 +19,8 @@ const COLOR_KEYS: Array[String] = ["wall_color", "frame_color", "rock_color", "s
 const RANGES: Dictionary[String, Array] = {
 	"min_seconds": [0.5, 8.0],
 	"arrive_seconds": [0.2, 8.0],
+	## Long enough to read as easing, short enough that the dig still ends promptly.
+	"stop_seconds": [0.1, 2.0],
 	## Faster than about 3 m/s the strips read as flicker through the port.
 	"rock_speed_mps": [0.1, 3.0],
 	"rock_spacing_m": [0.3, 3.0],
@@ -35,6 +37,8 @@ const RANGES: Dictionary[String, Array] = {
 	"rock_behind_m": [0.3, 4.0],
 	"readout_y_m": [0.0, 3.0],
 	"readout_font_size": [16.0, 256.0],
+	"arriving_y_m": [-1.0, 1.0],
+	"arriving_font_size": [16.0, 256.0],
 	"readout_pixel_size": [0.0002, 0.01],
 	"gauge_width_m": [0.2, 3.0],
 }
@@ -62,6 +66,11 @@ static func load_file(path: String) -> Dictionary:
 		return _fallback("%s: still_presets must hold preset 1 (CMF-3)" % path)
 	if not values.get("readout_format") is String or not str(values["readout_format"]).contains("%d"):
 		return _fallback("%s: readout_format must hold %%d for the depth" % path)
+	if not values.get("arriving_text") is String or str(values["arriving_text"]).strip_edges() == "":
+		return _fallback("%s: arriving_text is missing" % path)
+	# The panel shows once the dig is done; the rock must have stopped by then (#2542).
+	if float(values["arrive_seconds"]) + float(values["stop_seconds"]) > float(values["min_seconds"]) + 0.0001:
+		return _fallback("%s: arrive_seconds and stop_seconds run past min_seconds" % path)
 	if float(values["port_half_width_m"]) >= float(values["hangar_half_width_m"]):
 		return _fallback("%s: the port is wider than the hangar" % path)
 	var progress: Dictionary = ShaftPanelProgress.parse(values.get("progress"))
@@ -75,7 +84,8 @@ static func load_file(path: String) -> Dictionary:
 
 static func _fallback(why: String) -> Dictionary:
 	return {"error": why, "still_presets": [1.0], "readout_format": "DEPTH %d", "min_seconds": 2.5,
-		"arrive_seconds": 2.0, "rock_speed_mps": 1.5, "rock_spacing_m": 1.2, "rock_strip_count": 8,
+		"arrive_seconds": 2.0, "stop_seconds": 0.5, "arriving_text": "ARRIVING", "arriving_y_m": 0.0,
+		"arriving_font_size": 48, "rock_speed_mps": 1.5, "rock_spacing_m": 1.2, "rock_strip_count": 8,
 		"judder_m": 0.01, "judder_hz": 3.0, "hangar_half_width_m": 2.5, "floor_y_m": -1.2, "roof_y_m": 2.2,
 		"port_distance_m": 4.0, "port_half_width_m": 1.4, "port_half_height_m": 0.8, "rock_behind_m": 0.8,
 		"readout_y_m": 1.2, "readout_font_size": 96, "readout_pixel_size": 0.002, "gauge_width_m": 1.2,
