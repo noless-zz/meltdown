@@ -73,6 +73,7 @@ func test_the_crowd_stays_in_its_draw_calls_at_ten_two_hundred_and_a_thousand() 
 	var before: Dictionary = room.cost()
 	for count: int in [10, 200, FULL]:
 		var shown: int = room.seat_crew(_roles(count))
+		room.crowd.settle()  # Seating draws over the next frames (#2584).
 		var drawing: int = 0
 		var instances: int = 0
 		for node: Node in [room.crowd as Node] + room.crowd.get_children():
@@ -173,6 +174,7 @@ func test_a_crew_over_the_cap_shows_the_cap() -> String:
 	var spec: HubTavernCrowdSpec = HubTavernCrowdSpec.parse(JSON.stringify(data))
 	var crowd: HubTavernCrowd = HubTavernCrowd.build(HubRoomSpec.load_shipped(), HubRoom.LAYER_BIT, spec)
 	var shown: int = crowd.seat(_roles(500))
+	crowd.settle()
 	var drawn: int = crowd.multimesh.visible_instance_count + crowd.far.multimesh.visible_instance_count
 	crowd.free()
 	return "" if shown == 300 and drawn == 300 else "a crew of 500 under a cap of 300 showed %d (%d drawn)" % [shown, drawn]

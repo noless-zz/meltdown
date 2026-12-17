@@ -3,7 +3,8 @@ extends RefCounted
 
 ## Which rows a `HubText` lists and which of them a screen shows (CRW-2, #1300),
 ## split from it to keep that file short (#1818). The rows come from the page
-## (`HubStationPages.page_rows`) or the station in use (`HubTextKeep.rows`);
+## (`HubStationPages.page_rows`, kept by `HubTextKeep.page_rows`) or the station
+## in use (`HubTextKeep.rows`);
 ## the window over them is `HubWindow`'s. A screen shows at most
 ## `HubText.rows_shown()` rows, from `first_shown()`, scrolled so the selected
 ## row stays in view, and a row's longer explanation (`note()`) only while it
@@ -18,7 +19,7 @@ extends RefCounted
 static func listed(text: HubText) -> Array[Dictionary]:
 	var all: Array[Dictionary] = []
 	if text.station == "":
-		all = HubStationPages.page_rows(text.model, text.page_id())
+		all = text.keep.page_rows(text.model, text.page_id())  # Kept: they count the whole crew (#2584).
 	elif HubOutside.is_outside(text.station):
 		all = HubOutside.rows(text)  # Read afresh: the lobby and the network change on their own (#2297).
 	else:

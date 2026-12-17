@@ -63,6 +63,7 @@ func test_a_fitted_weapon_is_offered_elsewhere_only_as_a_move() -> String:
 		return "before mounting, Primary 2 offers no mount: %s" % [hub.lines()]
 	if hub.model.fit("primary[0]", "needle_gun") != "":
 		return "mount refused"
+	hub.move(0)  # Changed from outside the hub text: its kept rows are read again (#2584).
 	var actions: Array[Dictionary] = _actions(hub)
 	for action: Dictionary in actions:
 		if action.get("action") == HubText.ACTION_FIT and action.get("id") == "needle_gun":
@@ -89,6 +90,7 @@ func test_pressing_the_move_row_moves_the_weapon() -> String:
 	_to_page(hub, HubConfig.FIT)
 	if hub.model.fit("primary[0]", "needle_gun") != "":
 		return "mount refused"
+	hub.move(0)  # Changed from outside the hub text: its kept rows are read again (#2584).
 	hub.move(-1000)
 	for i: int in 200:
 		if hub.selected().get("action") == HubText.ACTION_MOVE:
