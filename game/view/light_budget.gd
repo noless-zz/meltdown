@@ -69,8 +69,10 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	advance(delta, camera.global_position if camera != null else Vector3.ZERO)
+	ViewPartTimes.lap(&"light_budget")
 
 
 ## Applies the look file at `path`. A missing or rejected file keeps the
