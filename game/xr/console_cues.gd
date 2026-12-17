@@ -10,7 +10,9 @@ extends RefCounted
 ## - a component pickup on the Carried read-out with its kind and new count
 ##   ("+1 Circuit Shards: 3"), never on Hold;
 ## - a part leaving the hold on the Held read-out, saying why: slotted,
-##   replaced or dumped; a part arriving says it was picked up.
+##   replaced or dumped; a part arriving says it was picked up;
+## - the alarm chime (#2540) on the Alarm read-out, saying what the step it
+##   sounds for means ("Noise woke the mine"), for the look's alarm seconds.
 ##
 ## Each cue stays `cue_seconds` and draws its value in `cue_color`; a newer
 ## cue on the same line restarts it. Words, time and colour are data
@@ -32,6 +34,8 @@ var started: Array[String] = []
 var started_count: int = 0
 ## Where the acceptance step now flying began (`AcceptancePickupCounts`).
 var step_mark: int = 0
+## Alarm chimes heard since built, each one cue on the Alarm read-out (#2540).
+var alarm_heard: int = 0
 
 
 ## `p_look` defaults to the shipped file.
@@ -58,6 +62,16 @@ func take(messages: HoldMessages, tally: StatusPanelTally, delta: float) -> void
 			.replace("{count}", str(tally.carried.get(kind, 0))))
 
 
+## Starts the Alarm read-out's line for each alarm chime in `events`, one
+## advance's events: the chime is the `ALARM_RAISED` cue (`SoundCues`), and
+## its `magnitude` is the alarm step just reached (#2540, RUN-6, AUD-3).
+func hear(events: Array[SimEvent]) -> void:
+	for event: SimEvent in events:
+		if event.kind == SimEvent.Kind.ALARM_RAISED:
+			alarm_heard += 1
+			_start(CockpitReadout.ALARM, look.alarm.line_for(event.magnitude), look.alarm.seconds)
+
+
 ## The cues started after `mark` (an earlier `started_count`) that the log
 ## still holds, oldest first.
 func since(mark: int) -> Array[String]:
@@ -82,9 +96,9 @@ func text_of(kind: String) -> String:
 	return texts.get(kind, "") if is_cued(kind) else ""
 
 
-func _start(kind: String, words: String) -> void:
+func _start(kind: String, words: String, seconds: float = -1.0) -> void:
 	texts[kind] = words
-	seconds_left[kind] = look.cue_seconds
+	seconds_left[kind] = seconds if seconds > 0.0 else look.cue_seconds
 	started.append("%s: %s" % [kind, words])
 	started_count += 1
 	while started.size() > look.max_logged:

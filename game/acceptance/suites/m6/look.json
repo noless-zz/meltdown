@@ -127,6 +127,12 @@
 			"expected_hash": 2077032182
 		},
 		{
+			"id": "console_alarm",
+			"replay": "res://acceptance/replays/bot_g2_escape_alarm.replay",
+			"checks": ["final_hash", "console_alarm", "no_script_errors"],
+			"expected_hash": 2117591122
+		},
+		{
 			"id": "skin_from_storage",
 			"replay": "res://acceptance/replays/frame_budget_flight.replay",
 			"checks": ["final_hash", "skin_from_storage", "no_script_errors"],

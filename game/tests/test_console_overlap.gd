@@ -70,6 +70,15 @@ static func _values(turn: int) -> ConsoleReadoutValues:
 	values.countdown = 59.0 * 60.0 + 59.0
 	var lines: Array[String] = [CockpitReadout.HELD, CockpitReadout.CARRIED, CockpitReadout.MINERS]
 	values.cued[lines[turn % lines.size()]] = "cue"
+	# The Alarm read-out (#2540) takes each of its words in turn, its chime's
+	# lines among them, so the widest is measured too.
+	var words: ConsoleAlarmWords = ConsoleCueLook.load_file().alarm
+	var alarm_lines: Array[String] = words.every_line(2)
+	values.alarm_steps = 2
+	values.alarm_step = turn % 3
+	values.alarm_text = words.step_words(values.alarm_step, 2)
+	if turn % 2 == 1:
+		values.cued[CockpitReadout.ALARM] = alarm_lines[turn % alarm_lines.size()]
 	return values
 
 
@@ -102,6 +111,8 @@ func test_no_read_out_draws_a_word_line_longer_than_the_text_limit() -> String:
 	var spec: CockpitSpec = _spec("open")
 	var readouts: ConsoleReadouts = ConsoleReadouts.new(spec.readouts)
 	var limit: int = readouts.look.text_limit()
+	# The Alarm read-out's wider plate holds its own, longer limit (#2540).
+	var alarm_limit: int = ConsoleCueLook.load_file().alarm.text_limit
 	var problem: String = ""
 	for turn: int in _turns():
 		readouts.show_values(_values(turn))
@@ -110,8 +121,9 @@ func test_no_read_out_draws_a_word_line_longer_than_the_text_limit() -> String:
 			for label: Label3D in readouts.face_view(index).count_labels():
 				lines.append(label.text)
 			for line: String in lines:
-				if problem == "" and line.length() > limit:
-					problem = "%s draws \"%s\", over %d characters" % [readouts.readouts[index].id, line, limit]
+				var most: int = alarm_limit if readouts.readouts[index].shows == CockpitReadout.ALARM else limit
+				if problem == "" and line.length() > most:
+					problem = "%s draws \"%s\", over %d characters" % [readouts.readouts[index].id, line, most]
 	readouts.free()
 	return problem
 
@@ -171,14 +183,14 @@ func test_the_measure_reads_a_built_console_and_leaves_a_hidden_countdown_out() 
 	var found: Array[Dictionary] = ConsoleBoxes.boxes(gauges, readouts)
 	gauges.free()
 	readouts.free()
-	# An empty console: each read-out but the countdown is a plate, a caption
-	# and the empty icon, and the miners' "0" beside its icon.
-	var want: int = spec.instruments.size() * 4 + (spec.readouts.size() - 1) * 3 + 1
+	# An empty console: each read-out but the countdown and the alarm (#2540)
+	# is a plate, a caption and the empty icon, and the miners' "0" beside its icon.
+	var want: int = spec.instruments.size() * 4 + (spec.readouts.size() - 2) * 3 + 1
 	if found.size() != want:
 		return "%d boxes measured, want %d" % [found.size(), want]
 	for box: Dictionary in found:
-		if box["owner"] == "countdown":
-			return "the hidden countdown was measured"
+		if box["owner"] == "countdown" or box["owner"] == "alarm":
+			return "the hidden %s was measured" % box["owner"]
 		var rect: Rect2 = box["rect"]
 		if rect.size.x <= 0.0 or rect.size.y <= 0.0 or rect.position.y > -20.0:
 			return "%s %s measures %s" % [box["owner"], box["part"], rect]
