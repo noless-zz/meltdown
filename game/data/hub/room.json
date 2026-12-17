@@ -41,10 +41,6 @@
 		{"id": "log_billboard", "shape": "box", "size_m": [0.04, 1.4, 1.8], "position_m": [-3.47, 0.3, -1.6], "material": "board"},
 		{"id": "hangar_door", "shape": "box", "size_m": [1.4, 2.2, 0.06], "position_m": [1.6, -0.1, 1.67], "material": "door"},
 		{"id": "tavern_doorway", "shape": "frame", "size_m": [1.2, 2.2, 0.3], "position_m": [-3.55, -0.1, 0.7], "rotation_deg": [0.0, 90.0, 0.0], "material": "beam"},
-		{"id": "tavern_bar", "shape": "box", "size_m": [0.6, 1.05, 2.6], "position_m": [-8.9, -0.675, -0.9], "material": "wood"},
-		{"id": "tavern_table_0", "shape": "cylinder", "size_m": [0.9, 0.05, 0.9], "position_m": [-4.6, -0.45, -1.8], "material": "wood"},
-		{"id": "tavern_table_1", "shape": "cylinder", "size_m": [0.9, 0.05, 0.9], "position_m": [-5.6, -0.45, -0.3], "material": "wood"},
-		{"id": "tavern_table_2", "shape": "cylinder", "size_m": [0.9, 0.05, 0.9], "position_m": [-4.8, -0.45, 1.2], "material": "wood"},
 		{"id": "lamp_key", "shape": "box", "size_m": [0.5, 0.05, 0.5], "position_m": [-1.6, 1.97, -0.6], "material": "lamp"},
 		{"id": "lamp_ship", "shape": "box", "size_m": [0.4, 0.05, 0.4], "position_m": [1.6, 1.97, -2.0], "material": "lamp"},
 		{"id": "lamp_bench", "shape": "cylinder", "size_m": [0.18, 0.04, 0.18], "position_m": [3.0, 0.62, -2.2], "material": "lamp"}
@@ -122,13 +118,7 @@
 		{"id": "hangar_door_post_right", "shape": "box", "size_m": [0.16, 2.36, 0.12], "position_m": [2.38, -0.02, 1.64], "material": "beam"},
 		{"id": "hangar_door_head", "shape": "box", "size_m": [1.72, 0.16, 0.12], "position_m": [1.6, 1.08, 1.64], "material": "beam"},
 		{"id": "hangar_door_stripe", "shape": "box", "size_m": [1.4, 0.12, 0.01], "position_m": [1.6, -0.9, 1.635], "material": "marking"},
-		{"id": "hangar_door_buttons", "shape": "box", "size_m": [0.22, 0.5, 0.04], "position_m": [0.5, 0.0, 1.66], "material": "cradle"},
-		{"id": "tavern_table_post_0", "shape": "cylinder", "size_m": [0.1, 0.7, 0.1], "position_m": [-4.6, -0.85, -1.8], "material": "beam"},
-		{"id": "tavern_table_post_1", "shape": "cylinder", "size_m": [0.1, 0.7, 0.1], "position_m": [-5.6, -0.85, -0.3], "material": "beam"},
-		{"id": "tavern_table_post_2", "shape": "cylinder", "size_m": [0.1, 0.7, 0.1], "position_m": [-4.8, -0.85, 1.2], "material": "beam"},
-		{"id": "tavern_bar_shelf_low", "shape": "box", "size_m": [0.25, 0.03, 2.4], "position_m": [-9.45, 0.1, -0.9], "material": "crate"},
-		{"id": "tavern_bar_shelf_high", "shape": "box", "size_m": [0.25, 0.03, 2.4], "position_m": [-9.45, 0.6, -0.9], "material": "crate"},
-		{"id": "tavern_bar_rail", "shape": "cylinder", "size_m": [0.05, 2.6, 0.05], "position_m": [-8.55, -1.05, -0.9], "rotation_deg": [90, 0, 0], "material": "beam"}
+		{"id": "hangar_door_buttons", "shape": "box", "size_m": [0.22, 0.5, 0.04], "position_m": [0.5, 0.0, 1.66], "material": "cradle"}
 	],
 	"lights": [
 		{"role": "key", "type": "spot", "position_m": [-1.6, 1.9, -0.6], "aim_m": [0.2, -1.2, -3.6], "angle_deg": 45.0, "color": [1.0, 0.9, 0.78], "energy": 4.0, "range_m": 9.0},
@@ -137,17 +127,15 @@
 		{"role": "ship", "type": "spot", "position_m": [-0.8, 1.9, -5.1], "aim_m": [0.0, -0.4, -3.3], "angle_deg": 30.0, "color": [0.65, 0.8, 1.0], "energy": 4.0, "range_m": 5.0},
 		{"role": "practical", "position_m": [0.0, -0.85, -0.7], "color": [0.4, 0.85, 0.95], "energy": 0.35, "range_m": 1.4},
 		{"role": "practical", "position_m": [0.0, -1.0, -3.3], "color": [1.0, 0.6, 0.2], "energy": 0.8, "range_m": 2.5},
-		{"role": "practical", "position_m": [3.0, 0.55, -2.2], "color": [1.0, 0.85, 0.65], "energy": 0.8, "range_m": 2.5},
-		{"role": "practical", "position_m": [-6.6, 1.2, -1.8], "color": [1.0, 0.75, 0.45], "energy": 1.6, "range_m": 5.8}
+		{"role": "practical", "position_m": [3.0, 0.55, -2.2], "color": [1.0, 0.85, 0.65], "energy": 0.8, "range_m": 2.5}
 	],
 	"side_rooms": [
-		{"id": "tavern", "wall": "left", "along_m": -1.8, "size_m": [6.0, 2.8, 7.0], "doorway": "tavern_doorway"}
+		{"id": "tavern", "wall": "left", "layout": "hall", "doorway": "tavern_doorway"}
 	],
 	"floor_areas": [
 		{"id": "main_back", "room": "main", "rect_m": [-3.5, -0.6, 2.9, 1.7]},
 		{"id": "main_bench", "room": "main", "rect_m": [1.95, -4.6, 2.55, -0.6]},
-		{"id": "tavern_doorway", "room": "tavern_doorway", "rect_m": [-3.6, 0.2, -3.5, 1.2]},
-		{"id": "tavern", "room": "tavern", "rect_m": [-9.6, -5.3, -3.6, 1.7]}
+		{"id": "tavern_doorway", "room": "tavern_doorway", "rect_m": [-3.6, 0.2, -3.5, 1.2]}
 	],
 	"stations": [
 		{"id": "crew", "label": "Crew", "position_m": [-0.996, -0.55, -0.836], "skin": true},

@@ -215,7 +215,7 @@ func test_bad_files_are_refused_with_the_field_named() -> String:
 	var room: HubRoomSpec = HubRoomSpec.load_shipped()
 	var room_cases: Array[Array] = [
 		[func(d: Dictionary) -> void: d["seats"][0]["face"] = "tavern_table_9", "seats[0].face"],
-		[func(d: Dictionary) -> void: d["seats"][1]["position_m"] = [-20.0, 0.0], "seats[1]"],
+		[func(d: Dictionary) -> void: d["seats"][1]["position_m"] = [-29.0, 0.0], "seats[1]"],
 		[func(d: Dictionary) -> void: d["standing"]["areas"][0]["floor_area"] = "cellar", "standing.areas[0].floor_area"],
 		[func(d: Dictionary) -> void: d["standing"]["gather_around"] = ["piano"], "standing.gather_around"],
 		[func(d: Dictionary) -> void: d["min_places"] = 400, "min_places"],
