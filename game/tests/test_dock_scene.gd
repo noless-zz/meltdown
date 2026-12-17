@@ -51,8 +51,9 @@ func test_the_shipped_look_loads_and_keeps_preset_1_still() -> String:
 	var look: Dictionary = DockScene.load_file()
 	if look.has("error"):
 		return "the shipped dock scene is rejected: %s" % look["error"]
-	if float(look["min_seconds"]) != 2.0 or float(look["flight_seconds"]) != 4.0:
-		return "the shipped times are %s s least and %s s flight, the issue asks 2 and 4" % [
+	# #2543 shortened the flight to the least time, so the clamps are shut before the scene can end.
+	if float(look["min_seconds"]) != 2.0 or float(look["flight_seconds"]) != 2.0:
+		return "the shipped times are %s s least and %s s flight, #2543 asks 2 and 2" % [
 			look["min_seconds"], look["flight_seconds"]]
 	var dock: DockScene = DockScene.new(look)
 	var result: String = ""
