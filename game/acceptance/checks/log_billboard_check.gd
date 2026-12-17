@@ -14,8 +14,9 @@ extends RefCounted
 ## `log_billboard` prop must carry the Logbook: one gauge per counter, each
 ## reading the hub text's `log_board()` number and caption, nothing selected,
 ## and every letter on it at least #1359's least angle and pixels from the
-## Logbook's standing spot (`HubLogBillboard.problem`). Two frames are saved
-## beside the replay screenshots: `<step id>_spot.png` from the Logbook's spot
+## billboard's reading spot (`HubPlaces.billboard_spot`, where the Logbook's
+## place stood before #2529 removed its station; `HubLogBillboard.problem`).
+## Two frames are saved beside the replay screenshots: `<step id>_spot.png` from that spot
 ## and `<step id>_seat.png` from the seat, both looking at the board (skipped
 ## on a headless display, never failing the step). Whether it reads at a
 ## glance stays a headset check.
@@ -54,7 +55,7 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 
 
 ## Whether the open base's billboard carries the whole Logbook, readable from
-## the Logbook's spot, saving the two frames; [result, message].
+## its reading spot, saving the two frames; [result, message].
 static func judge_board(runner: AcceptanceRunner, step_id: String, hub: HubWiring, measurements: Dictionary) -> Array:
 	if hub.stations == null or hub.stations.billboard == null:
 		return [AcceptanceReport.RESULT_FAIL, "the base has no Logbook billboard"]
@@ -76,10 +77,9 @@ static func judge_board(runner: AcceptanceRunner, step_id: String, hub: HubWirin
 		if gauges[i].get_node_or_null(HubLogFigure.SELECTED) != null:
 			return [AcceptanceReport.RESULT_FAIL, "gauge %d is framed as selected" % i]
 	var places: HubPlaces = HubPlaces.load_for(room.spec)
-	if places.error != "" or places.index_of(HubBoard.LOG_STATION) < 0:
-		return [AcceptanceReport.RESULT_FAIL, "the Logbook has no place: %s" % places.error]
-	var spot: Vector2 = places.places[places.index_of(HubBoard.LOG_STATION)]["spot"]
-	var eye: Vector3 = Vector3(spot.x, 0.0, spot.y)
+	if places.error != "" or not places.has_billboard_spot:
+		return [AcceptanceReport.RESULT_FAIL, "the billboard has no reading spot: %s" % places.error]
+	var eye: Vector3 = places.billboard_eye()
 	var smallest: float = INF
 	for size: Dictionary in board.label_sizes(room, eye):
 		smallest = minf(smallest, float(size["deg"]))

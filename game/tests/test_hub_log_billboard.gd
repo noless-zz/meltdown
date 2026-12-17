@@ -5,7 +5,7 @@ extends RefCounted
 ## face, shows every counter's gauge and figures at once with nothing selected,
 ## reads the Logbook's gauges (#1558; the only place they hang since #1827), stays the same whatever
 ## the stick and A do, and its smallest letters read at #1359's least angle
-## from the Logbook's standing spot.
+## from the billboard's reading spot (the Logbook's old place, #2529).
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 
@@ -30,10 +30,10 @@ static func _labels(spot: Node) -> Array[String]:
 	return out
 
 
+## Where the billboard is read: the Logbook's place until its station went
+## (#2529), kept in the places file as the billboard's reading spot.
 static func _logbook_eye(room: HubRoom) -> Vector3:
-	var places: HubPlaces = HubPlaces.load_for(room.spec)
-	var spot: Vector2 = places.places[places.index_of(HubBoard.LOG_STATION)]["spot"]
-	return Vector3(spot.x, 0.0, spot.y)  # The eye at a place keeps the seat's height.
+	return HubPlaces.load_for(room.spec).billboard_eye()  # The eye keeps the seat's height.
 
 
 func test_the_board_hangs_on_the_billboard_prop_facing_the_room_at_its_size() -> String:
@@ -140,7 +140,7 @@ func test_the_stick_and_a_change_nothing_on_the_board() -> String:
 	var before: Dictionary = stations.billboard.shown.duplicate(true)
 	var first: Node = stations.billboard.gauges()[0]
 	var result: String = ""
-	Stations._use(stations, HubBoard.LOG_STATION)
+	Stations._use(stations, HubBoard.CREW_STATION)
 	for action: String in [DevMenuModel.DOWN, DevMenuModel.DOWN, DevMenuModel.UP, DevMenuModel.CONFIRM, DevMenuModel.LEFT,
 			DevMenuModel.RIGHT, DevMenuModel.RIGHT]:
 		Stations._tap(stations, action)
