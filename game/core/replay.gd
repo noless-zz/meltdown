@@ -54,7 +54,7 @@ extends ReplayBoxes
 ##     components {"pickup_reach":2.5}
 ##     rescue {"hold_seconds":2.0,"miners":[...],...}
 ##                              optional (version 18): `ReplayRulesLine`
-##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; pods (30) `ReplayPodsLine`; a reactor grant in `components` is 23, repairs 26
+##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; pods (30) `ReplayPodsLine`; a reactor grant in `components` is 23, repairs 26, a drop spread 31
 ##     inputs                   end of header
 ##     0 0 -1000 0 250 0 1 0 1 0 0
 ##                              one line per tick: thrust x y z, turn x y z,
@@ -75,7 +75,7 @@ extends ReplayBoxes
 ## Blank lines and lines starting with `#` are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 30
+const FORMAT_VERSION: int = 31
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1
