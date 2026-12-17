@@ -16,6 +16,7 @@ static func apply_controls(main: MainScene, values: Dictionary) -> void:
 	var destroyed: DestroyedWiring = main.destroyed
 	var session: LocalSession = main.session
 	values = main.hub.read(destroyed.escape.read(main.checklist.read(dev_menu.read(values))))  # An open menu or panel takes the controls.
+	values = main.remarks.read(values)  # The remark chord's stick clicks fly nothing (#2548).
 	values = main.voice.hold(values, main.scheme.is_gripped())  # Grips held to talk in co-op fly nothing (#2310).
 	var buttons: Dictionary = flight_test.read_buttons(values.get("buttons", {}), ResetHold.is_held(values))
 	if main.comfort.read_label_button(buttons):
@@ -75,6 +76,7 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 	main.combat.update(session, main.get_node_or_null("XRRig/Camera") as Node3D, main.status_panel, delta_seconds, hub.is_open(), main.level_start.run)
 	ViewPartTimes.begin()  # `combat.update` laps its own parts.
 	main.voice.update(session)
+	main.remarks.update(session, RemarkWiring.level_text(main.level_start), dev_menu.where.place())  # View only (ARC-3).
 	main.away.update(session)
 	main.get_node("XRRig").pickup_hint = main.pickup_hint.is_due(session.current_ship(), session.current_salvage())  # View only.
 	ViewPartTimes.lap(&"voice_and_hints")
