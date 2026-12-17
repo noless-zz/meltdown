@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## The Fitting Bay on the ship itself (#1776, CRF-4, CRF-5, CMB-1, CRW-2,
-## MP-2): every weapon and utility slot is a mount the hub text names for the
+## MP-2): every slot the bay lists, weapon, utility and part (#2532), is a
+## mount the hub text names for the
 ## cradle ship, marked at the bay, the selected slot ringed, and pointing at a
 ## mount selects that slot's row, so the list and the fit are the bay's own.
 ## The mounts' places are the ship look's (`test_ship_look_mounts.gd`); their
@@ -17,20 +18,46 @@ static func _mount(drawing: Dictionary, slot: String) -> Dictionary:
 	return {}
 
 
-func test_every_weapon_and_utility_slot_is_a_mount_and_no_part_slot_is() -> String:
+## Every slot the Fitting Bay lists is a mount, the part slots included (#2532).
+func test_every_slot_the_bay_lists_is_a_mount() -> String:
 	var hub: HubText = Bay._built_hub()
 	var drawing: Dictionary = hub.ship_mounts()
 	var want: Array[String] = []
 	for slot: Dictionary in hub.model.fit_slots():
-		if HubFitMounts.KINDS.has(slot["kind"]):
-			want.append(slot["slot"])
+		want.append(slot["slot"])
 	var got: Array[String] = []
 	for mount: Dictionary in drawing["mounts"]:
 		got.append(mount["slot"])
 	if got != want:
-		return "mounts %s, the ship's weapon and utility slots %s" % [got, want]
-	if want.size() != 2 + 2 + int(hub.model.ship_data.get(ShipTuning.UTILITY_SLOTS_KEY, 0)):
-		return "the ship has %d weapon and utility slots" % want.size()
+		return "mounts %s, the bay's slots %s" % [got, want]
+	if want.size() != 2 + 2 + int(hub.model.ship_data.get(ShipTuning.UTILITY_SLOTS_KEY, 0)) + Fitting.PART_KEYS.size():
+		return "the ship has %d slots" % want.size()
+	for kind: String in Fitting.PART_KEYS:
+		if not HubFitMounts.KINDS.has(kind):
+			return "part slot %s has no mount kind" % kind
+	return ""
+
+
+## A filled mount names its item, so the ship draws that item's piece (#2532).
+func test_a_filled_part_slot_names_its_item() -> String:
+	var hub: HubText = Bay._built_hub()
+	if _mount(hub.ship_mounts(), "hull")["filled"]:
+		return "an empty hull slot shows a piece"
+	var plating: String = _part(hub, "hull")
+	if plating == "":
+		return "the bay's hub builds no hull part"
+	var problem: String = hub.model.fit("hull", plating)
+	var mount: Dictionary = _mount(hub.ship_mounts(), "hull")
+	if problem != "" or not mount["filled"] or mount["item"] != plating:
+		return "fitting %s in hull (%s): %s" % [plating, problem, mount]
+	return ""
+
+
+## An upgrade of part kind `kind` the hub's profile has built, or "".
+static func _part(hub: HubText, kind: String) -> String:
+	for id: String in hub.model.crafted():
+		if hub.model.tree.get_upgrade(id).kind == kind:
+			return id
 	return ""
 
 
@@ -78,8 +105,8 @@ func test_pointing_at_a_mount_selects_its_slot_and_rings_it() -> String:
 			ringed.append(mount["slot"])
 	if ringed != ["secondary[0]"]:
 		return "ringed on the ship: %s" % [ringed]
-	if hub.point_mount("shield") != "":
-		return "a part slot was pointed at as a mount"
+	if hub.point_mount("armour") != "":
+		return "a slot the ship has not was pointed at as a mount"
 	return ""
 
 

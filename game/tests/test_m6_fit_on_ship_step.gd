@@ -66,8 +66,8 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
-		if measured.get("crafted", "") == "" or int(measured.get("marks", 0)) < 6 \
-				or measured.get("pointed", "") != "secondary[0]" or int(measured.get("guns_pointed", 0)) != 4:
+		if measured.get("crafted", "") == "" or int(measured.get("marks", 0)) < 9 \
+				or measured.get("pointed", "") != "secondary[0]" or int(measured.get("slots_pointed", 0)) != 7:
 			problem = "the step measured %s" % measured
 	var check: GDScript = load(CHECK_SCRIPT)
 	for path: String in [check.PROFILE_FILE, check.FITTING_FILE]:
