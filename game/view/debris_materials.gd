@@ -11,10 +11,11 @@ extends RefCounted
 ## held shell stay plain materials no pack reaches, so a coming danger and a
 ## cave-in that did not come down look the same under every pack (SKN-2).
 ##
-## Those three hazard materials are outlined in the one warning colour of
-## `res://view/hazard_look.json` (`HazardLook`, #2442): the rock and the fire
-## at their silhouette, the slab, which also draws a shut blast door, along its
-## box edges. Still one material per state, so the outline adds no material,
+## The fallen rock and the slab, which also draws a shut blast door, are
+## outlined in the one warning colour of `res://view/hazard_look.json`
+## (`HazardLook`, #2442): the rock at its silhouette, the slab along its box
+## edges. The burning fire is not (#2564): only what blocks the ship is
+## outlined. Still one material per state, so the outline adds no material,
 ## draw call or light however many pieces fall (GFX-4); it is steady (CMF-3).
 
 var solid: HazardSkin
@@ -35,11 +36,13 @@ func _init() -> void:
 	outline(HazardLook.load_or_fallback())
 
 
-## Outlines the rock, the slab and the fire with `hazard_look` (`HazardLook`).
+## Outlines the rock and the slab with `hazard_look` (`HazardLook`). The fire
+## gets the colour but no glow (#2564): outlined means it blocks you, a glow
+## without a rim means you can fly through and it burns. One rule to learn.
 func outline(hazard_look: Dictionary) -> void:
 	for material: HazardSkin in hazard_materials():
 		material.outline_color = hazard_look["outline_color"]
-		material.outline_energy = float(hazard_look["outline_energy"])
+		material.outline_energy = 0.0 if material == fire else float(hazard_look["outline_energy"])
 		material.outline_rim = float(hazard_look["rim_width"])
 		material.outline_edge_m = float(hazard_look["edge_width_m"])
 		material.outline_box = material == slab
@@ -62,12 +65,14 @@ func paint(look: Dictionary, fire_tick: int) -> void:
 	_paint(fire, look["fire_color"], DebrisLook.fire_energy_at(look, fire_tick),
 		float(look["fire_alpha"]))
 	fire.energy_floor = DebrisLook.fire_energy_floor(look)
+	fire.flame_rise = DebrisLook.fire_rise_at(look, fire_tick)
 
 
 ## Sets the fire glow for `tick` only; the flicker follows the simulation tick,
 ## never the clock (CMF-8).
 func flicker_fire(look: Dictionary, tick: int) -> void:
 	fire.emission_energy_multiplier = DebrisLook.fire_energy_at(look, tick)
+	fire.flame_rise = DebrisLook.fire_rise_at(look, tick)
 
 
 func _new_material(see_through: bool) -> StandardMaterial3D:

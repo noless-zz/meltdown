@@ -86,10 +86,15 @@ func _check_pair(view: DebrisView, want: DebrisView.EntryState) -> String:
 		return "states %d and %d, expected %d" % [view.entry_state(0), view.entry_state(1), want]
 	if sphere.visible != (want != DebrisView.EntryState.HIDDEN) or slab.visible != sphere.visible:
 		return "visible %s and %s" % [sphere.visible, slab.visible]
-	if not sphere.mesh is SphereMesh or view.entry_is_box(0):
-		return "the sphere entry is not drawn as a sphere"
-	if not slab.mesh is BoxMesh or not view.entry_is_box(1):
-		return "the box entry is not drawn as a slab"
+	# Fallen, a sphere is a heap of rubble and a box a framed door (#2564);
+	# before that they warn as a plain sphere and box.
+	var fallen: bool = want == DebrisView.EntryState.SOLID
+	var round_mesh: bool = view.meshes().rubble.has(sphere.mesh) if fallen else sphere.mesh is SphereMesh
+	if not round_mesh or view.entry_is_box(0):
+		return "the sphere entry is not drawn as a sphere or a heap"
+	var box_mesh: bool = view.meshes().doors.has(slab.mesh) if fallen else slab.mesh is BoxMesh
+	if not box_mesh or not view.entry_is_box(1):
+		return "the box entry is not drawn as a slab or a door"
 	if absf(view.entry_radius(0) - 2.0) > EPSILON:
 		return "sphere radius %s, expected 2" % view.entry_radius(0)
 	if not view.entry_size(1).is_equal_approx(DOOR):
@@ -128,7 +133,8 @@ func test_without_sizes_every_entry_stays_a_sphere() -> String:
 		snapshot[SessionSnapshots.DEBRIS_SECONDS])
 	var result: String = ""
 	for index: int in view.entry_count():
-		if view.entry_is_box(index) or not view.entry(index).mesh is SphereMesh:
+		var mesh: Mesh = view.entry(index).mesh
+		if view.entry_is_box(index) or not (mesh is SphereMesh or view.meshes().rubble.has(mesh)):
 			result = "entry %d is not a sphere without a sizes array" % index
 	view.free()
 	return result

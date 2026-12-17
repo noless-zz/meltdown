@@ -67,7 +67,8 @@ static func _is_hazard(view: DebrisView, index: int) -> bool:
 
 
 ## Criterion 1: each hazard kind wears the outline in the file's colour and glow,
-## a slab along its edges and a round piece at its silhouette.
+## a slab along its edges and a round piece at its silhouette; since #2564 a
+## burning fire, which the ship can fly through, has no outline glow.
 func test_every_hazard_kind_is_outlined_in_the_file_colour() -> String:
 	var look: Dictionary = _look()
 	if look.has("error"):
@@ -90,7 +91,10 @@ func test_every_hazard_kind_is_outlined_in_the_file_colour() -> String:
 				or material.outline_color != look["outline_color"]:
 			problem = "entry %d is outlined in %s, the file says %s" % [index,
 					material.get_shader_parameter("outline_color"), look["outline_color"]]
-		elif not is_equal_approx(float(material.get_shader_parameter("outline_energy")), float(look["outline_energy"])):
+		elif is_fire and float(material.get_shader_parameter("outline_energy")) != 0.0:
+			# Outlined means it blocks you; a fire does not (#2564).
+			problem = "fire entry %d is outlined; only what blocks the ship is" % index
+		elif not is_fire and not is_equal_approx(float(material.get_shader_parameter("outline_energy")), float(look["outline_energy"])):
 			problem = "entry %d's outline glows %s, the file says %s" % [index,
 					material.get_shader_parameter("outline_energy"), look["outline_energy"]]
 		elif not is_equal_approx(float(material.get_shader_parameter("outline_rim")), float(look["rim_width"])) \
