@@ -11,7 +11,7 @@ const TreeView: GDScript = preload("res://tests/test_hub_tree_view.gd")
 const View: GDScript = preload("res://tests/test_hub_fitting_view.gd")
 const TEMPLATE_FILES: Array[String] = ["res://xr/hub_station_template.gd", "res://xr/hub_item_card_view.gd",
 	"res://xr/hub_card_words.gd", "res://xr/hub_station_list.gd", "res://xr/hub_list_measure.gd",
-	"res://xr/hub_card_costs.gd", "res://xr/hub_card_panel.gd"]
+	"res://xr/hub_card_costs.gd", "res://xr/hub_card_panel.gd", "res://xr/hub_card_lay.gd"]
 
 
 static func _kinds(card: HubItemCardView) -> Array[String]:
@@ -82,9 +82,30 @@ func test_a_card_without_costs_says_its_needs_and_have_rows_in_words() -> String
 
 ## "Nothing new in the template's code for one station: differences are data."
 func test_the_template_code_names_no_station() -> String:
-	for path: String in TEMPLATE_FILES:
+	return _station_scan(_sources(TEMPLATE_FILES))
+
+
+## #2534: the scan reads the files it is given, so a station name slipped into
+## the card's lay file (split out by #2489) must fail it.
+func test_the_station_scan_catches_a_station_named_in_the_lay_file() -> String:
+	var sources: Dictionary = _sources(TEMPLATE_FILES)
+	sources["res://xr/hub_card_lay.gd"] += "\nvar slipped: Variant = HubCraftTree\n"
+	if not _station_scan(sources).contains("hub_card_lay.gd names HubCraft"):
+		return "a lay file naming HubCraftTree passed the scan: \"%s\"" % _station_scan(sources)
+	return ""
+
+
+static func _sources(paths: Array[String]) -> Dictionary:
+	var sources: Dictionary = {}
+	for path: String in paths:
+		sources[path] = FileAccess.get_file_as_string(path)
+	return sources
+
+
+static func _station_scan(sources: Dictionary) -> String:
+	for path: String in sources:
 		var code: PackedStringArray = PackedStringArray()
-		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+		for line: String in str(sources[path]).split("\n"):
 			if not line.strip_edges().begins_with("#"):  # Comments may say which station came first.
 				code.append(line)
 		var source: String = "\n".join(code)

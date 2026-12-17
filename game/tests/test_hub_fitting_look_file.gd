@@ -8,7 +8,8 @@ extends RefCounted
 
 const Picture: GDScript = preload("res://tests/test_hub_fitting_picture.gd")
 const XR_FILES: Array[String] = ["res://xr/hub_fitting_picture.gd", "res://xr/hub_fitting_fill.gd",
-	"res://xr/hub_fitting_look.gd", "res://xr/hub_item_card_view.gd", "res://xr/hub_card_words.gd"]
+	"res://xr/hub_fitting_look.gd", "res://xr/hub_item_card_view.gd", "res://xr/hub_card_words.gd",
+	"res://xr/hub_card_lay.gd"]
 
 
 func test_the_look_file_is_read_and_a_bad_one_is_named() -> String:
@@ -46,8 +47,27 @@ func test_the_fill_keeps_the_ships_stretch_within_the_look_files() -> String:
 
 
 func test_the_picture_files_write_nothing_and_read_no_comfort() -> String:
+	var sources: Dictionary = {}
 	for path: String in XR_FILES:
-		var source: String = FileAccess.get_file_as_string(path)
+		sources[path] = FileAccess.get_file_as_string(path)
+	return _comfort_scan(sources)
+
+
+## #2534: the scan reads the files it is given, so comfort read in the card's
+## lay file (split out by #2489) must fail it.
+func test_the_comfort_scan_catches_a_banned_word_in_the_lay_file() -> String:
+	var sources: Dictionary = {}
+	for path: String in XR_FILES:
+		sources[path] = FileAccess.get_file_as_string(path)
+	sources["res://xr/hub_card_lay.gd"] += "\nvar slipped: Variant = ComfortSettings\n"
+	if not _comfort_scan(sources).contains("hub_card_lay.gd names ComfortSettings"):
+		return "a lay file naming ComfortSettings passed the scan: \"%s\"" % _comfort_scan(sources)
+	return ""
+
+
+static func _comfort_scan(sources: Dictionary) -> String:
+	for path: String in sources:
+		var source: String = sources[path]
 		if source.split("\n").size() > 300:
 			return "%s has more than 300 lines" % path
 		for banned: String in ["Profile", "Fitting.", "ComfortSettings", "Input.", "HubModel"]:
