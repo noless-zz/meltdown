@@ -57,6 +57,8 @@ var measure_seconds: float = 0.0
 var samples: Dictionary[String, Array] = {}
 var draw_calls: Array[float] = []
 var clock: Clock = Clock.new()
+## The view update split by view system (#2583).
+var view_parts: AcceptanceViewParts = AcceptanceViewParts.new()
 ## Each measured frame as a row, for the over-budget lines (#1953).
 var over_budget: AcceptanceOverBudgetLog = AcceptanceOverBudgetLog.load_file()
 
@@ -66,6 +68,8 @@ var _seen_frames: int = 0
 var _times: RenderFrameTimes = RenderFrameTimes.new()
 ## The last finished frame's [script, tick, robots] ms, taken when it was drawn.
 var _last: Array[float] = []
+## The last finished frame's view systems, usec by part (`ViewPartTimes`).
+var _last_views: Dictionary[StringName, int] = {}
 var _listening: bool = false
 var _viewport: RID = RID()
 
@@ -81,6 +85,7 @@ func _init(p_settle_seconds: float = 0.0, p_measure_seconds: float = 0.0) -> voi
 func begin(main: Node) -> void:
 	_main = main
 	_attach()
+	ViewPartTimes.set_enabled(true)
 	var tree: SceneTree = main.get_tree() if main != null and main.is_inside_tree() else null
 	if tree == null or _listening:
 		return
@@ -106,7 +111,7 @@ func add_frame(frame_seconds: float) -> void:
 	if _viewport.is_valid():
 		draw_ms = RenderFrameTimes.cpu_ms_of(0.0, 0.0, RenderingServer.get_frame_setup_time_cpu(),
 			RenderingServer.viewport_get_measured_render_time_cpu(_viewport))
-	var parts: Dictionary = add(_last[1], _last[2], _last[0], draw_ms)
+	var parts: Dictionary = add(_last[1], _last[2], _last[0], draw_ms, _last_views)
 	var calls: float = RenderStats.read_draw_calls()
 	if calls >= 0.0:
 		draw_calls.append(calls)
@@ -117,11 +122,13 @@ func add_frame(frame_seconds: float) -> void:
 
 ## Records one frame's parts in ms. `script_ms` is every script's `_process`,
 ## the simulation included; 0 or less means it was not read, as for `draw_ms`.
+## `views` is the frame's view systems in usec, split out of the view update.
 ## Returns the parts recorded, by part name.
-func add(tick_ms: float, robots_ms: float, script_ms: float, draw_ms: float) -> Dictionary:
+func add(tick_ms: float, robots_ms: float, script_ms: float, draw_ms: float, views: Dictionary = {}) -> Dictionary:
 	var parts: Dictionary = {PART_TICK: maxf(tick_ms, 0.0), PART_ROBOTS: maxf(robots_ms, 0.0)}
 	if AcceptanceCpuGpuTimes.reported(script_ms):
 		parts[PART_VIEW] = maxf(script_ms - maxf(tick_ms, 0.0), 0.0)
+		view_parts.add(parts[PART_VIEW], views)
 	if AcceptanceCpuGpuTimes.reported(draw_ms):
 		parts[PART_DRAW] = draw_ms
 	for part: String in parts:
@@ -131,6 +138,7 @@ func add(tick_ms: float, robots_ms: float, script_ms: float, draw_ms: float) -> 
 
 ## Stops timing: the simulation loses its clock and the signals are let go.
 func end() -> void:
+	ViewPartTimes.set_enabled(false)
 	var sim: Sim = _sim()
 	if sim != null and sim.phase_marks == clock:
 		sim.phase_marks = null
@@ -169,6 +177,7 @@ func report(measurements: Dictionary) -> String:
 		measurements["%s_p95" % DRAW_CALLS_KEY] = percentile(draw_calls, 0.95)
 		measurements["%s_max" % DRAW_CALLS_KEY] = draw_calls.max()
 		summary += "; draw calls p95 %d" % int(percentile(draw_calls, 0.95))
+	summary += "; " + view_parts.report(measurements)
 	measurements["cpu_parts_summary"] = summary
 	return summary
 
@@ -203,3 +212,4 @@ func _attach() -> void:
 func _frame_drawn() -> void:
 	var ticked: Array[float] = clock.take()
 	_last = [_times.script_ms(), ticked[0], ticked[1]]
+	_last_views = ViewPartTimes.take()

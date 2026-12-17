@@ -228,6 +228,8 @@ func cull_camera() -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	cull_camera()
 	# Veins and dots dim with the view's own speed (#1715, ARC-3).
 	WallDetailFade.follow_camera(self, delta)
+	ViewPartTimes.lap(&"level_view")
