@@ -14,7 +14,8 @@ extends RefCounted
 ## kind's tier by id) only when the rules are weighted, and (version 23, #1540)
 ## "reactor_grant" only on a level whose reactor grants something, written as
 ## `ReactorGrant.resolved`, and (version 26, #1601) "repairs", each repair
-## kind's hull points by id, only when the rules have any. With it, every robot line
+## kind's hull points by id, only when the rules have any, and (version 31, #2563)
+## "drop_spread", `DropSpread`'s block, only when drops spread. With it, every robot line
 ## carries its type's drop table under "components" too, so the replay drops
 ## exactly what the live run dropped. `rescue` is `MinerRescue`'s data file
 ## plus "miners", the trapped miners in whole millimetres, in level order.
@@ -36,6 +37,8 @@ const GRANT_VERSION: int = 23
 const REPAIRS_KEY: String = "repairs"
 ## First format version whose `components` line may carry repairs (#1601).
 const REPAIRS_VERSION: int = 26
+## First format version whose `components` line may carry a drop spread (#2563).
+const SPREAD_VERSION: int = 31
 
 
 ## The format version `replay.to_text()` writes; an alarm line (#1342), a crew line (#1386) or a pods line (#2392) needs a later one.
@@ -45,6 +48,8 @@ static func format_version(replay: Replay) -> int:
 		version = GRANT_VERSION
 	if replay.component_rules != null and not replay.component_rules.repairs.is_empty():
 		version = REPAIRS_VERSION
+	if replay.component_rules != null and replay.component_rules.spreads():
+		version = SPREAD_VERSION
 	return maxi(maxi(version, ReplayAlarmLine.format_version(replay)),
 		maxi(maxi(ReplayCrewLine.format_version(replay), ReplayRollsLine.format_version(replay)),
 			ReplayPodsLine.format_version(replay)))
@@ -62,6 +67,8 @@ static func lines(replay: Replay) -> PackedStringArray:
 			data[ComponentPickup.GRANT_KEY] = rules.reactor_grant.resolved()
 		if not rules.repairs.is_empty():
 			data[REPAIRS_KEY] = rules.repairs
+		if rules.spreads():
+			data[DropSpread.KEY] = rules.spread.to_data()
 		out.append("components " + JSON.stringify(data, "", true, true))
 	if replay.rescue_rules != null:
 		var miners: Array = []
@@ -120,6 +127,8 @@ static func parse_components(replay: Replay, json_text: String,
 	if data.has(ComponentPickup.GRANT_KEY) and version < GRANT_VERSION:
 		return "components: \"%s\" needs format version %d or later" % [
 				ComponentPickup.GRANT_KEY, GRANT_VERSION]
+	if data.has(DropSpread.KEY) and version < SPREAD_VERSION:
+		return "components: \"%s\" needs format version %d or later" % [DropSpread.KEY, SPREAD_VERSION]
 	var rules: ComponentPickup = ComponentPickup.parse_json(JSON.stringify(data, "", true, true))
 	if rules.error != "":
 		return "components: " + rules.error
