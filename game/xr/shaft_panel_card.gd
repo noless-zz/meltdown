@@ -4,7 +4,13 @@ extends Node3D
 ## One offered shaft on the shaft panel (#1320, RUN-2, GFX-2, ARC-5): a plate,
 ## the shaft's look as a small object of primitives, its short label, and a
 ## gauge per thing it changes, all from `ShaftPanelShapes`. A shaft with no
-## look shows its full label and risk line as text instead, as before.
+## look shows its full label and risk lines as text instead.
+##
+## Over each gauge stands what it means in words (#2566): "more robots
+## (+30%)", "alarm rises 50% faster", from `ShaftPanelLines`, behind a small
+## square, both coloured worse, better or usual, so the cost and the gain read
+## without reading. The words replaced the gauge's name ("Robots") and its
+## "x1.3" value; a gauge with no line keeps its name.
 ##
 ## Everything draws unshaded over the fade quad without depth test, like the
 ## panel's words. Without depth test the order comes from `sorting_offset`:
@@ -15,9 +21,16 @@ const PART_OFFSET: float = 0.1
 const PART_OFFSET_STEP: float = 0.005
 const GAUGE_OFFSET: float = 0.4
 const WORD_OFFSET: float = 0.6
-const VALUE_FONT_SCALE: float = 0.75
 const GAUGE_LABEL_PAD_M: float = 0.02
 const MARK_WIDTH_M: float = 0.004
+## The square before a gauge's words, and its gap from the plate's edge and the words.
+const ICON_M: float = 0.016
+const LINE_INSET_M: float = 0.014
+## Gap between a gauge's words and the gauge under them.
+const LINE_GAP_M: float = 0.003
+## A gauge with words sits this much lower, into the room under the last
+## gauge, so the first words clear the look's label.
+const LINE_ROOM_M: float = 0.012
 
 var _shapes: ShaftPanelShapes
 var _look: Dictionary
@@ -69,15 +82,28 @@ func show_entry(model: ShaftPanelModel, index: int, lit: bool) -> void:
 			_show_gauge(i, gauges[i], color)
 
 
-## The look's label and each gauge's words, for tests: "label", then
-## "<gauge label> <value>" per gauge.
+## The look's label and each gauge's words, for tests: "label", then per
+## gauge its line, or its name when it has none.
 func texts() -> PackedStringArray:
 	var shown: PackedStringArray = PackedStringArray([_label.text])
 	if _detail.visible:
 		shown.append(_detail.text)
 	for nodes: Dictionary in _gauge_nodes:
-		if (nodes["label"] as Label3D).visible:
-			shown.append("%s %s" % [(nodes["label"] as Label3D).text, (nodes["value"] as Label3D).text])
+		for part: String in ["line", "label"]:
+			if (nodes[part] as Label3D).visible:
+				shown.append((nodes[part] as Label3D).text)
+	return shown
+
+
+## Each shown gauge's words and their colour, then the square's colour, for
+## tests: [[text, Color, Color], ...].
+func lines_shown() -> Array[Array]:
+	var shown: Array[Array] = []
+	for nodes: Dictionary in _gauge_nodes:
+		var line: Label3D = nodes["line"]
+		if line.visible:
+			var icon: MeshInstance3D = nodes["icon"]
+			shown.append([line.text, line.modulate, (icon.material_override as StandardMaterial3D).albedo_color])
 	return shown
 
 
@@ -129,12 +155,16 @@ func _new_gauge(index: int) -> Dictionary:
 		"mark": _box("GaugeMark%d" % index, Vector3(MARK_WIDTH_M, height * 1.5, 0.002), Vector3.ZERO,
 			_shapes.colors["mark_color"], GAUGE_OFFSET + 0.1),
 		"label": _word("GaugeLabel%d" % index, _look["detail_font_size"], HORIZONTAL_ALIGNMENT_RIGHT),
-		"value": _word("GaugeValue%d" % index, float(_look["detail_font_size"]) * VALUE_FONT_SCALE,
-			HORIZONTAL_ALIGNMENT_CENTER),
+		"icon": _box("GaugeIcon%d" % index, Vector3(ICON_M, ICON_M, 0.002), Vector3.ZERO, Color.WHITE,
+			GAUGE_OFFSET + 0.1),
+		"line": _word("GaugeLine%d" % index, _line_font_size(), HORIZONTAL_ALIGNMENT_LEFT),
 	}
-	(nodes["value"] as Label3D).outline_size = 8
-	(nodes["value"] as Label3D).outline_modulate = Color.BLACK
 	return nodes
+
+
+func _line_font_size() -> float:
+	var lines: Variant = _look.get("lines")
+	return float((lines as Dictionary)["font_size"]) if lines is Dictionary else ShaftPanelLines.FALLBACK["font_size"]
 
 
 func _show_gauge(index: int, gauge: Dictionary, word_color: Color) -> void:
@@ -143,6 +173,9 @@ func _show_gauge(index: int, gauge: Dictionary, word_color: Color) -> void:
 	var left: float = _shapes.lengths["gauge_x_m"] - length * 0.5
 	var y: float = -_shapes.lengths["object_drop_m"] - _shapes.lengths["gauge_drop_m"] \
 		- _shapes.lengths["gauge_step_m"] * index
+	var line: Dictionary = gauge["line"]
+	if not line.is_empty():
+		y -= LINE_ROOM_M
 	(nodes["back"] as Node3D).position = Vector3(_shapes.lengths["gauge_x_m"], y, 0.0)
 	var fill: MeshInstance3D = nodes["fill"]
 	var fill_length: float = maxf(length * float(gauge["fill"]), 0.001)
@@ -150,8 +183,20 @@ func _show_gauge(index: int, gauge: Dictionary, word_color: Color) -> void:
 	fill.position = Vector3(left + fill_length * 0.5, y, 0.0)
 	_set_color(fill, gauge["color"])
 	(nodes["mark"] as Node3D).position = Vector3(left + length * float(gauge["mark"]), y, 0.0)
-	_put(nodes["label"], gauge["label"], Vector3(left - GAUGE_LABEL_PAD_M, y, 0.0), word_color)
-	_put(nodes["value"], gauge["value_text"], Vector3(_shapes.lengths["gauge_x_m"], y, 0.0), Color.WHITE)
+	var line_node: Label3D = nodes["line"]
+	var icon: MeshInstance3D = nodes["icon"]
+	icon.visible = not line.is_empty()
+	line_node.visible = not line.is_empty()
+	if line.is_empty():
+		_put(nodes["label"], gauge["label"], Vector3(left - GAUGE_LABEL_PAD_M, y, 0.0), word_color)
+		return
+	(nodes["label"] as Node3D).visible = false
+	var line_y: float = y + _shapes.lengths["gauge_height_m"] * 0.5 + LINE_GAP_M \
+		+ line_node.font_size * line_node.pixel_size * 0.5
+	var edge: float = -_shapes.plate_size_m.x * 0.5 + LINE_INSET_M
+	icon.position = Vector3(edge + ICON_M * 0.5, line_y, 0.0)
+	_set_color(icon, line["color"])
+	_put(line_node, line["text"], Vector3(edge + ICON_M + LINE_INSET_M * 0.5, line_y, 0.0), line["color"])
 
 
 ## An unshaded colour drawn over the fade quad, as the panel's words are.

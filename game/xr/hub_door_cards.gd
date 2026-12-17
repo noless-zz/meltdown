@@ -2,10 +2,13 @@ class_name HubDoorCards
 extends Node3D
 
 ## The first mine's cards on the hangar door (#2546, RUN-8, CRW-2, ARC-3): the
-## three offered shafts side by side, each a plate with its short name, its
-## label and its risk and reward line worded as the between-level shaft panel
-## words them (`ShaftPanelLook.detail_line`), then "Random" across their width
-## below. The card selected at a door station is framed; the shaft the door
+## three offered shafts side by side, each a plate with its short name and
+## what it changes, one line each, worded as the between-level shaft panel's
+## cards word them (`ShaftPanelLook.detail_line`, #2566), then "Random" across
+## their width below. The rest of the shaft's label ("few robots, jumpy
+## alarm") is left off the card, as the shaft panel's card leaves it off: it
+## said less than the lines, sometimes the opposite, and three lines plus it
+## ran past the door. The card selected at a door station is framed; the shaft the door
 ## names now (picked, or the seed's once revealed) has its own plate colour.
 ## Split from `HubDoorPanel` to keep that file short. It draws only: it writes
 ## no simulation state (MP-2) and reads no comfort setting (ARC-3).
@@ -143,7 +146,7 @@ func _fill(made: Node3D, data: Dictionary, width: float) -> float:
 	var inner: float = width - pad * 2.0
 	var title: Label3D = made.get_node(HubDoorPanel.TITLE) as Label3D
 	var note: Label3D = made.get_node(HubDoorPanel.NOTE) as Label3D
-	var notes: String = "\n".join(HubDoorPanel.notes_of(data, _shaft_look))
+	var notes: String = "\n".join(card_notes(data, _shaft_look))
 	for each: Array in [[title, str(data["text"])], [note, notes]]:
 		var label: Label3D = each[0]
 		label.width = inner / label.pixel_size
@@ -158,6 +161,16 @@ func _fill(made: Node3D, data: Dictionary, width: float) -> float:
 	plate.material_override = HubFlat.material(_look["card_picked_color"] if data.get("picked", false) else _look["card_color"])
 	(made.get_node(HubDoorPanel.EDGE) as Node3D).visible = bool(data["selected"])
 	return pad * 2.0 + title_h + (note_h + pad * 0.5 if notes != "" else 0.0)
+
+
+## The lines under card `data`: a shaft's changes alone (#2566), or the
+## Random card's notes.
+static func card_notes(data: Dictionary, shaft_look: Dictionary) -> Array[String]:
+	var risk: Dictionary = data.get("risk", {})
+	if str(data.get("kind", "")) == "" or risk.is_empty() or not shaft_look.has("lines"):
+		return HubDoorPanel.notes_of(data, shaft_look)
+	var out: Array[String] = [ShaftPanelLook.detail_line(shaft_look, risk, data.get("reward", []))]
+	return out
 
 
 ## Sizes `made`'s plate and frame to `width` by `height` and sets its words from the top.
