@@ -95,6 +95,11 @@ In the `device-acceptance-headset` artifact:
 - `screenshots/`: taken while the suite runs, on each `Meltdown: acceptance: step` line and
   every 5 s, never after the exit line. A file named `...-background.png` was taken while
   the game was not the foreground app. The summary warns when no screenshot shows the game.
+- `pictures/<folder>/`: the `.png` files the steps saved in the game's storage
+  (`files/acceptance/<folder>/`, such as the `wall_centres` pictures), with the same names
+  (#2533). The table names each step's pictures in its row; the summary says how many were
+  copied and names any that no step id starts. A run whose steps saved none has no
+  `pictures/` folder, and a picture that cannot be copied is a warning, not a failure.
 
 ## The install
 

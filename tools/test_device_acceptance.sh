@@ -180,6 +180,9 @@ source "$tools/device_acceptance_record_checks.sh"
 # Long reports from the headset's file and from a log that splits them (#1856).
 # shellcheck source=tools/device_acceptance_report_checks.sh
 source "$tools/device_acceptance_report_checks.sh"
+# The pictures the steps saved on the headset, copied beside the reports (#2533).
+# shellcheck source=tools/device_acceptance_pictures_checks.sh
+source "$tools/device_acceptance_pictures_checks.sh"
 
 # The simulator job off Windows and the report job (post_acceptance.ps1); after the
 # wait checks, whose headset wait line it compares.
