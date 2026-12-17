@@ -141,8 +141,17 @@ func advance(seconds: float) -> float:
 ## station into use still brings him to its place under a full cover, unless
 ## he already stands within its reach; stepping while he uses it never hops
 ## (#2232).
+##
+## The stations' opening walk (`HubStations.opening`) also takes each station
+## into use, to draw its pictures under the arrival's cover; that is not the
+## pilot, so it never hops him (#2544). Followed, it queued a second-long hop
+## per station that was still playing as the room faded in: the pilot saw the
+## room and its ship from a station's place, then was hopped away, the "blip"
+## between the dock and the seat. Its stations are only noted as seen.
 func follow(stations: HubStations, seconds: float) -> float:
-	if not walking or walk == null:
+	if stations.opening():
+		_using = stations.in_use
+	elif not walking or walk == null:
 		go_to(stations.highlighted_id())
 		_using = ""
 	else:
