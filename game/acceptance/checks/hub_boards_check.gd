@@ -83,6 +83,7 @@ static func _boards(runner: AcceptanceRunner, step_id: String, hub: HubWiring, m
 	if not view.selected_item.begins_with("summary:") or view.fills.is_empty() or view.marks.size() != view.fills.size():
 		return [AcceptanceReport.RESULT_FAIL, "the ship numbers are not drawn as bars (%s)" % view.selected_item]
 	measurements["screenshot_bars"] = _screenshot(runner, step_id, "bars")
+	measurements["stations"] = hub.stations.ids.size()
 	if hub.stations.ids.has(LOGBOOK):
 		return [AcceptanceReport.RESULT_FAIL, "the stations still hold a Logbook: %s" % [hub.stations.ids]]
 	var locker: Array = _locker(runner, step_id, hub, measurements)
