@@ -63,7 +63,7 @@ uniform float fine_detail = 1.0;
 // fast flight, more at the edges of each eye's view; metal plates keep theirs.
 // It weakens detail in the material and reads nothing from the screen.
 uniform float rock_soften = 0.0;
-const float ROCK_CENTRE = 0.35;
+const float ROCK_CENTRE = 0.8;  // `WallDetailFade.ROCK_CENTRE` (#2517).
 const float ROCK_EDGE_FROM = 0.3;
 const float ROCK_EDGE_TO = 0.9;
 
