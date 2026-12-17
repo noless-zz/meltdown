@@ -115,8 +115,8 @@
 				},
 				{
 					"id": "haptics",
-					"do": "Fire a primary and a secondary, then let the alarm run.",
-					"look_for": "Primaries a light rattle, secondaries stronger, the alarm a beat every 2.5 s; none of it tiring."
+					"do": "Fire a primary and a secondary, then blow a reactor and fly on in the meltdown for ten seconds.",
+					"look_for": "Primaries a light rattle, secondaries stronger; in the meltdown a short beat in both hands every 2.5 s (the alarm level's chime has no beat); none of it tiring."
 				},
 				{
 					"id": "sound_cues",
