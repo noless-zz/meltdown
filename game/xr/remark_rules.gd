@@ -83,7 +83,7 @@ func _read(path: String) -> String:
 	var frames: float = _number(data["picture_wait_frames"])
 	if frames < 1.0 or frames != floorf(frames):
 		return "%s.picture_wait_frames: a whole number of at least 1" % path
-	if not data["folder"] is String or not str(data["folder"]).begins_with("user://"):
+	if not data["folder"] is String or not str(data["folder"]).begins_with(str(FALLBACK["folder"]).get_base_dir()):
 		return "%s.folder: a user:// folder" % path
 	chord = [str(pair[0]), str(pair[1])]
 	chord_window_seconds = window
