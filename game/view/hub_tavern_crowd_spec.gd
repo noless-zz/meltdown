@@ -24,8 +24,12 @@ extends RefCounted
 ## gives the free floor the rest stand on: a standing area may set its own
 ## `spacing_m`, and an `optional` one is skipped when the room's layout has no
 ## such floor (the snug has no hall); `keep_off` names prop or detail id
-## prefixes nobody stands in. `min_places` is the fewest places the room must
-## offer, so a crew that large is shown whole. `hall` is how a full hall is
+## prefixes nobody stands in. Nobody sits or stands within `keep_clear_m` of
+## the pilot's seat or of a station's spot in `stations_file` (the hop's places,
+## read as data), nor on a `path_width_m` way `path_length_m` in from each side
+## room's doorway (#2537): the areas are worked out from where those are, so
+## they follow when the seat, a spot or the doorway moves. `min_places` is the
+## fewest places the room must offer, so a crew that large is shown whole. `hall` is how a full hall is
 ## drawn (`HubTavernHallSpec`, #2536).
 
 const DEFAULT_FILE: String = "res://view/hub_tavern_crowd.json"
@@ -34,7 +38,8 @@ const FIGURE_KEYS: Array[String] = ["hip_m", "thigh_m", "sit_lift_m", "paints", 
 const PIECE_KEYS: Array[String] = ["shape", "size_m", "centre_m", "part", "paint"]
 const SEAT_KEYS: Array[String] = ["position_m", "face", "seat_m"]
 const STANDING_KEYS: Array[String] = ["areas", "from_m", "spacing_m", "edge_m", "prop_clear_m", "seat_clear_m",
-	"gather_around", "keep_clear_m", "keep_off", "yaw_jitter_deg", "place_jitter_m", "height_jitter"]
+	"gather_around", "keep_clear_m", "path_width_m", "path_length_m", "stations_file", "keep_off", "yaw_jitter_deg",
+	"place_jitter_m", "height_jitter"]
 const AREA_KEYS: Array[String] = ["floor_area", "fill", "face_m", "spacing_m", "optional"]
 const FILLS: Array[String] = ["far_first", "near_first"]
 const SHAPES: Array[String] = ["box", "cylinder", "sphere", "capsule"]
@@ -50,6 +55,7 @@ const RANGES: Dictionary = {
 	"size_m": [0.01, 2.0], "centre_m": [-1.0, 2.0], "spacing_m": [0.3, 2.0], "edge_m": [0.0, 1.0],
 	"prop_clear_m": [0.0, 1.0], "seat_clear_m": [0.0, 1.0], "yaw_jitter_deg": [0.0, 90.0],
 	"place_jitter_m": [0.0, 0.2], "height_jitter": [0.0, 0.2], "min_places": [0.0, 2000.0],
+	"keep_clear_m": [0.0, 5.0], "path_width_m": [0.0, 3.0], "path_length_m": [0.0, 30.0],
 }
 
 ## Why the file was refused, naming the field, or "".
@@ -198,7 +204,8 @@ func _read_standing(raw: Variant) -> String:
 	var problem: String = _unknown_or_missing(raw, STANDING_KEYS, "standing.")
 	if problem != "":
 		return problem
-	for key: String in ["spacing_m", "edge_m", "prop_clear_m", "seat_clear_m", "yaw_jitter_deg", "place_jitter_m", "height_jitter"]:
+	for key: String in ["spacing_m", "edge_m", "prop_clear_m", "seat_clear_m", "yaw_jitter_deg", "place_jitter_m", "height_jitter",
+			"keep_clear_m", "path_width_m", "path_length_m"]:
 		problem = MinerLook.check_number("standing." + key, raw[key], RANGES[key])
 		if problem != "":
 			return problem
@@ -210,15 +217,9 @@ func _read_standing(raw: Variant) -> String:
 	if typeof(raw["gather_around"]) != TYPE_ARRAY or (raw["gather_around"] as Array).is_empty():
 		return "\"standing.gather_around\" must be a list of prop ids"
 	standing["gather_around"] = (raw["gather_around"] as Array).map(func(id: Variant) -> String: return str(id))
-	if typeof(raw["keep_clear_m"]) != TYPE_ARRAY:
-		return "\"standing.keep_clear_m\" must be a list of [x0, z0, x1, z1]"
-	var clear: Array[Rect2] = []
-	for i: int in (raw["keep_clear_m"] as Array).size():
-		var rect: Variant = _rect(raw["keep_clear_m"][i])
-		if rect == null:
-			return "\"standing.keep_clear_m[%d]\" must be [x0, z0, x1, z1] with x0 < x1 and z0 < z1" % i
-		clear.append(rect)
-	standing["keep_clear"] = clear
+	if typeof(raw["stations_file"]) != TYPE_STRING or not str(raw["stations_file"]).begins_with("res://"):
+		return "\"standing.stations_file\" must be a res:// path to the stations' places"
+	standing["stations_file"] = str(raw["stations_file"])
 	if typeof(raw["keep_off"]) != TYPE_ARRAY:
 		return "\"standing.keep_off\" must be a list of prop or detail id prefixes"
 	standing["keep_off"] = (raw["keep_off"] as Array).map(func(id: Variant) -> String: return str(id))
@@ -281,10 +282,3 @@ static func _point(raw: Variant, field: String) -> Variant:
 		if MinerLook.check_number(field, value, [-50.0, 50.0]) != "":
 			return MinerLook.check_number(field, value, [-50.0, 50.0])
 	return Vector2(float(raw[0]), float(raw[1]))
-
-
-## [x0, z0, x1, z1] with x0 < x1 and z0 < z1 as a Rect2 in plan, or null.
-static func _rect(raw: Variant) -> Variant:
-	if not HubRoomValues.is_vector(raw, 4, -50.0, 50.0) or float(raw[0]) >= float(raw[2]) or float(raw[1]) >= float(raw[3]):
-		return null
-	return Rect2(float(raw[0]), float(raw[1]), float(raw[2]) - float(raw[0]), float(raw[3]) - float(raw[1]))
