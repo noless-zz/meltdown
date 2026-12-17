@@ -25,6 +25,18 @@ var _starts: Array[Vector3] = []
 var _normals: Array[Vector3] = []
 var _speeds: Array[float] = []
 var _spheres: Array[bool] = []
+## Per pooled burst, per spark, fixed when the burst starts (#2583): the spark's
+## basis at full size and where it ends at full travel. A frame then only
+## scales the one and stretches the other, instead of working out each spark's
+## way and basis again, which cost the stress scene the most of its view update.
+var _unit_bases: Array[Array] = []
+var _reaches: Array[PackedVector3Array] = []
+## Sparks whose way and basis were worked out, since the pool was made; a
+## frame that only moves bursts on adds none.
+var spark_ways_worked: int = 0
+## Spark transforms written to the bursts since the pool was made; a burst
+## out of sight writes none.
+var spark_transforms_written: int = 0
 var _mesh: BoxMesh = BoxMesh.new()
 var _material: StandardMaterial3D = StandardMaterial3D.new()
 
@@ -38,7 +50,9 @@ func _init(node_name: String = "BoltSparks") -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	age(delta)
+	ViewPartTimes.lap(&"bolt_sparks")
 
 
 ## Starts a burst of `count` sparks of `color` at `at`, flying at up to
@@ -59,6 +73,7 @@ func burst(at: Vector3, normal: Vector3, count: int, speed: float, lifetime: flo
 	_normals[slot] = normal.normalized() if normal.length_squared() > 1e-12 else Vector3.UP
 	_speeds[slot] = speed
 	_spheres[slot] = whole_sphere
+	_fix_ways(slot, count)
 	_place(slot)
 
 
@@ -108,7 +123,7 @@ func _place(slot: int) -> void:
 	# The farthest a spark gets, so a burst at an opening shows on either side.
 	var reach: float = _speeds[slot] * _lifetimes[slot] * 0.5
 	node.visible = t < 1.0 and VisibleBoxes.allows(boxes, _starts[slot], reach)
-	if t >= 1.0:
+	if not node.visible:  # Placed again from its age on the frame its box is drawn.
 		return
 	node.position = _starts[slot]
 	var multimesh: MultiMesh = node.multimesh
@@ -116,12 +131,38 @@ func _place(slot: int) -> void:
 	# Fast out of the hit and slowing, as sparks in air do.
 	var travel: float = _speeds[slot] * _lifetimes[slot] * (t - 0.5 * t * t)
 	var shrink: float = 1.0 - t
+	var bases: Array = _unit_bases[slot]
+	var reaches: PackedVector3Array = _reaches[slot]
+	for index: int in count:
+		multimesh.set_instance_transform(index, Transform3D((bases[index] as Basis) * shrink, reaches[index] * travel))
+	spark_transforms_written += count
+
+
+## Spark `index` of pooled burst `slot` at the burst's age now, in the burst
+## node's space: what `_place` writes, worked out the same way. Tests read it
+## here, since a headless multimesh keeps no transforms.
+func spark_transform(slot: int, index: int) -> Transform3D:
+	var t: float = _ages[slot] / _lifetimes[slot]
+	var travel: float = _speeds[slot] * _lifetimes[slot] * (t - 0.5 * t * t)
+	return Transform3D((_unit_bases[slot][index] as Basis) * (1.0 - t), _reaches[slot][index] * travel)
+
+
+## Works out once, as a burst starts, each spark's basis at full size and its
+## end point at full travel: the way it flies times its share of the speed.
+func _fix_ways(slot: int, count: int) -> void:
+	var bases: Array[Basis] = []
+	bases.resize(count)
+	var reaches: PackedVector3Array = PackedVector3Array()
+	reaches.resize(count)
 	for index: int in count:
 		var way: Vector3 = direction(index, count, _normals[slot], _spheres[slot])
 		# Each spark at its own share of the speed, so the burst has depth.
 		var share: float = 0.55 + 0.45 * fposmod(float(index) * 0.618034, 1.0)
-		var basis: Basis = ProjectileView.bolt_basis(way).scaled(SPARK_SIZE * shrink)
-		multimesh.set_instance_transform(index, Transform3D(basis, way * travel * share))
+		bases[index] = ProjectileView.bolt_basis(way).scaled(SPARK_SIZE)
+		reaches[index] = way * share
+	_unit_bases[slot] = bases
+	_reaches[slot] = reaches
+	spark_ways_worked += count
 
 
 func _free_slot() -> int:
@@ -145,4 +186,6 @@ func _free_slot() -> int:
 	_normals.append(Vector3.UP)
 	_speeds.append(0.0)
 	_spheres.append(false)
+	_unit_bases.append([] as Array[Basis])
+	_reaches.append(PackedVector3Array())
 	return _nodes.size() - 1

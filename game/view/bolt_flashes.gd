@@ -44,7 +44,9 @@ func _init(node_name: String = "BoltFlashes") -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	age(delta)
+	ViewPartTimes.lap(&"bolt_flashes")
 
 
 ## Sets the size, lifetime and colour of the flashes from now on.

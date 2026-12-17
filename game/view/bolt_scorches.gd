@@ -44,7 +44,9 @@ func _init(node_name: String = "BoltScorches") -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	age(delta)
+	ViewPartTimes.lap(&"bolt_scorches")
 
 
 ## Sets the size, fade time and colour of marks from now on.
