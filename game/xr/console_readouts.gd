@@ -15,7 +15,9 @@ extends Node3D
 ## carried each kind's icon with a count; miners an icon with a count
 ## (`ConsoleFace`, `ConsoleFaceView`). The countdown is the only value drawn as
 ## text, and only while a meltdown runs, in the panel's warning red under its
-## last 30 seconds. Text sizes are angles, so every preset shows the same size
+## last 30 seconds. The Alarm read-out (#2540) names the alarm's step in
+## words, and for a moment after each alarm chime what the chime means; it is
+## hidden in a level with no alarm. Text sizes are angles, so every preset shows the same size
 ## at its own distance; no drawn line is longer than the look's `text_limit`.
 ## A cue (#1597) draws the read-out's numbers and caption in the cue colour.
 ##
@@ -94,7 +96,7 @@ func show_values(values: ConsoleReadoutValues) -> void:
 	for index: int in readouts.size():
 		var readout: CockpitReadout = readouts[index]
 		var text: String = values.text_for(readout)
-		var hidden: bool = readout.shows == CockpitReadout.COUNTDOWN and text == ""
+		var hidden: bool = CockpitReadout.HIDE_EMPTY.has(readout.shows) and text == ""
 		_set_hidden(index, hidden)
 		shown[readout.id] = text
 		var face: ConsoleFace = ConsoleFace.of(readout, values, look)
@@ -178,7 +180,7 @@ func _build() -> void:
 		add_child(face)
 		_faces.append(face)
 		shown[readout.id] = ""
-		_set_hidden(index, readout.shows == CockpitReadout.COUNTDOWN)
+		_set_hidden(index, CockpitReadout.HIDE_EMPTY.has(readout.shows))
 	show_values(ConsoleReadoutValues.new())
 	updates = 0
 	redraws = 0
@@ -201,13 +203,15 @@ func _set_hidden(index: int, hidden: bool) -> void:
 
 
 ## The colour of `item`'s number on `readout`: the cue's while a cue is up,
-## the warning red late in a meltdown, the empty colour for a secondary out
+## the warning red late in a meltdown or at the alarm's last step (#2540), the empty colour for a secondary out
 ## of rounds, dimmer for an empty one, else the read-out's own.
 func _count_color(readout: CockpitReadout, values: ConsoleReadoutValues, item: Dictionary) -> Color:
 	if values.is_cued(readout):
 		return values.cue_color
 	if readout.shows == CockpitReadout.COUNTDOWN and values.countdown >= 0.0 \
 			and values.countdown < StatusPanel.MELTDOWN_WARNING_SECONDS:
+		return StatusPanel.HULL_WARNING_COLOR
+	if readout.shows == CockpitReadout.ALARM and values.alarm_steps > 0 and values.alarm_step >= values.alarm_steps:
 		return StatusPanel.HULL_WARNING_COLOR
 	if item["empty"]:
 		return look.empty_rounds_color

@@ -7,5 +7,16 @@
 	"picked_up_text": "Picked up {part}",
 	"slotted_text": "Slotted {part}",
 	"replaced_text": "{part} replaced {old}",
-	"dumped_text": "Dumped {part}"
+	"dumped_text": "Dumped {part}",
+	"alarm": {
+		"seconds": 5.0,
+		"text_limit": 20,
+		"calm_text": "Calm",
+		"step_text": "Step {step}/{steps}",
+		"lines": [
+			{"from": 0.0, "text": "Alarm rising"},
+			{"from": 0.35, "text": "Noise woke the mine"},
+			{"from": 0.7, "text": "Mine on full alert"}
+		]
+	}
 }
