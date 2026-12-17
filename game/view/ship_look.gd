@@ -13,7 +13,8 @@ extends RefCounted
 ##                  "turn": [x, y, z] degrees (optional), "material": "<name>" or "engine"}],
 ##      "canopies": {...} (optional, `ShipLookCanopy`),
 ##      "mounts": {...} (optional, `ShipLookMounts`),
-##      "silhouette": {...} (optional, `ShipLookSilhouette`)}
+##      "silhouette": {...} (optional, `ShipLookSilhouette`),
+##      "gear": {...} (optional, `ShipLookGear`, drawn only at the base)}
 ##
 ## Metres, ship space: -Z is the nose, +Y the top, as the simulation's ship.
 ## Shapes and their unit sizes are `RobotMeshes.build_mesh`'s. A file that
@@ -29,6 +30,8 @@ const CANOPIES: String = "canopies"
 const MOUNTS: String = "mounts"
 ## The outline the pieces must keep (#2372); a look without it has no limits.
 const SILHOUETTE: String = "silhouette"
+## The landing gear the base's ship stands on (#2565); a look without it has none.
+const GEAR: String = "gear"
 const MATERIAL_KEYS: Array[String] = ["albedo", "roughness", "metallic"]
 const ENGINE_KEYS: Array[String] = ["color", "idle_energy", "full_energy"]
 const PIECE_KEYS: Array[String] = ["shape", "size", "offset", "material"]
@@ -54,7 +57,8 @@ const PLAIN: Dictionary = {
 ## "engine": {color: Color, idle_energy, full_energy}, "pieces": [...],
 ## "canopies": `ShipLookCanopy.parse`'s, or {} for none,
 ## "mounts": `ShipLookMounts.parse`'s, or {} for none,
-## "silhouette": `ShipLookSilhouette.parse`'s, or {} for none}`.
+## "silhouette": `ShipLookSilhouette.parse`'s, or {} for none,
+## "gear": `ShipLookGear.parse`'s, or {} for none}`.
 var look: Dictionary = {}
 ## Why the file was refused, naming the field; "" when it was read.
 var error: String = ""
@@ -109,10 +113,10 @@ static func parse(raw: Variant) -> Dictionary:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return {"error": "the ship look must be an object"}
 	var data: Dictionary = raw
-	var problem: String = PickupModel._keys("ship look", data, KEYS, [CANOPIES, MOUNTS, SILHOUETTE])
+	var problem: String = PickupModel._keys("ship look", data, KEYS, [CANOPIES, MOUNTS, SILHOUETTE, GEAR])
 	if problem != "":
 		return {"error": problem}
-	var parsed: Dictionary = {"materials": {}, "pieces": [], CANOPIES: {}, MOUNTS: {}, SILHOUETTE: {}}
+	var parsed: Dictionary = {"materials": {}, "pieces": [], CANOPIES: {}, MOUNTS: {}, SILHOUETTE: {}, GEAR: {}}
 	if typeof(data["materials"]) != TYPE_DICTIONARY or (data["materials"] as Dictionary).is_empty():
 		return {"error": "\"materials\" must be an object with at least one material"}
 	for name: Variant in data["materials"]:
@@ -150,6 +154,11 @@ static func parse(raw: Variant) -> Dictionary:
 		if typeof(silhouette) == TYPE_STRING:
 			return {"error": silhouette}
 		parsed[SILHOUETTE] = silhouette
+	if data.has(GEAR):
+		var gear: Variant = ShipLookGear.parse(data[GEAR], parsed["materials"])
+		if typeof(gear) == TYPE_STRING:
+			return {"error": gear}
+		parsed[GEAR] = gear
 	return parsed
 
 
@@ -162,6 +171,11 @@ func canopy_pieces(style: String) -> Array[Dictionary]:
 ## The fitting slots' mounts (`ShipLookMounts.parse`'s), {} for none (#1776).
 func mounts() -> Dictionary:
 	return look[MOUNTS]
+
+
+## The landing gear (`ShipLookGear.parse`'s), {} for none (#2565).
+func gear() -> Dictionary:
+	return look[GEAR]
 
 
 ## The canopy style that `style` draws: itself, the default for an unknown

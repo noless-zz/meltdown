@@ -78,8 +78,9 @@ func test_fitting_guns_makes_no_material() -> String:
 	var problem: String = ""
 	if made[HubCensus.MATERIALS] != 0:
 		problem = "fitting every gun made %d materials" % made[HubCensus.MATERIALS]
-	elif mounts.kept_materials().size() != 4:
-		problem = "the mounts keep %d materials, want two marks and two gun bodies" % mounts.kept_materials().size()
+	elif mounts.kept_materials().size() != 4 + mounts._models.kept_materials().size():
+		problem = "the mounts keep %d materials, want two marks, two gun bodies and the dropped guns' (#2565)" \
+				% mounts.kept_materials().size()
 	root.free()
 	return problem
 
