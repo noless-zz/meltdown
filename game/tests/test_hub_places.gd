@@ -63,7 +63,7 @@ func test_every_station_has_one_place_by_its_prop_on_the_floor() -> String:
 
 func test_a_faulty_billboard_spot_is_refused_and_none_is_allowed() -> String:
 	var spec: HubRoomSpec = HubRoomSpec.load_shipped()
-	for bad: Variant in [[0.0, -3.3], [1.0], "here"]:
+	for bad: Variant in [[0.0, 3.0], [1.0], "here"]:
 		var data: Dictionary = _file()
 		data[HubPlaces.BILLBOARD_KEY] = bad
 		var read: HubPlaces = HubPlaces.parse(JSON.stringify(data), spec)
@@ -80,7 +80,7 @@ func test_a_faulty_billboard_spot_is_refused_and_none_is_allowed() -> String:
 func test_a_faulty_place_is_refused_with_its_field() -> String:
 	var spec: HubRoomSpec = HubRoomSpec.load_shipped()
 	var cases: Array[Array] = [
-		["spot_m", [0.0, -3.3], "places[0]: \"spot_m\" is not on"],
+		["spot_m", [0.0, 3.0], "places[0]: \"spot_m\" is not on"],
 		["console_m", [-1.8, 0.7], "places[0]: the console is"],
 		["at", "workbench_benhc", "places[0]: \"at\""],
 		["station", "hangar", "places[0]: \"station\""],
