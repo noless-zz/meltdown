@@ -29,6 +29,15 @@
 			"expected_hash": 2117591122
 		},
 		{
+			"id": "alarm_beat",
+			"replay": "res://acceptance/replays/bot_g2_escape_alarm.replay",
+			"checks": [
+				"final_hash",
+				"alarm_beat"
+			],
+			"expected_hash": 2117591122
+		},
+		{
 			"id": "robot_voices",
 			"replay": "res://acceptance/replays/bot_g2_level.replay",
 			"checks": [
