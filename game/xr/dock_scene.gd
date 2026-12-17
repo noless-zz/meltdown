@@ -3,38 +3,48 @@ extends Node3D
 
 ## The docking scene shown while the home base is made ready on arrival
 ## (#1826, CRW-2, CMF-3, CMF-8, PRF-7): the room stays fully covered until
-## every station's pictures are built, and meanwhile the pilot sees a lit
-## dock channel with guide lights running ahead, two clamps closing and a
-## small still "Docking..." sign. Simple original shapes made here, no art
-## from anywhere (NAM-3). `DockMotion` times it; `HubLaunch` starts it and
+## every station's pictures are built, and meanwhile the pilot sees the
+## carrier's hangar hold at depth, two clamps closing on the ship with guide
+## lights running ahead to them, and a still sign in the port. Simple original
+## shapes made here, no art from anywhere (NAM-3).
+##
+## Going home and going deeper tell one story (#2543, RUN-1, RUN-3): both open
+## on the same hangar as the dig (`DigSceneHangar`, built from the dig's look
+## file), and here the rock in the port stands still and the sign reads
+## "Returning to base" where the dig counts the depth down. `DockMotion` times it; `HubLaunch` starts it and
 ## hands it the arrival cover's opacity, so the scene fades out as the room
 ## fades in.
 ##
 ## It is drawn on the room's layer, over the room's fade quad: unshaded,
 ## without the depth test, one step above that quad's priority. It stands
 ## under the rig at the pilot's head as he arrives, turned only about the
-## vertical, and only its channel moves (the flight, presets 2 to 4); the
-## camera is never touched (ARC-3). It reads and writes no simulation state.
+## vertical. The hangar never moves; only the clamps and guide lights come in
+## to the ship (the flight, presets 2 to 4, `flight_m`); the camera is never
+## touched (ARC-3). It reads and writes no simulation state.
 ##
-## `res://xr/dock_scene.json` holds the times (`DockMotion`), the sizes in
-## metres, the sign and the colours; `still_presets` are the comfort presets
+## `res://xr/dock_scene.json` holds the times (`DockMotion`), the clamps' and
+## lights' sizes in metres, the sign and the colours; `still_presets` are the comfort presets
 ## shown from a still camera.
 
 const NODE_NAME: String = "DockScene"
 const DEFAULT_FILE: String = "res://xr/dock_scene.json"
 ## Above the fade quad (`FadeOverlay.RENDER_PRIORITY`), so it shows over the covered room.
 const RENDER_PRIORITY: int = Material.RENDER_PRIORITY_MAX
-const COLOR_KEYS: Array[String] = ["rail_color", "plate_color", "clamp_color", "light_color", "sign_color"]
+## Every piece shares one priority and skips the depth test, so only the
+## back-to-front sort on each piece's centre orders them. The hangar's floor
+## centre stands nearer the eye than most guide lights and would paint over
+## them (#2543 review); pulling the clamps and lights this far forward in the
+## sort, more than the whole hangar is deep, draws them over every hangar piece.
+## The hangar's own order is left alone: the dig needs it for its front wall.
+const OVER_HANGAR_M: float = 50.0
+const COLOR_KEYS: Array[String] = ["clamp_color", "light_color", "sign_color"]
 const RANGES: Dictionary[String, Array] = {
 	"min_seconds": [0.0, 8.0],
 	"flight_seconds": [0.5, 10.0],
 	"flight_m": [0.0, 40.0],
 	"clamp_seconds": [0.1, 3.0],
 	"dock_distance_m": [1.0, 10.0],
-	"channel_length_m": [2.0, 60.0],
 	"channel_half_width_m": [0.5, 5.0],
-	"floor_y_m": [-5.0, 0.0],
-	"roof_y_m": [0.0, 5.0],
 	"light_count": [1.0, 24.0],
 	## Faster than about three runs a second the lights read as flicker.
 	"light_runs_per_second": [0.1, 3.0],
@@ -45,11 +55,14 @@ const RANGES: Dictionary[String, Array] = {
 }
 
 var look: Dictionary = {}
+## The dig's look the hangar is built from (`DigSceneLook`, #2543).
+var hangar_look: Dictionary = {}
 var motion: DockMotion = null
 ## Why the shipped file was not used, or "".
 var error: String = ""
 
 var _content: Node3D = null
+var _hangar: Array[MeshInstance3D] = []
 var _lights: Array[MeshInstance3D] = []
 var _clamps: Array[MeshInstance3D] = []
 var _materials: Array[StandardMaterial3D] = []
@@ -57,9 +70,10 @@ var _sign: Label3D = null
 var _layers: int = 0
 
 
-func _init(p_look: Dictionary = {}, layers: int = HubRoom.LAYER_BIT) -> void:
+func _init(p_look: Dictionary = {}, layers: int = HubRoom.LAYER_BIT, p_hangar: Dictionary = {}) -> void:
 	name = NODE_NAME
 	look = p_look if not p_look.is_empty() else load_file()
+	hangar_look = p_hangar if not p_hangar.is_empty() else DigScene.load_file()
 	error = str(look.get("error", ""))
 	_layers = layers
 	motion = DockMotion.new(look)
@@ -89,16 +103,17 @@ static func load_file(path: String = DEFAULT_FILE) -> Dictionary:
 		return _fallback("%s: still_presets must hold preset 1 (CMF-3)" % path)
 	if not values.get("sign_text") is String:
 		return _fallback("%s: sign_text is missing" % path)
+	# The scene may end at min_seconds; the clamps must be shut by then, or going home has no ending (#2543).
+	if float(values["flight_seconds"]) > float(values["min_seconds"]) + 0.0001:
+		return _fallback("%s: flight_seconds runs past min_seconds" % path)
 	return values
 
 
 static func _fallback(why: String) -> Dictionary:
-	return {"error": why, "still_presets": [1.0], "sign_text": "Docking...", "min_seconds": 2.0,
-		"flight_seconds": 4.0, "flight_m": 12.0, "clamp_seconds": 0.8, "dock_distance_m": 3.0,
-		"channel_length_m": 16.0, "channel_half_width_m": 1.6, "floor_y_m": -1.1, "roof_y_m": 1.5,
-		"light_count": 8, "light_runs_per_second": 1.2, "sign_distance_m": 2.2, "sign_y_m": 0.45,
-		"sign_font_size": 48, "sign_pixel_size": 0.001, "rail_color": Color(0.16, 0.2, 0.26),
-		"plate_color": Color(0.07, 0.09, 0.12), "clamp_color": Color(0.85, 0.62, 0.2),
+	return {"error": why, "still_presets": [1.0], "sign_text": "RETURNING TO BASE", "min_seconds": 2.0,
+		"flight_seconds": 2.0, "flight_m": 1.0, "clamp_seconds": 0.8, "dock_distance_m": 3.0,
+		"channel_half_width_m": 1.4, "light_count": 8, "light_runs_per_second": 1.2, "sign_distance_m": 3.6,
+		"sign_y_m": 0.5, "sign_font_size": 64, "sign_pixel_size": 0.002, "clamp_color": Color(0.85, 0.62, 0.2),
 		"light_color": Color(0.35, 0.85, 1.0), "sign_color": Color(0.85, 0.92, 1.0)}
 
 
@@ -155,24 +170,37 @@ func playing() -> bool:
 	return motion.playing
 
 
-## The pieces: four rails along the channel, the dock plate, two clamps, the
-## guide lights on the floor, and the sign, which stays still.
+## The hangar's pieces, the same ones the dig opens on (#2543).
+func hangar_pieces() -> Array[MeshInstance3D]:
+	return _hangar
+
+
+## The clamps then the guide lights, which close in over the hangar.
+func channel_pieces() -> Array[MeshInstance3D]:
+	var pieces: Array[MeshInstance3D] = _clamps.duplicate()
+	pieces.append_array(_lights)
+	return pieces
+
+
+## The port's sign, which tells this ending from the dig's.
+func sign_text() -> String:
+	return _sign.text
+
+
+## The pieces: the dig's hangar, still (#2543); in the moving channel two
+## clamps and the guide lights on the hangar's floor; and the sign, which
+## stays still.
 func _build() -> void:
+	var hangar: Node3D = Node3D.new()
+	hangar.name = "Hangar"
+	add_child(hangar)
+	_hangar = DigSceneHangar.build(hangar, hangar_look, _material, _layers)
 	_content = Node3D.new()
 	_content.name = "Channel"
 	add_child(_content)
 	var half: float = float(look["channel_half_width_m"])
-	var length: float = float(look["channel_length_m"])
 	var dock: float = float(look["dock_distance_m"])
-	var floor_y: float = float(look["floor_y_m"])
-	var roof_y: float = float(look["roof_y_m"])
-	var rail: StandardMaterial3D = _material(look["rail_color"])
-	var rail_z: float = 2.0 - length * 0.5  # From behind the pilot to the channel's far end.
-	for y: float in [floor_y, roof_y]:
-		for x: float in [-half, half]:
-			_piece("Rail", Vector3(0.12, 0.12, length), Vector3(x, y, rail_z), rail)
-	var plate_size: Vector3 = Vector3(half * 2.0 + 1.0, roof_y - floor_y + 0.6, 0.1)
-	_piece("Plate", plate_size, Vector3(0.0, (floor_y + roof_y) * 0.5, -dock - 0.4), _material(look["plate_color"]))
+	var floor_y: float = float(hangar_look["floor_y_m"]) + 0.07  # On the floor, not in it.
 	var clamp: StandardMaterial3D = _material(look["clamp_color"])
 	for i: int in 2:
 		_clamps.append(_piece("Clamp", Vector3(0.7, 0.5, 0.3), Vector3(0.0, 0.0, -dock), clamp))
@@ -197,17 +225,9 @@ func _build() -> void:
 
 
 func _piece(piece_name: String, size: Vector3, at: Vector3, material: StandardMaterial3D) -> MeshInstance3D:
-	var box: BoxMesh = BoxMesh.new()
-	box.size = size
-	var piece: MeshInstance3D = MeshInstance3D.new()
-	piece.name = piece_name
-	piece.mesh = box
-	piece.material_override = material
-	piece.position = at
-	piece.layers = _layers
-	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_content.add_child(piece)
-	return piece
+	var made: MeshInstance3D = DigSceneHangar.piece(_content, piece_name, size, at, material, _layers)
+	made.sorting_offset = OVER_HANGAR_M
+	return made
 
 
 ## Unshaded and over the depth already drawn, so the covered room cannot hide it.
