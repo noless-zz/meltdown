@@ -19,7 +19,9 @@ extends RefCounted
 ## while selected (#1317, #1394), and the stick's up and down must not move
 ## the selection; its first ready weapon is built by pointing at it and
 ## pressing A; the fit station mounts it in Primary 1; the
-## launch station's launch row leaves the hub. The new run must fly the weapon
+## launch station's launch row leaves the hub. Before that, one station is
+## left with B and another with the left trigger (#2528), each in one press.
+## The new run must fly the weapon
 ## first. The flat panel must stay hidden throughout. It moves the run on, so
 ## it is the step's last check. Pointing at a station is covered by unit tests;
 ## how it feels stays human-checked in the headset.
@@ -29,6 +31,8 @@ const PROFILE_FILE: String = "user://meltdown_acceptance_hub_stations_profile.js
 const FITTING_FILE: String = "user://meltdown_acceptance_hub_stations_fitting.json"
 const SLOT: String = "primary[0]"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
+## Each station left in one press, and the right-handed control that leaves it (#2528).
+const LEAVES: Dictionary[String, String] = {"crew": "right_button_upper", "fit": "left_trigger"}
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -58,6 +62,9 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 static func _craft_fit_launch(main: Node, hub: HubWiring, measurements: Dictionary) -> Array:
 	if hub.stations == null or (hub.panel != null and hub.panel.visible):
 		return [AcceptanceReport.RESULT_FAIL, "the hub opened on the flat panel, not the stations"]
+	var left: String = _leave_with_b_and_trigger(main, hub)
+	if left != "":
+		return [AcceptanceReport.RESULT_FAIL, left]
 	var weapon: String = AcceptanceCraftAndFitCheck.first_weapon(hub.text.model)
 	measurements["crafted"] = weapon
 	if weapon == "":
@@ -156,6 +163,25 @@ static func _caption(hub: HubWiring) -> Array[String]:
 		out.append_array(view.picture.card.words())
 		out.append_array(AcceptanceWorkbenchCosts.caption_lines(hub.text.model, view.picture.card))
 	return out
+
+
+## "" when B leaves one station and the left trigger another, each in one
+## press through the scene's own controls, as the pilot leaves (#2528).
+static func _leave_with_b_and_trigger(main: Node, hub: HubWiring) -> String:
+	for id: String in LEAVES:
+		if not AcceptanceCraftAndFitCheck.choose_station(main, hub, id):
+			return "the stick and A did not take the %s station into use" % id
+		for held: bool in [false, true, false]:
+			var values: Dictionary = ControllerSampler.idle_values()
+			if held and LEAVES[id].ends_with("_trigger"):
+				values[LEAVES[id]] = 1.0
+			elif held:
+				values["buttons"] = {LEAVES[id]: true}
+			main.call("apply_controls", values)
+			main.call("advance_frame", AcceptanceCraftAndFitCheck.FRAME)
+		if not hub.is_open() or hub.stations.in_use != "":
+			return "one press of %s did not leave the %s station (in use: '%s')" % [LEAVES[id], id, hub.stations.in_use]
+	return ""
 
 
 ## One stick move through the scene's own controls: a frame with nothing held,

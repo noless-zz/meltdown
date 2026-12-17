@@ -104,8 +104,8 @@ func event(before: Dictionary, after: Dictionary, acted: String, result: Diction
 		return pressed_sound(result.get("pressed", {}))
 	if acted == DevMenuModel.CONFIRM and before["in_use"] == "" and after["in_use"] != "":
 		return SELECT
-	if acted == DevMenuModel.LEFT and before["in_use"] != "":
-		return BACK  # Back to the ship, or out of the station.
+	if (acted == DevMenuModel.LEFT or acted == HubStickRepeat.LEAVE) and before["in_use"] != "":
+		return BACK  # Back to the ship, or out of the station (stick left, B or the other trigger, #2528).
 	if before["in_use"] != after["in_use"]:
 		return ""
 	if before["highlighted"] != after["highlighted"] or before["line"] != after["line"]:

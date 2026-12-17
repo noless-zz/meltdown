@@ -168,6 +168,7 @@ func read(values: Dictionary) -> Dictionary:
 	var hand: String = aiming.hand()
 	_actions = DevMenuWiring.actions(values, hand)
 	_actions[HubStickRepeat.STICK_KEY] = AimHand.stick_in(values, hand)
+	_actions[HubStickRepeat.LEAVE] = AimHand.leave_held(values, hand)  # B or the other trigger leaves (#2528).
 	_actions = walking.mask(_actions, hop, stations)  # A turn never steps a station (#1774).
 	walking.take(values)
 	return DevMenuWiring.neutral(values)
