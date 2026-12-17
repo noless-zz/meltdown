@@ -4,7 +4,8 @@
 			"id": "hub_room",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
-			"checks": ["no_script_errors", "hub_room"]
+			"checks": ["no_script_errors", "hub_room"],
+			"screenshot_at_end": true
 		},
 		{
 			"id": "dock_scene",
@@ -130,7 +131,8 @@
 			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"profile": "res://acceptance/fittings/craft_and_fit_profile.json",
-			"checks": ["no_script_errors", "fit_on_ship"]
+			"checks": ["no_script_errors", "fit_on_ship"],
+			"screenshot_at_end": true
 		},
 		{
 			"id": "crew_look",

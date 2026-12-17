@@ -11,8 +11,9 @@ var boxes: Array[Transform3D] = []
 var balls: Array[Transform3D] = []
 
 
-## The hull of `ship`, leaving out `skip` (the mounts' own node) and anything
-## hidden.
+## The hull of `ship`, leaving out `skip` (the mounts' own node), anything
+## hidden, and the landing gear (#2565): its thin legs hide no mark, but as
+## one mesh its box would fill the space under the ship.
 static func of(ship: Node3D, skip: Node) -> HubShipHull:
 	var made: HubShipHull = HubShipHull.new()
 	made._gather(ship, ship, skip)
@@ -21,7 +22,7 @@ static func of(ship: Node3D, skip: Node) -> HubShipHull:
 
 func _gather(node: Node, ship: Node3D, skip: Node) -> void:
 	for child: Node in node.get_children():
-		if child == skip or (child is Node3D and not (child as Node3D).visible):
+		if child == skip or child.name == HubRoomShip.GEAR_NAME or (child is Node3D and not (child as Node3D).visible):
 			continue
 		var drawn: MeshInstance3D = child as MeshInstance3D
 		if drawn != null and drawn.mesh != null:

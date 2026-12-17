@@ -52,6 +52,7 @@ func test_a_long_narrow_hull_fails_its_silhouette() -> String:
 	narrow["pieces"] = (ShipLook.PLAIN["pieces"] as Array).duplicate(true)
 	narrow.erase(ShipLook.CANOPIES)
 	narrow.erase(ShipLook.MOUNTS)
+	narrow.erase(ShipLook.GEAR)
 	narrow["materials"] = ShipLook.PLAIN["materials"]
 	var look: ShipLook = ShipLook.new()
 	look.use(narrow)

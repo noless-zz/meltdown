@@ -22,7 +22,9 @@ extends Node3D
 ## the look's material for that kind, so under `default` it draws as before.
 ## The picture is laid in the gun's own space: the mount's point is its
 ## origin and the ship's axes its own, so the muzzle points to the nose (-Z).
-## Utility and part pieces wear the look material their data names.
+## Utility and part pieces wear the look material their data names. A gun
+## whose weapon has a dropped model is drawn as that model (`HubShipGuns`,
+## #2565), still in the `weapons` target.
 ##
 ## A mark the ship's own hull hides from the Fitting Bay's eye stands on a
 ## stalk above its mount, high enough to be seen and pointed at from the bay
@@ -59,6 +61,8 @@ var _chosen: StandardMaterial3D
 var _guns: Dictionary[String, ShaderMaterial] = {}
 ## The drawn hull in the ship's space (`ShipLookSight`), read once.
 var _hull: HubShipHull = null
+## The dropped guns' models, made with the mounts.
+var _models: HubShipGuns = HubShipGuns.new()
 
 
 ## The mounts hung on `room`'s ship, or null when the room has no ship or its
@@ -122,6 +126,7 @@ func kept_materials() -> Array[Material]:
 	for kind: String in GUN_KINDS:
 		if _guns.has(kind):
 			kept.append(_guns[kind])
+	kept.append_array(_models.kept_materials())
 	return kept
 
 
@@ -131,6 +136,7 @@ func kept_meshes() -> Array[Mesh]:
 	var kept: Array[Mesh] = []
 	for shape: String in ShipLookMounts.shapes(_mounts):
 		kept.append(ShipModel.mesh_for(shape))
+	kept.append_array(_models.kept_meshes())
 	return kept
 
 
@@ -253,6 +259,10 @@ func _piece_for(slot: String, mount: Dictionary) -> MeshInstance3D:
 	piece_items[slot] = item
 	var piece: MeshInstance3D = pieces[slot]
 	var spec: Dictionary = ShipLookMounts.fitted_piece(_mounts, mount["kind"], int(mount["index"]), item)
+	var kind: Dictionary = _mounts["kinds"][mount["kind"]]
+	var size_m: float = float(kind[ShipLookMounts.MODEL_M]) if _guns.has(mount["kind"]) else 0.0
+	if _models.lay(piece, item, spec["offset"] + kind[ShipLookMounts.MODEL_AT], size_m):
+		return piece
 	piece.mesh = ShipModel.mesh_for(spec["shape"])
 	var turn: Vector3 = (spec["turn"] as Vector3) * (PI / 180.0)
 	piece.transform = Transform3D(Basis.from_euler(turn) * Basis.from_scale(spec["size"]), spec["offset"])
