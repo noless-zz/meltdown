@@ -16,6 +16,10 @@ extends RefCounted
 
 const KEY: String = "rock_soften"
 
+## What the scene showed in place of the test tunnel when the step began, or
+## "" when the tunnel was already drawn (#2587).
+var drew_tunnel_over: String = ""
+
 ## The switch before the step.
 var _before: bool = false
 
@@ -35,13 +39,31 @@ static func parse_step(data: Dictionary, field: String, step: AcceptanceStep) ->
 
 
 ## Turns the switch on for `step`, or returns null when the step does not ask.
-static func apply(step: AcceptanceStep) -> AcceptanceRockSoften:
+## The step flies a test tunnel replay, so `main` draws the test tunnel for it
+## (#2587): in the headset's `nightly` run the step before, `launch_fade`, flies
+## a seed level, whose drawing replaced the tunnel, and the check then found no
+## wall to judge. Only the drawing changes, as a restart onto the tunnel does
+## (`LevelSwitch.show_tunnel`); the session is the replay's (MP-2).
+static func apply(step: AcceptanceStep, main: Node = null) -> AcceptanceRockSoften:
 	if not step.rock_soften:
 		return null
 	var held: AcceptanceRockSoften = AcceptanceRockSoften.new()
 	held._before = WallDetailFade.rock_soften_on
 	WallDetailFade.rock_soften_on = true
+	held.drew_tunnel_over = draw_tunnel(main)
 	return held
+
+
+## Draws the test tunnel in `main` when it shows something else. Returns what
+## it showed instead, for the log, or "" when the tunnel was already there.
+static func draw_tunnel(main: Node) -> String:
+	var world: Node3D = main as Node3D
+	if world == null or world.get_node_or_null(LevelSwitch.TUNNEL_NODE) != null:
+		return ""
+	var shown: String = LevelSwitch.shown(world)
+	LevelSwitch.show_tunnel(world, LevelStart.TUNNEL_OFFSET)
+	print("%s: rock_soften: drew the test tunnel in place of %s" % [AcceptanceRunner.LOG_PREFIX, shown])
+	return shown
 
 
 ## When the step ends: the switch as it was before.
