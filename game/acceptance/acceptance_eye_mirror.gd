@@ -132,13 +132,26 @@ func follow_eye() -> void:
 ## Poses the mirror's renderer camera where the left eye is when `main_camera`
 ## is drawn at `pose`, without moving a node (as the checks pose theirs).
 func pose_at(main_camera: Camera3D, pose: Transform3D) -> void:
-	if main_camera == null or xr == null or not xr.is_initialized():
+	var view: Dictionary = eye_view(main_camera)
+	if view.is_empty():
 		return
+	RenderingServer.camera_set_transform(_camera.get_camera_rid(), pose * (view["eye_in_camera"] as Transform3D))
+
+
+## How the mirror draws relative to `main_camera`: {"eye_in_camera" (the left
+## eye in the main camera's space), "projection" (the eye's off-axis one)}, or
+## empty without a running XR interface. A check that measures where something
+## lies in the mirror's picture must project with these, not with the main
+## camera's own projection and pose (#2238: the room step's measured area sat
+## left of and above the headlight's spot on the headset).
+func eye_view(main_camera: Camera3D) -> Dictionary:
+	if main_camera == null or xr == null or not xr.is_initialized():
+		return {}
 	var origin: Node3D = main_camera.get_parent() as Node3D
 	var origin_transform: Transform3D = origin.global_transform if origin != null else Transform3D.IDENTITY
 	var eye_in_camera: Transform3D = main_camera.global_transform.affine_inverse() \
 		* xr.get_transform_for_view(AcceptanceEyePair.LEFT, origin_transform)
-	RenderingServer.camera_set_transform(_camera.get_camera_rid(), pose * eye_in_camera)
+	return {"eye_in_camera": eye_in_camera, "projection": _camera.get_camera_projection()}
 
 
 ## The last drawn frame, tagged with its cost, or why there is none yet.
