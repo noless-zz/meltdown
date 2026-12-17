@@ -92,10 +92,12 @@ func test_a_miner_beacon_and_a_burning_fire_are_not_round() -> String:
 	miners.free()
 	if result != "":
 		return result
-	# The flame mesh moved from `DebrisView` to `DebrisMeshes` (#1237).
-	var flame: CylinderMesh = DebrisMeshes.new().flame
-	if flame == null or flame.top_radius != 0.0:
-		result = "the fire flame is not a cone: %s" % flame
+	# The flame mesh moved from `DebrisView` to `DebrisMeshes` (#1237); since
+	# #2564 it is crossed flame cards over a bed, which the shader cuts to tongues.
+	var meshes: DebrisMeshes = DebrisMeshes.new()
+	var parts: Dictionary = meshes.parts_of(meshes.flame)
+	if meshes.flame == null or int(parts.get("cards", 0)) < 3:
+		result = "the fire flame is not flame cards: %s" % parts
 	return result
 
 

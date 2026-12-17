@@ -88,13 +88,16 @@ func _check_stage(view: DebrisView, rock: DebrisView.EntryState, fire: DebrisVie
 			return "entry %d fire is %s" % [index, view.entry_is_fire(index)]
 	if absf(view.entry_radius(1) - 1.5) > EPSILON:
 		return "the fire sphere is not 1.5 m across its radius"
-	# Burning, a fire sphere is a flame (a cone), never a ball like the reactor (#1208).
-	var flame: CylinderMesh = view.entry(1).mesh as CylinderMesh
-	if fire == DebrisView.EntryState.BURNING and (flame == null or flame.top_radius != 0.0):
-		return "a burning fire sphere is drawn as %s, not a flame" % view.entry(1).mesh
+	# Burning, a fire is flame cards over a bed (#2564), never a ball like the
+	# reactor (#1208): the sphere's cards fill its sphere, the box's its box.
+	if fire == DebrisView.EntryState.BURNING and (view.entry(1).mesh != view.meshes().flame
+			or view.entry(2).mesh != view.meshes().flame_box):
+		return "a burning fire is drawn as %s and %s, not flame cards" % [view.entry(1).mesh, view.entry(2).mesh]
 	if fire == DebrisView.EntryState.WARNING and not view.entry(1).mesh is SphereMesh:
 		return "a fire sphere's warning is not the sphere warning"
-	if not view.entry(2).mesh is BoxMesh or not view.entry_size(2).is_equal_approx(FIRE_BOX):
+	if fire == DebrisView.EntryState.WARNING and not view.entry(2).mesh is BoxMesh:
+		return "a fire box's warning is not a plain box"
+	if not view.entry_size(2).is_equal_approx(FIRE_BOX):
 		return "the fire box is %s, expected a %s slab" % [view.entry_size(2), FIRE_BOX]
 	if not view.entry(2).position.is_equal_approx(Vector3(0, 0, -40)):
 		return "the fire box is at %s" % view.entry(2).position

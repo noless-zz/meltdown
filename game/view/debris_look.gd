@@ -13,7 +13,11 @@ extends RefCounted
 ##      "slab_warn_color": [r, g, b], "slab_warn_energy": 0..16,
 ##      "slab_warn_alpha": 0..1,
 ##      "fire_color": [r, g, b], "fire_energy": 0..16, "fire_alpha": 0..1,
-##      "fire_flicker": 0..0.5}
+##      "fire_flicker": 0..0.5,
+##      "rubble_rocks": 5..16, "rubble_variants": 1..8,
+##      "rubble_rock_min": 0.15..0.6, "rubble_rock_max": 0.2..0.8,
+##      "slab_frame": 0.04..0.3, "slab_ribs": 0..6, "slab_stripes": 0..8,
+##      "fire_cards": 3..8, "fire_rise_hz": 0..2.5, "max_draw_calls": 1..150}
 ##
 ## Energies are emission multipliers. A held entry never became solid, so it
 ## is drawn see-through (`held_alpha`): an opaque rock there would show a
@@ -31,6 +35,17 @@ extends RefCounted
 ## hue from the reactor's orange, so a fire is never taken for the reactor
 ## (#1208, held there by `test_look_hues`). Their glow swings by up to `fire_flicker`
 ## of `fire_energy`, slowly and from the simulation's tick (`fire_energy_at`).
+##
+## The shape keys (#2564) say what each hazard is built of, so a hazard reads as
+## the thing it is without training (`HazardShapes`): a fallen rock is a heap of
+## `rubble_rocks` rocks of `rubble_rock_min` to `rubble_rock_max` of its radius,
+## in `rubble_variants` shared heaps; a fallen slab or shut door is a panel in a
+## frame `slab_frame` of its face wide, with `slab_ribs` ribs and `slab_stripes`
+## diagonal warning stripes; a burning fire is `fire_cards` flame cards over a
+## glowing bed, whose brightness climbs them `fire_rise_hz` times a second. The
+## colour stays `fire_color`: a warm fire would come within 60 degrees of the
+## reactor's orange, which `test_look_hues` keeps out (#1208). `max_draw_calls`
+## is what the most debris the generator places may draw, its share of PRF-4's 150.
 
 const DEFAULT_FILE: String = "res://view/debris_look.json"
 
@@ -53,7 +68,24 @@ const RANGES: Dictionary[String, Array] = {
 	"fire_alpha": [0.0, 1.0],
 	# Past half the glow, the swing reads as flashing rather than burning.
 	"fire_flicker": [0.0, 0.5],
+	"rubble_rocks": [5.0, 16.0],
+	"rubble_variants": [1.0, 8.0],
+	"rubble_rock_min": [0.15, 0.6],
+	"rubble_rock_max": [0.2, 0.8],
+	"slab_frame": [0.04, 0.3],
+	"slab_ribs": [0.0, 6.0],
+	"slab_stripes": [0.0, 8.0],
+	"fire_cards": [3.0, 8.0],
+	# Under 3 Hz, the flash rate photosensitivity guidance warns about.
+	"fire_rise_hz": [0.0, 2.5],
+	"max_draw_calls": [1.0, 150.0],
 }
+## Keys that count pieces, so must be whole numbers.
+const WHOLE_KEYS: Array[String] = ["rubble_rocks", "rubble_variants", "slab_ribs", "slab_stripes",
+	"fire_cards", "max_draw_calls"]
+## The keys `HazardShapes` builds the meshes from.
+const SHAPE_KEYS: Array[String] = ["rubble_rocks", "rubble_variants", "rubble_rock_min", "rubble_rock_max",
+	"slab_frame", "slab_ribs", "slab_stripes", "fire_cards"]
 ## The flicker's two waves, in cycles per second. Both stay under 3 Hz, the
 ## flash rate photosensitivity guidance warns about, and they never line up, so
 ## the glow wavers instead of pulsing.
@@ -81,6 +113,16 @@ const FALLBACK: Dictionary = {
 	"fire_energy": 2.0,
 	"fire_alpha": 0.4,
 	"fire_flicker": 0.2,
+	"rubble_rocks": 8.0,
+	"rubble_variants": 4.0,
+	"rubble_rock_min": 0.3,
+	"rubble_rock_max": 0.55,
+	"slab_frame": 0.1,
+	"slab_ribs": 3.0,
+	"slab_stripes": 5.0,
+	"fire_cards": 4.0,
+	"fire_rise_hz": 1.1,
+	"max_draw_calls": 32.0,
 }
 
 
@@ -118,8 +160,20 @@ static func parse(text: String) -> Dictionary:
 		var bounds: Array = RANGES[key]
 		if float(value) < float(bounds[0]) or float(value) > float(bounds[1]):
 			return _rejected("\"%s\" is %s, must be within %s..%s" % [key, value, bounds[0], bounds[1]])
+		if WHOLE_KEYS.has(key) and float(value) != floorf(float(value)):
+			return _rejected("\"%s\" is %s, must be a whole number" % [key, value])
 		look[key] = float(value)
+	if float(look["rubble_rock_max"]) < float(look["rubble_rock_min"]):
+		return _rejected("\"rubble_rock_max\" is under \"rubble_rock_min\"")
 	return look
+
+
+## The shape keys of `look` alone, to tell whether the meshes must be rebuilt.
+static func shape_of(look: Dictionary) -> Dictionary:
+	var shape: Dictionary = {}
+	for key: String in SHAPE_KEYS:
+		shape[key] = look[key]
+	return shape
 
 
 ## The fire's glow at simulation tick `tick`: `fire_energy` swung by at most
@@ -136,6 +190,12 @@ static func fire_energy_at(look: Dictionary, tick: int) -> float:
 ## `fire_flicker`. A skin pack's pattern never takes the fire below it (#1988).
 static func fire_energy_floor(look: Dictionary) -> float:
 	return float(look["fire_energy"]) * (1.0 - float(look["fire_flicker"]))
+
+
+## How far the brightness has climbed the flame cards at simulation tick
+## `tick`, 0 to 1 and round again: from the tick, never the clock (CMF-8).
+static func fire_rise_at(look: Dictionary, tick: int) -> float:
+	return fposmod(float(tick) / TICKS_PER_SECOND * float(look["fire_rise_hz"]), 1.0)
 
 
 static func _rejected(message: String) -> Dictionary:

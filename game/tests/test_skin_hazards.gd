@@ -228,7 +228,8 @@ func test_the_test_picture_reads_right_on_every_side_of_a_block_and_a_rock() -> 
 		problem = "the slab is drawn %s, not %s" % [view.entry_size(FALLEN_SLAB), BLOCK_SIZE]
 	for index: int in [FALLEN_SLAB, FALLEN_ROCK]:
 		var node: MeshInstance3D = view.entry(index)
-		var arrays: Array = (node.mesh as PrimitiveMesh).get_mesh_arrays()
+		# A heap of rocks and a framed door are built meshes since #2564.
+		var arrays: Array = node.mesh.surface_get_arrays(0)
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 		for what: String in SIDES:
