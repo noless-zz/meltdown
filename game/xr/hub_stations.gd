@@ -218,15 +218,18 @@ func _refresh_in_use() -> void:
 	if not _screens.has(in_use):
 		return
 	var id: String = in_use
-	var lines: Array[String] = []
-	lines.assign(hub.call("lines"))
 	var first: int = hub.call("first_shown")
 	var drawing: Dictionary = hub.call("drawing") if hub.has_method("drawing") else {}
-	var rows: Array[String] = HubFittingPicture.rows_for(drawing, lines.slice(1 + first, 1 + first + int(hub.call("rows_shown"))))
-	var chosen: int = int(hub.call("selected_line")) - 1 - first
 	_screens[id].text_floor_m = float(drawing.get("text_floor_m", -INF))
 	var face: Vector2 = HubStationList.lay_rows(_screens[id], drawing, _template)  # A list keeps to the template (#1669).
-	_screens[id].show_rows(_labels[id], rows, chosen, HubStationList.note_for(drawing, str(hub.call("note"))), _reason)
+	if HubTreePicture.fills(drawing):  # The tree quiets the rows at once: list and lay none (#2509).
+		_screens[id].show_rows(_labels[id], [], -1, "", _reason)
+	else:
+		var lines: Array[String] = []
+		lines.assign(hub.call("lines"))
+		var rows: Array[String] = HubFittingPicture.rows_for(drawing, lines.slice(1 + first, 1 + first + int(hub.call("rows_shown"))))
+		var chosen: int = int(hub.call("selected_line")) - 1 - first
+		_screens[id].show_rows(_labels[id], rows, chosen, HubStationList.note_for(drawing, str(hub.call("note"))), _reason)
 	if HubCrewPicture.fills(drawing) and str(drawing.get("opening", "")) != "":
 		_screens[id].show_heading(drawing["opening"])  # Under the title; the figures hide the rows (#2530).
 	HubStationDraw.draw(_views, _screens[id], id, first, drawing, face, _template, _icons, _screen_look)

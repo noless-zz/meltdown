@@ -112,7 +112,7 @@ static func window_middle(model: HubModel, selected: String, laid: Dictionary = 
 ## What the station draws for `rows` (its current rows) with `selected` the
 ## index of the selected one: {"kind": "tree", "nodes": [{"id", "at", "icon",
 ## "state", "selected", "branch"}] for the nodes inside the window, "edges":
-## [{"from", "to", "lit"}] cut at the window's sides, "node_size_m",
+## [{"from", "to", "lit", "ends": the two node ids}] cut at the window's sides, "node_size_m",
 ## "edge_width_m", "text_floor_m", "row_icons": one icon ({} for none) per row,
 ## "bands": the branches' places (`HubTreeCaption.bands`), "caption": the
 ## selected node's (`HubTreeCaption.of`) or row's (`of_row`), #1556}. `at` is metres
@@ -142,7 +142,7 @@ static func drawing(model: HubModel, rows: Array[Dictionary], selected: int, win
 	for pair: Array in laid["needs"]:
 		var cut: Array = _clip(placed[pair[0]], placed[pair[1]], half)
 		if not cut.is_empty():
-			edges.append({"from": cut[0], "to": cut[1], "lit": chosen in pair})
+			edges.append({"from": cut[0], "to": cut[1], "lit": chosen in pair, "ends": pair})
 	var icons: Array[Dictionary] = []
 	for row: Dictionary in rows:
 		icons.append(row.get("icon", {}))

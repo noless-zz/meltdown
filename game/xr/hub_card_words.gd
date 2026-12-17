@@ -19,6 +19,13 @@ const WRAP_FLAGS: int = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
 ## (#2405): `Label3D` rebuilds its glyphs on every assignment, so a step that
 ## changes nothing on the card must assign none.
 static var texts_set: int = 0
+## Wrapped heights in font pixels by width, size and text, and one-line widths
+## by size and text (#2509): a card measures its words once for each part it
+## may give up, then again as it lays them. The font does not change while the
+## game runs.
+static var _heights: Dictionary = {}
+static var _widths: Dictionary = {}
+const MOST_HEIGHTS: int = 4096
 
 
 ## A label of `font_size` in `color` named `part`, hidden, with its plate; a
@@ -80,15 +87,27 @@ static func height_of(text: String, width: float, screen: Dictionary, font_size:
 	var pixel: float = screen["pixel_size"]
 	# Rounded as `Label3D.width` stores it, so a line breaks here where it breaks on the label.
 	var across: float = PackedFloat32Array([width / pixel])[0]
-	var height: float = ThemeDB.fallback_font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, across,
-		font_size, -1, WRAP_FLAGS).y * pixel
-	return maxf(height, line_m(screen, font_size))
+	var key: String = "%s|%s|%s" % [across, font_size, text]
+	var height: float = _heights.get(key, -1.0)
+	if height < 0.0:
+		if _heights.size() >= MOST_HEIGHTS:
+			_heights.clear()
+		height = ThemeDB.fallback_font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, across,
+			font_size, -1, WRAP_FLAGS).y
+		_heights[key] = height
+	return maxf(height * pixel, line_m(screen, font_size))
 
 
 ## How wide `text` is at `font_size`, metres.
 static func width(text: String, screen: Dictionary, font_size: int) -> float:
-	return ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x \
-		* float(screen["pixel_size"])
+	var key: String = "%s|%s" % [font_size, text]
+	var across: float = _widths.get(key, -1.0)
+	if across < 0.0:
+		if _widths.size() >= MOST_HEIGHTS:
+			_widths.clear()
+		across = ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		_widths[key] = across
+	return across * float(screen["pixel_size"])
 
 
 ## One line at `font_size`, metres.
