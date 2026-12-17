@@ -55,6 +55,16 @@ func attach(session: ChecklistSession, model: ChecklistPageModel, store: Checkli
 		_watch_focus(rig)
 
 
+## Follows another checklist's session and page (#2389), after stopping any
+## note on the old one; the recorder and focus watch stay as attached.
+func follow(session: ChecklistSession, model: ChecklistPageModel) -> void:
+	stop()
+	_session = session
+	_model = model
+	if rules != null:
+		_model.recording_limit = rules.max_seconds
+
+
 ## Acts on a result of `ChecklistPageModel.press`; false when it is not a note's.
 func act(result: String) -> bool:
 	match result:

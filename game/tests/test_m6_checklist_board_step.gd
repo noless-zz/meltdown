@@ -4,7 +4,8 @@ extends RefCounted
 ## lane-a's `m6/checklist` part, run through the acceptance runner on the real
 ## scene, opens the board on a scratch session, lists its screenshot (skipped
 ## on the headless display), then places and pins the board and lists a second
-## one (#2229), and leaves the owner's own checklist and placement alone.
+## one (#2229), switches to the other gate's checklist and back (#2389), and
+## leaves the owner's own checklist and placement alone.
 
 const TreeStep: GDScript = preload("res://tests/test_m6_workbench_tree_step.gd")
 const STEP_ID: String = "checklist_board"
@@ -59,6 +60,11 @@ func test_the_runner_passes_the_step_and_takes_the_board_screenshot() -> String:
 		if int(measured.get("checklist_board_rows", 0)) < 1 or str(measured.get("checklist_board_screenshot", "")) == "" \
 				or str(measured.get("checklist_board_placed_screenshot", "")) in ["", "no frame came"]:
 			problem = "the step measured %s" % [measured]
+		elif str(measured.get("checklist_board_switched_to", "")) != "g5" \
+				or str(measured.get("checklist_board_switched_screenshot", "")) in ["", "no frame came"]:
+			problem = "the step did not switch the board to G5: %s" % [measured]
+		elif checklist.checklist.id != "g6" or checklist.path_shown != ChecklistWiring.default_path():
+			problem = "the board was left on %s after the step" % checklist.checklist.id
 		elif checklist.moving.place != owners_place or owners_place.placed:
 			problem = "the owner's board placement was not put back"
 		elif checklist.session != owners or checklist.is_open() or checklist.store.prefix == CHECK.SCRATCH_PREFIX:

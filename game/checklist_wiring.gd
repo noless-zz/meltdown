@@ -37,6 +37,10 @@ extends RefCounted
 ## the part's steps as rows and buttons the aiming hand points at, the trigger
 ## or A pressing the one pointed at; the stick still works as before. Its top
 ## bar and grip move it, and its pin keeps it with the pilot (#2229, `moving`).
+##
+## A build that ships more than one gate's checklist opens on the last (G6),
+## and the board's switch button goes to the next in name order and round
+## again (#2389). Each keeps its own saved marks (`ChecklistStore` is per id).
 
 const LOG_PREFIX: String = "Meltdown: checklist"
 ## The solo session's pause reason while the page is open (`LocalSession.set_paused`).
@@ -69,6 +73,9 @@ var hub: HubWiring = null
 var notes: ChecklistNoteWiring = ChecklistNoteWiring.new()
 ## Drags and pins the board (#2229); where it stands lasts the session.
 var moving: ChecklistBoardMoving = null
+## The checklist files the switch goes through (#2389), and the one shown.
+var paths: Array[String] = []
+var path_shown: String = ""
 
 var _dev_menu: DevMenuWiring = null
 var _comfort: ComfortWiring = null
@@ -96,11 +103,11 @@ func attach(rig: Node3D, dev_menu: DevMenuWiring, comfort: ComfortWiring, level_
 	if read == null or not read.is_valid():
 		push_warning("%s not offered; %s: %s" % [LOG_PREFIX, file, read.error if read != null else "no file"])
 		return
-	checklist = read
-	session = ChecklistSession.new(checklist)
-	var restored: int = store.load_into(session)
-	print("%s %s: %d steps, %d already marked" % [LOG_PREFIX, checklist.id, checklist.steps.size(), restored])
-	model = ChecklistPageModel.new(session)
+	if paths.is_empty() and path == "":
+		paths = Checklist.files()
+	elif paths.is_empty():
+		paths.append(file)
+	_use(read, file)
 	page = ChecklistPage.new()
 	if rig != null:
 		rig.add_child(page)
@@ -195,10 +202,38 @@ func act(result: String) -> void:
 		do_action(model.current_step())
 	elif result == ChecklistBoardModel.STAY:
 		moving.toggle_pin()
+	elif result == ChecklistBoardModel.SWITCH:
+		switch_checklist()
 	elif result == ChecklistPageModel.PIN:
 		pin()
 	elif result == ChecklistPageModel.CLOSE:
 		close()
+
+
+## Shows the next checklist in `paths` on its step to do next (#2389).
+## Returns why it could not, or "".
+func switch_checklist() -> String:
+	var next: String = ChecklistSwitch.next_path(paths, path_shown)
+	if next == "":
+		return "no other checklist"
+	var read: Checklist = Checklist.load_file(next)
+	if not read.is_valid():
+		push_warning("%s %s not offered: %s" % [LOG_PREFIX, next, read.error])
+		return read.error
+	_use(read, next)
+	notes.follow(session, model)
+	model.open()
+	return ""
+
+
+## Shows `read` (loaded from `file`) with its saved marks taken back.
+func _use(read: Checklist, file: String) -> void:
+	checklist = read
+	path_shown = file
+	session = ChecklistSession.new(checklist)
+	var restored: int = store.load_into(session)
+	print("%s %s: %d steps, %d already marked" % [LOG_PREFIX, checklist.id, checklist.steps.size(), restored])
+	model = ChecklistPageModel.new(session)
 
 
 ## Marks the step shown with `p_mark` and the page's remark, saves the
@@ -241,6 +276,7 @@ func context() -> Dictionary:
 ## What the board draws now.
 func _view() -> Dictionary:
 	board.pinned_here = moving.place.pinned
+	board.switch_to = ChecklistSwitch.short_name(ChecklistSwitch.next_path(paths, path_shown))
 	return board.view(page.board.spec.rows_shown)
 
 
