@@ -73,13 +73,16 @@ func test_every_mount_is_on_the_hull_and_apart_from_the_others() -> String:
 func test_the_fitted_piece_sits_at_its_mount() -> String:
 	var mounts: Dictionary = ShipLook.load_file().mounts()
 	for kind: String in ShipLookMounts.KINDS:
-		var piece: Dictionary = ShipLookMounts.fitted_piece(mounts, kind, 1)
-		if piece.is_empty() or piece["offset"] != ShipLookMounts.point(mounts, kind, 1):
-			return "%s[1]'s piece is %s" % [kind, piece]
+		var last: int = ShipLookMounts.count_of(kind) - 1
+		var piece: Dictionary = ShipLookMounts.fitted_piece(mounts, kind, last)
+		if piece.is_empty() or piece["offset"] != ShipLookMounts.point(mounts, kind, last):
+			return "%s[%d]'s piece is %s" % [kind, last, piece]
 		if not PickupModel.SHAPES.has(piece["shape"]):
 			return "%s's piece has shape %s" % [kind, piece["shape"]]
-	if not ShipLookMounts.fitted_piece(mounts, "shield", 0).is_empty():
-		return "a part slot has a mount"
+	if ShipLookMounts.fitted_piece(mounts, "shield", 0).is_empty():
+		return "the shield slot has no mount"
+	if not ShipLookMounts.fitted_piece(mounts, "armour", 0).is_empty():
+		return "a slot no fitting has has a mount"
 	return ""
 
 
@@ -88,7 +91,10 @@ func test_a_bad_mounts_object_is_refused_naming_the_field() -> String:
 		"mounts.kinds.primary.at": func(m: Dictionary) -> void: (m["kinds"]["primary"]["at"] as Array).pop_back(),
 		"mounts.mark": func(m: Dictionary) -> void: m["mark"] = "chrome",
 		"mounts.kinds.secondary.material": func(m: Dictionary) -> void: m["kinds"]["secondary"]["material"] = "engine",
-		"mounts.kinds": func(m: Dictionary) -> void: m["kinds"]["shield"] = m["kinds"]["primary"],
+		"mounts.kinds": func(m: Dictionary) -> void: m["kinds"]["armour"] = m["kinds"]["primary"],
+		"mounts.kinds.hull.items.keel_brace.shape": func(m: Dictionary) -> void: m["kinds"]["hull"]["items"]["keel_brace"]["shape"] = "star",
+		"mounts.kinds.engine.items.trim_vanes": func(m: Dictionary) -> void: m["kinds"]["engine"]["items"]["trim_vanes"]["at"] = [0, 0, 0],
+		"mounts.kinds.shield.at": func(m: Dictionary) -> void: (m["kinds"]["shield"]["at"] as Array).append([0.0, 0.1, 0.0]),
 		"mounts.pick_radius_m": func(m: Dictionary) -> void: m["pick_radius_m"] = 5.0,
 		"mounts.kinds.utility.at[2]": func(m: Dictionary) -> void: m["kinds"]["utility"]["at"][2] = [0.0, 9.0, 0.0],
 	}

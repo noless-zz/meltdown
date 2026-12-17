@@ -37,7 +37,41 @@
 		"kinds": {
 			"primary": {"at": [[-1.0, -0.08, -0.45], [1.0, -0.08, -0.45]], "shape": "cylinder", "size": [0.04, 0.2, 0.04], "turn": [90.0, 0.0, 0.0], "material": "trim"},
 			"secondary": {"at": [[-0.6, -0.19, 0.35], [0.6, -0.19, 0.35]], "shape": "capsule", "size": [0.1, 0.12, 0.1], "turn": [90.0, 0.0, 0.0], "material": "accent"},
-			"utility": {"at": [[0.0, 0.13, 0.42], [0.0, 0.13, 0.7], [-0.3, 0.13, 0.55], [0.3, 0.13, 0.55]], "shape": "box", "size": [0.05, 0.03, 0.05], "turn": [0.0, 0.0, 0.0], "material": "trim"}
+			"utility": {"at": [[0.0, 0.13, 0.42], [0.0, 0.13, 0.7], [-0.3, 0.13, 0.55], [0.3, 0.13, 0.55]], "shape": "box", "size": [0.05, 0.03, 0.05], "turn": [0.0, 0.0, 0.0], "material": "trim",
+				"items": {
+					"aim_assist": {"shape": "cone", "size": [0.04, 0.05, 0.04], "material": "accent"},
+					"look_aim": {"shape": "sphere", "size": [0.045, 0.045, 0.045], "material": "canopy"},
+					"wide_radar": {"shape": "torus", "size": [0.07, 0.03, 0.07], "material": "trim"},
+					"mine_scanner": {"shape": "cylinder", "size": [0.04, 0.06, 0.04], "material": "accent"}
+				}},
+			"shield": {"at": [[-0.3, 0.08, 0.25]], "shape": "torus", "size": [0.1, 0.03, 0.1], "turn": [0.0, 0.0, 0.0], "material": "accent",
+				"items": {
+					"mesh_ward": {"shape": "torus", "size": [0.09, 0.02, 0.09], "material": "trim"},
+					"prism_veil": {"shape": "prism", "size": [0.07, 0.06, 0.04], "material": "canopy"},
+					"shield_capacitor": {"shape": "cylinder", "size": [0.06, 0.05, 0.06], "material": "accent"},
+					"baffled_emitter": {"shape": "cone", "size": [0.08, 0.08, 0.08], "material": "trim"},
+					"lattice_shield": {"shape": "box", "size": [0.1, 0.02, 0.08], "material": "accent"},
+					"glass_core_shield": {"shape": "sphere", "size": [0.08, 0.08, 0.08], "material": "canopy"},
+					"halo_weir": {"shape": "torus", "size": [0.13, 0.03, 0.13], "material": "accent"}
+				}},
+			"hull": {"at": [[0.0, 0.11, 0.1]], "shape": "box", "size": [0.12, 0.02, 0.12], "turn": [0.0, 0.0, 0.0], "material": "trim",
+				"items": {
+					"layered_plating": {"shape": "box", "size": [0.12, 0.02, 0.14], "material": "trim"},
+					"keel_brace": {"shape": "prism", "size": [0.06, 0.05, 0.16], "material": "trim"},
+					"ribbed_frame": {"shape": "box", "size": [0.15, 0.04, 0.05], "material": "trim"},
+					"spar_lattice": {"shape": "cylinder", "size": [0.025, 0.16, 0.025], "turn": [90.0, 0.0, 0.0], "material": "accent"},
+					"fused_bulkhead": {"shape": "box", "size": [0.15, 0.045, 0.15], "material": "accent"}
+				}},
+			"engine": {"at": [[0.0, -0.08, 0.84]], "shape": "cone", "size": [0.12, 0.06, 0.12], "turn": [-90.0, 0.0, 0.0], "material": "trim",
+				"items": {
+					"trim_vanes": {"shape": "box", "size": [0.18, 0.015, 0.06], "turn": [0.0, 0.0, 0.0], "material": "accent"},
+					"tuned_thrusters": {"shape": "cylinder", "size": [0.1, 0.05, 0.1], "material": "trim"},
+					"swept_intakes": {"shape": "prism", "size": [0.16, 0.05, 0.05], "turn": [0.0, 0.0, 0.0], "material": "accent"},
+					"vectored_thrusters": {"shape": "cone", "size": [0.14, 0.08, 0.14], "material": "accent"},
+					"coldfire_nozzle": {"shape": "cone", "size": [0.1, 0.1, 0.1], "material": "canopy"},
+					"surge_manifold": {"shape": "torus", "size": [0.16, 0.04, 0.16], "turn": [90.0, 0.0, 0.0], "material": "trim"},
+					"torsion_drive": {"shape": "capsule", "size": [0.08, 0.08, 0.08], "turn": [90.0, 0.0, 0.0], "material": "accent"}
+				}}
 		}
 	}
 }
