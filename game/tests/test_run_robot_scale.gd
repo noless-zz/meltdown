@@ -74,12 +74,12 @@ func test_a_bad_scale_is_not_flown() -> String:
 ## deep scales it.
 func test_the_first_level_is_scaled_by_its_shaft() -> String:
 	var run: RunWiring = _wiring()
-	if not run.start(RUN_SEED, "steady") or run.level_robot_scale() != 1.0:
-		return "level 1 through steady has scale %s" % run.level_robot_scale()
+	if not run.start(RUN_SEED, "steady") or RunLevelTerms.level_robot_scale(run) != 1.0:
+		return "level 1 through steady has scale %s" % RunLevelTerms.level_robot_scale(run)
 	if run.level_source() != LevelSwitch.SEED_PREFIX + str(run.state.current_level_seed()):
 		return "level 1 through steady flies %s" % run.level_source()
-	if not run.start(RUN_SEED, "deep") or run.level_robot_scale() != DEEP_SCALE:
-		return "level 1 through deep has scale %s" % run.level_robot_scale()
+	if not run.start(RUN_SEED, "deep") or RunLevelTerms.level_robot_scale(run) != DEEP_SCALE:
+		return "level 1 through deep has scale %s" % RunLevelTerms.level_robot_scale(run)
 	if run.level_source() != LevelSwitch.seed_source(run.state.current_level_seed(), DEEP_SCALE, 1):
 		return "level 1 through deep flies %s" % run.level_source()
 	return ""
@@ -90,8 +90,8 @@ func test_the_deep_shaft_builds_the_scaled_level() -> String:
 	if run == null:
 		return "the run did not take the deep shaft"
 	var level_seed: int = run.state.current_level_seed()
-	if run.level_robot_scale() != DEEP_SCALE:
-		return "after deep the scale is %s" % run.level_robot_scale()
+	if RunLevelTerms.level_robot_scale(run) != DEEP_SCALE:
+		return "after deep the scale is %s" % RunLevelTerms.level_robot_scale(run)
 	if run.level_source() != LevelSwitch.seed_source(level_seed, DEEP_SCALE, 2):
 		return "after deep the run flies %s" % run.level_source()
 	var flown: LevelDef = LevelSwitch.load_level(run.level_source())

@@ -6,7 +6,8 @@ extends RefCounted
 ## so that choosing it reads nothing. Read in one go at the Workbench's turn
 ## in the walk, on top of the drawing before it, they made the opening's 44 to
 ## 46 ms frame on the headset (22 ms headless on the desktop). A walk frame
-## also takes a station into use only at its start. How much a frame may take
+## with time to spare ends only before a drawing not yet timed (#2440), so a
+## station's first drawing starts a frame. How much a frame may take
 ## is the look's `open_walk_ms` (`xr/hub_screen.json`); with none, one piece
 ## or one drawing a frame. The hub text reads one piece a call; the walk keeps the time.
 
@@ -64,7 +65,7 @@ func test_every_station_reads_ahead_and_a_kept_station_reads_nothing_more() -> S
 	return "" if hub.keep.kept_rows() == 0 and hub.keep._ahead.is_empty() else "move(0) kept what was read ahead"
 
 
-func test_a_walk_frame_takes_a_station_into_use_only_at_its_start() -> String:
+func test_a_walk_frame_with_time_to_spare_ends_only_before_an_untimed_drawing() -> String:
 	var hub: HubText = Keep._hub()
 	var room: HubRoom = HubRoom.new()
 	var stations: HubStations = HubStations.new(room)
@@ -75,13 +76,13 @@ func test_a_walk_frame_takes_a_station_into_use_only_at_its_start() -> String:
 	var frames: int = 0
 	while result == "" and not keep.walk(ENDLESS_USEC):
 		frames += 1
-		if frames > stations.ids.size() + 1:
-			result = "a walk with time to spare took more than %d frames" % (stations.ids.size() + 1)
-		elif keep._station != frames - 1:
-			result = "frame %d ended on station %d" % [frames, keep._station]
-	if result == "" and frames != stations.ids.size():
-		result = "a walk with time to spare took %d frames for %d stations and the first read" % [frames + 1,
-			stations.ids.size()]
+		var next: String = keep._next_kind()
+		if keep.costs.expected(next) >= 0 or HubStationKeep.LIGHT.has(next):
+			result = "frame %d ended with time to spare before %s" % [frames, next]
+		elif frames > 2 * stations.ids.size():
+			result = "a walk with time to spare took more than %d frames" % (2 * stations.ids.size())
+	if result == "" and keep.drawn < stations.ids.size():
+		result = "a walk with time to spare drew %d rows" % keep.drawn
 	Stations._free(stations)
 	return result
 

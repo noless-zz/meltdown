@@ -42,10 +42,16 @@ const CHECK_MENU_AT_SHAFT: String = "menu_at_shaft"
 const CHECK_AIM_RAY_TARGETS: String = "aim_ray_targets"
 ## The hangar door's first-mine step picks among the next run's first offer (#1920).
 const CHECK_DOOR_FIRST_MINE: String = "door_first_mine"
+## The check file's check that flies the second of the door's shaft cards (#2546), on the shafts.
+const CHECK_DOOR_THREE_SHAFTS: String = "door_three_shafts"
 ## The check file's check that watches the carrier dig behind the shaft choice (#1959).
 const CHECK_DIG_SCENE: String = "dig_scene"
 ## The check file's check that reads the run's level marks between flights (#2371).
 const CHECK_RUN_PLACE: String = "run_place"
+## The check file's check that watches the dig ease to a stop (#2542).
+const CHECK_DIG_ENDS: String = "dig_ends"
+## The check file's check that leaves a level both ways, deeper and home (#2543).
+const CHECK_LEAVE_STORY: String = "leave_story"
 ## The checks that press on to the run's next level; a step lists at most one.
 const MOVING_CHECKS: Array[String] = [AcceptanceStep.CHECK_RUN_ADVANCES, AcceptanceStep.CHECK_SHAFT_CHOICE,
 	AcceptanceStep.CHECK_COMPONENTS_BANK, AcceptanceStep.CHECK_CREW_JOINS,
@@ -125,8 +131,8 @@ static func plan_for(run_seed: int) -> RunPlan:
 ## only (no profile is read or saved); any other step flies without a run.
 ## The run has the shipped shafts only for a shaft_choice, suspend_resume,
 ## shaft_choice_look, shaft_sounds, menu_at_shaft, aim_ray_targets,
-## door_first_mine or dig_scene step (#990, #1107, #1320, #1455, #1450, #1520,
-## #1920, #1959); the run_advances step pins the run's own level order, as a
+## door_first_mine, dig_scene, dig_ends or leave_story step (#990, #1107, #1320, #1455, #1450,
+## #1520, #1920, #1959, #2542, #2543); the run_advances step pins the run's own level order, as a
 ## run without a shaft file flies it. A step with `next_replay` (#1065) has the shafts and flies
 ## with drops on, as does a step with the collected check.
 static func begin(main: Node, step: AcceptanceStep) -> void:
@@ -153,8 +159,9 @@ static func run_for(step: AcceptanceStep) -> RunWiring:
 		step.has_check(AcceptanceStep.CHECK_SHAFT_CHOICE) or step.has_check(AcceptanceStep.CHECK_SUSPEND_RESUME)
 		or step.has_check(CHECK_SHAFT_CHOICE_LOOK) or step.has_check(CHECK_SHAFT_SOUNDS)
 		or step.has_check(CHECK_MENU_AT_SHAFT) or step.has_check(CHECK_AIM_RAY_TARGETS)
+		or step.has_check(CHECK_DOOR_THREE_SHAFTS)
 		or step.has_check(CHECK_DOOR_FIRST_MINE) or step.has_check(CHECK_DIG_SCENE) or step.has_check(CHECK_RUN_PLACE)
-		or flies_on)
+		or step.has_check(CHECK_DIG_ENDS) or step.has_check(CHECK_LEAVE_STORY) or flies_on)
 	if run.shafts != null:
 		# Every replay was recorded on the plain first level, from before the
 		# first level had a shaft (#1837); the hangar door's step picks one (#1920).

@@ -10,7 +10,8 @@ extends RefCounted
 ## the hub text's `point_item` selects it (#1771). At the Fitting Bay a mount
 ## on the cradle ship (`HubShipMounts`, #1776) the aim passes is picked before
 ## the station's picture, and the hub text's `point_mount` selects its slot.
-## Split from `HubStations`.
+## At the Launch and Resume stations, which draw nothing of their own, the aim
+## picks a first-mine card on the hangar door (#2546). Split from `HubStations`.
 
 var hold: HubPointHold
 ## The slot the aim was last on, or "".
@@ -35,6 +36,8 @@ func point(hub: Object, station: String, drawn: Node3D, room: Node, origin: Vect
 		hold.reset()
 		pointed = ""
 		_station = station
+	if drawn == null and HubDoor.STATIONS.has(station) and hub is HubText:
+		return _point_door(hub, room, origin, direction)
 	var mounts: HubShipMounts = HubShipMounts.of(room) if hub.has_method("point_mount") else null
 	var mounted: bool = mounts != null and mounts.can_point()
 	var pictured: bool = drawn != null and drawn.call("can_point") and hub.has_method("point_slot")
@@ -61,6 +64,19 @@ func point(hub: Object, station: String, drawn: Node3D, room: Node, origin: Vect
 			hub.call("point_slot", at)
 	pointed = slot
 	return selects
+
+
+## At a door station (#2546): the aim on one of the first mine's cards on the
+## hangar door selects the station's row with the card's action, so A flies it.
+## A card is selected only when the aim newly reaches it, as a slot is.
+func _point_door(hub: Object, room: Node, origin: Vector3, direction: Vector3) -> bool:
+	var panel: HubDoorPanel = room.get_node_or_null(NodePath("Prop_%s/%s" % [HubDoorPanel.PROP,
+		HubDoorPanel.NODE_NAME])) as HubDoorPanel if room != null else null
+	var cards: HubDoorCards = panel.cards() if panel != null else null
+	var on: String = cards.along(room, origin, hold.look(direction)) if cards != null else ""
+	var newly: bool = on != pointed and on != "" and HubTextChoose.point_action(hub as HubText, cards.action_of(on))
+	pointed = on
+	return newly
 
 
 ## The slot or node `hub`'s pick finds nearest the ray on `drawn`, or "".

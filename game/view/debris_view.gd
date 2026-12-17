@@ -1,8 +1,10 @@
 class_name DebrisView
 extends DebrisViewEntries
 
-## Draws meltdown debris (RUN-4): one sphere node per entry, in one of three
-## looks. A solid entry is an opaque, rock-coloured faceted sphere. An entry
+## Draws meltdown debris (RUN-4): one node per entry, in one of three looks.
+## A solid entry is an opaque, rock-coloured heap of rocks of different sizes
+## (#2564, `HazardShapes`), picked and turned by where the entry is, so the same
+## level looks the same; still one draw per entry. An entry
 ## that has not fallen yet is hidden until `warn_seconds` before it falls,
 ## then shows as a see-through orange glow at its place, so the player sees
 ## the danger before it lands. A held entry (skipped because it would have
@@ -18,15 +20,16 @@ extends DebrisViewEntries
 ##
 ## A box entry (a blast door or a collapsed ceiling, #459) is an axis-aligned
 ## slab of its size with its own `slab_*` look, going through the same hidden,
-## warning and solid stages. A held box is not drawn at all: a see-through
+## warning and solid stages; fallen, it is a door panel in a frame with ribs and
+## warning stripes, across its thinnest side (#2564). A held box is not drawn at all: a see-through
 ## slab across an opening would read as a door, and the route there is open.
 ##
 ## A fire entry (#496) is drawn in its own shape and size, see-through and
 ## glowing in the `fire_*` look, from its fall tick on (`BURNING`). Before that it
 ## shows the sphere warning look, so every coming danger warns alike; a held fire
-## is not drawn. A burning fire sphere is drawn as a faceted upward cone, a
-## flame, filling the sphere's height: a glowing ball there was taken for the
-## reactor core (#1208). Its glow flickers with the tick it is handed, never with the
+## is not drawn. A burning fire, sphere or box, is crossed flame cards over a
+## glowing bed filling its shape (#2564), never a ball like the reactor core
+## (#1208), and has no outline: outlined means it blocks you. Its glow flickers with the tick it is handed, never with the
 ## clock, so a paused session draws the same frame (CMF-8). The view adds no
 ## collision and no full-screen pass (GFX-6).
 ##
@@ -45,8 +48,6 @@ var _states: Array[EntryState] = []
 
 func _init() -> void:
 	name = NODE_NAME
-	_meshes = DebrisMeshes.new()
-	mesh_builds += _meshes.builds
 	_effects = DebrisEffects.new(DebrisEffectsLook.load_or_empty(), LevelLook.load_or_fallback(),
 		LevelWallMaterial.load_theme())
 	load_look()
@@ -68,6 +69,9 @@ func load_look(path: String = DebrisLook.DEFAULT_FILE) -> String:
 		push_warning("DebrisView uses the built-in look; %s" % look_error)
 	else:
 		_look = values
+	if _meshes == null or _meshes.shape != DebrisLook.shape_of(_look):
+		_meshes = DebrisMeshes.new(_look)
+		mesh_builds += _meshes.builds
 	_materials.paint(_look, _fire_tick)
 	_effects.paint_surfaces(_materials, _look)
 	return look_error
@@ -128,18 +132,24 @@ func show_debris(positions_m: Array[Vector3], radii_m: Array[float], solid: Arra
 		entry.visible = state != EntryState.HIDDEN and VisibleBoxes.allows(boxes, positions_m[index],
 			maxf(radii_m[index], size_m.length() * 0.5))
 		entry.position = positions_m[index]
+		# Only a heap of rubble is turned, by its seed, so heaps side by side differ.
+		var turn_y: float = 0.0
 		if is_box:
 			entry.scale = size_m.max(Vector3.ONE * 0.001)
-			entry.mesh = _meshes.slab
+			entry.mesh = _meshes.door_for(size_m) if state == EntryState.SOLID else _meshes.slab
 			entry.material_override = slab_material_for(state)
 		else:
 			entry.scale = Vector3.ONE * maxf(radii_m[index], 0.001)
 			entry.mesh = _meshes.cracked if state == EntryState.HELD else _meshes.rock
+			if state == EntryState.SOLID and not is_fire:
+				entry.mesh = _meshes.rubble_for(positions_m[index])
+				turn_y = deg_to_rad(float(HazardShapes.seed_of(positions_m[index]) % 360))
 			entry.material_override = material_for(state)
+		entry.rotation = Vector3(0.0, turn_y, 0.0)
 		if is_fire:
 			entry.material_override = fire_material_for(state)
-			if not is_box and state == EntryState.BURNING:
-				entry.mesh = _meshes.flame
+			if state == EntryState.BURNING:
+				entry.mesh = _meshes.flame_box if is_box else _meshes.flame
 		var half_m: float = 0.5 * maxf(size_m.x, size_m.z) if is_box else radii_m[index]
 		_effects.update(entry, is_fire and state == EntryState.BURNING, landed, half_m)
 	if tick != _fire_tick:

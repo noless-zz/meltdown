@@ -47,7 +47,7 @@ static func run(step: AcceptanceStep, main: Node, flown: bool, measurements: Dic
 	var ended: LocalSession = main.get("session")
 	if ended.sim.rescue == null:
 		return [AcceptanceReport.RESULT_FAIL, "the run's level flew without miner rescue"]
-	measurements["rescued"] = RunWiring.rescued_in(ended.sim)
+	measurements["rescued"] = RunLevelEnd.rescued_in(ended.sim)
 	if ended.sim.outcome() != ExitRule.Outcome.ESCAPED:
 		return [AcceptanceReport.RESULT_FAIL, "the run's level ended %s, not escaped" %
 			AcceptanceStateChecks.outcome_name(ended.sim.outcome())]

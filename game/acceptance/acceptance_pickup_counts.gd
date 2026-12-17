@@ -27,6 +27,10 @@ static func begin(main: Node) -> void:
 			restart_marks(combat.component_view.marks)
 		if combat.miner_view != null:
 			restart_leave(combat.miner_view.leave)
+		if combat.robot_brackets != null:
+			combat.robot_brackets.reset_counts()  # The bracket counts too (#2446).
+		if combat.pickup_brackets != null:
+			combat.pickup_brackets.reset_counts()  # And the pickups' (#2448).
 		if combat.console_cues != null:
 			# A mark, not a clear: the log keeps only its newest cues (#1994).
 			combat.console_cues.step_mark = combat.console_cues.started_count

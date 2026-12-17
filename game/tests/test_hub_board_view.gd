@@ -2,8 +2,8 @@ extends RefCounted
 
 ## The board view on the Crew Quarters' screen (#1368, CRW-1, CRW-2, MP-2): it
 ## draws what the hub text describes, frames the selected item, keeps every
-## word inside the face at the rows' size, and writes nothing. The Logbook's
-## console draws no board since #1827: its billboard is the Logbook.
+## word inside the face at the rows' size, and writes nothing. The Logbook has
+## no station since #2529: its billboard is the Logbook.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 const Board: GDScript = preload("res://tests/test_hub_board.gd")
@@ -38,9 +38,8 @@ func test_the_crew_quarters_draws_a_figure_per_role_with_the_selection_framed() 
 	return result
 
 
-func test_bars_are_drawn_and_the_logbook_console_draws_no_board() -> String:
+func test_bars_are_drawn_against_stock() -> String:
 	var opened: Array = _on(Board._crewed(), HubBoard.CREW_STATION)
-	var hub: HubText = opened[0]
 	var stations: HubStations = opened[1]
 	var result: String = ""
 	for i: int in 40:
@@ -53,15 +52,6 @@ func test_bars_are_drawn_and_the_logbook_console_draws_no_board() -> String:
 	elif not is_equal_approx(view.fills["summary:max_shield"], 60.0 / 75.0) \
 			or not is_equal_approx(view.marks["summary:max_shield"], 50.0 / 75.0):
 		result = "the shield bar is drawn %s against %s" % [view.fills, view.marks]
-	Stations._tap(stations, DevMenuModel.LEFT)
-	hub.model.profile.stats.runs_started = 4
-	hub.model.profile.stats.runs_won = 1
-	Stations._use(stations, HubBoard.LOG_STATION)
-	var log: HubBoardView = stations.board_view(HubBoard.LOG_STATION)
-	if result == "" and log != null and log.visible:
-		result = "the Logbook's console draws %s" % [log.items.keys()]
-	elif result == "" and stations.screen(HubBoard.LOG_STATION).texts() != [hub.model.page_title(HubConfig.STATS)]:
-		result = "the Logbook's console shows %s" % [stations.screen(HubBoard.LOG_STATION).texts()]
 	Stations._free(stations)
 	return result
 
@@ -103,7 +93,7 @@ func test_the_board_writes_nothing() -> String:
 	var stations: HubStations = opened[1]
 	var before: String = hub.model.profile.to_json()
 	var fitting: Dictionary = hub.model.fitting.to_dict() if hub.model.fitting.has_method("to_dict") else {}
-	for station: String in [HubBoard.CREW_STATION, HubBoard.LOG_STATION]:
+	for station: String in [HubBoard.CREW_STATION]:
 		Stations._use(stations, station)
 		for step: int in 20:
 			Stations._tap(stations, DevMenuModel.DOWN if step < 15 else DevMenuModel.CONFIRM)

@@ -66,5 +66,16 @@ func entry_radius(index: int) -> float:
 func entry_size(index: int) -> Vector3:
 	if not _boxes[index]:
 		return Vector3.ZERO
-	var slab: BoxMesh = _entries[index].mesh
-	return slab.size * _entries[index].scale
+	# Every box mesh, plain or built (#2564), fills the unit box.
+	return _entries[index].scale
+
+
+## What entry `index` is drawn as (`HazardShapes`): its rocks, a door's panel,
+## frame, ribs and stripes, or a fire's cards and bed. Empty for a plain shape.
+func entry_parts(index: int) -> Dictionary:
+	return _meshes.parts_of(_entries[index].mesh)
+
+
+## The shared meshes in use.
+func meshes() -> DebrisMeshes:
+	return _meshes

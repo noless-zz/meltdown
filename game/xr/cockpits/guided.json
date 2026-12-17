@@ -62,6 +62,14 @@
 	],
 	"map_mount": {"yaw_deg": 27, "pitch_deg": -10, "distance_m": 0.4, "size_m": 0.1},
 	"climb_view": {"yaw_deg": 0, "pitch_deg": -17, "distance_m": 0.42, "size_m": 0.11, "pixels": 256},
+	"canopy_bars": [
+		{"id": "shield", "gauge": "shield", "yaw_deg": -24, "pitch_deg": 3, "distance_m": 0.4, "size_m": [0.008, 0.055], "slant_deg": 10, "digit_m": 0.011, "color": [0.35, 0.7, 1.0]},
+		{"id": "energy", "gauge": "energy", "yaw_deg": 24, "pitch_deg": 3, "distance_m": 0.4, "size_m": [0.008, 0.055], "slant_deg": -10, "digit_m": 0.011, "color": [1.0, 0.72, 0.25]}
+	],
+	"canopy_weapons": [
+		{"id": "secondary", "trigger": "secondary", "yaw_deg": -24, "pitch_deg": 13, "distance_m": 0.4, "size_m": [0.032, 0.018], "digit_m": 0.01},
+		{"id": "primary", "trigger": "primary", "yaw_deg": 24, "pitch_deg": 13, "distance_m": 0.4, "size_m": [0.032, 0.018], "digit_m": 0.01}
+	],
 	"instruments": [
 		{"id": "hull_bar", "gauge": "hull", "yaw_deg": 1.5, "pitch_deg": -34, "distance_m": 0.38, "size_m": [0.0693, 0.0357], "label": "HULL"},
 		{"id": "shield_bar", "gauge": "shield", "yaw_deg": 14.95, "pitch_deg": -34, "distance_m": 0.38, "size_m": [0.0693, 0.0357], "label": "SHIELD"},
@@ -75,6 +83,7 @@
 		{"id": "held", "shows": "held", "yaw_deg": -10.4, "pitch_deg": -42, "distance_m": 0.38, "size_m": [0.0399, 0.0328], "label": "HELD"},
 		{"id": "carried", "shows": "carried", "yaw_deg": 3.35, "pitch_deg": -42, "distance_m": 0.38, "size_m": [0.0865, 0.0328], "label": "CARRIED"},
 		{"id": "miners", "shows": "miners", "yaw_deg": 17.95, "pitch_deg": -42, "distance_m": 0.38, "size_m": [0.0465, 0.0328], "label": "MINERS"},
-		{"id": "countdown", "shows": "countdown", "yaw_deg": 29.6, "pitch_deg": -42, "distance_m": 0.38, "size_m": [0.0599, 0.0328], "label": "MELTDOWN"}
+		{"id": "countdown", "shows": "countdown", "yaw_deg": 29.6, "pitch_deg": -42, "distance_m": 0.38, "size_m": [0.0599, 0.0328], "label": "MELTDOWN"},
+		{"id": "alarm", "shows": "alarm", "yaw_deg": -1.5, "pitch_deg": -22.7, "distance_m": 0.38, "size_m": [0.1045, 0.0328], "label": "ALARM", "color": [1.0, 0.8, 0.45]}
 	]
 }

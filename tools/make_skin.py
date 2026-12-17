@@ -6,7 +6,9 @@ example `cockpit.albedo.png` (the slots are listed in game/data/skins/slots.json
 Every image is resized to its target's `texture_px` as a repeating tile, checked
 for a visible seam where it repeats (`max_tile_seam_excess`), and the whole pack's
 texture memory is checked against `max_pack_bytes`, counted as the game counts it
-(SkinPack.texture_bytes). Only when every check passes is the pack written: the
+(SkinPack.texture_bytes), and the pickup, robot and hazard colour images are checked
+for the hazards' reserved warning colour as the game checks them (tools/skin_warning.py,
+#2452). Only when every check passes is the pack written: the
 PNGs and a `skin.json` naming the source, generator and licence of each texture.
 A refused pack writes nothing and lists every problem. Slots without an image are
 left empty and keep the game's own pattern.
@@ -27,6 +29,7 @@ import sys
 # No __pycache__ folder left beside the tools in the owner's clone.
 sys.dont_write_bytecode = True
 import skin_png  # noqa: E402
+import skin_warning  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 BUILD_PACKS = os.path.join(TOOLS, "..", "game", "data", "skins")
@@ -92,6 +95,7 @@ def make(images, pack_id, name, source, generator, licence, out, slots_path):
 	data, slots = load_slots(slots_path)
 	sizes = dict(slots)
 	limit = float(data["max_tile_seam_excess"])
+	warning_rule = skin_warning.load_rule()
 	found = {}
 	for entry in sorted(os.listdir(images)):
 		stem, extension = os.path.splitext(entry)
@@ -121,6 +125,11 @@ def make(images, pack_id, name, source, generator, licence, out, slots_path):
 		report.append("%s: %dx%d -> %dx%d, seam %.3f (limit %.3f)" % (found[slot], width, height, size, size, excess, limit))
 		if excess > limit:
 			problems.append("%s does not tile: it changes %.3f more across its repeat than anywhere inside (limit %.3f)" % (found[slot], excess, limit))
+		if skin_warning.checked(slot, warning_rule):
+			line, warning = skin_warning.image_problem(slot, size, pixels, warning_rule)
+			report.append(line)
+			if warning:
+				problems.append(warning)
 		made[slot] = (pixels, size, skin_png.has_alpha(rgba))
 		total += texture_bytes(size)
 	budget = int(data["max_pack_bytes"])

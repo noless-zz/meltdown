@@ -34,6 +34,13 @@ var carried: String = ""
 var miners: int = 0
 ## Seconds to the meltdown; negative when none runs.
 var countdown: float = -1.0
+## The alarm's level 0..1, or -1 in a level with no alarm (#2540, RUN-6).
+var alarm_level: float = -1.0
+## Alarm steps passed at that level, and how many the alarm has.
+var alarm_step: int = 0
+var alarm_steps: int = 0
+## The Alarm read-out's value in words: "Calm", "Step 1/2"; "" with no alarm.
+var alarm_text: String = ""
 ## The cue words standing in for a line's value, by `CockpitReadout` kind (#1597).
 var cued: Dictionary[String, String] = {}
 ## The colour a cued line's value is drawn in.
@@ -43,9 +50,10 @@ var cue_color: Color = Color.WHITE
 ## The values for `ship` and `panel` (either may be null), `gauges`'s countdown
 ## and, when given, the lines `cues` has a cue up on (#1597): a cue stands in
 ## for its line's value and draws in the cue colour. A miner or a component
-## never reaches the Held line; only the hold's own moments do.
+## never reaches the Held line; only the hold's own moments do. `alarm`, the
+## session's alarm or null, is only read (#2540, MP-2).
 static func take(ship: ShipState, panel: StatusPanel, gauges: ShipGauges,
-		cues: ConsoleCues = null) -> ConsoleReadoutValues:
+		cues: ConsoleCues = null, alarm: Alarm = null) -> ConsoleReadoutValues:
 	var values: ConsoleReadoutValues = ConsoleReadoutValues.new()
 	if ship != null:
 		values.primary = CombatWiring.weapon_names(ship)
@@ -62,12 +70,28 @@ static func take(ship: ShipState, panel: StatusPanel, gauges: ShipGauges,
 		values.miners = tally.miners
 	if gauges != null:
 		values.countdown = gauges.countdown
+	values.take_alarm(alarm, cues.look.alarm if cues != null else ConsoleAlarmWords.new())
 	if cues != null:
 		values.cue_color = cues.look.cue_color
-		for kind: String in [CockpitReadout.HELD, CockpitReadout.CARRIED, CockpitReadout.MINERS]:
+		for kind: String in [CockpitReadout.HELD, CockpitReadout.CARRIED, CockpitReadout.MINERS, CockpitReadout.ALARM]:
 			if cues.is_cued(kind):
 				values.cued[kind] = cues.text_of(kind)
 	return values
+
+
+## Copies `alarm`'s level and the steps it has passed, worded by `words`;
+## nothing with no alarm. Steps are counted from the level, so the read-out
+## says what the level is whatever the alarm's own count (#2540).
+func take_alarm(alarm: Alarm, words: ConsoleAlarmWords) -> void:
+	if alarm == null:
+		return
+	alarm_level = alarm.level
+	alarm_steps = alarm.steps.size()
+	alarm_step = 0
+	for step: float in alarm.steps:
+		if alarm.level >= step:
+			alarm_step += 1
+	alarm_text = words.step_words(alarm_step, alarm_steps)
 
 
 ## Each slot's weapon name, "" for an empty one; a weapon its file names no
@@ -98,7 +122,8 @@ func same_as(other: ConsoleReadoutValues) -> bool:
 		and held == other.held and held_id == other.held_id and primary_ids == other.primary_ids \
 		and secondary_ids == other.secondary_ids and rounds == other.rounds \
 		and carried_counts == other.carried_counts and carried == other.carried \
-		and miners == other.miners and cued == other.cued and cue_color == other.cue_color \
+		and miners == other.miners and alarm_text == other.alarm_text and alarm_step == other.alarm_step \
+		and alarm_steps == other.alarm_steps and cued == other.cued and cue_color == other.cue_color \
 		and countdown_text(countdown) == countdown_text(other.countdown) \
 		and _warns(countdown) == _warns(other.countdown)
 
@@ -120,6 +145,8 @@ func text_for(readout: CockpitReadout) -> String:
 			return str(miners)
 		CockpitReadout.COUNTDOWN:
 			return countdown_text(countdown)
+		CockpitReadout.ALARM:
+			return alarm_text
 	return ""
 
 

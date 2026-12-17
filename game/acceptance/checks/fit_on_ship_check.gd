@@ -11,9 +11,12 @@ extends RefCounted
 ## scratch files and its arrival fade waited out, as `fitting_ship` does.
 ## Scripted stick and A presses build the first secondary the Workbench offers
 ## and take the Fitting Bay into use: the cradle ship must carry a shown mark
-## on every weapon and utility slot. The aiming hand, scripted for the headset
-## too, then points at Secondary 1's mount on the ship: the bay must select
-## that slot and ring its mount, and a screenshot is taken. A opens the slot's
+## on every slot the bay lists, the part slots included (#2532). The aiming
+## hand, scripted for the headset too, then points at every gun slot's mount
+## and every part slot's in turn, the far side's lifted marks included
+## (#2531): the aim must pick each, and a slot that selects a row must select
+## its own. It then points at Secondary 1's mount: the bay
+## must select that slot and ring its mount, and a screenshot is taken. A opens the slot's
 ## list; A on the secondary's row must save it to the fitting file and show
 ## its piece at the mount, and a second screenshot is taken. Whether fitting
 ## at the ship reads as work on the ship stays a headset check.
@@ -24,6 +27,8 @@ const SHIP_CHECK: GDScript = preload("res://acceptance/checks/fitting_ship_check
 const PROFILE_FILE: String = "user://meltdown_acceptance_fit_on_ship_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_fit_on_ship_fitting.json"
 const SLOT: String = "secondary[0]"
+## Every gun slot, both sides of the ship (#2531), and the part slots (#2532).
+const GUN_SLOTS: Array[String] = ["primary[0]", "primary[1]", "secondary[0]", "secondary[1]", "shield", "hull", "engine"]
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -69,10 +74,13 @@ static func _fit_at_mount(runner: AcceptanceRunner, step_id: String, hub: HubWir
 	var want: int = (hub.text.ship_mounts()["mounts"] as Array).size()
 	measurements["marks"] = _shown(mounts)
 	if mounts == null or _shown(mounts) != want:
-		return [AcceptanceReport.RESULT_FAIL, "the cradle ship shows %d marks, the ship has %d weapon and utility slots" %
+		return [AcceptanceReport.RESULT_FAIL, "the cradle ship shows %d marks, the bay lists %d slots" %
 			[_shown(mounts), want]]
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
 	AcceptanceCraftAndFitCheck.aim_away(main, hub)
+	var missed: String = _point_at_every_gun(main, hub, mounts, measurements)
+	if missed != "":
+		return [AcceptanceReport.RESULT_FAIL, missed]
 	_aim_at_mount(hub, mounts)
 	AcceptanceCraftAndFitCheck._frame(main, {}, Vector2.ZERO)
 	measurements["pointed"] = mounts.selected
@@ -103,10 +111,29 @@ static func first_secondary(model: HubModel) -> String:
 	return ""
 
 
-## Scripts the aiming hand, from below the pilot's eye, at `SLOT`'s mount.
-static func _aim_at_mount(hub: HubWiring, mounts: HubShipMounts) -> void:
+## Points the aiming hand at each of `GUN_SLOTS`' mounts in turn; "" when
+## the aim picked each and no other slot's row was selected, else what went
+## wrong. A slot nothing in the profile fits selects no row (`HubFitMounts`).
+static func _point_at_every_gun(main: Node, hub: HubWiring, mounts: HubShipMounts, measurements: Dictionary) -> String:
+	var pointed: Array[String] = []
+	for slot: String in GUN_SLOTS:
+		if not mounts.marks.has(slot):
+			return "%s has no mark on the ship" % slot
+		_aim_at_mount(hub, mounts, slot)
+		AcceptanceCraftAndFitCheck._frame(main, {}, Vector2.ZERO)
+		var row_slot: String = str(hub.text.selected().get("slot", slot))
+		if hub.stations.aim_point.pointed != slot or row_slot != slot:
+			return "pointing at %s's mount picked \"%s\" and selected %s" % [slot, hub.stations.aim_point.pointed,
+				hub.text.selected()]
+		pointed.append(slot)
+	measurements["slots_pointed"] = pointed.size()
+	return ""
+
+
+## Scripts the aiming hand, from below the pilot's eye, at `slot`'s mount.
+static func _aim_at_mount(hub: HubWiring, mounts: HubShipMounts, slot: String = SLOT) -> void:
 	var hand_at: Vector3 = hub.room.transform * (hub.room.pilot_eye * Vector3(0.2, -0.4, -0.3))
-	var target: Vector3 = hub.room.transform * mounts.place(SLOT, hub.room)
+	var target: Vector3 = hub.room.transform * mounts.place(slot, hub.room)
 	AimHand.script_pose(hub.aiming.rig, hub.aiming.hand(), AcceptanceAimProbe.aim(hand_at, target), true)
 
 

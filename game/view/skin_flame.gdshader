@@ -13,6 +13,10 @@
 // glow and never below `energy_floor`, the lowest the look's own flicker
 // reaches. The flame never changes colour and never goes dimmer than the look
 // lets it (SKN-2). `HazardSkin.flame_energy` holds this rule in GDScript.
+//
+// Since #2564 the fire's outline glow is 0: outlined means solid, and a fire
+// is not. The outline code stays so a look could bring it back. Its cards are
+// shaped into tongues by their UVs (below).
 shader_type spatial;
 render_mode blend_mix, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
@@ -34,16 +38,21 @@ uniform sampler2D skin_normal : hint_normal, filter_linear_mipmap, repeat_enable
 uniform sampler2D skin_roughness : filter_linear_mipmap, repeat_enable;
 uniform sampler2D skin_emission : source_color, filter_linear_mipmap, repeat_enable;
 uniform float skin_tile = 1.0;
+// How far the brightness has climbed the flame cards, 0 to 1, from the tick.
+uniform float flame_rise = 0.0;
 
 #include "res://view/skin_object_uv.gdshaderinc"
+#include "res://view/hazard_outline.gdshaderinc"
 
 varying vec3 piece_metres;
 varying vec3 piece_normal;
+varying vec3 piece_half;
 
 void vertex() {
 	vec3 piece_scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	piece_metres = VERTEX * piece_scale;
 	piece_normal = NORMAL / piece_scale;
+	piece_half = 0.5 * piece_scale;
 }
 
 void fragment() {
@@ -54,9 +63,21 @@ void fragment() {
 		float luma = clamp(dot(seen, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
 		energy = max(emission_energy * mix(skin_floor, 1.0, luma), energy_floor);
 	}
+	// A flame card (#2564, `HazardShapes.flame`): UV.x runs across it, UV.y
+	// up it. Each card is cut to a tongue, widest at its foot and gone at its
+	// top, with soft sides, so no hard face shows; the bed's middle is a card's
+	// foot and its rim a card's side. Bands of thicker flame climb it with the tick.
+	float reach = 0.5 * pow(max(1.0 - UV.y, 0.0), 0.7);
+	float tongue = 1.0 - smoothstep(reach * 0.5, reach + 0.001, abs(UV.x - 0.5));
+	float climb = 0.75 + 0.25 * sin(TAU * (UV.y * 1.5 - flame_rise));
 	ALBEDO = albedo_color.rgb;
 	ALPHA = albedo_color.a;
+	// The shape and the climb thin the flame, never its glow, so a pack's floor holds.
+	ALPHA *= tongue * climb;
 	METALLIC = metallic;
 	ROUGHNESS = roughness;
 	EMISSION = emission_color * energy;
+	float outline = hazard_outline(NORMAL, VIEW, piece_metres, piece_half);
+	EMISSION = mix(EMISSION, outline_color * outline_energy, outline);
+	ALPHA = mix(ALPHA, 1.0, outline);
 }

@@ -58,3 +58,16 @@ static func first_row(text: HubText) -> void:
 	text.row = 0 if not HubTextRows.selectable(text.rows()).is_empty() else -1
 	text.top = 0
 	text.scroll()
+
+
+## Selects `text`'s row that does `action` (the aim on a hangar door card,
+## #2546); false, with the selection kept, when no selectable row does.
+static func point_action(text: HubText, action: Dictionary) -> bool:
+	var all: Array[Dictionary] = text.rows()
+	var selectable: Array[int] = HubTextRows.selectable(all)
+	for i: int in selectable.size():
+		if all[selectable[i]].get("action", {}) == action:
+			text.row = i
+			text.move(0)
+			return true
+	return false

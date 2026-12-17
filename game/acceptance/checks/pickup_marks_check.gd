@@ -45,7 +45,7 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	measurements["miner_leaves_started"] = leave.started_count
 	measurements["miner_leave_longest_s"] = snappedf(leave.longest_drawn_seconds, 0.001)
 	var taken: int = components_taken(session.sim) + repairs_marked(marks, session.sim)
-	return judge(marks, leave, taken, RunWiring.rescued_in(session.sim))
+	return judge(marks, leave, taken, RunLevelEnd.rescued_in(session.sim))
 
 
 ## Components the flight took, by count. A heap holds at least one, so the

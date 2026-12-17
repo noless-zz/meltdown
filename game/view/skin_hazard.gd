@@ -20,6 +20,13 @@ extends ShaderMaterial
 ## never below `energy_floor`, the lowest glow the look's own flicker reaches
 ## (SKN-2). The warnings and the held shell are other materials and never read
 ## the pack: a coming danger looks the same under every pack.
+##
+## The rock and the slab are outlined in the one hazard warning colour
+## (`HazardLook`, #2442): a rock at its silhouette, a slab along its edges. The
+## fire's outline glow is 0 (#2564): outlined means solid, a glow without a rim
+## means you can fly through it and it burns. A door's stripes, painted red in
+## its mesh (`HazardShapes.STRIPE`), are drawn in the outline colour too. The
+## outline is drawn in this material's own pass, so it adds no draw call.
 ## View only: nothing here reads or writes simulation state (ARC-3).
 
 const ROCK_SHADER: Shader = preload("res://view/skin_hazard.gdshader")
@@ -55,6 +62,35 @@ var energy_floor: float = 0.0:
 	set(value):
 		energy_floor = value
 		set_shader_parameter("energy_floor", value)
+## The hazard warning outline (#2442, `HazardLook`): its colour, its glow (0
+## draws none), how far round a rock or flame it reaches, how far in from a
+## slab's edges, and whether this is a slab's. Never set by a pack (SKN-2).
+var outline_color: Color = Color.BLACK:
+	set(value):
+		outline_color = value
+		set_shader_parameter("outline_color", value)
+var outline_energy: float = 0.0:
+	set(value):
+		outline_energy = value
+		set_shader_parameter("outline_energy", value)
+var outline_rim: float = 0.35:
+	set(value):
+		outline_rim = value
+		set_shader_parameter("outline_rim", value)
+var outline_edge_m: float = 0.12:
+	set(value):
+		outline_edge_m = value
+		set_shader_parameter("outline_edge_m", value)
+var outline_box: bool = false:
+	set(value):
+		outline_box = value
+		set_shader_parameter("outline_box", value)
+## How far the brightness has climbed a fire's flame cards, 0 to 1, from the
+## simulation's tick (`DebrisLook.fire_rise_at`, #2564). Unused on a rock or slab.
+var flame_rise: float = 0.0:
+	set(value):
+		flame_rise = value
+		set_shader_parameter("flame_rise", value)
 ## Whether this is the fire's see-through flame rather than solid debris.
 var flame: bool = false
 ## As `BaseMaterial3D.transparency`: the flame is see-through, debris opaque.
@@ -69,7 +105,7 @@ func _init(is_flame: bool = false) -> void:
 	flame = is_flame
 	shader = FLAME_SHADER if is_flame else ROCK_SHADER
 	for property: String in ["albedo_color", "emission", "emission_energy_multiplier", "roughness", "metallic",
-			"energy_floor"]:
+			"energy_floor", "outline_color", "outline_energy", "outline_rim", "outline_edge_m", "outline_box", "flame_rise"]:
 		set(property, get(property))
 	set_shader_parameter("skin_floor", FLOOR)
 	Skins.dress(self, Skins.HAZARDS_TARGET)

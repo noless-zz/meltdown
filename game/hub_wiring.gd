@@ -3,7 +3,7 @@ extends HubWiringBase
 
 ## The hub between runs (#1093, CRW-2, CRF-3, CRF-4, RUN-1, RUN-7). When a run
 ## ends, the end screen's restart press opens the hub instead of flying the next
-## run: the run is moved on first (`RunWiring.after_session` banks, adds crew and
+## run: the run is moved on first (`RunLevelEnd.after_session` banks, adds crew and
 ## picks the next seed), so what was just banked can be crafted at once.
 ## Launching saves the profile and fitting, then answers the restart through the
 ## end screen's fade (CMF-8), so `RunShip` reads the fitting just chosen. A
@@ -82,7 +82,7 @@ func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if config.error != "":
 		print("%s the hub cannot open, flying the next run: %s" % [LOG_PREFIX, config.error])
 		return false
-	level_start.source = level_start.run.after_session(session)
+	level_start.source = RunLevelEnd.after_session(level_start.run, session)
 	return open_for(level_start.run, config)
 
 
@@ -168,6 +168,7 @@ func read(values: Dictionary) -> Dictionary:
 	var hand: String = aiming.hand()
 	_actions = DevMenuWiring.actions(values, hand)
 	_actions[HubStickRepeat.STICK_KEY] = AimHand.stick_in(values, hand)
+	_actions[HubStickRepeat.LEAVE] = AimHand.leave_held(values, hand)  # B or the other trigger leaves (#2528).
 	_actions = walking.mask(_actions, hop, stations)  # A turn never steps a station (#1774).
 	walking.take(values)
 	return DevMenuWiring.neutral(values)
@@ -213,6 +214,9 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 			save_fitting()
 		HubText.ACTION_LAUNCH:
 			launching.start()  # `launch` runs once the view is dark.
+		HubDoor.ACTION_FLY:
+			if text != null and not text.model.launch_asking:  # A door card launches, unless a waiting run made it ask (#2546).
+				launching.start()
 		HubText.ACTION_RESUME:
 			return resume_run()
 	return false

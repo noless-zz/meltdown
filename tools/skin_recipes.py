@@ -12,7 +12,9 @@ A recipe is `tools/skin_recipes/<id>.json`:
 	 "look": {"<slot>": {"white_share": [<least>, <most>], "differs_by": <least>}}}
 
 `readability` must cover at least hazards, pickups and robots, the three things
-SKN-2 names. The workbench (tools/skin_workbench.py) builds each slot's prompt as
+SKN-2 names, and neither `words` nor those three slots' words may ask for the
+hazards' reserved warning colour by name (tools/skin_warning.py, #2452). The
+workbench (tools/skin_workbench.py) builds each slot's prompt as
 the prompt file's prompt, then `words`, then the slot's words, then any -Words.
 
 `replace` and `look` are optional (#2277). `replace` swaps words of the prompt
@@ -35,6 +37,9 @@ import json
 import os
 import re
 import sys
+
+sys.dont_write_bytecode = True
+import skin_warning  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 RECIPES = os.path.join(TOOLS, "skin_recipes")
@@ -133,6 +138,7 @@ def problems(recipe, recipe_id, targets, banned):
 				line = readability.get(group)
 				if not isinstance(line, str) or not line.strip():
 					found.append("%s: \"readability\" needs a line for %s (SKN-2)" % (recipe_id, group))
+	found.extend(skin_warning.recipe_problems(recipe, recipe_id, skin_warning.load_rule()))
 	found.extend(_replace_problems(recipe.get("replace", {}), recipe_id, targets))
 	found.extend(_look_problems(recipe.get("look", {}), recipe_id, targets))
 	strings = []

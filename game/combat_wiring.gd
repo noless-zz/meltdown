@@ -14,12 +14,16 @@ extends RefCounted
 var projectile_view: ProjectileView = null
 ## The robots, beside the bolts once `attach` has run, null before.
 var robot_view: RobotView = null
+## A bracket on every robot in view, the aim target's standing out (#2446).
+var robot_brackets: RobotBrackets = null
 ## The floating parts, beside the robots once `attach` has run, null before.
 var salvage_view: SalvageView = null
 ## The rings that show when a part is within reach (#600), beside the parts.
 var salvage_ring: SalvageRing = null
 ## The component heaps (#1034), beside the parts once `attach` has run.
 var component_view: ComponentView = null
+## A bracket on every part, weapon and heap in view, as the robots have (#2448).
+var pickup_brackets: PickupBrackets = null
 ## The trapped miners and their rescue rings (#1034), beside the heaps.
 var miner_view: MinerView = null
 ## Co-op escape pods, their tows and the repair point (#2392).
@@ -68,12 +72,16 @@ func attach(world: Node3D) -> void:
 	world.add_child(projectile_view)
 	robot_view = RobotView.new()
 	world.add_child(robot_view)
+	robot_brackets = RobotBrackets.new()
+	world.add_child(robot_brackets)
 	salvage_view = SalvageView.new()
 	world.add_child(salvage_view)
 	salvage_ring = SalvageRing.new()
 	world.add_child(salvage_ring)
 	component_view = ComponentView.new()
 	world.add_child(component_view)
+	pickup_brackets = PickupBrackets.new()
+	world.add_child(pickup_brackets)
 	miner_view = MinerView.new()
 	world.add_child(miner_view)
 	pod_view = CoopPodView.new()
@@ -109,6 +117,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	var gauges: ShipGauges = ShipGauges.take(ship, SessionSnapshots.reactor(session.sim.reactor))
 	var frame: Node3D = MapPlacement.cockpit_frame(camera.get_parent() if camera != null else null)
 	ConsoleGauges.feed(frame, gauges, delta)
+	CanopyBars.feed(frame, gauges)  # The same snapshot beside the aim point (#2449).
 	if panel != null:
 		panel.show_gauges(gauges)
 		if hit_flash != null:
@@ -122,16 +131,20 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 		panel.tally_row.advance(delta)
 		# A rise is cued on the console's Carried or Miners line, never on the hold's (#1597).
 		panel.tally_row.show_counts(session.sim.collected.duplicate(),
-			RunWiring.rescued_in(session.sim), run.state.banked.duplicate() if in_run else {}, in_run)
+			RunLevelEnd.rescued_in(session.sim), run.state.banked.duplicate() if in_run else {}, in_run)
 		panel.show_hold_message(message)
 		console_cues.take(hold_messages, panel.tally_row.tally, delta)
-	ConsoleReadouts.feed(frame, ConsoleReadoutValues.take(ship, panel, gauges, console_cues))
+	var readout_values: ConsoleReadoutValues = ConsoleReadoutValues.take(ship, panel, gauges, console_cues,
+		session.sim.alarm)  # Read only: the Alarm read-out's step (#2540).
+	ConsoleReadouts.feed(frame, readout_values)
+	CanopyWeapons.feed(frame, readout_values)  # The same snapshot beside the aim point (#2450).
 	# Read only (#1919); a new session starts it over (#2234).
 	drop_compare.update(ship, session.current_salvage(), session.sim.part, session.sim.tick, session.sim.get_instance_id())
 	DropCompareView.feed(frame, drop_compare)
 	if projectile_view == null:
 		return
 	robot_view.view_cone = ViewCone.of_camera(NodePoints.transform_in(robot_view, camera)) if camera != null else null  # #2237.
+	projectile_view.view_cone = ViewCone.of_camera(NodePoints.transform_in(projectile_view, camera)) if camera != null else null  # #2411.
 	if camera != null:
 		projectile_view.set_viewer(NodePoints.point_in(projectile_view, camera))
 		# Blasts keep clear of the eye (#1309); the burst node is the robot view's own.
@@ -159,6 +172,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 		weapon_range(session.current_ship()))
 	robot_view.show_robots(session.previous_robots(), session.current_robots(),
 		session.interpolation_fraction)
+	RobotBrackets.feed(robot_brackets, robot_view, session.current_robots(), aim_reticle.target_index, camera)
 	salvage_view.show_salvage(session.previous_salvage(), session.current_salvage(),
 		session.interpolation_fraction)
 	# The rules are fixed before the first tick; reading them writes nothing.
@@ -179,6 +193,8 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	ships_view.show_ships(session.previous_others(), session.current_others(), session.interpolation_fraction, heads, maps,
 		dropped, away)
 	component_view.show_heaps(session.sim, delta, NodePoints.point_in(component_view, camera) if camera != null else Vector3.INF)
+	PickupBrackets.feed(pickup_brackets, salvage_view, session.current_salvage(), component_view,
+		ComponentView.heaps_of(session.sim), camera)
 	miner_view.show_miners(session.sim.rescue, session.current_ship(), session.sim.walls, delta)
 	pod_view.show_pods(session.sim, session.own_ship, delta)
 	sound.feed(session)
@@ -186,9 +202,11 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 
 ## Takes in the events of one session advance and `ship`, the local ship (0)
 ## after it, a session copy (#618): `CombatHitCues` flashes and pulses for
-## them. Taken heaps and rescued miners show (#1375).
+## them. Taken heaps and rescued miners show (#1375). Each alarm chime's
+## meaning shows on the console's Alarm read-out (#2540).
 ## Call it after every advance, so a frame split for a snap loses no event.
 func feed_events(events: Array[SimEvent], ship: ShipState, xr_running: bool) -> void:
+	console_cues.hear(events)
 	if component_view != null:
 		component_view.feed(events)
 		miner_view.feed(events)

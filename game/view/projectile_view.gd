@@ -52,6 +52,7 @@ func load_look(path: String = DEFAULT_LOOK_FILE) -> String:
 	impacts.set_look(look)
 	meshes.set_look(look)
 	_weapons = {}
+	_drawn_list.clear()  # Every bolt takes its weapon's new look on the next call.
 	_apply_look()
 	return look_error
 
@@ -70,47 +71,78 @@ func show_projectiles(projectiles: Array[Projectile], alpha: float,
 	impacts.set_boxes(boxes)
 	while _bolts.size() < projectiles.size():
 		_add_bolt()
-	var seen: Dictionary[Projectile, Vector3] = {}
-	var offsets: Dictionary[Projectile, Vector3] = {}
-	var positions: Array[Vector3] = []
-	var shown: Array[bool] = []
+	# The same bolts as last call (most frames, and every frame between ticks):
+	# their first positions and offsets stand and none is gone (#2411).
+	var same: bool = projectiles == _drawn_list
+	if not same:
+		_seen_next.clear()
+		_offsets_next.clear()
+	_positions.resize(projectiles.size())
+	_shown.resize(projectiles.size())
+	updated_last = 0
+	posed_last = 0
 	for index: int in projectiles.size():
 		var projectile: Projectile = projectiles[index]
 		var bolt: MeshInstance3D = _bolts[index]
-		shown.append(projectile != null)
+		_shown[index] = projectile != null
 		if projectile == null:
 			bolt.visible = false
-			positions.append(bolt.position)
+			_positions[index] = bolt.position
 			continue
 		var first_position: Vector3 = _first_seen.get(projectile, projectile.position)
-		seen[projectile] = first_position
-		if not _weapons.has(projectile):
-			_weapons[projectile] = ProjectileWeaponLooks.weapon_of(projectile, _ships, _robots, weapon_rows())
-		offsets[projectile] = _offsets[projectile] if _offsets.has(projectile) \
-			else _new_bolt_offset(projectile, ship_poses)
+		if not same:
+			_seen_next[projectile] = first_position
+			if not _weapons.has(projectile):
+				_weapons[projectile] = ProjectileWeaponLooks.weapon_of(projectile, _ships, _robots, weapon_rows())
+			_offsets_next[projectile] = _offsets[projectile] if _offsets.has(projectile) \
+				else _new_bolt_offset(projectile, ship_poses)
+		var offset: Vector3 = _offsets_next[projectile] if not same else _offsets[projectile]
 		var drawn: Vector3 = projectile.position
 		if first_position != projectile.position:
 			drawn += projectile.velocity * ShipState.TICK_DT * (blend - 1.0)
-		drawn += offsets[projectile] * muzzles.weight(drawn.distance_to(first_position))
-		bolt.transform = Transform3D(bolt_basis(projectile.velocity), drawn)
-		bolt.mesh = meshes.head(_weapons[projectile])
-		_show_trail(bolt, _weapons[projectile], drawn.distance_to(first_position + offsets[projectile]))
-		var look: Dictionary = meshes.look(_weapons[projectile])
+		drawn += offset * muzzles.weight(drawn.distance_to(first_position))
+		_positions[index] = drawn
+		var weapon: String = _weapons[projectile]
+		var look: Dictionary = meshes.look(weapon)
 		# The trail is the bolt's child, so the bolt reaches as far as its trail.
-		bolt.visible = VisibleBoxes.allows(boxes, drawn,
-			float(look["bolt_length_m"]) + float(look["trail_length_m"]))
-		positions.append(drawn)
+		var reach: float = float(look["bolt_length_m"]) + float(look["trail_length_m"])
+		if not VisibleBoxes.allows(boxes, drawn, reach) or not ViewCone.holds(view_cone, drawn, reach):
+			bolt.visible = false  # Not seen: its pose and trail wait until it is (#2411).
+			continue
+		updated_last += 1
+		_pose(index, Transform3D(bolt_basis(projectile.velocity), drawn))
+		var head: Mesh = meshes.head(weapon)
+		if bolt.mesh != head:
+			bolt.mesh = head
+		_show_trail(index, bolt, weapon, drawn.distance_to(first_position + offset))
+		bolt.visible = true
 	for index: int in range(projectiles.size(), _bolts.size()):
 		_bolts[index].visible = false
-	for gone: Projectile in _first_seen:
-		if not seen.has(gone):
-			_on_bolt_gone(gone, ship_poses)
-			_weapons.erase(gone)
-	_first_seen = seen
-	_offsets = offsets
+	if not same:
+		for gone: Projectile in _first_seen:
+			if not _seen_next.has(gone):
+				_on_bolt_gone(gone, ship_poses)
+				_weapons.erase(gone)
+		var seen: Dictionary[Projectile, Vector3] = _first_seen
+		_first_seen = _seen_next
+		_seen_next = seen
+		var offsets: Dictionary[Projectile, Vector3] = _offsets
+		_offsets = _offsets_next
+		_offsets_next = offsets
+		_drawn_list.assign(projectiles)
 	muzzle_flashes.follow(ship_poses)
 	_lamps.follow_muzzles(ship_poses)
-	_lamps.light_nearest(positions, shown, max_lights, light_range, light_energy, emission_color)
+	_lamps.light_nearest(_positions, _shown, max_lights, light_range, light_energy, emission_color)
+
+
+## Writes `transform` to bolt `index` only when it moved: a write tells the
+## node, its trail and the renderer even when nothing changed (#2411).
+func _pose(index: int, transform: Transform3D) -> void:
+	if transform == _posed[index]:
+		return
+	_posed[index] = transform
+	_bolts[index].transform = transform
+	posed_last += 1
 
 
 func _add_bolt() -> void:
@@ -126,6 +158,8 @@ func _add_bolt() -> void:
 	instance.add_child(trail_node)
 	add_child(instance)
 	_bolts.append(instance)
+	_posed.append(instance.transform)
+	_trail_posed.append(trail_node.transform)
 
 
 func _apply_look() -> void:
@@ -137,17 +171,23 @@ func _apply_look() -> void:
 ## Shows the trail behind `bolt`, drawn with `weapon`'s look, no longer than
 ## the `flown_m` the bolt has come from its muzzle, so a new shot's trail never
 ## reaches back into the cockpit.
-func _show_trail(bolt_node: MeshInstance3D, weapon: String, flown_m: float) -> void:
-	var trail_node: MeshInstance3D = bolt_node.get_node(TRAIL_NAME) as MeshInstance3D
+func _show_trail(index: int, bolt_node: MeshInstance3D, weapon: String, flown_m: float) -> void:
+	var trail_node: MeshInstance3D = bolt_node.get_child(0) as MeshInstance3D
 	var look: Dictionary = meshes.look(weapon)
 	var length: float = minf(float(look["trail_length_m"]), flown_m)
 	trail_node.visible = length > 0.001
 	if not trail_node.visible:
 		return
 	var radius: float = float(look["bolt_radius_m"]) * BoltMeshes.TRAIL_RADIUS_SHARE
-	trail_node.mesh = meshes.trail(weapon)
-	trail_node.transform = Transform3D(Basis.from_scale(Vector3(radius, length, radius)),
+	var mesh: Mesh = meshes.trail(weapon)
+	if trail_node.mesh != mesh:
+		trail_node.mesh = mesh
+	# A trail at its full length keeps its place on the bolt: no write (#2411).
+	var placed: Transform3D = Transform3D(Basis.from_scale(Vector3(radius, length, radius)),
 		Vector3(0.0, -(float(look["bolt_length_m"]) + length) * 0.5, 0.0))
+	if placed != _trail_posed[index]:
+		_trail_posed[index] = placed
+		trail_node.transform = placed
 
 
 ## The muzzle offset of a bolt shown for the first time: the muzzle of the

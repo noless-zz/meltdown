@@ -13,11 +13,13 @@ extends RefCounted
 ## Without `"stick"` the directions are the dev menu's named actions, already
 ## pressed at its own step (`DevMenuWiring.STICK_STEP`), so a held action
 ## counts as full and a released one as none. A is counted once, on its press,
-## and never repeats. Input side only: it reads no comfort setting and writes
+## and never repeats; so is `LEAVE`, B or the other trigger (#2528). Input side only: it reads no comfort setting and writes
 ## no simulation state (ARC-3, MP-2).
 
 const STEPS: Array[String] = [DevMenuModel.UP, DevMenuModel.DOWN, DevMenuModel.LEFT, DevMenuModel.RIGHT]
 const STICK_KEY: String = "stick"
+## The named action that leaves the station in use at once (#2528, `AimHand.leave_held`).
+const LEAVE: String = "station_leave"
 ## A frame clock adds up in floats: a step due at 0.45 s may come out at 0.4499999.
 const EPSILON_S: float = 0.000001
 
@@ -33,6 +35,7 @@ var _repeats: bool = false
 var _held_s: float = 0.0
 var _next_s: float = 0.0
 var _confirm_down: bool = false
+var _leave_down: bool = false
 var _blocked: bool = false
 var _pending_s: float = 0.0
 
@@ -54,13 +57,14 @@ func advance(seconds: float) -> void:
 func hold_all() -> void:
 	_blocked = true
 	_confirm_down = true
+	_leave_down = true
 	_held_step = ""
 
 
 ## The named action this frame of `held` acts on, or "". `repeatable` names the
 ## directions that may repeat when held, as at the moment of the push: a hold
 ## that began as something else (stick left leaving a station) never repeats.
-## A fresh push wins over A, and A over a repeat.
+## A fresh push wins over A, A over leaving, and leaving over a repeat.
 func read(held: Dictionary, repeatable: Array = STEPS) -> String:
 	var seconds: float = _pending_s
 	_pending_s = 0.0
@@ -68,6 +72,9 @@ func read(held: Dictionary, repeatable: Array = STEPS) -> String:
 	var confirm: bool = bool(held.get(DevMenuModel.CONFIRM, false))
 	var confirmed: bool = confirm and not _confirm_down
 	_confirm_down = confirm
+	var leave: bool = bool(held.get(LEAVE, false))
+	var left: bool = leave and not _leave_down
+	_leave_down = leave
 	if _blocked:
 		_blocked = _strongest(held, stick_release) != ""
 		return ""
@@ -81,9 +88,11 @@ func read(held: Dictionary, repeatable: Array = STEPS) -> String:
 			_held_s = 0.0
 			_next_s = repeat_delay_s
 			return pushed
-		return DevMenuModel.CONFIRM if confirmed else ""
+		return DevMenuModel.CONFIRM if confirmed else (LEAVE if left else "")
 	if confirmed:
 		return DevMenuModel.CONFIRM
+	if left:
+		return LEAVE
 	_held_s += seconds
 	if not _repeats or _held_s + EPSILON_S < _next_s:
 		return ""

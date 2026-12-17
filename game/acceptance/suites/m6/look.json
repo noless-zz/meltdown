@@ -19,6 +19,13 @@
 			"checks": ["no_script_errors", "base_ship"]
 		},
 		{
+			"id": "base_walk_reach",
+			"run": 12345,
+			"preset": 3,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "base_walk_reach"]
+		},
+		{
 			"id": "wall_material",
 			"replay": "res://acceptance/replays/frame_budget_flight.replay",
 			"checks": ["final_hash", "no_script_errors"],
@@ -30,7 +37,7 @@
 			"id": "reactor_and_fire",
 			"seed": 29,
 			"replay": "res://acceptance/replays/bot_generated_fire_escape.replay",
-			"checks": ["final_hash", "level_hash", "outcome", "fire_burned", "reactor_wreck_look", "fire_debris_look", "no_script_errors"],
+			"checks": ["final_hash", "level_hash", "outcome", "fire_burned", "reactor_wreck_look", "fire_debris_look", "hazard_outline", "no_script_errors"],
 			"expected_hash": 3113370726,
 			"expected_level_hash": 369319401,
 			"expected_outcome": "ESCAPED",
@@ -92,9 +99,16 @@
 			"expected_hash": 16303287
 		},
 		{
+			"id": "canopy_bars",
+			"replay": "res://acceptance/replays/low_hull_test_tunnel.replay",
+			"checks": ["final_hash", "outcome", "canopy_bars", "no_script_errors"],
+			"expected_outcome": "LOST",
+			"expected_hash": 16303287
+		},
+		{
 			"id": "console_readouts",
 			"replay": "res://acceptance/replays/slot_choice_replace.replay",
-			"checks": ["final_hash", "ship_alive", "console_readouts", "no_script_errors"],
+			"checks": ["final_hash", "ship_alive", "canopy_weapons", "console_readouts", "no_script_errors"],
 			"expected_hash": 2581100220
 		},
 		{
@@ -109,8 +123,14 @@
 		{
 			"id": "console_rounds",
 			"replay": "res://acceptance/replays/secondary_empty.replay",
-			"checks": ["final_hash", "console_rounds", "no_script_errors"],
+			"checks": ["final_hash", "console_rounds", "canopy_weapons", "no_script_errors"],
 			"expected_hash": 2077032182
+		},
+		{
+			"id": "console_alarm",
+			"replay": "res://acceptance/replays/bot_g2_escape_alarm.replay",
+			"checks": ["final_hash", "console_alarm", "no_script_errors"],
+			"expected_hash": 2117591122
 		},
 		{
 			"id": "skin_from_storage",

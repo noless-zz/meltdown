@@ -74,6 +74,13 @@ func clamps() -> float:
 	return smoothstep(from, flight_seconds, elapsed)
 
 
+## How far the ship has settled on the cradle, 0 to 1 (#2545): with the
+## clamps on presets 2 to 4; a still preset (CMF-3) shows it settled from the
+## start, so nothing under the pilot rises.
+func settle() -> float:
+	return 1.0 if still else clamps()
+
+
 ## Guide light `index`'s brightness, 0..1: a pulse runs from the nearest light
 ## to the dock, again and again.
 func light(index: int) -> float:

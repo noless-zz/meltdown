@@ -38,9 +38,15 @@ const MAX_STEP_M: float = 5.0
 ## The uniform the shader softens rock detail by, 0 (switch off) to `ROCK_MOST`.
 const ROCK_PARAMETER: String = "rock_soften"
 ## The most rock detail taken away, at full speed at the edge of the view.
-const ROCK_MOST: float = 0.85
+## 0.85 at first (#2274); all of it since #2517, so the test shows plainly.
+const ROCK_MOST: float = 1.0
 ## The share of that taken away in the middle of the view, where the pilot looks.
-const ROCK_CENTRE: float = 0.35
+## 0.35 at first (#2274) left the middle's veins at 0.8 of their glow with the
+## switch off: down the tunnel at speed the only veins still drawn are in the
+## middle (the side walls' veins are already gone to their own blur fade), so
+## the owner could not tell (#2517). 0.8 keeps 0.2 at the very middle and
+## measures under half just around it (the `rock_soften` acceptance check).
+const ROCK_CENTRE: float = 0.8
 ## From the middle of an eye's view (0) to its side edge (1): the soften grows
 ## from `ROCK_CENTRE` of the most at `ROCK_EDGE_FROM` to all of it at `ROCK_EDGE_TO`.
 const ROCK_EDGE_FROM: float = 0.3

@@ -29,6 +29,8 @@ var _look: Dictionary
 var _screen: Dictionary
 var _layers: int
 var _title: Label3D
+## The opening line under the title (`show_heading`, #2530).
+var _heading: Label3D
 var _rows: Array[Label3D] = []
 var _reason: Label3D
 var _frame: Node3D
@@ -61,6 +63,7 @@ func _init(look: Dictionary, layers: int, screen: Dictionary = HubScreenLook.loa
 	_frame = HubScreenFace.frame(screen["frame_color"], float(screen["frame_width_m"]), TEXT_LIFT_M * 0.5, layers)
 	add_child(_frame)
 	_title = _label("Title", int(screen["title_font_size"]), layers)
+	_heading = _label("Heading", int(screen["row_font_size"]), layers)
 	_make_lines(LINES_MADE)
 	_reason = _wrapping(_label("Reason", int(screen["row_font_size"]), layers))
 	_reason.modulate = screen["reason_color"]
@@ -79,6 +82,7 @@ func show_title(title: String, highlighted: bool) -> void:
 		_screen["selected_color"] if highlighted else _screen["title_color"])
 	_title.font_size = int(_screen["title_font_size"])
 	_title.position = Vector3(0.0, 0.0, TEXT_LIFT_M)
+	_heading.visible = false
 	for row: Label3D in _rows:
 		row.visible = false
 	_reason.visible = false
@@ -97,6 +101,7 @@ func show_rows(title: String, rows: Array[String], selected: int, note: String, 
 	HubScreenWords.put(_title, title, _screen["title_color"])
 	_title.font_size = int(_screen["open_title_font_size"])
 	_title.position = Vector3(0.0, float(_screen["title_y_m"]), TEXT_LIFT_M)
+	_heading.visible = false
 	_reason.text = reason
 	_reason.visible = reason != ""
 	var bottom: float = maxf(-face_size().y * 0.5 + MARGIN_M, text_floor_m)
@@ -138,6 +143,33 @@ func show_rows(title: String, rows: Array[String], selected: int, note: String, 
 	_reason.position = Vector3(_row_middle(), top, TEXT_LIFT_M)
 	_frame.visible = true
 	_focus_target = 1.0
+
+
+## Shows `text` on the open title's line, to the right of the title, at the
+## rows' size, for a station whose picture hides its rows but whose opening
+## line must still be read (#2530: the Crew Quarters' "Rescued 37, 4 roles,
+## boosts"). The title keeps naming the station, and the picture under the
+## title's line keeps all its room. The two share one baseline, centred
+## together across the face. `show_rows` and `show_title` take it away again.
+func show_heading(text: String) -> void:
+	HubScreenWords.put(_heading, text, _screen["text_color"])
+	var font: Font = HubScreenWords.font()
+	var px: float = float(_screen["pixel_size"])
+	var title_w: float = width_m(_title.text, _title.font_size)
+	var gap: float = HubScreenWords.line_m(_screen)
+	var whole: float = title_w + gap + width_m(text, _heading.font_size)
+	var y: float = float(_screen["title_y_m"])
+	_title.position.x = -whole * 0.5 + title_w * 0.5
+	var title_base: float = font.get_descent(_title.font_size) - font.get_ascent(_title.font_size)
+	var line_base: float = font.get_descent(_heading.font_size) - font.get_ascent(_heading.font_size)
+	_heading.position = Vector3(whole * 0.5 - width_m(text, _heading.font_size) * 0.5,
+		y + (title_base - line_base) * 0.5 * px, TEXT_LIFT_M)
+
+
+## How wide `text` is on the face at `font_size`, metres.
+func width_m(text: String, font_size: int) -> float:
+	return HubScreenWords.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x \
+		* float(_screen["pixel_size"])
 
 
 ## Rows and the reason from now on wrap between `left` and `right` (metres
@@ -210,7 +242,7 @@ func framed() -> bool:
 ## The shown lines, top first.
 func texts() -> Array[String]:
 	var shown: Array[String] = []
-	var labels: Array[Label3D] = [_title]
+	var labels: Array[Label3D] = [_title, _heading]
 	labels.append_array(_rows)
 	labels.append(_reason)
 	for label: Label3D in labels:

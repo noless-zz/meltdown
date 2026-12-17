@@ -72,11 +72,10 @@ func partner(index: int) -> int:
 
 ## Drops bursts older than `seconds`.
 func prune_bursts(now_s: float, seconds: float) -> void:
-	var live: Array[Dictionary] = []
-	for burst: Dictionary in bursts:
-		if now_s - float(burst["start"]) < seconds:
-			live.append(burst)
-	bursts = live
+	# In place and only when one is due, so a frame with no burst builds no array (#2411).
+	for index: int in range(bursts.size() - 1, -1, -1):
+		if now_s - float(bursts[index]["start"]) >= seconds:
+			bursts.remove_at(index)
 
 
 ## For each robot of `current`, the index of the same robot in `previous`, or
@@ -116,17 +115,28 @@ static func is_same_robot(before: RobotState, robot: RobotState) -> bool:
 ## robot is through the wind-up before its next burst (`windup_fraction`).
 static func glow(effects: Dictionary, hull_fraction: float, since_hit_s: float, now_s: float,
 		windup: float = 0.0) -> Dictionary:
+	return {"flash": flash_share(effects, since_hit_s), "brightness": brightness(effects, hull_fraction, now_s),
+		"windup": clampf(windup, 0.0, 1.0)}
+
+
+## The `flash` of `glow`, without building its dictionary: the view asks for
+## it per robot per frame, where an allocation each is the cost (#2411).
+static func flash_share(effects: Dictionary, since_hit_s: float) -> float:
 	var flash_s: float = float(effects["hit_flash_seconds"])
-	var flash: float = 0.0
 	if since_hit_s >= 0.0 and since_hit_s < flash_s:
-		flash = 1.0 - since_hit_s / flash_s
-	var brightness: float = 1.0
-	if hull_fraction < float(effects["damaged_below"]):
-		brightness = float(effects["damaged_brightness"])
-		var period: float = float(effects["damaged_flicker_period"])
-		if fposmod(now_s, period) < period * 0.25:
-			brightness *= 1.0 - float(effects["damaged_flicker_depth"])
-	return {"flash": flash, "brightness": brightness, "windup": clampf(windup, 0.0, 1.0)}
+		return 1.0 - since_hit_s / flash_s
+	return 0.0
+
+
+## The `brightness` of `glow`, without building its dictionary (#2411).
+static func brightness(effects: Dictionary, hull_fraction: float, now_s: float) -> float:
+	if hull_fraction >= float(effects["damaged_below"]):
+		return 1.0
+	var shown: float = float(effects["damaged_brightness"])
+	var period: float = float(effects["damaged_flicker_period"])
+	if fposmod(now_s, period) < period * 0.25:
+		shown *= 1.0 - float(effects["damaged_flicker_depth"])
+	return shown
 
 
 ## How far `robot` is through winding up for a burst, 0..1, from the state the

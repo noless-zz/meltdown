@@ -133,6 +133,14 @@
 			"lightings": ["normal", "emergency"]
 		},
 		{
+			"id": "mine_props",
+			"place": "mine",
+			"targets": ["mine_props"],
+			"camera": {"position": [-4.0, 2.0, -21.5], "look_at": [3.0, -1.5, -33.0], "fov_deg": 80.0},
+			"lightings": ["normal", "emergency"],
+			"room_modules": ["", "room_four_way"]
+		},
+		{
 			"id": "cockpit",
 			"place": "mine",
 			"targets": ["cockpit"],

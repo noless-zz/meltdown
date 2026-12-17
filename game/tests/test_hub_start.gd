@@ -46,7 +46,7 @@ func _suspend_a_run() -> void:
 	var other: RunWiring = RunWiring.new(SAVED_SEED, null, func() -> int: return NEXT_SEED)
 	other.saves = RunSaveStore.new(SAVE_PATH)
 	other.escape_for_choice({}, 0)
-	other.suspend()
+	RunLevelEnd.suspend(other)
 
 
 func _fly(main: Node, seconds: float, stick: Vector2 = Vector2.ZERO) -> void:

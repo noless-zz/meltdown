@@ -6,11 +6,14 @@ extends RefCounted
 ## of `data/hub/room.json`:
 ##
 ##     {"id": one of IDS, "wall": one of WALLS, "along_m": centre along that
-##      wall, "size_m": [x, y, z], "doorway": the id of a "frame" prop}
+##      wall, "size_m": [x, y, z], "doorway": the id of a "frame" prop,
+##      "layout": the name of a `HubTavernLayouts` layout, which gave the
+##      size and centre (#2535)}
 ##
 ## A side room stands outside the main room against one of its walls, sharing
-## that wall, so its span along the wall must lie within the main room's. The
-## doorway is a prop of shape "frame" standing on the floor in the shared
+## that wall where they meet. Since the tavern became a hall (#2535) it may be
+## taller than the main room and run past the ends of that wall;
+## `HubRoomShell` closes the shared side beyond the main wall. The doorway is a prop of shape "frame" standing on the floor in the shared
 ## wall, turned to face across it; the wall is opened where the frame's inside
 ## is (`opening`). Every size is data (ARC-4); this file only checks and
 ## measures. Plan rectangles are Rect2 in (x, z), in metres from the eye point.
@@ -29,7 +32,7 @@ const PLACE_SLACK_M: float = 0.05
 
 
 ## The side rooms in `raw` against `spec`'s main room and props, each as
-## {"id", "wall", "along": float, "size": Vector3, "doorway": prop id,
+## {"id", "wall", "along": float, "size": Vector3, "doorway": prop id, "layout",
 ##  "rect": Rect2, "opening": {"wall", "from", "to", "height"}}, or a String
 ## naming the field at fault.
 static func parse(raw: Variant, spec: HubRoomSpec) -> Variant:
@@ -85,7 +88,7 @@ static func _room(raw: Variant, field: String, spec: HubRoomSpec) -> Variant:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return "%s must be an object" % field
 	for key: Variant in raw:
-		if not ["id", "wall", "along_m", "size_m", "doorway"].has(key):
+		if not ["id", "wall", "along_m", "size_m", "doorway", "layout"].has(key):
 			return "%s: unknown key \"%s\"" % [field, str(key)]
 	var id: String = str(raw.get("id", ""))
 	if not IDS.has(id):
@@ -98,14 +101,9 @@ static func _room(raw: Variant, field: String, spec: HubRoomSpec) -> Variant:
 	if not HubRoomValues.is_vector(raw.get("size_m"), 3, 1.0, 30.0):
 		return "%s: \"size_m\" must be [x, y, z], each 1..30" % field
 	var size: Vector3 = HubRoomValues.vector3(raw["size_m"])
-	if size.y > spec.size.y + 0.0001:
-		return "%s: \"size_m\" is taller than the main room" % field
 	var rect: Rect2 = _rect(spec, wall, float(raw["along_m"]), size)
-	var axis: int = along_axis(wall)
-	var main: Rect2 = main_rect(spec)
-	if rect.position[axis] < main.position[axis] - 0.0001 or rect.end[axis] > main.end[axis] + 0.0001:
-		return "%s: \"along_m\" and \"size_m\" run past the main room's %s wall" % [field, wall]
-	var room: Dictionary = {"id": id, "wall": wall, "along": float(raw["along_m"]), "size": size, "rect": rect}
+	var room: Dictionary = {"id": id, "wall": wall, "along": float(raw["along_m"]), "size": size, "rect": rect,
+		"layout": str(raw.get("layout", ""))}
 	var door: Variant = _doorway(raw.get("doorway"), "%s.doorway" % field, room, spec)
 	if typeof(door) == TYPE_STRING:
 		return door

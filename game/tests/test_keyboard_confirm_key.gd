@@ -143,15 +143,15 @@ func test_enter_confirms_at_the_base() -> String:
 		hub.stations = Stations._open(hub.text)
 		hub.room = hub.stations.get_parent() as HubRoom
 		hub.aiming.rig = rig
-		AimHand.script_pose(rig, hand, Pointing._aim(Vector3(0.2, -0.4, -0.3), hub.room.station_points()["logbook"]))
+		AimHand.script_pose(rig, hand, Pointing._aim(Vector3(0.2, -0.4, -0.3), hub.room.station_points()["craft"]))
 		Pointing._hub_frame(hub, _keys([]))
 		var problem: String = ""
-		if hub.stations.highlighted_id() != "logbook":
-			problem = "pointing picked %s, not the logbook" % hub.stations.highlighted_id()
+		if hub.stations.highlighted_id() != "craft":
+			problem = "pointing picked %s, not the Workbench" % hub.stations.highlighted_id()
 		else:
 			Pointing._hub_frame(hub, _keys([KEY_ENTER]))
-			if hub.stations.in_use != "logbook":
-				problem = "Enter took '%s' into use, not the logbook" % hub.stations.in_use
+			if hub.stations.in_use != "craft":
+				problem = "Enter took '%s' into use, not the Workbench" % hub.stations.in_use
 		Stations._free(hub.stations)
 		hub.panel.free()
 		rig.free()

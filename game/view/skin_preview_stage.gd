@@ -10,7 +10,8 @@ extends Node3D
 ## base view is the `HubRoom`, with its own lights, ship on the cradle and
 ## environment. A view with a `cockpit_preset` seats that cockpit at the camera.
 ## A mine view's `props` (a hazard, a pickup, a robot) are drawn by the game's
-## own views (`SkinPreviewProps`, #1816).
+## own views (`SkinPreviewProps`, #1816), and its `room_modules` dress boxes
+## with a room's large props as the game's `LevelView` does (#2451).
 ##
 ## The cockpit is built in `xr/`, which a view may not depend on, so the scene
 ## hands this stage a `cockpit_builder` (`Callable(preset: int) -> Node3D`).
@@ -98,7 +99,12 @@ func _build_mine(view: Dictionary) -> String:
 	boxes.assign(_views["mine_boxes"])
 	_level = LevelView.new()
 	var walls: BoxUnion = BoxUnion.new(boxes)
-	_level.build(walls)
+	# Box n belongs to module n, part 0 of each; "" dresses its box with none.
+	var modules: Array[String] = view["room_modules"]
+	var box_modules: Array[int] = []
+	for index: int in modules.size():
+		box_modules.append(index if modules[index] != "" else -1)
+	_level.build(walls, null, box_modules, modules)
 	_content.add_child(_level)
 	var lamp: Headlight = Headlight.new()
 	_content.add_child(lamp)

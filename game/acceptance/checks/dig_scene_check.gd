@@ -12,7 +12,8 @@ extends RefCounted
 ## through the scene's own `apply_controls` and `advance_frame` until the
 ## escape screen's prompt shows, then A opens the shaft choice. The carrier's
 ## dig (`DigScene`) must then be playing from depth 1 to 2 with the shaft
-## panel still hidden, its rock must move on every frame, and after the dig's
+## panel still hidden, its rock must move on every frame until it eases to a
+## stop once the gauge is full (#2542, `dig_ends` checks the stop), and after the dig's
 ## least time the readout must show the next depth and the panel must show. Pictures are saved beside the replay
 ## screenshots for the reviewer (decision record 0005):
 ## `<step id>_dig_start.png` as the dig starts and `<step id>_dig_arrived.png`
@@ -74,11 +75,13 @@ static func judge_dig(runner: AcceptanceRunner, step_id: String, choice: ShaftCh
 	var frames: int = ceili(maxf(motion.min_seconds, motion.arrive_seconds) / ShipState.TICK_DT) + 1
 	var last: PackedFloat32Array = dig.strip_heights()
 	for frame: int in frames:
+		var travel: float = motion.rock_travel()
 		LOOK_CHECK._frame(runner.main, {})
 		if not choice.is_open():
 			return [AcceptanceReport.RESULT_FAIL, "frame %d: the shaft choice closed by itself" % frame]
 		var now: PackedFloat32Array = dig.strip_heights()
-		if now == last:
+		# Once the rock has eased to a stop it rightly stands still (#2542).
+		if now == last and motion.rock_travel() - travel > 0.00001:
 			return [AcceptanceReport.RESULT_FAIL, "frame %d: the rock stood still" % frame]
 		last = now
 	measurements["readout"] = dig.readout_text()

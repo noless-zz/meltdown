@@ -2,11 +2,12 @@ class_name HubShipMounts
 extends Node3D
 
 ## The fitting slots as mounts on the ship on the cradle (#1776, CRF-4, CRF-5,
-## CMB-1, CRW-2): hung on the room's `ShipModel`, it draws at each weapon and
-## utility slot's point (`ShipLookMounts`, the ship look's data, ARC-4) a mark
+## CMB-1, CRW-2): hung on the room's `ShipModel`, it draws at each weapon,
+## utility and part slot's point (`ShipLookMounts`, the ship look's data, ARC-4) a mark
 ## while the Fitting Bay is in use, the selected slot's mark larger and in the
-## stations' frame colour, and, at the bay or not, one piece of the slot
-## kind's shape wherever something is fitted. The aim picks a mount with the
+## stations' frame colour, and, at the bay or not, one piece wherever
+## something is fitted: the look's piece for that item, or the kind's (#2532),
+## swapped when a different item is fitted there. The aim picks a mount with the
 ## stations' own pick (`HubStationAim.pick`), so the hub text selects that
 ## slot's row and the A press fits through the bay's rows as before.
 ##
@@ -21,17 +22,30 @@ extends Node3D
 ## the look's material for that kind, so under `default` it draws as before.
 ## The picture is laid in the gun's own space: the mount's point is its
 ## origin and the ship's axes its own, so the muzzle points to the nose (-Z).
-## Utility pieces keep the hull's material.
+## Utility and part pieces wear the look material their data names.
+##
+## A mark the ship's own hull hides from the Fitting Bay's eye stands on a
+## stalk above its mount, high enough to be seen and pointed at from the bay
+## (#2531, `ShipLookSight`, at most the look's `lift_max_m`): the owner could
+## reach only the guns on the bay's side. The fitted piece stays at the mount.
 
 const NODE_NAME: String = "Mounts"
 ## The selected slot's mark against the others'.
 const SELECTED_GROW: float = 1.6
+## A stalk's radius against the mark's width.
+const STALK_PER_MARK: float = 0.12
 ## The mount kinds whose fitted piece is a gun, dressed by the `weapons` target.
 const GUN_KINDS: Array[String] = ["primary", "secondary"]
 
 ## Slot name to its mark and to its fitted piece.
 var marks: Dictionary[String, MeshInstance3D] = {}
 var pieces: Dictionary[String, MeshInstance3D] = {}
+## Slot name to the item its piece is drawn for.
+var piece_items: Dictionary[String, String] = {}
+## Slot name to the stalk under its lifted mark; only lifted slots have one.
+var stalks: Dictionary[String, MeshInstance3D] = {}
+## The Fitting Bay's eye in the ship's space, or null when the room places no bay.
+var bay_eye: Variant = null
 ## Whether the aim may pick a mount now, and the slot shown selected ("" for none).
 var pointable: bool = false
 var selected: String = ""
@@ -43,6 +57,8 @@ var _mark: StandardMaterial3D
 var _chosen: StandardMaterial3D
 ## Gun kind to the one body material its fitted pieces share.
 var _guns: Dictionary[String, ShaderMaterial] = {}
+## The drawn hull in the ship's space (`ShipLookSight`), read once.
+var _hull: HubShipHull = null
 
 
 ## The mounts hung on `room`'s ship, or null when the room has no ship or its
@@ -53,7 +69,18 @@ static func on(room: HubRoom, screen: Dictionary) -> HubShipMounts:
 		return null
 	var made: HubShipMounts = HubShipMounts.new(ship.ship_look(), screen.get("frame_color", Color.WHITE), HubRoom.LAYER_BIT)
 	ship.add_child(made)
+	made.bay_eye = bay_eye_of(room, made)
 	return made
+
+
+## The eye of the Fitting Bay's place in the space of `mounts` (hung on
+## `room`'s ship), or null when the room's places name no bay.
+static func bay_eye_of(room: HubRoom, mounts: Node3D) -> Variant:
+	var places: HubPlaces = HubPlaces.load_for(room.spec)
+	var index: int = places.index_of(HubFitBay.STATION)
+	if index < 0:
+		return null
+	return HubScreenMeasure.in_space_of(mounts, room).affine_inverse() * places.eye(index).origin
 
 
 ## The mounts on the ship of `room` (a `HubRoom`), or null.
@@ -98,12 +125,21 @@ func kept_materials() -> Array[Material]:
 	return kept
 
 
-## The body material the fitted pieces of `kind` wear: the guns' shared one
-## for a gun kind, the look's own otherwise.
-func material_of(kind: String) -> Material:
+## The meshes of every shape a fitted piece may take, made with the mounts,
+## so fitting another item makes no mesh in that frame (`HubCensus`).
+func kept_meshes() -> Array[Mesh]:
+	var kept: Array[Mesh] = []
+	for shape: String in ShipLookMounts.shapes(_mounts):
+		kept.append(ShipModel.mesh_for(shape))
+	return kept
+
+
+## The body material the fitted piece `piece` (`ShipLookMounts.fitted_piece`)
+## of `kind` wears: the guns' shared one for a gun kind, the look's own otherwise.
+func material_of(kind: String, piece: Dictionary = {}) -> Material:
 	if _guns.has(kind):
 		return _guns[kind]
-	return _look.material(_mounts["kinds"][kind]["material"])
+	return _look.material(piece.get("material", _mounts["kinds"][kind]["material"]))
 
 
 ## Shows `drawing` (`HubFitMounts.drawing`): a mark per mount while marked,
@@ -122,6 +158,8 @@ func show_mounts(drawing: Dictionary) -> void:
 		var chosen: bool = bool(mount["selected"])
 		var mark: MeshInstance3D = _mark_for(slot, at)
 		mark.visible = marked
+		if stalks.has(slot):
+			stalks[slot].visible = marked
 		mark.material_override = _chosen if chosen else _mark
 		mark.scale = Vector3.ONE * (float(_mounts["mark_m"]) * 0.5 * (SELECTED_GROW if chosen else 1.0))
 		if chosen and marked:
@@ -166,22 +204,62 @@ func miss_of(room: Node, origin: Vector3, direction: Vector3) -> Callable:
 func _mark_for(slot: String, at: Vector3) -> MeshInstance3D:
 	if not marks.has(slot):
 		var mark: MeshInstance3D = _mesh("Mark_%s" % _safe(slot), "sphere")
-		mark.position = at
+		var offset: Vector3 = lift_of(at)
+		mark.position = at + offset
 		marks[slot] = mark
+		if offset != Vector3.ZERO:
+			var stalk: MeshInstance3D = _mesh("Stalk_%s" % _safe(slot), "cylinder")
+			var thick: float = float(_mounts["mark_m"]) * STALK_PER_MARK
+			var turn: Basis = Basis(Quaternion(Vector3.UP, offset.normalized()))
+			stalk.transform = Transform3D(turn * Basis.from_scale(Vector3(thick, offset.length() * 0.5, thick)), at + offset * 0.5)
+			stalk.material_override = _mark
+			stalks[slot] = stalk
 	return marks[slot]
 
 
+## Where, from mount point `at` (ship space), its mark stands so the hull
+## does not hide it from the bay's eye; zero without a bay or a lift in the look.
+func lift_of(at: Vector3) -> Vector3:
+	if bay_eye == null:
+		return Vector3.ZERO
+	return ShipLookSight.lift(hull(), balls(), bay_eye, at, float(_mounts["mark_m"]) * 0.5,
+		float(_mounts.get(ShipLookMounts.LIFT_MAX, 0.0)))
+
+
+## The boxes of the ship's drawn pieces, the mounts' own left out, in the
+## ship's space: what can hide a mark. Sphere pieces are kept apart as balls
+## (`balls`).
+func hull() -> Array[Transform3D]:
+	if _hull == null:
+		var ship: Node3D = get_parent() as Node3D
+		_hull = HubShipHull.of(ship, self) if ship != null else HubShipHull.new()
+	return _hull.boxes
+
+
+## The round pieces of the hull (`hull`).
+func balls() -> Array[Transform3D]:
+	hull()
+	return _hull.balls
+
+
+## The piece of `slot`, shaped for the item `mount` names; made once, and
+## reshaped only when a different item is fitted there.
 func _piece_for(slot: String, mount: Dictionary) -> MeshInstance3D:
+	var item: String = str(mount.get("item", ""))
 	if not pieces.has(slot):
-		var spec: Dictionary = ShipLookMounts.fitted_piece(_mounts, mount["kind"], int(mount["index"]))
-		var piece: MeshInstance3D = _mesh("Fitted_%s" % _safe(slot), spec["shape"])
-		var turn: Vector3 = (spec["turn"] as Vector3) * (PI / 180.0)
-		piece.transform = Transform3D(Basis.from_euler(turn) * Basis.from_scale(spec["size"]), spec["offset"])
-		piece.material_override = material_of(mount["kind"])
-		if _guns.has(mount["kind"]):
-			WeaponSkin.lay(piece, Transform3D(piece.transform.basis, Vector3.ZERO))
-		pieces[slot] = piece
-	return pieces[slot]
+		pieces[slot] = _mesh("Fitted_%s" % _safe(slot), "box")
+	elif piece_items.get(slot, "") == item:
+		return pieces[slot]
+	piece_items[slot] = item
+	var piece: MeshInstance3D = pieces[slot]
+	var spec: Dictionary = ShipLookMounts.fitted_piece(_mounts, mount["kind"], int(mount["index"]), item)
+	piece.mesh = ShipModel.mesh_for(spec["shape"])
+	var turn: Vector3 = (spec["turn"] as Vector3) * (PI / 180.0)
+	piece.transform = Transform3D(Basis.from_euler(turn) * Basis.from_scale(spec["size"]), spec["offset"])
+	piece.material_override = material_of(mount["kind"], spec)
+	if _guns.has(mount["kind"]):
+		WeaponSkin.lay(piece, Transform3D(piece.transform.basis, Vector3.ZERO))
+	return piece
 
 
 func _mesh(node_name: String, shape: String) -> MeshInstance3D:

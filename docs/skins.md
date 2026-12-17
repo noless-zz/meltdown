@@ -50,6 +50,31 @@ power of two from 4 to 2048 pixels. The game refuses a broken pack, or one whose
 need more memory than the budget, with the reason, and keeps `default` (SKN-3).
 `game/view/skin_pack.gd` has the full format.
 
+### The reserved warning colour
+
+One colour belongs to the hazards alone: the hot pink every fire, fallen rock and fallen
+slab is outlined in (`outline_color` in `game/view/hazard_look.json`, #2442). It was picked
+in the widest gap between the pickups', components' and miners' own glows, so the outline
+says "danger" before anything else on a hazard is read, under every pack (SKN-2, RUN-4). A
+pack may not take that away (#2452). The game refuses, with the reason, and keeps
+`default` (SKN-3):
+
+- a `pickups` or `robots` colour image (`albedo` or `emission`) with more than 5% of its
+  pixels in the warning colour: a pink pickup or robot would read as a hazard;
+- a `hazards` colour image the same: a pink rock or fire would hide its own outline;
+- `values` for `hazards` that set any key of the hazard look (`outline_color`,
+  `outline_energy` and the rest): the outline is the game's own.
+
+A pixel counts as the warning colour when its hue is within the hazard look's
+`min_hue_degrees` (40) of the pink's, its saturation is at least `min_saturation` and its
+brightness at least `min_value`: the same band the game keeps its own pickup colours out
+of. Pure red sits just inside that band, so keep pickups, robots and hazards to
+orange-reds or darker reds; a small pink fleck in a busy picture is fine. Normal and
+roughness maps carry no colour and are not checked, and nor are the other targets. The
+targets, texture kinds, the 5% and the brightness floor are in
+`game/data/skins/warning_check.json`; `game/view/skin_warning_colour.gd` is the check, and
+`tools/skin_warning.py` runs the same one on the PC.
+
 ## The slots
 
 The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<texture>`:
@@ -69,6 +94,7 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `exit` | the exit iris's blades, the pattern on the exit sign's ring | 256 x 256 | 0.5 m |
 | `miners` | the trapped miners' pods, the crew figures' suits at the base | 256 x 256 | 0.25 m |
 | `base_props` | the home base's props: the ship's cradle, the tool racks, the stations' pedestals, the shaft mouth's frame | 256 x 256 | 0.5 m |
+| `mine_props` | the mine rooms' large props: girders, pipes, machinery and rock outcrops | 256 x 256 | 1 m |
 
 ### How the image lies on the home base walls and floor
 
@@ -418,9 +444,40 @@ draws with), so the props add no material and no draw call (PRF-4). The skin pre
 the shaft mouth and the racks, with the test picture on them under `--test-image`; it is
 lit normally only, as the base has no emergency light.
 
+### How the image lies on the mine room props
+
+The mine's rooms are dressed with large props by their module (`game/view/room_props.json`,
+#2366): steel girders and columns, pipes, machinery housings and tanks, and rock outcrops.
+Props are never turned, so their image is laid by the robots' rule in each prop's own
+space, which is the mine's (#2451, SKN-6):
+
+- **On its sides, the image's top is up** and it reads unmirrored as you look at that side.
+- **On its top and underside, the image's top points to the mine's -Z.**
+- **One repeat covers 1 m each way on every side**, counted from the prop's centre (a
+  girder's centre is that of the whole girder, flanges and web together), so a long
+  girder or pipe shows the image again every metre along it.
+- A pipe, a tank or a rock takes the side each of its flat faces leans most towards, as a
+  box around it would, so the image lies square on its front, back, sides, top and
+  bottom and meets itself at an angle where two of them join.
+- The pack's colour image stands in for the material's own colour (the steel's, the
+  paint's and the rock's in `room_props.json`); the room's baked light still falls on it
+  and still darkens each prop towards its foot, so the shapes read in the dark (GFX-4,
+  GFX-5). Its roughness and normal images are the surface, and its emission image adds
+  to the room's light on it.
+- A pack may give `mine_props` no colour values (`"values": {"mine_props": {}}` or
+  nothing); one that does is refused, since one value would paint the steel, the paint
+  and the rock alike.
+
+`RoomPropMeshes` works the rule out for every corner of the props' mesh and stores it in
+the mesh's UVs, in metres; `game/view/room_prop.gdshader` divides by the repeat and, for
+the normal image, leans the surface along the same picture axes. The props keep one
+material per material name, so a pack adds no draw call (PRF-4). The skin preview's
+`mine_props` view looks into the mine room dressed as a four-way room, with the test
+picture on the props under `--test-image`.
+
 Each target takes four textures: `albedo` (colour), `normal` (a tangent-space normal map),
 `roughness` (greyscale, black glossy, white matt) and `emission` (black except what
-glows). A pack that fills all fifty-two slots at these sizes uses about 57.3 MiB of
+glows). A pack that fills all fifty-six slots at these sizes uses about 58.7 MiB of
 the 64 MiB budget (`max_pack_bytes`).
 
 ## Make a pack on your PC
@@ -561,7 +618,9 @@ powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 $HOME\skins\calm
 A recipe has `id` (its file name), `name`, `purpose` (one line), `words`, `negative`, `slots`
 (every target of `game/data/skins/slots.json`, `""` where the shared words fit) and
 `readability` (a line per slot group, at least `hazards`, `pickups` and `robots`, saying
-how they stay readable, SKN-2). `python3 tools/skin_recipes.py` checks them all, and
+how they stay readable, SKN-2; neither the shared `words` nor the `pickups`, `robots` or
+`hazards` words may ask for the warning colour by name, such as pink or magenta, #2452).
+`python3 tools/skin_recipes.py` checks them all, and
 `tools/test_skin_recipes.sh` runs that check in CI, with the banned names from
 `game/tests/name_check.gd` (NAM-3). Recipes stay on the PC side: nothing in the game reads
 them.
@@ -657,6 +716,10 @@ For every image the script:
   image is refused as not tiling;
 - adds its texture memory, counted as the game counts it, and refuses the pack over
   `max_pack_bytes`.
+- for a `pickups`, `robots` or `hazards` colour image, prints the share of it in the
+  hazards' reserved warning colour with `ok` or `FAIL`, and refuses it over the game's
+  limit (see "The reserved warning colour" above). The workbench packs with this script,
+  so it shows the same lines.
 
 Only when every check passes does it write the pack, to `<the images folder's
 parent>\rust` (or `-OutDir`), with `skin.json` naming the source, generator and licence of
@@ -714,8 +777,8 @@ clone and after a pull; `tools\skin_preview.ps1` does that for you.
   (`game/view/skin_test_image.gd`) and saved as the pack `test_image` in the game's own
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
   acceptance step shows it on the mine tunnel, the robots, the reactor, the guns and
-  shots, the component heaps and rings, the hazards, the exit, the miners, the mine room and
-  the home base views (`skin_preview_test_image_*` screenshots). On the base props' sides
+  shots, the component heaps and rings, the hazards, the exit, the miners, the mine room, the
+  mine room's props and the home base views (`skin_preview_test_image_*` screenshots). On the base props' sides
   every arrow points up and every F reads normally.
 - Right and Left arrows step through the views. E switches between the normal lighting and
   the emergency lighting the mine takes once the reactor has died. The base views have no
@@ -725,8 +788,9 @@ clone and after a pull; `tools\skin_preview.ps1` does that for you.
 - The panel in the top right says whether the pack is usable, each line PASS or FAIL with
   what was measured: the texture memory against the budget (the same number the game
   refuses a pack over), whether the pack names only skin surfaces (so hazards, pickups and
-  robots stay as the game draws them), and whether the game's loader takes the pack. P
-  hides and shows it.
+  robots stay as the game draws them), whether it keeps the hazards' warning colour to the
+  hazards' outline (no pickup, robot or hazard image wears it), and whether the game's
+  loader takes the pack. P hides and shows it.
 - The tunnel view has a hazard (a fire), a pickup and a robot in it, drawn as in a run, so
   you can see by eye that they still stand out against your walls (SKN-2). The robots view
   has every type in it, so you can check each is still known by its lights and shape under

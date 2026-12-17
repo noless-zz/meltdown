@@ -24,7 +24,7 @@ static func _mounts() -> HubShipMounts:
 ## unless `guns_only`.
 static func _all_fitted(guns_only: bool = false) -> Dictionary:
 	var mounts: Array[Dictionary] = []
-	for kind: String in ShipLookMounts.KINDS:
+	for kind: String in ["primary", "secondary", ShipLookMounts.UTILITY]:  # Not the part slots (#2532).
 		var count: int = ShipLookMounts.count_of(kind)
 		if kind == ShipLookMounts.UTILITY:
 			count = 0 if guns_only else 1

@@ -111,6 +111,10 @@ func _build() -> void:
 		add_child(ConsoleGauges.new(spec.instruments))  # Hull, shield, energy (#1461).
 	if not spec.readouts.is_empty():
 		add_child(ConsoleReadouts.new(spec.readouts))  # Slots, hold, tally, countdown (#1462).
+	if not spec.canopy_bars.is_empty():
+		add_child(CanopyBars.new(spec.canopy_bars))  # Shield and energy beside the aim point (#2449).
+	if not spec.canopy_weapons.is_empty():
+		add_child(CanopyWeapons.new(spec.canopy_weapons))  # The armed weapons beside them (#2450).
 	var light: OmniLight3D = CockpitMaterials.light(spec.look)
 	if light != null:
 		add_child(light)

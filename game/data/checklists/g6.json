@@ -36,7 +36,7 @@
 				},
 				{
 					"id": "station_cards",
-					"do": "Read Workbench, Fitting, Parts Locker, Crew and Logbook one after another.",
+					"do": "Read Workbench, Fitting, Parts Locker and Crew one after another, then the Logbook billboard on the wall (it has no station since #2529).",
 					"look_for": "One layout on every station: the picture is the big thing and text a short caption; the selected item's card always in the same place; Crew as figures with role icons, Logbook as gauges and bars.",
 					"remarks": ["unclear", "too small", "looks wrong", "broken"]
 				},
@@ -265,7 +265,7 @@
 				{
 					"id": "fire_debris",
 					"do": "On preset 1, fly near fire and a cave-in.",
-					"look_for": "They feel urgent; blue flames do not read as the reactor; dust never hides the tunnel.",
+					"look_for": "Untold, you can say which is rubble (a heap of rocks), a door (a framed panel with stripes) and fire (flames): outlined means it blocks you, glowing without a rim means you can fly through and it hurts.",
 					"action": {"comfort": 1}
 				},
 				{

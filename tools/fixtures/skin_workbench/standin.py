@@ -28,11 +28,14 @@ TEMP = os.environ.get("TMPDIR", "/tmp")
 
 
 def picture(size):
-	"""Ramps in x and y: the left edge does not meet the right, nor the top the bottom."""
+	"""Ramps in x and y: the left edge does not meet the right, nor the top the bottom.
+
+	Green and blue ramp over a dim red, so no pixel reads as the hazards' reserved
+	pink (tools/skin_warning.py, #2452) and the pickup, robot and hazard slots pass."""
 	out = bytearray(size * size * 4)
 	for y in range(size):
 		for x in range(size):
-			out[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((20 + x * 200 // size, 20 + y * 200 // size, 80, 255))
+			out[(y * size + x) * 4:(y * size + x) * 4 + 4] = bytes((40, 20 + x * 200 // size, 20 + y * 200 // size, 255))
 	return out
 
 

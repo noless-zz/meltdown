@@ -23,10 +23,18 @@
 			"screenshot_at_end": true
 		},
 		{
+			"id": "robot_brackets",
+			"replay": "res://acceptance/replays/bot_test_tunnel.replay",
+			"checks": ["final_hash", "no_script_errors", "robot_brackets_shown"],
+			"expected_hash": 517117812,
+			"screenshot_at_ticks": [60, 200, 290],
+			"screenshot_at_end": true
+		},
+		{
 			"id": "pickup_look",
 			"run": 12345,
 			"replay": "res://acceptance/replays/crew_joins.replay",
-			"checks": ["final_hash", "outcome", "no_script_errors", "tally_counts", "end_screen_lists", "map_reveal", "crew_joins"],
+			"checks": ["final_hash", "outcome", "no_script_errors", "tally_counts", "end_screen_lists", "map_reveal", "pickup_brackets_shown", "crew_joins"],
 			"expected_hash": 3209236793,
 			"expected_outcome": "ESCAPED",
 			"expected_crew": 1,
@@ -91,9 +99,9 @@
 			"id": "rock_soften",
 			"replay": "res://acceptance/replays/m1_afterburner.replay",
 			"rock_soften": true,
-			"checks": ["final_hash", "no_script_errors"],
+			"checks": ["final_hash", "no_script_errors", "rock_soften"],
 			"expected_hash": 319791679,
-			"screenshot_at_ticks": [300, 385]
+			"screenshot_at_ticks": [425]
 		},
 		{
 			"id": "drop_compare",

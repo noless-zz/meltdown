@@ -31,11 +31,9 @@ static func act(text: HubText, action: Dictionary) -> String:
 			if reason == "":
 				ask_launch(text)
 		HubText.ACTION_LAUNCH:
-			reason = text.model.launch_check()
-			if reason == "":
-				text.model.launch_asking = false
-				text.launched = text.model.launch()
-				text.model.first_mine.reveal()  # The door names the seed's shaft while it fades (#1920).
+			reason = launch(text)
+		HubDoor.ACTION_FLY:
+			reason = fly(text, action)
 		HubText.ACTION_OUTSIDE:
 			reason = HubOutside.press(text, action)  # The co-op station's own rows (#2297).
 		HubFirstMine.ACTION:
@@ -46,6 +44,29 @@ static func act(text: HubText, action: Dictionary) -> String:
 				text.resumed = result
 			else:
 				reason = str(result)
+	return reason
+
+
+## Launch's press: the model's reason, or "" with the launch begun.
+static func launch(text: HubText) -> String:
+	var reason: String = text.model.launch_check()
+	if reason == "":
+		text.model.launch_asking = false
+		text.launched = text.model.launch()
+		text.model.first_mine.reveal()  # The door names the seed's shaft while it fades (#1920).
+	return reason
+
+
+## A door card's press (#2546): picks its shaft (Random picks none, so the
+## run's seed takes one) and launches as Launch does; with a run waiting it
+## only asks first, as Launch does (#1547), and the pick stands for the confirm.
+static func fly(text: HubText, action: Dictionary) -> String:
+	text.model.first_mine.choose(str(action.get("shaft", "")))
+	if not text.model.run_waits() or text.model.launch_asking:
+		return launch(text)
+	var reason: String = text.model.launch_check()
+	if reason == "":
+		ask_launch(text)
 	return reason
 
 

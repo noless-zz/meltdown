@@ -33,7 +33,7 @@ func _suspended() -> RunWiring:
 	_clean()
 	var run: RunWiring = _run()
 	run.escape_for_choice({}, 0)
-	run.suspend()
+	RunLevelEnd.suspend(run)
 	return run
 
 
@@ -125,7 +125,7 @@ func test_quitting_at_the_choice_or_losing_leaves_no_save() -> String:
 func test_suspend_is_refused_away_from_the_choice() -> String:
 	_clean()
 	var run: RunWiring = _run()
-	var refused: bool = not run.suspend()
+	var refused: bool = not RunLevelEnd.suspend(run)
 	var has: bool = run.saves.has_save()
 	var still: bool = run.active()
 	_clean()
@@ -133,7 +133,7 @@ func test_suspend_is_refused_away_from_the_choice() -> String:
 		return "suspending in level 1: refused %s, saved %s, still flying %s" % [refused, has, still]
 	var unsaved: RunWiring = _run(RUN_SEED, false)
 	unsaved.escape_for_choice({}, 0)
-	return "" if not unsaved.suspend() and unsaved.active() else "a run without a store suspended"
+	return "" if not RunLevelEnd.suspend(unsaved) and unsaved.active() else "a run without a store suspended"
 
 
 func test_the_shaft_panel_offers_suspend_only_with_a_store() -> String:
