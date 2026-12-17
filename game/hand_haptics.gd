@@ -16,11 +16,18 @@ var weapons: WeaponHaptics = WeaponHaptics.new(spec)
 ## The alarm's beat; the hands are handed down on every `follow`.
 var alarm: AlarmHaptics = AlarmHaptics.new(spec)
 
+## The session followed last, by instance id: a new one (a restart, a new
+## level, an acceptance step) starts a fresh list of the alarm's sent beats.
+var _session_id: int = 0
+
 
 ## Call once per frame after the ticks. `held` is true while a menu or panel
 ## takes the controls, the session is paused or the ship is lost: the
 ## afterburner's stop still pulses, as before, but no shot or alarm does.
 func follow(session: LocalSession, mapping: ThumbstickMapping, xr_running: bool, held: bool) -> void:
+	if session.get_instance_id() != _session_id:
+		_session_id = session.get_instance_id()
+		alarm.sent.clear()
 	update(session.current_ship().afterburner_active, mapping, xr_running)
 	for part: Object in [weapons, alarm]:
 		part.set("left_controller", left_controller)
