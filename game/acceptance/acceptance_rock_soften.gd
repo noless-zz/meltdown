@@ -9,6 +9,10 @@ extends RefCounted
 ## pinned hash shows the simulation is untouched (ARC-3).
 ##
 ## In a suite: `"rock_soften": true`, with a replay.
+##
+## The sums the `rock_soften` check (`checks/rock_soften_check.gd`, #2517)
+## judges its picture pair by live here too, so a unit test can drive them
+## without a display.
 
 const KEY: String = "rock_soften"
 
@@ -43,3 +47,51 @@ static func apply(step: AcceptanceStep) -> AcceptanceRockSoften:
 ## When the step ends: the switch as it was before.
 func restore() -> void:
 	WallDetailFade.rock_soften_on = _before
+
+
+## The fastest ship 0 flies in `replay`, metres a second, or -1.0 when it
+## cannot start. The view rides with the ship, so this is the fastest the
+## view can see the walls go by (#2517: the step's first pictures were taken
+## at under 1 m/s, where the soften is 0 by design).
+static func peak_speed(replay: Replay) -> float:
+	if replay == null:
+		return -1.0
+	var frames: Array[Array] = replay.frames
+	replay.frames = []
+	var sim: Sim = replay.run()
+	replay.frames = frames
+	if sim == null or sim.ships.is_empty():
+		return -1.0
+	var peak: float = 0.0
+	for frame: Array in frames:
+		var inputs: Array[ShipInput] = []
+		inputs.assign(frame)
+		sim.step(inputs)
+		peak = maxf(peak, sim.ships[0].velocity.length())
+	return peak
+
+
+## The veins' mean brightness in two pictures of one view, each drawn with
+## and without the veins: {"pixels", "off", "on"}. A vein pixel is one whose
+## luminance the veins raise by more than `threshold` in the off picture;
+## both means are over those same pixels, so they compare like with like.
+## The veins glow by themselves, so the brightness they add is theirs alone.
+static func vein_glow(off: Image, off_plain: Image, on: Image, on_plain: Image, threshold: float) -> Dictionary:
+	var size: Vector2i = off.get_size()
+	var pixels: int = 0
+	var off_sum: float = 0.0
+	var on_sum: float = 0.0
+	for other: Image in [off_plain, on, on_plain]:
+		if other.get_size() != size:
+			return {"pixels": 0, "off": 0.0, "on": 0.0}
+	for y: int in size.y:
+		for x: int in size.x:
+			var off_glow: float = off.get_pixel(x, y).get_luminance() - off_plain.get_pixel(x, y).get_luminance()
+			if off_glow <= threshold:
+				continue
+			pixels += 1
+			off_sum += off_glow
+			on_sum += maxf(on.get_pixel(x, y).get_luminance() - on_plain.get_pixel(x, y).get_luminance(), 0.0)
+	if pixels == 0:
+		return {"pixels": 0, "off": 0.0, "on": 0.0}
+	return {"pixels": pixels, "off": off_sum / pixels, "on": on_sum / pixels}
