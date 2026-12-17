@@ -28,7 +28,9 @@ extends RefCounted
 ##   their neutral values) and reports those numbers too, for comparison only.
 ##
 ## Both pictures are saved as `<step id>_headlight.png` and
-## `<step id>_edge_lights.png` under `m6/`, drawn without the comfort vignette
+## `<step id>_edge_lights.png` under `m6/`, each with a `_judged.png` copy that
+## outlines the judged rectangle; the report names each picture's source, size
+## and judged rectangle (`AcceptanceWallViewReport`, #2586). Drawn without the comfort vignette
 ## (only its renderer instance is hidden for the draw, CMF-6, #2238). Everything is put back; the step's
 ## pinned hash holds the simulation (ARC-1). Off a display that draws, skipped.
 ## Whether a face reads as a surface before its edge does stays a headset check.
@@ -82,17 +84,23 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	var lines: PackedStringArray = []
 	var faults: PackedStringArray = []
 	for condition: String in CONDITIONS:
-		var area: Rect2i = AcceptanceWallView.rect(shots["view"], wall, parts[condition], (shots[condition] as Image).get_size())
-		var got: Dictionary = AcceptanceWallStats.stats(shots[condition], area)
+		var image: Image = shots[condition]
+		var area: Rect2i = AcceptanceWallView.rect(shots["view"], wall, parts[condition], image.get_size())
+		var got: Dictionary = AcceptanceWallStats.stats(image, area)
 		var plain: Dictionary = AcceptanceWallStats.stats(shots[condition + "_plain"], area)
 		var limits: Dictionary = data[condition]
-		got["shot"] = _save(shots[condition], folder, "%s_%s.png" % [step.id, condition])
+		var judged: Dictionary = AcceptanceWallViewReport.fields(image, shots["view"], area)
+		got.merge(judged)
+		got["shot"] = _save(image, folder, "%s_%s.png" % [step.id, condition])
+		got["judged_shot"] = _save(AcceptanceWallViewReport.overlay(image, area), folder,
+			AcceptanceWallViewReport.overlay_name(step.id, condition))
 		got["shot_without_detail"] = _save(shots[condition + "_plain"], folder, "%s_%s_without_detail.png" % [step.id, condition])
 		got["spread_without_detail"] = plain["spread"]
 		got["mean_without_detail"] = plain["mean"]
 		measurements[condition] = got
-		var line: String = "%s: spread %.3f (min %.3f), mean %.3f (max %.3f); without the detail spread %.3f, mean %.3f" % [
-			condition, got["spread"], limits["min_spread"], got["mean"], limits["max_mean"], plain["spread"], plain["mean"]]
+		var line: String = "%s (%s): spread %.3f (min %.3f), mean %.3f (max %.3f); without the detail spread %.3f, mean %.3f" % [
+			condition, AcceptanceWallViewReport.text(judged), got["spread"], limits["min_spread"], got["mean"],
+			limits["max_mean"], plain["spread"], plain["mean"]]
 		lines.append(line)
 		if float(got["spread"]) < float(limits["min_spread"]) or float(got["mean"]) > float(limits["max_mean"]):
 			faults.append(line)
