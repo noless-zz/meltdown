@@ -2,9 +2,13 @@ shader_type spatial;
 
 // One rescued miner per instance in the home base's tavern (#1769). Built by
 // `HubTavernFigureMesh`: UV.x is the vertex's paint (7 = the miner's role
-// colour, from INSTANCE_CUSTOM.rgb) and UV.y its part (0 upper body, 1 thigh,
-// 2 shin, 3 stool). INSTANCE_CUSTOM.a is the seat height in metres, 0 when the
-// miner stands: then the stool folds to nothing. Seated, the upper body drops
+// colour, from INSTANCE_CUSTOM.rgb; 8 = that colour at `role_dark_share`, the
+// uniform's trousers) and UV.y its part (0 upper body, 1 thigh, 2 shin,
+// 3 stool). UV2.x is the number of the role badge the vertex belongs to, 0 off
+// the badges (#2539). INSTANCE_CUSTOM.a is the seat height in metres plus
+// `badge_stride` times the miner's badge number (`HubTavernBadges.pack`): a
+// badge piece not the miner's own folds to nothing, and so does the stool when
+// the seat is 0, the miner standing. Seated, the upper body drops
 // onto the seat, the thighs swing forward about the hip and the shins reach
 // from the knees to the floor. One mesh and one material for the whole crowd,
 // so it costs one draw call (PRF-4).
@@ -26,6 +30,8 @@ uniform vec3 paints[8];
 uniform float hip_m = 0.9;
 uniform float thigh_m = 0.45;
 uniform float sit_lift_m = 0.08;
+uniform float role_dark_share = 1.0;
+uniform float badge_stride = 2.0;
 uniform int suit_paints = 0;
 uniform float suit_floor = 0.5;
 uniform bool skin_use_albedo = false;
@@ -55,8 +61,15 @@ varying vec3 view_z;
 void vertex() {
 	int paint = int(round(UV.x));
 	float part = UV.y;
-	float seat = INSTANCE_CUSTOM.a;
-	tint = paint >= 7 ? INSTANCE_CUSTOM.rgb : paints[paint];
+	float own_badge = floor(INSTANCE_CUSTOM.a / badge_stride + 0.25);
+	float seat = INSTANCE_CUSTOM.a - badge_stride * own_badge;
+	if (paint == 8) {
+		tint = INSTANCE_CUSTOM.rgb * role_dark_share;
+	} else if (paint == 7) {
+		tint = INSTANCE_CUSTOM.rgb;
+	} else {
+		tint = paints[paint];
+	}
 	suit = ((suit_paints >> paint) & 1) == 1 ? (paint >= 7 ? 2.0 : 1.0) : 0.0;
 	object_metres = VERTEX;
 	object_normal = NORMAL;
@@ -85,6 +98,10 @@ void vertex() {
 		} else {
 			VERTEX.y *= seat;
 		}
+	}
+	float badge = round(UV2.x);
+	if (badge > 0.5 && abs(badge - own_badge) > 0.5) {
+		VERTEX = vec3(0.0);
 	}
 	view_x = (MODELVIEW_MATRIX * vec4(bend * vec3(1.0, 0.0, 0.0), 0.0)).xyz;
 	view_y = (MODELVIEW_MATRIX * vec4(bend * vec3(0.0, 1.0, 0.0), 0.0)).xyz;

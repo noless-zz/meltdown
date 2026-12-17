@@ -1,0 +1,77 @@
+class_name HubTavernBadges
+extends RefCounted
+
+## The `badges` block of `res://view/hub_tavern_crowd.json` (#2539, part 4 of
+## #2519; CRW-1, CRW-2, ARC-4): the chest badge each crew role wears, so a
+## miner's job reads from the seat by its shape as well as by the uniform's
+## colour.
+##
+##     "badges": {role id: [piece, ...]}
+##
+## Each piece is in the figure's own format (`HubTavernCrowdSpec.piece`) and on
+## the `upper` part, so it follows the chest when the miner sits. Every figure
+## mesh carries every role's badge, each piece marked with its badge's number
+## (`number`), and the figure shader folds away the pieces of every badge but
+## the miner's own: the crowd stays one mesh, one material and one draw call
+## (PRF-4). A role the block does not name wears no badge. Presentation only
+## (ARC-3, MP-2).
+##
+## The miner's badge number reaches the shader in its instance's custom alpha
+## beside the seat height (`pack`), because the role colour fills the other
+## three channels and a seat is never more than a metre high.
+
+## A seat height is below half of this, so the two never mix in `pack`.
+const STRIDE: float = 2.0
+const MAX_PIECES: int = 4
+## The badges' part: the upper body, so a seated miner's badge sits on its chest.
+const PART: int = 0
+
+## Role id to its badge's pieces, each as `HubTavernCrowdSpec.pieces` holds them.
+var pieces: Dictionary[String, Array] = {}
+## The roles with a badge in file order; a badge's number is its place here plus one.
+var order: Array[String] = []
+
+
+## Reads `raw` with `crowd`'s paints and roles already read; returns why it was refused, or "".
+func read(raw: Variant, crowd: HubTavernCrowdSpec) -> String:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return "\"badges\" must be an object of role id to a list of pieces"
+	for role: Variant in raw:
+		var id: String = str(role)
+		if not crowd.roles.has(id):
+			return "\"badges.%s\" names no role in \"roles\"" % id
+		var list: Variant = raw[role]
+		if typeof(list) != TYPE_ARRAY or (list as Array).is_empty() or (list as Array).size() > MAX_PIECES:
+			return "\"badges.%s\" must be a list of 1 to %d pieces" % [id, MAX_PIECES]
+		var read_pieces: Array[Dictionary] = []
+		for i: int in (list as Array).size():
+			var field: String = "badges.%s[%d]." % [id, i]
+			var read_piece: Variant = crowd.piece(list[i], field)
+			if read_piece is String:
+				return read_piece
+			if int(read_piece["part"]) != PART:
+				return "\"%spart\" must be \"%s\": a badge sits on the chest" % [field, HubTavernCrowdSpec.PARTS[PART]]
+			read_pieces.append(read_piece)
+		pieces[id] = read_pieces
+		order.append(id)
+	return ""
+
+
+## The number of `role`'s badge, from 1 in file order, or 0 when it wears none.
+func number(role: String) -> int:
+	return order.find(role) + 1
+
+
+## A seat height and a badge number in one float, for the instance's custom alpha.
+static func pack(seat: float, badge: int) -> float:
+	return seat + STRIDE * float(badge)
+
+
+## The badge number `pack` put in `packed`; the shader reads it the same way.
+static func badge_of(packed: float) -> int:
+	return floori(packed / STRIDE + 0.25)
+
+
+## The seat height `pack` put in `packed`.
+static func seat_of(packed: float) -> float:
+	return packed - STRIDE * float(badge_of(packed))
