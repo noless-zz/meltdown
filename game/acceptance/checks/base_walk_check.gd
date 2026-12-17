@@ -40,6 +40,12 @@ static func judges() -> Dictionary[String, Callable]:
 
 
 static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return judge_route(step, runner, measurements, ROUTE)
+
+
+## The check's whole run, walking `route` ([[name, plan point]]) instead of
+## `ROUTE`: `base_walk_reach` walks round the ship this way (#2538).
+static func judge_route(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary, route: Array[Array]) -> Array:
 	if not runner.flown():
 		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
 	var main: Node = runner.main
@@ -57,20 +63,21 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 			verdict = [AcceptanceReport.RESULT_FAIL, arrival]
 	if verdict[0] == AcceptanceReport.RESULT_PASS:
 		verdict = judge_walk(main, hub, measurements, func(point: String) -> String:
-			return LAYOUT_CHECK._screenshot(runner, "%s_%s" % [step.id, point]))
+			return LAYOUT_CHECK._screenshot(runner, "%s_%s" % [step.id, point]), route)
 	if hub.is_open():
 		hub.close()
 	_remove_scratch()
 	return verdict
 
 
-## Walks `ROUTE` with the sticks; `shoot` takes a point's picture. [result, message].
-static func judge_walk(main: Node, hub: HubWiring, measurements: Dictionary, shoot: Callable) -> Array:
+## Walks `route` with the sticks; `shoot` takes a point's picture. [result, message].
+static func judge_walk(main: Node, hub: HubWiring, measurements: Dictionary, shoot: Callable,
+		route: Array[Array] = ROUTE) -> Array:
 	if hub.hop == null or hub.hop.walk == null or hub.stations == null:
 		return [AcceptanceReport.RESULT_FAIL, "the base has no walk"]
 	var shots: Dictionary = {}
 	var reached: Array[String] = []
-	for point: Array in ROUTE:
+	for point: Array in route:
 		var problem: String = _walk_to(main, hub, point[1])
 		if problem == "" and point[0] == "tavern" and not _in_tavern(hub):
 			problem = "the tavern point %s is not in the tavern" % point[1]
