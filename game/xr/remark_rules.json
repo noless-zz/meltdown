@@ -1,0 +1,9 @@
+{
+	"chord": ["left_stick_click", "right_stick_click"],
+	"chord_window_seconds": 0.2,
+	"keyboard_key": "N",
+	"min_seconds": 0.5,
+	"max_seconds": 60.0,
+	"picture_wait_frames": 30,
+	"folder": "user://meltdown_remarks"
+}
