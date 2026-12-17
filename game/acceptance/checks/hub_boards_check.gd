@@ -12,10 +12,10 @@ extends RefCounted
 ## and its arrival fade is waited out (`hub_room_check.gd`, #1425).
 ## Scripted stick and A presses take the Crew Quarters into use: it must draw
 ## a card per crew role with the selected one framed; the stick down onto the
-## ship numbers must draw them as bars with a stock mark. Taken into use, the
-## Logbook's console must show its title only: no board, no rows, and A there
-## changes nothing; its gauges are the wall billboard's (`log_billboard`,
-## #1827). A screenshot is taken settled forward on each. Then the Workbench's top row switches it to its
+## ship numbers must draw them as bars with a stock mark. The Logbook has no
+## station (#2529): the stick must never stop at one; its gauges are the wall
+## billboard's (`log_billboard`, #1827). A screenshot is taken settled forward
+## on each. Then the Workbench's top row switches it to its
 ## Parts Locker face (#1413): it must draw a tile (icon and count) per banked
 ## kind with the selected one framed, and the selected one's note must name a
 ## robot that drops it, by its shown name. A screenshot is taken there too.
@@ -27,6 +27,7 @@ const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd"
 const PROFILE_FILE: String = "user://meltdown_acceptance_hub_boards_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_hub_boards_fitting.json"
 const CREW: String = "crew"
+## The Logbook's old station id, which the stations must no longer hold (#2529).
 const LOGBOOK: String = "logbook"
 const WORKBENCH: String = "craft"
 const MAX_MOVES: int = 40
@@ -82,34 +83,13 @@ static func _boards(runner: AcceptanceRunner, step_id: String, hub: HubWiring, m
 	if not view.selected_item.begins_with("summary:") or view.fills.is_empty() or view.marks.size() != view.fills.size():
 		return [AcceptanceReport.RESULT_FAIL, "the ship numbers are not drawn as bars (%s)" % view.selected_item]
 	measurements["screenshot_bars"] = _screenshot(runner, step_id, "bars")
-	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, LOGBOOK):
-		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the Logbook into use"]
-	var title_only: String = _title_only(main, hub)
-	measurements["logbook_lines"] = hub.text.lines().size()
-	if title_only != "":
-		return [AcceptanceReport.RESULT_FAIL, title_only]
-	hub.stations.advance(HubStations.SETTLE_SECONDS)
-	measurements["screenshot_logbook"] = _screenshot(runner, step_id, "logbook")
+	if hub.stations.ids.has(LOGBOOK):
+		return [AcceptanceReport.RESULT_FAIL, "the stations still hold a Logbook: %s" % [hub.stations.ids]]
 	var locker: Array = _locker(runner, step_id, hub, measurements)
 	if locker[0] != AcceptanceReport.RESULT_PASS:
 		return locker
-	return [AcceptanceReport.RESULT_PASS, "%d crew cards, %d bars, the Logbook's title only, %s" %
+	return [AcceptanceReport.RESULT_PASS, "%d crew cards, %d bars, no Logbook station, %s" %
 		[cards, view.fills.size(), locker[1]]]
-
-
-## What is wrong with the Logbook's console in use, or "": it must show its
-## title and nothing else, and A there must change nothing (#1827).
-static func _title_only(main: Node, hub: HubWiring) -> String:
-	var log: HubBoardView = hub.stations.board_view(LOGBOOK)
-	if log != null and log.visible:
-		return "the Logbook's console draws %s" % [log.items.keys()]
-	if hub.text.lines().size() != 1 or hub.text.selected_line() >= 0:
-		return "the Logbook's console shows %s" % [hub.text.lines()]
-	var before: Dictionary = hub.text.model.stats()
-	AcceptanceCraftAndFitCheck._tap(main, AcceptanceCraftAndFitCheck.A, Vector2.ZERO)
-	if hub.stations.in_use != LOGBOOK or hub.text.lines().size() != 1 or hub.text.model.stats() != before:
-		return "A at the Logbook changed %s" % [hub.text.lines()]
-	return ""
 
 
 ## The Workbench switched to its Parts Locker face, on its first component.

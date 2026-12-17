@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The hub's pages on the home base room's stations (#1299, CRW-2, CRF-3, CRF-4,
-## RUN-8, PLT-5, ARC-3, MP-2): the stick steps through the seven stations in
+## RUN-8, PLT-5, ARC-3, MP-2): the stick steps through the six stations in
 ## order and wraps, A takes the highlighted one into use and shows its rows
 ## from the same hub text, stick left goes back, and crafting and fitting
 ## through the stations leaves the same profile and fitting as through the
@@ -10,7 +10,8 @@ extends RefCounted
 
 const SHIP_PATH: String = "res://data/ships/default_ship.json"
 const ROLES_PATH: String = "res://data/crew/roles.json"
-const ORDER: Array[String] = ["crew", "logbook", "craft", "fit", "resume", "launch", "coop"]
+## No Logbook station since #2529: the billboard is the Logbook.
+const ORDER: Array[String] = ["crew", "craft", "fit", "resume", "launch", "coop"]
 const STATION_FILES: Array[String] = ["res://xr/hub_stations.gd", "res://xr/hub_stations_base.gd",
 	"res://xr/hub_station_screen.gd"]
 
@@ -115,7 +116,7 @@ static func _bench_items(hub: HubText) -> Array[String]:
 	return out
 
 
-func test_the_stick_steps_through_all_seven_in_order_and_wraps() -> String:
+func test_the_stick_steps_through_all_six_in_order_and_wraps() -> String:
 	var stations: HubStations = _open(_hub(Profile.new()))
 	var result: String = ""
 	if stations.ids != ORDER:

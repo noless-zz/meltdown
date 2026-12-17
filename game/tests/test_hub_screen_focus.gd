@@ -49,7 +49,7 @@ func test_a_small_font_fails_the_size_floor() -> String:
 	stations.update({})
 	# The Workbench's and the Crew Quarters' words are their cards' since #1647
 	# and #1557, sized by the station template (`test_hub_station_template.gd`);
-	# the Logbook's console shows its title only (#1827); the Launch station writes rows.
+	# the Logbook has no station (#2529); the Launch station writes rows.
 	STATIONS_TEST._use(stations, "launch")
 	stations.advance(HubStations.SETTLE_SECONDS)
 	var worst: Dictionary = {"deg": INF, "px": INF, "contrast": INF, "text": "", "where": ""}
@@ -103,10 +103,10 @@ func test_the_choice_is_framed() -> String:
 	STATIONS_TEST._tap(stations, DevMenuModel.RIGHT)
 	if result == "" and not stations.screen(stations.highlighted_id()).framed():
 		result = "the station stepped to is not framed"
-	STATIONS_TEST._use(stations, "logbook")
+	STATIONS_TEST._use(stations, "crew")
 	for id: String in stations.ids:
-		if result == "" and stations.screen(id).framed() != (id == "logbook"):
-			result = "with the logbook in use, %s is framed: %s" % [id, stations.screen(id).framed()]
+		if result == "" and stations.screen(id).framed() != (id == "crew"):
+			result = "with the crew in use, %s is framed: %s" % [id, stations.screen(id).framed()]
 	STATIONS_TEST._free(stations)
 	return result
 

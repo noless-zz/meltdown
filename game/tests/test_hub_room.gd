@@ -18,7 +18,7 @@ func _shipped() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(ROOM_FILE))
 
 
-func test_the_shipped_room_builds_with_seven_stations() -> String:
+func test_the_shipped_room_builds_with_six_stations() -> String:
 	var spec: HubRoomSpec = HubRoomSpec.load_shipped()
 	if spec.error != "":
 		return "the shipped room is rejected: %s" % spec.error
@@ -33,8 +33,8 @@ func test_the_shipped_room_builds_with_seven_stations() -> String:
 			problem = "no %s" % wall
 	if spec.props.is_empty():
 		problem = "the room has no props"
-	if points.size() != 7:  # Six, and the Co-op station (#2297).
-		problem = "%d stations, expected 7" % points.size()
+	if points.size() != 6:  # Five, and the Co-op station (#2297); no Logbook since #2529.
+		problem = "%d stations, expected 6" % points.size()
 	room.free()
 	return problem
 

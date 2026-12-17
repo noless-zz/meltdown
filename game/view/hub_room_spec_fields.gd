@@ -8,7 +8,7 @@ extends RefCounted
 ## `HubRoomSpec` extends this, so every name still reads as `HubRoomSpec.X`.
 
 const DEFAULT_FILE: String = "res://data/hub/room.json"
-const STATION_IDS: Array[String] = ["craft", "fit", "crew", "logbook", "resume", "launch", "coop"]
+const STATION_IDS: Array[String] = ["craft", "fit", "crew", "resume", "launch", "coop"]
 const SHAPES: Array[String] = ["box", "cylinder", "sphere", "capsule", "prism"]
 ## Props may also be frames; details are merged as primitives, so they may not.
 const PROP_SHAPES: Array[String] = ["box", "cylinder", "sphere", "capsule", "prism", "frame"]
