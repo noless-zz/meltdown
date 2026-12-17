@@ -13,7 +13,10 @@ extends RefCounted
 ## it stops moving when trying to select"), left and right flip its pages
 ## instead, stick left on the first page leaves, up and down do nothing, and
 ## only the aim selects, so a push between pointing and pressing A moves
-## nothing under the ray. Writes no simulation state (MP-2) and reads no
+## nothing under the ray.
+##
+## B or the other hand's trigger (`HubStickRepeat.LEAVE`, #2528) leaves the
+## station in use at once, from any depth or page; while choosing it does nothing. Writes no simulation state (MP-2) and reads no
 ## comfort setting (ARC-3).
 
 
@@ -24,6 +27,9 @@ static func act(stations: HubStations, acted: String) -> Dictionary:
 	var hub: Object = stations.hub
 	if stations.in_use == "":
 		_choose(stations, acted)
+		return {}
+	if acted == HubStickRepeat.LEAVE:
+		_leave(stations)
 		return {}
 	if flips(hub):
 		if acted == DevMenuModel.RIGHT:
@@ -36,8 +42,7 @@ static func act(stations: HubStations, acted: String) -> Dictionary:
 		return {}
 	if acted == DevMenuModel.LEFT:
 		if not (hub.has_method("back") and hub.call("back")):
-			stations.in_use = ""  # Back to choosing, on the station just left.
-			hub.call("leave_station")
+			_leave(stations)
 	elif acted == DevMenuModel.CONFIRM:
 		var picked: Dictionary = hub.call("selected")
 		return {"pressed": picked, "reason": str(hub.call("press"))}
@@ -47,6 +52,12 @@ static func act(stations: HubStations, acted: String) -> Dictionary:
 ## Whether hub text `hub` flips pages with the stick where it is now.
 static func flips(hub: Object) -> bool:
 	return hub != null and hub.has_method("flips_pages") and bool(hub.call("flips_pages"))
+
+
+## Back to choosing, on the station just left.
+static func _leave(stations: HubStations) -> void:
+	stations.in_use = ""
+	stations.hub.call("leave_station")
 
 
 static func _choose(stations: HubStations, acted: String) -> void:
