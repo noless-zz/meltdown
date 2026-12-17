@@ -98,8 +98,8 @@ func test_the_room_is_within_sixty_draw_calls() -> String:
 	var room: HubRoom = HubRoom.new()
 	var cost: Dictionary = room.cost()
 	room.free()
-	if HubRoom.MAX_DRAW_CALLS > 63:  # The issue's 60, and the Co-op station's three (#2297).
-		return "the room's budget is %d, over the issue's 60 and the Co-op station's 3" % HubRoom.MAX_DRAW_CALLS
+	if HubRoom.MAX_DRAW_CALLS > 64:  # The issue's 60, the Co-op station's three (#2297), the far miners (#2536).
+		return "the room's budget is %d, over the issue's 60, the Co-op station's 3 and the far miners' 1" % HubRoom.MAX_DRAW_CALLS
 	if int(cost["draw_calls"]) > HubRoom.MAX_DRAW_CALLS:
 		return "%d draw calls, over %d" % [cost["draw_calls"], HubRoom.MAX_DRAW_CALLS]
 	return ""
