@@ -5,7 +5,8 @@ extends RefCounted
 ## CRW-2, PRF-4), and its "frame" props. A main wall with no doorway is one
 ## box as before (`HubRoomParts.shell`). A wall with a doorway is the boxes
 ## around the opening, merged with the walls of the side room behind it into
-## one mesh under the same name; the side rooms' floors and ceilings are
+## one mesh under the same name, with the side room's shared side where it
+## runs past or above the main wall (#2535); the side rooms' floors and ceilings are
 ## `SIDE_FLOOR` and `SIDE_CEILING`. Merged pieces carry their own sizes for
 ## the worn surface (`HubRoomDetails.merged`), and the merged walls and floor
 ## take the skin pack like the main room's (SKN-1). So a side room costs two
@@ -60,7 +61,31 @@ static func wall_pieces(spec: HubRoomSpec) -> Dictionary[String, Array]:
 		for side: String in HubRoomSide.WALLS:
 			if side != OPPOSITE[wall]:
 				by_wall[wall].append(_piece(_strip(outer, side, t), floor_y - t, top))
+		by_wall[wall].append_array(_shared_beyond(spec, wall, outer, top))
 	return by_wall
+
+
+## The side room's shared side where the main `wall` does not close it (#2535):
+## past the main wall's ends, and above the main room's height for a taller room.
+static func _shared_beyond(spec: HubRoomSpec, wall: String, outer: Rect2, top: float) -> Array[Dictionary]:
+	var t: float = HubRoomParts.WALL_THICKNESS_M
+	var axis: int = HubRoomSide.along_axis(wall)
+	var plane: float = HubRoomSide.wall_plane(spec, wall)
+	var main: Rect2 = HubRoomSide.main_rect(spec)
+	var floor_y: float = -spec.eye_height
+	var main_from: float = main.position[axis] - t
+	var main_to: float = main.end[axis] + t
+	var main_top: float = floor_y + spec.size.y + t
+	var pieces: Array[Dictionary] = []
+	if outer.position[axis] < main_from:
+		pieces.append(_wall_box(axis, plane, outer.position[axis], main_from, floor_y - t, top))
+	if outer.end[axis] > main_to:
+		pieces.append(_wall_box(axis, plane, main_to, outer.end[axis], floor_y - t, top))
+	var from: float = maxf(outer.position[axis], main_from)
+	var to: float = minf(outer.end[axis], main_to)
+	if top > main_top and to > from:
+		pieces.append(_wall_box(axis, plane, from, to, main_top, top))
+	return pieces
 
 
 ## A "frame" prop: two posts and a head of `HubRoomSide.FRAME_BAR_M`, merged

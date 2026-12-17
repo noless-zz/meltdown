@@ -25,7 +25,8 @@ extends HubRoomSpecFields
 ## `max_station_distance_m` and `max_station_yaw_deg` of straight ahead, so
 ## nothing needs the body turned (CMF-11). Only primitives, no image files.
 ## A prop may also be a "frame" (#1767): two posts and a head, a doorway.
-## `side_rooms` are `HubRoomSide`'s (the tavern), `floor_areas` `HubRoomFloor`'s
+## `side_rooms` are `HubRoomSide`'s (the tavern, whose named layout
+## `HubTavernLayouts` adds first, #2535), `floor_areas` `HubRoomFloor`'s
 ## (where the pilot may walk), and the ids other parts find props by are
 ## checked by `HubRoomPlaces`. A prop, detail or station marked `"skin": true`
 ## takes the skin pack's `base_props` target (#1991, `HubRoomSkin`).
@@ -72,8 +73,10 @@ func _read(data: Dictionary) -> String:
 		if not REQUIRED.has(key) and not DEFAULTS.has(key):
 			return "unknown key \"%s\"" % str(key)
 	var merged: Dictionary = DEFAULTS.duplicate(true)
-	merged.merge(data, true)
-	var problem: String = _read_numbers(merged)
+	merged.merge(data.duplicate(true), true)
+	var problem: String = HubTavernLayouts.apply(merged)
+	if problem == "":
+		problem = _read_numbers(merged)
 	if problem == "":
 		problem = _read_materials(merged["materials"], merged["surfaces"])
 	if problem == "":
