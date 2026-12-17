@@ -49,10 +49,10 @@ func test_each_shafts_gauges_come_from_its_modifiers() -> String:
 		return "more robots did not lengthen only the robot gauge: %s vs %s" % [busy, calm]
 	if float(loud[1]["fill"]) <= float(calm[1]["fill"]) or loud[0]["fill"] != calm[0]["fill"]:
 		return "a faster alarm did not lengthen only the alarm gauge"
-	if float(rich[2]["fill"]) <= float(calm[2]["fill"]) or rich[2]["value_text"] != "rare finds":
+	if float(rich[2]["fill"]) <= float(calm[2]["fill"]) or rich[2]["line"]["text"] != "more rare components (+50%)":
 		return "rarer finds did not lengthen the finds gauge: %s" % [rich[2]]
-	if busy[0]["value_text"] != "x1.3" or loud[1]["value_text"] != "x1.5":
-		return "the values read %s and %s" % [busy[0]["value_text"], loud[1]["value_text"]]
+	if busy[0]["line"]["text"] != "more robots (+30%)" or loud[1]["line"]["text"] != "alarm rises 50% faster":
+		return "the lines read %s and %s" % [busy[0]["line"], loud[1]["line"]]
 	# One scale per gauge: the same value fills the same length on any shaft.
 	var robots: Dictionary = shapes.gauges[0]
 	var expected: float = (1.3 - float(robots["min"])) / (float(robots["max"]) - float(robots["min"]))
@@ -96,8 +96,6 @@ func test_every_word_fits_its_limit() -> String:
 		words.append(shapes.looks[key]["label"])
 	for gauge: Dictionary in shapes.gauges:
 		words.append(gauge["label"])
-	for rule: Dictionary in ShaftPanelLook.load_file()["rewards"]:
-		words.append(rule["text"])
 	for word: String in words:
 		if word.length() > shapes.label_max_chars:
 			return "\"%s\" is longer than %d characters" % [word, shapes.label_max_chars]

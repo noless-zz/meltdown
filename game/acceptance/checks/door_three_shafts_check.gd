@@ -11,12 +11,12 @@ extends RefCounted
 ## the next run as `hub_room` does. The stick and A take the Launch station
 ## into use, which hops the pilot to the hangar door. The door must show the
 ## three shafts the run offers for its first level as cards side by side, each
-## with its label, and Random; a frame of the door from its spot is saved as
-## `<step id>_door.png` (skipped on a headless display, never failing the
-## step), with the stick moved down to the second card, which the door frames.
-## A then flies that shaft into
-## level 1 on the same run seed, without counting a second run. It moves the
-## run on, so it is the step's last check.
+## with its short name and what it changes (#2566), and Random; a frame of
+## the door from its spot is saved as `<step id>_door.png` (skipped on a
+## headless display, never failing the step), with the stick moved down to the
+## second card, which the door frames. A then flies that shaft into level 1 on
+## the same run seed, without counting a second run. It moves the run on, so
+## it is the step's last check.
 
 const CHECK: String = "door_three_shafts"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
@@ -69,10 +69,14 @@ static func _pick_card(runner: AcceptanceRunner, step_id: String, hub: HubWiring
 	var shown: Array[String] = []
 	for i: int in 3:
 		var texts: PackedStringArray = cards.texts(HubDoor.card_id(i))
-		var label: String = str(run.shafts.labels[mine.offer[i]])
+		var kind: String = mine.offer[i]
+		var name: String = HubDoor.short_name(str(run.shafts.labels[kind]))
+		# The shaft panel card's words (#2566): its short name, then one line per change.
+		var lines: String = ShaftPanelLook.detail_line(ShaftPanelLook.load_file(), run.shafts.risks[kind],
+			run.shafts.rewards[kind])
 		shown.append(" / ".join(texts))
-		if texts.size() < 2 or texts[0] + ": " + texts[1].get_slice("\n", 0) != label or texts[1].count("\n") < 1:
-			return [AcceptanceReport.RESULT_FAIL, "card %d reads %s, not \"%s\" with its risk and reward" % [i, texts, label]]
+		if texts.size() < 2 or texts[0] != name or texts[1] != lines:
+			return [AcceptanceReport.RESULT_FAIL, "card %d reads %s, not \"%s\" with what it changes" % [i, texts, name]]
 	measurements["door_cards"] = shown
 	if cards.card(HubDoor.RANDOM) == null:
 		return [AcceptanceReport.RESULT_FAIL, "the door shows no Random card"]
