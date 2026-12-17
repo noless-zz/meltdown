@@ -12,8 +12,9 @@ extends RefCounted
 ## scene's own `apply_controls` and `advance_frame`: the stick and A take the
 ## Launch station into use, which hops the pilot to the hangar door, and A on
 ## the first mine twice picks the second of the three shafts the run offers
-## for its first level. The door must name it with its label and its risk and
-## reward line, and a frame of the door from its spot is saved as
+## for its first level. The door must name it with its label, and its risk and
+## reward lines must stand on its card (#2566: the first mine's note no longer
+## repeats the picked card's lines, which ran past the door), and a frame of the door from its spot is saved as
 ## `<step id>_door.png` (skipped on a headless display, never failing the
 ## step). A on Launch must then fly that shaft into level 1 on the same run
 ## seed, without counting a second run. It moves the run on, so it is the
@@ -76,9 +77,13 @@ static func _pick_and_launch(runner: AcceptanceRunner, step_id: String, hub: Hub
 	var label: String = str(run.shafts.labels[want])
 	var notes: String = str((door.button(HubDoor.FIRST_MINE).get_node(HubDoorPanel.NOTE) as Label3D).text)
 	measurements["door_notes"] = notes
-	if not door.is_selected(HubDoor.FIRST_MINE) or not notes.contains(label) or notes.count("\n") < 1:
-		return [AcceptanceReport.RESULT_FAIL, "the door's first mine reads \"%s\", framed %s" % [notes,
-			door.is_selected(HubDoor.FIRST_MINE)]]
+	var lines: String = ShaftPanelLook.detail_line(ShaftPanelLook.load_file(), run.shafts.risks[want],
+		run.shafts.rewards[want])
+	var card: PackedStringArray = door.cards().texts(HubDoor.card_id(PICKED)) if door.cards() != null \
+		else PackedStringArray()
+	if not door.is_selected(HubDoor.FIRST_MINE) or not notes.contains(label) or card.size() < 2 or card[1] != lines:
+		return [AcceptanceReport.RESULT_FAIL, "the door's first mine reads \"%s\", its card %s, framed %s" % [notes,
+			card, door.is_selected(HubDoor.FIRST_MINE)]]
 	var eye: Vector3 = LAUNCH_CHECK._eye(hub)
 	var problem: String = door.problem(hub.room, eye)
 	if problem != "":

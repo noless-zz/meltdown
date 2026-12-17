@@ -21,8 +21,11 @@ extends RefCounted
 var kinds: Array[String] = []
 ## The label of each shaft, from the shaft file.
 var labels: Array[String] = []
-## The risk and reward line of each shaft.
+## The risk and reward words of each shaft, one line per change.
 var details: Array[String] = []
+## What each shaft changes, in words and colour (`ShaftPanelLines.for_shaft`,
+## #2566); empty for an added row.
+var lines: Array[Array] = []
 ## The look key of each shaft, "" for a text row.
 var looks: Array[String] = []
 ## The gauges of each shaft (`ShaftPanelGauges.for_shaft`), empty for a text row.
@@ -52,6 +55,7 @@ static func build(offered: Array[String], shafts: ShaftOffer, look: Dictionary,
 		model.kinds.append(kind)
 		model.labels.append(shafts.labels[kind])
 		model.details.append(ShaftPanelLook.detail_line(look, shafts.risks[kind], shafts.rewards[kind]))
+		model.lines.append(ShaftPanelLines.for_shaft(look["lines"], shafts.risks[kind], shafts.rewards[kind]))
 		var look_key: String = shapes.look_of(kind) if shapes != null else ""
 		model.looks.append(look_key)
 		model.gauges.append(ShaftPanelGauges.for_shaft(shapes, shafts.risks[kind], shafts.rewards[kind], look)
@@ -66,6 +70,7 @@ func add_row(kind: String, label: String, detail: String) -> void:
 	kinds.append(kind)
 	labels.append(label)
 	details.append(detail)
+	lines.append([])
 	looks.append("")
 	gauges.append([])
 
