@@ -30,6 +30,13 @@ const NODE_NAME: String = "DockScene"
 const DEFAULT_FILE: String = "res://xr/dock_scene.json"
 ## Above the fade quad (`FadeOverlay.RENDER_PRIORITY`), so it shows over the covered room.
 const RENDER_PRIORITY: int = Material.RENDER_PRIORITY_MAX
+## Every piece shares one priority and skips the depth test, so only the
+## back-to-front sort on each piece's centre orders them. The hangar's floor
+## centre stands nearer the eye than most guide lights and would paint over
+## them (#2543 review); pulling the clamps and lights this far forward in the
+## sort, more than the whole hangar is deep, draws them over every hangar piece.
+## The hangar's own order is left alone: the dig needs it for its front wall.
+const OVER_HANGAR_M: float = 50.0
 const COLOR_KEYS: Array[String] = ["clamp_color", "light_color", "sign_color"]
 const RANGES: Dictionary[String, Array] = {
 	"min_seconds": [0.0, 8.0],
@@ -168,6 +175,13 @@ func hangar_pieces() -> Array[MeshInstance3D]:
 	return _hangar
 
 
+## The clamps then the guide lights, which close in over the hangar.
+func channel_pieces() -> Array[MeshInstance3D]:
+	var pieces: Array[MeshInstance3D] = _clamps.duplicate()
+	pieces.append_array(_lights)
+	return pieces
+
+
 ## The port's sign, which tells this ending from the dig's.
 func sign_text() -> String:
 	return _sign.text
@@ -211,7 +225,9 @@ func _build() -> void:
 
 
 func _piece(piece_name: String, size: Vector3, at: Vector3, material: StandardMaterial3D) -> MeshInstance3D:
-	return DigSceneHangar.piece(_content, piece_name, size, at, material, _layers)
+	var made: MeshInstance3D = DigSceneHangar.piece(_content, piece_name, size, at, material, _layers)
+	made.sorting_offset = OVER_HANGAR_M
+	return made
 
 
 ## Unshaded and over the depth already drawn, so the covered room cannot hide it.

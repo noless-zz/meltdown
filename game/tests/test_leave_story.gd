@@ -96,6 +96,47 @@ func test_going_home_ends_on_the_clamps_shut_under_its_sign_and_the_rock_holds()
 	return ""
 
 
+## The renderer's back-to-front key for a piece without the depth test: the
+## eye's distance to its box centre less its `sorting_offset`; a smaller key
+## draws later, on top. The scene starts at the eye, so its origin is the eye.
+static func _sort_key(scene: Node3D, shown: MeshInstance3D) -> float:
+	var to_scene: Transform3D = shown.transform
+	var parent: Node = shown.get_parent()
+	while parent != scene and parent is Node3D:
+		to_scene = (parent as Node3D).transform * to_scene
+		parent = parent.get_parent()
+	return (to_scene * shown.get_aabb().get_center()).length() - shown.sorting_offset
+
+
+## Going home, every guide light and clamp draws over the hangar, from the
+## clamps' first pose to their last (#2543 review): with one priority and no
+## depth test, the floor's nearer centre painted over the lights beyond it.
+func test_the_clamps_and_guide_lights_draw_over_the_hangar() -> String:
+	for preset: int in [1, 3]:
+		var dock: DockScene = _dock(preset)
+		var problem: String = ""
+		var channel: Array[MeshInstance3D] = dock.channel_pieces()
+		if channel.size() != 2 + int(dock.look["light_count"]):
+			problem = "preset %d: %d clamps and lights" % [preset, channel.size()]
+		for end: String in ["first", "last"]:
+			if end == "last":
+				var t: float = 0.0
+				while not dock.motion.done(false) and t < 10.0:
+					dock.advance(FRAME)
+					t += FRAME
+				dock.show_at(1.0)
+			var nearest_hangar: float = INF
+			for wall: MeshInstance3D in dock.hangar_pieces():
+				nearest_hangar = minf(nearest_hangar, _sort_key(dock, wall))
+			for each: MeshInstance3D in channel:
+				if problem == "" and _sort_key(dock, each) >= nearest_hangar:
+					problem = "preset %d, %s pose: %s sorts behind a hangar piece" % [preset, end, each.name]
+		dock.free()
+		if problem != "":
+			return problem
+	return ""
+
+
 func test_the_sign_clamps_and_lights_stand_inside_the_hangar() -> String:
 	var look: Dictionary = DockScene.load_file()
 	var hangar: Dictionary = DigScene.load_file()
