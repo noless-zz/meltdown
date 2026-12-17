@@ -49,8 +49,8 @@ func test_the_board_hangs_on_the_billboard_prop_facing_the_room_at_its_size() ->
 		result = "the stations drew no billboard"
 	elif board.get_parent() != room.get_node_or_null("Prop_%s" % HubLogBillboard.PROP):
 		result = "the billboard hangs on %s" % board.get_parent()
-	elif not board.face_m.is_equal_approx(Vector2(size.z, size.y)):
-		result = "the face is %s, the prop's face %s" % [board.face_m, Vector2(size.z, size.y)]
+	elif board.face_m.x < size.z or board.face_m.y < size.y:  # Grown past the prop to read from the places (#2589).
+		result = "the face is %s, smaller than the prop's face %s" % [board.face_m, Vector2(size.z, size.y)]
 	else:
 		var at: Transform3D = HubScreenMeasure.in_space_of(board, room)
 		var out: Vector3 = at.basis.z.normalized()
@@ -189,6 +189,7 @@ func test_a_faulty_look_file_is_refused_with_its_key() -> String:
 		"bool": ["columns", true, "\"columns\" must be a number"],
 		"range": ["pixel_size", 0.5, "\"pixel_size\" is 0.5"],
 		"whole": ["part_font_size", 20.5, "\"part_font_size\" must be a whole number"],
+		"face": ["face_width_m", 5.0, "\"face_width_m\" is 5"],
 	}
 	for case: String in cases:
 		var data: Dictionary = good.duplicate()
