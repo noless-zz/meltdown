@@ -15,6 +15,10 @@ const PLACEHOLDERS: Dictionary[String, Array] = {
 	"crew_capped_row": ["role", "count"],
 	"crew_note": ["amount", "stat"],
 	"crew_count": ["count"],
+	# The Crew station's opening line (#2530): what it holds.
+	"crew_opening": ["count", "roles"],
+	"crew_opening_one_role": ["count"],
+	"crew_opening_none": [],
 	"store_row": ["name", "count"],
 	"store_uses": ["names"],
 	"store_uses_more": ["names", "count"],

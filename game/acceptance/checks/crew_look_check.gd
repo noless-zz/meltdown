@@ -15,8 +15,10 @@ extends RefCounted
 ## nobody holds; the figures' share of the picture side at least the look
 ## file's `min_picture_share`; no caption taller than the icon it describes;
 ## the card's rows in order inside the template's card box, naming the
-## selected role first; no row of words on the screen beside its title and
-## nothing but counts and numbers on the figures; each role icon at least the
+## selected role first; no row of words on the screen, only its title and
+## under it the station's opening line (#2530: what the station holds,
+## "Rescued 37, 4 roles, boosts"); nothing but counts and numbers on the
+## figures; each role icon at least the
 ## look file's `min_icon_deg` from the seat. One screenshot is saved (skipped
 ## on a headless display). Whether the crew read at a glance stays a headset check.
 ##
@@ -73,6 +75,7 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 	measurements["min_picture_share"] = picture.min_picture_share()
 	measurements["icon_m"] = picture.icon_m
 	measurements["card"] = picture.card.words()
+	measurements["screen"] = hub.stations.texts()
 	var problem: String = screen_problem(hub.stations, view, model)
 	if problem == "":
 		var deg: float = icon_deg(view, hub.room)
@@ -113,8 +116,9 @@ static func screen_problem(stations: HubStations, view: HubBoardView, model: Hub
 	var role: String = view.selected_item.trim_prefix(HubBoard.CREW_PREFIX)
 	if words.is_empty() or not words[0].begins_with(model.roles.role_name(role)):
 		return "the card reads %s, the selected figure is %s" % [words, view.selected_item]
-	if stations.texts().size() != 1:
-		return "the screen still shows rows of words: %s" % [stations.texts()]
+	var opening: String = HubTextCrew.opening(model)["text"]
+	if stations.texts().size() != 2 or stations.texts()[1] != opening:
+		return "the screen shows %s, not its title and the opening line \"%s\"" % [stations.texts(), opening]
 	for found: Node in view.find_children("*", "Label3D", true, false):
 		var label: Label3D = found as Label3D
 		if HubScreenMeasure.shown_under(label, view) and not picture.card.is_ancestor_of(label) \
