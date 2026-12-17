@@ -10,6 +10,14 @@ extends Node3D
 ##
 ## Walls, fog and ambient light come from the same look file as every other
 ## level (`LevelLook`, #609), so the tunnel reads like the mines do.
+##
+## The long walls, floor and ceiling are cut across the tunnel into pieces
+## (#2377, PRF-2): the renderer lights a mesh with every light whose range box
+## touches it, and every wall pixel pays for each of those lights whether it is
+## in reach or not. One 30 m box per side took all three tunnel lights on every
+## pixel; cut just past the edge of each light's reach, no piece takes more
+## than `MAX_TUNNEL_LIGHTS_PER_PIECE`. A light adds nothing beyond its range,
+## so the walls look exactly as before.
 
 const LENGTH: float = 30.0
 const WIDTH: float = 4.0
@@ -27,6 +35,12 @@ const MARKER_OFFSETS_X: Array[float] = [-0.5, 1.0, 0.0]
 # windows (#249); farther labels stay above, where they already fit.
 const LABEL_BELOW_UNDER_M: float = 2.0
 const LIGHT_POSITIONS_Z: Array[float] = [-3.0, -12.0, -22.0]
+const LIGHT_RANGE: float = 9.0
+## A cut lies this far beyond the edge of a light's range box, so the next
+## piece neither touches the box nor shares a face with it.
+const CUT_MARGIN: float = 0.5
+## The most tunnel lights any shell piece is lit by (#2377).
+const MAX_TUNNEL_LIGHTS_PER_PIECE: int = 2
 const LIGHT_COLORS: Array[Color] = [
 	Color(1.0, 0.45, 0.3),
 	Color(0.3, 1.0, 0.6),
@@ -75,16 +89,15 @@ func _add_shell() -> void:
 	var shell: Node3D = Node3D.new()
 	shell.name = "Shell"
 	add_child(shell)
-	var center_z: float = START_Z - LENGTH / 2.0
 	# Each box is tinted by the way its inner face points, as level walls are.
 	var floor_look: Material = LevelLookMaterials.wall_material(_look, LevelLook.tint_for(_look, Vector3.UP))
 	var ceiling_look: Material = LevelLookMaterials.wall_material(_look, LevelLook.tint_for(_look, Vector3.DOWN))
 	var wall_look: Material = LevelLookMaterials.wall_material(_look, LevelLook.tint_for(_look, Vector3.RIGHT))
 	var side_x: float = (WIDTH + WALL) / 2.0
-	_add_shell_box(shell, "Floor", Vector3(WIDTH + 2.0 * WALL, WALL, LENGTH), Vector3(0.0, -WALL / 2.0, center_z), floor_look)
-	_add_shell_box(shell, "Ceiling", Vector3(WIDTH + 2.0 * WALL, WALL, LENGTH), Vector3(0.0, HEIGHT + WALL / 2.0, center_z), ceiling_look)
-	_add_shell_box(shell, "LeftWall", Vector3(WALL, HEIGHT, LENGTH), Vector3(-side_x, HEIGHT / 2.0, center_z), wall_look)
-	_add_shell_box(shell, "RightWall", Vector3(WALL, HEIGHT, LENGTH), Vector3(side_x, HEIGHT / 2.0, center_z), wall_look)
+	_add_long_box(shell, "Floor", Vector2(WIDTH + 2.0 * WALL, WALL), Vector2(0.0, -WALL / 2.0), floor_look)
+	_add_long_box(shell, "Ceiling", Vector2(WIDTH + 2.0 * WALL, WALL), Vector2(0.0, HEIGHT + WALL / 2.0), ceiling_look)
+	_add_long_box(shell, "LeftWall", Vector2(WALL, HEIGHT), Vector2(-side_x, HEIGHT / 2.0), wall_look)
+	_add_long_box(shell, "RightWall", Vector2(WALL, HEIGHT), Vector2(side_x, HEIGHT / 2.0), wall_look)
 	_add_shell_box(shell, "FarEnd", Vector3(WIDTH, HEIGHT, WALL), Vector3(0.0, HEIGHT / 2.0, START_Z - LENGTH - WALL / 2.0), wall_look)
 	_add_shell_box(shell, "NearEnd", Vector3(WIDTH, HEIGHT, WALL), Vector3(0.0, HEIGHT / 2.0, START_Z + WALL / 2.0), wall_look)
 	# Floor stripes every few metres give a steady depth cue along the tunnel.
@@ -106,9 +119,35 @@ func _add_lights() -> void:
 		light.name = "Light%d" % i
 		light.light_color = LIGHT_COLORS[i]
 		light.light_energy = 2.0
-		light.omni_range = 9.0
+		light.omni_range = LIGHT_RANGE
 		light.position = Vector3(0.0, HEIGHT - 0.5, LIGHT_POSITIONS_Z[i])
 		lights.add_child(light)
+
+
+## Where the long boxes are cut, as z values from the near end to the far end:
+## just beyond each end of each light's range box, where that falls inside the
+## tunnel. Pieces run between consecutive values, the tunnel's ends included.
+static func shell_cuts() -> Array[float]:
+	var far_z: float = START_Z - LENGTH
+	var cuts: Array[float] = [START_Z, far_z]
+	for z: float in LIGHT_POSITIONS_Z:
+		for cut: float in [z + LIGHT_RANGE + CUT_MARGIN, z - LIGHT_RANGE - CUT_MARGIN]:
+			if cut < START_Z and cut > far_z and not cuts.has(cut):
+				cuts.append(cut)
+	cuts.sort()
+	cuts.reverse()
+	return cuts
+
+
+## One long box along the tunnel, `section` wide and high, centred on `at`
+## (x, y), in pieces between `shell_cuts`. The first piece keeps `box_name`.
+func _add_long_box(parent: Node3D, box_name: String, section: Vector2, at: Vector2, material: Material) -> void:
+	var cuts: Array[float] = shell_cuts()
+	for i: int in cuts.size() - 1:
+		var piece_name: String = box_name if i == 0 else "%s%d" % [box_name, i + 1]
+		var length: float = cuts[i] - cuts[i + 1]
+		var mid_z: float = (cuts[i] + cuts[i + 1]) / 2.0
+		_add_shell_box(parent, piece_name, Vector3(section.x, section.y, length), Vector3(at.x, at.y, mid_z), material)
 
 
 func _add_markers() -> void:
