@@ -91,7 +91,7 @@ func test_no_offer_leaves_the_first_mine_read_only() -> String:
 func test_the_station_row_sits_under_launch_and_the_door_button_is_selectable() -> String:
 	var hub: HubText = _hub(_run())
 	var actions: Array[Dictionary] = LaunchAsk._actions(hub)
-	if actions != [LAUNCH, PICK]:
+	if actions.slice(0, 2) != [LAUNCH, PICK]:  # The door's card rows follow (#2546, test_hub_door_cards.gd).
 		return "the Launch station acts %s" % [actions]
 	if not LaunchAsk._select(hub, PICK):
 		return "the first mine cannot be selected"
@@ -222,7 +222,7 @@ func test_the_door_panel_draws_three_notes_inside_the_door() -> String:
 	var result: String = ""
 	Stations._use(stations, "launch")
 	for i: int in 3:
-		hub.move(1000)
+		LaunchAsk._select(hub, PICK)  # Not the last row since the door's cards (#2546).
 		hub.press()
 		stations.redraw()
 	if panel.ids() != [HubDoor.RESUME, HubDoor.LAUNCH, HubDoor.FIRST_MINE]:

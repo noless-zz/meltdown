@@ -57,6 +57,15 @@ func step() -> void:
 	revealed = false
 
 
+## Picks offered shaft `kind` straight away (a door card, #2546); "" or a
+## shaft not offered leaves nothing picked, so the run's seed takes one.
+func choose(kind: String) -> void:
+	if not can_pick():
+		return
+	pick = kind if offer.has(kind) else ""
+	revealed = false
+
+
 ## Launch was pressed: with nothing picked, the door names the seeded shaft.
 func reveal() -> void:
 	revealed = can_pick() and pick == ""

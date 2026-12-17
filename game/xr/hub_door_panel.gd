@@ -10,6 +10,9 @@ extends Node3D
 ## like the Logbook's billboard. Under the first mine's shaft (#1920) it adds
 ## the shaft's risk and reward line in the between-level shaft panel's words
 ## (`ShaftPanelLook.detail_line`, `shaft_panel.json`), so both read alike.
+## While the pilot can pick, the first mine's button holds its cards (#2546,
+## `HubDoorCards`): the three shafts side by side and Random, which the aim
+## picks through `card_at` at a door station.
 ##
 ## Presses reach the buttons through the Launch and Resume stations at the
 ## door, whose rows are the buttons' actions, so a launch from here is the
@@ -28,6 +31,9 @@ const NOTE: String = "Note"
 ## Letters stand this far in front of their plate, metres.
 const TEXT_Z_M: float = 0.004
 const THICK_M: float = 0.01
+## The first mine's cards stand this far in front of its plate, metres (#2546),
+## so a card's frame shows in front of the button it sits on.
+const CARDS_Z_M: float = 0.006
 
 ## The face's width and height, metres: the door's side towards the room.
 var face_m: Vector2 = Vector2.ZERO
@@ -201,10 +207,15 @@ func _fill(made: Node3D, data: Dictionary) -> float:
 		note.text = notes
 	var title_h: float = _height(title, inner)
 	var note_h: float = _height(note, inner) if notes != "" else 0.0
-	var height: float = pad * 2.0 + title_h + (note_h + pad * 0.5 if notes != "" else 0.0)
+	var words_h: float = title_h + (note_h + pad * 0.5 if notes != "" else 0.0)
+	var cards: HubDoorCards = _cards(made, data.has("cards") and not (data["cards"] as Array).is_empty())
+	var cards_h: float = cards.show_cards(data["cards"], inner) if cards != null else 0.0
+	var height: float = pad * 2.0 + words_h + (cards_h + pad if cards_h > 0.0 else 0.0)
 	var top: float = height * 0.5 - pad
 	title.position = Vector3(0.0, top - title_h * 0.5, TEXT_Z_M)
 	note.position = Vector3(0.0, top - title_h - pad * 0.5 - note_h * 0.5, TEXT_Z_M)
+	if cards != null:
+		cards.position = Vector3(0.0, top - words_h - pad, CARDS_Z_M)
 	note.visible = notes != ""
 	var color: Color = _look["main_color"] if data["main"] else (_look["button_color"] if data["selectable"] else _look["info_color"])
 	var plate: MeshInstance3D = made.get_node(PLATE) as MeshInstance3D
@@ -215,6 +226,33 @@ func _fill(made: Node3D, data: Dictionary) -> float:
 	edge.scale = Vector3(width + edge_m * 2.0, height + edge_m * 2.0, THICK_M * 0.5)
 	edge.visible = bool(data["selected"])
 	return height
+
+
+## The cards of button `made` (#2546), made the first time `wanted`; null
+## when it has none and none are wanted, hidden when not wanted.
+func _cards(made: Node3D, wanted: bool) -> HubDoorCards:
+	var found: HubDoorCards = made.get_node_or_null(HubDoorCards.NODE_NAME) as HubDoorCards
+	if found == null and wanted:
+		found = HubDoorCards.new(_look, _shaft_look, _layers, _label, _height)
+		made.add_child(found)
+	if found != null and not wanted:
+		found.show_cards([], 0.0)
+		return null
+	return found
+
+
+## The first mine's cards drawn now (#2546), or null.
+func cards() -> HubDoorCards:
+	var mine: Node3D = button(HubDoor.FIRST_MINE)
+	var found: HubDoorCards = mine.get_node_or_null(HubDoorCards.NODE_NAME) as HubDoorCards if mine != null else null
+	return found if found != null and found.visible and mine.visible else null
+
+
+## The id of the first mine's card the ray from `origin` along `direction`
+## (room space) passes through, or "" (#2546).
+func card_at(room: Node, origin: Vector3, direction: Vector3) -> String:
+	var drawn: HubDoorCards = cards()
+	return drawn.along(room, origin, direction) if drawn != null else ""
 
 
 ## The lines under button `data`: its notes, then for a shaft (the first mine,

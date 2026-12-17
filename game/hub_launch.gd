@@ -74,6 +74,8 @@ static func hand_first(run: RunWiring, mine: HubFirstMine) -> void:
 	if run.state.level_index != 0 or run.state.first_offer() != mine.offer:
 		return
 	run.start(run.state.plan.run_seed, mine.pick, false)
+	# The log names the shaft flown and how it was chosen (#2546).
+	print("Meltdown: launch flies first mine %s (%s)" % [run.state.first_shaft(), "picked" if mine.pick != "" else "seed"])
 
 
 ## Hangs the room's fade quad on `camera` and the sound on `room`'s ship.
