@@ -1,6 +1,7 @@
 {
 	"min_seconds": 2.5,
 	"arrive_seconds": 2.0,
+	"stop_seconds": 0.5,
 	"rock_speed_mps": 1.5,
 	"rock_spacing_m": 1.2,
 	"rock_strip_count": 8,
@@ -15,6 +16,9 @@
 	"port_half_height_m": 0.8,
 	"rock_behind_m": 0.8,
 	"readout_format": "DEPTH %d",
+	"arriving_text": "ARRIVING",
+	"arriving_y_m": 0.0,
+	"arriving_font_size": 48,
 	"readout_y_m": 1.2,
 	"readout_font_size": 96,
 	"readout_pixel_size": 0.002,

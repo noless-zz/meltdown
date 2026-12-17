@@ -3,7 +3,7 @@ extends RefCounted
 ## The carrier's dig between a run's levels (#1959, RUN-1, RUN-3, CRW-2,
 ## CMF-3, CMF-8, ARC-3, MP-2): it plays at least its least time and until the
 ## next level's load is done, the depth readout counts from the level escaped
-## to the next one, the rock keeps moving every frame, and on the still
+## to the next one, the rock moves every frame until it stops (#2542), and on the still
 ## presets the hangar holds still around a camera nothing moves.
 
 const FRAME: float = 1.0 / 72.0
@@ -97,14 +97,14 @@ func test_the_readout_counts_from_the_level_escaped_to_the_next() -> String:
 	return result
 
 
-func test_the_rock_moves_every_frame_and_wraps_inside_its_band() -> String:
+func test_the_rock_moves_every_frame_until_it_stops_and_wraps_inside_its_band() -> String:
 	var scene: DigScene = DigScene.new(DigScene.load_file())
 	scene.start(1, Transform3D.IDENTITY, 1, 2)
 	var spacing: float = float(scene.look["rock_spacing_m"])
 	var band: float = spacing * float(scene.look["rock_strip_count"]) * 0.5
 	var last: PackedFloat32Array = scene.strip_heights()
 	var result: String = ""
-	for i: int in 720:
+	for i: int in floori(scene.motion.stop_end() / FRAME):
 		scene.advance(FRAME)
 		scene.show_frame()
 		var now: PackedFloat32Array = scene.strip_heights()
