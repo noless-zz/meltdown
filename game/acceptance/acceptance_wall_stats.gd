@@ -2,40 +2,14 @@ class_name AcceptanceWallStats
 extends RefCounted
 
 ## Picture measurements for the `wall_centres` check (#1645,
-## `checks/wall_centres_check.gd`): where the middle of a wall lies in a
-## picture, and how much fine detail and light that part of the picture holds.
+## `checks/wall_centres_check.gd`): how much fine detail and light a part of a
+## picture holds. Where that part lies is `AcceptanceWallView`'s (#2238).
 
 ## The judged area is scaled to at most this width first.
 const SAMPLE_WIDTH: int = 160
 ## Half the side of the square, in sample pixels, a pixel is compared with:
 ## about a plate at the judged distance, wider than a seam, a vein or a band.
 const BLUR_RADIUS: int = 6
-
-
-## The middle `share` of `wall` (both ways), seen by `camera` posed at `pose`
-## (both in level space),
-## as a rectangle of a picture of `size`. The camera's own projection is used,
-## since its node is not where the renderer's camera was posed.
-static func middle_rect(camera: Camera3D, pose: Transform3D, wall: Dictionary, share: float, size: Vector2i) -> Rect2i:
-	var projection: Projection = camera.get_camera_projection()
-	var to_eye: Transform3D = pose.affine_inverse()
-	var low: Vector2 = Vector2(INF, INF)
-	var high: Vector2 = Vector2(-INF, -INF)
-	for u: float in [-1.0, 1.0]:
-		for v: float in [-1.0, 1.0]:
-			var corner: Vector3 = wall["centre"] + wall["along"] * u * float(wall["width"]) * share * 0.5 \
-					+ Vector3.UP * v * float(wall["height"]) * share * 0.5
-			var clip: Vector4 = projection * _vec4(to_eye * corner)
-			var ndc: Vector2 = Vector2(clip.x, clip.y) / maxf(clip.w, 1e-4)
-			var pixel: Vector2 = Vector2((ndc.x + 1.0) * 0.5 * size.x, (1.0 - ndc.y) * 0.5 * size.y)
-			low = low.min(pixel)
-			high = high.max(pixel)
-	var found: Rect2i = Rect2i(Vector2i(low.floor()), Vector2i((high - low).ceil())).intersection(Rect2i(Vector2i.ZERO, size))
-	return found if found.size.x > 0 and found.size.y > 0 else Rect2i(size / 3, size / 3)
-
-
-static func _vec4(point: Vector3) -> Vector4:
-	return Vector4(point.x, point.y, point.z, 1.0)
 
 
 ## Mean luminance and the local contrast `spread`, 0..1, of `area`: each
