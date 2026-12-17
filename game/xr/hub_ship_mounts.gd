@@ -22,16 +22,27 @@ extends Node3D
 ## The picture is laid in the gun's own space: the mount's point is its
 ## origin and the ship's axes its own, so the muzzle points to the nose (-Z).
 ## Utility pieces keep the hull's material.
+##
+## A mark the ship's own hull hides from the Fitting Bay's eye stands on a
+## stalk above its mount, high enough to be seen and pointed at from the bay
+## (#2531, `ShipLookSight`, at most the look's `lift_max_m`): the owner could
+## reach only the guns on the bay's side. The fitted piece stays at the mount.
 
 const NODE_NAME: String = "Mounts"
 ## The selected slot's mark against the others'.
 const SELECTED_GROW: float = 1.6
+## A stalk's radius against the mark's width.
+const STALK_PER_MARK: float = 0.12
 ## The mount kinds whose fitted piece is a gun, dressed by the `weapons` target.
 const GUN_KINDS: Array[String] = ["primary", "secondary"]
 
 ## Slot name to its mark and to its fitted piece.
 var marks: Dictionary[String, MeshInstance3D] = {}
 var pieces: Dictionary[String, MeshInstance3D] = {}
+## Slot name to the stalk under its lifted mark; only lifted slots have one.
+var stalks: Dictionary[String, MeshInstance3D] = {}
+## The Fitting Bay's eye in the ship's space, or null when the room places no bay.
+var bay_eye: Variant = null
 ## Whether the aim may pick a mount now, and the slot shown selected ("" for none).
 var pointable: bool = false
 var selected: String = ""
@@ -43,6 +54,10 @@ var _mark: StandardMaterial3D
 var _chosen: StandardMaterial3D
 ## Gun kind to the one body material its fitted pieces share.
 var _guns: Dictionary[String, ShaderMaterial] = {}
+## The drawn hull's boxes and balls in the ship's space (`ShipLookSight`), read once.
+var _hull: Array[Transform3D] = []
+var _balls: Array[Transform3D] = []
+var _hull_read: bool = false
 
 
 ## The mounts hung on `room`'s ship, or null when the room has no ship or its
@@ -53,7 +68,18 @@ static func on(room: HubRoom, screen: Dictionary) -> HubShipMounts:
 		return null
 	var made: HubShipMounts = HubShipMounts.new(ship.ship_look(), screen.get("frame_color", Color.WHITE), HubRoom.LAYER_BIT)
 	ship.add_child(made)
+	made.bay_eye = bay_eye_of(room, made)
 	return made
+
+
+## The eye of the Fitting Bay's place in the space of `mounts` (hung on
+## `room`'s ship), or null when the room's places name no bay.
+static func bay_eye_of(room: HubRoom, mounts: Node3D) -> Variant:
+	var places: HubPlaces = HubPlaces.load_for(room.spec)
+	var index: int = places.index_of(HubFitBay.STATION)
+	if index < 0:
+		return null
+	return HubScreenMeasure.in_space_of(mounts, room).affine_inverse() * places.eye(index).origin
 
 
 ## The mounts on the ship of `room` (a `HubRoom`), or null.
@@ -122,6 +148,8 @@ func show_mounts(drawing: Dictionary) -> void:
 		var chosen: bool = bool(mount["selected"])
 		var mark: MeshInstance3D = _mark_for(slot, at)
 		mark.visible = marked
+		if stalks.has(slot):
+			stalks[slot].visible = marked
 		mark.material_override = _chosen if chosen else _mark
 		mark.scale = Vector3.ONE * (float(_mounts["mark_m"]) * 0.5 * (SELECTED_GROW if chosen else 1.0))
 		if chosen and marked:
@@ -166,9 +194,56 @@ func miss_of(room: Node, origin: Vector3, direction: Vector3) -> Callable:
 func _mark_for(slot: String, at: Vector3) -> MeshInstance3D:
 	if not marks.has(slot):
 		var mark: MeshInstance3D = _mesh("Mark_%s" % _safe(slot), "sphere")
-		mark.position = at
+		var offset: Vector3 = lift_of(at)
+		mark.position = at + offset
 		marks[slot] = mark
+		if offset != Vector3.ZERO:
+			var stalk: MeshInstance3D = _mesh("Stalk_%s" % _safe(slot), "cylinder")
+			var thick: float = float(_mounts["mark_m"]) * STALK_PER_MARK
+			var turn: Basis = Basis(Quaternion(Vector3.UP, offset.normalized()))
+			stalk.transform = Transform3D(turn * Basis.from_scale(Vector3(thick, offset.length() * 0.5, thick)), at + offset * 0.5)
+			stalk.material_override = _mark
+			stalks[slot] = stalk
 	return marks[slot]
+
+
+## Where, from mount point `at` (ship space), its mark stands so the hull
+## does not hide it from the bay's eye; zero without a bay or a lift in the look.
+func lift_of(at: Vector3) -> Vector3:
+	if bay_eye == null:
+		return Vector3.ZERO
+	return ShipLookSight.lift(hull(), _balls, bay_eye, at, float(_mounts["mark_m"]) * 0.5,
+		float(_mounts.get(ShipLookMounts.LIFT_MAX, 0.0)))
+
+
+## The boxes of the ship's drawn pieces, the mounts' own left out, in the
+## ship's space: what can hide a mark. Sphere pieces are kept apart as balls
+## (`balls`).
+func hull() -> Array[Transform3D]:
+	if not _hull_read and get_parent() is Node3D:
+		_hull_read = true
+		_gather(get_parent(), get_parent())
+	return _hull
+
+
+## The round pieces of the hull (`hull`).
+func balls() -> Array[Transform3D]:
+	hull()
+	return _balls
+
+
+func _gather(node: Node, ship: Node) -> void:
+	for child: Node in node.get_children():
+		if child == self or (child is Node3D and not (child as Node3D).visible):
+			continue
+		var drawn: MeshInstance3D = child as MeshInstance3D
+		if drawn != null and drawn.mesh != null:
+			var box: Transform3D = ShipLookSight.box_of(drawn.mesh.get_aabb(), HubScreenMeasure.in_space_of(drawn, ship))
+			if drawn.mesh is SphereMesh:
+				_balls.append(box)
+			else:
+				_hull.append(box)
+		_gather(child, ship)
 
 
 func _piece_for(slot: String, mount: Dictionary) -> MeshInstance3D:
