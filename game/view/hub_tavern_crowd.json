@@ -48,7 +48,8 @@
 	],
 	"standing": {
 		"areas": [
-			{"floor_area": "tavern", "fill": "far_first"}
+			{"floor_area": "tavern", "fill": "far_first"},
+			{"floor_area": "tavern_hall", "fill": "near_first", "spacing_m": 0.75, "optional": true}
 		],
 		"from_m": [-3.55, 0.7],
 		"spacing_m": 0.4,
@@ -60,9 +61,24 @@
 			[-4.0, 0.1, -2.6, 1.3],
 			[-0.6, -0.6, 0.6, 0.9]
 		],
+		"keep_off": ["tavern_barrel_", "tavern_pillar_", "tavern_backbar"],
 		"yaw_jitter_deg": 25.0,
 		"place_jitter_m": 0.05,
 		"height_jitter": 0.04
 	},
-	"min_places": 200
+	"min_places": 200,
+	"hall": {
+		"max_miners": 1000,
+		"max_draw_calls": 2,
+		"near_m": 12.0,
+		"max_near": 240,
+		"reload_step_m": 1.0,
+		"stand_in": [
+			{"shape": "box", "size_m": [0.3, 0.45, 0.16], "centre_m": [0.0, 0.225, 0.0], "part": "shin", "paint": "boots"},
+			{"shape": "box", "size_m": [0.32, 0.45, 0.17], "centre_m": [0.0, 0.675, 0.0], "part": "thigh", "paint": "trousers"},
+			{"shape": "box", "size_m": [0.56, 0.62, 0.24], "centre_m": [0.0, 1.19, 0.0], "part": "upper", "paint": "role"},
+			{"shape": "box", "size_m": [0.2, 0.25, 0.21], "centre_m": [0.0, 1.62, 0.0], "part": "upper", "paint": "skin"},
+			{"shape": "box", "size_m": [0.27, 0.08, 0.27], "centre_m": [0.0, 1.73, 0.0], "part": "upper", "paint": "helmet"}
+		]
+	}
 }

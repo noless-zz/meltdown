@@ -44,7 +44,8 @@ func test_a_full_tavern_costs_what_an_empty_one_does() -> String:
 		roles.append(["surveyor", "shield_tech", "cargo_rigger", "reactor_hand"][i % 4])
 	var shown: int = room.seat_crew(roles)
 	var after: Dictionary = room.cost()
-	var places: int = room.crowd.places.size()
+	# A full hall shows up to the crowd file's cap (#2536).
+	var places: int = mini(room.crowd.places.size(), room.crowd.spec.hall.max_miners)
 	room.free()
 	if shown != places:
 		return "a crew of %d showed %d figures among %d places" % [roles.size(), shown, places]
