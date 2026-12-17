@@ -18,13 +18,20 @@ var _signs: Dictionary[String, Label3D] = {}
 
 
 ## The sign of each of `ids` in `room`; a station without one is left out.
-func _init(room: Node3D, ids: Array[String]) -> void:
+## Signs `lift` names hang high over their station, turned to the seat
+## (#2530), so the stations must already stand at their places.
+func _init(room: Node3D, ids: Array[String], lift: HubStationSignLift = HubStationSignLift.load_file()) -> void:
 	if room == null:
 		return
+	if lift.error != "":
+		print("[meltdown xr] the station signs stay low: %s" % lift.error)
+	var spec: HubRoomSpec = (room as HubRoom).spec if room is HubRoom else null
 	for id: String in ids:
 		var found: Label3D = room.get_node_or_null("Station_%s/%s" % [id, SIGN_NAME]) as Label3D
 		if found != null:
 			_signs[id] = found
+			if spec != null:
+				lift.lift(id, found, found.get_parent() as Node3D, -spec.eye_height)
 
 
 ## Every sign shown while no station is in use (`in_use` ""), every sign
