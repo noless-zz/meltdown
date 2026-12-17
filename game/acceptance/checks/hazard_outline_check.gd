@@ -3,8 +3,9 @@ extends RefCounted
 ## The `hazard_outline` acceptance check (#2442; RUN-4, LGT-1, GFX-4): at the
 ## end of a step whose replay set the mine burning, every burning fire and
 ## landed rock or slab in the main scene is drawn with its state's shared hazard
-## material, outlined in the warning colour of `hazard_look.json`, and the
-## debris adds no light. The m6 `reactor_and_fire` step lists it, so its
+## material, every landed rock or slab outlined in the warning colour of
+## `hazard_look.json` and no fire outlined (#2564: outlined means it blocks
+## you), and the debris adds no light. The m6 `reactor_and_fire` step lists it, so its
 ## screenshots show the fire and fallen rock outlined. It reads the view only;
 ## the step's hash checks hold the simulation to its pinned values (ARC-1, ARC-2).
 
@@ -35,11 +36,18 @@ static func judge_view(view: DebrisView, look: Dictionary, measurements: Diction
 		if state == DebrisView.EntryState.BURNING:
 			burning += 1
 		var material: HazardSkin = view.entry(index).material_override as HazardSkin
-		if material == null or material.outline_color != look["outline_color"] \
+		if material == null:
+			return [AcceptanceReport.RESULT_FAIL, "debris %d is not drawn with a hazard material" % index]
+		materials[material] = true
+		if state == DebrisView.EntryState.BURNING:
+			# Outlined means it blocks you; a fire, which you fly through, is not (#2564).
+			if material.outline_energy != 0.0:
+				return [AcceptanceReport.RESULT_FAIL, "burning fire %d is outlined; only what blocks is" % index]
+			continue
+		if material.outline_color != look["outline_color"] \
 				or not is_equal_approx(material.outline_energy, float(look["outline_energy"])) \
 				or material.outline_energy <= 0.0:
 			return [AcceptanceReport.RESULT_FAIL, "debris %d is not outlined in the hazard colour" % index]
-		materials[material] = true
 		outlined += 1
 	var lights: int = view.find_children("*", "Light3D", true, false).size()
 	measurements["hazards_outlined"] = outlined
@@ -50,5 +58,5 @@ static func judge_view(view: DebrisView, look: Dictionary, measurements: Diction
 		return [AcceptanceReport.RESULT_FAIL, "hazards use %d materials, one per state is 3" % materials.size()]
 	if lights != 0:
 		return [AcceptanceReport.RESULT_FAIL, "the debris adds %d lights (GFX-4)" % lights]
-	return [AcceptanceReport.RESULT_PASS, "%d hazards outlined (%d burning) in %d materials, no added light" \
+	return [AcceptanceReport.RESULT_PASS, "%d hazards outlined, %d burning without one, in %d materials, no added light" \
 		% [outlined, burning, materials.size()]]

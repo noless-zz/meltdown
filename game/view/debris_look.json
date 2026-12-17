@@ -16,5 +16,15 @@
 	"fire_color": [0.3, 0.55, 1.0],
 	"fire_energy": 2.0,
 	"fire_alpha": 0.4,
-	"fire_flicker": 0.2
+	"fire_flicker": 0.2,
+	"rubble_rocks": 8,
+	"rubble_variants": 4,
+	"rubble_rock_min": 0.3,
+	"rubble_rock_max": 0.55,
+	"slab_frame": 0.1,
+	"slab_ribs": 3,
+	"slab_stripes": 5,
+	"fire_cards": 4,
+	"fire_rise_hz": 1.1,
+	"max_draw_calls": 32
 }

@@ -265,7 +265,7 @@
 				{
 					"id": "fire_debris",
 					"do": "On preset 1, fly near fire and a cave-in.",
-					"look_for": "They feel urgent; blue flames do not read as the reactor; dust never hides the tunnel.",
+					"look_for": "Untold, you can say which is rubble (a heap of rocks), a door (a framed panel with stripes) and fire (flames): outlined means it blocks you, glowing without a rim means you can fly through and it hurts.",
 					"action": {"comfort": 1}
 				},
 				{

@@ -34,7 +34,7 @@ func test_registers_its_name_and_the_step_lists_it() -> String:
 	return "m6 has no reactor_and_fire step"
 
 
-func test_passes_on_outlined_fire_rock_and_slab() -> String:
+func test_passes_on_outlined_rock_and_slab_and_a_plain_fire() -> String:
 	var view: DebrisView = DebrisView.new()
 	_burn(view, true)
 	var result: Array = _judge(view)
@@ -60,3 +60,13 @@ func test_fails_without_the_outline() -> String:
 	var result: Array = script.call("judge_view", view, plain, {})
 	view.free()
 	return "" if result[0] == AcceptanceReport.RESULT_FAIL else "hazards without an outline passed"
+
+
+## Outlined means it blocks you (#2564): a burning fire wearing the outline fails.
+func test_fails_when_the_fire_is_outlined() -> String:
+	var view: DebrisView = DebrisView.new()
+	_burn(view, true)
+	view.fire_material_for(DebrisView.EntryState.BURNING).outline_energy = 3.0
+	var result: Array = _judge(view)
+	view.free()
+	return "" if result[0] == AcceptanceReport.RESULT_FAIL else "an outlined fire passed"

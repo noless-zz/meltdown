@@ -16,7 +16,8 @@
 //
 // Over all of that the piece glows at its edges in the one hazard warning
 // colour (`hazard_outline.gdshaderinc`, #2442): a rock at its silhouette, a
-// slab (`outline_box`) along its box edges. No pack reaches the outline.
+// slab (`outline_box`) along its box edges, and a door's stripes are drawn in
+// it too (#2564). No pack reaches the outline.
 shader_type spatial;
 // The plain material's own shading, so `default` draws exactly as before.
 render_mode diffuse_burley, specular_schlick_ggx;
@@ -51,7 +52,8 @@ varying vec3 view_y;
 varying vec3 view_z;
 
 void vertex() {
-	// Debris is placed and scaled, never turned; a slab is stretched to its size.
+	// Debris is placed and scaled; only a rubble heap is turned, about y and
+	// uniformly scaled, so its scale is still each axis's length.
 	vec3 piece_scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	piece_metres = VERTEX * piece_scale;
 	piece_normal = NORMAL / piece_scale;
@@ -73,6 +75,12 @@ void fragment() {
 	if (skin_use_emission) {
 		EMISSION += texture(skin_emission, skin_uv).rgb;
 	}
+	// A door's warning stripes (#2564) are painted red in its mesh
+	// (`HazardShapes.STRIPE`); everything else is white. They are drawn in the
+	// outline colour, under the outline itself: the door's "this blocks you" mark.
+	float stripe = step(0.5, COLOR.r) * (1.0 - step(0.5, COLOR.g));
+	ALBEDO = mix(ALBEDO, outline_color, stripe);
+	EMISSION = mix(EMISSION, outline_color * outline_energy * 0.5, stripe);
 	EMISSION = mix(EMISSION, outline_color * outline_energy, outline);
 	if (skin_use_normal) {
 		// A tangent-space normal (Godot's, green up) leans the face towards
