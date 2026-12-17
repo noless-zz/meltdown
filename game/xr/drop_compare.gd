@@ -10,7 +10,13 @@ extends RefCounted
 ## the pop-up opens on the nearest one: its name, its roll's tag, and each
 ## number the look lists that differs from the weapon in the primary slot it
 ## would go to, marked better or worse. It stays on the nearest primary within
-## `close_distance_m` and closes once none is, or the drop was taken.
+## `close_distance_m` and closes once none is, or the drop was taken. A taken
+## drop's pop-up stays up `taken_hold_s` longer (#2547): with room in the hold
+## the sim pulls a gun in within about a second of the pop-up opening, and the
+## pilot still has to read what went into the hold.
+##
+## `at` is where the shown drop floats and `marked` is true while it floats,
+## so the view can ring that one gun and no other (#2547).
 ##
 ## The slot it would go to is the one `PartSlotting.slot_held` fills: the first
 ## empty primary slot. With both full the pilot picks a slot in the slot popup,
@@ -37,6 +43,10 @@ var slot: int = -1
 ## "had": bool}, `before` and `after` as drawn; one row with key "" when no
 ## listed number differs.
 var rows: Array[Dictionary] = []
+## Where the shown drop floats (session coordinates), and whether it still
+## does: false while closed and while the pop-up is held after a take.
+var at: Vector3 = Vector3.ZERO
+var marked: bool = false
 ## Every opening so far, for checks and tests: {"tick", "part_id", "title",
 ## "tag", "slot", "rows", "drop", "fitted"}, the last two the compared weapons.
 var openings: Array[Dictionary] = []
@@ -45,6 +55,8 @@ var openings: Array[Dictionary] = []
 var closings: Array[String] = []
 
 var _drop: SalvageItem = null
+## While the pop-up is held up after its drop was taken: the tick it closes on.
+var _held_until: int = -1
 ## The session the openings and closings belong to (see `update`).
 var _level: int = 0
 
@@ -64,7 +76,8 @@ func update(ship: ShipState, salvage: Array[SalvageItem], part_of: Callable, tic
 	if level != _level:
 		_level = level
 		_start_over()
-	var reach: float = look.numbers["close_distance_m" if is_open else "open_distance_m"]
+	var holding: bool = is_open and _drop == null
+	var reach: float = look.numbers["close_distance_m" if is_open and not holding else "open_distance_m"]
 	var found: SalvageItem = null
 	var base: WeaponDef = null
 	if ship != null and not ship.is_destroyed():
@@ -77,20 +90,26 @@ func update(ship: ShipState, salvage: Array[SalvageItem], part_of: Callable, tic
 				found = item
 				base = weapon
 	if found == null:
-		if is_open:
-			_close(ship, salvage)
+		if holding:
+			if tick < 0 or tick >= _held_until:
+				is_open = false
+				_forget_drop()
+		elif is_open:
+			_close(ship, salvage, tick)
 		return
 	var drop: WeaponDef = found.roll.apply(base) if found.roll != null else base
 	var target: int = target_slot(ship, found.part_id)
 	var fitted: WeaponDef = ship.primary_slots[target]
 	var was: String = "%s|%s|%d" % [part_id, tag, slot]
 	_drop = found
+	at = found.position
+	marked = true
 	part_id = found.part_id
 	title = name_of(drop, found.part_id)
 	tag = found.roll.tag if found.roll != null else ""
 	slot = target
 	rows = compare(drop, fitted, look)
-	if not is_open or was != "%s|%s|%d" % [part_id, tag, slot]:
+	if not is_open or holding or was != "%s|%s|%d" % [part_id, tag, slot]:
 		openings.append({"tick": tick, "part_id": part_id, "title": title, "tag": tag, "slot": slot,
 			"rows": rows.duplicate(true), "drop": drop, "fitted": fitted})
 	is_open = true
@@ -167,7 +186,9 @@ func _start_over() -> void:
 	_forget_drop()
 
 
-func _close(ship: ShipState, salvage: Array[SalvageItem]) -> void:
+## Closes the pop-up, or on a take with a known `tick` holds it up for the
+## look's `taken_hold_s` with its gun no longer marked.
+func _close(ship: ShipState, salvage: Array[SalvageItem], tick: int) -> void:
 	# The salvage is copied every frame, so the drop is found by id and place.
 	var gone: bool = _drop != null
 	for item: SalvageItem in salvage:
@@ -176,12 +197,20 @@ func _close(ship: ShipState, salvage: Array[SalvageItem]) -> void:
 	if gone and ship != null and _drop.position.distance_to(ship.position) > look.numbers["close_distance_m"]:
 		gone = false
 	closings.append("taken" if gone else "away")
+	if gone and tick >= 0 and look.taken_hold_ticks() > 0:
+		_drop = null
+		marked = false
+		_held_until = tick + look.taken_hold_ticks()
+		return
 	is_open = false
 	_forget_drop()
 
 
 func _forget_drop() -> void:
 	_drop = null
+	_held_until = -1
+	at = Vector3.ZERO
+	marked = false
 	part_id = ""
 	title = ""
 	tag = ""

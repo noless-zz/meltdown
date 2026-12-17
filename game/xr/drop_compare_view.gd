@@ -9,7 +9,10 @@ extends Node3D
 ## row per changed number at their value size, the larger: a better or worse
 ## mark (a shape, not only a colour), the number's name, and "before > after"
 ## in the better or worse colour. Words wrap at the look's `text_limit`, so no
-## line is longer. Hidden while the pop-up is closed. View only (ARC-3).
+## line is longer. Hidden while the pop-up is closed. A thin frame in the
+## look's `frame_color` edges the plate, and `DropCompareMark` rings the gun the
+## pop-up is about in the same colour, with a line from the plate's nearer
+## side towards it (#2547). View only (ARC-3).
 
 const NODE_NAME: String = "DropCompare"
 const PLATE_COLOR: Color = ConsoleReadouts.PLATE_COLOR
@@ -27,6 +30,8 @@ var plate_size: Vector2 = Vector2.ZERO
 var drawn_marks: Array[bool] = []
 ## Times the contents were rebuilt; read by tests only.
 var rebuilds: int = 0
+## The ring and line on the gun the pop-up is about.
+var mark: DropCompareMark = null
 
 var _key: String = "-"
 var _plate: MeshInstance3D = null
@@ -48,12 +53,16 @@ func _init(p_look: DropCompareLook, p_distance_m: float = DEFAULT_DISTANCE_M) ->
 	_plate.material_override = material
 	_plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_plate)
+	mark = DropCompareMark.new(look)
+	add_child(mark)
 	visible = false
 
 
 ## The pop-up under `frame` (built on first use, at its read-outs' distance)
-## showing `compare`; nothing without a frame.
-static func feed(frame: Node3D, compare: DropCompare) -> DropCompareView:
+## showing `compare`; nothing without a frame. `world` is the node the session's
+## coordinates are drawn in; without it, or outside the scene tree, no gun is
+## marked.
+static func feed(frame: Node3D, compare: DropCompare, world: Node3D = null) -> DropCompareView:
 	if frame == null or compare == null:
 		return null
 	var view: DropCompareView = frame.get_node_or_null(NODE_NAME) as DropCompareView
@@ -64,6 +73,10 @@ static func feed(frame: Node3D, compare: DropCompare) -> DropCompareView:
 		view = DropCompareView.new(compare.look, distance)
 		frame.add_child(view)
 	view.show_compare(compare)
+	if world != null and world.is_inside_tree() and frame.is_inside_tree():
+		view.show_mark(compare, frame.global_transform.affine_inverse() * world.global_transform)
+	else:
+		view.mark.visible = false
 	return view
 
 
@@ -78,6 +91,20 @@ func show_compare(compare: DropCompare) -> void:
 
 ## `text` broken at spaces into lines of at most `limit` characters; a longer
 ## word is cut.
+## Marks the gun `compare` is about, `to_frame` taking session coordinates into
+## the cockpit frame's, whose origin is the pilot's eye; hidden while the
+## pop-up is closed or its gun was already taken.
+func show_mark(compare: DropCompare, to_frame: Transform3D) -> void:
+	if not compare.is_open or not compare.marked:
+		mark.visible = false
+		return
+	var to_view: Transform3D = transform.affine_inverse()
+	var target: Vector3 = to_view * (to_frame * compare.at)
+	var side: Vector3 = Vector3(plate_size.x * 0.5, 0.0, 0.0)
+	var start: Vector3 = side if target.x >= 0.0 else -side
+	mark.place(target, to_view * Vector3.ZERO, start)
+
+
 static func wrapped(text: String, limit: int) -> Array[String]:
 	var out: Array[String] = []
 	var line: String = ""
@@ -135,6 +162,7 @@ func _build(compare: DropCompare) -> void:
 	plate_size = Vector2(width, height)
 	_plate.transform = Transform3D(Basis.from_scale(Vector3(width, height, ConsoleReadouts.PLATE_DEPTH_M)),
 		Vector3(0.0, 0.0, -ConsoleReadouts.PLATE_DEPTH_M * 0.5))
+	_add_frame(width, height)
 	var y: float = height * 0.5 - margin
 	for line: Array in lines:
 		var step: float = float(line[1]) * LINE_SHARE
@@ -155,6 +183,30 @@ func _build(compare: DropCompare) -> void:
 				Vector3(right, middle, ConsoleReadouts.TEXT_LIFT_M), HORIZONTAL_ALIGNMENT_RIGHT))
 			drawn_lines.append(line[4])
 		y -= step
+
+
+## Four thin bars in the frame colour along the plate's edges.
+func _add_frame(width: float, height: float) -> void:
+	var thick: float = look.numbers["frame_width_m"]
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = look.colors["frame_color"]
+	var bars: Array[Array] = [[Vector2(width, thick), Vector2(0.0, (height - thick) * 0.5)],
+		[Vector2(width, thick), Vector2(0.0, -(height - thick) * 0.5)],
+		[Vector2(thick, height), Vector2((width - thick) * 0.5, 0.0)],
+		[Vector2(thick, height), Vector2(-(width - thick) * 0.5, 0.0)]]
+	for index: int in bars.size():
+		var size: Vector2 = bars[index][0]
+		var middle: Vector2 = bars[index][1]
+		var bar: MeshInstance3D = MeshInstance3D.new()
+		bar.name = "Frame%d" % index
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(size.x, size.y, ConsoleReadouts.TEXT_LIFT_M)
+		bar.mesh = box
+		bar.material_override = material
+		bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bar.position = Vector3(middle.x, middle.y, ConsoleReadouts.TEXT_LIFT_M * 0.5)
+		_content.add_child(bar)
 
 
 func _label(text: String, size: float, color: Color, at: Vector3, align: HorizontalAlignment) -> Label3D:

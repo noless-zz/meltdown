@@ -139,7 +139,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	CanopyWeapons.feed(frame, readout_values)  # The same snapshot beside the aim point (#2450).
 	# Read only (#1919); a new session starts it over (#2234).
 	drop_compare.update(ship, session.current_salvage(), session.sim.part, session.sim.tick, session.sim.get_instance_id())
-	DropCompareView.feed(frame, drop_compare)
+	DropCompareView.feed(frame, drop_compare, _world)  # The gun it means is ringed (#2547).
 	if projectile_view == null:
 		return
 	robot_view.view_cone = ViewCone.of_camera(NodePoints.transform_in(robot_view, camera)) if camera != null else null  # #2237.

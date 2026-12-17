@@ -176,8 +176,8 @@
 				},
 				{
 					"id": "drop_compare",
-					"do": "Fly to a dropped gun and read the comparison pop-up.",
-					"look_for": "Readable at arm's length on every preset; lower left of the console, clear of the left hand; it opens at about 8 m and closes at about 11 m, and both feel right."
+					"do": "With an empty hold, fly to the first dropped gun of a run and read the comparison pop-up; then drop two guns close together.",
+					"look_for": "It shows from the first gun, opening at about 14 m and staying up about 3 s after the gun goes into the hold; readable at arm's length on every preset, lower left of the console, clear of the left hand; with two guns near, the one it describes wears a ring in the pop-up's frame colour with a thin line from the pop-up to it, and the other has none."
 				},
 				{
 					"id": "room_reverb",
