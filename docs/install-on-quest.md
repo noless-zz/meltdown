@@ -111,3 +111,23 @@ If [whisper.cpp](https://github.com/ggml-org/whisper.cpp)'s `whisper-cli` is on 
 `ggml-*.bin` model is beside it, in its `models` folder or named in
 `MELTDOWN_WHISPER_MODEL`, the text of each note is added under it. The script installs and
 uploads nothing; paste the report into the gate issue yourself.
+
+## Pulling remarks
+
+A remark is made during a run by holding both stick clicks and speaking (`N` on a flat
+build): the game keeps the clip, a picture of what you saw and where you were (#2548). Close
+the game, connect the headset, and bring every new remark to the PC (#2549):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\pull_remarks.ps1
+```
+
+It makes a dated folder under `remarks\` holding each new remark's clip (`.wav`) and picture
+(`.png`), a copy of the game's `remarks.json`, and `remarks.md`: each remark with its place,
+level, position, run time, seed, build, clip length and picture. `remarks\pulled.txt`
+remembers what was pulled, so the next pull takes only remarks made since. A clip or picture
+that did not arrive whole (its size is checked against the headset's) is named in
+`remarks.md` and tried again next time.
+
+Add `-Clear` to remove the remarks from the headset once every file has copied; nothing is
+removed after a pull that missed a file. The script installs and uploads nothing.
