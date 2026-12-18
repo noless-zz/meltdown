@@ -3,8 +3,8 @@ extends RefCounted
 ## The G6 checklist holds the owner's whole headset session (#2226, part 1 of
 ## #2214; DEV-6, DEV-7, ARC-4). `OPEN_CHECKS` is every headset check still open
 ## for G6, by source: an item of the Planner's "headset checks" comments on gate
-## #1304 (3 to 10 Dec, plus the 1 Dec check for #1645 and the 4 Dec evening
-## shaping) or an open `playtest` parent whose parts have merged. Each maps to
+## #1304 (3 to 10 Dec, the 1 Dec check for #1645, the 4 Dec evening shaping, and
+## those of 17 and 18 Dec that #2646 names) or an open `playtest` parent whose parts have merged. Each maps to
 ## the step id that covers it, or to "dropped: <reason>". The same table is in
 ## the pull request body.
 
@@ -90,6 +90,19 @@ const OPEN_CHECKS: Dictionary[String, String] = {
 	"#1539 pictures big, text small at the base": "station_cards",
 	"#1757 room layout, Logbook billboard and tavern": "base_room_layout",
 	"#1946 exit iris in a wall, shut until the objective": "exit_iris",
+	"#1304 17 Dec: #2545 / #2544 arriving reads as docking, with no blip": "base_arrival",
+	"#1304 17 Dec: #2538 walk round the whole base and the ship": "base_room_layout",
+	"#1304 17 Dec: #2535 / #2536 / #2537 huge hall, far miners, nobody crowds the seat": "tavern_miners",
+	"#1304 17 Dec: #2528 enter with A or right trigger, leave with B or left": "station_opening",
+	"#1304 17 Dec: #2539 miners' jobs by uniform and badge": "station_cards",
+	"#1304 17 Dec: #2531 / #2532 far-side and middle marks on the ship": "fitting_on_ship",
+	"#1304 17 Dec: #2565 landing gear and real gun models": "base_ship",
+	"#1304 17 Dec: #2542 / #2543 the dig ends, one story for leaving a level": "carrier_dig",
+	"#1304 17 Dec: #2540 the ALARM plate explains the chime": "alarm",
+	"#1304 18 Dec: #2566 each shaft's cost and gain clear from its lines": "shaft_choice",
+	"#1304 18 Dec: #2589 the Logbook billboard reads from the seat": "station_opening",
+	"#1304 18 Dec: #2548 a spoken remark during a run": "remark",
+	"#1304 18 Dec: #1614 dynamic resolution softens, never zooms": "render_scale",
 }
 
 ## Steps kept from the 30 Nov list (#1541) under their ids, so marks already
@@ -190,6 +203,33 @@ func test_the_pulled_marks_of_kept_steps_still_load() -> String:
 		if not kept and session.marks.has(id):
 			return "retired %s took a mark" % id
 	return "" if taken == 6 else "%d marks came back, want 6" % taken
+
+
+func test_the_steps_for_the_remark_and_the_render_scale_are_there() -> String:
+	var g6: Checklist = _g6()
+	for id: String in ["remark", "render_scale"]:
+		if g6.step(id) == null:
+			return "g6.json has no %s step" % id
+	return ""
+
+
+## The words area has room for `text_lines` lines: the heading, what to do, what
+## to look for, the mark and the tally. Anything longer runs into the buttons.
+func test_every_step_fits_the_boards_words_area() -> String:
+	var board: ChecklistBoard = ChecklistBoard.new()
+	var font: Font = ThemeDB.fallback_font
+	var page: ChecklistPageModel = ChecklistPageModel.new(ChecklistSession.new(_g6()))
+	var problem: String = "" if board.spec.error == "" else board.spec.error
+	for index: int in page.session.checklist.steps.size():
+		page.show_step(index)
+		var tall: float = font.get_multiline_string_size("\n".join(page.page_lines(false)), HORIZONTAL_ALIGNMENT_LEFT,
+			board.text_label.width, board.spec.text_font).y
+		var lines: int = roundi(tall / font.get_height(board.spec.text_font))
+		if lines > board.spec.text_lines and problem == "":
+			problem = "step %s takes %d lines on the board, room for %d" % [page.current_step().id, lines,
+				board.spec.text_lines]
+	board.free()
+	return problem
 
 
 func test_no_step_names_the_original_games() -> String:
