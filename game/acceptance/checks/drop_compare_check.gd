@@ -15,12 +15,21 @@ extends RefCounted
 ## row is that drop's rolled number against that slot's, and when it closed
 ## once the drop was taken. It reads after the flight and changes nothing, so
 ## the simulation never notices (the step's `final_hash`).
+##
+## `drop_compare_ring` (#2608, LOT-4) is for a flight with two guns in range,
+## `two_guns.replay` in the `drop_compare_two` step. At each of the step's
+## screenshot ticks at least two primaries must float within the pop-up's open
+## distance, and the ring the scene drew must be on the nearest one, which the
+## pop-up names, and not on another.
 
 const CHECK: String = "drop_compare"
+const RING_CHECK: String = "drop_compare_ring"
+## How far the drawn ring's middle may be from its gun, metres: rounding only.
+const RING_SLACK_M: float = 0.1
 
 
 static func judges() -> Dictionary[String, Callable]:
-	return {CHECK: _judge}
+	return {CHECK: _judge, RING_CHECK: _judge_ring}
 
 
 static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
@@ -36,6 +45,76 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	measurements["openings"] = "; ".join(shown)
 	measurements["closings"] = ", ".join(PackedStringArray(compare.closings))
 	return judge(Replay.load_file(step.replay_path), compare.openings, compare.closings, compare.look)
+
+
+static func _judge_ring(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	if not runner.flown():
+		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
+	var combat: CombatWiring = runner.main.get("combat") as CombatWiring
+	if combat == null:
+		return [AcceptanceReport.RESULT_FAIL, "the scene has no combat wiring"]
+	var verdict: Array = judge_ring(Replay.load_file(step.replay_path), step.screenshot_ticks, combat.drop_compare)
+	measurements["rings"] = verdict[1]
+	return verdict
+
+
+## [result, why] for the ring `compare` was drawn with at each of `ticks`,
+## against the guns `replay` has floating then.
+static func judge_ring(replay: Replay, ticks: Array[int], compare: DropCompare) -> Array:
+	if ticks.is_empty():
+		return [AcceptanceReport.RESULT_FAIL, "the step names no screenshot tick to read the ring at"]
+	var said: PackedStringArray = []
+	for tick: int in ticks:
+		var flown: Array = flown_to(replay, tick)
+		if flown[0] == null:
+			return [AcceptanceReport.RESULT_FAIL, flown[1]]
+		var sim: Sim = flown[0]
+		var guns: Array[SalvageItem] = primaries_near(sim, compare.look.numbers["open_distance_m"])
+		if guns.size() < 2:
+			return [AcceptanceReport.RESULT_FAIL, "at tick %d %d primaries float in range, wanted two" % [tick, guns.size()]]
+		var named: String = ""
+		for opening: Dictionary in compare.openings:
+			if int(opening["tick"]) <= tick:
+				named = opening["part_id"]
+		if named != guns[0].part_id:
+			return [AcceptanceReport.RESULT_FAIL, "at tick %d the pop-up names '%s', the nearest gun is %s" % [
+				tick, named, guns[0].part_id]]
+		if not compare.rings.has(tick):
+			return [AcceptanceReport.RESULT_FAIL, "at tick %d no gun wore a ring" % tick]
+		var ring: Vector3 = compare.rings[tick]
+		for index: int in guns.size():
+			var on_it: bool = ring.distance_to(guns[index].position) <= RING_SLACK_M
+			if on_it != (index == 0):
+				return [AcceptanceReport.RESULT_FAIL, "at tick %d the ring is %.2f m from the %s, the pop-up names the %s" % [
+					tick, ring.distance_to(guns[index].position), guns[index].part_id, named]]
+		said.append("tick %d: ring on the %s, %d guns in range" % [tick, named, guns.size()])
+	return [AcceptanceReport.RESULT_PASS, "; ".join(said)]
+
+
+## [sim, ""] with `replay` flown to `tick`, or [null, why not].
+static func flown_to(replay: Replay, tick: int) -> Array:
+	if replay.error != "":
+		return [null, "the step's replay: %s" % replay.error]
+	var frames: Array[Array] = replay.frames
+	replay.frames = frames.slice(0, tick)
+	var sim: Sim = replay.run()
+	replay.frames = frames
+	if sim == null:
+		return [null, "the step's replay: %s" % replay.run_error]
+	return [sim, ""] if sim.tick == tick else [null, "the replay never reached tick %d" % tick]
+
+
+## The primaries floating within `reach` metres of the first ship, nearest first.
+static func primaries_near(sim: Sim, reach: float) -> Array[SalvageItem]:
+	var from: Vector3 = sim.ships[0].position
+	var found: Array[SalvageItem] = []
+	for item: SalvageItem in sim.salvage:
+		var weapon: WeaponDef = sim.part(item.part_id)
+		if weapon != null and weapon.slot_kind == WeaponDef.SLOT_PRIMARY and item.position.distance_to(from) <= reach:
+			found.append(item)
+	found.sort_custom(func(a: SalvageItem, b: SalvageItem) -> bool:
+		return a.position.distance_to(from) < b.position.distance_to(from))
+	return found
 
 
 ## [result, why] for the pop-up's `openings` and `closings` against `replay`

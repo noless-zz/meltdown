@@ -111,6 +111,13 @@
 			"screenshot_at_ticks": [80]
 		},
 		{
+			"id": "drop_compare_two",
+			"replay": "res://acceptance/replays/two_guns.replay",
+			"checks": ["final_hash", "no_script_errors", "drop_compare", "drop_compare_ring"],
+			"expected_hash": 2965734686,
+			"screenshot_at_ticks": [318]
+		},
+		{
 			"id": "remark",
 			"replay": "res://acceptance/replays/bot_test_tunnel.replay",
 			"checks": ["final_hash", "no_script_errors", "remark"],
