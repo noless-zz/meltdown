@@ -1,0 +1,12 @@
+{
+	"steps": [
+		{
+			"id": "hazards_look",
+			"seed": 506,
+			"replay": "res://acceptance/replays/hazards_look.replay",
+			"checks": ["final_hash", "level_hash", "no_script_errors", "hazards_look"],
+			"expected_hash": 3438864335,
+			"expected_level_hash": 4045615053
+		}
+	]
+}

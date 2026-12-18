@@ -39,7 +39,7 @@ const NOTHING_TO_TAKE_WITH: String = "nothing to take it with"
 ## The checks that ask for named screenshots (`take_named`); a step listing one
 ## gets a mirror in an XR session, as a step with screenshot ticks does.
 const NAMED_SHOT_CHECKS: Array[String] = ["control_label_poses", "end_summary_scene", "end_screen_lists",
-	"exit_iris", "checklist_board"]
+	"exit_iris", "checklist_board", "hazards_look"]
 
 ## Returns the Image to save, or a String saying why there is none. Tests
 ## pass their own; `live()` reads the main viewport.
