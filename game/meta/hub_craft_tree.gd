@@ -55,7 +55,8 @@ static func rows(model: HubModel, ahead: Dictionary = {}) -> Array[Dictionary]:
 
 ## Everything about the tree that only a profile change can change (#1568):
 ## {"order", "placed" (`positions`), "states", "icons" and "branches" by node,
-## "needs": [need, id] per edge, "low" and "high": the outer nodes' x}. A stick
+## "needs": [need, id] per edge, "low" and "high": the outer nodes' x, "reach":
+## each branch's outer nodes' x (left, right)}. A stick
 ## step reuses it (`HubText` keeps it until a press or a new opening), so the
 ## step only moves the selection, the lit edges and the window.
 static func layout_of(model: HubModel) -> Dictionary:
@@ -65,6 +66,7 @@ static func layout_of(model: HubModel) -> Dictionary:
 	var states: Dictionary[String, String] = {}
 	var icons: Dictionary[String, Dictionary] = {}
 	var branches: Dictionary[String, String] = {}
+	var reach: Dictionary[String, Vector2] = {}
 	var low: float = INF
 	var high: float = -INF
 	for id: String in ids:
@@ -73,12 +75,14 @@ static func layout_of(model: HubModel) -> Dictionary:
 		branches[id] = model.tree.get_upgrade(id).branch
 		low = minf(low, placed[id].x)
 		high = maxf(high, placed[id].x)
+		var ends: Vector2 = reach.get(branches[id], Vector2(INF, -INF))
+		reach[branches[id]] = Vector2(minf(ends.x, placed[id].x), maxf(ends.y, placed[id].x))
 	var needs: Array[Array] = []
 	for upgrade: UpgradeDef in model.tree.upgrades:
 		for need: String in upgrade.requires:
 			needs.append([need, upgrade.id])
 	return {"order": ids, "placed": placed, "states": states, "icons": icons, "branches": branches,
-		"needs": needs, "low": low, "high": high}
+		"needs": needs, "low": low, "high": high, "reach": reach}
 
 
 ## Where the window's middle sits in tree metres, with node `selected` in view,
@@ -131,24 +135,35 @@ static func drawing(model: HubModel, rows: Array[Dictionary], selected: int, win
 	if laid.is_empty():
 		laid = layout_of(model)
 	var chosen: String = selected_node(rows, selected)
-	var placed: Dictionary[String, Vector2] = on_face(model, chosen if window_on == null else str(window_on), laid)
+	var middle: float = window_middle(model, chosen if window_on == null else str(window_on), laid)
+	var placed: Dictionary[String, Vector2] = laid["placed"]  # In tree metres: only what the window shows is moved (#2509).
+	var node_icons: Dictionary[String, Dictionary] = laid["icons"]
+	var states: Dictionary[String, String] = laid["states"]
+	var branches: Dictionary[String, String] = laid["branches"]
 	var half: float = layout.window_m * 0.5
 	var nodes: Array[Dictionary] = []
 	for id: String in laid["order"]:
-		if absf(placed[id].x) <= half + 0.0001:
-			nodes.append({"id": id, "at": placed[id], "icon": laid["icons"][id], "state": laid["states"][id],
-				"selected": id == chosen, "branch": laid["branches"][id]})
+		var at: Vector2 = Vector2(placed[id].x - middle, placed[id].y)
+		if absf(at.x) <= half + 0.0001:
+			nodes.append({"id": id, "at": at, "icon": node_icons[id], "state": states[id],
+				"selected": id == chosen, "branch": branches[id]})
 	var edges: Array[Dictionary] = []
 	for pair: Array in laid["needs"]:
-		var cut: Array = _clip(placed[pair[0]], placed[pair[1]], half)
+		var need: Vector2 = placed[pair[0]]
+		var unlocked: Vector2 = placed[pair[1]]
+		var cut: Array = _clip(Vector2(need.x - middle, need.y), Vector2(unlocked.x - middle, unlocked.y), half)
 		if not cut.is_empty():
 			edges.append({"from": cut[0], "to": cut[1], "lit": chosen in pair, "ends": pair})
 	var icons: Array[Dictionary] = []
 	for row: Dictionary in rows:
 		icons.append(row.get("icon", {}))
+	var reach: Dictionary[String, Vector2] = {}
+	for branch: String in (laid["reach"] as Dictionary):
+		var ends: Vector2 = laid["reach"][branch]
+		reach[branch] = Vector2(ends.x - middle, ends.y - middle)
 	return {"kind": "tree", "nodes": nodes, "edges": edges, "node_size_m": layout.node_size_m,
 		"edge_width_m": layout.edge_width_m, "text_floor_m": layout.text_floor_m, "row_icons": icons,
-		"bands": HubTreeCaption.bands(model, placed, half), "caption": _caption(model, chosen, captions) if chosen != "" else HubTreeCaption.of_row(rows, selected)}
+		"bands": HubTreeCaption.bands_of(model, reach, half), "caption": _caption(model, chosen, captions) if chosen != "" else HubTreeCaption.of_row(rows, selected)}
 
 
 ## Node `id`'s caption from `captions`, or worked out and put there.

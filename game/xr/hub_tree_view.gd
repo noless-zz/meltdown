@@ -248,9 +248,8 @@ func _edge(from: Vector2, to: Vector2, width: float, lit: bool) -> void:
 		_drawn.add_child(bar)
 	bar.material_override = HubFlat.material(color)
 	_bars.append(bar)
-	bar.position = Vector3(middle.x, middle.y, EDGE_Z_M)
-	bar.scale = Vector3(length, width, HubIcon.THICK_M)
-	bar.rotation.z = (to - from).angle()
+	var turned: Basis = Basis(Vector3.BACK, (to - from).angle())  # Set at once: each part set alone moves the bar again.
+	bar.transform = Transform3D(turned.scaled_local(Vector3(length, width, HubIcon.THICK_M)), Vector3(middle.x, middle.y, EDGE_Z_M))
 	edge_count += 1
 	lit_edges += 1 if lit else 0
 

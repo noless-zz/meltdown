@@ -71,6 +71,7 @@ var _drawn_middle: float = NAN
 ## The rows `HubTextRows.listed` last made from a kept set: [the set, the
 ## selection, the rows]. Kept while both hold; a renewed set is a new array.
 var _listed: Array = [null, -1, null]
+var _owners: HubRowOwners = null
 
 
 ## The rows listed last and their selectable indexes (`HubTextRows.selectable`),
@@ -85,6 +86,7 @@ var _scrolled: Array = [null, -1, -1]
 ## Reads everything afresh on the next ask.
 func forget() -> void:
 	_listed = [null, -1, null]
+	_owners = null
 	_drop_drawn()
 	_drop_ahead()
 	_rows.clear()
@@ -195,6 +197,13 @@ func listed_from(all: Array[Dictionary], row: int) -> Variant:
 	return _listed[2] if is_same(_listed[0], all) and int(_listed[1]) == row else null
 
 
+## Which rows of kept set `all` own which details, worked out once per set (#2509).
+func owners_of(all: Array[Dictionary]) -> HubRowOwners:
+	if _owners == null or not _owners.of(all):
+		_owners = HubRowOwners.new(all)
+	return _owners
+
+
 func keep_listed(all: Array[Dictionary], row: int, listed: Array[Dictionary]) -> void:
 	_listed = [all, row, listed]
 
@@ -248,4 +257,4 @@ func renewing() -> bool:
 
 
 static func _key(station: String, fit_slot: String, locker: bool) -> String:
-	return "%s|%s|%s" % [station, fit_slot, locker]
+	return station + "|" + fit_slot + ("|true" if locker else "|false")  # A step asks many times: no format string (#2509).
