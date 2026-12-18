@@ -109,6 +109,45 @@ func _dressed_problem(id: String, scene: Node3D, before: Dictionary) -> String:
 	return "" if count == DRESSED[id] else "the %s scene dresses %d boxes, expected %d" % [id, count, DRESSED[id]]
 
 
+## What the test above cannot see, as it compares with an earlier frame of the
+## same code: without a base picture each box is drawn with a plain material in
+## the colour its look file gives it, never with the pack's shader.
+func test_without_base_pictures_every_box_is_plain_in_its_own_colour() -> String:
+	Skins.apply(Skins.DEFAULT_ID)
+	var scenes: Dictionary[String, Node3D] = _scenes()
+	var problem: String = ""
+	# `swap` between them, so a box that was dressed is seen taking it off.
+	for pack: String in [Skins.DEFAULT_ID, "tint", "swap", Skins.DEFAULT_ID, "swap", "tint"]:
+		var failed: String = Skins.apply(pack, FIXTURES)
+		if problem == "":
+			problem = failed
+		for id: String in scenes:
+			_frame(scenes[id])
+			if problem == "" and pack != "swap":
+				problem = _plain_problem(id, scenes[id], pack)
+	_free_all(scenes)
+	return problem
+
+
+func _plain_problem(id: String, scene: Node3D, pack: String) -> String:
+	var look: Dictionary = EndScreenSceneLook.load_file() if id == "end" else DigScene.load_file()
+	var count: int = 0
+	for node: Node in _drawn(scene):
+		var kind: String = _kind(node)
+		if not WORN.has(kind):
+			continue
+		count += 1
+		var key: String = "wall_color"
+		if id == "end" and WORN[kind] == Skins.BASE_FLOOR_TARGET:
+			key = "pool_color" if kind == "Pool" else "floor_color"
+		var plain: StandardMaterial3D = _material_of(node) as StandardMaterial3D
+		if plain == null:
+			return "under %s the %s scene's %s is not drawn with its plain material" % [pack, id, kind]
+		if not plain.albedo_color.is_equal_approx(look[key]) or plain.albedo_texture != null:
+			return "under %s the %s scene's %s is not its own %s" % [pack, id, kind, key]
+	return "" if count == DRESSED[id] else "the %s scene has %d boxes to check, expected %d" % [id, count, DRESSED[id]]
+
+
 ## `tint` gives the base only colour values: the rooms keep their own look.
 func test_a_pack_without_base_pictures_changes_nothing() -> String:
 	Skins.apply(Skins.DEFAULT_ID)
