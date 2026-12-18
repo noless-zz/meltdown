@@ -151,10 +151,33 @@ func test_a_refusal_takes_the_titles_line_off_the_picture() -> String:
 	return _done(stations, "")
 
 
+## `hub_card_lay.gd` lays the card's rows since #2489, so it is scanned with the card (#2534).
+const PICTURE_FILES: Array[String] = ["res://xr/hub_tree_picture.gd", "res://xr/hub_item_card_view.gd",
+	"res://xr/hub_card_lay.gd", "res://xr/hub_tree_look.gd", "res://xr/hub_tree_paint.gd", "res://xr/hub_station_template.gd"]
+
+
 func test_the_picture_writes_nothing_and_names_no_meta_class() -> String:
-	for path: String in ["res://xr/hub_tree_picture.gd", "res://xr/hub_item_card_view.gd", "res://xr/hub_tree_look.gd",
-			"res://xr/hub_tree_paint.gd", "res://xr/hub_station_template.gd"]:
-		var source: String = FileAccess.get_file_as_string(path)
+	return _picture_scan(_sources(PICTURE_FILES))
+
+
+func test_the_picture_scan_catches_a_banned_word_in_the_lay_file() -> String:
+	var sources: Dictionary = _sources(PICTURE_FILES)
+	sources["res://xr/hub_card_lay.gd"] += "\nvar slipped: Variant = HubText\n"
+	if not _picture_scan(sources).contains("hub_card_lay.gd names HubText"):
+		return "a lay file naming HubText passed the scan: \"%s\"" % _picture_scan(sources)
+	return ""
+
+
+static func _sources(paths: Array[String]) -> Dictionary:
+	var sources: Dictionary = {}
+	for path: String in paths:
+		sources[path] = FileAccess.get_file_as_string(path)
+	return sources
+
+
+static func _picture_scan(sources: Dictionary) -> String:
+	for path: String in sources:
+		var source: String = sources[path]
 		for banned: String in ["Profile", "Fitting.", "ComfortSettings", "Input.", "HubModel", "HubCraftTree", "HubText"]:
 			if source.find(banned) >= 0:
 				return "%s names %s" % [path, banned]

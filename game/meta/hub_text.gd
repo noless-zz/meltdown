@@ -177,9 +177,9 @@ func rows() -> Array[Dictionary]:
 	return HubTextRows.listed(self)
 
 
-## Indexes into `rows()` of the selectable rows.
+## Indexes into `rows()` of the selectable rows (`HubTextKeep.selectable`).
 func _selectable() -> Array[int]:
-	return HubTextRows.selectable(rows())
+	return keep.selectable(rows())
 
 
 ## Selects the first selectable row and shows the top of the rows.

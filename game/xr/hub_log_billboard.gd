@@ -4,7 +4,9 @@ extends Node3D
 ## The Logbook as one big static billboard on the base's wall (#1773, part 6
 ## of #1757; CRW-2, ARC-4; the owner: "Same log can be a static big billboard
 ## on wall with all info"). It hangs on the room's `log_billboard` prop, on the
-## face towards the room, sized to that face: the title on top, every counter
+## face towards the room, sized to that face or to its look's own larger face
+## on a backing (#2589, so its letters read from the seat and every place
+## preset 1 reaches, `HubLogBillboardReading`): the title on top, every counter
 ## as a gauge (`HubLogFigure`: icon, number, caption, and a part's bar) with a
 ## part's words ("2 of 8 runs") on its caption's line, and while every counter
 ## is 0 the empty logbook's note underneath. Nothing on it is selected,
@@ -20,8 +22,9 @@ const TITLE: String = "Title"
 const NOTE: String = "Note"
 const PART: String = "Part"
 const GAUGE_PREFIX: String = "Gauge_"
+const BACKING: String = "Backing"
 
-## The face's width and height, metres: the prop's face towards the room.
+## The face's width and height, metres: the prop's face towards the room, or the look's own.
 var face_m: Vector2 = Vector2.ZERO
 ## The `log_board()` data drawn now; {} before the first.
 var shown: Dictionary = {}
@@ -82,6 +85,19 @@ func place(size: Vector3, prop_at: Transform3D) -> void:
 	face_m = Vector2(size.z if thin == 0 else size.x, size.y)
 	transform = Transform3D(Basis.looking_at(-normal, Vector3.UP),
 		normal * (size[thin] * 0.5 + float(_look["lift_m"])))
+	var own: Vector2 = Vector2(float(_look.get("face_width_m", 0.0)), float(_look.get("face_height_m", 0.0)))
+	if own.x <= 0.0 or own.y <= 0.0:
+		return
+	# A face larger than the prop's stands on its own backing, in the screens' colour, from the prop's face to
+	# just behind its own (#2589), so what runs along the wall there passes inside the backing.
+	face_m = own
+	var out: float = _look.get("face_out_m", 0.0)
+	_face.position = Vector3(float(_look.get("face_along_m", 0.0)), float(_look.get("face_up_m", 0.0)), out)
+	var lift: float = _look["lift_m"]
+	var depth: float = out + lift * 0.8
+	var backing: MeshInstance3D = HubFlat.box(Vector3(_face.position.x, _face.position.y, -lift + depth * 0.5),
+		Vector3(own.x, own.y, depth), _screen["screen_color"], _layers, BACKING)
+	add_child(backing)
 
 
 ## Draws `board` (`HubLogFigures.billboard`'s data); the same data again draws nothing new.
@@ -171,25 +187,61 @@ func _gauges(items: Array, box: Rect2) -> void:
 	var lines: int = ceili(float(items.size()) / float(columns))
 	var height: float = box.size.y / float(lines)
 	var icon_m: float = (height - gap * 3.0) * float(_look["icon_share"])
-	for i: int in items.size():
-		var line: int = i / columns
-		var across: int = mini(columns, items.size() - line * columns)  # A short last line shares its width.
-		var width: float = box.size.x / float(across)
-		var item: Dictionary = (items[i] as Dictionary).duplicate()
-		item["tile_m"] = Vector2(width, height)
-		item["gap_m"] = gap
-		item["icon_m"] = minf(icon_m, width * 0.4)
-		item["figure_font_size"] = int(_look["figure_font_size"])
-		item["caption_font_size"] = int(_look["caption_font_size"])
-		item["bar_m"] = _look["bar_height_m"]
-		var spot: Node3D = Node3D.new()
-		spot.name = "%s%d" % [GAUGE_PREFIX, i]
-		spot.position = Vector3(box.position.x + width * (float(i % columns) + 0.5),
-			box.end.y - height * (float(line) + 0.5), 0.0)
-		_face.add_child(spot)
-		HubLogFigure.fill(spot, item, _icons, _screen, _layers)
-		if str(item.get("part", "")) != "":
-			_part(spot, item)
+	for line: int in lines:
+		var first: int = line * columns
+		var across: int = mini(columns, items.size() - first)  # A short last line shares its width.
+		var widths: Array[float] = line_widths(items.slice(first, first + across), box.size.x, icon_m)
+		var x: float = box.position.x
+		for k: int in across:
+			var i: int = first + k
+			var width: float = widths[k]
+			var item: Dictionary = (items[i] as Dictionary).duplicate()
+			item["tile_m"] = Vector2(width, height)
+			item["gap_m"] = gap
+			item["icon_m"] = minf(icon_m, width * 0.4)
+			item["figure_font_size"] = int(_look["figure_font_size"])
+			item["caption_font_size"] = int(_look["caption_font_size"])
+			item["bar_m"] = _look["bar_height_m"]
+			var spot: Node3D = Node3D.new()
+			spot.name = "%s%d" % [GAUGE_PREFIX, i]
+			spot.position = Vector3(x + width * 0.5, box.end.y - height * (float(line) + 0.5), 0.0)
+			x += width
+			_face.add_child(spot)
+			HubLogFigure.fill(spot, item, _icons, _screen, _layers)
+			if str(item.get("part", "")) != "":
+				_part(spot, item)
+
+
+## The widths of one line's gauges `items` sharing `width`: each gets what its
+## icon and words need, and the rest is shared out evenly, so a gauge carrying
+## a part's words ("2 of 8 runs") takes room its plain neighbour does not use
+## (#2589: the letters grew to read from the seat and the places). When the
+## line cannot hold what they need, they share it evenly and `problem` names
+## the words that run past.
+func line_widths(items: Array, width: float, icon_m: float) -> Array[float]:
+	var needs: Array[float] = []
+	var total: float = 0.0
+	for item: Dictionary in items:
+		needs.append(gauge_need(item, icon_m))
+		total += needs[-1]
+	var out: Array[float] = []
+	for need: float in needs:
+		out.append(need + (width - total) / float(items.size()) if total <= width else width / float(items.size()))
+	return out
+
+
+## The width gauge `item` needs at this look: its plate's gaps, its icon and
+## the wider of its number (with the least bar, when it has one) and its
+## caption (with its part's words).
+func gauge_need(item: Dictionary, icon_m: float) -> float:
+	var gap: float = _look["gap_m"]
+	var figure: float = HubCardWords.width(str(item.get("figure", "")), _screen, int(_look["figure_font_size"]))
+	if float(item.get("fill", -1.0)) >= 0.0:
+		figure += gap * 3.0 + HubLogFigure.LEAST_BAR_M  # The bar starts two gaps on and ends one short of the edge.
+	var caption: float = HubCardWords.width(str(item.get("caption", "")), _screen, int(_look["caption_font_size"]))
+	if str(item.get("part", "")) != "":
+		caption += gap * 2.0 + HubCardWords.width(str(item["part"]), _screen, int(_look["part_font_size"]))
+	return gap * 4.0 + icon_m + maxf(figure, caption)
 
 
 ## A part's words on its caption's line, after the caption.

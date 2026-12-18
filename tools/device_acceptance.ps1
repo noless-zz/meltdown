@@ -8,8 +8,8 @@ The headset half of the device acceptance workflow
 the newest `main` build from the main-latest release after checking its
 checksum, keeps the headset awake, starts the game with the acceptance intent
 extra, waits for the runner's exit line in the log, and writes the reports,
-screenshots and device log to -OutDir with a result.json (see
-acceptance_common.ps1).
+screenshots, the steps' own pictures (pictures/, #2533) and device log to
+-OutDir with a result.json (see acceptance_common.ps1).
 
 After an adb drop (the headset resets its USB, #1436) it waits for the
 headset to come back on cable or Wi-Fi before deciding anything, and at the
@@ -240,6 +240,14 @@ if ($foregroundShots -eq 0) {
 }
 $outcome = Get-HeadsetOutcome -Lines $godotLines -ExitCode $exitCode -Dropped $dropped -Crashed $crashed `
 	-Package $package -OutDir $OutDir -Suite $Suite -TimeoutSeconds $TimeoutSeconds -ReconnectSeconds $ReconnectSeconds
+# Before the next run clears them (#2533); a dropped headset is not there to ask.
+$pictures = [pscustomobject]@{ Copied = @(); Loose = @(); Problems = @() }
+if (-not $dropped) {
+	$pictures = Copy-HeadsetPictures -Package $package -OutDir $OutDir -Reports $outcome.Reports
+}
+foreach ($problem in $pictures.Problems) {
+	$script:warnings.Add($problem)
+}
 if ($recording) {
 	$stepRows = @()
 	if ($progress) {
@@ -251,5 +259,9 @@ if ($recording) {
 $table = $null
 if ($outcome.Reports.Count -gt 0) {
 	$table = Format-ResultTable @([pscustomobject]@{ target = 'headset'; status = $outcome.Status; reason = $outcome.Reason; suites = $outcome.Reports })
+}
+$pictureLines = Format-PictureLines -Done $pictures -OutDir $OutDir
+if ($pictureLines.Count -gt 0) {
+	$table = @($table | Where-Object { $null -ne $_ }) + @('') + $pictureLines
 }
 Stop-Run $outcome.Status $outcome.Reason $outcome.Reports $table

@@ -1,14 +1,19 @@
 {
-	"margin_m": 0.04,
+	"margin_m": 0.05,
 	"lift_m": 0.006,
 	"pixel_size": 0.0025,
 	"columns": 2,
 	"gap_m": 0.02,
-	"icon_share": 0.75,
-	"title_font_size": 36,
-	"figure_font_size": 36,
-	"caption_font_size": 24,
-	"part_font_size": 20,
-	"note_font_size": 22,
-	"bar_height_m": 0.024
+	"icon_share": 0.55,
+	"title_font_size": 66,
+	"figure_font_size": 63,
+	"caption_font_size": 63,
+	"part_font_size": 63,
+	"note_font_size": 63,
+	"bar_height_m": 0.04,
+	"face_width_m": 2.6,
+	"face_height_m": 2.6,
+	"face_along_m": -0.33,
+	"face_up_m": 0.05,
+	"face_out_m": 0.14
 }

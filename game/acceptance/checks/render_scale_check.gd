@@ -14,10 +14,12 @@ extends RefCounted
 ## the same on every machine; whether a lowered scale is visible stays a
 ## headset check.
 ##
-## The shipped file has scaling off (#1503: on the Quest a lowered scale
-## magnified the picture). While it is off the same script must leave the
-## scale at exactly 1.0 on every frame, so the step guards that nothing lowers
-## the picture until a device step proves scaling safe.
+## With scaling off in the file the same script must leave the scale at
+## exactly 1.0 on every frame.
+##
+## The step also fails when the zoom of #1503 could come back (#1614): the
+## OpenXR Vendors plugin's own dynamic resolution is on, or the headset's
+## viewport has a 3D scale other than 1.0 (`RenderRegion` says why).
 
 const CHECK: String = "render_scale"
 const HZ: float = 90.0
@@ -32,11 +34,25 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(_step: AcceptanceStep, _runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	var in_tree: bool = runner != null and runner.main != null and runner.main.is_inside_tree()
+	var zoom: String = zoom_risk(bool(ProjectSettings.get_setting(RenderRegion.PLUGIN_SETTING, true)),
+		runner.main.get_viewport() if in_tree else null)
+	if zoom != "":
+		return [AcceptanceReport.RESULT_FAIL, zoom]
 	var scripted: Array = judge_table(RenderScaleTable.DEFAULT_FILE, measurements)
 	var live: Array = judge_samples(RenderScaler.recent, RenderScaleTable.load_file(), measurements)
 	var failed: bool = scripted[0] == AcceptanceReport.RESULT_FAIL or live[0] == AcceptanceReport.RESULT_FAIL
 	return [AcceptanceReport.RESULT_FAIL if failed else scripted[0], "%s; %s" % [scripted[1], live[1]]]
+
+
+## Why a lowered scale could magnify the headset's picture, or "".
+static func zoom_risk(plugin_scales: bool, viewport: Viewport) -> String:
+	if plugin_scales:
+		return "%s is on: the plugin moves the render region under the scaler" % RenderRegion.PLUGIN_SETTING
+	if viewport != null and viewport.use_xr and viewport.scaling_3d_scale != 1.0:
+		return "the headset viewport's scaling_3d_scale is %.3f, which magnifies the picture" % viewport.scaling_3d_scale
+	return ""
 
 
 ## [result, message] for the headset frames the scaler was fed before the

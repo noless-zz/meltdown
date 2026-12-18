@@ -19,6 +19,9 @@ game/meta/build_info.tres
 *.x86_64
 *.exe
 
+# Voice clips and pictures pulled by tools/pull_remarks.ps1
+/remarks/
+
 # Secrets
 *.keystore
 *.jks

@@ -10,11 +10,13 @@ extends RefCounted
 
 ## Maps raw values through the comfort filter to the input ticks fly until the next frame.
 static func apply_controls(main: MainScene, values: Dictionary) -> void:
+	ViewPartTimes.begin()  # The controls were sampled before this; their cost stays in the rest.
 	var dev_menu: DevMenuWiring = main.dev_menu
 	var flight_test: FlightTestWiring = main.flight_test
 	var destroyed: DestroyedWiring = main.destroyed
 	var session: LocalSession = main.session
 	values = main.hub.read(destroyed.escape.read(main.checklist.read(dev_menu.read(values))))  # An open menu or panel takes the controls.
+	values = main.remarks.read(values)  # The remark chord's stick clicks fly nothing (#2548).
 	values = main.voice.hold(values, main.scheme.is_gripped())  # Grips held to talk in co-op fly nothing (#2310).
 	var buttons: Dictionary = flight_test.read_buttons(values.get("buttons", {}), ResetHold.is_held(values))
 	if main.comfort.read_label_button(buttons):
@@ -25,6 +27,7 @@ static func apply_controls(main: MainScene, values: Dictionary) -> void:
 	var held: bool = ShipHold.is_held(dev_menu, flight_test, session, destroyed) or main.hub.alpha() > 0.0  # Also while the mine fades in (#1396).
 	var input: ShipInput = main.combat.slot_input(flight_test.held(main.scheme.map_values(main.mapping, values)), values, main.mapping, session, held)  # #1263.
 	main.comfort.hand_input(input, session.current_ship().orientation, main.reset_hold.reset_due(), held)
+	ViewPartTimes.lap(&"controls")
 
 
 ## Runs the simulation for one frame and moves the rig to the ship.
@@ -49,6 +52,7 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 	else:
 		main.session.advance(0.0 if hub.is_open() else delta_seconds)  # Nothing flies behind the hub (#1171).
 		end_one_tick_if_flown(main)
+	ViewPartTimes.begin()  # The ticks are the report's simulation part (#2583).
 	# A paused view holds still (CMF-8), shake included.
 	comfort.advance_hit_shake(0.0 if main.session.paused else delta_seconds)
 	var held: bool = main.level_build_held  # A shaft confirm's level is built a frame after it, behind the dark (#1980).
@@ -60,19 +64,27 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 	if main.fade_overlay != null: main.fade_overlay.set_alpha(LevelChange.fade_alpha(main.reset_hold, destroyed, dev_menu, hub, main.level_build_held))
 	# Read after a restart, which replaces the session.
 	var session: LocalSession = main.session
+	ViewPartTimes.lap(&"level_change")
 	main.boost_haptics.follow(session, main.mapping, main._xr_running, ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # #170, #1611.
 	main.place_rig()
+	ViewPartTimes.lap(&"place_rig")
 	main.vignette.update(comfort, session, delta_seconds, main.get_node_or_null("XRRig"), hub.walk_motion())  # View only (ARC-3).
 	ClimbViewPanel.update_on(comfort.cockpit_frame, comfort.preset, ClimbView.flown_lift(session.replay), ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # View only (#1777).
 	flight_test.update(delta_seconds, session.paused)
 	main.break_prompt.update(delta_seconds, BreakPromptWiring.is_flying(session, flight_test, destroyed), main._xr_running)
+	ViewPartTimes.lap(&"comfort_views")
 	main.combat.update(session, main.get_node_or_null("XRRig/Camera") as Node3D, main.status_panel, delta_seconds, hub.is_open(), main.level_start.run)
+	ViewPartTimes.begin()  # `combat.update` laps its own parts.
 	main.voice.update(session)
+	main.remarks.update(session, RemarkWiring.level_text(main.level_start), dev_menu.where.place())  # View only (ARC-3).
 	main.away.update(session)
 	main.get_node("XRRig").pickup_hint = main.pickup_hint.is_due(session.current_ship(), session.current_salvage())  # View only.
+	ViewPartTimes.lap(&"voice_and_hints")
 	main.map.update(session, delta_seconds, comfort.shared_click_hold(), comfort.number)  # Effects by preset (#1996).
+	ViewPartTimes.lap(&"map")
 	main.meltdown.update(session, main.status_panel)
 	main.update_status_panel(delta_seconds)
+	ViewPartTimes.lap(&"status_panel")
 
 
 ## Runs after every `session.advance`. The ticks' wall impacts reach the hit

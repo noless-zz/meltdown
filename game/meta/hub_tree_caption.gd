@@ -77,6 +77,13 @@ static func bands(model: HubModel, placed: Dictionary[String, Vector2], half: fl
 		var branch: String = model.tree.get_upgrade(id).branch
 		var x: float = placed[id].x
 		reach[branch] = Vector2(minf(reach[branch].x, x), maxf(reach[branch].y, x)) if reach.has(branch) else Vector2(x, x)
+	return bands_of(model, reach, half)
+
+
+## `bands` from each branch's outer nodes' x on the face, `reach` (left, right):
+## the tree's layout keeps them (`HubCraftTree.layout_of`), so a scroll asks no
+## node for its branch (#2509).
+static func bands_of(model: HubModel, reach: Dictionary[String, Vector2], half: float) -> Array[Dictionary]:
 	var side: float = model.config.craft_tree.column_step_m * 0.5
 	var out: Array[Dictionary] = []
 	for branch: String in UpgradeDef.BRANCHES:

@@ -244,6 +244,22 @@ static func show_level(world: Node3D, level: LevelDef) -> LevelView:
 	return view
 
 
+## What `world` draws for its level, in words for a log or a step message
+## (#2587): the test tunnel, a level's drawing, both, or neither.
+static func shown(world: Node) -> String:
+	if world == null:
+		return "no scene"
+	var tunnel: bool = world.get_node_or_null(TUNNEL_NODE) != null
+	var view: bool = world.get_node_or_null(LevelView.NODE_NAME) != null
+	if tunnel and view:
+		return "the test tunnel and a level's drawing (\"%s\")" % LevelView.NODE_NAME
+	if tunnel:
+		return "the test tunnel"
+	if view:
+		return "a level's drawing (\"%s\")" % LevelView.NODE_NAME
+	return "neither the test tunnel nor a level's drawing"
+
+
 ## Takes the level's drawing out of `world` and draws the test tunnel there
 ## again at `offset`, where the tunnel session's walls are (#795), so a restart
 ## onto the tunnel after a level does not fly the tunnel inside the level's

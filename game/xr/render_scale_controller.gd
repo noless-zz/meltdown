@@ -14,7 +14,7 @@ extends RefCounted
 ## stays within `floor` and `ceiling` (never above 1.0). Off in the table, it
 ## is always 1.0. A frame with no rate or no usable time changes nothing.
 ##
-## View only: the scale goes to the render target (`RenderScaler`); the
+## View only: the scale goes to the headset's picture (`RenderScaler`); the
 ## simulation never hears of it (ARC-3, MP-2). The values are data
 ## (`RenderScaleTable`, ARC-4).
 
@@ -70,7 +70,7 @@ func advance(cpu_ms: float, gpu_ms: float, refresh_hz: float) -> float:
 
 func _change(to: float) -> void:
 	# Rounded to thousandths by division, which lands on the same double as the
-	# file's 0.7 or 1.0, so steps down and back up reach the bounds exactly.
+	# file's 0.8 or 1.0, so steps down and back up reach the bounds exactly.
 	scale = clampf(roundf(to * 1000.0) / 1000.0, table.floor_scale, table.ceiling)
 	long_frames = 0
 	headroom_frames = 0

@@ -41,6 +41,7 @@ var boost_haptics: HandHaptics = HandHaptics.new()  # Afterburner (#170), shots 
 var combat: CombatWiring = CombatWiring.new()  # Bolts, robots, shield, hull from session copies (#189, #228, MP-2).
 var map: MapWiring = MapWiring.new()  # Hologram map in the hand, filled in as the ship explores (#339).
 var voice: VoiceWiring = VoiceWiring.new()  # Co-op voice: both grips talk, voices sit at the ships (#2310).
+var remarks: RemarkWiring = RemarkWiring.new()  # Both stick clicks held: a spoken remark with a picture (#2548).
 var away: CoopAwayWiring = CoopAwayWiring.new()  # Headset off in co-op: no pause, overlay, marked away (#2394).
 var meltdown: MeltdownWiring = MeltdownWiring.new()  # Reactor, countdown and outcome row (#359, RUN-2).
 var pickup_hint: PickupHint = PickupHint.load_file()  # Fly through a part to pick it up (#606, #600).

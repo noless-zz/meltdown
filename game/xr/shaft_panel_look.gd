@@ -6,28 +6,26 @@ extends RefCounted
 ## CRF-7, ARC-4):
 ##
 ##     {"title_text": "...", "prompt_xr": "...", "prompt_flat": "...",
-##      "mark_text": "...", "detail_text": "... {robots} ... {alarm} ... {reward} ...",
-##      "rewards": [{"tier": 1..3, "min_share": 0..1, "text": "..."}, ...],
+##      "mark_text": "...", "lines": {...},
 ##      "title_color": [r, g, b], "text_color": [r, g, b], "highlight_color": [r, g, b],
 ##      "title_position_m": [x, y, z], "entry_step_m": 0.05..0.3,
 ##      "title_font_size": 16..256, "label_font_size": 16..256,
 ##      "detail_font_size": 16..256, "pixel_size": 0.0001..0.002,
 ##      "progress": {...}}
 ##
-## A shaft's risk reads as its multipliers with one decimal, `{robots}` and
-## `{alarm}`. Its reward reads as the text of the first `rewards` entry whose
-## tier holds at least `min_share` of the shaft's three tier weights, so the
-## thresholds are data too. The last entry must have `min_share` 0, so every
-## shaft gets a reward text. `mark_text` goes before the highlighted shaft.
+## A shaft's risk and reward read as `lines` words them (#2566,
+## `ShaftPanelLines`): what it changes on the next level, robots, alarm and
+## finds, one line each, coloured worse, better or usual. They replaced the
+## line "robots x1.2, alarm x0.8: rare finds", which the owner could not read.
+## `mark_text` goes before the highlighted shaft.
 ## The title sits at `title_position_m` (from the eye point, forward as -z);
 ## each shaft and then the prompt sit `entry_step_m` lower than the line above.
 ## `progress` places and words the run's level marks over the title (#2371,
 ## `ShaftPanelProgress.parse`).
 
 const DEFAULT_FILE: String = "res://xr/shaft_panel.json"
-const TEXT_KEYS: Array[String] = ["title_text", "prompt_xr", "prompt_flat", "mark_text", "detail_text"]
+const TEXT_KEYS: Array[String] = ["title_text", "prompt_xr", "prompt_flat", "mark_text"]
 const COLOR_KEYS: Array[String] = ["title_color", "text_color", "highlight_color"]
-const MARKS: Array[String] = ["{robots}", "{alarm}", "{reward}"]
 const RANGES: Dictionary[String, Array] = {
 	"entry_step_m": [0.05, 0.3],
 	"title_font_size": [16.0, 256.0],
@@ -45,12 +43,7 @@ const FALLBACK: Dictionary = {
 	"prompt_xr": "Stick: choose    {confirm}: fly",
 	"prompt_flat": "Up / Down: choose    Enter: fly",
 	"mark_text": "> ",
-	"detail_text": "robots x{robots}, alarm x{alarm}: {reward}",
-	"rewards": [
-		{"tier": 3, "min_share": 0.4, "text": "rare finds"},
-		{"tier": 2, "min_share": 0.35, "text": "richer finds"},
-		{"tier": 1, "min_share": 0.0, "text": "common finds"},
-	],
+	"lines": ShaftPanelLines.FALLBACK,
 	"title_color": Color(0.85, 0.95, 1.0),
 	"text_color": Color(0.6, 0.7, 0.8),
 	"highlight_color": Color(0.35, 1.0, 0.45),
@@ -91,24 +84,10 @@ static func load_file(path: String = DEFAULT_FILE) -> Dictionary:
 	return look
 
 
-## The detail line of a shaft with `risk` ({"robot_count", "alarm"}) and tier
-## `weights`.
+## The detail of a shaft with `risk` ({"robot_count", "alarm"}) and tier
+## `weights`: its `lines`, one per line (`ShaftPanelLines.text_of`).
 static func detail_line(look: Dictionary, risk: Dictionary, weights: Array) -> String:
-	return (look["detail_text"] as String).replace("{robots}", "%.1f" % float(risk["robot_count"])) \
-		.replace("{alarm}", "%.1f" % float(risk["alarm"])).replace("{reward}", reward_text(look, weights))
-
-
-## The reward words for tier `weights` (tiers 1..3): the first rule met.
-static func reward_text(look: Dictionary, weights: Array) -> String:
-	var total: float = 0.0
-	for weight: Variant in weights:
-		total += float(weight)
-	for rule: Dictionary in look["rewards"]:
-		var index: int = int(rule["tier"]) - 1
-		var share: float = float(weights[index]) / total if total > 0.0 and index < weights.size() else 0.0
-		if share >= float(rule["min_share"]):
-			return rule["text"]
-	return ""
+	return ShaftPanelLines.text_of(look["lines"], risk, weights)
 
 
 ## The look with colours as `Color`, the title place as `Vector3` and numbers
@@ -131,9 +110,6 @@ static func parse(text: String) -> Dictionary:
 		if typeof(data[key]) != TYPE_STRING or (key != "mark_text" and (data[key] as String).strip_edges() == ""):
 			return {"error": "\"%s\" must be a text%s" % [key, "" if key == "mark_text" else " that is not empty"]}
 		look[key] = data[key]
-	for mark: String in MARKS:
-		if not (look["detail_text"] as String).contains(mark):
-			return {"error": "\"detail_text\" must contain %s" % mark}
 	# The headset prompt names the hand mode's confirm button (#1573).
 	if not (look["prompt_xr"] as String).contains(ConfirmPrompt.TAG):
 		return {"error": "\"prompt_xr\" must contain %s" % ConfirmPrompt.TAG}
@@ -156,42 +132,15 @@ static func parse(text: String) -> Dictionary:
 		if float(value) < float(bounds[0]) or float(value) > float(bounds[1]):
 			return {"error": "\"%s\" is %s, must be within %s..%s" % [key, value, bounds[0], bounds[1]]}
 		look[key] = float(value)
-	var rewards: Variant = _parse_rewards(data["rewards"])
-	if typeof(rewards) == TYPE_STRING:
-		return {"error": rewards}
-	look["rewards"] = rewards
+	var lines: Dictionary = ShaftPanelLines.parse(data["lines"])
+	if lines.has("error"):
+		return lines
+	look["lines"] = lines
 	var progress: Dictionary = ShaftPanelProgress.parse(data["progress"])
 	if progress.has("error"):
 		return progress
 	look["progress"] = progress
 	return look
-
-
-## The reward rules as [{"tier": int, "min_share": float, "text": String}], or
-## the problem as a String.
-static func _parse_rewards(value: Variant) -> Variant:
-	if typeof(value) != TYPE_ARRAY or (value as Array).is_empty():
-		return "\"rewards\" must be a list of rules that is not empty"
-	var rules: Array = []
-	for i: int in (value as Array).size():
-		var rule: Variant = value[i]
-		var where: String = "rewards[%d]" % i
-		if typeof(rule) != TYPE_DICTIONARY or (rule as Dictionary).size() != 3 or not rule.has("tier") \
-				or not rule.has("min_share") or not rule.has("text"):
-			return "%s must be {\"tier\", \"min_share\", \"text\"}" % where
-		var tier: Variant = rule["tier"]
-		if (typeof(tier) != TYPE_INT and typeof(tier) != TYPE_FLOAT) or float(tier) != floorf(float(tier)) \
-				or int(tier) < 1 or int(tier) > ShaftOffer.TIERS:
-			return "%s.tier must be a whole number within 1..%d" % [where, ShaftOffer.TIERS]
-		var share: Variant = rule["min_share"]
-		if (typeof(share) != TYPE_INT and typeof(share) != TYPE_FLOAT) or float(share) < 0.0 or float(share) > 1.0:
-			return "%s.min_share must be a number within 0..1" % where
-		if typeof(rule["text"]) != TYPE_STRING or (rule["text"] as String).strip_edges() == "":
-			return "%s.text must be a text that is not empty" % where
-		rules.append({"tier": int(tier), "min_share": float(share), "text": rule["text"]})
-	if float(rules[-1]["min_share"]) != 0.0:
-		return "rewards[%d].min_share must be 0, so every shaft gets a reward text" % (rules.size() - 1)
-	return rules
 
 
 static func _three_numbers(value: Variant) -> Array:

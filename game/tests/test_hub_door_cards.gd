@@ -165,8 +165,9 @@ func test_the_door_draws_the_cards_framing_the_selected_one_inside_the_door() ->
 		result = "the door draws no cards"
 	elif not cards.is_selected(HubDoor.card_id(2)) or cards.is_selected(HubDoor.card_id(0)):
 		result = "the third card is not the framed one"
-	elif cards.texts(HubDoor.card_id(2))[0] + ": " + cards.texts(HubDoor.card_id(2))[1].get_slice("\n", 0) \
-			!= str(run.shafts.labels[kind]):
+	elif cards.texts(HubDoor.card_id(2)) != PackedStringArray([HubDoor.short_name(str(run.shafts.labels[kind])),
+			ShaftPanelLook.detail_line(ShaftPanelLook.load_file(), run.shafts.risks[kind], run.shafts.rewards[kind])]):
+		# The shaft panel card's name and lines, nothing else (#2566).
 		result = "the third card reads %s" % [cards.texts(HubDoor.card_id(2))]
 	elif cards.card(HubDoor.RANDOM) == null:
 		result = "the door draws no Random card"

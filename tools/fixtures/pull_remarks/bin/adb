@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Stub adb for tools/test_pull_remarks.sh. Every call is appended to
+# $STUB_ADB_LOG.
+#
+# - `adb devices` prints $STUB_ADB_DEVICES.
+# - `-s <serial> exec-out run-as <package> cat <path>` prints the file at
+#   $STUB_GAME_DIR/<path> byte for byte. Like the real adb, exec-out exits 0
+#   whatever happened: a missing file sends the error text as the content, and a
+#   file named in $STUB_ADB_FAIL sends its first bytes only, as a dropped link does.
+# - `-s <serial> shell run-as <package> stat -c %s <path>` prints the file's size,
+#   or fails when the file is missing or named in $STUB_ADB_NO_SIZE.
+# - `-s <serial> shell run-as <package> ls <folder>` lists $STUB_GAME_DIR/<folder>,
+#   or fails when the folder does not exist (no remark made yet). With
+#   $STUB_ADB_NOT_INSTALLED set it fails as run-as does without the game.
+# - `-s <serial> shell run-as <package> rm -f <path>...` removes those files.
+set -euo pipefail
+echo "$*" >> "$STUB_ADB_LOG"
+if [ "${1:-}" = "-s" ]; then
+	shift 2
+fi
+case "${1:-}" in
+	devices)
+		echo "List of devices attached"
+		printf '%b' "$STUB_ADB_DEVICES"
+		;;
+	exec-out)
+		path="$STUB_GAME_DIR/$5"
+		if [ "$2 $4" != "run-as cat" ]; then
+			echo "stub adb: unexpected exec-out call: $*" >&2
+			exit 1
+		fi
+		if [ ! -f "$path" ]; then
+			echo "cat: $5: No such file or directory"
+			exit 0
+		fi
+		if [ -n "${STUB_ADB_FAIL:-}" ] && [ "$(basename "$5")" = "$STUB_ADB_FAIL" ]; then
+			head -c 10 "$path"
+			exit 0
+		fi
+		cat "$path"
+		;;
+	shell)
+		case "$4" in
+			ls)
+				if [ -n "${STUB_ADB_NOT_INSTALLED:-}" ]; then
+					echo "run-as: unknown package: $3" >&2
+					exit 1
+				fi
+				folder="$STUB_GAME_DIR/$5"
+				if [ ! -d "$folder" ]; then
+					echo "ls: $5: No such file or directory" >&2
+					exit 1
+				fi
+				ls -1 "$folder"
+				;;
+			stat)
+				if [ "$5 $6" != "-c %s" ] || [ ! -f "$STUB_GAME_DIR/$7" ] \
+					|| [ "$(basename "$7")" = "${STUB_ADB_NO_SIZE:-}" ]; then
+					echo "stat: $7: No such file or directory" >&2
+					exit 1
+				fi
+				wc -c < "$STUB_GAME_DIR/$7"
+				;;
+			rm)
+				shift 5
+				for path in "$@"; do
+					rm -f "$STUB_GAME_DIR/$path"
+				done
+				;;
+			*)
+				echo "stub adb: unexpected shell call: $*" >&2
+				exit 1
+				;;
+		esac
+		;;
+	*)
+		echo "stub adb: unexpected call: $*" >&2
+		exit 1
+		;;
+esac

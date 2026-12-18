@@ -77,7 +77,9 @@ func _init() -> void:
 func _process(delta: float) -> void:
 	if frozen:
 		return
+	ViewPartTimes.begin()
 	advance(delta)
+	ViewPartTimes.lap(&"reactor")
 
 
 ## Applies the look file at `path`. A missing or rejected file keeps the

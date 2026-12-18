@@ -25,8 +25,10 @@
 # - `getprop ro.serialno` prints the serial's entry in $STUB_ADB_HARDWARE
 #   ("serial=id ..."), else the serial itself.
 # - `run-as <package> ls` lists $STUB_GAME_FILES (the game's storage) oldest
-#   first, and `exec-out run-as <package> cat files/acceptance/<name>` prints
-#   one of them; with no such folder `ls` fails as on a fresh install.
+#   first, and `exec-out run-as <package> cat files/acceptance/<path>` prints
+#   one of them; with no such folder `ls` fails as on a fresh install. `ls -p`
+#   marks its folders with '/', and `ls files/acceptance/<folder>` lists one
+#   of them (the steps' pictures, #2533).
 # - `shell pm path` and `shell sha256sum` report the installed build from
 #   $STUB_ADB_INSTALLED_SHA (see installed_sha); $STUB_ADB_PM is `fail` or
 #   `nosum` to make the check fail (#1437).
@@ -168,7 +170,7 @@ case "${1:-}" in
 		;;
 	exec-out)
 		if [ "${2:-}" = "run-as" ] && [ "${4:-}" = "cat" ]; then
-			cat "${STUB_GAME_FILES:-/nonexistent}/$(basename "$5")"
+			cat "${STUB_GAME_FILES:-/nonexistent}/${5#files/acceptance/}"
 			exit $?
 		fi
 		;;
@@ -217,7 +219,11 @@ case "${1:-}" in
 						echo "ls: files/acceptance: No such file or directory" >&2
 						exit 1
 					fi
-					ls -tr "$STUB_GAME_FILES"
+					case "${5:-}" in
+						-p) ls -p "$STUB_GAME_FILES" ;;
+						files/acceptance/*) ls "$STUB_GAME_FILES/${5#files/acceptance/}" ;;
+						*) ls -tr "$STUB_GAME_FILES" ;;
+					esac
 				fi
 				;;
 			pidof)

@@ -16,15 +16,19 @@ extends RefCounted
 
 ## The gauges of a shaft with `risk` ({"robot_count", "alarm"}) and tier
 ## `weights`, worded with the panel's `look`: [{"label", "fill", "mark",
-## "value_text", "color"}] in `shapes.gauges` order.
+## "line", "color"}] in `shapes.gauges` order. `line` is the shaft's
+## `ShaftPanelLines` line for the gauge's source (#2566): what it changes, in
+## words and in the worse, better or usual colour; {} when the look has none.
 static func for_shaft(shapes: ShaftPanelShapes, risk: Dictionary, weights: Array, look: Dictionary) -> Array[Dictionary]:
+	var lines: Dictionary[String, Dictionary] = {}
+	if look.has("lines"):
+		for line: Dictionary in ShaftPanelLines.for_shaft(look["lines"], risk, weights):
+			lines[line["source"]] = line
 	var shown: Array[Dictionary] = []
 	for gauge: Dictionary in shapes.gauges:
 		var value: float = value_of(gauge["source"], risk, weights)
-		var text: String = ShaftPanelLook.reward_text(look, weights) if gauge["source"] == "finds" \
-			else "x%.1f" % value
 		shown.append({"label": gauge["label"], "fill": fill(gauge, value), "mark": fill(gauge, gauge["mark"]),
-			"value_text": text, "color": gauge["color"]})
+			"line": lines.get(gauge["source"], {}), "color": gauge["color"]})
 	return shown
 
 

@@ -34,6 +34,8 @@ const STATS_AFTER_ESCAPE: Dictionary = {"runs_started": 1, "levels_escaped": 1, 
 	"runs_won": 0, "runs_lost": 0}
 ## The check file's check that opens the shaft choice to look at it (#1320).
 const CHECK_SHAFT_CHOICE_LOOK: String = "shaft_choice_look"
+## The check file's check that reads what each shaft changes, in words (#2566).
+const CHECK_SHAFT_WORDS: String = "shaft_words"
 ## The check file's check that hears the shaft choice's sounds (#1455).
 const CHECK_SHAFT_SOUNDS: String = "shaft_sounds"
 ## The check file's check that opens the dev menu at the shaft choice (#1450).
@@ -130,8 +132,8 @@ static func plan_for(run_seed: int) -> RunPlan:
 ## Before a step flies: a run step's run becomes the scene's, kept in memory
 ## only (no profile is read or saved); any other step flies without a run.
 ## The run has the shipped shafts only for a shaft_choice, suspend_resume,
-## shaft_choice_look, shaft_sounds, menu_at_shaft, aim_ray_targets,
-## door_first_mine, dig_scene, dig_ends or leave_story step (#990, #1107, #1320, #1455, #1450,
+## shaft_choice_look, shaft_words, shaft_sounds, menu_at_shaft, aim_ray_targets,
+## door_first_mine, dig_scene, dig_ends or leave_story step (#990, #1107, #1320, #2566, #1455, #1450,
 ## #1520, #1920, #1959, #2542, #2543); the run_advances step pins the run's own level order, as a
 ## run without a shaft file flies it. A step with `next_replay` (#1065) has the shafts and flies
 ## with drops on, as does a step with the collected check.
@@ -157,7 +159,8 @@ static func run_for(step: AcceptanceStep) -> RunWiring:
 	var flies_on: bool = step.next_replay_path != ""  # Into a chosen shaft's level (#1065).
 	var run: RunWiring = RunWiring.new(step.run_seed, null, Callable(), "",
 		step.has_check(AcceptanceStep.CHECK_SHAFT_CHOICE) or step.has_check(AcceptanceStep.CHECK_SUSPEND_RESUME)
-		or step.has_check(CHECK_SHAFT_CHOICE_LOOK) or step.has_check(CHECK_SHAFT_SOUNDS)
+		or step.has_check(CHECK_SHAFT_CHOICE_LOOK) or step.has_check(CHECK_SHAFT_WORDS)
+		or step.has_check(CHECK_SHAFT_SOUNDS)
 		or step.has_check(CHECK_MENU_AT_SHAFT) or step.has_check(CHECK_AIM_RAY_TARGETS)
 		or step.has_check(CHECK_DOOR_THREE_SHAFTS)
 		or step.has_check(CHECK_DOOR_FIRST_MINE) or step.has_check(CHECK_DIG_SCENE) or step.has_check(CHECK_RUN_PLACE)

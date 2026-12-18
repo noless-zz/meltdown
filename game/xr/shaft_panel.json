@@ -3,12 +3,18 @@
 	"prompt_xr": "Stick: choose    {confirm}: fly",
 	"prompt_flat": "Up / Down: choose    Enter: fly",
 	"mark_text": "> ",
-	"detail_text": "robots x{robots}, alarm x{alarm}: {reward}",
-	"rewards": [
-		{"tier": 3, "min_share": 0.4, "text": "rare finds"},
-		{"tier": 2, "min_share": 0.35, "text": "richer finds"},
-		{"tier": 1, "min_share": 0.0, "text": "common finds"}
-	],
+	"lines": {
+		"rows": [
+			{"source": "robots", "more": "more robots (+{percent}%)", "fewer": "fewer robots (-{percent}%)", "usual": "usual robots", "more_is": "worse"},
+			{"source": "alarm", "more": "alarm rises {percent}% faster", "fewer": "alarm rises {percent}% slower", "usual": "alarm rises as usual", "more_is": "worse"},
+			{"source": "finds", "more": "more rare components (+{percent}%)", "fewer": "fewer rare components (-{percent}%)", "usual": "usual rare components", "more_is": "better"}
+		],
+		"worse_color": [1.0, 0.7, 0.2],
+		"better_color": [0.35, 1.0, 0.45],
+		"usual_color": [0.62, 0.64, 0.68],
+		"key_text": "Rare components craft the higher upgrades.",
+		"font_size": 23
+	},
 	"title_color": [0.85, 0.95, 1.0],
 	"text_color": [0.6, 0.7, 0.8],
 	"highlight_color": [0.35, 1.0, 0.45],
