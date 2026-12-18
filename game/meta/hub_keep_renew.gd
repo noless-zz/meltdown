@@ -26,6 +26,9 @@ static func after_build(keep: HubTextKeep, model: HubModel, built: String) -> bo
 		keep._pages = null  # The Locker's tile lines follow what is held.
 		keep._queue.append(["pages"])
 	var dropped: Array[Array] = []
+	for page: String in keep._page_rows.keys():
+		dropped.append(["page", page])  # The pages count what is held and built too (#2584).
+	keep._page_rows.clear()
 	for wanted: String in keep._rows.keys():
 		if wanted != HubTextKeep.TREE_KEY:
 			keep._rows.erase(wanted)
@@ -78,7 +81,7 @@ static func fresh_near(keep: HubTextKeep, model: HubModel, all: Array[Dictionary
 
 
 ## One frame's share of what the last build made stale (#1993): reads the next
-## queued set not read again yet. What it read ("rows:<key>", "pages",
+## queued set not read again yet. What it read ("rows:<key>", "page:<id>", "pages",
 ## "branch:<branch>"), or "" with nothing left.
 static func renew_next(keep: HubTextKeep, model: HubModel) -> String:
 	while not keep._queue.is_empty():
@@ -93,6 +96,10 @@ static func renew_next(keep: HubTextKeep, model: HubModel) -> String:
 				if not ids.is_empty():
 					renew_nodes(keep, model, ids)
 					return "branch:" + str(next[1])
+			"page":
+				if not keep._page_rows.has(str(next[1])):
+					keep.page_rows(model, str(next[1]))
+					return "page:" + str(next[1])
 			"rows":
 				var wanted: String = str(next[1])
 				if not keep._rows.has(wanted):
