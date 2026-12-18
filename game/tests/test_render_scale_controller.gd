@@ -85,6 +85,17 @@ func test_it_respects_the_floor_and_the_interval() -> String:
 	return ""
 
 
+func test_the_shipped_scale_never_goes_under_0_8_and_comes_back() -> String:
+	var controller: RenderScaleController = RenderScaleController.load_file()
+	var slow: Array[float] = _run(controller, 900, 3.0)
+	if slow.min() != 0.8 or controller.scale != 0.8:
+		return "900 slow frames took the scale to %s, lowest %s; want the 0.8 floor" % [controller.scale, slow.min()]
+	var fast: Array[float] = _run(controller, 300, 0.5)
+	if controller.scale != 1.0 or fast.min() < 0.8:
+		return "300 frames under budget left the scale at %s" % controller.scale
+	return ""
+
+
 func test_the_ceiling_and_a_step_past_the_floor_are_clamped() -> String:
 	var controller: RenderScaleController = RenderScaleController.new(
 		_table({"ceiling": 0.95, "floor": 0.6, "step": 0.25, "interval_frames": 0}))
@@ -131,7 +142,9 @@ func test_a_cpu_bound_frame_counts_too() -> String:
 func test_the_scaler_leaves_a_flat_viewport_alone() -> String:
 	var viewport: SubViewport = SubViewport.new()
 	viewport.scaling_3d_scale = 1.0
-	RenderScaler.apply(viewport, 0.7)
+	var scaler: RenderScaler = RenderScaler.new()
+	scaler.apply(viewport, 0.7)
+	scaler.free()
 	var kept: float = viewport.scaling_3d_scale
 	var shown: float = RenderScaler.in_use
 	viewport.free()
