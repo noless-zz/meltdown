@@ -10,9 +10,11 @@ extends RefCounted
 ## `SLOW_SHARE` of the budget, then frames at `FAST_SHARE` until the scale is
 ## back. It passes when the scale went below 1.0, never below the table's
 ## floor, changed at most once per `interval_frames`, and came back to
-## exactly 1.0 within `MAX_FAST_FRAMES`. The controller is pure, so this runs
-## the same on every machine; whether a lowered scale is visible stays a
-## headset check.
+## its top within `MAX_FAST_FRAMES`: exactly 1.0, or the ceiling of the row the
+## headset picked (#2655, PLT-3), above which it may never go. A refused row
+## fails too. The report names the headset model and its row. The
+## controller is pure, so this runs the same on every machine; whether a lowered
+## scale is visible stays a headset check.
 ##
 ## With scaling off in the file the same script must leave the scale at
 ## exactly 1.0 on every frame.
@@ -76,28 +78,35 @@ static func judge_samples(samples: RenderScaleSamples, table: RenderScaleTable, 
 		samples.count(), samples.mean_cpu_ms(), samples.mean_gpu_ms(), budget_ms, samples.min_scale(),
 		samples.mean_scale()]
 	var limit_ms: float = budget_ms * table.high_water
-	if table.enabled and samples.all_at(table.floor_scale) and samples.mean_cpu_ms() < limit_ms \
-			and samples.mean_gpu_ms() < limit_ms:
+	if table.enabled and table.floor_scale < table.ceiling and samples.all_at(table.floor_scale) \
+			and samples.mean_cpu_ms() < limit_ms and samples.mean_gpu_ms() < limit_ms:
 		return [AcceptanceReport.RESULT_FAIL, "the scale sat at its floor %.2f on every frame while CPU and GPU were under %.2f ms; %s" % [
 			table.floor_scale, limit_ms, summary]]
 	return [AcceptanceReport.RESULT_PASS, summary]
 
 
 ## [result, message] for the scripted run on the table at `path`.
-static func judge_table(path: String, measurements: Dictionary) -> Array:
-	var table: RenderScaleTable = RenderScaleTable.load_file(path)
+static func judge_table(path: String, measurements: Dictionary,
+		names: PackedStringArray = RenderScaleHeadset.reported_names()) -> Array:
+	var table: RenderScaleTable = RenderScaleTable.load_file(path, names)
+	measurements["headset_model"] = table.model
+	measurements["render_scale_row"] = table.row_name if table.row_name != "" else "none"
 	if table.error != "":
 		return [AcceptanceReport.RESULT_FAIL, "%s rejected: %s" % [path, table.error]]
+	if table.row_error != "":
+		return [AcceptanceReport.RESULT_FAIL, "%s has a refused row: %s" % [path, table.row_error]]
+	# Only a headset's own row may keep the scale under the full resolution.
+	var top: float = table.ceiling if table.enabled and table.row_name != "" else 1.0
 	var controller: RenderScaleController = RenderScaleController.new(table)
 	var budget_ms: float = 1000.0 / HZ
-	var seen: Dictionary = {"lowest": controller.scale, "changes": 0, "closest": SLOW_FRAMES + MAX_FAST_FRAMES,
-		"since": 0, "last": controller.scale}
+	var seen: Dictionary = {"lowest": controller.scale, "highest": controller.scale, "changes": 0,
+		"closest": SLOW_FRAMES + MAX_FAST_FRAMES, "since": 0, "last": controller.scale}
 	for i: int in SLOW_FRAMES:
 		_frame(controller, budget_ms * SLOW_SHARE, seen)
 	var back_after: int = -1
 	for i: int in MAX_FAST_FRAMES:
 		_frame(controller, budget_ms * FAST_SHARE, seen)
-		if controller.scale == 1.0:
+		if controller.scale == top:
 			back_after = i + 1
 			break
 	measurements["render_scale_lowest"] = snappedf(seen["lowest"], 0.001)
@@ -110,8 +119,10 @@ static func judge_table(path: String, measurements: Dictionary) -> Array:
 				path, seen["lowest"], seen["changes"]]]
 		return [AcceptanceReport.RESULT_PASS, "scaling off in %s: the scale stayed 1.0 through %d slow frames" % [
 			path, SLOW_FRAMES]]
-	if seen["lowest"] >= 1.0:
-		return [AcceptanceReport.RESULT_FAIL, "the scale never went below 1.0 in %d slow frames" % SLOW_FRAMES]
+	if seen["highest"] > top:
+		return [AcceptanceReport.RESULT_FAIL, "the scale went to %.3f, above the ceiling %.3f" % [seen["highest"], top]]
+	if seen["lowest"] >= top and table.floor_scale < top:
+		return [AcceptanceReport.RESULT_FAIL, "the scale never went below %.2f in %d slow frames" % [top, SLOW_FRAMES]]
 	if seen["lowest"] < table.floor_scale:
 		return [AcceptanceReport.RESULT_FAIL, "the scale went to %.3f, below the floor %.3f" % [seen["lowest"], table.floor_scale]]
 	if seen["closest"] < table.interval_frames:
@@ -119,8 +130,8 @@ static func judge_table(path: String, measurements: Dictionary) -> Array:
 			seen["closest"], table.interval_frames]]
 	if back_after < 0:
 		return [AcceptanceReport.RESULT_FAIL, "the scale stayed at %.3f after %d fast frames" % [controller.scale, MAX_FAST_FRAMES]]
-	return [AcceptanceReport.RESULT_PASS, "down to %.2f (floor %.2f) in %d slow frames, back to 1.0 after %d fast frames, %d changes" % [
-		seen["lowest"], table.floor_scale, SLOW_FRAMES, back_after, seen["changes"]]]
+	return [AcceptanceReport.RESULT_PASS, "%s: down to %.2f (floor %.2f) in %d slow frames, back to %.2f after %d fast frames, %d changes" % [
+		table.headset_text(), seen["lowest"], table.floor_scale, SLOW_FRAMES, top, back_after, seen["changes"]]]
 
 
 static func _frame(controller: RenderScaleController, gpu_ms: float, seen: Dictionary) -> void:
@@ -133,3 +144,4 @@ static func _frame(controller: RenderScaleController, gpu_ms: float, seen: Dicti
 		seen["since"] = 0
 		seen["last"] = controller.scale
 	seen["lowest"] = minf(seen["lowest"], controller.scale)
+	seen["highest"] = maxf(seen["highest"], controller.scale)

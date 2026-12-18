@@ -25,6 +25,8 @@ func test_the_step_goes_to_the_floor_and_back() -> String:
 		if measured.get("render_scale_enabled", false) != true or float(measured.get("render_scale_lowest", 0.0)) != 0.8 \
 				or int(measured.get("render_scale_changes", -1)) != 4:
 			problem = "measured %s" % measured
+		elif measured.get("headset_model", "") != OS.get_model_name() or measured.get("render_scale_row", "") != "none":
+			problem = "the model and the row are not reported: %s" % measured  # #2655
 		elif RenderScaler.in_use != 1.0:
 			problem = "the flat scene's scale is %s" % RenderScaler.in_use
 	_done(runner)
