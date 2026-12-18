@@ -44,7 +44,7 @@ func _wiring(store: ProfileStore = null, with_shafts: bool = false) -> RunWiring
 
 
 func _member(id: String, role: String) -> Dictionary:
-	return {Profile.CREW_ID: id, Profile.CREW_ROLE: role}
+	return {Profile.CREW_ID: id, Profile.CREW_ROLE: role, Profile.CREW_RANK: 1}
 
 
 func _pinned() -> Array[Dictionary]:

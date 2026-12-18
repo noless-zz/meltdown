@@ -31,7 +31,7 @@ func _wiring(with_shafts: bool = false) -> RunWiring:
 
 
 func _member(id: String, role: String) -> Dictionary:
-	return {Profile.CREW_ID: id, Profile.CREW_ROLE: role}
+	return {Profile.CREW_ID: id, Profile.CREW_ROLE: role, Profile.CREW_RANK: 1}
 
 
 func test_a_loss_after_one_escape_keeps_the_bank_and_crew_and_starts_a_new_run() -> String:

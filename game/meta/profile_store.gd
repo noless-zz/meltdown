@@ -31,7 +31,8 @@ func temp_path() -> String:
 ## Reads the profile. A missing or unreadable file gives an empty profile and a
 ## message; a file from a newer build also locks the store against saving. A
 ## temporary file left by a killed save is ignored: the profile it was replacing
-## is still whole.
+## is still whole. A crew saved before ranks existed gets them here, once (#2592);
+## the file changes with the next save, and until then every load deals the same.
 func load_profile() -> Profile:
 	message = ""
 	locked = false
@@ -53,6 +54,12 @@ func load_profile() -> Profile:
 	if read.error != "":
 		message = "%s is unreadable (%s); starting with an empty profile" % [path, read.error]
 		return Profile.new()
+	if CrewRankSpread.needed(read):
+		var roles: CrewRoles = CrewRoles.parse_json(FileAccess.get_file_as_string(CrewRoles.ROLES_FILE))
+		var problem: String = CrewRankSpread.apply(read, roles, CrewRanks.shipped())
+		# Not in `message`: the profile itself was read well and may be saved.
+		if problem != "":
+			print("Meltdown: the saved crew got no ranks: %s" % problem)
 	return read
 
 
