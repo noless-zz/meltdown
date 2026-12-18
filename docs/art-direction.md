@@ -11,7 +11,8 @@ and low, with side gun pods and a forward cockpit, our own design in the spirit 
 genre. It replaces "the kite" (#679), a swept delta with a tall dorsal fin, which the owner
 did not want. The hull is `game/view/ship_look.json`; its proportions are held by the
 file's `silhouette` limits (`game/view/ship_look_silhouette.gd`). The held map's ship
-marker (`game/xr/map_ship_marker.gd`) still draws the kite until it is redrawn to this note.
+marker (`game/xr/map_ship_marker.gd`, #2648) draws the same outline in 60 triangles and is
+held to the same limits.
 
 - **Plan view (from above):** wider than it is long (span about 1.15 of length). A short
   oval body on the centre line, a blunt wedge nose ahead of it, and one straight, thin
