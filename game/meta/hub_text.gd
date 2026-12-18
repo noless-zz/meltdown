@@ -85,9 +85,10 @@ func selected_line() -> int:
 
 
 ## Moves the selection by `delta` rows, stopping at the first and last.
-## `move(0)` reads the rows afresh, for a model changed from outside.
+## `move(0)` reads the rows and the crew afresh, for a model changed from outside.
 func move(delta: int) -> void:
 	if delta == 0:
+		model.forget_crew()
 		keep.forget()
 	else:
 		window_on = null  # The stick scrolls the tree to what it selects again.
@@ -150,7 +151,7 @@ func press() -> String:
 	keep.forget()  # The press may have changed the model.
 	if reason == "" and fit_slot != "" and action.get("action", "") in [ACTION_FIT, ACTION_MOVE]:
 		select_slot("", fit_slot)  # Fitted: back on the ship, on the slot just filled.
-	move(0)  # The rows may have changed; keep the selection on one.
+	_reselect(0)  # Not `move(0)`: no press changes the crew, so its count holds (#2649).
 	return reason
 
 
@@ -166,8 +167,7 @@ func selected_row() -> Dictionary:
 	return rows()[line - 1] if line > 0 else {}
 
 
-## The hangar door's buttons (`HubDoor`, #1775), drawn whatever station is in
-## use; the one selected at a door station shows selected.
+## The hangar door's buttons (`HubDoor`, #1775), drawn at every station; the one selected at a door shows so.
 func door() -> Array[Dictionary]:
 	return HubDoor.buttons(model, selected() if HubDoor.STATIONS.has(station) else {})
 

@@ -55,9 +55,11 @@ static func attributes(part_stats: Dictionary, roles: CrewRoles) -> Array[String
 ## "count", "change"}`, where `change` is what it adds. A part's change is
 ## taken in the order `ShipPartDef.apply` multiplies, before the final clamp.
 ## A fitting that `Fitting.check` refuses counts as empty, as the run drops it.
-## A null `fitting`, `profile` or `roles` leaves that part out.
+## A null `fitting`, `profile` or `roles` leaves that part out. `crew` is the
+## count of `profile`'s crew under `roles` when the caller keeps one (#2649);
+## without it the whole crew is counted here.
 static func of(ship_data: Dictionary, fitting: Fitting, tree: UpgradeTree, profile: Profile, roles: CrewRoles,
-		part_stats: Dictionary) -> Array[Dictionary]:
+		part_stats: Dictionary, crew: CrewCount = null) -> Array[Dictionary]:
 	var sources: Dictionary[String, Array] = {}
 	var parts: Array[ShipPartDef] = _fitted_parts(ship_data, fitting, tree, profile, part_stats)
 	var stepped: Dictionary = ship_data.duplicate(true)
@@ -71,9 +73,10 @@ static func of(ship_data: Dictionary, fitting: Fitting, tree: UpgradeTree, profi
 	var current: Dictionary = ShipPartDef.apply(ship_data, parts)
 	var totals: Dictionary = {}
 	if profile != null and roles != null and roles.error == "":
-		totals = CrewBenefits.totals(profile, roles)
+		var counted: CrewCount = crew if crew != null else CrewCount.of(profile, roles)
+		totals = counted.totals
 		current = CrewBenefits.apply_to_ship(current, totals)
-		for group: Dictionary in CrewGroups.of(profile, roles):
+		for group: Dictionary in counted.groups:
 			if roles.has_role(group["role"]) and int(group["total"]) != 0:
 				_add(sources, CREW_SHIP_KEYS.get(group["stat"], group["stat"]), {"kind": KIND_CREW,
 					"name": group["role_name"], "count": group["count"], "change": float(group["total"])})
