@@ -4,15 +4,17 @@ extends RefCounted
 ## the replay a lost run opens the hub; the room stays fully covered under the
 ## docking scene while the stations' walk runs and for at least the scene's
 ## `min_seconds`, then fades in with the scene gone and stays still for the
-## watch after it (#2623). Headless, the screenshots are noted as skipped and
-## never fail the step. The stand-ins below are arrivals with a blip, which
-## the watch must fail.
+## watch after it (#2623). The bay's doors, clamps and cradle must be drawn
+## while the scene plays and end in place (#2653). Headless, the screenshots
+## are noted as skipped and never fail the step. The stand-ins below are
+## arrivals with a blip, which the watch must fail.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const STEP_ID: String = "dock_scene"
 ## The idle replay, the destroyed screen's fade, the restart and the arrival.
 const FRAME_LIMIT: int = 20000
 const DOCK_CHECK: GDScript = preload("res://acceptance/checks/dock_scene_check.gd")
+const BayStandIn: GDScript = preload("res://tests/dock_bay_stand_in.gd")
 const BAD_DATA_PATH: String = "user://t2623_dock_scene.json"
 ## The still preset, and a walking one, whose opening walk once hopped the pilot (#2544).
 const PRESETS: Array[int] = [1, 2]
@@ -80,6 +82,20 @@ func test_a_hop_or_a_launch_after_the_room_is_clear_fails_the_step_naming_the_fr
 	return ""
 
 
+func test_a_lost_or_unshut_bay_door_fails_the_step_naming_it() -> String:
+	var breaks: Array[Array] = [
+		[func(hub: HubWiring) -> void: BayStandIn.remove(hub.launching.dock, "Bay door left"),
+			"playing: bay_door 'Bay door left' is missing"],
+		[func(hub: HubWiring) -> void: BayStandIn.stop_half_way(hub.launching.dock, "Bay door right"),
+			"ending: bay_door 'Bay door right' ended 0.54 m from its place"],
+	]
+	for each: Array in breaks:
+		var problem: String = _failing_problem(each[0], each[1])
+		if problem != "":
+			return "%s: %s" % [each[1], problem]
+	return ""
+
+
 func test_the_watch_is_three_seconds_from_data_and_a_bad_value_is_named() -> String:
 	if DOCK_CHECK.load_watch_seconds() != 3.0:
 		return "the shipped watch is %s, not 3 s" % DOCK_CHECK.load_watch_seconds()
@@ -123,6 +139,8 @@ func _passing_problem(preset: int) -> String:
 		var least: float = float(DockScene.load_file()["min_seconds"])
 		if float(measured.get("covered_seconds", 0.0)) < least - 0.02:
 			problem = "the room was covered for %s s, under %.1f s" % [measured.get("covered_seconds"), least]
+		elif int(measured.get("bay_pieces", 0)) < DockScenePieces.REQUIRED_ROLES.size():
+			problem = "too few bay pieces were looked for: %s" % measured
 		elif int(measured.get("walk_frames", 0)) < 1:
 			problem = "no frame of the stations' walk was seen: %s" % measured
 		for key: String in ["screenshot_start", "screenshot_mid", "screenshot_room", "screenshot_settled"]:
