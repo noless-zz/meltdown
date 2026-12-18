@@ -19,6 +19,14 @@ extends RefCounted
 ##   (the empty logbook's words, under the gauges): letters in `pixel_size`.
 ##   A number or caption may not be taller than its icon (`HubLogFigure`).
 ## - `bar_height_m`: a part-of-a-whole's bar beside its number.
+## - `face_width_m`, `face_height_m`: the board's own face when it is larger
+##   than the prop's (#2589: its letters read from the seat and every place
+##   preset 1 reaches, which the prop's 1.8 by 1.4 m face cannot hold); 0 keeps
+##   the prop's. `face_along_m`, `face_up_m`: how far the face's centre stands
+##   from the prop's along the wall and up, so a larger face keeps clear of the
+##   tavern doorway and the rack beside it. `face_out_m`: how far further out
+##   from the wall the larger face stands, on its backing, so the wall's rib,
+##   rail and cable pass behind it instead of through its letters.
 
 const DEFAULT_FILE: String = "res://xr/hub_log_billboard.json"
 const RANGES: Dictionary[String, Array] = {
@@ -34,6 +42,11 @@ const RANGES: Dictionary[String, Array] = {
 	"part_font_size": [16.0, 128.0],
 	"note_font_size": [16.0, 128.0],
 	"bar_height_m": [0.002, 0.08],
+	"face_width_m": [0.0, 4.0],
+	"face_height_m": [0.0, 3.0],
+	"face_along_m": [-2.0, 2.0],
+	"face_up_m": [-2.0, 2.0],
+	"face_out_m": [0.0, 0.3],
 }
 const WHOLE_KEYS: Array[String] = ["columns", "title_font_size", "figure_font_size", "caption_font_size",
 	"part_font_size", "note_font_size"]
@@ -50,6 +63,11 @@ const FALLBACK: Dictionary = {
 	"part_font_size": 20.0,
 	"note_font_size": 22.0,
 	"bar_height_m": 0.024,
+	"face_width_m": 0.0,
+	"face_height_m": 0.0,
+	"face_along_m": 0.0,
+	"face_up_m": 0.0,
+	"face_out_m": 0.0,
 }
 
 
