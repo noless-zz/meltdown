@@ -14,14 +14,16 @@ extends RefCounted
 ##      "deck_color": [r, g, b], "deck_lane_m": 0.5..10,
 ##      "deck_spacing_m": 0.5..20, "deck_size_m": 0.05..2,
 ##      "back_band_height_m": 0..10, "back_band_width_m": 0..2,
-##      "exit_draw_calls_max": 1..16}
+##      "skin_light": 0..1, "exit_draw_calls_max": 1..16}
 ##
 ## The hangar is a box in the iris's space: across `half_width_m` either side,
 ## from `floor_m` below the iris's centre to `ceiling_m` above it, running
 ## `depth_m` back from the wall. Its walls fade from `wall_color` at the mouth
 ## to `far_color` at the back, with darker ribs; ceiling strips, a lane of
 ## deck lamps either side of the middle and a band on the back wall are its
-## lights, painted, never real lights (PRF-2). `exit_draw_calls_max` caps what
+## lights, painted, never real lights (PRF-2). `skin_light` is how bright a
+## white skin pack picture is on the walls and deck at the mouth (#2658), well
+## under the lamps so they still read as lit. `exit_draw_calls_max` caps what
 ## the whole exit draws: the sign's ring and word, the blades and the hangar.
 
 const DEFAULT_FILE: String = "res://view/exit_iris_hangar.json"
@@ -43,6 +45,7 @@ const RANGES: Dictionary[String, Array] = {
 	"deck_size_m": [0.05, 2.0],
 	"back_band_height_m": [0.0, 10.0],
 	"back_band_width_m": [0.0, 2.0],
+	"skin_light": [0.0, 1.0],
 	"exit_draw_calls_max": [1.0, 16.0],
 }
 const COLOR_KEYS: Array[String] = ["wall_color", "far_color", "strip_color", "deck_color"]
@@ -68,6 +71,7 @@ const FALLBACK: Dictionary = {
 	"deck_size_m": 0.3,
 	"back_band_height_m": 1.2,
 	"back_band_width_m": 0.18,
+	"skin_light": 0.3,
 	"exit_draw_calls_max": 4,
 }
 
