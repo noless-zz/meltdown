@@ -30,6 +30,9 @@ extends RefCounted
 ## How far a floating part may drift between two frames and still be the
 ## drop that was shown, metres.
 const TAKEN_SLACK_M: float = 1.0
+## How far back `rings` reaches, sim ticks: 20 s, more than an acceptance
+## flight needs, so a long session does not keep every frame.
+const RINGS_KEPT_TICKS: int = 1200
 
 var look: DropCompareLook
 var is_open: bool = false
@@ -53,12 +56,16 @@ var openings: Array[Dictionary] = []
 ## How the pop-up closed each time: "taken" when the part left the mine
 ## within reach, else "away".
 var closings: Array[String] = []
+## Where the view drew its ring (session coordinates), by the sim tick shown,
+## for checks (#2608): what the pilot saw, against `at`, what was meant.
+var rings: Dictionary[int, Vector3] = {}
 
 var _drop: SalvageItem = null
 ## While the pop-up is held up after its drop was taken: the tick it closes on.
 var _held_until: int = -1
 ## The session the openings and closings belong to (see `update`).
 var _level: int = 0
+var _tick: int = -1
 
 
 func _init(p_look: DropCompareLook = null) -> void:
@@ -76,6 +83,7 @@ func update(ship: ShipState, salvage: Array[SalvageItem], part_of: Callable, tic
 	if level != _level:
 		_level = level
 		_start_over()
+	_tick = tick
 	var holding: bool = is_open and _drop == null
 	var reach: float = look.numbers["close_distance_m" if is_open and not holding else "open_distance_m"]
 	var found: SalvageItem = null
@@ -179,9 +187,16 @@ func lines() -> Array[String]:
 	return out
 
 
+## Notes that the view drew its ring around session point `point` this frame.
+func ringed(point: Vector3) -> void:
+	rings[_tick] = point
+	rings.erase(_tick - RINGS_KEPT_TICKS)
+
+
 func _start_over() -> void:
 	openings.clear()
 	closings.clear()
+	rings.clear()
 	is_open = false
 	_forget_drop()
 
