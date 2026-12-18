@@ -7,5 +7,13 @@
 	"low_water": 0.7,
 	"frames_down": 5,
 	"frames_up": 45,
-	"interval_frames": 30
+	"interval_frames": 30,
+	"headsets": [
+		{
+			"name": "Quest 3S",
+			"reported_as": ["Quest 3S", "panther"],
+			"floor": 0.8,
+			"ceiling": 0.85
+		}
+	]
 }

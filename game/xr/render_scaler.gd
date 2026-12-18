@@ -11,6 +11,10 @@ extends Node
 ## `OpenXRInterface.render_target_size_multiplier` is not used: it sizes the
 ## swapchain when the session starts and does not follow later changes.
 ##
+## The headset's model picks the bounds (#2655, PLT-3, `RenderScaleTable`): the
+## first headset frame is drawn at the ceiling, and the log names the model and
+## the row in use.
+##
 ## Only while the viewport renders to the headset (`use_xr`). In the flat
 ## build it does nothing and the scale stays 1.0. With the table off the whole
 ## picture is drawn and no render times are measured. View only: it never
@@ -27,6 +31,9 @@ const PROCESS_LAST: int = 1000000
 ## The scale the headset is drawn at now, for the dev menu's Render scale row
 ## and the acceptance frame budget; 1.0 when no scaler runs.
 static var in_use: float = 1.0
+## The headset model and the row of bounds it runs on, for the dev menu's row;
+## "" until a headset frame is drawn.
+static var headset_text: String = ""
 ## The last headset frames the controller was fed, for the m6 `render_scale`
 ## step (#1509).
 static var recent: RenderScaleSamples = RenderScaleSamples.new()
@@ -37,6 +44,7 @@ var frame_times: RenderFrameTimes = RenderFrameTimes.new()
 ## Where the scale goes (#1614).
 var region: RenderRegion = RenderRegion.new()
 var _measuring: RID = RID()
+var _named: bool = false
 
 
 func _init(p_controller: RenderScaleController = null) -> void:
@@ -61,6 +69,7 @@ func _process(_delta: float) -> void:
 func tick(viewport: Viewport) -> void:
 	if viewport == null or not viewport.use_xr:
 		return
+	_name_headset()
 	if not controller.table.enabled:
 		apply(viewport, 1.0)
 		return
@@ -69,6 +78,7 @@ func tick(viewport: Viewport) -> void:
 		# The times read back start with the next frame; this one has none.
 		RenderingServer.viewport_set_measure_render_time(rid, true)
 		_measuring = rid
+		apply(viewport, controller.scale)  # A headset's ceiling holds from its first frame (PLT-3).
 		return
 	# Not TIME_PROCESS: it spans the draw and the wait for the display (#1509).
 	var cpu_ms: float = frame_times.read_cpu_ms(rid)
@@ -89,6 +99,16 @@ func apply(viewport: Viewport, scale: float) -> void:
 	in_use = region.show(scale)
 
 
+func _name_headset() -> void:
+	if _named:
+		return
+	_named = true
+	var table: RenderScaleTable = controller.table
+	headset_text = table.headset_text()
+	print("Meltdown: render scale for %s: %s" % [headset_text,
+		"%.2f to %.2f" % [table.floor_scale, table.ceiling] if table.enabled else "off, always 1.00"])
+
+
 ## The rate the headset runs at, or `FALLBACK_HZ` before it reports one.
 static func refresh_hz() -> float:
 	var openxr: OpenXRInterface = XRServer.find_interface("OpenXR") as OpenXRInterface
@@ -99,6 +119,8 @@ static func refresh_hz() -> float:
 func _exit_tree() -> void:
 	region.reset()
 	in_use = 1.0
+	headset_text = ""
+	_named = false
 	var tree: SceneTree = get_tree()
 	if tree != null and tree.process_frame.is_connected(frame_times.begin_process):
 		tree.process_frame.disconnect(frame_times.begin_process)
