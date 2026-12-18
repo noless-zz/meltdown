@@ -60,6 +60,7 @@ static func _craft_fit_launch(main: Node, hub: HubWiring, run: RunWiring,
 		return [AcceptanceReport.RESULT_FAIL, "the Workbench offers no weapon for the profile's bank"]
 	if not press_row(main, hub, {"action": HubText.ACTION_CRAFT, "id": weapon}):
 		return [AcceptanceReport.RESULT_FAIL, no_row(hub, weapon)]
+	_frame(main, {}, Vector2.ZERO)  # The frame after the build's writes the file (#2585).
 	if not ProfileStore.new(PROFILE_FILE).load_profile().crafted.has(weapon):
 		return [AcceptanceReport.RESULT_FAIL, "building %s was not saved to the profile" % weapon]
 	if not press_row(main, hub, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}):

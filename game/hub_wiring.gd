@@ -17,7 +17,7 @@ extends HubWiringBase
 ## While open it takes the controls as the dev menu does (decision record
 ## 0009): the ship gets neutral input and the aiming hand's stick and lower button
 ## (`AimHand`: right and A, or left and X when left-handed, #1496) drive the hub
-## through named actions. Every craft and fit is saved at once. It changes only
+## through named actions. A fit is saved at once, a craft on the next frame (#2585). It changes only
 ## the profile and fitting it was handed (MP-2), reads no comfort setting (the
 ## walk it is handed does, ARC-3), and sits beside `main.gd`.
 ##
@@ -179,6 +179,7 @@ func read(values: Dictionary) -> Dictionary:
 ## launch whose fade out is dark, passes: saved, closed, and the caller flies the
 ## run's level. The panel and the fades hold still while the session is paused.
 func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool:
+	save_if_due()
 	if stations != null and is_open():
 		stations.build_on()  # The stations' pictures, over the arrival fade's frames (#1567).
 	walking.step(hop, stations, seconds, paused or launching.is_launching() or launching.holding() or not is_open())
@@ -209,7 +210,7 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 		return false
 	match str((result["pressed"] as Dictionary).get("action", "")):
 		HubText.ACTION_CRAFT:
-			save_profile()
+			_save_due = true  # On the next frame, paused or not (`save_if_due`, #2585).
 		HubText.ACTION_FIT, HubText.ACTION_MOVE, HubText.ACTION_STRIP:
 			save_fitting()
 		HubText.ACTION_LAUNCH:

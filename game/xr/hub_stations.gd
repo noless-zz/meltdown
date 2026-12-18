@@ -25,6 +25,8 @@ const HUB_METHODS: Array[String] = ["lines", "selected_line", "selected", "press
 const POINT_RADIUS_M: float = 0.2
 ## Longer than any screen takes to come forward or go back.
 const SETTLE_SECONDS: float = 10.0
+## The hub text's action that builds the selected Workbench upgrade.
+const BUILD_ACTION: String = "craft"
 
 
 ## Puts a screen on each station of `room`; a room that was not built gives none.
@@ -146,7 +148,10 @@ func update(held: Dictionary) -> Dictionary:
 		return {}
 	var result: Dictionary = HubStationSteps.act(self, acted)
 	_reason = str(result.get("reason", ""))  # Any input clears the last refusal.
-	_refresh()
+	if _reason == "" and str((result.get("pressed", {}) as Dictionary).get("action", "")) == BUILD_ACTION:
+		_refresh_row()  # A build changes none of the room's shared pictures (#2585).
+	else:
+		_refresh()
 	return result
 
 
@@ -201,9 +206,10 @@ func _refresh() -> void:
 	_refresh_in_use()
 
 
-## The opening walk's drawing of a station's later rows (#2463). A Workbench
-## row (its tree or Parts Locker) changes nothing the room's shared pictures
-## or the other stations show, so only the Workbench is drawn; a Fitting Bay
+## The opening walk's drawing of a station's later rows (#2463), and a build's
+## (#2585). Neither a Workbench row (its tree or Parts Locker) nor a build
+## changes what the room's shared pictures or the other stations show, so only
+## the Workbench is drawn; a Fitting Bay
 ## row moves the cradle ship's selected mount and a launch or resume row the
 ## door's selected button, so those still draw everything.
 func _refresh_row() -> void:

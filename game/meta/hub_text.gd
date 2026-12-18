@@ -61,11 +61,11 @@ func leave_station() -> void:
 	choose_station("")
 
 
-## The current page (or station): its title, then one line per row. For a
-## few frames after a build, a Workbench row out of any window's reach may
-## still read as before it (#1993); every row a window can show is fresh.
+## The current page (or station): its title, then one line per row. Just after a
+## build a Workbench row out of any window's reach may read as before it (#1993).
 func lines() -> Array[String]:
 	var out: Array[String] = []
+	HubTextRows.renew(self, rows_shown() - 1)
 	if HubOutside.is_outside(station):
 		out.append(HubOutside.title(self))
 	else:
@@ -145,7 +145,7 @@ func press() -> String:
 		return reason
 	if reason == "" and action.get("action", "") == ACTION_CRAFT and shows_tree() \
 			and HubKeepRenew.after_build(keep, model, str(action["id"])):
-		_reselect(0)  # Only the page shown was read again; the rest over later frames (#1993).
+		_reselect(0)  # Only the built node was read again; the rest over later frames (#1993).
 		return reason
 	keep.forget()  # The press may have changed the model.
 	if reason == "" and fit_slot != "" and action.get("action", "") in [ACTION_FIT, ACTION_MOVE]:

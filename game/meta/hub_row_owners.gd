@@ -42,6 +42,12 @@ func of(rows: Array[Dictionary]) -> bool:
 	return is_same(_rows, rows)
 
 
+## Takes `rows` in place of the rows this was worked out for: the same nodes
+## and details in the same order, some read afresh after a build (#2585).
+func renewed(rows: Array[Dictionary]) -> void:
+	_rows = rows
+
+
 ## The rows with selectable row `row` selected: every row that is no detail,
 ## and that row's details.
 func listed(row: int) -> Array[Dictionary]:
