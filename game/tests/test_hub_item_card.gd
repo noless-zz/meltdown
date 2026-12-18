@@ -236,11 +236,35 @@ func test_every_card_word_stands_on_a_plate_of_the_screen() -> String:
 	return _done(stations, "")
 
 
+## `hub_card_lay.gd` lays the card's rows since #2489, so it is scanned with the card (#2534).
+const CARD_FILES: Array[String] = ["res://xr/hub_item_card_view.gd", "res://xr/hub_card_lay.gd"]
+
+
 func test_the_card_writes_nothing_and_names_no_meta_class() -> String:
-	var source: String = FileAccess.get_file_as_string("res://xr/hub_item_card_view.gd")
-	for banned: String in ["Profile", "Fitting.", "ComfortSettings", "Input.", "HubModel", "HubCraftTree", "HubText"]:
-		if source.find(banned) >= 0:
-			return "the card names %s" % banned
+	return _card_scan(_sources(CARD_FILES))
+
+
+func test_the_card_scan_catches_a_banned_word_in_the_lay_file() -> String:
+	var sources: Dictionary = _sources(CARD_FILES)
+	sources["res://xr/hub_card_lay.gd"] += "\nvar slipped: Variant = Profile\n"
+	if not _card_scan(sources).contains("hub_card_lay.gd names Profile"):
+		return "a lay file naming Profile passed the scan: \"%s\"" % _card_scan(sources)
+	return ""
+
+
+static func _sources(paths: Array[String]) -> Dictionary:
+	var sources: Dictionary = {}
+	for path: String in paths:
+		sources[path] = FileAccess.get_file_as_string(path)
+	return sources
+
+
+static func _card_scan(sources: Dictionary) -> String:
+	for path: String in sources:
+		var source: String = sources[path]
+		for banned: String in ["Profile", "Fitting.", "ComfortSettings", "Input.", "HubModel", "HubCraftTree", "HubText"]:
+			if source.find(banned) >= 0:
+				return "%s names %s" % [path.get_file(), banned]
 	return ""
 
 
