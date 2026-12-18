@@ -65,7 +65,7 @@ func test_sim_equip_with_the_shipped_file_keeps_the_sim_hash() -> String:
 func test_shipped_replays_keep_their_pinned_hashes() -> String:
 	# None of them carries a utility module, so knowing look_aim changes no run
 	# (#1042). Replays a suite flies on a generated level pin the hash of that
-	# level's session, which their m3 and m4 steps check; here every replay is
+	# level's session, which their own steps' tests check; here every replay is
 	# read, and the box-world ones are flown.
 	var dir: String = "res://acceptance/replays"
 	var on_levels: Array[String] = _replays_flown_on_levels()
@@ -96,7 +96,12 @@ func test_shipped_replays_keep_their_pinned_hashes() -> String:
 static func _replays_flown_on_levels() -> Array[String]:
 	var paths: Array[String] = []
 	var suites: String = "res://acceptance/suites"
-	for file: String in DirAccess.get_files_at(suites):
+	var files: Array[String] = []
+	files.assign(DirAccess.get_files_at(suites))
+	for part: String in DirAccess.get_directories_at(suites):  # A suite's parts, such as m6/hazards.json.
+		for file: String in DirAccess.get_files_at(suites.path_join(part)):
+			files.append(part.path_join(file))
+	for file: String in files:
 		if not file.ends_with(".json"):
 			continue
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(suites.path_join(file)))
