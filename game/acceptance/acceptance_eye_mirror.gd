@@ -28,7 +28,7 @@ const SOURCE: String = "left-eye mirror camera (a second camera at the left eye,
 const WIDTH_PX: int = 840
 ## The checks that read the eye image; a step listing one gets the mirror.
 const PICTURE_CHECKS: Array[String] = ["view_not_flat", "view_not_magnified", "guide_lights_drawn",
-	"guide_lights_brighter", "wall_centres", "wall_calm", "gate_lip", "hazards_look"]
+	"guide_lights_brighter", "wall_centres", "wall_calm", "gate_lip", "hazards_look", "log_billboard"]
 ## Image meta keys for the cost of the picture handed out.
 const META_COST: String = "mirror_cost"
 
