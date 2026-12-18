@@ -15,7 +15,7 @@ extends MultiMeshInstance3D
 ##
 ## The places and the instances are made once, with the room; `seat` only
 ## works out each shown miner's custom data (its role colour, seat height and
-## badge, `HubTavernCrowdSpec.custom`) and which slot shows it, so opening the
+## badge, `HubTavernCrowdSpec.custom`) and which are near, so opening the
 ## base makes no node, mesh or material (`HubCensus`). The instances are
 ## written over the next frames, at most the hall's `instances_per_frame` a
 ## frame (`HubTavernCrowdWrites`, #2584): written in one go, a full hall's
@@ -48,8 +48,8 @@ var split_from: Vector3 = Vector3.ZERO
 ## How many of the shown miners are drawn as full figures and as stand-ins.
 var near_count: int = 0
 var far_count: int = 0
-## The place each full figure's and each stand-in's instance shows, by slot.
-## Kept here because a headless renderer keeps no instance data.
+## The places the last split gave the full figures and the stand-ins, lowest
+## first. Which slot draws each is `writes`' own (`near_drawn`, `far_drawn`).
 var near_places: PackedInt32Array = PackedInt32Array()
 var far_places: PackedInt32Array = PackedInt32Array()
 ## Each place's transform, made once so a split only copies them.
@@ -106,10 +106,7 @@ func seat(roles: Array[String]) -> int:
 	var count: int = mini(mini(roles.size(), places.size()), spec.hall.max_miners)
 	shown_roles = roles.slice(0, count)
 	for i: int in count:
-		var look: Color = spec.custom(roles[i], float(places[i]["seat"]))
-		if look != customs[i]:
-			customs[i] = look
-			writes.restyled[i] = 1
+		customs[i] = spec.custom(roles[i], float(places[i]["seat"]))
 	split(split_from)
 	return count
 
@@ -121,12 +118,12 @@ func work() -> int:
 
 ## Whether every shown miner is drawn where the last split put it.
 func settled() -> bool:
-	return not writes.pending(self)
+	return not writes.pending()
 
 
 ## Writes everything still to write now, for a picture taken at once.
 func settle() -> void:
-	writes.step(self, places.size() * 2)
+	writes.step(self, (places.size() + 1) * HubTavernCrowdWrites.WRITES_PER_MOVE)
 
 
 ## Draws each shown miner within the hall's `near_m` of `viewer` (in this
@@ -134,7 +131,8 @@ func settle() -> void:
 ## the rest as stand-ins. Nearest first, so no stand-in stands nearer the
 ## viewer than a full figure (a crowded hall has far more than `max_near`
 ## within reach); equal distances go to the lower place, so a split is the
-## same every time. Only decides which slot shows which miner; `work` draws it.
+## same every time. Only decides who is near; `work` draws it, and until then
+## every drawn miner shows as before (`HubTavernCrowdWrites`).
 func split(viewer: Vector3) -> void:
 	split_from = viewer
 	near_count = 0
@@ -150,10 +148,7 @@ func split(viewer: Vector3) -> void:
 		else:
 			far_count += 1
 			far_places.append(i)
-	writes.restart()
-	# Fewer shown hides the rest at once; more show as their slots are written.
-	multimesh.visible_instance_count = mini(multimesh.visible_instance_count, near_count)
-	far.multimesh.visible_instance_count = mini(far.multimesh.visible_instance_count, far_count)
+	writes.plan(self)
 
 
 ## For each shown miner, 1 when it is one of the `max_near` nearest `from`

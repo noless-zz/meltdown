@@ -34,28 +34,46 @@ static func _frames(crowd: HubTavernCrowd) -> Array[int]:
 	return []
 
 
-## "" when every shown miner is drawn exactly once, in the slot the last split
-## gave it, and each multimesh shows exactly its slots.
+## "" when the instances the multimeshes show now draw each of `count` miners
+## exactly once, whichever way.
+static func _each_once(crowd: HubTavernCrowd, count: int) -> String:
+	var near_shown: int = crowd.multimesh.visible_instance_count
+	var far_shown: int = crowd.far.multimesh.visible_instance_count
+	if near_shown > crowd.writes.near_drawn.size() or far_shown > crowd.writes.far_drawn.size():
+		return "%d and %d instances shown, more than the slots that hold a miner" % [near_shown, far_shown]
+	var times: PackedInt32Array = PackedInt32Array()
+	times.resize(crowd.places.size())
+	for place: int in crowd.writes.near_drawn.slice(0, near_shown) + crowd.writes.far_drawn.slice(0, far_shown):
+		times[place] += 1
+	var missing: int = 0
+	var doubled: int = 0
+	for place: int in times.size():
+		missing += 1 if place < count and times[place] == 0 else 0
+		doubled += 1 if times[place] > 1 or (place >= count and times[place] > 0) else 0
+	if missing + doubled > 0:
+		return "%d miners missing and %d doubled or not of the crew" % [missing, doubled]
+	return ""
+
+
+## "" when every shown miner is drawn exactly once, as the last split and its
+## role have it.
 static func _in_place(crowd: HubTavernCrowd) -> String:
 	if crowd.multimesh.visible_instance_count != crowd.near_count \
 			or crowd.far.multimesh.visible_instance_count != crowd.far_count:
 		return "%d and %d instances shown for %d full figures and %d stand-ins" % [
 			crowd.multimesh.visible_instance_count, crowd.far.multimesh.visible_instance_count, crowd.near_count, crowd.far_count]
-	var seen: Dictionary[int, bool] = {}
-	for slot: int in crowd.near_count:
-		if crowd.writes.near_drawn[slot] != crowd.near_places[slot]:
-			return "full figure slot %d shows place %d, not %d" % [slot, crowd.writes.near_drawn[slot], crowd.near_places[slot]]
-		seen[crowd.near_places[slot]] = true
-	for slot: int in crowd.far_count:
-		if crowd.writes.far_drawn[slot] != crowd.far_places[slot]:
-			return "stand-in slot %d shows place %d, not %d" % [slot, crowd.writes.far_drawn[slot], crowd.far_places[slot]]
-		seen[crowd.far_places[slot]] = true
-	if seen.size() != crowd.shown():
-		return "%d places drawn for %d miners" % [seen.size(), crowd.shown()]
+	if _sorted(crowd.writes.near_drawn) != crowd.near_places or _sorted(crowd.writes.far_drawn) != crowd.far_places:
+		return "the miners drawn near and far are not the split's"
 	for place: int in crowd.shown():
-		if crowd.writes.restyled[place] == 1:
+		if crowd.writes.looks[place] != crowd.customs[place]:
 			return "place %d still waits for its look" % place
-	return ""
+	return _each_once(crowd, crowd.shown())
+
+
+static func _sorted(drawn: PackedInt32Array) -> PackedInt32Array:
+	var ordered: PackedInt32Array = drawn.duplicate()
+	ordered.sort()
+	return ordered
 
 
 ## The largest of `written`, and a message when it is over `budget`.
@@ -74,7 +92,7 @@ func test_the_shipped_hall_bounds_a_frame_well_under_a_full_hall() -> String:
 		return "instances_per_frame %d for a hall of %d: a full hall would take under four frames" % [
 			spec.hall.instances_per_frame, spec.hall.max_miners]
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HubTavernCrowdSpec.DEFAULT_FILE))
-	for bad: Variant in [0, 5000, "many"]:
+	for bad: Variant in [0, 1, 5000, "many"]:
 		data["hall"]["instances_per_frame"] = bad
 		var refused: HubTavernCrowdSpec = HubTavernCrowdSpec.parse(JSON.stringify(data))
 		if not refused.error.contains("hall.instances_per_frame"):
@@ -140,7 +158,10 @@ func test_a_walk_to_the_resume_station_and_back_is_spread_and_ends_as_a_fresh_se
 		if problem != "":
 			break
 		crowd.split(at)
+		problem = _each_once(crowd, FULL)  # The base hides nothing on presets 2 to 4 (CMF-8).
 		written.append(crowd.work())
+		if problem == "":
+			problem = _each_once(crowd, FULL)
 	var rest: Array[int] = _frames(crowd)
 	written.append_array(rest)
 	if problem == "":
@@ -153,11 +174,75 @@ func test_a_walk_to_the_resume_station_and_back_is_spread_and_ends_as_a_fresh_se
 		fresh.crowd.settle()
 		if fresh.crowd.near_places != crowd.near_places or fresh.crowd.far_places != crowd.far_places:
 			problem = "back at the seat the crowd is split differently from a fresh seating"
-		elif fresh.crowd.writes.near_drawn != crowd.writes.near_drawn or fresh.crowd.writes.far_drawn != crowd.writes.far_drawn:
-			problem = "back at the seat the slots show other places than a fresh seating's"
 		fresh.free()
 	if problem == "" and HubCensus.total(HubCensus.made(before, HubCensus.take(room))) > 0:
 		problem = "the walk made %s" % HubCensus.made(before, HubCensus.take(room))
+	room.free()
+	return problem
+
+
+## Walked with no cover (CMF-8, presets 2 to 4): from the seat to every station
+## and through the whole hall, a split each metre as `_process` makes them, at
+## the shipped budget and at the smallest one, where splits overtake the writes.
+func test_every_frame_of_a_walk_shows_each_miner_exactly_once() -> String:
+	var room: HubRoom = HubRoom.new()
+	var crowd: HubTavernCrowd = room.crowd
+	room.seat_crew(_roles(FULL))
+	crowd.settle()
+	var problem: String = _in_place(crowd)
+	var stops: Array[Vector3] = []
+	for at: Vector3 in room.station_points().values():
+		stops.append_array([at, Vector3.ZERO])
+	for place: int in [0, FULL / 3, FULL / 2, FULL - 1]:
+		stops.append(crowd.places[place]["position"])
+	stops.append(Vector3.ZERO)
+	var budgets: Array[int] = [crowd.spec.hall.instances_per_frame, HubTavernCrowdWrites.WRITES_PER_MOVE]
+	var crossed: int = crowd.writes.written_total
+	for budget: int in budgets:
+		var from: Vector3 = Vector3.ZERO
+		for stop: Vector3 in stops:
+			var steps: int = maxi(1, ceili(from.distance_to(stop) / crowd.spec.hall.reload_step))
+			for i: int in steps:
+				crowd.split(from.lerp(stop, float(i + 1) / float(steps)))
+				for frame: int in 5:  # `split`'s own frame, then four of `work`.
+					if problem == "" and frame > 0 and crowd.writes.step(crowd, budget) > budget:
+						problem = "wrote %d instances, over %d" % [crowd.writes.written_last, budget]
+					if problem == "":
+						problem = _each_once(crowd, FULL)
+					if problem == "" and crowd.multimesh.visible_instance_count > crowd.spec.hall.max_near:
+						problem = "%d full figures shown, over max_near" % crowd.multimesh.visible_instance_count
+					if problem != "":
+						room.free()
+						return "budget %d, %.1f m towards %s, frame %d: %s" % [budget, float(i + 1), stop, frame, problem]
+			from = stop
+	crowd.settle()
+	problem = _in_place(crowd)
+	if problem == "" and crowd.writes.written_total == crossed:
+		problem = "no miner crossed on the whole walk, so it proved nothing"
+	room.free()
+	return problem
+
+
+## A viewer far outside the hall takes every miner to the stand-ins; a new role
+## given then is worn by the full figures on the way back.
+func test_a_new_role_shows_on_a_miner_that_changed_sides() -> String:
+	var room: HubRoom = HubRoom.new()
+	var crowd: HubTavernCrowd = room.crowd
+	room.seat_crew(_roles(FULL))
+	crowd.settle()
+	crowd.split(Vector3(500.0, 0.0, 0.0))
+	crowd.settle()
+	var problem: String = "" if crowd.near_count == 0 else "%d full figures 500 m away" % crowd.near_count
+	var roles: Array[String] = _roles(FULL)
+	roles.reverse()
+	room.seat_crew(roles)
+	crowd.work()  # Some wear the new role, and the walk back starts before the rest do.
+	crowd.split(Vector3.ZERO)
+	if problem == "":
+		problem = _each_once(crowd, FULL)
+	crowd.settle()
+	if problem == "":
+		problem = _in_place(crowd)
 	room.free()
 	return problem
 
@@ -204,18 +289,16 @@ func test_unwritten_slots_are_never_shown() -> String:
 		if problem != "" or crowd.settled():
 			break
 		crowd.work()
-		for slot: int in crowd.multimesh.visible_instance_count:
-			if crowd.writes.near_drawn[slot] < 0:
-				problem = "frame %d shows full figure slot %d, never written" % [frame + 1, slot]
-				break
-		for slot: int in crowd.far.multimesh.visible_instance_count:
-			if crowd.writes.far_drawn[slot] < 0:
-				problem = "frame %d shows stand-in slot %d, never written" % [frame + 1, slot]
-				break
+		if crowd.multimesh.visible_instance_count > crowd.writes.near_drawn.size() \
+				or crowd.far.multimesh.visible_instance_count > crowd.writes.far_drawn.size():
+			problem = "frame %d shows a slot that holds no miner" % (frame + 1)
 	if problem == "":
 		room.seat_crew(_roles(10))  # A smaller crew hides the rest at once.
 		if crowd.multimesh.visible_instance_count + crowd.far.multimesh.visible_instance_count > 10:
 			problem = "a crew of 10 after 1000 still shows %d" % (crowd.multimesh.visible_instance_count
 				+ crowd.far.multimesh.visible_instance_count)
+	crowd.settle()
+	if problem == "":
+		problem = _in_place(crowd)
 	room.free()
 	return problem
