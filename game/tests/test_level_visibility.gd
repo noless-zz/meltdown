@@ -133,7 +133,9 @@ func test_the_level_view_shows_only_the_visible_boxes() -> String:
 	for index: int in view.box_count() if result == "" else 0:
 		if view.box_node(index).visible != (index == 0):
 			result = "box %d shown %s looking away from the corridor" % [index, view.box_node(index).visible]
-	if result == "" and (view.drawn_boxes != 1 or view.drawn_surfaces != view.surfaces_of(0)):
+	# The tunnel rings are one mesh for the whole level (#2368).
+	var rings: int = 0 if view.tunnel_rings.rings.is_empty() else 1
+	if result == "" and (view.drawn_boxes != 1 or view.drawn_surfaces != view.surfaces_of(0) + rings):
 		result = "counted %d boxes and %d surfaces drawn" % [view.drawn_boxes, view.drawn_surfaces]
 	view.set_culling(false)
 	for index: int in view.box_count() if result == "" else 0:

@@ -83,12 +83,21 @@ static func walls(node_name: String, lists: Array[Array], materials: Array[Mater
 		var vertices: PackedVector3Array = PackedVector3Array()
 		var normals: PackedVector3Array = PackedVector3Array()
 		var ambient: PackedFloat32Array = PackedFloat32Array()
+		# Triangles and neighbouring pieces meet at the same corners, and the
+		# bake is the cost of a level's build, so each corner is baked once (#2368).
+		var corner_light: Dictionary[int, Dictionary] = {}
 		for quad: Dictionary in drawn_quads(list, bake):
+			var own: int = quad["box"]
+			if not corner_light.has(own):
+				corner_light[own] = {}
+			var known: Dictionary = corner_light[own]
 			for corner: Vector3 in quad_triangles(quad):
 				vertices.append(corner)
 				normals.append(quad["normal"])
 				if bake != null:
-					_append_ambient(ambient, bake.at(corner, int(quad["box"])))
+					if not known.has(corner):
+						known[corner] = bake.at(corner, own)
+					_append_ambient(ambient, known[corner])
 		_add_surface(mesh, vertices, normals, ambient)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, materials[index])
 	if mesh.get_surface_count() > 0:
