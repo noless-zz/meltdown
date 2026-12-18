@@ -10,8 +10,9 @@ extends RefCounted
 ## A wall piece is one box's `Walls` mesh (`LevelView.walls_of`): the walls and
 ## frames of one room or tunnel, drawn in one call. The lights are the caller's:
 ## a level's own (`SceneLights`, the reactor's), or every light of a frame. A
-## hidden light is not counted; a shown one is, even at zero energy, since the
-## renderer still works it out (measured for #2622).
+## hidden light is not counted, nor one the `LightBudget` holds dark (#2634); any
+## other shown one is, even at zero energy, since the renderer still works it
+## out (measured for #2622).
 ##
 ## `LevelView` does not cut its walls along light ranges, as `TestTunnel` does:
 ## the only light a generated mine has of its own is the reactor's, and every
@@ -50,7 +51,7 @@ static func touches(a: AABB, b: AABB) -> bool:
 static func lights_per_piece(view: LevelView, lights: Array[Light3D]) -> PackedInt32Array:
 	var light_boxes: Array[AABB] = []
 	for light: Light3D in lights:
-		if LightBudget.shown(light):
+		if LightBudgetDraw.drawn(light):
 			light_boxes.append(range_box(light))
 	var counts: PackedInt32Array = PackedInt32Array()
 	for index: int in view.box_count():
