@@ -3,8 +3,9 @@ extends RefCounted
 ## The m6 `shaft_words` step (#2566, RUN-1, RUN-6, CRF-7, DEV-7, decision
 ## record 0005): run through the acceptance runner on the real scene, the run
 ## escapes level 1 and the shaft choice opens; each card says what its shaft
-## changes in words and colour, and the key stands under the cards. Headless,
-## the picture is noted as skipped and never fails the step.
+## changes in words and colour, and the key stands under the cards. Then only the
+## pointed card's object moves, and none on preset 1 (#2656). Headless,
+## the pictures are noted as skipped and never fail the step.
 
 const PART_PATH: String = "res://acceptance/suites/m6/story.json"
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
@@ -41,6 +42,8 @@ func test_the_step_reads_every_cards_lines_and_the_key() -> String:
 			problem = "the step read the key %s" % measured.get("key", "")
 		elif DisplayServer.get_name() == "headless" and not str(measured.get("screenshot", "")).begins_with("skipped"):
 			problem = "a headless run claims a screenshot: %s" % measured.get("screenshot", "")
+		elif (measured.get("moving_screenshots", []) as Array).size() != 2 or measured.get("moving_card", "") == "":
+			problem = "the step did not take two pictures of the moving card: %s" % measured.get("moving_screenshots", [])
 	DOOR_STEP.new()._done(runner)
 	return problem
 

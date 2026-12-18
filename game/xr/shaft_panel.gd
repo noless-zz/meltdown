@@ -17,7 +17,9 @@ extends Node3D
 ## `lines.key_text`): "Rare components craft the higher upgrades."
 ##
 ## It only shows the `ShaftPanelModel` it is handed and never reads the run or
-## the session. Nothing moves or animates (CMF-3, CMF-8). Words, colours, sizes
+## the session. Nothing moves but the pointed card's object, slowly and within
+## its plate, on the presets the shapes file says (`play`, #2656, CMF-3, CMF-8).
+## Words, colours, sizes
 ## and placement come from `ShaftPanelLook` and `ShaftPanelShapes` (ARC-4).
 ##
 ## Under the prompt a `ShaftPanelProgress` shows which level comes next, of
@@ -64,6 +66,8 @@ func _init(look: Dictionary = ShaftPanelLook.FALLBACK, shapes: ShaftPanelShapes 
 func show_model(model: ShaftPanelModel, xr_running: bool) -> void:
 	visible = model != null
 	if model == null:
+		for card: ShaftPanelCard in _cards:
+			card.rest()
 		return
 	_points.clear()
 	var as_cards: bool = _shapes != null and model.shown_as_things() > 0
@@ -98,6 +102,15 @@ func show_model(model: ShaftPanelModel, xr_running: bool) -> void:
 	if _progress != null:
 		_progress.position = _prompt.position - _look["title_position_m"]
 		_progress.show_place(model.place)
+
+
+## Moves the pointed card's object on by `seconds`, if the shapes file lets
+## objects move on comfort preset `preset_number`; the other cards rest.
+func play(seconds: float, preset_number: int) -> void:
+	if not visible or _shapes == null or not _shapes.moves_on(preset_number):
+		return
+	for card: ShaftPanelCard in cards():
+		card.play(seconds)
 
 
 ## Each shown entry's point to aim at, by kind, in the panel's space.

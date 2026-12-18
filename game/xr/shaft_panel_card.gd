@@ -15,7 +15,13 @@ extends Node3D
 ## Everything draws unshaded over the fade quad without depth test, like the
 ## panel's words. Without depth test the order comes from `sorting_offset`:
 ## the plate first, then the look's parts in file order, then the gauges, then
-## the words. Nothing moves or animates (CMF-3, CMF-8).
+## the words.
+##
+## Only the look's own parts move, and only while the card is the pointed one
+## and `play` is called (#2656, `ShaftPanelMotion`): the same nodes are placed
+## again, so a moving card draws no more than a still one. A card that loses
+## the pointer stops where it is and goes on from there, so nothing jumps. The
+## plate, the gauges and the words never move (CMF-3, CMF-8).
 
 const PART_OFFSET: float = 0.1
 const PART_OFFSET_STEP: float = 0.005
@@ -37,6 +43,9 @@ var _look: Dictionary
 var _plate: MeshInstance3D
 var _object: Node3D
 var _look_key: String = "-"
+var _lit: bool = false
+## Seconds the look has moved.
+var _played: float = 0.0
 var _label: Label3D
 var _detail: Label3D
 var _gauge_nodes: Array[Dictionary] = []
@@ -63,6 +72,7 @@ func _init(shapes: ShaftPanelShapes, look: Dictionary) -> void:
 ## Shows entry `index` of `model`, lit when it is the highlighted one.
 func show_entry(model: ShaftPanelModel, index: int, lit: bool) -> void:
 	var key: String = model.looks[index]
+	_lit = lit
 	var color: Color = _look["highlight_color"] if lit else _look["text_color"]
 	_set_color(_plate, _shapes.colors["plate_lit_color"] if lit else _shapes.colors["plate_color"])
 	if key != _look_key:
@@ -80,6 +90,30 @@ func show_entry(model: ShaftPanelModel, index: int, lit: bool) -> void:
 			node.visible = shown
 		if shown:
 			_show_gauge(i, gauges[i], color)
+
+
+## Moves the look on by `seconds` while this is the pointed card; any other card holds still.
+func play(seconds: float) -> void:
+	if not _lit or seconds <= 0.0 or not _shapes.looks.has(_look_key):
+		return
+	_played += seconds
+	_place_parts()
+
+
+## Puts the look back as the file has it, for the next time the panel opens.
+func rest() -> void:
+	if _played == 0.0:
+		return
+	_played = 0.0
+	_place_parts()
+
+
+## Where each part of the look is now, in the card's look space, for tests and checks.
+func part_places() -> Array[Transform3D]:
+	var places: Array[Transform3D] = []
+	for part: Node in _object.get_children():
+		places.append((part as Node3D).transform)
+	return places
 
 
 ## The look's label and each gauge's words, for tests: "label", then per
@@ -127,6 +161,7 @@ func _build_look(key: String) -> void:
 		_object.remove_child(child)
 		child.free()
 	_look_key = key
+	_played = 0.0
 	if key == "":
 		return
 	var parts: Array = _shapes.looks[key]["parts"]
@@ -142,6 +177,14 @@ func _build_look(key: String) -> void:
 		_object.add_child(instance)
 	while _gauge_nodes.size() < _shapes.gauges.size():
 		_gauge_nodes.append(_new_gauge(_gauge_nodes.size()))
+
+
+func _place_parts() -> void:
+	var parts: Array = _shapes.looks[_look_key]["parts"]
+	for i: int in parts.size():
+		var part: Dictionary = parts[i]
+		if not (part["move"] as Dictionary).is_empty():
+			(_object.get_child(i) as Node3D).transform = ShaftPanelMotion.at(part["at"], part["size"], part["move"], _played)
 
 
 func _new_gauge(index: int) -> Dictionary:
