@@ -19,56 +19,41 @@ static func show_card(view: HubItemCardView, card: Dictionary) -> void:
 	view._shown_once = true
 	view._rows.clear()
 	view.visible = not card.is_empty()
-	view._cost_row.reset(card.get("costs", []) if view.visible else [])
-	for label: Label3D in view._all_labels():
-		label.visible = false
-	view.sources.clear()
 	if not view.visible:
+		_clear(view)
 		return
-	view.numbers_shown = mini((card.get("numbers", []) as Array).size(), int(view._template["max_numbers"]))
-	view.sources_shown = int(view._template["most_sources"])
-	view.compare_shown = (card.get("compare", []) as Array).size()
-	var floor_m: float = HubStationTemplate.card_rect(view._template).position.y
-	while view.measure(card) < floor_m - 0.0001 and give_up(view):
-		pass
+	var shown: Vector3i = HubCardMeasure.fitted(card, view._template, view._screen, view.sources)
+	view.numbers_shown = shown.x
+	view.compare_shown = shown.y
+	view.sources_shown = shown.z
 	lay(view, card)
 	view.lays += 1
 
 
-## Gives up one line in the template's `give_up` order; false when nothing is left to give.
-static func give_up(view: HubItemCardView) -> bool:
-	for part: String in view._template["give_up"]:
-		if part == "sources" and view.sources_shown > 1:
-			view.sources_shown -= 1
-			return true
-		if part == "numbers" and view.numbers_shown > 0:
-			view.numbers_shown -= 1
-			return true
-		if part == "compare" and view.compare_shown > 0:
-			view.compare_shown -= 1
-			return true
-	return false
+## Hides every label, icon and line of the card.
+static func _clear(view: HubItemCardView) -> void:
+	view._cost_row.reset([])
+	for label: Label3D in view._all_labels():
+		label.visible = false
+	view.sources.clear()
 
 
 ## Lays `card`'s rows with `numbers_shown` numbers; where the last row ends.
+## It hides what the card before showed and this one does not, so showing a
+## card hides nothing first (#2509).
 static func lay(view: HubItemCardView, card: Dictionary) -> float:
 	view._rows.clear()
-	view._cost_row.reset(view._cost_row.costs())
-	view._numbers.visible = false
-	view._compare.visible = false
-	view._needs_text.visible = false
-	view._have_text.visible = false
+	view._cost_row.reset(card.get("costs", []))
+	for label: Label3D in [view._numbers, view._compare, view._needs_text, view._have_text, view._status]:
+		label.visible = false
 	var box: Rect2 = HubStationTemplate.card_rect(view._template)
 	var gap: float = view._template["row_gap_m"]
 	var top: float = box.end.y
-	var numbers: Array = card.get("numbers", [])
 	var height: float = wrapped(view, view._name, str(card["name"]), box.position.x, top, box.size.x)
 	if view.numbers_shown > 0:
-		var joined: String = str(view._template["number_join"]).join(PackedStringArray(numbers.slice(0, view.numbers_shown)))
-		height += wrapped(view, view._numbers, joined, box.position.x, top - height, box.size.x)
+		height += wrapped(view, view._numbers, HubCardMeasure.numbers_text(card, view._template, view.numbers_shown), box.position.x, top - height, box.size.x)
 	top = row(view, "does", top, height, gap)
-	var compared: Array = card.get("compare", [])
-	var lines: String = "\n".join(PackedStringArray(compared.slice(0, view.compare_shown)))
+	var lines: String = HubCardMeasure.compare_text(card, view.compare_shown)
 	top = row(view, "compare", top, text_row(view, view._compare, lines, box, top), gap)
 	var needs: float = view._cost_row.lay_needs(box.position.x, top, box.size.x) if not view._cost_row.is_empty() \
 		else text_row(view, view._needs_text, str(card.get("needs_text", "")), box, top)

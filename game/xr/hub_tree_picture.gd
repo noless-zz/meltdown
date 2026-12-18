@@ -37,7 +37,7 @@ const STRIPE_Z_M: float = 0.0008
 var picture_share: float:
 	get:
 		if _share < 0.0:
-			_share = HubTreePaint.share_of(_planned) if visible and not _planned.is_empty() else 0.0
+			_share = HubTreePaint.share_of(_plan()) if visible and not _planned.is_empty() else 0.0
 		return _share
 ## The nodes' own part of the picture side, frames and icons only: what the
 ## bands leave out. Cheap, so it is worked out on every `fit`.
@@ -58,6 +58,7 @@ var _screen_color: Color
 var _screen: Dictionary
 var _band_rects: Array[Rect2] = []
 var _face: Vector2 = Vector2.ONE
+## What `_plan` needs of the last `fit`: {"drawing", "stripes", "colors"}, {} when hidden.
 var _planned: Dictionary = {}
 var _share: float = -1.0
 
@@ -127,11 +128,16 @@ func fit(drawing: Dictionary, face: Vector2) -> void:
 	for node: Dictionary in drawing["nodes"]:
 		node_area += _node_area(str(node["state"]), size)
 	card.show_card(drawing.get("caption", {}))
+	_planned = {"drawing": drawing, "stripes": stripe_rects, "colors": colors}
+	node_share = node_area / (_face.x * _face.y)
+
+
+## The shapes the last `fit` paints, gathered only when the share is read (#2509).
+func _plan() -> Dictionary:
 	var none: Array[Rect2] = []
 	var no_rings: Array[Vector3] = []
-	_planned = HubTreePaint.plan(drawing, _face, _band_rects, stripe_rects, colors, none, no_rings, none,
-		_look, _screen_color)
-	node_share = node_area / (_face.x * _face.y)
+	return HubTreePaint.plan(_planned["drawing"], _face, _band_rects, _planned["stripes"], _planned["colors"], none,
+		no_rings, none, _look, _screen_color)
 
 
 ## Writes `branch`'s name centred at `middle` across its band, `width` wide

@@ -70,6 +70,9 @@ var board: HubBoardView
 var moments_enabled: bool = true
 ## The bands and caption that make the tree the screen's picture (#1556).
 var picture: HubTreePicture
+## Nodes placed and edges coloured again by the last drawing (#2509, `HubTreeReselect`).
+var placed: int = 0
+var recoloured: int = 0
 
 var _icons: HubIcons
 var _screen: Dictionary
@@ -78,6 +81,11 @@ var _drawn: Node3D
 var _kept: HubKept = HubKept.new()
 ## The one selection ring, hung on the selected node (#2470).
 var _chosen: HubIcon
+## The drawing shown last and its edges' bars, in order (#2509).
+var _last: Dictionary = {}
+var _bars: Array[MeshInstance3D] = []
+## Node id to [icon, size, key] (`HubTreeReselect.node_key`).
+var _keys: Dictionary = {}
 
 
 func _init(icons: HubIcons, screen: Dictionary, layers: int = 1) -> void:
@@ -109,8 +117,12 @@ func advance(seconds: float) -> void:
 
 ## Draws `drawing` (the hub text's `drawing()`) on a face of `face` metres, with
 ## `shown` the screen's row lines (`HubStationScreen.shown_rows`) of a window
-## starting at row `first`.
+## starting at row `first`. A move that only changes the selection places no
+## node again (`HubTreeReselect`, #2509).
 func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, face: Vector2) -> void:
+	if visible and HubTreeReselect.only_selection(_last, drawing, picture.visible):
+		HubTreeReselect.show(self, drawing, face)
+		return
 	var before: Dictionary[String, String] = {}
 	if visible:  # A view shown again after the hub closed starts afresh.
 		before.assign(states)
@@ -122,10 +134,8 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 		_edge(edge["from"], edge["to"], drawing["edge_width_m"], edge["lit"])
 	for node: Dictionary in drawing.get("nodes", []):
 		_node(node, size)
-	if _chosen != null or selected_node != "":
-		if _chosen == null:
-			_chosen = HubTreeNode.chosen_ring(_screen, _layers)
-		HubTreeNode.choose(_chosen, nodes.get(selected_node, null), size, _drawn)
+	placed = nodes.size()
+	_choose(size)
 	moment.reserve_glows(nodes.size())  # Every node a craft could unlock in view.
 	var tiles: Dictionary = drawing.get("board", {})
 	board.visible = not tiles.is_empty()
@@ -135,9 +145,7 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 	_drawn.position.x = picture.offset_x if picture.visible else 0.0
 	moment.position.x = _drawn.position.x
 	if picture.visible:
-		var words: HubStationScreen = get_parent() as HubStationScreen
-		if words != null:
-			words.quiet_rows()
+		HubTreeReselect.quiet_words(self)
 		row_icons.assign(picture.card.cost_icons)
 		shown = []
 	var icons: Array = drawing["row_icons"]
@@ -158,6 +166,7 @@ func show_drawing(drawing: Dictionary, shown: Array[Dictionary], first: int, fac
 	if moments_enabled:  # The moment itself: `HubCraftCue.start`.
 		HubCraftCue.start(moment, before, states, spent, size, _layers, _icon)
 	moment.apply(nodes)
+	_last = drawing
 
 
 ## Whether the aim can pick here now: a node, or a Parts Locker tile (#1771).
@@ -189,10 +198,11 @@ func point_on(origin: Vector3, direction: Vector3, ancestor: Node) -> Variant:
 ## shown in its state and selection (#1568).
 func _node(node: Dictionary, size: float) -> void:
 	var id: String = node["id"]
-	var spot: Node3D = _kept.take(_node_key(node, size))
+	var key: String = _node_key(node, size)
+	var spot: Node3D = _kept.take(key)
 	var made: bool = spot == null
 	if made:
-		spot = _kept.keep(_node_key(node, size), _build(node, size))
+		spot = _kept.keep(key, _build(node, size))
 	HubTreeNode.show_as(spot, node["state"])
 	spot.position = Vector3((node["at"] as Vector2).x, (node["at"] as Vector2).y, 0.0)
 	if made:  # Shaped and placed first: changes to a node in the tree each tell the renderer.
@@ -216,7 +226,7 @@ func make_ahead(drawing: Dictionary) -> void:
 
 
 func _node_key(node: Dictionary, size: float) -> String:
-	return "node|%s|%s|%s" % [node["id"], node["icon"], size]
+	return HubTreeReselect.node_key(_keys, node, size)
 
 
 func _build(node: Dictionary, size: float) -> Node3D:
@@ -230,22 +240,23 @@ func _edge(from: Vector2, to: Vector2, width: float, lit: bool) -> void:
 	if length < 0.0001:
 		return
 	var middle: Vector2 = (from + to) * 0.5
-	var color: Color = _screen["selected_color"] if lit else (_screen["text_color"] as Color).darkened(0.45)
+	var color: Color = _edge_color(lit)
 	var bar: MeshInstance3D = _kept.take("edge") as MeshInstance3D
 	if bar == null:  # Edges are all one bar; the drawing turns, stretches and colours it.
 		bar = _kept.keep("edge", HubFlat.box(Vector3.ZERO, Vector3.ONE, color, _layers)) as MeshInstance3D
 		bar.name = "Edge%d" % edge_count
 		_drawn.add_child(bar)
 	bar.material_override = HubFlat.material(color)
-	bar.position = Vector3(middle.x, middle.y, EDGE_Z_M)
-	bar.scale = Vector3(length, width, HubIcon.THICK_M)
-	bar.rotation.z = (to - from).angle()
+	_bars.append(bar)
+	var turned: Basis = Basis(Vector3.BACK, (to - from).angle())  # Set at once: each part set alone moves the bar again.
+	bar.transform = Transform3D(turned.scaled_local(Vector3(length, width, HubIcon.THICK_M)), Vector3(middle.x, middle.y, EDGE_Z_M))
 	edge_count += 1
 	lit_edges += 1 if lit else 0
 
 
 ## Frees the pieces no drawing used since the last call (`HubKept.forget_unseen`).
 func forget_unseen() -> int:
+	_last = {}  # What it placed may be freed: the next drawing places afresh.
 	return _kept.forget_unseen() + board.forget_unseen()
 
 
@@ -262,6 +273,21 @@ func _begin() -> void:
 	selected_node = ""
 	edge_count = 0
 	lit_edges = 0
+	_bars.clear()
+	_last = {}
+
+
+func _edge_color(lit: bool) -> Color:
+	return _screen["selected_color"] if lit else (_screen["text_color"] as Color).darkened(0.45)
+
+
+## Hangs the selection ring on the selected node, or parks it hidden.
+func _choose(size: float) -> void:
+	if _chosen != null or selected_node != "":
+		if _chosen == null:
+			_chosen = HubTreeNode.chosen_ring(_screen, _layers)
+		HubTreeNode.choose(_chosen, nodes.get(selected_node, null), size, _drawn)
+
 
 
 func _icon(icon: Dictionary, size: float) -> HubIcon:
