@@ -18,7 +18,9 @@ any pack. On the guns a pack dresses only their metal bodies, and on a shot only
 brightness along its core: every gun's glow and every shot's colour, trail and muzzle flash
 are drawn by the game, so each gun's shot is still known. On the exit a pack dresses
 the iris's blades and only the brightness of the sign's ring: the ring's colour, the EXIT
-text and how far the iris stands open are the game's (#1989). On the miners a pack
+text and how far the iris stands open are the game's (#1989). The hangar seen through the
+open iris wears the home base's own wall and floor images; its ceiling and painted lamps
+are the game's (#2658). On the miners a pack
 dresses the trapped miners' pods and the crew's suits: the rescue beacon, its ring, the
 pod's lit windows and the label are the game's, and a suit keeps its crew role's colour,
 the pack setting only its light and dark (#1990). On the home base's props a pack
@@ -84,8 +86,8 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `mine_wall_rock` | mine walls, rock theme | 1024 x 1024 | 2 m |
 | `cockpit` | cockpit frame and consoles | 512 x 512 | 0.5 m |
 | `ship_hull` | the own ship's hull | 512 x 512 | 1 m |
-| `base_walls` | home base walls | 512 x 512 | 2 m |
-| `base_floor` | home base floor | 512 x 512 | 2 m |
+| `base_walls` | home base walls, and the sides and back of the hangar behind the exit iris | 512 x 512 | 2 m |
+| `base_floor` | home base floor, and that hangar's deck | 512 x 512 | 2 m |
 | `robots` | every robot type's hull | 512 x 512 | 0.5 m |
 | `reactor` | the reactor machine and its wreck | 256 x 256 | 1 m |
 | `weapons` | the dropped guns' bodies and the shots' cores | 256 x 256 | 0.25 m |
@@ -109,6 +111,16 @@ inside the room it reads the right way up and not mirrored (#1954):
   way up, as if it lay on the floor in front of you.
 - One repeat covers 2 m each way (`tile_m`), starting from the middle of each wall and of the
   floor, so the room's 7 m walls show about three and a half repeats.
+
+**The hangar behind the open exit iris** (#2658) wears the same two images by the same rule,
+with no slot or texture memory of its own: the side and back walls take `base_walls`, the
+deck `base_floor`, its image's top pointing into the hangar, so all of it reads upright and
+unmirrored from the mine. One repeat covers 2 m, starting from the middle of each wall and of
+the deck. Two things differ from the base. The hangar is painted, not lit, so only the colour
+and emission images reach it, dimmed to `skin_light` in `game/view/exit_iris_hangar.json` at
+the mouth and falling off into the dark; a white image stays dimmer than the lamps. And a
+pack's colour *values* for the base do not reach it, only images. Its ceiling, ribs, light
+strips and deck lamps are the game's under every pack.
 
 `game/view/skin_face_uv.gdshaderinc` holds the rule (`SkinFaceUV` in GDScript for the
 tests). The skin preview's `--test-image` switch (step 4 below) shows a test picture, a red
@@ -368,7 +380,8 @@ start, inside the ring of the exit sign (#1989, proposed SKN-6):
 one material per iris) and `game/view/skin_exit_ring.gdshader` on the ring
 (`ExitSkin.ring_uv` holds its rule in GDScript). The skin preview's `exit` view shows a
 shut and an open iris in their signs on the mine room's far wall, with the test picture on
-them under `--test-image`.
+them under `--test-image`. Its `exit_hangar` view looks through an open iris into the hangar,
+which wears the base's images (above).
 
 ### How the image lies on the miners
 
@@ -777,7 +790,7 @@ clone and after a pull; `tools\skin_preview.ps1` does that for you.
   (`game/view/skin_test_image.gd`) and saved as the pack `test_image` in the game's own
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
   acceptance step shows it on the mine tunnel, the robots, the reactor, the guns and
-  shots, the component heaps and rings, the hazards, the exit, the miners, the mine room, the
+  shots, the component heaps and rings, the hazards, the exit, the hangar behind it, the miners, the mine room, the
   mine room's props and the home base views (`skin_preview_test_image_*` screenshots). On the base props' sides
   every arrow points up and every F reads normally.
 - Right and Left arrows step through the views. E switches between the normal lighting and

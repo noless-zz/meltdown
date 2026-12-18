@@ -113,6 +113,16 @@
 			]
 		},
 		{
+			"id": "exit_hangar",
+			"place": "mine",
+			"targets": ["base_walls", "base_floor"],
+			"camera": {"position": [0.0, 0.2, -34.6], "look_at": [0.6, -0.4, -38.0], "fov_deg": 95.0},
+			"lightings": ["normal", "emergency"],
+			"props": [
+				{"kind": "exit", "id": "open", "position": [0.0, 0.0, -37.0]}
+			]
+		},
+		{
 			"id": "miners",
 			"place": "mine",
 			"targets": ["miners"],

@@ -17,11 +17,22 @@ extends MeshInstance3D
 ## part open the blades still hide the hangar. `gate_point` is the shader's
 ## test in GDScript, for the unit tests.
 ##
+## Its side and back walls and its deck take the home base's `base_walls` and
+## `base_floor` pictures from the skin pack in use (#2658, SKN-1, SKN-6), so the
+## way in looks like the ship the pilot left: laid as in the base (`skin_uv`),
+## with no slot or texture of their own. The ceiling and every painted lamp stay
+## the hangar's, as does all of it under a pack without those pictures.
+##
 ## One draw call of ten triangles, unshaded, no light, no shadow (PRF-2). It
 ## is handed a pose and reads nothing of the simulation (MP-2).
 
 const NODE_NAME: String = "ExitIrisHangar"
 const SHADER: Shader = preload("res://view/exit_iris_hangar.gdshader")
+## The shader's names for the pack's wall and deck pictures start with these.
+const WALL_PREFIX: String = "skin"
+const DECK_PREFIX: String = "deck_skin"
+## The pictures an unshaded surface has a use for.
+const SKIN_KINDS: Array[String] = ["albedo", "emission"]
 
 var look: Dictionary
 ## The exit ring's radius: the gate the hangar is seen through.
@@ -87,6 +98,13 @@ func hit(eye: Vector3, direction: Vector3) -> Variant:
 		if found != null and (nearest == null or eye.distance_to(found) < eye.distance_to(nearest)):
 			nearest = found
 	return nearest
+
+
+## The pack picture's (u, v) in metres at `point` on the hangar face of inward
+## normal `normal`: the home base's rule (`SkinFaceUV`), counted from the face's
+## middle as there. The shader's rule in GDScript; change both together.
+func skin_uv(point: Vector3, normal: Vector3) -> Vector2:
+	return SkinFaceUV.uv(point - Vector3(0.0, (floor_y + ceiling_y) / 2.0, depth / 2.0), normal)
 
 
 ## Triangles the hangar draws.
@@ -156,7 +174,10 @@ func _material() -> ShaderMaterial:
 		"deck_color": look["deck_color"], "deck_lane": look["deck_lane_m"],
 		"deck_spacing": look["deck_spacing_m"], "deck_size": look["deck_size_m"],
 		"back_band_height": look["back_band_height_m"], "back_band_width": look["back_band_width_m"],
+		"skin_light": look["skin_light"],
 	}
 	for key: String in values:
 		material.set_shader_parameter(key, values[key])
+	Skins.dress_pictures(material, Skins.BASE_WALLS_TARGET, WALL_PREFIX, SKIN_KINDS)
+	Skins.dress_pictures(material, Skins.BASE_FLOOR_TARGET, DECK_PREFIX, SKIN_KINDS)
 	return material

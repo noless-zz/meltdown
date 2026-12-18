@@ -17,5 +17,6 @@
 	"deck_size_m": 0.3,
 	"back_band_height_m": 1.2,
 	"back_band_width_m": 0.18,
+	"skin_light": 0.3,
 	"exit_draw_calls_max": 4
 }
