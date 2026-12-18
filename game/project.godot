@@ -31,6 +31,7 @@ openxr/startup_alert=false
 openxr/view_configuration=1
 openxr/foveation_level=0
 openxr/foveation_dynamic=false
+openxr/extensions/meta/dynamic_resolution=false
 openxr/extensions/meta/render_model=true
 openxr/extensions/render_model=true
 shaders/enabled=true

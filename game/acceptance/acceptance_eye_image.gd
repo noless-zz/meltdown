@@ -89,10 +89,20 @@ static func grab() -> Variant:
 	if tree == null or tree.root == null:
 		return "no main viewport"
 	var live: AcceptanceEyeMirror = mirror if mirror != null and is_instance_valid(mirror) else null
-	var got: Variant = first_picture(live_sources(tree.root, live, main_blank))
+	var got: Variant = drawn_part(first_picture(live_sources(tree.root, live, main_blank)))
 	if live != null and got is Image and source_of(got as Image) == AcceptanceEyeMirror.SOURCE:
 		main_blank = true
 	return got
+
+
+## `got` without what dynamic resolution left undrawn (#1614). The mirror is a
+## viewport of its own, always drawn whole.
+static func drawn_part(got: Variant) -> Variant:
+	if not got is Image or source_of(got as Image) == AcceptanceEyeMirror.SOURCE:
+		return got
+	var part: Image = RenderRegion.crop(got as Image)
+	part.set_meta(META_SOURCE, source_of(got as Image))
+	return part
 
 
 ## The sources to try, in order: {"name": String, "read": Callable -> Image or String}.
