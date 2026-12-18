@@ -45,6 +45,7 @@ var loading: bool = false
 var _content: Node3D = null
 var _strips: Array[MeshInstance3D] = []
 var _hangar: Array[MeshInstance3D] = []
+var _skin: DigSceneSkin = null
 var _readout: Label3D = null
 var _arriving: Label3D = null
 var _fill: MeshInstance3D = null
@@ -89,6 +90,7 @@ func advance(seconds: float) -> void:
 
 ## Shows the motion's pose this frame.
 func show_frame() -> void:
+	_skin.show()
 	_content.position = Vector3(0.0, motion.judder(), 0.0)
 	DigSceneHangar.place_rock(_strips, look, motion.rock_offset())
 	_readout.text = str(look["readout_format"]) % motion.depth_shown()
@@ -154,6 +156,7 @@ func _build() -> void:
 	_content.name = "Hangar"
 	add_child(_content)
 	_hangar = DigSceneHangar.build(_content, look, DigSceneLook.piece_material)
+	_skin = DigSceneHangar.skin(_hangar, look)
 	_strips = DigSceneHangar.rock_strips(_hangar)
 	var port_z: float = -float(look["port_distance_m"])
 	var frame: StandardMaterial3D = DigSceneLook.piece_material(look["frame_color"])

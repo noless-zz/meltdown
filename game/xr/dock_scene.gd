@@ -69,6 +69,7 @@ var error: String = ""
 
 var _content: Node3D = null
 var _hangar: Array[MeshInstance3D] = []
+var _skin: DigSceneSkin = null
 var _lights: Array[MeshInstance3D] = []
 var _clamps: Array[MeshInstance3D] = []
 ## Every data piece, in file order (`DockScenePieces`).
@@ -182,6 +183,7 @@ func show_at(alpha: float) -> void:
 		material.albedo_color.a = opacity
 	for light: MeshInstance3D in _lights:
 		(light.material_override as StandardMaterial3D).albedo_color.a = opacity
+	_skin.show(opacity)
 	_sign.modulate.a = opacity
 	visible = opacity > 0.0
 
@@ -226,6 +228,7 @@ func _build() -> void:
 	hangar.name = "Hangar"
 	add_child(hangar)
 	_hangar = DigSceneHangar.build(hangar, hangar_look, _material, _layers)
+	_skin = DigSceneHangar.skin(_hangar, hangar_look)
 	_content = Node3D.new()
 	_content.name = "Channel"
 	add_child(_content)

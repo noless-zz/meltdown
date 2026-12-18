@@ -20,5 +20,7 @@
 	"banner_center_m": [0.0, 0.34, -1.56],
 	"banner_size_m": [1.0, 0.14],
 	"banner_font_size": 80,
-	"pixel_size": 0.001
+	"pixel_size": 0.001,
+	"skin_light": 0.15,
+	"skin_pool_light": 0.3
 }

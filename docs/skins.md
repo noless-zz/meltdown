@@ -20,7 +20,9 @@ are drawn by the game, so each gun's shot is still known. On the exit a pack dre
 the iris's blades and only the brightness of the sign's ring: the ring's colour, the EXIT
 text and how far the iris stands open are the game's (#1989). The hangar seen through the
 open iris wears the home base's own wall and floor images; its ceiling and painted lamps
-are the game's (#2658). On the miners a pack
+are the game's (#2658). The carrier's hangar shown while it digs or docks, and the room the
+end screens stand in, wear the same images: their signs, gauges, lamps, frames and banners
+are the game's (#2659). On the miners a pack
 dresses the trapped miners' pods and the crew's suits: the rescue beacon, its ring, the
 pod's lit windows and the label are the game's, and a suit keeps its crew role's colour,
 the pack setting only its light and dark (#1990). On the home base's props a pack
@@ -86,8 +88,8 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `mine_wall_rock` | mine walls, rock theme | 1024 x 1024 | 2 m |
 | `cockpit` | cockpit frame and consoles | 512 x 512 | 0.5 m |
 | `ship_hull` | the own ship's hull | 512 x 512 | 1 m |
-| `base_walls` | home base walls, and the sides and back of the hangar behind the exit iris | 512 x 512 | 2 m |
-| `base_floor` | home base floor, and that hangar's deck | 512 x 512 | 2 m |
+| `base_walls` | home base walls, the sides and back of the hangar behind the exit iris, and the walls and roof of the rooms between flights | 512 x 512 | 2 m |
+| `base_floor` | home base floor, that hangar's deck, and the floors of the rooms between flights | 512 x 512 | 2 m |
 | `robots` | every robot type's hull | 512 x 512 | 0.5 m |
 | `reactor` | the reactor machine and its wreck | 256 x 256 | 1 m |
 | `weapons` | the dropped guns' bodies and the shots' cores | 256 x 256 | 0.25 m |
@@ -121,6 +123,17 @@ and emission images reach it, dimmed to `skin_light` in `game/view/exit_iris_han
 the mouth and falling off into the dark; a white image stays dimmer than the lamps. And a
 pack's colour *values* for the base do not reach it, only images. Its ceiling, ribs, light
 strips and deck lamps are the game's under every pack.
+
+**The rooms between flights** (#2659) wear them too: the carrier's hangar while it digs
+deeper or docks, and the room the end screens stand in. Walls and roof take `base_walls`,
+floors `base_floor`, 2 m a repeat from the middle of each wall, floor and roof. The pilot
+looks one way in these rooms, so the images are laid for him: a wall's top is up, the floor's
+points ahead of him, and the roof's back towards him, which stands it upright in his view.
+The rooms are painted, not lit, so only the colour and emission images reach them, dimmed to
+`skin_light` in `game/xr/dig_scene.json` (dig and dock) and `game/xr/end_screen_scene.json`,
+where the pool of light under the lamps has its own `skin_pool_light`. That keeps the signs
+readable over a white image. Colour *values* do not reach them. The end screens' room has no
+roof to dress.
 
 `game/view/skin_face_uv.gdshaderinc` holds the rule (`SkinFaceUV` in GDScript for the
 tests). The skin preview's `--test-image` switch (step 4 below) shows a test picture, a red

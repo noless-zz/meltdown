@@ -41,6 +41,8 @@ const RANGES: Dictionary[String, Array] = {
 	"arriving_font_size": [16.0, 256.0],
 	"readout_pixel_size": [0.0002, 0.01],
 	"gauge_width_m": [0.2, 3.0],
+	## How bright a white skin pack picture is on the walls (#2659): low, so the signs still read.
+	"skin_light": [0.0, 1.0],
 }
 
 
@@ -88,7 +90,7 @@ static func _fallback(why: String) -> Dictionary:
 		"arriving_font_size": 48, "rock_speed_mps": 1.5, "rock_spacing_m": 1.2, "rock_strip_count": 8,
 		"judder_m": 0.01, "judder_hz": 3.0, "hangar_half_width_m": 2.5, "floor_y_m": -1.2, "roof_y_m": 2.2,
 		"port_distance_m": 4.0, "port_half_width_m": 1.4, "port_half_height_m": 0.8, "rock_behind_m": 0.8,
-		"readout_y_m": 1.2, "readout_font_size": 96, "readout_pixel_size": 0.002, "gauge_width_m": 1.2,
+		"readout_y_m": 1.2, "readout_font_size": 96, "readout_pixel_size": 0.002, "gauge_width_m": 1.2, "skin_light": 0.15,
 		"wall_color": Color(0.1, 0.11, 0.13), "frame_color": Color(0.55, 0.42, 0.18),
 		"rock_color": Color(0.32, 0.24, 0.18), "seam_color": Color(0.12, 0.08, 0.06),
 		"readout_color": Color(0.95, 0.75, 0.3), "gauge_color": Color(0.95, 0.75, 0.3),
