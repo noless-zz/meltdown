@@ -5,7 +5,8 @@ extends RefCounted
 ## Each miner's role is rolled by `CrewRoles.pick` from a seed made of the run
 ## seed, the level index and the miner's number within that level, so the same
 ## run always gives the same crew and nothing here draws unseeded randomness
-## (ARC-1, ARC-2).
+## (ARC-1, ARC-2). The miner's rank is that of the level's depth in its run
+## (CRW-4, #2592).
 ##
 ## Miners count only once the level is escaped, like components (SLV-3, CRF-2):
 ## the caller adds crew at escape, and a lost run adds nothing (RUN-7). This
@@ -18,12 +19,17 @@ const ID_PREFIX: String = "crew-"
 const SEED_SALT: String = "rescued_miner"
 
 
-## Appends `count` rescued miners to `profile.crew`, each with a seeded role.
+## Appends `count` rescued miners to `profile.crew`, each with a seeded role
+## and the rank `ranks` (the shipped file's when null) gives the level.
 ## Returns "" on success or the reason it refused; a refusal leaves the profile
 ## exactly as it was.
-static func add_rescued(profile: Profile, roles: CrewRoles, run_seed: int, level_index: int, count: int) -> String:
+static func add_rescued(profile: Profile, roles: CrewRoles, run_seed: int, level_index: int, count: int,
+		ranks: CrewRanks = null) -> String:
 	if roles == null or roles.error != "" or roles.ids.is_empty():
 		return "no crew roles to pick from%s" % ("" if roles == null or roles.error == "" else ": " + roles.error)
+	var known: CrewRanks = ranks if ranks != null else CrewRanks.shipped()
+	if known.error != "":
+		return "no crew ranks to give: %s" % known.error
 	if level_index < 0:
 		return "level index %d must be at least 0" % level_index
 	if count < 0:
@@ -36,6 +42,7 @@ static func add_rescued(profile: Profile, roles: CrewRoles, run_seed: int, level
 	for member: Dictionary in profile.crew:
 		used[String(member[Profile.CREW_ID])] = true
 	var number: int = profile.crew.size()
+	var rank: int = known.for_level(level_index + 1)
 	for miner: int in count:
 		var role: String = roles.pick(miner_seed(run_seed, level_index, miner))
 		if not roles.has_role(role):
@@ -45,7 +52,7 @@ static func add_rescued(profile: Profile, roles: CrewRoles, run_seed: int, level
 			number += 1
 		var id: String = ID_PREFIX + str(number)
 		used[id] = true
-		joined.append({Profile.CREW_ID: id, Profile.CREW_ROLE: role})
+		joined.append({Profile.CREW_ID: id, Profile.CREW_ROLE: role, Profile.CREW_RANK: rank})
 	profile.crew.append_array(joined)
 	return ""
 

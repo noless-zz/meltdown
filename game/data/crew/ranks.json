@@ -1,0 +1,8 @@
+{
+	"ranks": [
+		{"rank": 1, "from_level": 1, "benefit_percent": 100, "share": 50},
+		{"rank": 2, "from_level": 3, "benefit_percent": 125, "share": 30},
+		{"rank": 3, "from_level": 5, "benefit_percent": 150, "share": 15},
+		{"rank": 4, "from_level": 7, "benefit_percent": 175, "share": 5}
+	]
+}

@@ -58,6 +58,11 @@ static func run(step: AcceptanceStep, main: Node, flown: bool, measurements: Dic
 	if run.error != "" or run.crew_error != "":
 		return [AcceptanceReport.RESULT_FAIL, "the escape added no crew: %s" %
 			(run.error if run.error != "" else run.crew_error)]
+	# The replay flies a run's first level, so whoever joined has the first rank (CRW-4).
+	for member: Dictionary in run.profile.crew:
+		if not member.has(Profile.CREW_RANK) or Profile.rank_of(member) != CrewRanks.shipped().for_level(1):
+			return [AcceptanceReport.RESULT_FAIL, "crew member %s joined with rank %s, not the first level's" % [
+				member.get(Profile.CREW_ID), member.get(Profile.CREW_RANK)]]
 	return judge(crew, measurements["rescued"], step.expected_crew)
 
 

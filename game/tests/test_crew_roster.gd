@@ -19,7 +19,7 @@ func _roles() -> CrewRoles:
 
 
 func _member(id: String, role: String) -> Dictionary:
-	return {Profile.CREW_ID: id, Profile.CREW_ROLE: role}
+	return {Profile.CREW_ID: id, Profile.CREW_ROLE: role, Profile.CREW_RANK: 1}
 
 
 func test_two_miners_from_run_12345_level_0_get_pinned_roles() -> String:

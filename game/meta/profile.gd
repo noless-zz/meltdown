@@ -14,7 +14,11 @@ extends RefCounted
 ## and without the bump it would call a file with crew unreadable and then save
 ## an empty profile over it. With the bump it sees a newer file and leaves it be.
 ## Version 3 added `stats` (#1069), optional and bumped for the same reason.
-const VERSION: int = 3
+## Version 4 added each miner's `rank` (#2592, CRW-4). The number is also the mark
+## that a crew has its ranks: a lower one with crew still needs `CrewRankSpread`.
+const VERSION: int = 4
+## The last layout without ranks; a crew waiting for them is written as this.
+const RANKLESS_VERSION: int = 3
 const KEY_VERSION: String = "version"
 const KEY_BANKED: String = "banked"
 const KEY_CRAFTED: String = "crafted"
@@ -25,15 +29,20 @@ const KEYS: Array[String] = [KEY_VERSION, KEY_BANKED, KEY_CRAFTED]
 const OPTIONAL_KEYS: Array[String] = [KEY_CREW, KEY_STATS]
 const CREW_ID: String = "id"
 const CREW_ROLE: String = "role"
+## The miner's rank, from 1 (`CrewRanks`). May be missing, and then counts as 1.
+const CREW_RANK: String = "rank"
 const CREW_KEYS: Array[String] = [CREW_ID, CREW_ROLE]
+const OPTIONAL_CREW_KEYS: Array[String] = [CREW_RANK]
 
+## `RANKLESS_VERSION` only for a crew that has no ranks yet, so that
+## a save made before they are dealt is still one that needs them.
 var version: int = VERSION
 ## Component id to count; only counts above zero are kept.
 var banked: Dictionary[String, int] = {}
 ## Upgrade ids, in the order they were crafted. Nothing fills it yet.
 var crafted: Array[String] = []
-## Crew members in the order they joined, each `{"id": String, "role": String}`.
-## Ids are unique. Whether each role exists is a question for `CrewRoles`, which
+## Crew members in the order they joined, each `{"id": String, "role": String,
+## "rank": int}`. Ids are unique. Whether each role exists is a question for `CrewRoles`, which
 ## this class does not read; `CrewRoster.check` asks it.
 var crew: Array[Dictionary] = []
 ## Lifetime counters (CRW-2); zero for a file written before version 3.
@@ -135,14 +144,16 @@ static func parse_json(text: String) -> Profile:
 		if stats_error != "":
 			return _rejected("key \"%s\": %s" % [KEY_STATS, stats_error])
 		profile.stats = ProfileStats.from_dict(data[KEY_STATS])
-	# Whatever version the file had, it is written back in the current layout.
-	profile.version = VERSION
+	# Whatever version the file had, it is written back in the current layout,
+	# except a crew from before ranks: `CrewRankSpread` raises that one.
+	profile.version = VERSION if profile.crew.is_empty() else maxi(file_version, RANKLESS_VERSION)
 	profile.bank(data[KEY_BANKED])
 	return profile
 
 
 ## Error naming the first bad crew entry, or "" when every entry is an object
-## with exactly a non-empty string `id` and `role` and no id repeats.
+## with a non-empty string `id` and `role`, at most a `rank` of at least 1
+## besides, and no id repeats.
 static func crew_error(entries: Array) -> String:
 	var seen: Dictionary[String, bool] = {}
 	for i: int in entries.size():
@@ -154,16 +165,23 @@ static func crew_error(entries: Array) -> String:
 		if member.has(CREW_ID) and typeof(member[CREW_ID]) == TYPE_STRING and not String(member[CREW_ID]).is_empty():
 			label = "crew entry %d (\"%s\")" % [i + 1, member[CREW_ID]]
 		for key: Variant in member:
-			if not CREW_KEYS.has(str(key)):
+			if not CREW_KEYS.has(str(key)) and not OPTIONAL_CREW_KEYS.has(str(key)):
 				return "%s has unknown key \"%s\"" % [label, str(key)]
 		for key: String in CREW_KEYS:
 			if not member.has(key) or typeof(member[key]) != TYPE_STRING or String(member[key]).is_empty():
 				return "%s: key \"%s\" must be a non-empty string" % [label, key]
+		if member.has(CREW_RANK) and (not _whole_number(member[CREW_RANK]) or float(member[CREW_RANK]) < 1.0):
+			return "%s: key \"%s\" must be a whole number of at least 1" % [label, CREW_RANK]
 		var id: String = member[CREW_ID]
 		if seen.has(id):
 			return "%s repeats an id used by an earlier entry" % label
 		seen[id] = true
 	return ""
+
+
+## Rank of a crew entry; 1 when it has none.
+static func rank_of(member: Dictionary) -> int:
+	return int(member.get(CREW_RANK, 1))
 
 
 static func _read_crew(value: Variant, profile: Profile) -> String:
@@ -175,7 +193,10 @@ static func _read_crew(value: Variant, profile: Profile) -> String:
 		return "key \"%s\": %s" % [KEY_CREW, message]
 	for entry: Variant in entries:
 		var member: Dictionary = entry
-		profile.crew.append({CREW_ID: String(member[CREW_ID]), CREW_ROLE: String(member[CREW_ROLE])})
+		var kept: Dictionary = {CREW_ID: String(member[CREW_ID]), CREW_ROLE: String(member[CREW_ROLE])}
+		if member.has(CREW_RANK):
+			kept[CREW_RANK] = int(member[CREW_RANK])
+		profile.crew.append(kept)
 	return ""
 
 
