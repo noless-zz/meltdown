@@ -26,7 +26,7 @@ const PROCESS_MS: float = DEVICE_FRAME_MS - 0.5
 
 
 ## The shipped file's values with scaling on, so this test does not depend
-## on whether the shipped file has it on (#1503 turns it off for now).
+## on whether the shipped file has it on, nor on its floor.
 func _controller() -> RenderScaleController:
 	var table: RenderScaleTable = RenderScaleTable.parse(JSON.stringify({"enabled": true, "floor": 0.7,
 		"ceiling": 1.0, "step": 0.1, "high_water": 0.9, "low_water": 0.7, "frames_down": 5,

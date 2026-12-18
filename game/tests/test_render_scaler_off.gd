@@ -1,10 +1,13 @@
 extends RefCounted
 
-## The render scaler with the shipped table (#1503, GFX-7, PRF-1, CMF-8): on
-## the Quest a lowered `scaling_3d_scale` magnified the whole picture, so the
-## shipped file has scaling off. Then a headset viewport is held at exactly
-## 1.0, even one an earlier frame left lowered, and no render times are
-## measured. A flat viewport is still left alone.
+## The render scaler's switch (#1503, #1614, GFX-7, PRF-1, CMF-8): the shipped
+## file has scaling on with the owner's floor of 0.8. Off, a headset viewport is
+## held at exactly 1.0, even one an earlier frame left lowered, and no render
+## times are measured. A flat viewport is left alone either way.
+
+
+func _off() -> RenderScaler:
+	return RenderScaler.new(RenderScaleController.new(RenderScaleTable.new()))
 
 
 func _xr_viewport(scale: float) -> SubViewport:
@@ -14,18 +17,18 @@ func _xr_viewport(scale: float) -> SubViewport:
 	return viewport
 
 
-func test_the_shipped_scaler_is_off() -> String:
+func test_the_shipped_scaler_is_on_with_a_floor_of_0_8() -> String:
 	var scaler: RenderScaler = RenderScaler.new()
-	var enabled: bool = scaler.controller.table.enabled
-	var error: String = scaler.controller.table.error
+	var table: RenderScaleTable = scaler.controller.table
 	scaler.free()
-	if enabled or error != "":
-		return "the shipped scaler: enabled %s, error \"%s\"" % [enabled, error]
+	if not table.enabled or table.floor_scale != 0.8 or table.ceiling != 1.0 or table.error != "":
+		return "the shipped scaler: enabled %s, %s..%s, error \"%s\"" % [table.enabled, table.floor_scale,
+			table.ceiling, table.error]
 	return ""
 
 
 func test_off_holds_a_headset_viewport_at_full_scale() -> String:
-	var scaler: RenderScaler = RenderScaler.new()
+	var scaler: RenderScaler = _off()
 	var viewport: SubViewport = _xr_viewport(0.7)
 	RenderScaler.in_use = 0.7
 	var after: Array[float] = []
@@ -47,7 +50,7 @@ func test_off_holds_a_headset_viewport_at_full_scale() -> String:
 
 
 func test_off_leaves_a_flat_viewport_alone() -> String:
-	var scaler: RenderScaler = RenderScaler.new()
+	var scaler: RenderScaler = _off()
 	var viewport: SubViewport = SubViewport.new()
 	viewport.scaling_3d_scale = 0.8
 	scaler.tick(viewport)

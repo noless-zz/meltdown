@@ -4,18 +4,17 @@ extends Node
 ## Applies dynamic resolution scaling to the headset's picture (#1417, GFX-7,
 ## PRF-2, PRF-3). Hangs under the rig (`XRRig.build`). Each frame it hands
 ## the last frame's CPU and GPU time and the headset's refresh rate to a
-## `RenderScaleController` and sets the answer as the viewport's 3D scale
-## (`Viewport.scaling_3d_scale`), which Godot applies to the XR eye buffers
-## every frame. `OpenXRInterface.render_target_size_multiplier` is not used:
-## it sizes the swapchain when the session starts and does not follow later
-## changes.
+## `RenderScaleController` and draws at the answer through a `RenderRegion`:
+## a smaller rectangle of the eye picture, which is also the one shown. The
+## viewport's own `scaling_3d_scale` is held at exactly 1.0, on or off: on the
+## Quest a lower value magnified the picture (#1503, `RenderRegion`).
+## `OpenXRInterface.render_target_size_multiplier` is not used: it sizes the
+## swapchain when the session starts and does not follow later changes.
 ##
 ## Only while the viewport renders to the headset (`use_xr`). In the flat
-## build it does nothing and the scale stays 1.0. With the table off it holds
-## the headset viewport at exactly 1.0 and does not measure render times
-## (#1503: on the Quest a lowered scale magnified the picture, so an earlier
-## scale must never survive). View only: it never reads or writes simulation
-## state (ARC-3, MP-2).
+## build it does nothing and the scale stays 1.0. With the table off the whole
+## picture is drawn and no render times are measured. View only: it never
+## reads or writes simulation state (ARC-3, MP-2).
 
 const NODE_NAME: String = "RenderScaler"
 ## Used when the runtime does not report its rate yet (PRF-1's default).
@@ -35,6 +34,8 @@ static var recent: RenderScaleSamples = RenderScaleSamples.new()
 var controller: RenderScaleController
 ## Each frame's CPU time without the wait for the display (#1509).
 var frame_times: RenderFrameTimes = RenderFrameTimes.new()
+## Where the scale goes (#1614).
+var region: RenderRegion = RenderRegion.new()
 var _measuring: RID = RID()
 
 
@@ -76,14 +77,14 @@ func tick(viewport: Viewport) -> void:
 	apply(viewport, next_scale)
 
 
-## Sets `scale` on `viewport` when it renders to the headset; a flat viewport
+## Draws `viewport` at `scale` when it renders to the headset; a flat viewport
 ## is left alone. Public for the tests.
-static func apply(viewport: Viewport, scale: float) -> void:
+func apply(viewport: Viewport, scale: float) -> void:
 	if viewport == null or not viewport.use_xr:
 		return
-	in_use = scale
-	if not is_equal_approx(viewport.scaling_3d_scale, scale):
-		viewport.scaling_3d_scale = scale
+	if viewport.scaling_3d_scale != 1.0:
+		viewport.scaling_3d_scale = 1.0
+	in_use = region.show(scale)
 
 
 ## The rate the headset runs at, or `FALLBACK_HZ` before it reports one.
@@ -94,6 +95,7 @@ static func refresh_hz() -> float:
 
 
 func _exit_tree() -> void:
+	region.reset()
 	in_use = 1.0
 	var tree: SceneTree = get_tree()
 	if tree != null and tree.process_frame.is_connected(frame_times.begin_process):
