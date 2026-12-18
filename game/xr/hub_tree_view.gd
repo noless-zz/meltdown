@@ -107,7 +107,9 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int = 1) -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	advance(delta)
+	ViewPartTimes.lap(&"hub_tree")
 
 
 ## Moves the crafting moment `seconds` on; once hidden it ends at once.

@@ -5,12 +5,16 @@ extends RefCounted
 ## (#2583, PRF-1, PRF-2): the headset's view update was 10.23 ms of a stress
 ## frame, and "view update" alone could not say which system to cut. The
 ## systems mark their own work through `ViewPartTimes`; what no system marked
-## (other nodes' `_process`, the engine's notifications and deferred calls
-## between them) is reported as the rest, so the parts and the rest add up to
-## the view update. Reported on every platform, never judged (decision record
+## (the marks' own cost and what the engine does between two scripts) is
+## reported as the rest, so the parts and the rest add up to the view update.
+## The engine's work before the first script and after the last has parts of its
+## own (`AcceptanceFrameEdges`, #2654). Reported on every platform, never judged (decision record
 ## 0005): the headset says which part costs most there.
 
 const REST: String = "rest"
+## The acceptance run's own work. It is in the view update, so it is reported,
+## but no player pays for it: it is never named as the part to cut (#2654).
+const MEASURING: String = "acceptance"
 const LABEL: String = "view update parts"
 
 ## Milliseconds per measured frame by part; every part has one value per frame.
@@ -72,10 +76,12 @@ func p95_ms(part: String) -> float:
 	return AcceptanceCpuParts.percentile(values, 0.95)
 
 
-## The costliest part by mean, the rest not counted; "" with no parts.
+## The costliest part by mean, the rest and the measuring not counted; "" with no parts.
 func costliest() -> String:
-	var names: Array[String] = ranked()
-	return names[0] if not names.is_empty() and names[0] != REST else ""
+	for name: String in ranked():
+		if name != REST and name != MEASURING:
+			return name
+	return ""
 
 
 ## Adds each part's mean and p95, the parts' summed mean and the costliest

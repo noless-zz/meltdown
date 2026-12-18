@@ -61,7 +61,9 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	advance(delta)
+	ViewPartTimes.lap(&"hub_stations")
 
 
 ## Moves every screen `seconds` on: the one in use forward, the others back.

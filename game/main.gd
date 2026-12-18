@@ -80,8 +80,7 @@ func _process(delta: float) -> void:
 		return
 	apply_controls(sample_controls())
 	advance_frame(delta)
-	refresh_rate.advance_frame()
-	foveation.advance(delta)
+	MainFrame.advance_display(self, delta)
 	if _smoke_probe != null and _smoke_probe.is_enabled():
 		_smoke_probe.watch_hands(boost_haptics.left_controller, boost_haptics.right_controller)
 	if _smoke_probe != null and _smoke_probe.tick():

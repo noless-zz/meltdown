@@ -102,8 +102,10 @@ static func pixel_size(width: float, height: float) -> Vector2i:
 
 
 func _process(_delta: float) -> void:
+	ViewPartTimes.begin()
 	follow_eye()
 	drawn_frames += 1
+	ViewPartTimes.lap(&"acceptance")
 
 
 ## Puts the camera at the left eye with its projection and the main camera's look.
