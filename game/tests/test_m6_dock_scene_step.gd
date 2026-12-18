@@ -3,19 +3,118 @@ extends RefCounted
 ## The m6 `dock_scene` step (#1826, CRW-2, CMF-8, decision record 0005): after
 ## the replay a lost run opens the hub; the room stays fully covered under the
 ## docking scene while the stations' walk runs and for at least the scene's
-## `min_seconds`, then fades in with the scene gone. Headless, the screenshots
-## are noted as skipped and never fail the step.
+## `min_seconds`, then fades in with the scene gone and stays still for the
+## watch after it (#2623). Headless, the screenshots are noted as skipped and
+## never fail the step. The stand-ins below are arrivals with a blip, which
+## the watch must fail.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const STEP_ID: String = "dock_scene"
 ## The idle replay, the destroyed screen's fade, the restart and the arrival.
 const FRAME_LIMIT: int = 20000
+const DOCK_CHECK: GDScript = preload("res://acceptance/checks/dock_scene_check.gd")
+const BAD_DATA_PATH: String = "user://t2623_dock_scene.json"
+## The still preset, and a walking one, whose opening walk once hopped the pilot (#2544).
+const PRESETS: Array[int] = [1, 2]
 
 var _quit_codes: Array[int] = []
 
 
+## The hop as it was before #2544: it follows the stations the opening walk
+## takes into use, so their hops are queued behind the arrival's cover.
+class WalkFollowingHop extends HubHop:
+	func follow(stations: HubStations, seconds: float) -> float:
+		if stations.opening() and stations.in_use != "" and stations.in_use != _using:
+			_take_into_use(stations.in_use)
+			_using = stations.in_use
+			return advance(seconds)
+		return super.follow(stations, seconds)
+
+
+## Runs `act` once, on frame `at_frame` after the clear one, as a blip nobody
+## asked for would come.
+class LateHop extends HubHop:
+	var launch: HubLaunch = null
+	var act: Callable
+	var at_frame: int = 0
+	var _clear_frames: int = 0
+
+	func follow(stations: HubStations, seconds: float) -> float:
+		if not stations.opening() and launch.alpha() <= 0.0:
+			_clear_frames += 1
+			if _clear_frames == at_frame:
+				act.call()
+		return super.follow(stations, seconds)
+
+
 func test_the_step_passes_covering_the_room_for_the_scene_and_notes_the_screenshots() -> String:
-	var runner: AcceptanceRunner = _run()
+	for preset: int in PRESETS:
+		var problem: String = _passing_problem(preset)
+		if problem != "":
+			return "preset %d: %s" % [preset, problem]
+	return ""
+
+
+func test_a_hop_queued_during_the_opening_walk_fails_the_step() -> String:
+	return _failing_problem(func(hub: HubWiring) -> void:
+		_stand_in(hub, WalkFollowingHop.new(hub.hop.places)), "after the room cleared: ")
+
+
+func test_a_hop_or_a_launch_after_the_room_is_clear_fails_the_step_naming_the_frame() -> String:
+	# What happens, how many frames after the clear one, and the words that name
+	# it: from #2544's 0.15 s to the last frame of the watch.
+	var blips: Array[Array] = [
+		[func(hub: HubWiring) -> void: hub.hop._rejoin = true, 11, "a hop runs"],
+		[func(hub: HubWiring) -> void: hub.hop.walk.position += Vector2(0.5, 0.0), 108, "the pilot is at"],
+		[func(hub: HubWiring) -> void: hub.launching.start(), 216, "a launch runs"],
+	]
+	for blip: Array in blips:
+		var problem: String = _failing_problem(func(hub: HubWiring) -> void:
+			var late: LateHop = LateHop.new(hub.hop.places)
+			late.launch = hub.launching
+			late.act = (blip[0] as Callable).bind(hub)
+			late.at_frame = blip[1]
+			_stand_in(hub, late), "%.2f s after the room cleared: %s" % [float(blip[1]) / 72.0, blip[2]])
+		if problem != "":
+			return "%s at frame %d: %s" % [blip[2], blip[1], problem]
+	return ""
+
+
+func test_the_watch_is_three_seconds_from_data_and_a_bad_value_is_named() -> String:
+	if DOCK_CHECK.load_watch_seconds() != 3.0:
+		return "the shipped watch is %s, not 3 s" % DOCK_CHECK.load_watch_seconds()
+	var problem: String = ""
+	for text: String in ["{}", "{\"watch_seconds\": 0}", "{\"watch_seconds\": \"3\"}"]:
+		var file: FileAccess = FileAccess.open(BAD_DATA_PATH, FileAccess.WRITE)
+		file.store_string(text)
+		file.close()
+		var read: Variant = DOCK_CHECK.load_watch_seconds(BAD_DATA_PATH)
+		if not read is String or not (read as String).contains("watch_seconds"):
+			problem = "%s was read as %s" % [text, read]
+	DirAccess.remove_absolute(BAD_DATA_PATH)
+	return problem
+
+
+## Puts `hop` in place of `hub`'s own, with its walk.
+static func _stand_in(hub: HubWiring, hop: HubHop) -> void:
+	hop.walk = hub.hop.walk
+	hub.hop = hop
+
+
+## Runs the step on the walking preset with `change` made to the hub; "" when
+## it fails with a message naming a frame and holding `words`.
+func _failing_problem(change: Callable, words: String) -> String:
+	var runner: AcceptanceRunner = _run(2, change)
+	var message: String = "\n".join(runner.messages)
+	var passed: bool = runner.reports.is_empty() or runner.reports[0].passed()
+	_done(runner)
+	if passed:
+		return "the step passed: %s" % message
+	return "" if message.contains("frame ") and message.contains(words) else "failed for another reason: %s" % message
+
+
+func _passing_problem(preset: int) -> String:
+	var runner: AcceptanceRunner = _run(preset)
 	var problem: String = ""
 	if runner.reports.is_empty() or not runner.reports[0].passed():
 		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
@@ -26,7 +125,7 @@ func test_the_step_passes_covering_the_room_for_the_scene_and_notes_the_screensh
 			problem = "the room was covered for %s s, under %.1f s" % [measured.get("covered_seconds"), least]
 		elif int(measured.get("walk_frames", 0)) < 1:
 			problem = "no frame of the stations' walk was seen: %s" % measured
-		for key: String in ["screenshot_start", "screenshot_mid", "screenshot_room"]:
+		for key: String in ["screenshot_start", "screenshot_mid", "screenshot_room", "screenshot_settled"]:
 			var shot: String = str(measured.get(key, ""))
 			if problem == "" and DisplayServer.get_name() == "headless" and not shot.begins_with("skipped"):
 				problem = "a headless run claims a screenshot: %s %s" % [key, shot]
@@ -40,12 +139,14 @@ func _on_quit(code: int) -> void:
 	_quit_codes.append(code)
 
 
-func _run() -> AcceptanceRunner:
+## Runs the shipped step on `preset`, with `change` made to the hub before it starts.
+func _run(preset: int, change: Callable = Callable()) -> AcceptanceRunner:
 	_quit_codes.clear()
 	var suite: AcceptanceSuite = AcceptanceSuite.load_file(SUITE_PATH)
 	var kept: Array[AcceptanceStep] = []
 	for found: AcceptanceStep in suite.steps:
 		if found.id == STEP_ID:
+			found.preset = preset
 			kept.append(found)
 	suite.steps = kept
 	var suites: Array[AcceptanceSuite] = [suite]
@@ -54,6 +155,8 @@ func _run() -> AcceptanceRunner:
 	var main: Node = (load("res://main.tscn") as PackedScene).instantiate()
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
+	if change.is_valid():
+		change.call(main.get("hub") as HubWiring)
 	runner.setup(main, suites, null)
 	var frames: int = 0
 	while not runner.finished and frames < FRAME_LIMIT:
