@@ -44,6 +44,13 @@
 // seams. A skin pack's colour and roughness stand in for the surface's own
 // under the plating, as on the base. With both values 0 nothing changes.
 //
+// Since #2660 the bare band runs unbroken along a rib, whatever number of
+// pieces it is built from. Two things broke it: the panel line pressed in at
+// each piece's ends, whose bevel caught the light on the bare metal, and the
+// faces where two pieces meet, which were marked as edges. Now only the lines
+// along the rib cross the band, and a face shared with the next piece
+// (`joined_ends`, from `CockpitFrame`) has no edge.
+//
 // Not fogged: the cockpit is inside the ship, like the status panel.
 shader_type spatial;
 render_mode blend_mix, cull_disabled, fog_disabled, shadows_disabled;
@@ -80,6 +87,9 @@ uniform float plating_edge = 0.0;
 // The dash: each instance's colour scales the base colour, and its custom
 // data is the colour of the lamp it carries (`CockpitDash`).
 uniform bool instance_tint = false;
+// A rib's pieces carry in their custom data which of their ends, along the
+// axis `edge_axis` leaves out, meet the next piece: x the low end, y the high.
+uniform bool joined_ends = false;
 uniform bool skin_use_albedo = false;
 uniform bool skin_use_normal = false;
 uniform bool skin_use_roughness = false;
@@ -103,6 +113,8 @@ varying vec2 face_size;
 varying vec3 tint;
 varying vec3 lamp;
 varying vec2 wear_offset;
+// `edge_axis` for this face: zero on a face shared with the next piece.
+varying flat vec2 face_edge_axis;
 
 void vertex() {
 	// The instance's scale along each local axis is its size in metres.
@@ -123,6 +135,14 @@ void vertex() {
 	if (instance_tint) {
 		tint = COLOR.rgb;
 		lamp = INSTANCE_CUSTOM.rgb;
+	}
+	face_edge_axis = edge_axis;
+	if (joined_ends) {
+		// The rib runs along x where its long edges are the pitch edges, else y.
+		float end = edge_axis.y > 0.5 ? NORMAL.x : NORMAL.y;
+		if ((end < -0.5 && INSTANCE_CUSTOM.x > 0.5) || (end > 0.5 && INSTANCE_CUSTOM.y > 0.5)) {
+			face_edge_axis = vec2(0.0);
+		}
 	}
 	// Each piece wears differently, so the cells do not repeat one patch.
 	wear_offset = vec2(float(INSTANCE_ID) * 7.31, float(INSTANCE_ID) * 3.17);
@@ -170,8 +190,23 @@ void fragment() {
 
 	vec2 d = vec2(border_distance(face_uv.x, face_size.x, pattern_scale_m),
 		border_distance(face_uv.y, face_size.y, pattern_scale_m));
+	float bare_band = 0.0;
+	if (plating_edge > 0.0 && face_edge_axis != vec2(0.0)) {
+		vec2 to_edge = min(face_uv, 1.0 - face_uv) * face_size;
+		float along = min(mix(1e3, to_edge.x, face_edge_axis.x), mix(1e3, to_edge.y, face_edge_axis.y));
+		// A rim or pillar can be narrower than two of the base's bands;
+		// it keeps a fifth of its width either side, not a bare face.
+		float across = min(mix(1e3, face_size.x, face_edge_axis.x), mix(1e3, face_size.y, face_edge_axis.y));
+		float band = min(PLATING_EDGE_M, 0.2 * across);
+		float blur = max(fwidth(along), 1e-4);
+		bare_band = 1.0 - smoothstep(band - blur, band + blur, along);
+	}
 	float line_half = pattern_scale_m * 0.035;
 	float line = 1.0 - smoothstep(line_half, line_half + pixel_m, min(d.x, d.y));
+	// On the bare metal only the panel lines along it are drawn (#2660).
+	vec2 d_along = mix(vec2(1e3), d, face_edge_axis);
+	float along_distance = min(d_along.x, d_along.y);
+	line = mix(line, 1.0 - smoothstep(line_half, line_half + pixel_m, along_distance), bare_band);
 
 	float rivet = 0.0;
 	if (rivet_size > 0.0) {
@@ -222,17 +257,7 @@ void fragment() {
 		vec3 p = transpose(mat3(MODEL_MATRIX)) * (world - MODEL_MATRIX[3].xyz);
 		float n = plating_noise(p * 2.1) * 0.7 + plating_noise(p * 8.3) * 0.3;
 		float worn = plating_wear > 0.0 ? smoothstep(1.0 - plating_wear - 0.12, 1.0 - plating_wear + 0.12, n) : 0.0;
-		float bare = 0.0;
-		if (plating_edge > 0.0) {
-			vec2 to_edge = min(face_uv, 1.0 - face_uv) * face_size;
-			float along = min(mix(1e3, to_edge.x, edge_axis.x), mix(1e3, to_edge.y, edge_axis.y));
-			// A rim or pillar can be narrower than two of the base's bands;
-			// it keeps a fifth of its width either side, not a bare face.
-			float across = min(mix(1e3, face_size.x, edge_axis.x), mix(1e3, face_size.y, edge_axis.y));
-			float band = min(PLATING_EDGE_M, 0.2 * across);
-			float blur = max(fwidth(along), 1e-4);
-			bare = plating_edge * (1.0 - smoothstep(band - blur, band + blur, along));
-		}
+		float bare = plating_edge * bare_band;
 		color = mix(color * mix(1.0, 0.8, worn), max(color * 1.7, vec3(0.55)), bare);
 		metal = mix(metal, 0.85, bare);
 		rough = clamp(mix(rough + 0.18 * worn, 0.3, bare), 0.05, 1.0);
@@ -255,7 +280,16 @@ void fragment() {
 		vec3 r1 = cross(dpdy, NORMAL);
 		vec3 r2 = cross(NORMAL, dpdx);
 		float det = dot(dpdx, r1);
-		vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
+		vec2 rise = vec2(dFdx(height), dFdy(height));
+		if (face_edge_axis != vec2(0.0)) {
+			// The bare metal's own height has no line across it (#2660). The two
+			// slopes are mixed, not the heights: where a line stops at the band's
+			// rim the height would jump, and draw a speck.
+			float seam_along = 1.0 - smoothstep(line_half, line_half * 2.5, along_distance);
+			float bare_height = (bolt_height_m * dome - seam_depth_m * seam_along) * detail;
+			rise = mix(rise, vec2(dFdx(bare_height), dFdy(bare_height)), bare_band);
+		}
+		vec3 slope = sign(det) * (rise.x * r1 + rise.y * r2);
 		vec3 bent = abs(det) * NORMAL - slope;
 		if (dot(bent, bent) > 1e-20) {
 			NORMAL = normalize(bent);
@@ -264,7 +298,7 @@ void fragment() {
 	if (edge_width_m > 0.0) {
 		vec2 from_edge = min(face_uv, 1.0 - face_uv) * face_size;
 		float far_away = 1e3;
-		float nearest = min(mix(far_away, from_edge.x, edge_axis.x), mix(far_away, from_edge.y, edge_axis.y));
+		float nearest = min(mix(far_away, from_edge.x, face_edge_axis.x), mix(far_away, from_edge.y, face_edge_axis.y));
 		float edge = 1.0 - smoothstep(edge_width_m, edge_width_m + pixel_m, nearest);
 		color = mix(color, edge_color, edge);
 	}

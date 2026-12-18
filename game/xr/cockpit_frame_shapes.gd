@@ -66,6 +66,20 @@ func _rim() -> Array[Transform3D]:
 	return _row(CockpitGeometry.breaks(-half, half, CELL_DEG), band, spec.rim_distance_m, 1.0, band.x)
 
 
+## Which ends of each piece meet the next piece of their rib (#2660), for
+## `ribs` ribs of `pieces` pieces in all, each rib listed from its low end to
+## its high one as `_row` and `_pillars` do: red 1 when the low end does, green
+## 1 when the high end does. Those faces are seams, not edges of the frame, so
+## the surface shader draws no bare edge on them. The two ends of a rib are real.
+static func rib_joins(pieces: int, ribs: int) -> Array[Color]:
+	var result: Array[Color] = []
+	var per_rib: int = pieces / maxi(ribs, 1)
+	for k: int in pieces:
+		var at: int = k % per_rib
+		result.append(Color(1.0 if at > 0 else 0.0, 1.0 if at < per_rib - 1 else 0.0, 0.0))
+	return result
+
+
 ## One box across `pitch_span` (low, high) for each yaw cell, kept beyond
 ## pitch `edge` on side `side`.
 func _row(yaw_breaks: PackedFloat32Array, pitch_span: Vector2, distance: float, side: float,
