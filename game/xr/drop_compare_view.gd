@@ -103,6 +103,8 @@ func show_mark(compare: DropCompare, to_frame: Transform3D) -> void:
 	var side: Vector3 = Vector3(plate_size.x * 0.5, 0.0, 0.0)
 	var start: Vector3 = side if target.x >= 0.0 else -side
 	mark.place(target, to_view * Vector3.ZERO, start)
+	# Read back from the drawn ring, so a check sees where it really is (#2608).
+	compare.ringed(to_frame.affine_inverse() * (transform * mark.ring.position))
 
 
 static func wrapped(text: String, limit: int) -> Array[String]:
