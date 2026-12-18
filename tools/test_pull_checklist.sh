@@ -2,7 +2,8 @@
 # Checks tools/pull_checklist.ps1 (#1563) against a stub adb and a fixture
 # headset folder, so no headset or Windows is needed: notes are pulled byte for
 # byte and matched to their steps, a step without a note is unchanged, a note
-# for an unknown step is listed at the end, a stub whisper.cpp adds the text,
+# for an unknown step is listed at the end, a copy that is short or whose size
+# cannot be read fails the pull (#2647), a stub whisper.cpp adds the text,
 # and tbd marks (#2227) are reported and counted apart from open, a format 1
 # skip among them.
 # Needs pwsh, which GitHub's Ubuntu runners have.
@@ -62,7 +63,10 @@ echo "not a note" > "$notes/readme.txt"
 model="$work/ggml-tiny.bin"
 echo "stub model" > "$model"
 
-# Runs the script; extra PATH entries and environment come from the caller.
+# Runs the script; extra PATH entries and environment come from the caller, as do
+# the file names the stub adb cuts short (cut_file) or gives no size for (no_size).
+cut_file=""
+no_size=""
 run_pull() {
 	local name="$1" devices="$2" extra_path="${3:-}" model_env="${4:-}"
 	out="$work/$name"
@@ -71,6 +75,8 @@ run_pull() {
 		STUB_ADB_LOG="$work/$name.adb.log" \
 		STUB_ADB_DEVICES="$devices" \
 		STUB_GAME_DIR="$game" \
+		STUB_ADB_FAIL="$cut_file" \
+		STUB_ADB_NO_SIZE="$no_size" \
 		MELTDOWN_WHISPER_MODEL="$model_env" \
 		pwsh -NoProfile -NonInteractive -File "$tools/pull_checklist.ps1" -OutDir "$out" 2>&1)" || status=$?
 	report="$out/g6.md"
@@ -189,6 +195,77 @@ else
 	fail "format 1: a saved skip reads as tbd, as the game loads it"
 fi
 cp "$work/g6_format1.json" "$results"
+
+# A copy that is short or cannot be checked is no copy (#2647): `what` happened
+# to `note`, which step `map_place` owns, and the script must say `reason`.
+check_bad_note() {
+	local what="$1" note="$2" reason="$3"
+	if [ "$status" -ne 0 ] && grep -qF "files/meltdown_checklist_notes/$note" <<< "$output" \
+		&& grep -qF "$reason" <<< "$output" && [ ! -e "$out/$note" ] \
+		&& [ "$(find "$out" -name '*.wav' | wc -l)" -eq 3 ] \
+		&& cmp -s "$notes/g6_base_room_20261130T011000Z.wav" "$out/g6_base_room_20261130T011000Z.wav" \
+		&& grep -qF "$reason" <<< "$(grep -A9 -xF '## Notes that did not copy' "$report")"; then
+		pass "$what: the note is named and deleted, the others are kept, and the script fails"
+	else
+		output="$output"$'\n'"$(cat "$report" 2>/dev/null || true)"
+		fail "$what: the note is named and deleted, the others are kept, and the script fails"
+	fi
+}
+
+map_note="g6_map_place_20261130T012000Z.wav"
+cut_file="$map_note"
+run_pull cutnote "SERIAL1\tdevice\n"
+check_bad_note "note cut short" "$map_note" "10 of $(wc -c < "$notes/$map_note") bytes arrived"
+cut_file=""
+
+no_size="$map_note"
+run_pull nosize "SERIAL1\tdevice\n"
+check_bad_note "note without a readable size" "$map_note" "size on the headset was not readable"
+no_size=""
+
+# The results name this one, so without care the report would call it missing.
+voice_note="g6_voice_note_20261130T012500Z.wav"
+make_wav "$notes/$voice_note" 1
+cut_file="$voice_note"
+run_pull cutnamed "SERIAL1\tdevice\n"
+if [ "$status" -ne 0 ] && [ ! -e "$out/$voice_note" ] \
+	&& [ "$(line_after '(`voice_note`): open')" = "   - Spoken note: \`$voice_note\` (could not be copied)" ]; then
+	pass "report: a named note that did not copy is not called missing from the headset"
+else
+	output="$output"$'\n'"$(cat "$report" 2>/dev/null || true)"
+	fail "report: a named note that did not copy is not called missing from the headset"
+fi
+cut_file=""
+rm "$notes/$voice_note"
+
+# The results file follows the same rule, and nothing is reported from it.
+check_bad_results() {
+	if [ "$status" -ne 0 ] && grep -qF "$2" <<< "$output" && [ ! -e "$report" ] \
+		&& [ ! -e "$out/meltdown_checklist_g6.json" ] \
+		&& ! grep -q 'Mark at least one step' <<< "$output"; then
+		pass "$1: the file is deleted and the script fails without a report"
+	else
+		fail "$1: the file is deleted and the script fails without a report"
+	fi
+}
+cut_file="meltdown_checklist_g6.json"
+run_pull cutresults "SERIAL1\tdevice\n"
+check_bad_results "results cut short" "10 of $(wc -c < "$results") bytes arrived"
+cut_file=""
+no_size="meltdown_checklist_g6.json"
+run_pull nosizeresults "SERIAL1\tdevice\n"
+check_bad_results "results without a readable size" "size on the headset was not readable"
+no_size=""
+
+mv "$results" "$work/kept.json"
+run_pull noresults "SERIAL1\tdevice\n"
+if [ "$status" -ne 0 ] && [ ! -e "$out/meltdown_checklist_g6.json" ] \
+	&& grep -q 'Mark at least one step' <<< "$output"; then
+	pass "no results yet: the script fails and says to mark a step first"
+else
+	fail "no results yet: the script fails and says to mark a step first"
+fi
+mv "$work/kept.json" "$results"
 
 run_pull nodevice ""
 if [ "$status" -ne 0 ] && grep -q 'No headset on adb' <<< "$output"; then
