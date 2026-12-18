@@ -15,29 +15,29 @@
 				},
 				{
 					"id": "base_arrival",
-					"do": "Arrive at the base from a run, or start the game.",
-					"look_for": "The docking scene covers the arrival; you never see the stations being scanned through, or only very briefly."
+					"do": "Arrive at the base from a run, on preset 1 and on a walking preset (2 to 4).",
+					"look_for": "It reads as docking in the carrier's bay: clamps close on the ship, doors seal the port, then the room. No blip, no second fade, no stations scanned through; you stay where you arrived until you move."
 				},
 				{
 					"id": "base_room_layout",
-					"do": "Look round the whole base, turning left and right.",
-					"look_for": "A base, not a dark box: the bench on the right, the Logbook billboard wall turning left, the hangar door, and a lit tavern through the doorway to a second room; brightness comfortable.",
+					"do": "Look round from the seat; on preset 2, 3 or 4, walk round the whole base and the ship.",
+					"look_for": "A base, not a dark box: bench right, Logbook billboard left, hangar door, lit tavern through the doorway; brightness comfortable. Only things you see stop you; both sides of the ship can be reached.",
 					"remarks": ["too dark", "too bright", "unclear", "looks wrong", "broken"]
 				},
 				{
 					"id": "tavern_miners",
-					"do": "Look into the tavern after a run with rescues.",
-					"look_for": "Each rescued miner is there as a person; a full tavern reads as a crowd."
+					"do": "After a run with rescues, look into the tavern, then walk in (presets 2 to 4).",
+					"look_for": "A huge hall; each rescued miner a person, a full hall a crowd. Far miners do not look like cut-outs or pop as you come near; nobody crowds the seat, a station or the doorway."
 				},
 				{
 					"id": "station_opening",
-					"do": "Open each station in turn, the Workbench above all, and build one upgrade.",
-					"look_for": "No stutter when a station opens or after a build; the pages right after a build show the new counts."
+					"do": "Open each station with A or the right trigger, leave with B or the left; build one upgrade; read the Logbook billboard from the seat.",
+					"look_for": "Entering and leaving feel like a pair; no stutter at an opening or after a build, and the pages then show the new counts. The billboard reads without leaning in."
 				},
 				{
 					"id": "station_cards",
-					"do": "Read Workbench, Fitting, Parts Locker and Crew one after another, then the Logbook billboard on the wall (it has no station since #2529).",
-					"look_for": "One layout on every station: the picture is the big thing and text a short caption; the selected item's card always in the same place; Crew as figures with role icons, Logbook as gauges and bars.",
+					"do": "Read Workbench, Fitting, Parts Locker, Crew and the Logbook billboard, then look at the miners.",
+					"look_for": "One layout on every station: a big picture, a short caption, the item's card always in one place; Crew as figures with role icons, Logbook as gauges. Miners' jobs told apart by uniform and badge.",
 					"remarks": ["unclear", "too small", "looks wrong", "broken"]
 				},
 				{
@@ -67,8 +67,8 @@
 				},
 				{
 					"id": "fitting_on_ship",
-					"do": "At the Fitting Bay, point at the slot marks on the ship and fit a part.",
-					"look_for": "The marks are easy to hit; pointing rings a mark and selects its slot; A opens what fits; the part appears at that mount and sits right on the hull.",
+					"do": "At the Fitting Bay, point at every mark on the ship, the far side and the middle (shield, armour, engine) too, and fit a gun and a middle part.",
+					"look_for": "Every mark is easy to hit, the far ones on thin stalks that do not clutter the ship; pointing rings a mark and selects its slot; A opens what fits; the part shows at its mount, and another part looks different.",
 					"action": {"station": "fit"}
 				},
 				{
@@ -79,8 +79,8 @@
 				},
 				{
 					"id": "base_ship",
-					"do": "Look at the ship in the base, then sit in it.",
-					"look_for": "The ship at the base reads as the ship you fly, and the cockpit matches it."
+					"do": "Look at the ship in the base with guns fitted, then sit in it.",
+					"look_for": "It reads as the ship you fly, and the cockpit matches it; it stands on its landing gear on the cradle; its guns look like the ones you pick up in the mine, each clearly belonging to its mark."
 				},
 				{
 					"id": "launch_resume",
@@ -122,6 +122,12 @@
 					"id": "sound_cues",
 					"do": "Fire, get hit and kill a robot, turning your head.",
 					"look_for": "Each has its own sound from the right direction, and it moves between the ears as you turn."
+				},
+				{
+					"id": "remark",
+					"do": "In a run, hold both stick clicks, speak, let go; three times.",
+					"look_for": "A red dot shows low on the left while it records. The ship does not jerk, the map and the labels do not toggle, no part slots; one click of a stick still does its own job.",
+					"remarks": ["unclear", "looks wrong", "broken"]
 				}
 			]
 		},
@@ -138,6 +144,12 @@
 					"id": "portals",
 					"do": "Turn fast at a junction and fly through doors.",
 					"look_for": "Nothing pops in or flickers at an opening; smooth in a large room cluster."
+				},
+				{
+					"id": "render_scale",
+					"do": "Fly a heavy room and fight in it, then open the dev menu there, Display, and read Render scale; look again at the base.",
+					"look_for": "The picture may soften a little under load (80% at the least) and is never zoomed in, in the mine or at the base.",
+					"remarks": ["looks wrong", "too slow", "broken"]
 				},
 				{
 					"id": "gate_lips",
@@ -176,8 +188,8 @@
 				},
 				{
 					"id": "drop_compare",
-					"do": "With an empty hold, fly to the first dropped gun of a run and read the comparison pop-up; then drop two guns close together.",
-					"look_for": "It shows from the first gun, opening at about 14 m and staying up about 3 s after the gun goes into the hold; readable at arm's length on every preset, lower left of the console, clear of the left hand; with two guns near, the one it describes wears a ring in the pop-up's frame colour with a thin line from the pop-up to it, and the other has none."
+					"do": "With an empty hold, read a run's first dropped gun's pop-up; then drop two guns close.",
+					"look_for": "Opens at about 14 m, stays 3 s after the pick-up; readable on every preset, low on the left, clear of the left hand. Of two guns, only the one described has a ring in the pop-up's colour and a thin line to it."
 				},
 				{
 					"id": "room_reverb",
@@ -191,8 +203,8 @@
 				},
 				{
 					"id": "alarm",
-					"do": "Fight steadily for half a minute.",
-					"look_for": "Tension layers fade in; the alarm chime is not too loud; a level flown alone stays calm."
+					"do": "Fight steadily for half a minute; read the ALARM plate when the chime sounds.",
+					"look_for": "Tension layers fade in; the chime is not too loud and the plate explains it: Calm turns to Step 1/2, with \"Noise woke the mine\" for 5 s. It reads on every preset; a level flown alone stays calm."
 				}
 			]
 		},
@@ -221,13 +233,13 @@
 				},
 				{
 					"id": "carrier_dig",
-					"do": "Escape a level and watch the hangar port on the way down.",
-					"look_for": "Rock streams past and a depth readout counts to the next level; about 2.5 s of dig before the shaft panel; reads as digging, not as a wait."
+					"do": "Escape a level and go deeper, watching the hangar port; later, Return to base from the menu.",
+					"look_for": "One story from one hangar. Deeper: rock streams past while the gauge fills, eases to a stop, and only then the shaft panel (about 2.5 s). Home: the rock stands still and the clamps close."
 				},
 				{
 					"id": "shaft_choice",
-					"do": "Look at the shaft choice after an escape.",
-					"look_for": "The three shafts compared on robots, alarm and finds without reading; pointing highlights a shaft at every preset."
+					"do": "Look at the shaft choice after an escape, and say what each shaft costs and gains.",
+					"look_for": "Clear from its three lines alone (robots, alarm, rare components), amber for worse and green for better; the lines read at the panel's distance; pointing highlights a shaft at every preset."
 				},
 				{
 					"id": "suspend_resume",
@@ -367,7 +379,7 @@
 				{
 					"id": "device_run",
 					"do": "From the PC, run the device suites m1 to m6 in one go, unrecorded.",
-					"look_for": "The six critical-path steps pass (secondary_fitted, drop_compare, launch_fade and the three base station frame steps); device_acceptance.ps1 runs under Windows PowerShell 5.1; say whether view_not_flat and view_not_magnified are worth keeping; the report is posted to the gate issue."
+					"look_for": "The critical-path steps pass (secondary_fitted, drop_compare, launch_fade, three base station frame steps); device_acceptance.ps1 runs under PowerShell 5.1; say if view_not_flat and view_not_magnified are worth keeping; the report is on the gate issue."
 				},
 				{
 					"id": "quality",
