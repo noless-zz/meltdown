@@ -17,8 +17,8 @@ extends RefCounted
 ## A confirm calls `RunWiring.choose` and answers the restart that flies the
 ## chosen shaft's level; the view stays dark until then, so the level changes
 ## behind the fade (CMF-8). Comfort settings are never changed; only the
-## preset's number is read, to pick the dig scene's still hangar. It sits
-## beside `main.gd` because it reads `RunWiring`.
+## preset's number is read, to pick the dig scene's still hangar and whether
+## the pointed shaft's object moves (#2656). It sits beside `main.gd` because it reads `RunWiring`.
 ##
 ## Each shaft is drawn as a thing with gauges from `ShaftPanelShapes` (#1320),
 ## and pointing the aiming hand's controller at a shaft or row highlights it, as
@@ -177,6 +177,7 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 		return true
 	if panel != null:
 		panel.show_model(model, xr_running)
+		panel.play(0.0 if paused else delta_seconds, preset_number())
 	return false
 
 
