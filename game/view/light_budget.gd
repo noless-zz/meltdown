@@ -13,12 +13,15 @@ extends Node
 ## where the level fades from 0 to 1 over `fade_seconds` for a light joining
 ## the kept set and back to 0 for one leaving it, so no lamp pops. A joining
 ## light starts only once a leaving one is fully dark, so the count of lit
-## lights never passes the budget on any frame, mid-fade included.
+## lights never passes the budget on any frame, mid-fade included. A light at
+## zero energy is hidden from the renderer, which would else still work it out
+## on every pixel (`LightBudgetDraw`, #2634); its `visible` stays the owner's.
 ##
 ## Without a budget in the tree (unit tests of one owner, the hub) `want`
 ## writes the energy straight through, as before #1592. One budget lives in
 ## the main scene. Pure view: it reads light and camera positions and writes
-## only light energies, never simulation state (MP-2).
+## only light energies and whether the renderer takes them, never simulation
+## state (MP-2).
 
 const NODE_NAME: String = "LightBudget"
 ## The budget itself, so an owner can find it from any of its lights.
@@ -102,6 +105,7 @@ static func want(light: Light3D, energy: float) -> void:
 		_apply(light)
 	else:
 		light.light_energy = maxf(energy, 0.0)
+		LightBudgetDraw.set_dark(light, false)
 
 
 ## The budget in `node`'s tree, or null.
@@ -253,9 +257,11 @@ static func where(light: Light3D) -> Vector3:
 	return at.origin
 
 
-## Writes `light`'s energy when it differs; true when it wrote.
+## Writes `light`'s energy when it differs, and hides it from the renderer at
+## zero; true when it wrote an energy.
 static func _apply(light: Light3D) -> bool:
 	var energy: float = wanted_of(light) * level_of(light)
+	LightBudgetDraw.set_dark(light, not energy > 0.0)
 	if light.light_energy == energy:
 		return false
 	light.light_energy = energy
@@ -267,3 +273,4 @@ func _on_node_added(node: Node) -> void:
 	# dark here instead, before any frame can draw or count it.
 	if node is Light3D and node.has_meta(META_WANTED):
 		_apply(node as Light3D)
+		LightBudgetDraw.keep(node as Light3D)  # Entering the tree showed it.

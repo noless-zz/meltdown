@@ -4,7 +4,7 @@
 			"id": "stress_scene",
 			"level": "stress",
 			"replay": "res://acceptance/replays/stress_scene.replay",
-			"checks": ["final_hash", "stress_scene", "no_script_errors"],
+			"checks": ["final_hash", "stress_scene", "wall_lights", "no_script_errors"],
 			"expected_hash": 4143297517,
 			"screenshot_at_ticks": [90, 1800, 5400]
 		},

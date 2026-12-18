@@ -25,6 +25,7 @@ static func begin(step: AcceptanceStep, xr_available: bool, on_headset: bool, gr
 		checks.perf = AcceptancePerfNotices.new()
 	checks.view = AcceptanceViewFlatCheck.for_step(step, xr_available, on_headset, grab)
 	checks.lights = AcceptanceLightsSampler.for_step(step, on_headset)
+	checks.wall_lights = AcceptanceWallLights.for_step(step)
 	return checks
 
 
@@ -111,6 +112,7 @@ func after_tick(main: Node) -> void:
 		pause.after_frame(main)
 	if lights != null:
 		lights.sample_main(main)
+	if wall_lights != null: wall_lights.sample_main(main)
 	if warm != null: warm.after_tick(main)
 
 
