@@ -15,6 +15,8 @@ extends RefCounted
 ## The poses are `flight`, the camera where the replay left it, and `wall`, the
 ## middle of a whole side wall as `wall_centres` picks it. Each pose gets its
 ## three pictures and one of them side by side, `<step>_<pose>_side_by_side.png`.
+## The `wall_calm` step names no level, so `AcceptanceWallViewTunnel` draws the
+## test tunnel when it starts, whatever the step before left (#2651).
 ## It passes when in the flight pose the local contrast spread (as
 ## `wall_centres` measures it) of `after_fast` is below `before`'s, so less
 ## detail streams past in fast flight, and every `after` mean stays within
@@ -45,18 +47,21 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	var scene: Dictionary = centres.call("shown_level", main)
 	if scene.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "the main scene shows no level and no test tunnel"]
+	var wall: Dictionary = centres.call("pick_wall", scene["union"], scene["kinds"], data["kinds"])
+	var where: String = str(centres.call("wall_name", scene, wall)) if not wall.is_empty() else str(scene["name"])
+	measurements["wall"] = where
+	# Named first, so a step that starts on the wrong level says so headless too (#2651).
+	if DisplayServer.get_name() == "headless":
+		return [AcceptanceReport.RESULT_SKIPPED, "headless display: %s is not drawn" % where]
 	var root: Node3D = scene["root"]
 	var camera: Camera3D = root.get_viewport().get_camera_3d() if root.is_inside_tree() else null
 	if camera == null:
 		return [AcceptanceReport.RESULT_FAIL, "the scene has no camera"]
-	if DisplayServer.get_name() == "headless":
-		return [AcceptanceReport.RESULT_SKIPPED, "headless display: nothing is drawn"]
 	var lamp: Headlight = main.find_child(Headlight.NODE_NAME, true, false) as Headlight
 	var materials: Array[ShaderMaterial] = centres.call("_wall_materials", root)
 	if materials.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "no wall is drawn with the wall shader"]
 	var poses: Dictionary = {"flight": root.global_transform.affine_inverse() * camera.global_transform}
-	var wall: Dictionary = centres.call("pick_wall", scene["union"], scene["kinds"], data["kinds"])
 	if not wall.is_empty():
 		var eye: Vector3 = wall["centre"] + wall["normal"] * minf(float(data["distance_m"]), float(wall["depth"]) * 0.9)
 		poses["wall"] = Transform3D(Basis.IDENTITY, eye).looking_at(wall["centre"], Vector3.UP)
@@ -88,8 +93,8 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	if wall.is_empty():
 		lines.append("no whole side wall to pose at")
 	if not faults.is_empty():
-		return [AcceptanceReport.RESULT_FAIL, "; ".join(faults)]
-	return [AcceptanceReport.RESULT_PASS, "; ".join(lines)]
+		return [AcceptanceReport.RESULT_FAIL, "%s: %s" % [where, "; ".join(faults)]]
+	return [AcceptanceReport.RESULT_PASS, "%s: %s" % [where, "; ".join(lines)]]
 
 
 ## Every pose drawn in every look: {"<pose>_<look>": Image}, or {"skipped":
