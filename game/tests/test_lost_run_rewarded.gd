@@ -47,7 +47,7 @@ func _roles() -> CrewRoles:
 
 
 func _member(id: String, role: String) -> Dictionary:
-	return {Profile.CREW_ID: id, Profile.CREW_ROLE: role}
+	return {Profile.CREW_ID: id, Profile.CREW_ROLE: role, Profile.CREW_RANK: 1}
 
 
 ## The crew level 1's two rescued miners join as (pinned in `test_run_crew_joins.gd`).

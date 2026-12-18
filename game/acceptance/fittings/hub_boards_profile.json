@@ -5,10 +5,10 @@
 	},
 	"crafted": [],
 	"crew": [
-		{"id": "crew-1", "role": "shield_tech"},
-		{"id": "crew-2", "role": "shield_tech"},
-		{"id": "crew-3", "role": "surveyor"},
-		{"id": "crew-4", "role": "reactor_hand"}
+		{"id": "crew-1", "rank": 1, "role": "shield_tech"},
+		{"id": "crew-2", "rank": 1, "role": "shield_tech"},
+		{"id": "crew-3", "rank": 1, "role": "surveyor"},
+		{"id": "crew-4", "rank": 1, "role": "reactor_hand"}
 	],
 	"stats": {
 		"components_banked": 14,
@@ -19,5 +19,5 @@
 		"runs_started": 6,
 		"runs_won": 2
 	},
-	"version": 3
+	"version": 4
 }

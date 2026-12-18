@@ -135,7 +135,9 @@ func test_version_1_and_2_files_load_with_zeroed_stats() -> String:
 			return "an old profile was rejected: %s" % profile.error
 		if not profile.stats.equals(ProfileStats.new()):
 			return "old file got stats %s" % profile.stats.to_dict()
-		if profile.count_of("ore") != 2 or profile.version != Profile.VERSION:
+		# A crew without ranks keeps the last layout without them until it gets some (#2592).
+		var layout: int = Profile.VERSION if profile.crew.is_empty() else Profile.RANKLESS_VERSION
+		if profile.count_of("ore") != 2 or profile.version != layout:
 			return "read back %s" % profile.to_json()
 	return ""
 

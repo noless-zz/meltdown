@@ -2,8 +2,9 @@ class_name CrewBenefits
 extends RefCounted
 
 ## Adds up what the profile's crew gives a run and applies it to a ship's data
-## (CRW-1, CRW-3, #1041). Each role names one benefit; the crew's amounts are
-## summed per stat and clamped to the stat's cap from the roles file, so a
+## (CRW-1, CRW-3, #1041). Each role names one benefit, and a miner's rank raises
+## its amount (CRW-4, #2592); the crew's amounts are summed per stat, rounded to
+## a whole number and clamped to the stat's cap from the roles file, so a
 ## large crew widens options without trivialising early levels (CRW-3).
 ##
 ## Pure functions over plain data: the same crew and roles always give the
@@ -28,8 +29,9 @@ const MELTDOWN_STAT: String = "meltdown_seconds"
 ## `roles`, keys sorted. An empty crew gives `{}`. A member whose role is
 ## unknown, or whose entry is malformed, is skipped; the reason from
 ## `CrewRoster.check` is appended to `problems` so the caller can report it
-## instead of the run crashing.
-static func totals(profile: Profile, roles: CrewRoles, problems: Array[String] = []) -> Dictionary:
+## instead of the run crashing. `ranks` is the shipped file's when null.
+static func totals(profile: Profile, roles: CrewRoles, problems: Array[String] = [],
+		ranks: CrewRanks = null) -> Dictionary:
 	if roles == null or roles.error != "":
 		problems.append("no crew roles to read%s" % ("" if roles == null else ": " + roles.error))
 		return {}
@@ -39,19 +41,22 @@ static func totals(profile: Profile, roles: CrewRoles, problems: Array[String] =
 	var reason: String = CrewRoster.check(profile, roles)
 	if reason != "":
 		problems.append(reason)
-	var sums: Dictionary[String, int] = {}
+	var known: CrewRanks = ranks if ranks != null else CrewRanks.shipped()
+	if known.error != "":
+		problems.append("crew ranks add nothing: %s" % known.error)
+	var sums: Dictionary[String, int] = {}  # In hundredths, rounded once at the end.
 	for entry: Variant in profile.crew:
 		var role: String = _role_of(entry)
 		if not roles.has_role(role):
 			continue
 		var stat: String = roles.benefit_stat(role)
-		sums[stat] = sums.get(stat, 0) + roles.benefit_amount(role)
+		sums[stat] = sums.get(stat, 0) + known.scaled(roles.benefit_amount(role), Profile.rank_of(entry))
 	var stats: Array[String] = []
 	stats.assign(sums.keys())
 	stats.sort()
 	var result: Dictionary = {}
 	for stat: String in stats:
-		result[stat] = mini(sums[stat], roles.cap(stat))
+		result[stat] = mini(CrewRanks.rounded(sums[stat]), roles.cap(stat))
 	return result
 
 

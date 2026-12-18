@@ -27,50 +27,62 @@
 	"crew": [
 		{
 			"id": "crew-1",
+			"rank": 1,
 			"role": "surveyor"
 		},
 		{
 			"id": "crew-2",
+			"rank": 1,
 			"role": "shield_tech"
 		},
 		{
 			"id": "crew-3",
+			"rank": 1,
 			"role": "shield_tech"
 		},
 		{
 			"id": "crew-4",
+			"rank": 1,
 			"role": "shield_tech"
 		},
 		{
 			"id": "crew-5",
+			"rank": 1,
 			"role": "shield_tech"
 		},
 		{
 			"id": "crew-6",
+			"rank": 1,
 			"role": "shield_tech"
 		},
 		{
 			"id": "crew-7",
+			"rank": 1,
 			"role": "cargo_rigger"
 		},
 		{
 			"id": "crew-8",
+			"rank": 1,
 			"role": "cargo_rigger"
 		},
 		{
 			"id": "crew-9",
+			"rank": 1,
 			"role": "reactor_hand"
 		},
 		{
 			"id": "crew-10",
+			"rank": 1,
 			"role": "reactor_hand"
 		},
 		{
 			"id": "crew-11",
+			"rank": 1,
 			"role": "reactor_hand"
 		},
 		{
 			"id": "crew-12",
+			"rank": 1,
 			"role": "reactor_hand"
 		}
 	],
@@ -83,5 +95,5 @@
 		"runs_started": 0,
 		"runs_won": 0
 	},
-	"version": 3
+	"version": 4
 }
