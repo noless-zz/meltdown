@@ -56,4 +56,4 @@ static func component_icons(row_icons: Array[HubIcon]) -> Array[Dictionary]:
 
 
 static func _key(icon: Dictionary, size: float) -> String:
-	return "fly|%s|%s" % [icon, size]
+	return "fly|%s|%s|%s" % [icon.get("group", ""), icon.get("id", ""), size]

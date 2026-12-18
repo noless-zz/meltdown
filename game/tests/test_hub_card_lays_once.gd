@@ -135,9 +135,10 @@ func test_the_drawing_is_kept_until_the_selection_changes_and_matches_a_fresh_on
 		problem = "asking again with nothing changed drew the tree again"
 	elif first != _fresh(hub):
 		problem = "the kept drawing differs from a fresh one"
-	if problem == "":
+	if problem == "":  # A step draws once, or only reselects the kept drawing when the window held (#2509).
+		var reselected: int = hub.keep.reselects
 		hub.move(1)
-		if hub.drawing() != _fresh(hub) or hub.keep.drawings_made != made + 1:
+		if hub.drawing() != _fresh(hub) or hub.keep.drawings_made + hub.keep.reselects != made + reselected + 1:
 			problem = "a step's drawing differs from a fresh one, or was not drawn once"
 	Stations._free(opened[1])
 	return problem
