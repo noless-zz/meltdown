@@ -162,3 +162,33 @@ func test_nothing_is_an_image() -> String:
 	if not FileAccess.get_file_as_string(FILE).is_empty() and FileAccess.get_file_as_string(FILE).contains(".png"):
 		return "the material file names an image"
 	return ""
+
+
+## Veins show on part of the wall only, and the shader skips the two noises that place their
+## line elsewhere (#2601). The skip differs from pixel to pixel, so a screen derivative inside
+## it would be undefined and could speckle the veins' ends on a phone GPU.
+func test_the_vein_skip_holds_both_line_noises_and_no_screen_derivative() -> String:
+	var shader: String = FileAccess.get_file_as_string(LevelLook.WALL_SHADER)
+	var start: int = shader.find("if (cluster * keep > 0.0) {")
+	if start < 0:
+		return "the veins' line noises are not skipped where no vein shows"
+	var skipped: String = _block(shader, shader.find("{", start))
+	if skipped.count("value_noise(") != 2:
+		return "%d noises are skipped, not the two that place the line" % skipped.count("value_noise(")
+	for derivative: String in ["fwidth", "dFdx", "dFdy"]:
+		if skipped.contains(derivative):
+			return "%s is inside the skip, where it is undefined" % derivative
+	return ""
+
+
+## The text from the brace at `open` to the one that closes it.
+static func _block(text: String, open: int) -> String:
+	var depth: int = 0
+	for at: int in range(open, text.length()):
+		if text[at] == "{":
+			depth += 1
+		elif text[at] == "}":
+			depth -= 1
+			if depth == 0:
+				return text.substr(open, at - open + 1)
+	return text.substr(open)

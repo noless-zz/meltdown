@@ -212,23 +212,28 @@ void fragment() {
 		// so less of them sweeps across the view in flight (#1715).
 		vec2 vein_cell = vec2(vein_scale * mix(1.0, vein_stretch, kind.y), vein_scale);
 		vec2 q = along / vein_cell;
-		// A vein follows where the noise crosses its middle value; dividing by
-		// the noise's slope gives the distance to it in metres, so a vein is
-		// a thin line of one width wherever the noise is flat or steep.
-		vec3 coarse = value_noise(q);
-		vec3 fine = value_noise(q * 2.7 + vec2(5.2, 1.3));
-		float n = coarse.x * 0.7 + fine.x * 0.3;
-		vec2 rise = (coarse.yz * 0.7 + fine.yz * 0.81) / vein_cell;
-		float off_vein = abs(n - 0.5) / max(length(rise), 1e-3);
-		float pixel = max(length(fwidth(along)), 1e-4);
-		float half_width = vein_width * 0.5;
-		float on_vein = 1.0 - smoothstep(half_width, half_width + pixel, off_vein);
 		// Veins fade out in places, so they break into runs rather than
 		// closing into loops like the lines of a map.
 		// `vein_share` is about the share of the wall the runs cover.
 		float cluster = smoothstep(0.85 - vein_share, 1.1 - vein_share, value_noise(q * 0.8 + vec2(19.1, 7.7)).x);
 		float keep = 1.0 - smoothstep(0.15, 0.35, length(fwidth(q)) * 2.7);
-		detail_glow += detail_color * vein_glow * on_vein * cluster * keep * fine_detail * rock;
+		float pixel = max(length(fwidth(along)), 1e-4);
+		// Between the runs nothing shows, so the two noises that place the line
+		// are not worked out there (#2601). The screen derivatives stay above:
+		// inside a branch that differs between pixels they are undefined.
+		if (cluster * keep > 0.0) {
+			// A vein follows where the noise crosses its middle value; dividing by
+			// the noise's slope gives the distance to it in metres, so a vein is
+			// a thin line of one width wherever the noise is flat or steep.
+			vec3 coarse = value_noise(q);
+			vec3 fine = value_noise(q * 2.7 + vec2(5.2, 1.3));
+			float n = coarse.x * 0.7 + fine.x * 0.3;
+			vec2 rise = (coarse.yz * 0.7 + fine.yz * 0.81) / vein_cell;
+			float off_vein = abs(n - 0.5) / max(length(rise), 1e-3);
+			float half_width = vein_width * 0.5;
+			float on_vein = 1.0 - smoothstep(half_width, half_width + pixel, off_vein);
+			detail_glow += detail_color * vein_glow * on_vein * cluster * keep * fine_detail * rock;
+		}
 	}
 	if (dot_glow > 0.0) {
 		// One dot, a little above a chosen plate's middle, on walls only.
