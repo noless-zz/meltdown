@@ -27,12 +27,21 @@ extends RefCounted
 ## 46 ms on the headset, 22 ms headless on the desktop). Each node's caption
 ## is read with its rows (#2509): worked out on its row step, it was about a
 ## sixth of that step.
+##
+## The pages' rows, shown while no station is in use, are kept the same way
+## (`page_rows`, #2584): the Crew page's rows and the ship summary count the
+## whole crew, and a frame back on the pages asked for them five or six times.
+## With 1000 rescued miners that was 6 to 7 ms of script a time, headless on
+## the desktop, so every station's close took 40 ms there and up to 116 ms on
+## the headset.
 
 const TREE_KEY: String = "craft||false"
 
 ## Each set of rows by station, bay slot and face; the values are `Array[Dictionary]`,
 ## kept untyped here so they are handed out as they were made, not copied.
 var _rows: Dictionary = {}
+## Each page's rows (`HubStationPages.page_rows`) by page id, kept as `_rows` are.
+var _page_rows: Dictionary = {}
 var _layout: Dictionary = {}
 ## The Workbench's pages (`HubBenchPages.pages`), or null before they are read.
 var _pages: Variant = null
@@ -90,6 +99,7 @@ func forget() -> void:
 	_drop_drawn()
 	_drop_ahead()
 	_rows.clear()
+	_page_rows.clear()
 	_layout = {}
 	_pages = null
 	reads.clear()
@@ -116,6 +126,15 @@ func rows(model: HubModel, station: String, fit_slot: String, locker: bool) -> A
 			_captions.merge(captions)
 			_drop_ahead()
 	return _rows[wanted]
+
+
+## Page `id`'s rows (`HubStationPages.page_rows`), shown while no station is
+## in use (#2584).
+func page_rows(model: HubModel, id: String) -> Array[Dictionary]:
+	if not _page_rows.has(id):
+		reads.append("page:" + id)
+		_page_rows[id] = HubStationPages.page_rows(model, id)
+	return _page_rows[id]
 
 
 ## Reads ahead one piece of what station `station`'s opening asks for

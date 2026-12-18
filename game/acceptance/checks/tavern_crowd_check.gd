@@ -70,6 +70,7 @@ static func judge_crowds(runner: AcceptanceRunner, step_id: String, room: HubRoo
 		for i: int in count:
 			roles.append(role_ids[i % role_ids.size()])
 		shown[str(count)] = room.seat_crew(roles)
+		crowd.settle()  # Seating draws over the next frames (#2584); the picture is taken now.
 		measurements["screenshot_%d" % count] = _picture(runner, room, "%s_%d" % [step_id, count])
 	measurements["shown"] = shown
 	for count: int in COUNTS:

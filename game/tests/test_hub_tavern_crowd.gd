@@ -101,6 +101,7 @@ func test_zero_one_eight_and_sixty_miners_give_that_many_figures() -> String:
 			break
 		var roles: Array[String] = _roles(count)
 		var seated: int = room.seat_crew(roles)
+		room.crowd.settle()  # Seating draws over the next frames (#2584).
 		if seated != count or room.crowd.shown() != count or room.crowd.multimesh.visible_instance_count != count:
 			problem = "%d miners gave %d figures (%d shown)" % [count, seated, room.crowd.shown()]
 		for i: int in count:
