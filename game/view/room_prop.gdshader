@@ -10,8 +10,10 @@
 // as before. With one, the images lie by the object rule (`skin_object_uv`,
 // `SkinObjectUV`) in the prop's own space in metres: `RoomPropMeshes` works
 // the rule out per vertex into UV, from the prop's centre, so the shader only
-// divides by the tile. The pack's colour stands in for the material's colour,
-// and the baked ambient still lights it; its emission image adds to that.
+// divides by the tile. One picture covers the steel, the paint and the rock, so
+// it is tinted by the material's own colour (#2661, SKN-2): a rock still reads
+// as rock under a metal picture. The baked ambient still lights it; its
+// emission image adds to that, untinted.
 shader_type spatial;
 render_mode ambient_light_disabled;
 
@@ -29,6 +31,11 @@ uniform sampler2D skin_normal : hint_normal, filter_linear_mipmap, repeat_enable
 uniform sampler2D skin_roughness : filter_linear_mipmap, repeat_enable;
 uniform sampler2D skin_emission : source_color, filter_linear_mipmap, repeat_enable;
 uniform float skin_tile = 1.0;
+
+// sRGB 0.5 in the linear light the shader works in. Dividing the tint by it
+// makes a mid-grey picture show the material's own colour; without it every
+// picture would be darkened towards black.
+const float SKIN_MID_GREY = 0.214;
 
 #include "res://view/skin_object_uv.gdshaderinc"
 
@@ -51,7 +58,11 @@ void vertex() {
 
 void fragment() {
 	vec2 skin_uv = UV / skin_tile;
-	vec3 base = skin_use_albedo ? texture(skin_albedo, skin_uv).rgb : albedo;
+	vec3 base = albedo;
+	if (skin_use_albedo) {
+		// A bright picture may pass 1.0; a surface cannot reflect more than it gets.
+		base = min(texture(skin_albedo, skin_uv).rgb * albedo / SKIN_MID_GREY, vec3(1.0));
+	}
 	ALBEDO = base;
 	ROUGHNESS = skin_use_roughness ? texture(skin_roughness, skin_uv).g : roughness_value;
 	METALLIC = metallic_value;

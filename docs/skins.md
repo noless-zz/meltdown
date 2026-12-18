@@ -485,11 +485,15 @@ space, which is the mine's (#2451, SKN-6):
 - A pipe, a tank or a rock takes the side each of its flat faces leans most towards, as a
   box around it would, so the image lies square on its front, back, sides, top and
   bottom and meets itself at an angle where two of them join.
-- The pack's colour image stands in for the material's own colour (the steel's, the
-  paint's and the rock's in `room_props.json`); the room's baked light still falls on it
+- The pack's colour image is **tinted** by the material's own colour (the steel's, the
+  paint's and the rock's in `room_props.json`), so a rock outcrop still reads as rock under
+  a metal picture (#2661, SKN-2). Mid grey (`rgb(128, 128, 128)`) shows the material's
+  colour as it is without a pack; darker and lighter parts darken and lighten it. Make the
+  picture mostly neutral, around mid grey: a strong colour in it mixes with all three
+  tints. The room's baked light still falls on it
   and still darkens each prop towards its foot, so the shapes read in the dark (GFX-4,
   GFX-5). Its roughness and normal images are the surface, and its emission image adds
-  to the room's light on it.
+  to the room's light on it, untinted.
 - A pack may give `mine_props` no colour values (`"values": {"mine_props": {}}` or
   nothing); one that does is refused, since one value would paint the steel, the paint
   and the rock alike.

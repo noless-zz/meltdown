@@ -6,8 +6,9 @@ extends RefCounted
 ## had before and no image; a pack dresses them live and adds no material; the
 ## picture lies by `SkinObjectUV` in each prop's own space, so the arrow of the
 ## test picture points up and the F reads unmirrored on every side of a box
-## prop, and its top points to -Z on the top and the bottom. The pack checks
-## are `test_skin_mine_props_pack.gd`, the preview's view
+## prop, and its top points to -Z on the top and the bottom. The picture's
+## tint is `test_skin_mine_props_tint.gd`, the pack checks
+## `test_skin_mine_props_pack.gd`, the preview's view
 ## `test_skin_mine_props_preview.gd`. Every test that applies a pack puts
 ## `default` back.
 
@@ -187,7 +188,7 @@ func test_the_test_picture_reads_right_on_every_face_of_a_prop() -> String:
 func test_the_shader_lays_the_pack_by_the_rule_and_keeps_the_old_look() -> String:
 	var shader: String = FileAccess.get_file_as_string(SHADER)
 	for line: String in ["#include \"%s\"" % SkinObjectUV.SHADER_INCLUDE, "vec2 skin_uv = UV / skin_tile;",
-			"vec3 base = skin_use_albedo ? texture(skin_albedo, skin_uv).rgb : albedo;",
+			"vec3 base = albedo;", "ALBEDO = base;",
 			"ROUGHNESS = skin_use_roughness ? texture(skin_roughness, skin_uv).g : roughness_value;",
 			"METALLIC = metallic_value;", "EMISSION = base * (1.0 - metallic_value) * ambient;",
 			"skin_object_axes(normalize(prop_normal), skin_right, skin_up);", "prop_normal = NORMAL;"]:
