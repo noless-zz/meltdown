@@ -53,6 +53,8 @@ var reads_live_view: bool = false
 var xr_session: Callable = Callable()
 ## Returns the left-eye mirror's Image or why there is none; tests pass their own.
 var grab_mirror: Callable = Callable()
+## Skips drawing between pictures when the launch asks for it (#2590), else null.
+var pictures_only: AcceptancePictureOnly = null
 ## The mirror this step started for its screenshots, when the checks started none.
 var _mirror: AcceptanceEyeMirror = null
 
@@ -71,6 +73,7 @@ static func live() -> AcceptanceScreenshots:
 	shots.reads_live_view = true
 	shots.xr_session = xr_session_running
 	shots.grab_mirror = shots.read_live_mirror
+	shots.pictures_only = AcceptancePictureOnly.from_launch(OS.get_cmdline_user_args())
 	return shots
 
 
@@ -154,6 +157,8 @@ func begin(suite_name: String, step: AcceptanceStep) -> void:
 ## replay's length once it has ended. The last drawn frame then shows `tick`.
 func take(tick: int, end_tick: int) -> void:
 	_end_tick = end_tick
+	if pictures_only != null:
+		pictures_only.follow(tick, end_tick, _ticks)
 	var wanted: bool = _ticks.has(tick) or (_at_end and tick == end_tick)
 	if not wanted or _has_entry(tick):
 		return
@@ -186,6 +191,8 @@ func take_named(shot_name: String, drawn: bool) -> Dictionary:
 ## skipped, a tick the replay never reached included, then the named ones in
 ## the order the checks asked for them. Clears them.
 func finish_step() -> Array[Dictionary]:
+	if pictures_only != null:
+		pictures_only.end()
 	for tick: int in _ticks:
 		if not _has_entry(tick):
 			_entries.append({"tick": tick, "skipped": "the replay did not reach tick %d" % tick})

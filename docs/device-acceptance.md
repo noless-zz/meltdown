@@ -231,3 +231,24 @@ first run.
 
 The `foveation` suite is marked `by_name_only`, so `all` and `nightly` leave it out. The
 default setting is the owner's choice from the table, recorded in a decision record (#734).
+
+## The fixed set of pictures for each build
+
+`game/acceptance/release_pictures.json` names six pictures to compare the look from build to
+build: the test tunnel wall, the G2 room wall, the base from the seat, the cockpit, the full
+tavern and the shaft panel (#2590). With Godot, Xvfb and Mesa's lavapipe on Linux:
+
+```sh
+godot --headless --path game --import
+tools/draw_release_pictures.sh build/release-pictures
+tools/release_pictures.sh pick build/release-pictures "$(git rev-parse HEAD)" build/pictures
+```
+
+This runs the six steps, each in a game of its own, with `--acceptance-pictures-only`: the
+flight is flown in full but drawn only for the last second before each picture, since a machine
+without a GPU would otherwise run into the steps' time limits. The pictures are named
+`<picture>-<short hash>.png`. A step that fails its checks still gives its picture.
+
+`tools/publish_release_pictures.sh` puts a set on the `main-latest` release and on a dated
+pre-release, `pictures-<date>`, which keeps every set of that day: one release holds at most
+1,000 files. No workflow runs these scripts yet (#2590).
