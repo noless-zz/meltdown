@@ -52,6 +52,7 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 		return [AcceptanceReport.RESULT_FAIL, "the shaft panel never showed after the dig"]
 	_frame(main, {})
 	var verdict: Array = judge_open(choice, measurements)
+	flush_places(main)
 	measurements["screenshot"] = _screenshot(runner, step.id)
 	choice.close()
 	return verdict
@@ -78,6 +79,15 @@ static func judge_open(choice: ShaftChoiceWiring, measurements: Dictionary) -> A
 			if points[model.kinds[row]].y >= card.position.y - choice.shapes.lengths["plate_drop_m"]:
 				return [AcceptanceReport.RESULT_FAIL, "the row %s is not below the shafts" % model.kinds[row]]
 	return [AcceptanceReport.RESULT_PASS, "%d shafts drawn as %s" % [cards.size(), measurements["looks"]]]
+
+
+## Sends every place set since the last drawn frame to the renderer, which the scene tree otherwise
+## does between frames: without it the forced draw showed the cards on top of each other (#2590).
+static func flush_places(node: Node) -> void:
+	if node is Node3D and node.is_inside_tree():
+		(node as Node3D).force_update_transform()
+	for child: Node in node.get_children():
+		flush_places(child)
 
 
 ## Draws the frame and saves it; returns the path, or why there is none.
