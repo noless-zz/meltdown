@@ -23,6 +23,7 @@ var escape_cue: AcceptanceEscapeCueCheck = null  # The cockpit's meltdown cue (#
 var map_markers: AcceptanceMapMarkersCheck = null  # The held map's exit and reactor (#913), or null.
 var vignette: AcceptanceVignetteCheck = null  # The comfort vignette shown (#850), or null.
 var lights: AcceptanceLightsSampler = null  # The lights in view on each frame (#1525), or null.
+var wall_lights: AcceptanceWallLights = null  # The lights each wall piece pays for (#2634), or null.
 var map_place: AcceptanceMapPlace = null  # The map's place for the step (#1712), or null.
 var rock_soften: AcceptanceRockSoften = null  # The rock soften test's switch before the step (#2274), or null.
 ## Script errors logged before the step started, set by the runner once the
