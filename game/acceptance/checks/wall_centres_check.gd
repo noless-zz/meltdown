@@ -14,6 +14,8 @@ extends RefCounted
 ## - draws it twice: with the headlight only (the lamp posed at the eye, the
 ##   guide strips off) and with the edge lights only (the lamp hidden, the strips
 ##   on). Any other light the scene has stays as it is: that is what a pilot sees.
+##   The `wall_centres` step names no level, so `AcceptanceWallViewTunnel` draws
+##   the test tunnel when it starts, whatever the step before left (#2651).
 ##   The test tunnel is not a generated level: it has no strips, so its edge
 ##   picture is lit by its three coloured lamps and ambient alone;
 ## - judges, in each picture, the middle `middle_share` of the wall (both
@@ -61,19 +63,20 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	if scene.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "the main scene shows no level and no test tunnel"]
 	var root: Node3D = scene["root"]
-	var camera: Camera3D = root.get_viewport().get_camera_3d() if root.is_inside_tree() else null
-	if camera == null:
-		return [AcceptanceReport.RESULT_FAIL, "the scene has no camera"]
-	if DisplayServer.get_name() == "headless":
-		return [AcceptanceReport.RESULT_SKIPPED, "headless display: nothing is drawn"]
-	var lamp: Headlight = main.find_child(Headlight.NODE_NAME, true, false) as Headlight
-	if lamp == null:
-		return [AcceptanceReport.RESULT_FAIL, "the scene has no headlight"]
 	var wall: Dictionary = pick_wall(scene["union"], scene["kinds"], data["kinds"])
 	if wall.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "no box of %s has a side wall without an opening in its middle" % [data["kinds"]]]
-	var where: String = "%s box %d (%s), wall %.1f x %.1f m" % [scene["name"], wall["box"], wall["kind"], wall["width"], wall["height"]]
+	var where: String = wall_name(scene, wall)
 	measurements["wall"] = where
+	# The wall is named first, so a step that starts on the wrong level says so headless too (#2651).
+	if DisplayServer.get_name() == "headless":
+		return [AcceptanceReport.RESULT_SKIPPED, "headless display: %s is not drawn" % where]
+	var camera: Camera3D = root.get_viewport().get_camera_3d() if root.is_inside_tree() else null
+	if camera == null:
+		return [AcceptanceReport.RESULT_FAIL, "the scene has no camera"]
+	var lamp: Headlight = main.find_child(Headlight.NODE_NAME, true, false) as Headlight
+	if lamp == null:
+		return [AcceptanceReport.RESULT_FAIL, "the scene has no headlight"]
 	var shots: Dictionary = _draw_all(runner, scene, camera, lamp, wall, float(data["distance_m"]))
 	if shots.has("skipped"):
 		return AcceptanceEyeImage.missing_verdict(step, str(shots["skipped"]))
@@ -142,6 +145,12 @@ static func pick_wall(union: BoxUnion, kinds: Array[String], wanted: Array) -> D
 				wall["kind"] = str(kind)
 				return wall
 	return {}
+
+
+## `wall` (`pick_wall`) of `scene` (`shown_level`) in words, for a step's message.
+static func wall_name(scene: Dictionary, wall: Dictionary) -> String:
+	return "%s box %d (%s), wall %.1f x %.1f m" % [scene["name"], wall["box"], wall["kind"], wall["width"], wall["height"]]
+
 
 ## The check's data, or a String naming what is wrong with it.
 static func load_data(path: String = DATA_FILE) -> Variant:
