@@ -4,10 +4,14 @@
 #
 # - `adb devices` prints $STUB_ADB_DEVICES.
 # - `-s <serial> exec-out run-as <package> cat <path>` prints the file at
-#   $STUB_GAME_DIR/<path> byte for byte, or fails as run-as does. A file named
-#   in $STUB_ADB_FAIL fails as if the link dropped mid-copy.
+#   $STUB_GAME_DIR/<path> byte for byte. Like the real adb, exec-out exits 0
+#   whatever happened: a missing file sends the error text as the content, and a
+#   file named in $STUB_ADB_FAIL sends its first bytes only, as a dropped link does.
+# - `-s <serial> shell run-as <package> stat -c %s <path>` prints the file's size,
+#   or fails when the file is missing or named in $STUB_ADB_NO_SIZE.
 # - `-s <serial> shell run-as <package> ls <folder>` lists $STUB_GAME_DIR/<folder>,
-#   or fails when the folder does not exist (no remark made yet).
+#   or fails when the folder does not exist (no remark made yet). With
+#   $STUB_ADB_NOT_INSTALLED set it fails as run-as does without the game.
 # - `-s <serial> shell run-as <package> rm -f <path>...` removes those files.
 set -euo pipefail
 echo "$*" >> "$STUB_ADB_LOG"
@@ -21,26 +25,41 @@ case "${1:-}" in
 		;;
 	exec-out)
 		path="$STUB_GAME_DIR/$5"
-		if [ "$2 $4" != "run-as cat" ] || [ ! -f "$path" ]; then
-			echo "cat: $5: No such file or directory" >&2
+		if [ "$2 $4" != "run-as cat" ]; then
+			echo "stub adb: unexpected exec-out call: $*" >&2
 			exit 1
+		fi
+		if [ ! -f "$path" ]; then
+			echo "cat: $5: No such file or directory"
+			exit 0
 		fi
 		if [ -n "${STUB_ADB_FAIL:-}" ] && [ "$(basename "$5")" = "$STUB_ADB_FAIL" ]; then
 			head -c 10 "$path"
-			echo "error: closed" >&2
-			exit 1
+			exit 0
 		fi
 		cat "$path"
 		;;
 	shell)
 		case "$4" in
 			ls)
+				if [ -n "${STUB_ADB_NOT_INSTALLED:-}" ]; then
+					echo "run-as: unknown package: $3" >&2
+					exit 1
+				fi
 				folder="$STUB_GAME_DIR/$5"
 				if [ ! -d "$folder" ]; then
 					echo "ls: $5: No such file or directory" >&2
 					exit 1
 				fi
 				ls -1 "$folder"
+				;;
+			stat)
+				if [ "$5 $6" != "-c %s" ] || [ ! -f "$STUB_GAME_DIR/$7" ] \
+					|| [ "$(basename "$7")" = "${STUB_ADB_NO_SIZE:-}" ]; then
+					echo "stat: $7: No such file or directory" >&2
+					exit 1
+				fi
+				wc -c < "$STUB_GAME_DIR/$7"
 				;;
 			rm)
 				shift 5

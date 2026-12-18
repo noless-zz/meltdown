@@ -14,8 +14,9 @@ build, clip (and length) and picture. A clip or picture on the headset that no
 record names is copied too and listed at the end, never dropped.
 
 `<Root>\pulled.txt` remembers what earlier pulls took, so a remark is pulled
-once. A remark whose file could not be copied is not remembered, so the next
-pull tries it again.
+once. Each copy's size is checked against the file on the headset; a remark
+with a file that is short, or whose size cannot be read, is not remembered, so
+the next pull tries it again.
 
 With -Clear, after a pull in which every file copied, the remark files and
 `remarks.json` are removed from the headset. Close the game first: a game left
@@ -76,7 +77,9 @@ function Invoke-Adb {
 
 # Copies the game's file `Relative` to `Destination` byte for byte: the
 # pipeline would re-encode a WAV or PNG as text in 5.1, so adb's output stream
-# goes straight to the file. Returns "" or what failed.
+# goes straight to the file. Returns "" or what failed. `adb exec-out` exits 0
+# even when the link dropped or `cat` failed, so the copy counts only when it
+# is as long as the file on the headset.
 function Copy-GameFile {
 	param([string]$Relative, [string]$Destination)
 	$info = New-Object System.Diagnostics.ProcessStartInfo
@@ -98,7 +101,19 @@ function Copy-GameFile {
 		Remove-Item -LiteralPath $Destination -ErrorAction SilentlyContinue
 		return "adb could not read $Relative ($($errorText.Trim()))"
 	}
-	return ''
+	$size = Invoke-Adb @('-s', $script:device, 'shell', 'run-as', $package, 'stat', '-c', '%s', $Relative)
+	$sizeText = $size.Text.Trim()
+	$copied = (Get-Item -LiteralPath $Destination).Length
+	$failed = ''
+	if (-not $size.Ok -or $sizeText -notmatch '^[0-9]+$') {
+		$failed = "could not check ${Relative}: its size on the headset was not readable ($sizeText)"
+	} elseif ([long]$sizeText -ne $copied) {
+		$failed = "bad copy of ${Relative}: $copied of $sizeText bytes arrived"
+	}
+	if ($failed) {
+		Remove-Item -LiteralPath $Destination -ErrorAction SilentlyContinue
+	}
+	return $failed
 }
 
 # A plain file name the game makes; anything else could write outside the folder.
@@ -139,6 +154,10 @@ if ($Serial) {
 }
 
 $listing = Invoke-Adb @('-s', $script:device, 'shell', 'run-as', $package, 'ls', $remarkFolder)
+if (-not $listing.Ok -and $listing.Text -notmatch '(?m)^ls: .*No such file or directory') {
+	Write-Host "Could not read the remarks on $($script:device): $($listing.Text)" -ForegroundColor Red
+	exit 1
+}
 if (-not $listing.Ok) {
 	Write-Host "No remarks on $script:device yet: hold both stick clicks during a run and speak to make one."
 	exit 0

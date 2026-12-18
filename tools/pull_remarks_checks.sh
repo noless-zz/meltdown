@@ -3,8 +3,8 @@
 # $fixtures it uses (#2549). Runs tools/pull_remarks.ps1 against the stub adb
 # and a copy of the fixture headset folder: every clip and picture lands byte
 # for byte in one dated folder with remarks.md, a second pull takes nothing
-# again, a failed copy is retried and blocks -Clear, and -Clear empties the
-# headset after a good pull.
+# again, a copy that is short or whose size cannot be read is retried and blocks
+# -Clear, and -Clear empties the headset after a good pull.
 #
 # The expected report lines quote file names in Markdown backticks.
 # shellcheck disable=SC2016,SC2154
@@ -132,7 +132,8 @@ else
 	pass "again: no clip or picture is copied a second time"
 fi
 
-# A new remark on the headset, whose picture copy drops; with -Clear.
+# A new remark on the headset, whose picture copy drops; with -Clear. adb exits 0
+# on a dropped copy, so only the byte count tells.
 jq '.remarks += [.remarks[0] | .time = "2026-12-18T00:05:00Z"
 	| .clip = "remark_005_20261218T000500Z.wav" | .picture = "remark_005_20261218T000500Z.png" | .place = "end"]' \
 	"$remarks/remarks.json" > "$work/list.json" && mv "$work/list.json" "$remarks/remarks.json"
@@ -145,17 +146,31 @@ out="$(latest)"
 if [ "$status" -ne 0 ] && [ "$(pulls)" -eq 2 ] && grep -qF '`remark_005_20261218T000500Z.png` (could not be copied)' "$out/remarks.md" \
 	&& [ ! -e "$out/remark_005_20261218T000500Z.png" ] && grep -q '1 new remark(s); 3 pulled before' "$out/remarks.md" \
 	&& [ -f "$remarks/remark_005_20261218T000500Z.png" ] && [ -f "$remarks/remark_001_20261217T231500Z.wav" ] \
+	&& grep -q 'remark_005_20261218T000500Z.png: 10 of [0-9]* bytes arrived' "$out/remarks.md" \
+	&& ! grep -q '000500Z' "$root/pulled.txt" \
 	&& ! grep -q ' rm ' "$work/dropped.adb.log" && grep -q 'Not cleared' <<< "$output"; then
-	pass "drop: a failed copy is reported and -Clear leaves the headset as it was"
+	pass "drop: a short copy is reported, not remembered, and -Clear leaves the headset as it was"
 else
 	output="$output"$'\n'"$(cat "$out/remarks.md" 2>/dev/null || true)"
-	fail "drop: a failed copy is reported and -Clear leaves the headset as it was"
+	fail "drop: a short copy is reported, not remembered, and -Clear leaves the headset as it was"
+fi
+
+sleep 1
+STUB_ADB_NO_SIZE=remark_005_20261218T000500Z.wav run_pull nosize "SERIAL1\tdevice\n" -Clear
+out="$(latest)"
+if [ "$status" -ne 0 ] && [ "$(pulls)" -eq 3 ] && grep -qF '`remark_005_20261218T000500Z.wav` (could not be copied)' "$out/remarks.md" \
+	&& [ ! -e "$out/remark_005_20261218T000500Z.wav" ] && ! grep -q '000500Z' "$root/pulled.txt" \
+	&& ! grep -q ' rm ' "$work/nosize.adb.log" && grep -q 'Not cleared' <<< "$output"; then
+	pass "size: a copy whose size on the headset cannot be read counts as failed"
+else
+	output="$output"$'\n'"$(cat "$out/remarks.md" 2>/dev/null || true)"
+	fail "size: a copy whose size on the headset cannot be read counts as failed"
 fi
 
 sleep 1
 run_pull cleared "SERIAL1\tdevice\n" -Clear
 out="$(latest)"
-if [ "$status" -eq 0 ] && [ "$(pulls)" -eq 3 ] && grep -q '1 new remark(s); 3 pulled before' "$out/remarks.md" \
+if [ "$status" -eq 0 ] && [ "$(pulls)" -eq 4 ] && grep -q '1 new remark(s); 3 pulled before' "$out/remarks.md" \
 	&& cmp -s "$work/five.png" "$out/remark_005_20261218T000500Z.png"; then
 	pass "retry: the remark whose copy failed is pulled by the next pull"
 else
@@ -171,10 +186,17 @@ fi
 
 rm -rf "$remarks"
 run_pull none "SERIAL1\tdevice\n"
-if [ "$status" -eq 0 ] && grep -q 'No remarks on SERIAL1 yet' <<< "$output" && [ "$(pulls)" -eq 3 ]; then
+if [ "$status" -eq 0 ] && grep -q 'No remarks on SERIAL1 yet' <<< "$output" && [ "$(pulls)" -eq 4 ]; then
 	pass "no remarks folder: the script says so and makes no folder"
 else
 	fail "no remarks folder: the script says so and makes no folder"
+fi
+
+STUB_ADB_NOT_INSTALLED=1 run_pull notinstalled "SERIAL1\tdevice\n"
+if [ "$status" -ne 0 ] && grep -q 'unknown package' <<< "$output" && ! grep -q 'No remarks' <<< "$output"; then
+	pass "unreadable folder: the script says what adb answered, not that there are no remarks"
+else
+	fail "unreadable folder: the script says what adb answered, not that there are no remarks"
 fi
 
 run_pull nodevice ""

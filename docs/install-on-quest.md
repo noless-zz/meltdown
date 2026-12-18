@@ -126,7 +126,8 @@ It makes a dated folder under `remarks\` holding each new remark's clip (`.wav`)
 (`.png`), a copy of the game's `remarks.json`, and `remarks.md`: each remark with its place,
 level, position, run time, seed, build, clip length and picture. `remarks\pulled.txt`
 remembers what was pulled, so the next pull takes only remarks made since. A clip or picture
-that could not be copied is named in `remarks.md` and tried again next time.
+that did not arrive whole (its size is checked against the headset's) is named in
+`remarks.md` and tried again next time.
 
 Add `-Clear` to remove the remarks from the headset once every file has copied; nothing is
 removed after a pull that missed a file. The script installs and uploads nothing.
