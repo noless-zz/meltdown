@@ -23,6 +23,7 @@
 	"readout_font_size": 96,
 	"readout_pixel_size": 0.002,
 	"gauge_width_m": 1.2,
+	"skin_light": 0.15,
 	"wall_color": [0.1, 0.11, 0.13],
 	"frame_color": [0.55, 0.42, 0.18],
 	"rock_color": [0.32, 0.24, 0.18],

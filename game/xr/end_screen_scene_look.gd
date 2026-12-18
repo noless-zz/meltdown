@@ -13,12 +13,15 @@ extends RefCounted
 ##      "room_near_m": 2..8, "room_depth_m": 0.5..6,
 ##      "board_center_m": [x, y, z], "board_size_m": [width, height],
 ##      "banner_center_m": [x, y, z], "banner_size_m": [width, height],
-##      "banner_font_size": 16..256, "pixel_size": 0.0001..0.002}
+##      "banner_font_size": 16..256, "pixel_size": 0.0001..0.002,
+##      "skin_light": 0..1, "skin_pool_light": 0..1}
 ##
 ## Positions are from the eye point like the screens' words (`EscapeScreenLook`)
 ## and must lie in front of the eye. The board and banner stand a little behind
 ## the words (1.5 m) and the room behind them both, because every piece draws
 ## over the fade without the depth test and the farther pieces are drawn first.
+## `skin_light` is how bright a white skin pack picture is on the walls and floor
+## (#2659), `skin_pool_light` on the pool of light.
 
 const DEFAULT_FILE: String = "res://xr/end_screen_scene.json"
 
@@ -35,6 +38,8 @@ const RANGES: Dictionary[String, Vector2] = {
 	"room_depth_m": Vector2(0.5, 6.0),
 	"banner_font_size": Vector2(16.0, 256.0),
 	"pixel_size": Vector2(0.0001, 0.002),
+	"skin_light": Vector2(0.0, 1.0),
+	"skin_pool_light": Vector2(0.0, 1.0),
 }
 ## The board and banner lie between the words and the room.
 const CENTER_NEAR_M: float = 1.51
@@ -68,6 +73,8 @@ const FALLBACK: Dictionary = {
 	"banner_size_m": Vector2(1.0, 0.14),
 	"banner_font_size": 80.0,
 	"pixel_size": 0.001,
+	"skin_light": 0.15,
+	"skin_pool_light": 0.3,
 }
 
 

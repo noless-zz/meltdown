@@ -16,7 +16,9 @@ extends Node3D
 ## quad without the depth test at the screens' priority. Farther pieces are
 ## drawn first, so the room lies behind the board and the board behind the
 ## words, and no two room pieces overlap in view. It shows only what its
-## screen hands it and reads nothing of the session (ARC-3, MP-2). Colours,
+## screen hands it and reads nothing of the session (ARC-3, MP-2). Its walls and
+## floor wear the skin pack's home base pictures (`DigSceneSkin`, #2659); the pool
+## of light stays the brightest part of the floor. Colours,
 ## sizes and words come from `EndScreenSceneLook` (ARC-4).
 
 const NODE_NAME: String = "SummaryScene"
@@ -43,6 +45,7 @@ var look: Dictionary
 
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 var _pieces: Array[MeshInstance3D] = []
+var _skin: DigSceneSkin = DigSceneSkin.new()
 var _banner: MeshInstance3D = null
 var _banner_text: Label3D = null
 var _banner_kind: String = BANNER_NONE
@@ -60,7 +63,7 @@ func _init(p_look: Dictionary = EndScreenSceneLook.FALLBACK) -> void:
 
 ## Shows the room at `fade` opacity (the end screen's fade, 0..1) with the
 ## banner `banner` (`BANNER_NONE`, `BANNER_WON` or `BANNER_LOST`). Called every
-## frame; it changes the materials only when the opacity changes.
+## frame; it changes the materials only when the opacity or the skin pack changes.
 func show_scene(banner: String, fade: float) -> void:
 	_banner_kind = banner if banner == BANNER_WON or banner == BANNER_LOST else BANNER_NONE
 	_banner.visible = _banner_kind != BANNER_NONE
@@ -73,6 +76,7 @@ func show_scene(banner: String, fade: float) -> void:
 			_banner_text.text = wanted
 		_banner.material_override = _material(look["%s_color" % key])
 	var opacity: float = clampf(fade, 0.0, 1.0)
+	_skin.show(opacity)
 	if opacity == _opacity:
 		return
 	_opacity = opacity
@@ -128,15 +132,20 @@ func _build_room() -> void:
 	var mid_y: float = (floor_y + roof_y) * 0.5
 	var height: float = roof_y - floor_y
 	var wall: Color = look["wall_color"]
-	_piece("Back", Vector3(half * 2.0, height, WALL_M), Vector3(0.0, mid_y, -(near + depth)), wall)
+	var middle: Vector3 = Vector3(0.0, mid_y, mid_z)
+	var light: float = float(look["skin_light"])
+	_skin.add(_piece("Back", Vector3(half * 2.0, height, WALL_M), Vector3(0.0, mid_y, -(near + depth)), wall),
+		Skins.BASE_WALLS_TARGET, middle, light)
 	for side: float in [-1.0, 1.0]:
-		_piece("Side", Vector3(WALL_M, height, depth), Vector3(side * half, mid_y, mid_z), wall)
+		_skin.add(_piece("Side", Vector3(WALL_M, height, depth), Vector3(side * half, mid_y, mid_z), wall),
+			Skins.BASE_WALLS_TARGET, middle, light)
 	var pool_half: float = half * POOL_SHARE
-	_piece("Pool", Vector3(pool_half * 2.0, WALL_M, depth), Vector3(0.0, floor_y, mid_z), look["pool_color"])
+	_skin.add(_piece("Pool", Vector3(pool_half * 2.0, WALL_M, depth), Vector3(0.0, floor_y, mid_z), look["pool_color"]),
+		Skins.BASE_FLOOR_TARGET, middle, float(look["skin_pool_light"]))
 	var strip: float = half - pool_half
 	for side: float in [-1.0, 1.0]:
-		_piece("Floor", Vector3(strip, WALL_M, depth), Vector3(side * (pool_half + strip * 0.5), floor_y, mid_z),
-			look["floor_color"])
+		_skin.add(_piece("Floor", Vector3(strip, WALL_M, depth), Vector3(side * (pool_half + strip * 0.5), floor_y, mid_z),
+			look["floor_color"]), Skins.BASE_FLOOR_TARGET, middle, light)
 	for side: float in [-1.0, 1.0]:
 		_piece("Lamp", Vector3(LAMP_SIZE_M, LAMP_SIZE_M, depth * 0.8), Vector3(side * half * LAMP_SPREAD,
 			roof_y - LAMP_SIZE_M, mid_z), look["lamp_color"])

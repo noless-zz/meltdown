@@ -7,11 +7,20 @@ extends RefCounted
 ## look (`DigSceneLook`), so the pilot sees one story with two endings. The
 ## floor, roof and side walls, the front wall round the open port with its
 ## frame, a dark seam plate beyond it and the rock strips in the port. Simple
-## original shapes, no art from anywhere (NAM-3). It builds nodes and reads no
+## original shapes, no art from anywhere (NAM-3). Its walls, floor and roof wear
+## the skin pack's home base pictures (`skin`, #2659). It builds nodes and reads no
 ## simulation state (ARC-3, MP-2).
 
 ## The pieces every path's first frame must show, in build order.
 const PIECE_NAMES: Array[String] = ["Floor", "Roof", "Side", "Front", "Frame", "Seam", "Rock"]
+## The pieces that wear the pack's home base pictures, and whose: the ones the
+## hangar is made of. The port's frame, the seam and the rock do not.
+const SKIN_TARGETS: Dictionary[String, String] = {
+	"Floor": Skins.BASE_FLOOR_TARGET,
+	"Roof": Skins.BASE_WALLS_TARGET,
+	"Side": Skins.BASE_WALLS_TARGET,
+	"Front": Skins.BASE_WALLS_TARGET,
+}
 const KIND_META: StringName = &"hangar_piece"
 
 
@@ -58,6 +67,19 @@ static func build(parent: Node3D, look: Dictionary, material: Callable, layers: 
 	return built
 
 
+## The skin of the hangar `pieces` built from `look` (#2659), laid from the
+## middle of each wall, so the front wall's four boxes show one picture.
+static func skin(pieces: Array[MeshInstance3D], look: Dictionary) -> DigSceneSkin:
+	var made: DigSceneSkin = DigSceneSkin.new()
+	var middle: Vector3 = Vector3(0.0, (float(look["floor_y_m"]) + float(look["roof_y_m"])) * 0.5,
+		(1.0 - float(look["port_distance_m"])) * 0.5)
+	for each: MeshInstance3D in pieces:
+		if SKIN_TARGETS.has(kind_of(each)):
+			made.add(each, SKIN_TARGETS[kind_of(each)], middle, float(look["skin_light"]))
+	made.show()
+	return made
+
+
 ## The rock strips among `pieces`, in order.
 static func rock_strips(pieces: Array[MeshInstance3D]) -> Array[MeshInstance3D]:
 	var strips: Array[MeshInstance3D] = []
@@ -77,12 +99,12 @@ static func place_rock(strips: Array[MeshInstance3D], look: Dictionary, offset: 
 
 
 ## What each of `pieces` shows, for comparing two scenes' frames: its kind,
-## where it stands in the hangar, its size and colour, rounded to the millimetre.
+## where it stands in the hangar, its size and own colour, rounded to the millimetre.
 static func describe(pieces: Array[MeshInstance3D]) -> Array[String]:
 	var shown: Array[String] = []
 	for each: MeshInstance3D in pieces:
 		var kind: String = kind_of(each)
-		var colour: Color = (each.material_override as StandardMaterial3D).albedo_color
+		var colour: Color = DigSceneSkin.own_color(each)
 		shown.append("%s %s %s %s" % [kind, each.position.snappedf(0.001), (each.mesh as BoxMesh).size.snappedf(0.001),
 			Color(colour.r, colour.g, colour.b).to_html(false)])
 	return shown
