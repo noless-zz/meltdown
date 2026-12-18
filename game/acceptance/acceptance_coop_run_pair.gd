@@ -9,6 +9,9 @@ extends RefCounted
 ## game takes the joiner over from the first. The announcement goes nowhere
 ## and no profile or fitting is written: a co-op run keeps its profile in
 ## memory.
+##
+## The co-op flow checker (#2697) gives each side its own scripted pilot and
+## reads each side's session, the one the scene would draw and feel.
 
 const SHIP_PATH: String = "res://data/ships/default_ship.json"
 ## Polls, a millisecond apart, before a wait gives up.
@@ -18,6 +21,12 @@ var host_station: CoopStation = null
 var bot_station: CoopStation = null
 var host: CoopFlight = null
 var bot: CoopFlight = null
+## Each side's pilot for every level; flies nothing unless set before `start`.
+var host_input: ShipInputSource = ShipInputSource.new()
+var bot_input: ShipInputSource = ShipInputSource.new()
+## Each side's session on the current level, as the scene holds it.
+var host_session: LocalSession = null
+var bot_session: LocalSession = null
 ## The level before the current one's flights, stopped by `move_on`.
 var _old: Array[CoopFlight] = []
 
@@ -42,14 +51,16 @@ func start(run_seed: int) -> String:
 	host.start_run(run_seed)
 	if host.coop_run == null:
 		return "the host's flight has no run"
-	var problem: String = host.fly(_session(host), ShipInputSource.new())
+	host_session = _session(host)
+	var problem: String = host.fly(host_session, host_input)
 	if problem != "":
 		return problem
 	var flown: bool = _until(func() -> bool:
 		bot_station.poll(0.016)
 		if bot == null and bot_station.flight != null:
 			bot = bot_station.take_flight()
-			var joined: String = bot.fly(_session(bot), ShipInputSource.new())
+			bot_session = _session(bot)
+			var joined: String = bot.fly(bot_session, bot_input)
 			if joined != "":
 				problem = joined
 		return problem != "" or (bot != null and bot.coop != null and not bot.coop.waiting()))
@@ -69,7 +80,8 @@ func move_on() -> String:
 	CoopNextLevel.hand_on(host, next)
 	host.stop()
 	host = next
-	var problem: String = host.fly(_session(host), ShipInputSource.new())
+	host_session = _session(host)
+	var problem: String = host.fly(host_session, host_input)
 	if problem != "":
 		return problem
 	var first_bot: CoopFlight = bot
@@ -85,7 +97,8 @@ func move_on() -> String:
 			CoopNextLevel.hand_on(first_bot, followed)
 			first_bot.stop()
 			bot = followed
-			problem = bot.fly(_session(bot), ShipInputSource.new())
+			bot_session = _session(bot)
+			problem = bot.fly(bot_session, bot_input)
 			return problem != ""
 		return not host.coop.waiting() and not bot.coop.waiting())
 	if problem != "" or not flown:
