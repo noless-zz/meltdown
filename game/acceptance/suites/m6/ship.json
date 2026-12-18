@@ -109,6 +109,12 @@
 			"checks": ["final_hash", "no_script_errors", "drop_compare"],
 			"expected_hash": 2080452771,
 			"screenshot_at_ticks": [80]
+		},
+		{
+			"id": "remark",
+			"replay": "res://acceptance/replays/bot_test_tunnel.replay",
+			"checks": ["final_hash", "no_script_errors", "remark"],
+			"expected_hash": 517117812
 		}
 	]
 }

@@ -107,8 +107,10 @@ func attach(world: Node3D) -> void:
 ## panel's tally counts this level's pickups and rescues, and `run`'s bank (#1356).
 func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, delta: float = 0.0,
 		hub_open: bool = false, run: RunWiring = null) -> void:
+	ViewPartTimes.begin()
 	show_hit_flash(delta)
 	sound.music.update(session, hub_open, delta)
+	ViewPartTimes.lap(&"hit_flash_and_music")
 	if slot_popup != null:
 		slot_popup.show_open(slot_popup_input.is_open, camera, slot_popup_input.for_secondary)
 	var ship: ShipState = session.current_ship()
@@ -134,6 +136,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 			RunLevelEnd.rescued_in(session.sim), run.state.banked.duplicate() if in_run else {}, in_run)
 		panel.show_hold_message(message)
 		console_cues.take(hold_messages, panel.tally_row.tally, delta)
+	ViewPartTimes.lap(&"cockpit_gauges")
 	var readout_values: ConsoleReadoutValues = ConsoleReadoutValues.take(ship, panel, gauges, console_cues,
 		session.sim.alarm)  # Read only: the Alarm read-out's step (#2540).
 	ConsoleReadouts.feed(frame, readout_values)
@@ -141,6 +144,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	# Read only (#1919); a new session starts it over (#2234).
 	drop_compare.update(ship, session.current_salvage(), session.sim.part, session.sim.tick, session.sim.get_instance_id())
 	DropCompareView.feed(frame, drop_compare, _world)  # The gun it means is ringed (#2547).
+	ViewPartTimes.lap(&"cockpit_readouts")
 	if projectile_view == null:
 		return
 	robot_view.view_cone = ViewCone.of_camera(NodePoints.transform_in(robot_view, camera)) if camera != null else null  # #2237.
@@ -168,16 +172,21 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	projectile_view.set_scene(shooters.ships, session.previous_robots(), session.sim.walls)
 	projectile_view.show_projectiles(session.current_projectiles(), session.interpolation_fraction,
 		shooters.poses)
+	ViewPartTimes.lap(&"projectiles")
 	aim_reticle.show_aim(pose, session.current_ship().gun_direction, session.current_robots(),
 		weapon_range(session.current_ship()))
+	ViewPartTimes.lap(&"aim_reticle")
 	robot_view.show_robots(session.previous_robots(), session.current_robots(),
 		session.interpolation_fraction)
+	ViewPartTimes.lap(&"robot_views")
 	RobotBrackets.feed(robot_brackets, robot_view, session.current_robots(), aim_reticle.target_index, camera)
+	ViewPartTimes.lap(&"robot_brackets")
 	salvage_view.show_salvage(session.previous_salvage(), session.current_salvage(),
 		session.interpolation_fraction)
 	# The rules are fixed before the first tick; reading them writes nothing.
 	salvage_ring.show_rings(session.previous_salvage(), session.current_salvage(),
 		session.interpolation_fraction, session.current_ship(), session.sim.salvage_rules)
+	ViewPartTimes.lap(&"salvage")
 	# Heaps and miners do not move; the views read the sim's lists and write nothing.
 	# Hosted co-op draws each other pilot's helmet, headlight and held map (#2306).
 	var heads: Array[Vector3] = []
@@ -192,12 +201,16 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	ships_view.crew = session.hosted != null
 	ships_view.show_ships(session.previous_others(), session.current_others(), session.interpolation_fraction, heads, maps,
 		dropped, away)
+	ViewPartTimes.lap(&"ships")
 	component_view.show_heaps(session.sim, delta, NodePoints.point_in(component_view, camera) if camera != null else Vector3.INF)
 	PickupBrackets.feed(pickup_brackets, salvage_view, session.current_salvage(), component_view,
 		ComponentView.heaps_of(session.sim), camera)
+	ViewPartTimes.lap(&"components")
 	miner_view.show_miners(session.sim.rescue, session.current_ship(), session.sim.walls, delta)
 	pod_view.show_pods(session.sim, session.own_ship, delta)
+	ViewPartTimes.lap(&"miners_and_pods")
 	sound.feed(session)
+	ViewPartTimes.lap(&"sound")
 
 
 ## Takes in the events of one session advance and `ship`, the local ship (0)

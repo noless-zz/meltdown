@@ -16,6 +16,9 @@ $script:StorageDir = 'files/acceptance'
 $script:ExitFileName = 'acceptance_exit.json'
 $script:StepPattern = 'Meltdown: acceptance: step (\S+)(.*)$'
 
+# The steps' pictures from the same storage (#2533).
+. (Join-Path $PSScriptRoot 'acceptance_pictures.ps1')
+
 # Removes the reports earlier runs left, so what is there at the end is this run's.
 function Clear-HeadsetReports {
 	param([string]$Package)

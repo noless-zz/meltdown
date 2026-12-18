@@ -53,12 +53,13 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	var main: Node = runner.main if runner != null else null
 	var tunnel: Node3D = main.find_child(LevelSwitch.TUNNEL_NODE, true, false) as Node3D if main != null else null
 	if tunnel == null:
-		return [AcceptanceReport.RESULT_FAIL, "the main scene shows no test tunnel"]
+		return [AcceptanceReport.RESULT_FAIL, no_tunnel_message(main)]
+	# The tunnel is looked for first, so a step that starts without it fails headless too (#2587).
+	if DisplayServer.get_name() == "headless":
+		return [AcceptanceReport.RESULT_SKIPPED, "headless display: nothing is drawn"]
 	var camera: Camera3D = tunnel.get_viewport().get_camera_3d() if tunnel.is_inside_tree() else null
 	if camera == null:
 		return [AcceptanceReport.RESULT_FAIL, "the scene has no camera"]
-	if DisplayServer.get_name() == "headless":
-		return [AcceptanceReport.RESULT_SKIPPED, "headless display: nothing is drawn"]
 	var materials: Array[ShaderMaterial] = WALL_CENTRES._wall_materials(tunnel)
 	if materials.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "the test tunnel draws no wall material"]
@@ -84,6 +85,17 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	if share > float(data["max_vein_share"]):
 		return [AcceptanceReport.RESULT_FAIL, line]
 	return [AcceptanceReport.RESULT_PASS, line]
+
+
+## Why no wall could be judged (#2587): the node looked for, where, and what
+## the main scene showed and flew instead.
+static func no_tunnel_message(main: Node) -> String:
+	if main == null:
+		return "no main scene to look for the \"%s\" node in" % LevelSwitch.TUNNEL_NODE
+	var level_start: LevelStart = main.get("level_start") as LevelStart
+	var source: String = level_start.source if level_start != null else ""
+	return "the main scene shows no test tunnel: no \"%s\" node under %s; it shows %s, its level source is %s" % [
+		LevelSwitch.TUNNEL_NODE, main.name, LevelSwitch.shown(main), "\"%s\"" % source if source != "" else "the test tunnel's (none set)"]
 
 
 ## The check's data, or a String naming what is wrong with it.

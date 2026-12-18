@@ -9,7 +9,8 @@ extends Node3D
 ## selected at a door station is framed. It shows whatever station is in use,
 ## like the Logbook's billboard. Under the first mine's shaft (#1920) it adds
 ## the shaft's risk and reward line in the between-level shaft panel's words
-## (`ShaftPanelLook.detail_line`, `shaft_panel.json`), so both read alike.
+## (`ShaftPanelLook.detail_line`, `shaft_panel.json`, one line per change since
+## #2566), so both read alike.
 ## While the pilot can pick, the first mine's button holds its cards (#2546,
 ## `HubDoorCards`): the three shafts side by side and Random, which the aim
 ## picks through `card_at` at a door station.
@@ -200,7 +201,9 @@ func _fill(made: Node3D, data: Dictionary) -> float:
 	var inner: float = width - pad * 2.0
 	var title: Label3D = made.get_node(TITLE) as Label3D
 	var note: Label3D = made.get_node(NOTE) as Label3D
-	var notes: String = "\n".join(notes_of(data, _shaft_look))
+	var with_cards: bool = data.has("cards") and not (data["cards"] as Array).is_empty()
+	# The picked card already shows its shaft's lines (#2566); twice ran past the door.
+	var notes: String = "\n".join(PackedStringArray(data.get("notes", [])) if with_cards else notes_of(data, _shaft_look))
 	if title.text != str(data["text"]):
 		title.text = str(data["text"])  # Label3D rebuilds its glyphs on every assignment.
 	if note.text != notes:
@@ -208,7 +211,7 @@ func _fill(made: Node3D, data: Dictionary) -> float:
 	var title_h: float = _height(title, inner)
 	var note_h: float = _height(note, inner) if notes != "" else 0.0
 	var words_h: float = title_h + (note_h + pad * 0.5 if notes != "" else 0.0)
-	var cards: HubDoorCards = _cards(made, data.has("cards") and not (data["cards"] as Array).is_empty())
+	var cards: HubDoorCards = _cards(made, with_cards)
 	var cards_h: float = cards.show_cards(data["cards"], inner) if cards != null else 0.0
 	var height: float = pad * 2.0 + words_h + (cards_h + pad if cards_h > 0.0 else 0.0)
 	var top: float = height * 0.5 - pad
@@ -261,7 +264,7 @@ static func notes_of(data: Dictionary, shaft_look: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	out.assign(data.get("notes", []))
 	var risk: Dictionary = data.get("risk", {})
-	if str(data.get("kind", "")) != "" and not risk.is_empty() and shaft_look.has("detail_text"):
+	if str(data.get("kind", "")) != "" and not risk.is_empty() and shaft_look.has("lines"):
 		out.append(ShaftPanelLook.detail_line(shaft_look, risk, data.get("reward", [])))
 	return out
 

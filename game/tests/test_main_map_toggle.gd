@@ -82,6 +82,7 @@ func _click_hold_click(layout_file: String, scheme: String) -> String:
 	seen.append("hold: map %s, labels %s" % [_open(main), _labels(main) != labels_before])
 	_frame(main, clock, true, 0.1, Vector2.ZERO, gripped)
 	_frame(main, clock, false, 0.1, Vector2.ZERO, gripped)
+	_frame(main, clock, false, FRAME, Vector2.ZERO, gripped)  # A quick click lands a frame after release (#2548).
 	seen.append("click: map %s, labels %s" % [_open(main), _labels(main) != labels_before])
 	main.free()
 	var want: Array[String] = [
@@ -132,10 +133,13 @@ func test_the_stick_reaches_the_ship_the_same_with_the_map_open() -> String:
 	return ""
 
 
-## Opens the map in `main` with a click; true if it opened.
+## Opens the map in `main` with a click; true if it opened. A quick click
+## reaches the map one frame after it is let go: until then it may still be
+## the start of the remark chord (#2548, `RemarkHold`).
 static func _click_open(main: Node, clock: StepClock) -> bool:
 	_frame(main, clock, true)
 	_frame(main, clock, false, 0.1)
+	_frame(main, clock, false)
 	return _open(main)
 
 

@@ -149,6 +149,10 @@ function Format-ResultTable {
 				if ($step.clip) {
 					$cell += " clip: $($step.clip)"
 				}
+				# The pictures the step saved on the headset, copied beside the report (#2533).
+				if ($step.pictures) {
+					$cell += " pictures: $(@($step.pictures) -join ', ')"
+				}
 				$cells["$key|$($result.target)"] = Format-Cell $cell
 			}
 		}

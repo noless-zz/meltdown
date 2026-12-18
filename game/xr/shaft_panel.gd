@@ -10,8 +10,11 @@ extends Node3D
 ## When the model gives shafts a look (#1320, RUN-2, GFX-2), the shafts stand
 ## side by side as `ShaftPanelCard`s, each a small object with gauges drawn on
 ## one scale, and the rows that are not shafts ("Suspend run") sit apart below
-## them, `suspend_gap_m` under the plates. With no looks it shows today's text
+## them, `suspend_gap_m` under the key line. With no looks it shows today's text
 ## rows, one under the other.
+##
+## Right under the cards a one-line key says what the finds are for (#2566,
+## `lines.key_text`): "Rare components craft the higher upgrades."
 ##
 ## It only shows the `ShaftPanelModel` it is handed and never reads the run or
 ## the session. Nothing moves or animates (CMF-3, CMF-8). Words, colours, sizes
@@ -24,11 +27,14 @@ extends Node3D
 ## dig scene's own marks and readout above the title.
 
 const NODE_NAME: String = "ShaftPanel"
+## Gap between the cards' plates and the key line under them, metres.
+const KEY_GAP_M: float = 0.03
 
 var _look: Dictionary
 var _shapes: ShaftPanelShapes
 var _title: Label3D
 var _prompt: Label3D
+var _key: Label3D
 var _labels: Array[Label3D] = []
 var _details: Array[Label3D] = []
 var _cards: Array[ShaftPanelCard] = []
@@ -45,6 +51,9 @@ func _init(look: Dictionary = ShaftPanelLook.FALLBACK, shapes: ShaftPanelShapes 
 	_title = _label("Title", look["title_text"], look["title_position_m"], look["title_font_size"],
 		look["title_color"])
 	_prompt = _label("Prompt", "", look["title_position_m"], look["detail_font_size"], look["title_color"])
+	_key = _label("Key", look["lines"]["key_text"], look["title_position_m"], look["detail_font_size"],
+		look["text_color"])
+	_key.visible = false
 	if look.get("progress") is Dictionary and not (look["progress"] as Dictionary).has("error"):
 		_progress = ShaftPanelProgress.new(look["progress"])
 		add_child(_progress)
@@ -60,6 +69,7 @@ func show_model(model: ShaftPanelModel, xr_running: bool) -> void:
 	var as_cards: bool = _shapes != null and model.shown_as_things() > 0
 	var first_row: int = model.shaft_count if as_cards else 0
 	var below: float = _show_cards(model) if as_cards else 0.0
+	_key.visible = as_cards
 	for card: int in range(first_row, _cards.size()):
 		_cards[card].visible = false
 	var step: Vector3 = Vector3(0.0, -float(_look["entry_step_m"]), 0.0)
@@ -130,6 +140,11 @@ func prompt_text() -> String:
 	return _prompt.text
 
 
+## The key line under the cards, "" while it is hidden.
+func key_text() -> String:
+	return _key.text if _key.visible else ""
+
+
 ## Lays the shafts out side by side, centred under the title; returns how far
 ## below the title the rows after them start, so they sit apart.
 func _show_cards(model: ShaftPanelModel) -> float:
@@ -148,8 +163,10 @@ func _show_cards(model: ShaftPanelModel) -> float:
 		_cards[i].show_entry(model, i, i == model.highlight)
 		_points[model.kinds[i]] = _cards[i].position + Vector3(0.0, -_shapes.lengths["plate_drop_m"], 0.0)
 	var plate_bottom: float = entry_step + _shapes.lengths["plate_drop_m"] + _shapes.plate_size_m.y * 0.5
+	var key_h: float = _key.font_size * _key.pixel_size
+	_key.position = _look["title_position_m"] + Vector3(0.0, -plate_bottom - KEY_GAP_M - key_h * 0.5, 0.0)
 	# The text rows step down one `entry_step_m` before their first line.
-	return plate_bottom + _shapes.lengths["suspend_gap_m"] - entry_step
+	return plate_bottom + KEY_GAP_M + key_h + _shapes.lengths["suspend_gap_m"] - entry_step
 
 
 ## Label3D rebuilds its glyphs on every text assignment; most frames change nothing.

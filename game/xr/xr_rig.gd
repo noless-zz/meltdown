@@ -77,14 +77,15 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	if _signature() != _shown_signature or pointing_selects() != _base_shown:
 		refresh_labels()
 	place_headlight(delta)
 	point_ray()
 	var camera: Node3D = get_node_or_null(CAMERA_NAME) as Node3D
-	if camera == null or not is_inside_tree():
-		return
-	fade_labels(delta, camera.global_transform, hand_positions())
+	if camera != null and is_inside_tree():
+		fade_labels(delta, camera.global_transform, hand_positions())
+	ViewPartTimes.lap(&"rig_hands_and_labels")
 
 
 ## Each hand's global position by `"left"`/`"right"`, in one dictionary kept

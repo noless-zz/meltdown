@@ -26,7 +26,9 @@ func _init() -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	_lamps.age_muzzles(delta)
+	ViewPartTimes.lap(&"projectiles")
 
 
 ## Applies the look file at `path`. A missing or rejected file leaves the default
