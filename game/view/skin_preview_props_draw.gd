@@ -14,7 +14,7 @@ const RINGS: Dictionary[String, String] = {"far": "far_energy", "near": "near_en
 const EXITS: Dictionary[String, float] = {"shut": 0.0, "open": 1.0}
 
 
-## The exit sign and its iris at the prop, facing `eye` as they face the mine
+## The exit sign, its iris and the hangar behind it (#2658) at the prop, facing `eye` as they face the mine
 ## from the wall, the iris as open as the id says.
 static func _build_exit(prop: Dictionary, parent: Node3D, eye: Vector3) -> void:
 	var at: Vector3 = prop["position"]
@@ -25,6 +25,7 @@ static func _build_exit(prop: Dictionary, parent: Node3D, eye: Vector3) -> void:
 	marker.place(at, facing)
 	var iris: ExitIris = ExitIris.new()
 	marker.add_child(iris)
+	marker.add_child(ExitIrisHangar.new())
 	iris.show_openness(EXITS[prop["id"]])
 
 

@@ -15,6 +15,8 @@ extends RefCounted
 ## pods and the crew's suits (#1990), and the base's props (`HubRoomSkin`,
 ## #1991), and the mine rooms' props (`RoomPropMeshes`, #2451). So `apply`
 ## changes the ones already drawn as well as the ones built later.
+## The hangar behind the exit iris borrows the base walls' and floor's pictures
+## (`ExitIrisHangar`, `dress_pictures`, #2658).
 ## Presentation only: nothing here reads or writes simulation state (ARC-3,
 ## SKN-2), and only targets in the slot list are reachable; on a robot only the bare metal (`robot_skin.gdshader`), on the
 ## reactor only its housing and pipes, never its core, glow or flames
@@ -172,6 +174,15 @@ static func dress(material: Material, target: String) -> void:
 	_register(entry)
 
 
+## Lays only `target`'s pictures of `kinds` (`SkinSlots.TEXTURE_KINDS`) on
+## `material`, and keeps them following the pack in use: through the uniforms
+## `<prefix>_<kind>`, `<prefix>_use_<kind>` and `<prefix>_tile`. For a surface
+## that borrows another target's pictures and keeps its own values, and for one
+## material drawing two targets, each under its own prefix (#2658).
+static func dress_pictures(material: ShaderMaterial, target: String, prefix: String, kinds: Array[String]) -> void:
+	_register({"ref": weakref(material), "values": false, "target": target, "prefix": prefix, "kinds": kinds})
+
+
 ## How many registered materials are still alive; for tests.
 static func dressed_count() -> int:
 	_prune()
@@ -208,10 +219,11 @@ static func _dress(entry: Dictionary) -> void:
 	var shaded: ShaderMaterial = material as ShaderMaterial
 	if entry.has("own"):
 		SkinValues.apply_shader(shaded, _material_kind(target), surface_values(target), entry["own"])
-	shaded.set_shader_parameter("skin_tile", tile)
-	for kind: String in SkinSlots.TEXTURE_KINDS:
-		shaded.set_shader_parameter("skin_use_%s" % kind, textures[kind] != null)
-		shaded.set_shader_parameter("skin_%s" % kind, textures[kind])
+	var prefix: String = String(entry.get("prefix", "skin"))
+	shaded.set_shader_parameter("%s_tile" % prefix, tile)
+	for kind: String in entry.get("kinds", SkinSlots.TEXTURE_KINDS):
+		shaded.set_shader_parameter("%s_use_%s" % [prefix, kind], textures[kind] != null)
+		shaded.set_shader_parameter("%s_%s" % [prefix, kind], textures[kind])
 
 
 ## The slot list's `material` of `target`, or "" for a target it lacks.
