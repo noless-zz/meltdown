@@ -43,6 +43,7 @@ func begin_scene(step: AcceptanceStep, main: Node) -> void:
 	AcceptanceRunStep.begin(main, step)  # A run step's run, or none (#989).
 	map_place = AcceptanceMapPlace.apply(main, step)
 	rock_soften = AcceptanceRockSoften.apply(step, main)  # Draws the test tunnel too (#2587).
+	AcceptanceWallViewTunnel.draw_for(step, main)  # Before the flight, so its walls are the tunnel's (#2651).
 	if cpu_parts != null: cpu_parts.begin(main)
 	warm = AcceptanceFrameWarm.for_step(step)
 
