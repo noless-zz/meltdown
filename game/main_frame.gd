@@ -87,14 +87,14 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 	ViewPartTimes.lap(&"status_panel")
 
 
-## Runs after every `session.advance`. The ticks' wall impacts reach the hit
-## shake with the ship's orientation (#169). A flown reset is followed by the
+## Runs after every `session.advance`. The ticks' events reach the hit shake
+## and the combat cues through `TickFeel` (#169, #618). A flown reset is followed by the
 ## fade back in and a recentre.
 static func end_one_tick_if_flown(main: MainScene) -> void:
 	ViewPartTimes.lap(&"session_copies")  # Without the ticks, the report's simulation part (`skip`, #2654).
 	var session: LocalSession = main.session
-	main.comfort.feed_hit_shake(session.frame_events(), 0, session.current_ship().orientation)
-	main.combat.feed_events(session.frame_events(), session.current_ship(), main._xr_running)  # #618.
+	TickFeel.feed(session.frame_events(), session.current_ship(), main.comfort.shaking, main.combat,
+		main._xr_running)  # #618, #2697.
 	if main.comfort.end_one_tick_if_flown(session.ticks_last_advance):
 		main.reset_hold.reset_flown()
 		main.head_recentre.request()
