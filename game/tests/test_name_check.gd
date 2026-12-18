@@ -31,7 +31,7 @@ func test_whole_words_match_and_parts_of_words_do_not() -> String:
 	for text: String in ["Guide bot", "the_defender", "VertigoSeries", "DESCENT"]:
 		if NameCheck.banned_word(text) == "":
 			return "\"%s\" passed" % text
-	for text: String in ["Guided", "Service lift: quiet, lean pickings", "pyrotechnic", "defenders"]:
+	for text: String in ["Guided", "Service lift: usual robots, usual alarm, fewest rare finds", "pyrotechnic", "defenders"]:
 		if NameCheck.banned_word(text) != "":
 			return "\"%s\" matched \"%s\"" % [text, NameCheck.banned_word(text)]
 	return ""
