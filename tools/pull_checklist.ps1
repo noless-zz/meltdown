@@ -11,6 +11,11 @@ writes `<id>.md` there: each step with its mark, and under each step that has a
 spoken note the note's file name and length. A note that matches no step of the
 checklist is listed at the end, never dropped.
 
+Each copy's size is checked against the file on the headset (#2647). A copy
+that is short, or whose size cannot be read, is deleted and named in the output
+and at the end of the report, and the script ends with exit code 1; run it
+again to get a whole copy.
+
 If whisper.cpp is on this PC, each note's text is added under it. The program
 is found as `whisper-cli` (or `whisper-cpp`) on PATH, or given with
 -Transcriber; the model is -WhisperModel, else MELTDOWN_WHISPER_MODEL, else the
@@ -77,6 +82,9 @@ function Invoke-Adb {
 # Copies the game's file `Relative` (under its data folder) to `Destination`
 # byte for byte. PowerShell's pipeline would re-encode a WAV as text, so adb's
 # output stream is copied straight to the file. Returns "" or what failed.
+# `adb exec-out` exits 0 even when the link dropped or `cat` failed, so the copy
+# counts only when it is as long as the file on the headset, as in
+# pull_remarks.ps1.
 function Copy-GameFile {
 	param([string]$Relative, [string]$Destination)
 	$info = New-Object System.Diagnostics.ProcessStartInfo
@@ -98,7 +106,19 @@ function Copy-GameFile {
 		Remove-Item -LiteralPath $Destination -ErrorAction SilentlyContinue
 		return "adb could not read $Relative ($($errorText.Trim()))"
 	}
-	return ''
+	$size = Invoke-Adb @('-s', $script:device, 'shell', 'run-as', $package, 'stat', '-c', '%s', $Relative)
+	$sizeText = $size.Text.Trim()
+	$copied = (Get-Item -LiteralPath $Destination).Length
+	$problem = ''
+	if (-not $size.Ok -or $sizeText -notmatch '^[0-9]+$') {
+		$problem = "could not check ${Relative}: its size on the headset was not readable ($sizeText)"
+	} elseif ([long]$sizeText -ne $copied) {
+		$problem = "bad copy of ${Relative}: $copied of $sizeText bytes arrived"
+	}
+	if ($problem) {
+		Remove-Item -LiteralPath $Destination -ErrorAction SilentlyContinue
+	}
+	return $problem
 }
 
 # The headset: -Serial, else the only device adb lists.
@@ -123,14 +143,19 @@ $OutDir = (Resolve-Path -LiteralPath $OutDir).Path
 
 $failed = Copy-GameFile -Relative "files/$resultsName" -Destination (Join-Path $OutDir $resultsName)
 if ($failed) {
-	Write-Host "No results for checklist $Checklist on $script:device`: $failed" -ForegroundColor Red
-	Write-Host 'Mark at least one step in the dev menu''s Test checklist first.'
+	Write-Host "No results for checklist $Checklist from $script:device`: $failed" -ForegroundColor Red
+	if ($failed -match 'No such file') {
+		Write-Host 'Mark at least one step in the dev menu''s Test checklist first.'
+	} else {
+		Write-Host 'Check the connection to the headset and run this again.'
+	}
 	exit 1
 }
 
 # Every note file, whichever checklist or step it names; none yet is fine.
 $listing = Invoke-Adb @('-s', $script:device, 'shell', 'run-as', $package, 'ls', $notesFolder)
 $pulled = 0
+$notCopied = [ordered]@{}
 if ($listing.Ok) {
 	foreach ($name in @($listing.Text -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -like '*.wav' })) {
 		# A name, never a path, so nothing lands outside the results folder.
@@ -140,7 +165,7 @@ if ($listing.Ok) {
 		}
 		$failed = Copy-GameFile -Relative "$notesFolder/$name" -Destination (Join-Path $OutDir $name)
 		if ($failed) {
-			Write-Host $failed -ForegroundColor Yellow
+			$notCopied[$name] = $failed
 			continue
 		}
 		$pulled += 1
@@ -149,6 +174,14 @@ if ($listing.Ok) {
 
 $found = Find-Transcriber -Program $Transcriber -Model $WhisperModel
 $report = Format-ChecklistReport -Folder $OutDir -ResultsName $resultsName -Transcriber $found -Source "headset $script:device"
+if ($notCopied.Count -gt 0) {
+	# The report only sees the folder, so it takes these notes for missing ones.
+	foreach ($name in $notCopied.Keys) {
+		$report = $report.Replace("``$name`` (not found on the headset)", "``$name`` (could not be copied)")
+	}
+	$report += (@('', '## Notes that did not copy', '', 'They are still on the headset; pull again to get them.', '') `
+		+ @($notCopied.Values | ForEach-Object { "- $_" }) + '') -join "`n"
+}
 $reportPath = Join-Path $OutDir "$Checklist.md"
 [IO.File]::WriteAllText($reportPath, $report, $script:Utf8)
 
@@ -157,4 +190,11 @@ if ($pulled -gt 0 -and -not $found) {
 	Write-Host 'No local transcriber found, so the notes are listed without their text.'
 }
 Write-Host "Report: $reportPath"
+if ($notCopied.Count -gt 0) {
+	Write-Host "$($notCopied.Count) spoken note(s) did not copy; run this again:" -ForegroundColor Red
+	foreach ($problem in $notCopied.Values) {
+		Write-Host "  $problem" -ForegroundColor Red
+	}
+	exit 1
+}
 exit 0
