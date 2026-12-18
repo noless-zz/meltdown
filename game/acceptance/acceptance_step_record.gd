@@ -21,9 +21,17 @@ static func end(runner: AcceptanceRunner, step: AcceptanceStep, stuck: String, s
 			fields, message])
 	else:
 		var result: String = record(runner, step, runner.checks, report)
+		result = AcceptanceReport.result_text(result, skipped_checks(report))
 		lines.append("%s: step %s %s %s" % [AcceptanceRunner.LOG_PREFIX, step.id, result, fields])
 	lines.append_array(runner.recovery.step_ended(runner.main, step.id))  # Whatever the result.
 	return lines
+
+
+## The skipped checks of the step `report` recorded last.
+static func skipped_checks(report: AcceptanceReport) -> Array[String]:
+	var names: Array[String] = []
+	names.assign(report.steps[-1].get("skipped_checks", []))
+	return names
 
 
 ## Runs the step's checks, puts back what the step changed in the scene (#851) and adds the
@@ -31,6 +39,7 @@ static func end(runner: AcceptanceRunner, step: AcceptanceStep, stuck: String, s
 static func record(runner: AcceptanceRunner, step: AcceptanceStep, checks: AcceptanceChecks,
 		report: AcceptanceReport) -> String:
 	var outcomes: Array[String] = []
+	var skipped: Array[String] = []
 	var notes: PackedStringArray = PackedStringArray()
 	var measurements: Dictionary = {}
 	var problem: String = runner.level_problem if runner.level_problem != "" \
@@ -41,10 +50,12 @@ static func record(runner: AcceptanceRunner, step: AcceptanceStep, checks: Accep
 	for check: String in step.checks:
 		var outcome: Array = checks.run(check, step, runner, measurements)
 		outcomes.append(outcome[0])
+		if outcome[0] == AcceptanceReport.RESULT_SKIPPED:
+			skipped.append(check)
 		notes.append("%s: %s" % [check, outcome[1]])
 	checks.end_step(runner.main)
 	var result: String = AcceptanceReport.combine(outcomes)
-	report.add_step(step.id, result, "; ".join(notes), measurements, runner.screenshots.finish_step())
+	report.add_step(step.id, result, "; ".join(notes), measurements, runner.screenshots.finish_step(), skipped)
 	return result
 
 

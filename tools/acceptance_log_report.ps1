@@ -175,6 +175,41 @@ function ConvertFrom-ReportBlocks {
 	return , @($logged.Reports)
 }
 
+# Takes the ` (skipped: <check>, ...)` note after a passing result (#2650,
+# acceptance_report.gd) out of a step line's rest, so that what follows reads as
+# before it existed. Returns Rest, and Checks with the names (none for an older game).
+function Split-SkippedNote {
+	param([string]$Rest)
+	$match = [regex]::Match($Rest, '^\s*pass( \(skipped: ([^)]*)\))')
+	if (-not $match.Success) {
+		return [pscustomobject]@{ Rest = $Rest; Checks = @() }
+	}
+	$note = $match.Groups[1]
+	return [pscustomobject]@{ Rest = $Rest.Remove($note.Index, $note.Length); Checks = @($match.Groups[2].Value -split ',\s*') }
+}
+
+# A step's result with its skipped checks: "pass (skipped: rock_soften)". Only a
+# pass gets the note, as in the game's log line.
+function Format-StepResult {
+	param([string]$Result, $SkippedChecks)
+	if ($Result -eq 'pass' -and $SkippedChecks) {
+		return "$Result (skipped: $(@($SkippedChecks) -join ', '))"
+	}
+	return $Result
+}
+
+# "108 passed, 3 of them with a check skipped" for a suite's steps; a report from
+# before the skipped_checks field (#2650) reads as "108 passed".
+function Format-PassedCount {
+	param($Steps)
+	$passed = @($Steps | Where-Object { $_.result -eq 'pass' })
+	$partly = @($passed | Where-Object { $_.skipped_checks }).Count
+	if ($partly -gt 0) {
+		return "$($passed.Count) passed, $partly of them with a check skipped"
+	}
+	return "$($passed.Count) passed"
+}
+
 # What the step lines of $Suite say (acceptance_runner.gd, `suite=` from #1444):
 # each step once, with its result, or "no result" when only its start was seen.
 function Get-LoggedSteps {
@@ -185,7 +220,8 @@ function Get-LoggedSteps {
 		if (-not $match.Success) {
 			continue
 		}
-		$rest = $match.Groups[2].Value
+		$note = Split-SkippedNote $match.Groups[2].Value
+		$rest = $note.Rest
 		$message = 'from the log line only'
 		$paren = $rest.IndexOf('(')
 		if ($paren -ge 0) {
@@ -212,7 +248,7 @@ function Get-LoggedSteps {
 			}
 		}
 		if ($result) {
-			$steps.Add([pscustomobject]@{ id = $id; result = $result; message = $message })
+			$steps.Add([pscustomobject]@{ id = $id; result = $result; message = $message; skipped_checks = $note.Checks })
 		} else {
 			$steps.Add([pscustomobject]@{ id = $id; result = 'no result'; message = 'started; no end line in the log' })
 		}

@@ -73,7 +73,13 @@ function Get-RunVerdict {
 		# The runner exits 1 when a suite ran no step at all (every step skipped).
 		return @{ Status = 'failed'; Reason = "the game exited with $ExitCode (a suite with no passing step counts as failed)" }
 	}
-	return @{ Status = 'passed'; Reason = 'every step passed or was skipped' }
+	$reason = 'every step passed or was skipped'
+	$steps = @($Reports | ForEach-Object { $_.steps })
+	if (@($steps | Where-Object { $_.result -eq 'pass' -and $_.skipped_checks }).Count -gt 0) {
+		# Otherwise a check that never ran hides behind its step's pass (#2650).
+		$reason += ": $(Format-PassedCount $steps)"
+	}
+	return @{ Status = 'passed'; Reason = $reason }
 }
 
 function Write-RunResult {
@@ -134,7 +140,7 @@ function Format-ResultTable {
 				if (-not $order.Contains($key)) {
 					$order.Add($key)
 				}
-				$cell = [string]$step.result
+				$cell = Format-StepResult $step.result $step.skipped_checks
 				if ($step.result -ne 'pass' -and $step.message) {
 					$cell = "${cell}: $($step.message)"
 				} elseif ($step.measurements -and $step.measurements.summary) {

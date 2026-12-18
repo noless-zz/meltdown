@@ -168,6 +168,13 @@ The progress lines (#1438) match what each poll reads against what earlier polls
 headset log buffer that dropped its oldest lines between two polls no longer hides the steps
 that ended in between (#1504).
 
+A step passes when one of its checks passes and none fails, so a check that could not run there
+(such as `rock_soften` with nothing drawn) is named beside the pass (#2650). The step's log line,
+its progress line and its table cell read `pass (skipped: rock_soften)`, its entry in the JSON
+report lists the names under `skipped_checks`, and the totals count such steps apart: `108 passed,
+3 of them with a check skipped`. The results and exit codes are unchanged, and a report from an
+older build, which lacks the field, reads as a plain pass.
+
 ## Unattended runs and the controllers
 
 A scheduled workflow run, `-Suite nightly` or `-Unattended` starts the game with the intent
