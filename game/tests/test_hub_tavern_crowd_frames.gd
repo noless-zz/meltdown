@@ -302,3 +302,23 @@ func test_unwritten_slots_are_never_shown() -> String:
 		problem = _in_place(crowd)
 	room.free()
 	return problem
+
+
+## A crew that shrinks while the hall is still being drawn from its far end
+## leaves no miner of the old crew behind, though few were drawn by then.
+func test_a_crew_that_shrinks_while_drawing_leaves_no_one_behind() -> String:
+	var small: int = 100
+	var room: HubRoom = HubRoom.new()
+	var crowd: HubTavernCrowd = room.crowd
+	room.seat_crew(_roles(FULL))
+	crowd.split(crowd.places[950]["position"])
+	var drawn: int = crowd.work()
+	var problem: String = ""
+	if drawn >= small or Array(crowd.writes.near_drawn).max() < small:
+		problem = "%d miners drawn, none past place %d: it proves nothing" % [drawn, small]
+	room.seat_crew(_roles(small))
+	crowd.settle()
+	if problem == "":
+		problem = _in_place(crowd)
+	room.free()
+	return problem

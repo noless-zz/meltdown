@@ -60,8 +60,10 @@ func plan(crowd: HubTavernCrowd) -> void:
 	todo.clear()
 	partners.clear()
 	cursor = 0
-	if near_drawn.size() + far_drawn.size() > crowd.shown():
-		_clear(crowd)  # A smaller crew: hidden at once and drawn again.
+	# A smaller crew is hidden at once and drawn again. Its size alone does not
+	# tell: a hall still being drawn can show few miners, but from past its end.
+	if sides.find(Side.NEAR, crowd.shown()) >= 0 or sides.find(Side.FAR, crowd.shown()) >= 0:
+		_clear(crowd)
 	for place: int in crowd.near_places:
 		wanted[place] = Side.NEAR
 	for place: int in crowd.far_places:
