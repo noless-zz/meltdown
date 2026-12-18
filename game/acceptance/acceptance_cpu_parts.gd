@@ -40,7 +40,10 @@ class Clock:
 
 	func end(phase: SimPhaseMarks.Phase) -> void:
 		if _begun.has(phase):
-			_usec[phase] = _usec.get(phase, 0) + Time.get_ticks_usec() - _begun[phase]
+			var took: int = Time.get_ticks_usec() - _begun[phase]
+			_usec[phase] = _usec.get(phase, 0) + took
+			if phase == SimPhaseMarks.Phase.TICK:  # The robots think inside the tick.
+				ViewPartTimes.skip(took)
 			_begun.erase(phase)
 
 	## [tick ms, robots ms] since the last call.
@@ -70,6 +73,8 @@ var _times: RenderFrameTimes = RenderFrameTimes.new()
 var _last: Array[float] = []
 ## The last finished frame's view systems, usec by part (`ViewPartTimes`).
 var _last_views: Dictionary[StringName, int] = {}
+## Names the engine's work before the first script and after the last (#2654).
+var _edges: AcceptanceFrameEdges = AcceptanceFrameEdges.new()
 var _listening: bool = false
 var _viewport: RID = RID()
 
@@ -90,6 +95,7 @@ func begin(main: Node) -> void:
 	if tree == null or _listening:
 		return
 	tree.process_frame.connect(_times.begin_process)
+	_edges.attach(tree)
 	RenderingServer.frame_pre_draw.connect(_frame_drawn)
 	_viewport = tree.root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_viewport, true)
@@ -144,6 +150,7 @@ func end() -> void:
 		sim.phase_marks = null
 	if _listening:
 		var tree: SceneTree = _main.get_tree() if _main != null and _main.is_inside_tree() else null
+		_edges.detach(tree)
 		if tree != null and tree.process_frame.is_connected(_times.begin_process):
 			tree.process_frame.disconnect(_times.begin_process)
 		if RenderingServer.frame_pre_draw.is_connected(_frame_drawn):
@@ -210,6 +217,7 @@ func _attach() -> void:
 
 
 func _frame_drawn() -> void:
+	_edges.drawn()
 	var ticked: Array[float] = clock.take()
 	_last = [_times.script_ms(), ticked[0], ticked[1]]
 	_last_views = ViewPartTimes.take()

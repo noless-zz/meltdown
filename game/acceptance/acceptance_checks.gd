@@ -90,6 +90,7 @@ func before_tick(main: Node, tick: int) -> void:
 		pause.before_frame(main, tick)
 	if map_place != null:
 		map_place.before_tick(main)
+	ViewPartTimes.lap(&"acceptance")  # The scene's frame comes next and laps its own parts (#2654).
 
 
 ## After a replay frame: the view's rotation for comfort_motion, its hit

@@ -52,7 +52,9 @@ func _enter_tree() -> void:
 
 
 func _process(_delta: float) -> void:
+	ViewPartTimes.begin()
 	tick(get_viewport())
+	ViewPartTimes.lap(&"render_scaler")
 
 
 ## One frame on `viewport`. Public for the tests.
