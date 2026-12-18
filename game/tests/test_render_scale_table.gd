@@ -25,6 +25,8 @@ func test_the_shipped_file_is_read_with_scaling_on() -> String:
 
 func test_a_missing_value_is_refused_with_its_name() -> String:
 	for key: String in _data():
+		if key == RenderScaleTable.HEADSETS_KEY:
+			continue  # Optional (#2655).
 		var data: Dictionary = _data()
 		data.erase(key)
 		var table: RenderScaleTable = RenderScaleTable.parse(JSON.stringify(data))

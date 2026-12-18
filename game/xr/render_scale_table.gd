@@ -19,7 +19,13 @@ extends RefCounted
 ## (#1614). It was off from #1503 until the scale went through `RenderRegion`,
 ## which cannot magnify the picture.
 ##
-## Every key is needed. A missing, mistyped or out-of-range value rejects the
+## `headsets` is optional: a list of `RenderScaleRow`s, each with its own
+## `floor` and `ceiling` for one headset model (#2655, PLT-3). `load_file` uses
+## the row the headset's names pick, and the numbers above when none does. A
+## bad row is refused alone, with the field named (`row_error`): the numbers
+## above stay in use and scaling stays on.
+##
+## Every other key is needed. A missing, mistyped or out-of-range value rejects the
 ## file with the field named (`error`); `load_file` then falls back to the
 ## built-in values with scaling off, so a broken file can never lower the
 ## picture.
@@ -41,6 +47,7 @@ const COUNTS: Dictionary[String, Vector2i] = {
 	"interval_frames": Vector2i(0, 600),
 }
 const ENABLED_KEY: String = "enabled"
+const HEADSETS_KEY: String = "headsets"
 
 var enabled: bool = false
 var floor_scale: float = 0.8
@@ -53,6 +60,12 @@ var frames_up: int = 45
 var interval_frames: int = 30
 ## Why the file was rejected, naming the field; "" when it was read.
 var error: String = ""
+## The good rows, and why a row was refused; "" when all were read.
+var rows: Array[RenderScaleRow] = []
+var row_error: String = ""
+## The headset model given to `use_headset`, and the row it picked; "" for none.
+var model: String = ""
+var row_name: String = ""
 
 
 ## Parses the text of a render scale file; on a problem `error` names the field.
@@ -62,9 +75,10 @@ static func parse(text: String) -> RenderScaleTable:
 	return table
 
 
-## The table at `path`. A missing or rejected file gives the built-in values
+## The table at `path` for the headset that reports `names`. A missing or rejected file gives the built-in values
 ## with scaling off, `error` set, and a warning naming the field.
-static func load_file(path: String = DEFAULT_FILE) -> RenderScaleTable:
+static func load_file(path: String = DEFAULT_FILE,
+		names: PackedStringArray = RenderScaleHeadset.reported_names()) -> RenderScaleTable:
 	var table: RenderScaleTable = RenderScaleTable.new()
 	table.error = "file not found"
 	if FileAccess.file_exists(path):
@@ -73,8 +87,29 @@ static func load_file(path: String = DEFAULT_FILE) -> RenderScaleTable:
 		push_warning("Render scaling is off; %s: %s" % [path, table.error])
 		var off: RenderScaleTable = RenderScaleTable.new()
 		off.error = table.error
+		off.model = names[0] if not names.is_empty() else ""
 		return off
+	if table.row_error != "":
+		push_warning("A headset's render scale row is refused; %s: %s" % [path, table.row_error])
+	table.use_headset(names)
 	return table
+
+
+## Takes the bounds of the row for the headset that reports `names`, its model
+## name first. Without one the file's plain numbers stay.
+func use_headset(names: PackedStringArray) -> void:
+	model = names[0] if not names.is_empty() else ""
+	for row: RenderScaleRow in rows:
+		if row.matches(names):
+			row_name = row.name
+			floor_scale = row.floor_scale
+			ceiling = row.ceiling
+			return
+
+
+## The model and the row in use, for the log and the dev menu.
+func headset_text() -> String:
+	return "%s, %s" % [model, "row %s" % row_name if row_name != "" else "no row"]
 
 
 func _read(text: String) -> String:
@@ -85,7 +120,7 @@ func _read(text: String) -> String:
 		return "top level must be a JSON object"
 	var data: Dictionary = json.data
 	for key: Variant in data:
-		if typeof(key) != TYPE_STRING or not (RANGES.has(key) or COUNTS.has(key) or key == ENABLED_KEY):
+		if typeof(key) != TYPE_STRING or not (RANGES.has(key) or COUNTS.has(key) or key in [ENABLED_KEY, HEADSETS_KEY]):
 			return "unknown key \"%s\"" % str(key)
 	if not data.has(ENABLED_KEY):
 		return "missing key \"%s\"" % ENABLED_KEY
@@ -112,7 +147,21 @@ func _read(text: String) -> String:
 	frames_down = int(data["frames_down"])
 	frames_up = int(data["frames_up"])
 	interval_frames = int(data["interval_frames"])
+	row_error = _read_rows(data.get(HEADSETS_KEY, []))
 	return ""
+
+
+func _read_rows(value: Variant) -> String:
+	if typeof(value) != TYPE_ARRAY:
+		return "\"%s\" must be a list" % HEADSETS_KEY
+	var problem: String = ""
+	for i: int in (value as Array).size():
+		var row: RenderScaleRow = RenderScaleRow.read(value[i])
+		if row.error == "":
+			rows.append(row)
+		elif problem == "":
+			problem = "%s[%d]%s: %s" % [HEADSETS_KEY, i, " (%s)" % row.name if row.name != "" else "", row.error]
+	return problem
 
 
 static func _number(data: Dictionary, key: String) -> String:
