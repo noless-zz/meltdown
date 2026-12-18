@@ -10,7 +10,10 @@ extends RefCounted
 ## the `hub_room` check does, so the hub opens in the home base room. From then
 ## until the stations' opening walk is done the room's cover must be full and
 ## the docking scene playing; the scene must last its `min_seconds`; then the
-## room fades in and the scene ends. From the first clear frame the room is
+## room fades in and the scene ends. On every fully covered frame the bay's
+## doors, clamps and cradle must be drawn, and once the cover starts to clear
+## they must stand at their end places with the doors shut
+## (`AcceptanceDockPieces`, #2653). From the first clear frame the room is
 ## watched for `watch_seconds` more (`dock_scene.json` beside this file, #2623):
 ## an arrival hop once showed only after that frame (#2544), so no frame of the
 ## watch may show a launch or hop cover, or the pilot anywhere but at the place
@@ -65,6 +68,10 @@ static func _judge_arrival(step: AcceptanceStep, runner: AcceptanceRunner, hub: 
 	var watch: Variant = load_watch_seconds()
 	if watch is String:
 		return [AcceptanceReport.RESULT_FAIL, watch]
+	var bay: AcceptanceDockPieces = AcceptanceDockPieces.new()
+	if bay.error != "":
+		return [AcceptanceReport.RESULT_FAIL, "the docking scene's file is rejected: %s" % bay.error]
+	measurements["bay_pieces"] = bay.pieces.size()
 	var seat: Transform3D = _eye(hub)  # Where the base opened him, under the full cover.
 	var motion: DockMotion = launch.dock.motion
 	measurements["still"] = motion.still
@@ -85,6 +92,10 @@ static func _judge_arrival(step: AcceptanceStep, runner: AcceptanceRunner, hub: 
 				frame, cover, "playing" if launch.docking() else "stopped"]]
 		if cover >= 1.0:
 			covered += 1
+		var lost: String = bay.undrawn(launch.dock) if cover >= 1.0 else bay.misplaced(launch.dock)
+		if lost != "":
+			return [AcceptanceReport.RESULT_FAIL, "frame %d of the docking scene, %s: %s" % [
+				frame, "playing" if cover >= 1.0 else "ending", lost]]
 		if cover <= 0.0:
 			clear_at = frame
 			break
