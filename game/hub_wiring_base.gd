@@ -42,6 +42,8 @@ var aiming: AimHand = AimHand.new()
 var coop: CoopStation = null
 
 var _actions: Dictionary = {}
+## Whether a build waits to be saved: the next `update`, or the close, saves it.
+var _save_due: bool = false
 var _camera: Camera3D = null
 
 
@@ -60,6 +62,7 @@ func alpha() -> float:
 
 
 func close() -> void:
+	save_if_due()
 	text = null
 	if coop != null:
 		coop.stop()  # Leaves its lobby and stops listening on the network.
@@ -119,8 +122,16 @@ func _launch_coop(flight: CoopFlight) -> void:
 	launching.start()
 
 
+## Saves the profile a build left unsaved on the frame before (#2585): writing,
+## reading back and renaming the file stood on top of the build's own frame.
+func save_if_due() -> void:
+	if _save_due:
+		save_profile()
+
+
 ## Saves the run's profile; a failure is logged and the hub stays usable.
 func save_profile() -> void:
+	_save_due = false
 	if run != null and run.store != null and not run.store.save(run.profile):
 		print("%s the profile was not saved: %s" % [LOG_PREFIX, run.store.message])
 
