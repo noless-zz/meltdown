@@ -46,9 +46,11 @@ func _init(p_hand: String = "right") -> void:
 
 
 func _process(_delta: float) -> void:
+	ViewPartTimes.begin()
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera != null and is_visible_in_tree() and _alpha > 0.0:
 		face_global(camera.global_transform)
+	ViewPartTimes.lap(&"control_labels")
 
 
 ## Replaces the labels with `labels` (control without hand prefix -> text).

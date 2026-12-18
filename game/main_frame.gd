@@ -10,7 +10,7 @@ extends RefCounted
 
 ## Maps raw values through the comfort filter to the input ticks fly until the next frame.
 static func apply_controls(main: MainScene, values: Dictionary) -> void:
-	ViewPartTimes.begin()  # The controls were sampled before this; their cost stays in the rest.
+	ViewPartTimes.begin()  # `MainDevice.sample` marked the sampling before this.
 	var dev_menu: DevMenuWiring = main.dev_menu
 	var flight_test: FlightTestWiring = main.flight_test
 	var destroyed: DestroyedWiring = main.destroyed
@@ -34,6 +34,7 @@ static func apply_controls(main: MainScene, values: Dictionary) -> void:
 ## A pending snap or reset gets a tick of its own: the frame is split where
 ## the next tick falls, so a hitch frame cannot fly it twice.
 static func advance_frame(main: MainScene, delta_seconds: float) -> void:
+	ViewPartTimes.begin()
 	var comfort: ComfortWiring = main.comfort
 	var hub: HubWiring = main.hub
 	var dev_menu: DevMenuWiring = main.dev_menu
@@ -52,7 +53,6 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 	else:
 		main.session.advance(0.0 if hub.is_open() else delta_seconds)  # Nothing flies behind the hub (#1171).
 		end_one_tick_if_flown(main)
-	ViewPartTimes.begin()  # The ticks are the report's simulation part (#2583).
 	# A paused view holds still (CMF-8), shake included.
 	comfort.advance_hit_shake(0.0 if main.session.paused else delta_seconds)
 	var held: bool = main.level_build_held  # A shaft confirm's level is built a frame after it, behind the dark (#1980).
@@ -91,9 +91,19 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 ## shake with the ship's orientation (#169). A flown reset is followed by the
 ## fade back in and a recentre.
 static func end_one_tick_if_flown(main: MainScene) -> void:
+	ViewPartTimes.lap(&"session_copies")  # Without the ticks, the report's simulation part (`skip`, #2654).
 	var session: LocalSession = main.session
 	main.comfort.feed_hit_shake(session.frame_events(), 0, session.current_ship().orientation)
 	main.combat.feed_events(session.frame_events(), session.current_ship(), main._xr_running)  # #618.
 	if main.comfort.end_one_tick_if_flown(session.ticks_last_advance):
 		main.reset_hold.reset_flown()
 		main.head_recentre.request()
+	ViewPartTimes.lap(&"tick_events")
+
+
+## The display's own per-frame work: the refresh rate asked for and the foveation switches.
+static func advance_display(main: MainScene, delta_seconds: float) -> void:
+	ViewPartTimes.begin()
+	main.refresh_rate.advance_frame()
+	main.foveation.advance(delta_seconds)
+	ViewPartTimes.lap(&"display_rate")

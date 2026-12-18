@@ -175,6 +175,13 @@ func _nearest(from: Vector2) -> PackedByteArray:
 
 
 func _process(_delta: float) -> void:
+	ViewPartTimes.begin()
+	follow_viewer()
+	ViewPartTimes.lap(&"tavern_crowd")
+
+
+## Builds what is left of the crowd, then keeps the near figures round the pilot.
+func follow_viewer() -> void:
 	if not settled():
 		work()  # Hidden or not: the base opens under a cover (#2584).
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null

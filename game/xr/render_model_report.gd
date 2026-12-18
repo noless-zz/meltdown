@@ -76,7 +76,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	advance(delta)
+	ViewPartTimes.lap(&"render_model_report")
 
 
 func _exit_tree() -> void:

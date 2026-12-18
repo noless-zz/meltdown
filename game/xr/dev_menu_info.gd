@@ -41,8 +41,10 @@ func _init(title: String = "Info") -> void:
 
 
 func _process(_delta: float) -> void:
+	ViewPartTimes.begin()
 	if is_visible_in_tree():
 		refresh()
+	ViewPartTimes.lap(&"dev_menu")
 
 
 ## Reads the panel under `source` again and puts the section under the

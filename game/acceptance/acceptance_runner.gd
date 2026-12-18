@@ -26,8 +26,7 @@ var suites: Array[AcceptanceSuite] = []
 var xr_interface: XRInterface = null  # OpenXR, or null when there is none; tests pass their own.
 var on_headset: bool = OS.get_name() == "Android"  # Frame times count only there (#643).
 var quit_callback: Callable = Callable()  # Called with the exit code; quits unless a test sets it.
-## Reads the hands for the controllers_bound check (#717); tests pass a fake.
-var controllers: AcceptanceControllersCheck = AcceptanceControllersCheck.live()
+var controllers: AcceptanceControllersCheck = AcceptanceControllersCheck.live()  # The hands, controllers_bound (#717); tests pass a fake.
 ## Saves a step's screenshots (#718); tests pass their own image source.
 var screenshots: AcceptanceScreenshots = AcceptanceScreenshots.live()
 ## One report per suite, in run order, and where each was written.
@@ -43,9 +42,8 @@ var messages: PackedStringArray = PackedStringArray()
 var seed_overrides: Dictionary = {}
 var finished: bool = false
 var exit_code: int = -1
-## Read by `AcceptanceChecks`: the script error log, whether the OpenXR session began and how many
-## frames the step has waited for the headset. `AcceptanceShaftStep` swaps the step's replay source
-## and sets why its level could not be flown, or "" (#1065).
+## Read by `AcceptanceChecks`: the script error log, whether the OpenXR session began and the frames the step waited for
+## it. `AcceptanceShaftStep` swaps the step's replay source and sets why its level could not be flown, or "" (#1065).
 var replay_source: ReplayInputSource = null
 var level_problem: String = ""
 var errors: AcceptanceErrorLog = AcceptanceErrorLog.new()
@@ -104,7 +102,9 @@ func _notification(what: int) -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()  # The scene laps its own parts inside (#2654).
 	process_frame(delta)
+	ViewPartTimes.lap(&"acceptance")
 
 
 ## One frame of work, which took `frame_seconds` to show; public so tests drive it.

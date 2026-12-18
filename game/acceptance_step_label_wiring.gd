@@ -63,7 +63,9 @@ static func last_step_id(messages: PackedStringArray) -> String:
 
 
 func _process(_delta: float) -> void:
+	ViewPartTimes.begin()
 	refresh()
+	ViewPartTimes.lap(&"acceptance")
 
 
 ## Shows the runner's current step at the cockpit frame; hides the label once the run ends.

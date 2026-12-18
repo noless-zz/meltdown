@@ -47,7 +47,9 @@ func _init() -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	advance(delta)
+	ViewPartTimes.lap(&"update_notice")
 
 
 ## Opens the choice with `text` as its first line.

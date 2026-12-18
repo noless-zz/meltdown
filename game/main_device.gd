@@ -34,8 +34,13 @@ static func start(host: Node, recentre: HeadRecentre) -> void:
 
 ## This frame's raw values: the controllers while an XR session runs, else the keyboard (PLT-4).
 static func sample(xr_running: bool, controllers: ControllerSampler, keyboard: KeyboardSampler) -> Dictionary:
-	if xr_running and controllers != null:
-		return controllers.sample()
+	ViewPartTimes.begin()
+	var values: Dictionary = controllers.sample() if xr_running and controllers != null else _keys(keyboard)
+	ViewPartTimes.lap(&"controls")
+	return values
+
+
+static func _keys(keyboard: KeyboardSampler) -> Dictionary:
 	var pressed: Array[int] = []
 	for key: int in keyboard.used_keys():
 		if Input.is_physical_key_pressed(key):

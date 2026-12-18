@@ -58,7 +58,9 @@ func _init() -> void:
 
 
 func _process(delta: float) -> void:
+	ViewPartTimes.begin()
 	advance_spin(delta)
+	ViewPartTimes.lap(&"salvage")
 
 
 ## Turns the spin on by `seconds` of view time, wrapped to one turn.

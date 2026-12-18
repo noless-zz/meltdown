@@ -12,7 +12,8 @@ extends RefCounted
 ## since the last mark is added to `part`. A frame's `_process` calls run one
 ## after another on the main thread, so each node's `begin` restarts the
 ## clock and nothing done between two systems is counted to either; that time
-## stays in the report's rest. The acceptance sampler turns the marks on for
+## stays in the report's rest. Every script's `_process` is marked, or listed
+## with its reason in `test_view_marks_complete.gd` (#2654). The acceptance sampler turns the marks on for
 ## a measured step and takes them once per drawn frame (`take`); off, a mark
 ## is one branch. Reads only the clock, never simulation state (ARC-3, MP-2).
 
@@ -34,6 +35,13 @@ static func lap(part: StringName) -> void:
 	var now: int = Time.get_ticks_usec()
 	_usec[part] = _usec.get(part, 0) + now - _mark_usec
 	_mark_usec = now
+
+
+## Counts `usec` since the last mark to no part: the simulation's ticks run
+## inside the main frame's work but are no view work (#2654).
+static func skip(usec: int) -> void:
+	if enabled:
+		_mark_usec += usec
 
 
 ## Adds `usec` to `part` directly; tests feed known times through it.
