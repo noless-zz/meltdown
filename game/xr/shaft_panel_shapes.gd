@@ -13,13 +13,17 @@ extends RefCounted
 ##      "mark_color": [..],
 ##      "gauges": [{"source": "robots"|"alarm"|"finds", "label": "...", "min": n,
 ##                  "max": n, "mark": n, "color": [r, g, b]}, ...],
+##      "move_on": {"1": bool, "2": bool, "3": bool, "4": bool, "custom": bool},
 ##      "shafts": {"<shaft kind>": "<look key>", ...},
 ##      "looks": {"<look key>": {"label": "...", "parts": [{"shape": "box"|...,
 ##                "size": [x, y, z], "at": [x, y, z], "turn_deg": [x, y, z] (optional),
-##                "color": [r, g, b]}, ...]}, ...}}
+##                "color": [r, g, b], "move": {...} (optional)}, ...]}, ...}}
 ##
 ## Each look is a small object of primitives, drawn in file order so a later
 ## part shows over an earlier one; a new look is a data entry, not code (ARC-4).
+## A part's `move` is its slow movement while its card is the pointed one
+## (#2656, `ShaftPanelMotion`); a look with none is shown still. `move_on` says
+## on which comfort presets the objects move at all (CMF-3).
 ## Every gauge draws all shafts on its own `min`..`max`, so they compare at a
 ## glance. Every word shown is at most `label_max_chars` long. A shaft kind
 ## with no entry in `shafts` keeps today's text row.
@@ -48,8 +52,11 @@ var colors: Dictionary[String, Color] = {}
 var gauges: Array[Dictionary] = []
 ## Shaft kind to look key.
 var shafts: Dictionary[String, String] = {}
-## Look key to {"label": String, "parts": [{"shape", "size": Vector3, "at": Transform3D, "color": Color}]}.
+## Look key to {"label": String, "parts": [{"shape", "size": Vector3, "at": Transform3D, "color": Color,
+## "move": Dictionary, empty for a still part}]}.
 var looks: Dictionary[String, Dictionary] = {}
+## `MapEffects.PRESET_KEYS` to whether the objects move on that preset.
+var move_on: Dictionary = {}
 ## Why the text was refused; "" when it was read.
 var error: String = ""
 
@@ -85,8 +92,13 @@ func look_of(kind: String) -> String:
 	return shafts.get(kind, "")
 
 
+## Whether the pointed card's object moves on comfort preset `number`.
+func moves_on(number: int) -> bool:
+	return bool(move_on.get(MapEffects.key_for(number), false))
+
+
 func _read(data: Dictionary) -> String:
-	var known: Array = ["label_max_chars", "plate_size_m", "gauges", "shafts", "looks"]
+	var known: Array = ["label_max_chars", "plate_size_m", "gauges", "move_on", "shafts", "looks"]
 	known.append_array(LENGTH_KEYS.keys())
 	known.append_array(COLOR_KEYS)
 	for key: Variant in data:
@@ -114,6 +126,10 @@ func _read(data: Dictionary) -> String:
 		if color == null:
 			return "\"%s\" must be [red, green, blue], each within 0..1" % key
 		colors[key] = color
+	var switches: Variant = ShaftPanelMotion.parse_switches(data["move_on"])
+	if typeof(switches) == TYPE_STRING:
+		return switches
+	move_on = switches
 	var problem: String = _read_gauges(data["gauges"])
 	if problem == "":
 		problem = _read_looks(data["looks"])
@@ -182,13 +198,13 @@ func _read_shafts(value: Variant) -> String:
 	return ""
 
 
-## {"shape", "size", "at", "color"} with `at` a Transform3D, or the problem.
+## {"shape", "size", "at", "color", "move"} with `at` a Transform3D, or the problem.
 static func _part(value: Variant) -> Variant:
 	if typeof(value) != TYPE_DICTIONARY:
 		return "must be an object"
 	var part: Dictionary = value
 	for key: Variant in part:
-		if not ["shape", "size", "at", "turn_deg", "color"].has(key):
+		if not ["shape", "size", "at", "turn_deg", "color", "move"].has(key):
 			return "has an unknown key \"%s\"" % str(key)
 	if not SHAPES.has(part.get("shape")):
 		return "shape must be one of %s" % [SHAPES]
@@ -203,9 +219,15 @@ static func _part(value: Variant) -> Variant:
 	var color: Variant = _color(part.get("color"))
 	if color == null:
 		return "color must be [red, green, blue], each within 0..1"
+	var full: Vector3 = Vector3(size[0], size[1], size[2])
+	var place: Vector3 = Vector3(at[0], at[1], at[2])
+	var move: Variant = {}
+	if part.has("move"):
+		move = ShaftPanelMotion.parse(part["move"], full, place, OBJECT_HALF_M)
+		if typeof(move) == TYPE_STRING:
+			return move
 	var basis: Basis = Basis.from_euler(Vector3(deg_to_rad(turn[0]), deg_to_rad(turn[1]), deg_to_rad(turn[2])))
-	return {"shape": part["shape"], "size": Vector3(size[0], size[1], size[2]),
-		"at": Transform3D(basis, Vector3(at[0], at[1], at[2])), "color": color}
+	return {"shape": part["shape"], "size": full, "at": Transform3D(basis, place), "color": color, "move": move}
 
 
 func _label_problem(value: Variant, where: String) -> String:
