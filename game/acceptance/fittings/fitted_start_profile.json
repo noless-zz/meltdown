@@ -7,10 +7,12 @@
 	"crew": [
 		{
 			"id": "crew-1",
+			"rank": 1,
 			"role": "shield_tech"
 		},
 		{
 			"id": "crew-2",
+			"rank": 1,
 			"role": "shield_tech"
 		}
 	],
@@ -23,6 +25,6 @@
 		"runs_started": 0,
 		"runs_won": 0
 	},
-	"version": 3
+	"version": 4
 }
 
