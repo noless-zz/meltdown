@@ -177,7 +177,8 @@ function Get-UnreportedSteps {
 		}
 		$id = $match.Groups[1].Value
 		$result = $null
-		foreach ($token in ($match.Groups[2].Value.Trim() -split '\s+')) {
+		$note = Split-SkippedNote $match.Groups[2].Value
+		foreach ($token in ($note.Rest.Trim() -split '\s+')) {
 			if ($token -in @('pass', 'fail', 'skipped')) {
 				$result = $token
 			} elseif ($token -match '^suite=(\S+)$') {
@@ -189,7 +190,7 @@ function Get-UnreportedSteps {
 			$steps.RemoveAt($steps.Count - 1)
 		}
 		if ($result) {
-			$steps.Add([pscustomobject]@{ id = $id; result = $result; message = 'from the log line only' })
+			$steps.Add([pscustomobject]@{ id = $id; result = $result; message = 'from the log line only'; skipped_checks = $note.Checks })
 		} else {
 			$steps.Add([pscustomobject]@{ id = $id; result = 'no result'; message = 'running when the log ended' })
 		}

@@ -9,7 +9,8 @@ Read from the lines the game already prints (acceptance_runner.gd):
   Meltdown: acceptance: step <id>                      a step starts
   Meltdown: acceptance: step <id> <result>             it ends
 and, once #1444 is in, `suite=<name> index=<n> count=<m>` after either, and a
-`(<message>)` on a step that ran out of time. Without those fields the suite is
+`(<message>)` on a step that ran out of time. A pass with a check skipped reads
+`pass (skipped: <check>, ...)` (#2650). Without those fields the suite is
 the one asked for (or "suite <n>" for `all` and `nightly` until its report
 names it) and the number is counted, with no total. A suite ends with its
 report between the markers; its summary and its failed steps' messages come
@@ -150,6 +151,8 @@ function Add-StepLine {
 	$index = 0
 	$count = 0
 	$message = ''
+	$note = Split-SkippedNote $Rest
+	$Rest = $note.Rest
 	$paren = $Rest.IndexOf('(')
 	if ($paren -ge 0) {
 		$message = $Rest.Substring($paren + 1).TrimEnd().TrimEnd(')')
@@ -190,7 +193,7 @@ function Add-StepLine {
 		$place = "$index/$count"
 	}
 	$head = "$Stamp $($State.Suite)  $place  $Id"
-	Add-StepTimes -State $State -Id $Id -Index $index -Result $result -Message $message -Elapsed $Elapsed
+	Add-StepTimes -State $State -Id $Id -Index $index -Result $result -Message $message -Elapsed $Elapsed -SkippedChecks $note.Checks
 	if ($null -eq $result) {
 		$State.Starts[$Id] = $Elapsed
 		$Out.Add(@{ Text = "$head ... running"; Color = $null })
@@ -201,7 +204,7 @@ function Add-StepLine {
 		$took = '  ({0} s)' -f [int][Math]::Round($Elapsed - $State.Starts[$Id])
 		$State.Starts.Remove($Id)
 	}
-	$text = "$head     $($result.ToUpper())$took"
+	$text = "$head     $(Format-StepResult $result.ToUpper() $note.Checks)$took"
 	if ($message) {
 		$text += ": $message"
 	}
@@ -217,19 +220,20 @@ function Add-StepLine {
 # A step's start, or its end on the step started last under that id; an end
 # whose start was not seen starts and ends at once.
 function Add-StepTimes {
-	param([hashtable]$State, [string]$Id, [int]$Index, $Result, [string]$Message, [double]$Elapsed)
+	param([hashtable]$State, [string]$Id, [int]$Index, $Result, [string]$Message, [double]$Elapsed, [string[]]$SkippedChecks)
 	if ($null -ne $Result) {
 		for ($i = $State.Steps.Count - 1; $i -ge 0; $i--) {
 			$open = $State.Steps[$i]
 			if ($open.Id -eq $Id -and $open.Suite -eq $State.Suite -and $null -eq $open.Result) {
 				$open.Result = $Result
 				$open.Message = $Message
+				$open.Skipped_Checks = $SkippedChecks
 				$open.End = $Elapsed
 				return
 			}
 		}
 	}
-	$State.Steps.Add(@{ Suite = $State.Suite; Index = $Index; Id = $Id; Start = $Elapsed; End = $(if ($null -ne $Result) { $Elapsed } else { $null }); Result = $Result; Message = $Message })
+	$State.Steps.Add(@{ Suite = $State.Suite; Index = $Index; Id = $Id; Start = $Elapsed; End = $(if ($null -ne $Result) { $Elapsed } else { $null }); Result = $Result; Message = $Message; Skipped_Checks = $SkippedChecks })
 }
 
 # The suite's summary from the report just read, and each failed step with its message.
@@ -259,15 +263,14 @@ function Add-SuiteEndLines {
 	$ran = @($State.Steps | Where-Object { $_.Suite -eq $State.Suite -and $null -ne $_.Result })
 	$State.Suite = $null
 	if ($null -eq $report) {
-		$seen = @($ran | Where-Object { $_.Result -eq 'pass' }).Count
+		$seen = Format-PassedCount $ran
 		$lost = @($ran | Where-Object { $_.Result -eq 'fail' }).Count
-		$Out.Add(@{ Text = "== ${name}: its report could not be read from the log ($why); its step lines show $seen passed, $lost failed; the file on the headset is read at the end =="; Color = 'Red' })
+		$Out.Add(@{ Text = "== ${name}: its report could not be read from the log ($why); its step lines show $seen, $lost failed; the file on the headset is read at the end =="; Color = 'Red' })
 		return
 	}
-	$passed = @($report.steps | Where-Object { $_.result -eq 'pass' }).Count
 	$failed = @($report.steps | Where-Object { $_.result -eq 'fail' })
 	$skipped = @($report.steps | Where-Object { $_.result -eq 'skipped' }).Count
-	$summary = "== ${name}: $passed passed, $($failed.Count) failed"
+	$summary = "== ${name}: $(Format-PassedCount $report.steps), $($failed.Count) failed"
 	if ($skipped -gt 0) {
 		$summary += ", $skipped skipped"
 	}

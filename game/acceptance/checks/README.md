@@ -46,5 +46,6 @@ The clock is wall time from the step's first frame (`AcceptanceTimeLimit`).
   before the `Meltdown: acceptance: exit <code>` line.
 - Each step line ends with `suite=<name> index=<n> count=<total>`, `index` counting from 1:
   `Meltdown: acceptance: step fly suite=m1 index=3 count=9`, then
-  `Meltdown: acceptance: step fly pass suite=m1 index=3 count=9`. A timed-out step's line adds
+  `Meltdown: acceptance: step fly pass suite=m1 index=3 count=9`. A pass with a check skipped
+  reads `step fly pass (skipped: rock_soften) suite=...` (#2650). A timed-out step's line adds
   its message in brackets after the fields.

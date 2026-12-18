@@ -26,7 +26,8 @@ var build_commit: String = ""
 var device_name: String = ""
 var suite_name: String = ""
 ## One Dictionary per step, in the order the steps ran: id, result, message,
-## measurements, and screenshots when the step took any (#718).
+## measurements, screenshots when the step took any (#718), and skipped_checks,
+## the names of its checks that were skipped, when there are any (#2650).
 var steps: Array[Dictionary] = []
 ## Why the last `write_file` failed, or "".
 var write_error: String = ""
@@ -41,9 +42,10 @@ func _init(p_suite_name: String = "", p_build_commit: String = "", p_device_name
 ## Records one step. Returns false, recording nothing, if `result` is not one
 ## of RESULTS: an unknown result must not count as a pass. `screenshots` holds
 ## one entry per tick, with its path or why it was skipped
-## (`AcceptanceScreenshots.finish_step`); it never changes the result.
+## (`AcceptanceScreenshots.finish_step`); it never changes the result, and
+## neither does `skipped_checks`.
 func add_step(id: String, result: String, message: String = "", measurements: Dictionary = {},
-		screenshots: Array[Dictionary] = []) -> bool:
+		screenshots: Array[Dictionary] = [], skipped_checks: Array[String] = []) -> bool:
 	if not RESULTS.has(result):
 		return false
 	var step: Dictionary = {
@@ -54,6 +56,8 @@ func add_step(id: String, result: String, message: String = "", measurements: Di
 	}
 	if not screenshots.is_empty():
 		step["screenshots"] = screenshots.duplicate(true)
+	if not skipped_checks.is_empty():
+		step["skipped_checks"] = skipped_checks.duplicate()
 	steps.append(step)
 	return true
 
@@ -76,6 +80,32 @@ static func combine(results: Array[String]) -> String:
 	if results.has(RESULT_FAIL):
 		return RESULT_FAIL
 	return RESULT_PASS if results.has(RESULT_PASS) else RESULT_SKIPPED
+
+
+## A step's result as its log line says it: `pass (skipped: rock_soften)` for a pass that
+## did not judge everything asked of it (#2650), otherwise the result alone.
+static func result_text(result: String, skipped_checks: Array[String]) -> String:
+	if result != RESULT_PASS or skipped_checks.is_empty():
+		return result
+	return "%s (skipped: %s)" % [result, ", ".join(skipped_checks)]
+
+
+## The suite's step counts in words, the passes with a skipped check counted apart (#2650):
+## `108 passed, 3 of them with a check skipped, 0 failed, 2 skipped`.
+func totals() -> String:
+	var counts: Dictionary[String, int] = {RESULT_PASS: 0, RESULT_FAIL: 0, RESULT_SKIPPED: 0}
+	var partly: int = 0
+	for step: Dictionary in steps:
+		counts[step["result"]] += 1
+		if step["result"] == RESULT_PASS and step.has("skipped_checks"):
+			partly += 1
+	var text: String = "%d passed" % counts[RESULT_PASS]
+	if partly > 0:
+		text += ", %d of them with a check skipped" % partly
+	text += ", %d failed" % counts[RESULT_FAIL]
+	if counts[RESULT_SKIPPED] > 0:
+		text += ", %d skipped" % counts[RESULT_SKIPPED]
+	return text
 
 
 ## True for the report of a suite with no steps yet, such as a milestone

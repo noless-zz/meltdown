@@ -46,9 +46,10 @@ static func now_utc() -> String:
 	return Time.get_datetime_string_from_system(true) + "Z"
 
 
-## Writes a suite's report to `dir` and echoes it through `say`, one log line at a time. A failed
+## Says a suite's totals, writes its report to `dir` and echoes it through `say`, one log line at a time. A failed
 ## write is said; the log still has the report. Returns the path written, or "".
 static func write_report(report: AcceptanceReport, dir: String, short_commit: String, say: Callable) -> String:
+	say.call("%s: suite %s: %s" % [AcceptanceRunner.LOG_PREFIX, report.suite_name, report.totals()])
 	var path: String = report.write_file(dir, short_commit)
 	if path == "":
 		say.call("%s: %s" % [AcceptanceRunner.LOG_PREFIX, report.write_error])
