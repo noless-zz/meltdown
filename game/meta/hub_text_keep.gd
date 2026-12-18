@@ -15,10 +15,10 @@ extends RefCounted
 ## of script on the desktop and a 57 ms frame on the headset (#1863).
 ##
 ## A build from the Workbench's tree face (`HubKeepRenew.after_build`, #1993)
-## is the one press that does not forget everything: in its frame only the built node's
-## branch (the page shown) and the layout's node states are read again; the
-## rest is read on later frames, one set a frame (`renew_next`), or when it is
-## next asked for. A tree row a screen can show is never left stale (`fresh_near`).
+## is the one press that does not forget everything: in its frame only the built
+## node's rows and caption and the layout's node states are read again (#2585);
+## the rest is read on later frames, one node or set a frame (`renew_next`), or
+## when it is next asked for. The selected node is never left stale (`fresh_near`).
 ##
 ## The walk under the arrival fade reads what a station's opening asks for
 ## ahead of it, a piece at a time (`read_ahead`, #2236): the Workbench's tree
@@ -52,7 +52,8 @@ var reads: Array[String] = []
 ## Tree nodes whose kept rows a build made stale (#1993).
 var stale_nodes: Dictionary[String, bool] = {}
 ## What a build made stale and was not read again yet, in the order
-## `renew_next` reads it: ["pages"], ["branch", branch], ["rows", key].
+## `renew_next` reads it: ["pages"], ["captions", the old ones],
+## ["node", id], ["rows", key, the old set]. The old ones are held to be freed then (#2585).
 var _queue: Array[Array] = []
 ## Tree nodes' rows read ahead of the tree's whole set (`read_ahead`), by id,
 ## and the nodes in tree order; empty once the set is kept.

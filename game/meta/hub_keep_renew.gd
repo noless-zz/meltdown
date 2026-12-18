@@ -10,16 +10,21 @@ extends RefCounted
 
 
 ## After upgrade `built` was built from the Workbench's tree face (#1993,
-## PRF-2): renews the rows of `built`'s branch, the page shown, and the
-## layout's node states; drops every other set kept and queues it for
-## `renew_next`. False, having forgotten everything, when the tree's rows were
-## not kept or a node's rows changed in number.
+## PRF-2): renews `built`'s own rows and caption, all its frame shows of any
+## row, and the layout's node states. Every other set kept is dropped and queued
+## for `renew_next`, as is every other node, the page shown first: reading the
+## whole page here was the largest part of the build's long frame (#2585).
+## False, having forgotten everything, when the tree's rows were not kept or
+## `built`'s changed in number.
 static func after_build(keep: HubTextKeep, model: HubModel, built: String) -> bool:
 	if not keep._rows.has(HubTextKeep.TREE_KEY) or not model.tree.has_upgrade(built):
 		keep.forget()
 		return false
 	keep.reads.clear()
+	var unread: Array[Array] = keep._queue.filter(func(each: Array) -> bool: return str(each[0]) != "node")
 	keep._queue.clear()
+	var old_captions: Dictionary = keep._captions
+	keep._captions = {}
 	keep._drop_drawn()  # What is held and built changed every caption.
 	keep._drop_ahead()  # Read before the build.
 	if keep._pages != null:
@@ -31,35 +36,43 @@ static func after_build(keep: HubTextKeep, model: HubModel, built: String) -> bo
 	keep._page_rows.clear()
 	for wanted: String in keep._rows.keys():
 		if wanted != HubTextKeep.TREE_KEY:
+			dropped.append(["rows", wanted, keep._rows[wanted]])  # Held so it is freed on its own frame (#2585).
 			keep._rows.erase(wanted)
-			dropped.append(["rows", wanted])
 	if not keep._layout.is_empty():
 		keep._layout = HubTreeRenew.with_states(model, keep._layout)
 		keep.reads.append("states")
 	keep.stale_nodes = HubTreeRenew.nodes(keep._rows[HubTextKeep.TREE_KEY])
-	if not renew_nodes(keep, model, HubTreeRenew.in_branch(model, keep.stale_nodes.keys(), model.tree.get_upgrade(built).branch)):
+	if not renew_nodes(keep, model, [built]):
 		keep.forget()
 		return false
-	for other: String in HubTreeRenew.branches(model, keep.stale_nodes.keys()):
-		keep._queue.append(["branch", other])
-	keep._queue.append_array(dropped)
+	var others: Array[String] = HubTreeRenew.in_branch(model, keep.stale_nodes.keys(), model.tree.get_upgrade(built).branch)
+	keep._queue.append(["captions", old_captions])  # Let go of on a later frame: freeing them all took as long as a card (#2585).
+	for other: String in others + keep.stale_nodes.keys():
+		keep._queue.append(["node", other])  # A node met again is fresh by then and passed over.
+	keep._queue.append_array(dropped + unread)  # A second build soon after the first still has the first's sets to read.
 	return true
 
 
-## Reads tree nodes `ids`' rows afresh in the Workbench's kept rows; false,
-## dropping those rows to be read whole, when their rows changed in number.
+## Reads tree nodes `ids`' rows and captions afresh in the Workbench's kept
+## rows; false, dropping those rows to be read whole, when their rows changed
+## in number. Captions read since the build stay: only the build changed what
+## they say, so a later step onto a node just looks its caption up (#2585).
 static func renew_nodes(keep: HubTextKeep, model: HubModel, ids: Array[String]) -> bool:
 	if ids.is_empty() or not keep._rows.has(HubTextKeep.TREE_KEY):
 		return true
-	keep._drop_drawn()
-	var fresh: Variant = HubTreeRenew.spliced(model, keep._rows[HubTextKeep.TREE_KEY], ids)
+	keep._drop_drawing()
+	var old: Array[Dictionary] = keep._rows[HubTextKeep.TREE_KEY]
+	var fresh: Variant = HubTreeRenew.spliced(model, old, ids)
 	if fresh == null:
 		keep._rows.erase(HubTextKeep.TREE_KEY)
 		keep.stale_nodes.clear()
 		return false
 	keep._rows[HubTextKeep.TREE_KEY] = fresh
+	if keep._owners != null and keep._owners.of(old):
+		keep._owners.renewed(fresh)  # The same nodes and details in the same places.
 	for id: String in ids:
 		keep.stale_nodes.erase(id)
+		keep._captions[id] = HubTreeCaption.of(model, id)
 		keep.reads.append("node:" + id)
 	return true
 
@@ -82,7 +95,7 @@ static func fresh_near(keep: HubTextKeep, model: HubModel, all: Array[Dictionary
 
 ## One frame's share of what the last build made stale (#1993): reads the next
 ## queued set not read again yet. What it read ("rows:<key>", "page:<id>", "pages",
-## "branch:<branch>"), or "" with nothing left.
+## "node:<id>": one node, not a branch of them, #2585), or "" with nothing left.
 static func renew_next(keep: HubTextKeep, model: HubModel) -> String:
 	while not keep._queue.is_empty():
 		var next: Array = keep._queue.pop_front()
@@ -91,11 +104,10 @@ static func renew_next(keep: HubTextKeep, model: HubModel) -> String:
 				if keep._pages == null:
 					keep.bench_pages(model)
 					return "pages"
-			"branch":
-				var ids: Array[String] = HubTreeRenew.in_branch(model, keep.stale_nodes.keys(), str(next[1]))
-				if not ids.is_empty():
-					renew_nodes(keep, model, ids)
-					return "branch:" + str(next[1])
+			"node":
+				if keep.stale_nodes.has(str(next[1])):
+					renew_nodes(keep, model, [str(next[1])])
+					return "node:" + str(next[1])
 			"page":
 				if not keep._page_rows.has(str(next[1])):
 					keep.page_rows(model, str(next[1]))

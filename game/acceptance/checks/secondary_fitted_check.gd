@@ -76,6 +76,7 @@ static func _craft_fit_launch(main: Node, hub: HubWiring, measurements: Dictiona
 	if not hub.text.model.craftable().has(BUILD) or not AcceptanceCraftAndFitCheck.press_row(main, hub,
 			{"action": HubText.ACTION_CRAFT, "id": BUILD}):
 		return [AcceptanceReport.RESULT_FAIL, "the Workbench cannot build %s from the profile's bank" % BUILD]
+	AcceptanceCraftAndFitCheck._frame(main, {}, Vector2.ZERO)  # The frame after the build's writes the file (#2585).
 	if not ProfileStore.new(PROFILE_FILE).load_profile().crafted.has(BUILD):
 		return [AcceptanceReport.RESULT_FAIL, "building %s was not saved to the profile" % BUILD]
 	if not AcceptanceCraftAndFitCheck.press_row(main, hub, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": BUILD}):

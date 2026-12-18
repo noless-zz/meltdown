@@ -24,8 +24,8 @@ static func listed(text: HubText) -> Array[Dictionary]:
 		all = HubOutside.rows(text)  # Read afresh: the lobby and the network change on their own (#2297).
 	else:
 		all = text.keep.rows(text.model, text.station, text.fit_slot, text.shows_locker())
-	if text.station == HubCraftTree.STATION and not text.keep.stale_nodes.is_empty() and not text.shows_locker():
-		all = HubKeepRenew.fresh_near(text.keep, text.model, all, text.row, text.rows_shown() - 1)  # Nothing shown is stale (#1993).
+		if renew(text, 0):  # The filled tree shows the selected node's rows alone (#2509): that one is never stale (#1993).
+			all = text.keep.rows(text.model, text.station, text.fit_slot, text.shows_locker())
 	var kept: bool = text.station != "" and not HubOutside.is_outside(text.station)
 	if kept and text.keep.listed_from(all, text.row) != null:
 		return text.keep.listed_from(all, text.row)  # A step asks many times (#2405).
@@ -33,6 +33,16 @@ static func listed(text: HubText) -> Array[Dictionary]:
 	if kept:
 		text.keep.keep_listed(all, text.row, out)
 	return out
+
+
+## Reads afresh `text`'s Workbench nodes a build left stale within `reach`
+## selectable rows of the selected one (`HubKeepRenew.fresh_near`, #1993);
+## whether it read any.
+static func renew(text: HubText, reach: int) -> bool:
+	if text.station != HubCraftTree.STATION or text.keep.stale_nodes.is_empty() or text.shows_locker():
+		return false
+	var all: Array[Dictionary] = text.keep.rows(text.model, text.station, text.fit_slot, false)
+	return not is_same(all, HubKeepRenew.fresh_near(text.keep, text.model, all, text.row, reach))
 
 
 ## Indexes into `rows` of the selectable rows.

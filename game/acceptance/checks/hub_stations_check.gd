@@ -78,6 +78,7 @@ static func _craft_fit_launch(main: Node, hub: HubWiring, measurements: Dictiona
 		return [AcceptanceReport.RESULT_FAIL, shown]
 	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubText.ACTION_CRAFT, "id": weapon}):
 		return [AcceptanceReport.RESULT_FAIL, "no row of the craft station builds %s" % weapon]
+	AcceptanceCraftAndFitCheck._frame(main, {}, Vector2.ZERO)  # The frame after the build's writes the file (#2585).
 	if not ProfileStore.new(PROFILE_FILE).load_profile().crafted.has(weapon):
 		return [AcceptanceReport.RESULT_FAIL, "building %s was not saved to the profile" % weapon]
 	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, "fit") or not \

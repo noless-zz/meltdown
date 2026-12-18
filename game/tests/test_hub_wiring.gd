@@ -116,6 +116,7 @@ func _check_launch(main: Node) -> String:
 		return "losing the run did not open the hub"
 	if not AcceptanceCraftAndFitCheck.press_row(main, hub, {"action": HubText.ACTION_CRAFT, "id": "needle_gun"}):
 		return "no Workbench row builds the needle gun"
+	_fly(main, 1.0 / 60.0)  # The frame after the build's writes the file (#2585).
 	if not ProfileStore.new(PROFILE_PATH).load_profile().crafted.has("needle_gun"):
 		return "the craft was not saved when it happened"
 	if not AcceptanceCraftAndFitCheck.press_row(main, hub,

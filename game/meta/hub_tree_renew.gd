@@ -43,11 +43,13 @@ static func branches(model: HubModel, ids: Array) -> Array[String]:
 static func spliced(model: HubModel, rows: Array[Dictionary], ids: Array[String]) -> Variant:
 	var out: Array[Dictionary] = rows.duplicate()
 	var at: int = 0
-	while at < out.size():
-		var id: String = str(out[at].get("node", ""))
-		if id == "" or not ids.has(id):
+	var left: int = ids.size()
+	while at < out.size() and left > 0:
+		if not out[at].has("node") or not ids.has(out[at]["node"]):
 			at += 1
 			continue
+		var id: String = out[at]["node"]
+		left -= 1
 		var count: int = 1
 		while at + count < out.size() and not out[at + count].has("node") and str(out[at + count].get("detail_of", "")) == id:
 			count += 1
