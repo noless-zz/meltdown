@@ -8,7 +8,8 @@ extends RefCounted
 ##     "ambient_rules": {
 ##         "blend_m": 1..20, "piece_m": 0.5..10,
 ##         "sizes": [{"name": "tunnel", "up_to_width_m": 13, "color": [r, g, b], "energy": 0..2}, ...],
-##         "reactor": {"color": [r, g, b], "energy": 0..2, "reach_m": 1..200, "strength": 0..1}
+##         "reactor": {"color": [r, g, b], "energy": 0..2, "reach_m": 1..200, "strength": 0..1},
+##         "places": {"strength": 0..1, "colors": [{"name": "red", "color": [r, g, b]}, ...]}
 ##     }
 ##
 ## - A box's width is its middle side, so a long tunnel and a short one are
@@ -17,6 +18,10 @@ extends RefCounted
 ## - A box whose centre is within `reach_m` of the reactor has its ambient
 ##   pulled towards the reactor's, by up to `strength` at the reactor itself. `reactor` may be
 ##   left out, and is ignored for a level without a reactor.
+## - Each place (room module) takes one of `places.colors`, picked from the level
+##   (`PlaceColors`, #2368). Its ambient turns towards that hue by `strength` and
+##   keeps the brightness its size gives it, so the mine is no less dark (LGT-1).
+##   `places` may be left out.
 ## - Across an opening the two boxes' ambients blend over `blend_m`; walls near
 ##   an opening are cut into pieces at most `piece_m` across so the blend shows.
 ## Energies go higher than the global ambient's 0.3: the walls' albedo is so
@@ -33,10 +38,12 @@ const RANGES: Dictionary[String, Array] = {
 	"reach_m": [1.0, 200.0],
 	"strength": [0.0, 1.0],
 }
-const TOP_KEYS: Array[String] = ["blend_m", "piece_m", "sizes", "reactor"]
+const TOP_KEYS: Array[String] = ["blend_m", "piece_m", "sizes", "reactor", "places"]
 const SIZE_KEYS: Array[String] = ["name", "up_to_width_m", "color", "energy"]
 const REACTOR_KEYS: Array[String] = ["color", "energy", "reach_m", "strength"]
-const TOP_OPTIONAL: Array[String] = ["reactor"]
+const PLACES_KEYS: Array[String] = ["strength", "colors"]
+const PLACE_KEYS: Array[String] = ["name", "color"]
+const TOP_OPTIONAL: Array[String] = ["reactor", "places"]
 const NONE_OPTIONAL: Array[String] = []
 
 
@@ -95,7 +102,50 @@ static func parse(value: Variant) -> Dictionary:
 		if problem != "":
 			return _rejected(problem)
 		rules["reactor"] = reactor
+	rules["places"] = {}
+	if data.has("places"):
+		var places: Dictionary = {}
+		problem = _places(data["places"], places)
+		if problem != "":
+			return _rejected(problem)
+		rules["places"] = places
 	return rules
+
+
+## Reads the `places` section `value` into `into`; returns the problem or "".
+static func _places(value: Variant, into: Dictionary) -> String:
+	var field: String = "%s.places" % KEY
+	if typeof(value) != TYPE_DICTIONARY:
+		return "%s must be a JSON object" % field
+	var data: Dictionary = value
+	var problem: String = _keys(data, PLACES_KEYS, NONE_OPTIONAL, field)
+	if problem == "":
+		problem = _number(data, "strength", field + ".strength", into)
+	if problem != "":
+		return problem
+	if typeof(data["colors"]) != TYPE_ARRAY or (data["colors"] as Array).is_empty():
+		return "%s.colors must be a non-empty list" % field
+	var colors: Array[Dictionary] = []
+	for index: int in (data["colors"] as Array).size():
+		var entry_field: String = "%s.colors[%d]" % [field, index]
+		var entry: Variant = data["colors"][index]
+		if typeof(entry) != TYPE_DICTIONARY:
+			return "%s must be a JSON object" % entry_field
+		var parsed: Dictionary = {}
+		problem = _keys(entry, PLACE_KEYS, NONE_OPTIONAL, entry_field)
+		if problem == "" and typeof(entry["name"]) != TYPE_STRING:
+			problem = "%s.name must be a string" % entry_field
+		if problem == "":
+			parsed["name"] = entry["name"]
+			problem = _color(entry, entry_field + ".color", parsed)
+		# Black has no hue to turn a place towards.
+		if problem == "" and (parsed["color"] as Color).get_luminance() <= 0.0:
+			problem = "%s.color must not be black" % entry_field
+		if problem != "":
+			return problem
+		colors.append(parsed)
+	into["colors"] = colors
+	return ""
 
 
 ## The size rule for a box whose sides are `size`.

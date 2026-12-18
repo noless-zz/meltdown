@@ -20,6 +20,7 @@ extends RefCounted
 ##      "ambient_color": [r, g, b], "ambient_energy": 0..0.3,
 ##      "ambient_rules": {...} (optional, `AmbientRules`),
 ##      "guide_lights": {...} (optional, `GuideLightRules`, #1463),
+##      "tunnel_rings": {...} (optional, `TunnelRingRules`, #2368),
 ##      "meltdown": {...} (optional, `MeltdownWallRules`, #1454)}
 ##
 ## Why each part is there (#609: the owner could not read the space):
@@ -59,8 +60,10 @@ extends RefCounted
 ##   falls back to the global ambient rather than throwing the look away.
 
 const DEFAULT_FILE: String = "res://view/level_look.json"
-## The one key a look file may leave out; `AmbientRules` parses it.
+## `AmbientRules`' section; as every one in `SECTIONS`, a look may leave it out.
 const RULES_KEY: String = "ambient_rules"
+## Every optional section, passed on as read for its own parser to check.
+const SECTIONS: Array[String] = [RULES_KEY, GuideLightRules.KEY, TunnelRingRules.KEY, MeltdownWallRules.KEY]
 const WALL_SHADER: String = "res://view/level_wall.gdshader"
 
 const COLOR_KEYS: Array[String] = ["wall_color", "floor_color", "ceiling_color", "edge_color",
@@ -155,7 +158,7 @@ static func parse(text: String) -> Dictionary:
 	var data: Dictionary = json.data
 	var all: Array[String] = keys()
 	for key: Variant in data:
-		if typeof(key) != TYPE_STRING or not (all.has(key) or [RULES_KEY, GuideLightRules.KEY, MeltdownWallRules.KEY].has(key)):
+		if typeof(key) != TYPE_STRING or not (all.has(key) or SECTIONS.has(key)):
 			return _rejected("unknown key \"%s\"" % str(key))
 	for key: String in all:
 		if not data.has(key):
@@ -185,7 +188,7 @@ static func parse(text: String) -> Dictionary:
 		if float(look["plate_seam_m"]) > float(look[plate_key]) * SEAM_MAX_SHARE:
 			return _rejected("\"plate_seam_m\" is %s, must be at most %s of \"%s\" (%s)"
 					% [look["plate_seam_m"], SEAM_MAX_SHARE, plate_key, look[plate_key]])
-	for section: String in [RULES_KEY, GuideLightRules.KEY, MeltdownWallRules.KEY]:
+	for section: String in SECTIONS:
 		if data.has(section):
 			look[section] = data[section]
 	return look
