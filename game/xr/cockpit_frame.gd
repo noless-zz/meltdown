@@ -33,6 +33,8 @@ const KNOB_SIDES: int = 24
 ## Instance transforms of each built part, by part name. Kept here because a
 ## headless renderer does not store multimesh transforms for reading back.
 var _transforms: Dictionary[String, Array] = {}
+## Which ends of each rib's pieces meet the next (#2660), for the same reason.
+var _joins: Dictionary[String, Array] = {}
 ## The glass mesh's points, in this node's space, for the same reason.
 var _glass_points: PackedVector3Array = []
 
@@ -47,6 +49,7 @@ func _init(p_spec: CockpitSpec = null) -> void:
 func set_spec(p_spec: CockpitSpec) -> void:
 	spec = p_spec
 	_transforms.clear()
+	_joins.clear()
 	_glass_points = PackedVector3Array()
 	for child: Node in get_children():
 		if child is MapHologram:
@@ -71,6 +74,14 @@ func instance_count(part_name: String) -> int:
 func instance_transforms(part_name: String) -> Array[Transform3D]:
 	var result: Array[Transform3D] = []
 	result.assign(_transforms.get(part_name, []))
+	return result
+
+
+## Which ends of each instance of rib part `part_name` meet the next piece
+## (`rib_joins`); empty for a part that is not a rib.
+func instance_joins(part_name: String) -> Array[Color]:
+	var result: Array[Color] = []
+	result.assign(_joins.get(part_name, []))
 	return result
 
 
@@ -102,9 +113,9 @@ func _build() -> void:
 	_add_part("Solid", _quad(), _surface("Solid", spec.interior_color), solid)
 	if spec.glass_opacity() > 0.0:
 		_add_glass(CockpitGeometry.breaks(-h, h, CELL_DEG), CockpitGeometry.breaks(-v, v, CELL_DEG))
-	_add_part("Ledge", _box(), _surface("Ledge", spec.structure_color), _ledge())
-	_add_part("Pillars", _box(), _surface("Pillars", spec.structure_color), _pillars())
-	_add_part("Rim", _box(), _surface("Rim", spec.structure_color), _rim())
+	_add_rib("Ledge", _ledge(), 1)
+	_add_rib("Pillars", _pillars(), 2)
+	_add_rib("Rim", _rim(), 1)
 	_add_dash("Dash", _box())
 	_add_dash("Knobs", _knob())
 	if not spec.instruments.is_empty():
@@ -123,6 +134,15 @@ func _build() -> void:
 ## The patterned, lit surface of part `part_name` in colour `base` (#659).
 func _surface(part_name: String, base: Color) -> ShaderMaterial:
 	return CockpitMaterials.surface(part_name, base, spec.look, OVERLAP, spec.finish)
+
+
+## Part `part_name` of the structure, `ribs` ribs built from `pieces`, each
+## piece told which of its ends are seams (#2660).
+func _add_rib(part_name: String, pieces: Array[Transform3D], ribs: int) -> void:
+	if pieces.is_empty():
+		return
+	_joins[part_name] = rib_joins(pieces.size(), ribs)
+	_add_part(part_name, _box(), _surface(part_name, spec.structure_color), pieces, [], instance_joins(part_name))
 
 
 ## The dash pieces built as part `part_name`, each with its tone and lamp.
@@ -173,7 +193,7 @@ func _add_glass(yaw_breaks: PackedFloat32Array, pitch_breaks: PackedFloat32Array
 
 
 ## Adds part `part_name`; `colors` and `customs`, when given, are each
-## instance's colour and custom data, as the dash uses them.
+## instance's colour and custom data, as the dash and the ribs use them.
 func _add_part(part_name: String, mesh: Mesh, material: Material, transforms: Array[Transform3D],
 		colors: Array[Color] = [], customs: Array[Color] = []) -> void:
 	if transforms.is_empty():

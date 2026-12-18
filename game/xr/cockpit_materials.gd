@@ -46,6 +46,7 @@ static func surface(part_name: String, base: Color, look: CockpitLook, overlap: 
 	var axis: Vector2 = EDGE_AXES.get(part_name, Vector2.ZERO)
 	material.set_shader_parameter("edge_width_m", look.edge_width_m if axis != Vector2.ZERO else 0.0)
 	material.set_shader_parameter("edge_axis", axis)
+	material.set_shader_parameter("joined_ends", axis != Vector2.ZERO)
 	material.set_shader_parameter("glow", look.glow)
 	material.set_shader_parameter("pattern_scale_m", look.pattern_scale_m)
 	material.set_shader_parameter("pattern_contrast", look.pattern_contrast)
@@ -57,6 +58,17 @@ static func surface(part_name: String, base: Color, look: CockpitLook, overlap: 
 	material.set_shader_parameter("wear_scale_m", used.wear_scale_m)
 	Skins.dress(material, Skins.COCKPIT_TARGET)  # SKN-1, #1648: last, so the values above are its own.
 	return material
+
+
+## The face directions that get an edge on the face of normal `normal` (the
+## piece's own space) of a rib's piece, as the surface shader works it out
+## (#2660): `axis`, the part's own (`EDGE_AXES`), or none on an end that
+## `joined` (`CockpitFrameShapes.rib_joins`) says meets the next piece.
+static func face_edge_axis(axis: Vector2, normal: Vector3, joined: Color) -> Vector2:
+	var end: float = normal.x if axis.y > 0.5 else normal.y
+	if (end < -0.5 and joined.r > 0.5) or (end > 0.5 and joined.g > 0.5):
+		return Vector2.ZERO
+	return axis
 
 
 ## The normal at `point` on a cockpit surface, `normal` or its reverse,
