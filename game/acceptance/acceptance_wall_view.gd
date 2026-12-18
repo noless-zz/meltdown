@@ -26,10 +26,14 @@ extends RefCounted
 ## Only the view is read; nothing here touches the session (ARC-1, MP-2).
 
 const VIGNETTE_NODE: String = "Vignette"
+## What a view's projection and pose came from, said in the report (#2586).
+const DRAWN_BY_MIRROR: String = "left-eye mirror"
+const DRAWN_BY_MAIN: String = "main camera"
 
 
-## {"projection", "pose"} (pose in the same space as `pose`) that drew `image`:
-## the eye mirror's when the picture was read from it, else `camera`'s own.
+## {"projection", "pose", "drawn_by"} (pose in the same space as `pose`) that
+## drew `image`: the eye mirror's when the picture was read from it, else
+## `camera`'s own.
 static func drawn_with(camera: Camera3D, pose: Transform3D, image: Image) -> Dictionary:
 	var mirror: AcceptanceEyeMirror = AcceptanceEyeImage.mirror
 	if image != null and AcceptanceEyeImage.source_of(image) == AcceptanceEyeMirror.SOURCE \
@@ -37,12 +41,12 @@ static func drawn_with(camera: Camera3D, pose: Transform3D, image: Image) -> Dic
 		var eye: Dictionary = mirror.eye_view(camera)
 		if not eye.is_empty():
 			return eye_pose(pose, eye["eye_in_camera"], eye["projection"])
-	return {"projection": camera.get_camera_projection(), "pose": pose}
+	return {"projection": camera.get_camera_projection(), "pose": pose, "drawn_by": DRAWN_BY_MAIN}
 
 
 ## The view of an eye at `eye_in_camera` from a camera posed at `pose`.
 static func eye_pose(pose: Transform3D, eye_in_camera: Transform3D, projection: Projection) -> Dictionary:
-	return {"projection": projection, "pose": pose * eye_in_camera}
+	return {"projection": projection, "pose": pose * eye_in_camera, "drawn_by": DRAWN_BY_MIRROR}
 
 
 ## The part of `wall` judged in the edge-light picture, in metres from the
