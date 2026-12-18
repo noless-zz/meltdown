@@ -22,7 +22,8 @@ extends LevelViewParts
 ## Each box's walls carry its own baked ambient (`AmbientBake`, #1400, GFX-5),
 ## chosen by `ambient_rules` in the look from its size and the reactor; its
 ## bevels' surface also draws its guide light strips (`GuideLights`, #1463).
-## Both surfaces take the emergency look after the reactor dies (`MeltdownWalls`, #1454).
+## The rings across the tunnels are one mesh for the whole level (`TunnelRings`, #2368).
+## All of them take the emergency look after the reactor dies (`MeltdownWalls`, #1454).
 ##
 ## It only reads the union it is given and never writes to it (MP-2).
 ##
@@ -58,6 +59,8 @@ var room_props: RoomProps = RoomProps.new()
 var _look: Dictionary = FALLBACK_LOOK
 ## The guide light strips of the last `build`.
 var guide_lights: GuideLights = GuideLights.new()
+## The tunnel rings of the last `build`.
+var tunnel_rings: TunnelRings = TunnelRings.new()
 ## The emergency look of the last `build`; `MeltdownWiring` feeds it the time.
 var meltdown_walls: MeltdownWalls = MeltdownWalls.new()
 var _settings: Dictionary = LevelVisibility.DEFAULTS
@@ -148,7 +151,8 @@ func look() -> Dictionary:
 ## Replaces whatever was drawn with the inside of `union`. `reactor` is the
 ## reactor's position in the union's space, or null for a level without one.
 ## `box_modules` (`LevelDef.view_box_modules()`) and `module_ids` say which
-## room module each box belongs to, for its props; left empty, no room gets any.
+## room module each box belongs to, for its props and its place's colour
+## (`PlaceColors`); left empty, no room gets any.
 func build(union: BoxUnion, reactor: Variant = null, box_modules: Array[int] = [],
 		module_ids: Array[String] = []) -> void:
 	for child: Node in get_children():
@@ -161,7 +165,7 @@ func build(union: BoxUnion, reactor: Variant = null, box_modules: Array[int] = [
 	var split: Dictionary = LevelViewBoxes.split(union, _quads, _frames, _bevels)
 	var per_box: Array[Array] = split["walls"]
 	var bevels_per_box: Array[Array] = split["bevels"]
-	var baked: Dictionary = AmbientBake.for_look(union, _look, reactor)
+	var baked: Dictionary = AmbientBake.for_look(union, _look, reactor, box_modules)
 	_bake = baked["bake"]
 	ambient_error = baked["error"]
 	if ambient_error != "":
@@ -176,6 +180,12 @@ func build(union: BoxUnion, reactor: Variant = null, box_modules: Array[int] = [
 		push_warning("LevelView draws no guide lights; %s" % guide_lights.error)
 	guide_lights.use_in(bevel_material)
 	meltdown_walls = MeltdownWalls.for_look(_look, [wall_material, bevel_material])
+	tunnel_rings = TunnelRings.for_look(union, _look)
+	if tunnel_rings.error != "":
+		push_warning("LevelView draws no tunnel rings; %s" % tunnel_rings.error)
+	if not tunnel_rings.rings.is_empty():
+		meltdown_walls.use_in(tunnel_rings.material)
+		add_child(tunnel_rings.node())
 	_wall_pieces = 0
 	var slots: Array[Dictionary] = RoomProps.box_slots(box_modules, module_ids)
 	var prop_materials: Dictionary[String, ShaderMaterial] = RoomPropMeshes.materials(room_props, _look)
@@ -207,6 +217,8 @@ func cull(eye: Vector3, basis: Basis) -> void:
 		if flags[index]:
 			drawn_boxes += 1
 			drawn_surfaces += surfaces_of(index) + prop_surfaces_of(index)
+	# The rings are one mesh over every box, drawn whichever boxes show.
+	drawn_surfaces += 0 if tunnel_rings.rings.is_empty() else 1
 	_shown.set_flags(flags)
 	culled_frames += 1
 	drawn_boxes_total += drawn_boxes

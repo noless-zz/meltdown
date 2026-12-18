@@ -55,7 +55,7 @@
 			"id": "guide_lights_g2",
 			"level": "g2",
 			"replay": "res://acceptance/replays/bot_g2_level.replay",
-			"checks": ["final_hash", "guide_lights_drawn", "no_script_errors"],
+			"checks": ["final_hash", "guide_lights_drawn", "tunnel_rings", "no_script_errors"],
 			"expected_hash": 3933338129,
 			"screenshot_at_ticks": [1275, 2340]
 		},

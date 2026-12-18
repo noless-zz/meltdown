@@ -23,6 +23,8 @@ var piece_m: float = 2.0
 var ambients: Array[Color] = []
 ## For each box, the boxes that overlap it (the ones it opens into).
 var neighbours: Array[PackedInt32Array] = []
+## For each box, the index of its place's colour in the rules' `places.colors`, or -1.
+var place_colors: Array[int] = []
 var _boxes: Array[BoxBounds] = []
 
 
@@ -39,36 +41,53 @@ static func global(look: Dictionary) -> Color:
 
 ## A bake of `union` by `rules` (parsed by `AmbientRules`). `reactor` is the
 ## reactor's position in the union's space, or null for a level without one.
-static func make(union: BoxUnion, rules: Dictionary, reactor: Variant) -> AmbientBake:
+## `box_modules` says which place each box belongs to, for its colour
+## (`PlaceColors`, #2368); left empty, every box keeps its size's ambient.
+static func make(union: BoxUnion, rules: Dictionary, reactor: Variant,
+		box_modules: Array[int] = []) -> AmbientBake:
 	var bake: AmbientBake = AmbientBake.new()
 	bake.blend_m = float(rules["blend_m"])
 	bake.piece_m = float(rules["piece_m"])
 	bake._boxes = union.boxes
 	var pull: Dictionary = rules["reactor"] if reactor is Vector3 else {}
-	for box: BoxBounds in union.boxes:
-		bake.ambients.append(box_ambient(rules, box, pull, reactor))
+	var palette: Array = (rules["places"] as Dictionary).get("colors", [])
+	bake.place_colors = PlaceColors.assign(union, box_modules, palette.size())
+	for index: int in union.boxes.size():
+		bake.ambients.append(box_ambient(rules, union.boxes[index], pull, reactor, bake.place_colors[index]))
 	for index: int in union.boxes.size():
 		var touching: PackedInt32Array = PackedInt32Array()
 		for other: int in union.boxes.size():
-			if other != index and _overlap(union.boxes[index], union.boxes[other]):
+			if other != index and overlap(union.boxes[index], union.boxes[other]):
 				touching.append(other)
 		bake.neighbours.append(touching)
 	return bake
 
 
-## The ambient of `box`: its size's, pulled towards `pull`'s (the reactor
+## The ambient of `box`: its size's, turned towards the hue of colour `place` of
+## the rules (-1 for none), then pulled towards `pull`'s (the reactor
 ## rule, empty for none) the nearer `reactor` is to the box's centre. The
 ## centre, not the nearest wall: a long tunnel with one end at the reactor room
 ## should not glow red all along; the blend across its opening carries the red in.
-static func box_ambient(rules: Dictionary, box: BoxBounds, pull: Dictionary, reactor: Variant) -> Color:
+static func box_ambient(rules: Dictionary, box: BoxBounds, pull: Dictionary, reactor: Variant,
+		place: int = -1) -> Color:
 	var size: Dictionary = AmbientRules.size_for(rules, box.max_corner - box.min_corner)
 	var own: Color = linear(size["color"], float(size["energy"]))
+	if place >= 0:
+		var places: Dictionary = rules["places"]
+		own = own.lerp(with_hue(own, places["colors"][place]["color"]), float(places["strength"]))
 	if pull.is_empty() or not reactor is Vector3:
 		return own
 	var centre: Vector3 = (box.min_corner + box.max_corner) * 0.5
 	var near: float = 1.0 - clampf((reactor as Vector3).distance_to(centre) / float(pull["reach_m"]), 0.0, 1.0)
 	var hot: Color = linear(pull["color"], float(pull["energy"]))
 	return own.lerp(hot, near * float(pull["strength"]))
+
+
+## `light` (linear) in the hue of `color`, as bright to the eye as before.
+static func with_hue(light: Color, color: Color) -> Color:
+	var hue: Color = color.srgb_to_linear()
+	var scale: float = light.get_luminance() / hue.get_luminance()
+	return Color(hue.r * scale, hue.g * scale, hue.b * scale)
 
 
 ## Distance from `point` to `box`; 0 inside or on it.
@@ -181,7 +200,8 @@ static func _rect_distance(low: Vector3, high: Vector3, box: BoxBounds) -> float
 	return gap.length()
 
 
-static func _overlap(a: BoxBounds, b: BoxBounds) -> bool:
+## Whether `a` and `b` share space, so one opens into the other.
+static func overlap(a: BoxBounds, b: BoxBounds) -> bool:
 	for axis: int in 3:
 		if a.max_corner[axis] <= b.min_corner[axis] + LevelFaces.EPSILON_M \
 				or b.max_corner[axis] <= a.min_corner[axis] + LevelFaces.EPSILON_M:
@@ -192,10 +212,11 @@ static func _overlap(a: BoxBounds, b: BoxBounds) -> bool:
 ## The bake `look`'s rules give `union`: {"bake": AmbientBake or null, "error":
 ## String}. No rules means no bake and no error; bad rules name the field and
 ## also give no bake, so the walls keep the global ambient.
-static func for_look(union: BoxUnion, look: Dictionary, reactor: Variant) -> Dictionary:
+static func for_look(union: BoxUnion, look: Dictionary, reactor: Variant,
+		box_modules: Array[int] = []) -> Dictionary:
 	if not look.has(AmbientRules.KEY):
 		return {"bake": null, "error": ""}
 	var rules: Dictionary = AmbientRules.parse(look[AmbientRules.KEY])
 	if rules.has("error"):
 		return {"bake": null, "error": rules["error"]}
-	return {"bake": make(union, rules, reactor), "error": ""}
+	return {"bake": make(union, rules, reactor, box_modules), "error": ""}
