@@ -8,7 +8,8 @@ decision record 0014). The method is in `docs/skins.md`.
 - Where it is seen: the large props that dress the mine's rooms: steel girders and
   columns, pipes along the ceiling and floor, machinery housings and tanks, and rock
   outcrops on the floors and ceilings (`game/view/room_props.json`). One image covers all
-  of them, the steel, the painted metal and the rock alike.
+  of them, the steel, the painted metal and the rock alike, and **the game tints it by each
+  one's own colour** (#2661): grey-blue steel, ochre paint, brown rock.
 - How it lies (#2451): **laid on each prop from outside, in the prop's own space**, as on
   the robots, the reactor and the fallen rock. On its sides the image's top is up and it
   reads unmirrored as you look at that side; on its top and underside the image's top
@@ -19,8 +20,8 @@ decision record 0014). The method is in `docs/skins.md`.
 ## Readability
 
 - The props are scenery: they give a room its size and shape at a glance and must never
-  be mistaken for something that matters in a fight. Keep the image mid to dark, worn
-  metal and stone, with no glowing colours, warning stripes or anything that looks like a
+  be mistaken for something that matters in a fight. Keep the image **mostly neutral,
+  around mid grey**, worn metal and stone, with no glowing colours, warning stripes or anything that looks like a
   pickup, a robot's light or a hazard.
 - The room's own light still falls on the image and darkens each prop towards its foot,
   so the shapes read in the dark; an image that is too dark makes them vanish into the
@@ -33,8 +34,10 @@ decision record 0014). The method is in `docs/skins.md`.
 Name each `<slot>.<texture>.png`; leave out any you do not make and the game keeps its
 own look for it.
 
-- `mine_props.albedo.png`: the colour, from the prompt below. It stands in for the
-  steel's, the paint's and the rock's own colours.
+- `mine_props.albedo.png`: the colour, from the prompt below. The game multiplies it by the
+  steel's, the paint's and the rock's own colour. Mid grey, `rgb(128, 128, 128)`, shows that
+  colour as it is without a pack; darker and lighter parts darken and lighten it. A strong
+  colour in the image mixes with all three and makes them harder to tell apart.
 - `mine_props.normal.png`: a tangent-space normal map of the same surface (mostly
   `rgb(128, 128, 255)`), from the runner's normal-map step or a converter.
 - `mine_props.roughness.png`: greyscale, black glossy and white matt.
@@ -44,7 +47,7 @@ own look for it.
 ## Prompt
 
 ```text
-seamless tileable texture, worn industrial metal plates with bolts and seams, scratched paint, grit and dust, dark grey and muted brown, flat even lighting, orthographic, no shadows
+seamless tileable texture, worn industrial metal plates with bolts and seams, scratched paint, grit and dust, neutral mid grey, little colour, flat even lighting, orthographic, no shadows
 ```
 
 ## Negative prompt
