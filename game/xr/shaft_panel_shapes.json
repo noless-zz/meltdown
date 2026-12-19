@@ -1,5 +1,6 @@
 {
 	"label_max_chars": 24,
+	"name_font_size": 42,
 	"card_step_m": 0.44,
 	"object_drop_m": 0.12,
 	"label_drop_m": 0.15,
