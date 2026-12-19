@@ -29,9 +29,9 @@ func test_every_place_is_inside_the_tavern() -> String:
 func test_the_crowd_stands_only_on_the_tavern_floor() -> String:
 	var spec: HubTavernCrowdSpec = HubTavernCrowdSpec.load_shipped()
 	var room: HubRoomSpec = HubRoomSpec.load_shipped()
-	for area: Dictionary in spec.standing["areas"]:
+	for id: String in spec.standing["floor_areas"]:
 		for floor: Dictionary in room.floor_areas:
-			if floor["id"] == area["floor_area"] and floor["room"] != "tavern":
+			if floor["id"] == id and floor["room"] != "tavern":
 				return "the crowd stands on \"%s\", in the %s room" % [floor["id"], floor["room"]]
 	return ""
 

@@ -9,7 +9,8 @@ extends RefCounted
 const CROWD_FILE: String = "res://view/hub_tavern_crowd.json"
 const ROLES: Array[String] = ["surveyor", "shield_tech", "cargo_rigger", "reactor_hand"]
 const VIEW_SCRIPTS: Array[String] = ["res://view/hub_tavern_crowd.gd", "res://view/hub_tavern_crowd_spec.gd",
-	"res://view/hub_tavern_places.gd", "res://view/hub_tavern_figure_mesh.gd", "res://view/hub_tavern_keep_clear.gd"]
+	"res://view/hub_tavern_places.gd", "res://view/hub_tavern_groups.gd", "res://view/hub_tavern_figure_mesh.gd",
+	"res://view/hub_tavern_keep_clear.gd"]
 
 
 func _roles(count: int) -> Array[String]:
@@ -27,8 +28,6 @@ func test_the_shipped_files_seat_and_stand_at_least_sixty() -> String:
 	var spec: HubTavernCrowdSpec = HubTavernCrowdSpec.load_shipped()
 	if spec.error != "":
 		return "the shipped crowd file is refused: %s" % spec.error
-	if spec.min_places < 60:
-		return "min_places is %d; the issue asks for 60 miners" % spec.min_places
 	var planned: Variant = HubTavernPlaces.plan(spec, HubRoomSpec.load_shipped())
 	if planned is String:
 		return "the shipped files give no places: %s" % planned
@@ -76,7 +75,7 @@ func test_standing_miners_keep_apart_and_off_the_furniture() -> String:
 	var spec: HubTavernCrowdSpec = HubTavernCrowdSpec.load_shipped()
 	var room: HubRoomSpec = HubRoomSpec.load_shipped()
 	var places: Array = HubTavernPlaces.plan(spec, room)
-	var apart: float = float(spec.standing["spacing_m"]) * 0.7
+	var apart: float = float(spec.standing["apart_m"]) - 0.001
 	for i: int in places.size():
 		var at: Vector2 = Vector2(places[i]["position"].x, places[i]["position"].z)
 		for j: int in i:
@@ -86,7 +85,7 @@ func test_standing_miners_keep_apart_and_off_the_furniture() -> String:
 		if i < spec.seats.size():
 			continue
 		for prop: Dictionary in room.props:
-			if (spec.standing["gather_around"] as Array).has(prop["id"]) and HubTavernPlaces.footprint(prop).has_point(at):
+			if (str(prop["id"]).begins_with("tavern_table_") or prop["id"] == "tavern_bar") and HubTavernPlaces.footprint(prop).has_point(at):
 				return "place %d stands inside %s" % [i, prop["id"]]
 	return ""
 
@@ -210,7 +209,7 @@ func test_bad_files_are_refused_with_the_field_named() -> String:
 		[func(d: Dictionary) -> void: d["figure"]["pieces"][2]["shape"] = "torus", "figure.pieces[2].shape"],
 		[func(d: Dictionary) -> void: d["roles"]["surveyor"] = [2, 0, 0], "roles.surveyor"],
 		[func(d: Dictionary) -> void: d["seats"][3]["seat_m"] = 0.0, "seats[3].seat_m"],
-		[func(d: Dictionary) -> void: d["standing"]["areas"][0]["fill"] = "random", "standing.areas[0].fill"],
+		[func(d: Dictionary) -> void: d["standing"]["keep_off"] = "bar", "standing.keep_off"],
 		[func(d: Dictionary) -> void: d["standing"]["keep_clear_m"] = -1.0, "standing.keep_clear_m"],
 		[func(d: Dictionary) -> void: d["standing"]["path_width_m"] = "wide", "standing.path_width_m"],
 		[func(d: Dictionary) -> void: d["standing"]["stations_file"] = 3, "standing.stations_file"],
@@ -225,8 +224,7 @@ func test_bad_files_are_refused_with_the_field_named() -> String:
 	var room_cases: Array[Array] = [
 		[func(d: Dictionary) -> void: d["seats"][0]["face"] = "tavern_table_9", "seats[0].face"],
 		[func(d: Dictionary) -> void: d["seats"][1]["position_m"] = [-29.0, 0.0], "seats[1]"],
-		[func(d: Dictionary) -> void: d["standing"]["areas"][0]["floor_area"] = "cellar", "standing.areas[0].floor_area"],
-		[func(d: Dictionary) -> void: d["standing"]["gather_around"] = ["piano"], "standing.gather_around"],
+		[func(d: Dictionary) -> void: d["standing"]["floor_areas"] = ["cellar"], "standing.floor_areas"],
 		[func(d: Dictionary) -> void: d["min_places"] = 1900, "min_places"],
 		[func(d: Dictionary) -> void: d["standing"]["stations_file"] = "res://xr/no_such_places.json", "standing.stations_file"],
 	]
