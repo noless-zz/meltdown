@@ -330,6 +330,83 @@ jobs:
           notes="$(tools/release_notes.sh "$GITHUB_SHA" "$(date +%s)" all)"
           gh release edit "$RELEASE_TAG" --title "Builds (main)" --notes "$notes"
 
+  release-pictures:
+    # Six pictures from the same places, kept with every build of main so the look
+    # can be compared from build to build (issue #2590, DEV-8, GFX-1).
+    # Only on main, so a pull request never draws them or gets the write access.
+    # No other job waits for this one.
+    name: Pictures of the build
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.test.outputs.devlog_only != 'true'
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 40
+    # The owner's decision on #2590 (18 Dec 2026): a missing picture shows as a
+    # failed job, but does not turn main red or stop a merge.
+    continue-on-error: true
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The game runs from this checkout: do not leave the write token in it.
+          persist-credentials: false
+
+      # The media are Git LFS files (ARC-5, #1621): without them Godot imports pointers.
+      - uses: ./.github/actions/lfs-pull
+
+      # The Opus voice codec (#2309): pinned download, nothing binary committed.
+      - name: Fetch the TwoVoIP extension
+        run: tools/fetch_twovoip.sh
+
+      # The same image as xr-smoke, which builds it in every run where its recipe
+      # changed, long before the unit tests this job waits for are done.
+      - name: Name the image after its recipe
+        id: image
+        run: tools/xr_smoke_image_tag.sh "$GITHUB_REPOSITORY" "$GODOT_VERSION" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/xr-smoke-image.tar
+          key: xr-smoke-image-${{ steps.image.outputs.tag }}
+          fail-on-cache-miss: true
+
+      - name: Draw the pictures
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          TARBALL: ${{ runner.temp }}/xr-smoke-image.tar
+        run: |
+          docker load -i "$TARBALL"
+          mkdir -p build
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$IMAGE" bash -c '
+            set -euo pipefail
+            godot --headless --path game --import
+            status=0
+            tools/draw_release_pictures.sh build/release-pictures || status=$?
+            chmod -R a+rwX build game/.godot || true
+            exit "$status"
+          '
+
+      - name: Pick the six and name them after the build
+        run: tools/release_pictures.sh pick build/release-pictures "$GITHUB_SHA" build/pictures
+
+      - name: Put them on the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: main-latest
+        run: tools/publish_release_pictures.sh build/pictures "$GITHUB_SHA" "$(date -u +%F)"
+
+      # Every step's log and pictures, to see why one is missing.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-pictures
+          path: build/release-pictures/
+          if-no-files-found: warn
+          retention-days: 7
+
   quest-apk:
     name: Quest APK (debug)
     runs-on: ubuntu-latest

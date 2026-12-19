@@ -9,6 +9,10 @@
 # that on the headset and the simulator, and a build whose look fails a check
 # is one whose picture is worth keeping.
 #
+# On a software renderer Godot sometimes hangs while it quits, after the step has
+# ended and its pictures are saved. A game still there 10 s after it said it is
+# done is ended, instead of holding CI for the whole time limit.
+#
 # Usage: tools/draw_release_pictures.sh <results>
 # RELEASE_PICTURES_TIMEOUT: seconds one step may take (default 300).
 # Needs an imported project, godot, xvfb-run, python3 and a Vulkan driver.
@@ -34,10 +38,24 @@ while IFS=$'\t' read -r name suite step _; do
 	log="$results/$step.log"
 	# Its own user folder, so no step sees another's pictures or profile. The
 	# renderer is named for the reason given in tools/xr_smoke.sh.
-	XDG_DATA_HOME="$work/$step" timeout "$limit" xvfb-run -a godot --path "$root/game" \
+	XDG_DATA_HOME="$work/$step" timeout -k 10 "$limit" xvfb-run -a godot --path "$root/game" \
 		--xr-mode off --audio-driver Dummy --rendering-driver vulkan --rendering-method mobile \
 		-- "--acceptance=$suite" "--acceptance-steps=$step" --acceptance-pictures-only \
-		> "$log" 2>&1 < /dev/null || status=$?
+		> "$log" 2>&1 < /dev/null &
+	game="$!"
+	while kill -0 "$game" 2> /dev/null; do
+		sleep 1
+		if grep -q -a "^Meltdown: acceptance: exit" "$log"; then
+			for _ in {1..10}; do
+				kill -0 "$game" 2> /dev/null || break
+				sleep 1
+			done
+			# timeout passes this on to everything it started.
+			kill "$game" 2> /dev/null && echo "$name: the game hung while quitting and was ended"
+			break
+		fi
+	done
+	wait "$game" || status=$?
 	mkdir -p "$results/$suite"
 	find "$work/$step" -path "*/acceptance/$suite/*.png" -exec cp {} "$results/$suite/" \; 2> /dev/null || true
 	echo "$name: step $suite/$step ended with $status after $((SECONDS - started)) s"

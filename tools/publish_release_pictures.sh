@@ -9,6 +9,13 @@
 # A set is removed from main-latest only after its copy is on a dated release:
 # every set comes through here, and the dated upload is first.
 #
+# An older build never replaces a newer one's set on main-latest, so a re-run of
+# an old CI run only writes its dated release. The build is compared with the
+# set that is there, not with the newest commit on main: that is often a devlog
+# entry, which publishes no build and would leave main-latest with no new set.
+# Two runs at once would race between the look and the upload; CI's concurrency
+# group lets only one run on main go at a time.
+#
 # Usage: tools/publish_release_pictures.sh <pictures> <commit-sha> <YYYY-MM-DD>
 # Needs gh, with GH_TOKEN and GH_REPO set. RELEASE_TAG: default main-latest.
 set -euo pipefail
@@ -41,14 +48,30 @@ if ! gh release view "$dated" > /dev/null 2>&1; then
 		--notes "The same places drawn from every main build published on $day, named by the build's short hash, to compare the look from build to build. Not a build to install."
 fi
 gh release upload "$dated" "${files[@]}" --clobber
-gh release upload "$latest" "${files[@]}" --clobber
 
 # Only names this set could have had are touched, so a build is never removed.
 names="$("$root/tools/release_pictures.sh" list | cut -f 1 | paste -sd '|' -)"
 on_latest="$(gh release view "$latest" --json assets --jq '.assets[].name')"
+older=()
+hashes=()
 while IFS= read -r asset; do
-	if [[ "$asset" =~ ^($names)-[0-9a-f]{7}\.png$ ]] && [ ! -f "$pictures/$asset" ]; then
-		gh release delete-asset "$latest" "$asset" --yes
+	if [[ "$asset" =~ ^($names)-([0-9a-f]{7})\.png$ ]] && [ "${BASH_REMATCH[2]}" != "${commit:0:7}" ]; then
+		older+=("$asset")
+		hashes+=("${BASH_REMATCH[2]}")
 	fi
 done <<< "$on_latest"
+
+# "ahead" is GitHub's word for: this commit comes after that one.
+for hash in $(printf '%s\n' "${hashes[@]}" | sort -u); do
+	order="$(gh api "repos/$GH_REPO/compare/$hash...$commit" --jq .status)"
+	if [ "$order" != ahead ]; then
+		echo "${#files[@]} pictures of ${commit:0:7} are on $dated; $latest keeps the set of $hash, which is not older"
+		exit 0
+	fi
+done
+
+gh release upload "$latest" "${files[@]}" --clobber
+for asset in "${older[@]}"; do
+	gh release delete-asset "$latest" "$asset" --yes
+done
 echo "${#files[@]} pictures of ${commit:0:7} are on $latest and $dated"

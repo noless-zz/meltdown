@@ -59,11 +59,29 @@ check "a short commit is refused" "$(fails "$here/release_pictures.sh" pick "$re
 echo '{"pictures": [{"name": "a", "suite": "m6", "step": "../b", "shot": "c"}]}' > "$work/bad.json"
 check "a list that leaves its folder is refused" "$(MELTDOWN_PICTURES_LIST="$work/bad.json" fails "$here/release_pictures.sh" list)"
 
-# gh as files: one folder per release. It fails uploads to $GH_FAIL.
+# A game that has ended its step but hangs while quitting does not hold CI.
+mkdir "$work/game"
+printf '#!/bin/sh\necho "Meltdown: acceptance: exit 0"\nexec sleep 120\n' > "$work/game/xvfb-run"
+chmod +x "$work/game/xvfb-run"
+echo '{"pictures": [{"name": "a", "suite": "m6", "step": "b", "shot": "c"}]}' > "$work/single.json"
+started="$SECONDS"
+drawn="$(MELTDOWN_PICTURES_LIST="$work/single.json" PATH="$work/game:$PATH" "$here/draw_release_pictures.sh" "$work/drawn" 2>&1)"
+check "a game that hangs while quitting is ended" "$(has "$drawn" "a: the game hung while quitting")"
+check "long before its time limit" "$([ $((SECONDS - started)) -lt 60 ] && echo yes || echo no)"
+
+# gh as files: one folder per release. It fails uploads to $GH_FAIL, and knows
+# main's order from $GH_HISTORY, oldest commit first.
 mkdir -p "$work/bin" "$work/releases/main-latest"
 cat > "$work/bin/gh" <<'FAKE'
 #!/usr/bin/env bash
 set -euo pipefail
+if [ "$1" = api ]; then
+	range="${2#repos/o/r/compare/}"
+	base="$(grep -n "^${range%...*}" "$GH_HISTORY" | cut -d : -f 1)"
+	head="$(grep -n "^${range#*...}" "$GH_HISTORY" | cut -d : -f 1)"
+	if [ "$head" -gt "$base" ]; then echo ahead; else echo behind; fi
+	exit 0
+fi
 action="$2" tag="$3"
 shift 3
 echo "$action $tag" >> "$RELEASES.log"
@@ -82,13 +100,14 @@ case "$action" in
 esac
 FAKE
 chmod +x "$work/bin/gh"
-export RELEASES="$work/releases" PATH="$work/bin:$PATH"
+export RELEASES="$work/releases" GH_REPO=o/r GH_HISTORY="$work/history.txt" PATH="$work/bin:$PATH"
 latest="$work/releases/main-latest"
 touch "$latest/meltdown-quest-debug.apk" "$latest/cockpit-notes.png"
 cp "$work/one"/*.png "$latest/"
 mkdir "$work/new"
 for file in "$work/one"/*.png; do cp "$file" "$work/new/$(basename "${file/0123456/fedcba9}")"; done
 new_sha=fedcba9876543210fedcba9876543210fedcba98
+printf '%s\n' "$sha" "$new_sha" > "$GH_HISTORY"
 
 check "a dated release that cannot be written fails" "$(GH_FAIL=pictures-2026-12-18 fails "$here/publish_release_pictures.sh" "$work/new" "$new_sha" 2026-12-18)"
 check "and main-latest keeps the older set" "$([ -f "$latest/cockpit-0123456.png" ] && [ ! -f "$latest/cockpit-fedcba9.png" ] && echo yes || echo no)"
@@ -101,6 +120,15 @@ check "other files on main-latest stay" "$([ -f "$latest/meltdown-quest-debug.ap
 "$here/publish_release_pictures.sh" "$work/one" "$sha" 2026-12-18 > /dev/null
 check "the day's release keeps both sets" "$(same "$(count "$work/releases/pictures-2026-12-18" '*.png')" 12)"
 check "the day's release is made once" "$(same "$(grep -c '^create' "$RELEASES.log")" 1)"
+check "an older build does not replace the newer set" "$(same "$(count "$latest" '*-fedcba9.png') $(count "$latest" '*-0123456.png')" "6 0")"
+"$here/publish_release_pictures.sh" "$work/new" "$new_sha" 2026-12-18 > /dev/null
+check "a re-run of the newest build keeps its set" "$(same "$(count "$latest" '*-fedcba9.png')" 6)"
+: > "$GH_HISTORY"
+check "an order GitHub cannot give fails" "$(fails "$here/publish_release_pictures.sh" "$work/one" "$sha" 2026-12-18)"
+check "and main-latest keeps its set" "$(same "$(count "$latest" '*-fedcba9.png') $(count "$latest" '*-0123456.png')" "6 0")"
+rm "$latest"/*-fedcba9.png
+"$here/publish_release_pictures.sh" "$work/one" "$sha" 2026-12-18 > /dev/null
+check "a release without a set gets one" "$(same "$(count "$latest" '*-0123456.png')" 6)"
 mkdir "$work/none"
 check "an empty folder fails" "$(fails "$here/publish_release_pictures.sh" "$work/none" "$sha" 2026-12-18)"
 
