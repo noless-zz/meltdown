@@ -10,6 +10,11 @@ extends Node3D
 
 const WALLS_NAME: String = "Walls"
 const BEVELS_NAME: String = "Bevels"
+## Render layer 18, the only one the mine's walls and the test tunnel's are
+## drawn on (#2621, PRF-2). Cameras and lights take every layer unless told
+## otherwise, so the one light that must not cost the walls anything, the
+## cockpit's own lamp, leaves this layer out (`CockpitMaterials.light`).
+const WALLS_LAYER_BIT: int = 1 << 17
 
 var _quads: Array[Dictionary] = []
 var _frames: Array[Dictionary] = []
