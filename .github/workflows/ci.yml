@@ -407,6 +407,19 @@ jobs:
       - name: Fetch the OpenXR Vendors plugin
         run: tools/fetch_vendors_plugin.sh
 
+      # Gradle's downloads (the dependencies and the Gradle wrapper). Without them
+      # every export asks Maven Central for everything, and a 429 from it turned
+      # main red four times (issue #2747). The key names what decides the
+      # dependencies: Godot's build template, the fetched plugins and the preset.
+      # Build outputs stay out, so every APK is still built from the sources.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ env.GODOT_VERSION }}-${{ hashFiles('tools/fetch_vendors_plugin.sh', 'tools/fetch_twovoip.sh', 'game/export_presets.cfg') }}
+          restore-keys: gradle-${{ env.GODOT_VERSION }}-
+
       - name: Export APK
         run: tools/build.sh quest
 
