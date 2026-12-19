@@ -22,7 +22,8 @@ text and how far the iris stands open are the game's (#1989). The hangar seen th
 open iris wears the home base's own wall and floor images; its ceiling and painted lamps
 are the game's (#2658). The carrier's hangar shown while it digs or docks, and the room the
 end screens stand in, wear the same images: their signs, gauges, lamps, frames and banners
-are the game's (#2659). On the miners a pack
+are the game's (#2659). So does the hangar wall round the iris the ship launches through,
+whose rim, blades and the rock beyond are the game's (#2725). On the miners a pack
 dresses the trapped miners' pods and the crew's suits: the rescue beacon, its ring, the
 pod's lit windows and the label are the game's, and a suit keeps its crew role's colour,
 the pack setting only its light and dark (#1990). On the home base's props a pack
@@ -88,7 +89,7 @@ The slots are listed in `game/data/skins/slots.json`. A slot is `<target>.<textu
 | `mine_wall_rock` | mine walls, rock theme | 1024 x 1024 | 2 m |
 | `cockpit` | cockpit frame and consoles | 512 x 512 | 0.5 m |
 | `ship_hull` | the own ship's hull | 512 x 512 | 1 m |
-| `base_walls` | home base walls, the sides and back of the hangar behind the exit iris, and the walls and roof of the rooms between flights | 512 x 512 | 2 m |
+| `base_walls` | home base walls, the sides and back of the hangar behind the exit iris, the walls and roof of the rooms between flights, and the wall round the launch iris | 512 x 512 | 2 m |
 | `base_floor` | home base floor, that hangar's deck, and the floors of the rooms between flights | 512 x 512 | 2 m |
 | `robots` | every robot type's hull | 512 x 512 | 0.5 m |
 | `reactor` | the reactor machine and its wreck | 256 x 256 | 1 m |
@@ -134,6 +135,12 @@ The rooms are painted, not lit, so only the colour and emission images reach the
 where the pool of light under the lamps has its own `skin_pool_light`. That keeps the signs
 readable over a white image. Colour *values* do not reach them. The end screens' room has no
 roof to dress.
+
+**The wall round the launch iris** (#2725), seen as the ship leaves the base, wears
+`base_walls` too: upright and unmirrored from the cockpit, 2 m a repeat from the middle of
+the iris. It is painted like the rooms above, so only the colour and emission images reach
+it, dimmed to `skin_light` in `game/view/exit_iris_launch.json`. The iris's rim and blades
+and the rock beyond are the game's here.
 
 `game/view/skin_face_uv.gdshaderinc` holds the rule (`SkinFaceUV` in GDScript for the
 tests). The skin preview's `--test-image` switch (step 4 below) shows a test picture, a red

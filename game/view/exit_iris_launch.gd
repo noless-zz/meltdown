@@ -16,6 +16,12 @@ extends Node3D
 ## which is their order out from the wall. Each blade takes a tint of its own
 ## so the overlapping blades read apart without light.
 ##
+## The wall takes the home base's `base_walls` pictures from the skin pack in use
+## (#2725, SKN-1, SKN-6), 2 m a repeat from the iris's middle, so leaving looks
+## like leaving the same ship. It keeps its plain material beside the dressed
+## one and is drawn with that under `default` or a pack without those pictures.
+## Rim, blades and rock stay the game's.
+##
 ## It stands where `start` puts it, at the pilot's head, turned only about the
 ## vertical, and never moves after: only the blades turn (CMF-3, CMF-8). The
 ## caller hands it how open the iris stands and its opacity each frame; it
@@ -26,24 +32,35 @@ const NODE_NAME: String = "ExitIrisLaunch"
 const DEFAULT_FILE: String = "res://view/exit_iris_launch.json"
 ## Above the fade quads (`FadeOverlay.RENDER_PRIORITY`), so it shows over the covered room.
 const RENDER_PRIORITY: int = Material.RENDER_PRIORITY_MAX
+const WALL_SHADER: Shader = preload("res://view/exit_iris_launch_wall.gdshader")
+## The shader's names for the pack's pictures start with this.
+const SKIN_PREFIX: String = "skin"
+## The pictures an unshaded surface has a use for.
+const SKIN_KINDS: Array[String] = ["albedo", "emission"]
+## `skin_light` is how bright a white pack picture is drawn on the wall, under
+## the rim and the blades so the opening still reads (SKN-2).
 const RANGES: Dictionary[String, Vector2] = {
 	"distance_m": Vector2(2.5, 12.0),
 	"height_m": Vector2(-1.5, 1.5),
 	"wall_radius_m": Vector2(3.0, 20.0),
 	"rock_depth_m": Vector2(0.5, 20.0),
 	"blade_tint_low": Vector2(0.5, 1.0),
+	"skin_light": Vector2(0.0, 1.0),
 }
 const COLOR_KEYS: Array[String] = ["rock_color", "rock_edge_color", "rim_color"]
 const FALLBACK: Dictionary = {"distance_m": 4.6, "height_m": 0.0, "wall_radius_m": 16.0, "rock_depth_m": 3.0,
-	"blade_tint_low": 0.78, "rock_color": Color(0.11, 0.095, 0.08), "rock_edge_color": Color(0.03, 0.026, 0.022),
+	"blade_tint_low": 0.78, "skin_light": 0.15, "rock_color": Color(0.11, 0.095, 0.08), "rock_edge_color": Color(0.03, 0.026, 0.022),
 	"rim_color": Color(0.45, 0.5, 0.55)}
 const SEGMENTS: int = 48
 
 var look: Dictionary
 var iris: ExitIris
+var wall: MeshInstance3D
 ## Rock, wall and rim, then the blades: every material whose opacity is set.
 var _materials: Array[StandardMaterial3D] = []
 var _blade_material: StandardMaterial3D
+## The wall in a pack's pictures, drawn in place of its plain material.
+var _wall_dressed: ShaderMaterial
 var _layers: int
 
 
@@ -106,12 +123,29 @@ func show_at(openness: float, alpha: float) -> void:
 	var opacity: float = clampf(alpha, 0.0, 1.0)
 	for material: StandardMaterial3D in _materials:
 		material.albedo_color.a = opacity
+	_wall_dressed.set_shader_parameter("opacity", opacity)
+	var worn: Material = _wall_dressed if _has_wall_picture() else null
+	if wall.material_override != worn:
+		wall.material_override = worn
 	visible = opacity > 0.0
 
 
 ## Hides the view.
 func finish() -> void:
 	show_at(0.0, 0.0)
+
+
+## The picture's (u, v) in metres at `point` on the wall, in the iris's space:
+## the home base's rule (`SkinFaceUV`) counted from the iris's middle. The
+## shader's rule in GDScript; change both together.
+static func wall_uv(point: Vector3) -> Vector2:
+	return SkinFaceUV.uv(point, Vector3.FORWARD)
+
+
+## Whether the pack in use gives the base's walls a picture this wall can show.
+static func _has_wall_picture() -> bool:
+	return SKIN_KINDS.any(func(kind: String) -> bool:
+		return Skins.texture("%s.%s" % [Skins.BASE_WALLS_TARGET, kind]) != null)
 
 
 ## The pieces under a gate turned to face the pilot: the iris's -Z side, where
@@ -128,8 +162,9 @@ func _build() -> void:
 	var hangar: Dictionary = ExitIrisHangarLook.shared()
 	var rock: MeshInstance3D = _piece("Rock", _disc(radius * 1.6, look["rock_color"], look["rock_edge_color"]),
 		Vector3(0.0, 0.0, float(look["rock_depth_m"])), -2.0)
-	var wall: MeshInstance3D = _piece("Wall", _ring(radius, float(look["wall_radius_m"]), hangar["wall_color"]),
+	wall = _piece("Wall", _ring(radius, float(look["wall_radius_m"]), hangar["wall_color"]),
 		Vector3.ZERO, -1.0)
+	_wall_dressed = _dressed_wall(hangar["wall_color"])
 	var rim: MeshInstance3D = _piece("Rim", _ring(radius, radius + 0.12, look["rim_color"]), Vector3(0.0, 0.0, -0.005), -0.5)
 	for each: MeshInstance3D in [rock, wall, rim]:
 		gate.add_child(each)
@@ -167,6 +202,18 @@ func _piece(piece_name: String, mesh: Mesh, at: Vector3, sorting: float) -> Mesh
 	piece.sorting_offset = sorting
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return piece
+
+
+## The wall's second material, made with the scene and kept dressed by `Skins`,
+## so nothing is made or loaded while the launch plays.
+func _dressed_wall(own: Color) -> ShaderMaterial:
+	var material: ShaderMaterial = ShaderMaterial.new()
+	material.shader = WALL_SHADER
+	material.render_priority = RENDER_PRIORITY
+	material.set_shader_parameter("own_color", own)
+	material.set_shader_parameter("light", float(look["skin_light"]))
+	Skins.dress_pictures(material, Skins.BASE_WALLS_TARGET, SKIN_PREFIX, SKIN_KINDS)
+	return material
 
 
 ## A flat ring between `inner` and `outer` in the plane Z = 0, facing -Z.
