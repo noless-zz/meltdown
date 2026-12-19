@@ -167,9 +167,9 @@ func selected_row() -> Dictionary:
 	return rows()[line - 1] if line > 0 else {}
 
 
-## The hangar door's buttons (`HubDoor`, #1775), drawn at every station; the one selected at a door shows so.
+## The hangar door's buttons (`HubDoor`, #1775), drawn at every station; the one selected at the Launch station shows so.
 func door() -> Array[Dictionary]:
-	return HubDoor.buttons(model, selected() if HubDoor.STATIONS.has(station) else {})
+	return HubDoor.buttons(model, selected() if station == HubDoor.STATION else {})
 
 
 ## Every row of the current page or station (`HubTextRows.listed`).

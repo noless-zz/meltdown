@@ -8,7 +8,8 @@ extends RefCounted
 ##     {"places": [{"station": a station id of the room, "at": the room prop it
 ##       stands by, "spot_m": [x, z] where the pilot stands, "facing_deg": the
 ##       way the pilot faces there (0 is the seat's straight ahead, -z; positive
-##       turns left), "console_m": [x, z] where the station's console stands}],
+##       turns left), "console_m": [x, z] where the station's console stands; a
+##       station on a prop (`HubRoomWallStation`, #2753) has none}],
 ##      "lower_screen_min_m": the least distance from the pilot's eye at a
 ##       place to its station's screen (#2232), optional,
 ##      "log_billboard_spot_m": [x, z] where the Logbook billboard is read from
@@ -50,7 +51,8 @@ const SCREEN_FORWARD_M: float = 0.0
 const SCREEN_FOCUS_SCALE: float = 2.1
 
 ## [{"station", "at", "spot": Vector2, "facing_deg": float, "console": Vector2,
-## "screen_y": the screen's height from the room spec}], in hop order.
+## "screen_y": the screen's height from the room spec, "on_wall": whether the
+## station is on a prop and so has no console}], in hop order.
 var places: Array[Dictionary] = []
 ## The least eye-to-screen distance at a place, metres; 0 when the file sets none.
 var lower_screen_min: float = 0.0
@@ -157,7 +159,7 @@ func screen_distance(index: int) -> float:
 func place_stations(room: HubRoom) -> void:
 	for place: Dictionary in places:
 		var node: Node3D = room.get_node_or_null("Station_%s" % place["station"]) as Node3D
-		if node == null:
+		if node == null or place["on_wall"]:
 			continue
 		var console: Vector2 = place["console"]
 		var spot: Vector2 = place["spot"]
@@ -184,22 +186,30 @@ static func _place(raw: Variant, field: String, spec: HubRoomSpec, props: Array[
 			return "%s: unknown key \"%s\"" % [field, str(key)]
 	var station: String = str(raw.get("station", ""))
 	var screen_y: float = 0.0
+	var on_wall: bool = false
+	var console: Vector2 = Vector2.ZERO
 	for each: Dictionary in spec.stations:
 		if each["id"] == station:
-			screen_y = (each["position"] as Vector3).y
+			var stands: Vector3 = each["position"]
+			screen_y = stands.y
+			on_wall = HubRoomWallStation.is_on(each)
+			console = Vector2(stands.x, stands.z)
 	if not spec.stations.any(func(each: Dictionary) -> bool: return each["id"] == station) \
 			or seen.any(func(each: Dictionary) -> bool: return each["station"] == station):
 		return "%s: \"station\" must be one of the room's stations, each once" % field
 	if not props.has(str(raw.get("at", ""))):
 		return "%s: \"at\" must be one of the room's props" % field
+	if on_wall and raw.has("console_m"):
+		return "%s: \"console_m\" is for a station with a console; %s is on a prop" % [field, station]
 	if not HubRoomValues.is_vector(raw.get("spot_m"), 2, -60.0, 60.0) \
-			or not HubRoomValues.is_vector(raw.get("console_m"), 2, -60.0, 60.0):
+			or (not on_wall and not HubRoomValues.is_vector(raw.get("console_m"), 2, -60.0, 60.0)):
 		return "%s: \"spot_m\" and \"console_m\" must be [x, z]" % field
 	var facing: Variant = raw.get("facing_deg")
 	if (typeof(facing) != TYPE_FLOAT and typeof(facing) != TYPE_INT) or absf(float(facing)) > 180.0:
 		return "%s: \"facing_deg\" must be a number within -180..180" % field
 	var spot: Vector2 = Vector2(float(raw["spot_m"][0]), float(raw["spot_m"][1]))
-	var console: Vector2 = Vector2(float(raw["console_m"][0]), float(raw["console_m"][1]))
+	if not on_wall:
+		console = Vector2(float(raw["console_m"][0]), float(raw["console_m"][1]))
 	if not on_floor(spot, spec):
 		return "%s: \"spot_m\" is not on the room's walkable floor" % field
 	var reach: float = spot.distance_to(console)
@@ -210,7 +220,7 @@ static func _place(raw: Variant, field: String, spec: HubRoomSpec, props: Array[
 	if absf(off) > MAX_OFF_FACING_DEG:
 		return "%s: the console is %.0f degrees off the facing" % [field, off]
 	return {"station": station, "at": str(raw["at"]), "spot": spot, "facing_deg": float(facing), "console": console,
-		"screen_y": screen_y}
+		"screen_y": screen_y, "on_wall": on_wall}
 
 
 ## True when `at` (plan x, z) lies on one of `spec`'s floor areas.

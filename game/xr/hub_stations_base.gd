@@ -44,9 +44,28 @@ var billboard: HubLogBillboard = null
 var door: HubDoorPanel = null
 
 
-## The screen on station `id`, or null.
+## The screen on station `id`, or null: the launch station has none, as the
+## hangar door's wall is its screen (#2753).
 func screen(id: String) -> HubStationScreen:
 	return _screens.get(id, null)
+
+
+## What stands for station `id` in the room, where its sounds come from: its
+## screen, or the hangar door's wall; null for an unknown one.
+func front(id: String) -> Node3D:
+	if _screens.has(id):
+		return _screens[id]
+	return door if id == HubDoorPanel.STATION and ids.has(id) else null
+
+
+## The station the ray from `origin` along `direction` (room space) is on, or
+## "": the one whose point it passes nearest, else the launch station anywhere
+## on the hangar door's wall (#2753), so a console in front of the wall wins.
+func aimed(origin: Vector3, direction: Vector3) -> String:
+	var id: String = HubStationAim.pick(origin, direction, _points, HubStations.POINT_RADIUS_M)
+	if id == "" and ids.has(HubDoorPanel.STATION) and HubDoorAim.landing(door, _room, origin, direction) != null:
+		return HubDoorPanel.STATION
+	return id
 
 
 ## The room the stations hang in, whose space the aim is given in.
@@ -65,10 +84,13 @@ func highlighted_id() -> String:
 ## The lines on the station in use (title first), or the titles while choosing.
 func texts() -> Array[String]:
 	if in_use != "":
-		return _screens[in_use].texts()
+		return _screens[in_use].texts() if _screens.has(in_use) else door.texts()
 	var titles: Array[String] = []
 	for id: String in ids:
-		titles.append_array(_screens[id].texts())
+		if _screens.has(id):
+			titles.append_array(_screens[id].texts())
+		else:
+			titles.append(signs.sign_of(id).text)  # The hangar door's wall (#2753).
 	return titles
 
 

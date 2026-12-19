@@ -140,10 +140,11 @@ func test_every_place_stands_the_eye_back_from_the_lower_screen() -> String:
 	for i: int in places.places.size():
 		var id: String = places.places[i]["station"]
 		var screen: Node3D = room.get_node_or_null("Station_%s/Screen" % id) as Node3D
-		if screen == null:
+		if screen == null and id != HubDoorPanel.STATION:
 			problem = "%s has no screen" % id
 			break
-		var at_screen: Vector3 = room.get_node("Station_%s" % id).transform * screen.position
+		# The launch station's point is on the hangar door's wall itself (#2753).
+		var at_screen: Vector3 = room.get_node("Station_%s" % id).transform * (screen.position if screen != null else Vector3.ZERO)
 		var distance: float = hop.places.eye(i).origin.distance_to(at_screen)
 		if distance < places.lower_screen_min - 0.001:
 			problem = "at %s's place the lower screen is %.2f m from the eye, under %.2f" % [

@@ -41,6 +41,14 @@ func show_for(in_use: String) -> void:
 		found.visible = in_use == ""
 
 
+## The sign over station `id` says `text` from now on (#2753: the hangar door's
+## names the run that waits, so the pilot knows it on arriving).
+func say(id: String, text: String) -> void:
+	var found: Label3D = sign_of(id)
+	if found != null and text != "" and found.text != text:
+		found.text = text  # Label3D rebuilds its glyphs on every assignment.
+
+
 ## The sign over station `id`, or null.
 func sign_of(id: String) -> Label3D:
 	return _signs.get(id, null)

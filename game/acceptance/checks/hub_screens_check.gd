@@ -100,6 +100,8 @@ static func _judge_every_station(main: Node, hub: HubWiring, measurements: Dicti
 static func emission_problem(spec: HubRoomSpec, look: Dictionary) -> String:
 	var screens: Array[String] = []
 	for station: Dictionary in spec.stations:
+		if HubRoomWallStation.is_on(station):
+			continue  # The hangar door's wall (#2753) is no screen material.
 		if not screens.has(station["screen"]):
 			screens.append(station["screen"])
 	var brightest_other: float = 0.0
@@ -138,8 +140,12 @@ static func judge_view(room: HubRoom, stations: HubStations, look: Dictionary, w
 		if problem == "" and (float(sized["deg"]) < float(look["min_text_deg"]) or float(sized["px"]) < float(look["min_text_px"])):
 			problem = "\"%s\" (%s) is %.2f deg, %.1f px at the seat; the least is %s deg, %s px" % [sized["text"], where,
 				sized["deg"], sized["px"], look["min_text_deg"], look["min_text_px"]]
+	if problem == "" and stations.in_use == HubDoorPanel.STATION:
+		problem = _wall_problem(room, stations)
 	for id: String in stations.ids:
 		var screen: HubStationScreen = stations.screen(id)
+		if screen == null:
+			continue
 		var face: Color = ((screen.get_node("Face") as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
 		for child: Node in screen.get_children():
 			var label: Label3D = child as Label3D
@@ -153,9 +159,21 @@ static func judge_view(room: HubRoom, stations: HubStations, look: Dictionary, w
 			worst["contrast"] = minf(float(worst["contrast"]), ratio)
 			if problem == "" and ratio < float(look["min_contrast"]):
 				problem = "\"%s\" on the %s screen has contrast %.1f:1, under %s:1" % [label.text, id, ratio, look["min_contrast"]]
-	if problem == "" and not stations.screen(marked).framed():
+	if problem == "" and not framed(stations, marked):
 		problem = "the %s station is chosen but has no frame (%s)" % [marked, where]
 	return problem
+
+
+## Whether station `id` is framed: its screen, or the hangar door's wall (#2753).
+static func framed(stations: HubStations, id: String) -> bool:
+	return stations.screen(id).framed() if stations.screen(id) != null else stations.door.marks().framed()
+
+
+## What is wrong with the hangar door's wall read from the launch place, or "".
+static func _wall_problem(room: HubRoom, stations: HubStations) -> String:
+	var places: HubPlaces = HubPlaces.load_for(room.spec)
+	return places.error if places.error != "" else \
+		stations.door.problem(room, places.eye(places.index_of(HubDoorPanel.STATION)).origin)
 
 
 ## Where the pilot's eye is as the check finds it: "the seat" without places,

@@ -5,7 +5,9 @@ extends RefCounted
 ## part of #2519, CRW-1, CRW-2, DEV-7, ARC-4), from `DEFAULT_FILE`:
 ##
 ##     {"lifted": {<station id>: {"floor_height_m": the sign's centre above the
-##       floor, "pixel_size": the sign's `Label3D.pixel_size`}}}
+##       floor, "pixel_size": the sign's `Label3D.pixel_size`, "flat": true for
+##       one that stays flat on its station's wall instead of turning to the
+##       seat, where a turned one would go into the wall (#2753), optional}}}
 ##
 ## The owner, from the seat: "the miners I can't see because the miners are
 ## all around and I can't find it". A station's own sign rides just above its
@@ -18,12 +20,12 @@ extends RefCounted
 ## and writes no simulation state or comfort setting.
 
 const DEFAULT_FILE: String = "res://xr/hub_station_signs.json"
-const KEYS: Array[String] = ["floor_height_m", "pixel_size"]
+const KEYS: Array[String] = ["floor_height_m", "pixel_size", "flat"]
 ## The range a sign's height above the floor may take; the room is 3.2 m high.
 const FLOOR_HEIGHT_RANGE_M: Vector2 = Vector2(1.0, 3.0)
 const PIXEL_SIZE_RANGE: Vector2 = Vector2(0.0003, 0.005)
 
-## Station id to {"floor_height_m": float, "pixel_size": float}.
+## Station id to {"floor_height_m": float, "pixel_size": float, "flat": bool}.
 var lifted: Dictionary[String, Dictionary] = {}
 ## "" when the file was read; otherwise the first fault, naming the field.
 var error: String = ""
@@ -64,7 +66,10 @@ func _read(id: String, raw: Variant) -> String:
 	var pixel: Variant = (raw as Dictionary).get("pixel_size")
 	if not _within(pixel, PIXEL_SIZE_RANGE):
 		return "%s.pixel_size must be a number in %s" % [field, PIXEL_SIZE_RANGE]
-	lifted[id] = {"floor_height_m": float(height), "pixel_size": float(pixel)}
+	var flat: Variant = (raw as Dictionary).get("flat", false)
+	if typeof(flat) != TYPE_BOOL:
+		return "%s.flat must be true or false" % field
+	lifted[id] = {"floor_height_m": float(height), "pixel_size": float(pixel), "flat": flat}
 	return ""
 
 
@@ -81,6 +86,7 @@ func lift(id: String, sign: Label3D, station: Node3D, floor_y: float) -> void:
 	var at: Vector3 = Vector3(station.position.x, floor_y + float(lifted[id]["floor_height_m"]), station.position.z)
 	var to_seat: Vector3 = -at
 	to_seat.y = 0.0
-	var facing: Basis = Basis.looking_at(-to_seat) if to_seat.length() > 0.001 else station.basis
+	var turns: bool = to_seat.length() > 0.001 and not bool(lifted[id]["flat"])
+	var facing: Basis = Basis.looking_at(-to_seat) if turns else station.basis
 	sign.transform = station.transform.affine_inverse() * Transform3D(facing, at)  # +z, its face, to the seat.
 	sign.pixel_size = float(lifted[id]["pixel_size"])

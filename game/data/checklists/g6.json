@@ -42,8 +42,8 @@
 				},
 				{
 					"id": "base_stations",
-					"do": "Craft, fit and launch from the stations by pointing.",
-					"look_for": "The aim ray points where the hand points; each station is read at a glance.",
+					"do": "Craft and fit at the stations by pointing, then launch from the hangar door's wall.",
+					"look_for": "The aim ray points where the hand points; each station is read at a glance; no Launch or Resume console is left or missed.",
 					"action": {"station": "craft"},
 					"remarks": ["unclear", "looks wrong", "broken"]
 				},
@@ -84,13 +84,13 @@
 				},
 				{
 					"id": "launch_resume",
-					"do": "With a suspended run waiting, press Launch; another time, press A twice quickly.",
-					"look_for": "Launch asks once whether to resume or start again; a quick double A resumes."
+					"do": "With a suspended run waiting, look round from the seat, then press Launch at the hangar door; another time, press A twice quickly.",
+					"look_for": "The sign over the hangar door names the waiting run; Launch asks once whether to resume or start again; a quick double A resumes."
 				},
 				{
 					"id": "hangar_door_shafts",
 					"do": "At the hangar door, pick each of the three shafts with the stick and A, and with the trigger; once, launch without picking.",
-					"look_for": "The door shows each shaft's label and its risk and reward line; the log names the shaft flown; without a pick the door names the seed's shaft during the fade.",
+					"look_for": "Nothing hides any of the wall; the door shows each shaft's label and its risk and reward line; the log names the shaft flown; without a pick the door names the seed's shaft during the fade.",
 					"action": {"station": "launch"}
 				}
 			]

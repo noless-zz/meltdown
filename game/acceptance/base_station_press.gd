@@ -79,6 +79,8 @@ static func buildable(text: HubText, station: String) -> String:
 ## Whether the screen of `station`, in `moment`, has stopped moving.
 static func settled(moment: String, hub: HubWiring, station: String) -> bool:
 	var screen: HubStationScreen = hub.stations.screen(station)
+	if screen == null:
+		return true  # The hangar door's wall does not move (#2753).
 	match moment:
 		BaseStationFrames.OPEN:
 			return screen.focus() >= 1.0

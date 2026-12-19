@@ -194,6 +194,8 @@ func test_the_station_at_the_spot_stays_put_and_reads_from_it() -> String:
 	eye_frame.add_child(room)
 	var problem: String = ""
 	for id: String in stations.ids:
+		if stations.screen(id) == null:
+			continue  # The hangar door's wall: `test_hub_door_wall.gd` reads it from its place.
 		STATIONS_TEST._use(stations, id)
 		hop.open_at(id)
 		room.transform = hop.eye().affine_inverse()

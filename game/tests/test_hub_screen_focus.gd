@@ -49,11 +49,11 @@ func test_a_small_font_fails_the_size_floor() -> String:
 	stations.update({})
 	# The Workbench's and the Crew Quarters' words are their cards' since #1647
 	# and #1557, sized by the station template (`test_hub_station_template.gd`);
-	# the Logbook has no station (#2529); the Launch station writes rows.
-	STATIONS_TEST._use(stations, "launch")
+	# the Crew Quarters' opening line is at the rows' size (#2530).
+	STATIONS_TEST._use(stations, "crew")
 	stations.advance(HubStations.SETTLE_SECONDS)
 	var worst: Dictionary = {"deg": INF, "px": INF, "contrast": INF, "text": "", "where": ""}
-	var problem: String = CHECK.judge_view(room, stations, look, "launch", worst)
+	var problem: String = CHECK.judge_view(room, stations, look, "crew", worst)
 	room.free()
 	return "" if problem.contains("deg") else "16 px rows pass the size floor: \"%s\"" % problem
 
@@ -98,15 +98,16 @@ func test_the_choice_is_framed() -> String:
 	var stations: HubStations = _open()
 	var result: String = ""
 	for id: String in stations.ids:
-		if stations.screen(id).framed() != (id == stations.highlighted_id()):
-			result = "while choosing %s, %s is framed: %s" % [stations.highlighted_id(), id, stations.screen(id).framed()]
-	STATIONS_TEST._tap(stations, DevMenuModel.RIGHT)
-	if result == "" and not stations.screen(stations.highlighted_id()).framed():
-		result = "the station stepped to is not framed"
+		if CHECK.framed(stations, id) != (id == stations.highlighted_id()):
+			result = "while choosing %s, %s is framed: %s" % [stations.highlighted_id(), id, CHECK.framed(stations, id)]
+	for i: int in stations.ids.size():  # The hangar door's wall among them (#2753).
+		STATIONS_TEST._tap(stations, DevMenuModel.RIGHT)
+		if result == "" and not CHECK.framed(stations, stations.highlighted_id()):
+			result = "stepped to, %s is not framed" % stations.highlighted_id()
 	STATIONS_TEST._use(stations, "crew")
 	for id: String in stations.ids:
-		if result == "" and stations.screen(id).framed() != (id == "crew"):
-			result = "with the crew in use, %s is framed: %s" % [id, stations.screen(id).framed()]
+		if result == "" and CHECK.framed(stations, id) != (id == "crew"):
+			result = "with the crew in use, %s is framed: %s" % [id, CHECK.framed(stations, id)]
 	STATIONS_TEST._free(stations)
 	return result
 

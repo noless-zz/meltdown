@@ -1,5 +1,6 @@
 {
 	"lifted": {
-		"crew": {"floor_height_m": 2.4, "pixel_size": 0.003}
+		"crew": {"floor_height_m": 2.4, "pixel_size": 0.003},
+		"launch": {"floor_height_m": 2.56, "pixel_size": 0.003, "flat": true}
 	}
 }

@@ -107,6 +107,8 @@ static func _only_in_use_shows_rows(hub: HubWiring) -> String:
 	if hub.stations.texts().size() > hub.text.rows_shown() + 3:
 		return "the station in use shows %d lines: %s" % [hub.stations.texts().size(), hub.stations.texts()]
 	for id: String in hub.stations.ids:
+		if hub.stations.screen(id) == null:
+			continue  # The hangar door's wall always shows its buttons (#2753).
 		var words: Node = hub.room.get_node_or_null("Station_%s/Screen/%s" % [id, HubStationScreen.NODE_NAME])
 		var count: int = 0
 		for label: Node in words.get_children() if words != null else []:

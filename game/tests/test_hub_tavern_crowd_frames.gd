@@ -145,7 +145,7 @@ func test_a_walk_to_the_resume_station_and_back_is_spread_and_ends_as_a_fresh_se
 	var problem: String = "" if not _frames(crowd).is_empty() else "the seating never settled"
 	var before: Dictionary = HubCensus.take(room)
 	var points: Dictionary[String, Vector3] = room.station_points()
-	var away: Vector3 = points.get("resume", points.values()[0])
+	var away: Vector3 = points["fit"]
 	# The hop's steps out and back, a split at each `reload_step_m` (`_process`).
 	var route: Array[Vector3] = []
 	var steps: int = ceili(Vector2(away.x, away.z).length() / crowd.spec.hall.reload_step)

@@ -41,7 +41,7 @@ func test_a_build_and_its_renew_frames_count_a_full_crew_once() -> String:
 	var problem: String = "" if id != "" and hub.selected().get("id", "") == id else "nothing to build is selected"
 	for page: String in hub.model.pages():
 		hub.keep.page_rows(hub.model, page)  # Kept from before, so the build has them to renew.
-	for station: String in [HubBoard.CREW_STATION, HubFitBay.STATION, "resume", "launch"]:
+	for station: String in [HubBoard.CREW_STATION, HubFitBay.STATION, "launch"]:
 		hub.keep.rows(hub.model, station, "", false)
 	hub.model.forget_crew()
 	var before: int = hub.model.crew_counts
@@ -51,7 +51,7 @@ func test_a_build_and_its_renew_frames_count_a_full_crew_once() -> String:
 		renewed.append(hub.renew_next())
 	if problem == "" and not hub.model.profile.crafted.has(id):
 		problem = "A built nothing"
-	for wanted: String in ["rows:fit||false", "rows:launch||false", "rows:resume||false", "rows:crew||false", "page:crew"]:
+	for wanted: String in ["rows:fit||false", "rows:launch||false", "rows:crew||false", "page:crew"]:
 		if problem == "" and not renewed.has(wanted):
 			problem = "the frames after the build never renewed %s: %s" % [wanted, renewed]
 	if problem == "" and hub.model.crew_counts - before != 1:
@@ -78,7 +78,7 @@ static func _all_rows(hub: HubText) -> Array:
 	var out: Array = []
 	for page: String in hub.model.pages():
 		out.append(hub.keep.page_rows(hub.model, page))
-	for station: String in [HubBoard.CREW_STATION, HubFitBay.STATION, "resume", "launch"]:
+	for station: String in [HubBoard.CREW_STATION, HubFitBay.STATION, "launch"]:
 		out.append(hub.keep.rows(hub.model, station, "", false))
 	return out
 

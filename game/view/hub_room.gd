@@ -81,7 +81,8 @@ func _init(p_spec: HubRoomSpec = HubRoomSpec.load_shipped()) -> void:
 	for i: int in spec.lights.size():
 		add_child(HubRoomLights.build(i, spec.lights[i], LAYER_BIT))
 	for station: Dictionary in spec.stations:
-		add_child(HubRoomParts.station(spec, station, looks, LAYER_BIT))
+		add_child(HubRoomWallStation.build(station, LAYER_BIT) if HubRoomWallStation.is_on(station) \
+			else HubRoomParts.station(spec, station, looks, LAYER_BIT))
 	_environment = Environment.new()
 	_environment.background_mode = Environment.BG_COLOR
 	_environment.background_color = spec.background_color

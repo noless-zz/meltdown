@@ -3,7 +3,7 @@ extends RefCounted
 ## What the home base stations' pages do through the stations (#1299, CRW-2,
 ## CRF-3, CRF-4, RUN-8): crafting and fitting at the stations leave the same
 ## profile and fitting as through the flat panel, the launch station shows the
-## fitting check's refusal and the resume station its run. Split from
+## fitting check's refusal. Split from
 ## `test_hub_stations.gd` (#2031), whose helpers these use.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
@@ -48,7 +48,7 @@ func test_crafting_and_fitting_at_the_stations_match_the_panel() -> String:
 	return result
 
 
-func test_the_launch_station_shows_a_refusal_and_the_resume_station_its_run() -> String:
+func test_the_launch_station_shows_a_refusal_on_its_wall() -> String:
 	var hub: HubText = Stations._hub(Profile.new())
 	var stations: HubStations = Stations._open(hub)
 	hub.model.fitting.primary[0] = "arc_lance"  # Not crafted: the fitting check refuses it.
@@ -59,11 +59,6 @@ func test_the_launch_station_shows_a_refusal_and_the_resume_station_its_run() ->
 	if reason == "" or pressed.get("reason", "") != reason or stations.reason_text() != reason:
 		result = "the launch station shows '%s', the check says '%s'" % [stations.reason_text(), reason]
 	elif not stations.texts().has(reason):
-		result = "the refusal is not on the launch screen: %s" % [stations.texts()]
-	Stations._use(stations, "resume")
-	var none: String = hub.model.config.words.row("resume_none")
-	var shown: Array[String] = stations.texts()
-	if result == "" and (shown.size() != 2 or shown[1] != none or not hub.selected().is_empty()):
-		result = "with no run waiting the resume station shows %s" % [stations.texts()]
+		result = "the refusal is not on the launch wall: %s" % [stations.texts()]
 	Stations._free(stations)
 	return result

@@ -76,10 +76,10 @@ static func problem_for(stations: HubStations, id: String, template: Dictionary)
 		var sign: Label3D = stations.signs.sign_of(other)
 		if sign != null and sign.is_visible_in_tree():
 			return "with %s open, the sign over %s is shown" % [id, other]
-		for found: Node in stations.screen(other).find_children("*", "Label3D", true, false):
+		for found: Node in stations.front(other).find_children("*", "Label3D", true, false):
 			if (found as Label3D).no_depth_test and (found as Label3D).is_visible_in_tree():
 				return "with %s open, %s on %s's screen draws through it" % [id, found.name, other]
-	for found: Node in stations.screen(id).find_children("*", "HubItemCardView", true, false):
+	for found: Node in stations.front(id).find_children("*", "HubItemCardView", true, false):
 		var card_problem: String = HubListMeasure.card_text_problem(found as HubItemCardView, template)
 		if card_problem != "":
 			return "%s: %s" % [id, card_problem]
