@@ -169,7 +169,7 @@ func _on_session_begun(openxr: OpenXRInterface) -> void:
 	_xr_running = true
 	head_recentre.request()
 	refresh_rate.begin(openxr, comfort.preset)  # PRF-1, CMF-1 (#598).
-	foveation.begin(openxr)  # Before the first frame is drawn (#738).
+	foveation.begin(openxr, get_viewport())  # Before the first frame is drawn (#738, #2758).
 
 
 ## The app is shown but has lost input focus: the headset was taken off or the
@@ -195,4 +195,5 @@ func on_session_loss_pending() -> void:
 ## Pauses and hands back to the keyboard; a stopped session resumes only through `on_session_focussed`.
 func on_session_stopping() -> void:
 	_xr_running = false
+	foveation.end()
 	session.paused = true
