@@ -22,19 +22,13 @@ var shown: Array = []
 var _look: Dictionary
 var _shaft_look: Dictionary
 var _layers: int
-var _make_label: Callable
-var _measure: Callable
 
 
-## `make_label(part, font_size, color, width)` makes a label as the panel's
-## own; `measure(label, width)` gives its wrapped height in metres.
-func _init(look: Dictionary, shaft_look: Dictionary, layers: int, make_label: Callable, measure: Callable) -> void:
+func _init(look: Dictionary, shaft_look: Dictionary, layers: int) -> void:
 	name = NODE_NAME
 	_look = look
 	_shaft_look = shaft_look
 	_layers = layers
-	_make_label = make_label
-	_measure = measure
 
 
 ## Lays `cards` out `width` metres wide from this node's origin down; their
@@ -85,31 +79,6 @@ func card_at(at: Vector2) -> String:
 	return ""
 
 
-## The id of the card the ray from `origin` along `direction` (in the space
-## of `room`) passes through, or "": the ray meets the door's face, whose +z
-## points into the room, and the point is looked up on the cards.
-func along(room: Node, origin: Vector3, direction: Vector3) -> String:
-	var button: Node3D = get_parent() as Node3D
-	var face: Node3D = button.get_parent() as Node3D if button != null else null
-	if face == null:
-		return ""
-	var to_face: Transform3D = HubScreenMeasure.in_space_of(face, room).affine_inverse()
-	var from: Vector3 = to_face * origin
-	var way: Vector3 = to_face.basis * direction
-	if absf(way.z) < 0.000001 or -from.z / way.z <= 0.0:
-		return ""
-	var hit: Vector3 = from + way * (-from.z / way.z)
-	return card_at(Vector2(hit.x - button.position.x, hit.y - button.position.y))
-
-
-## The action of card `id` as drawn, or {}.
-func action_of(id: String) -> Dictionary:
-	for data: Dictionary in shown:
-		if str(data["id"]) == id:
-			return (data["action"] as Dictionary).duplicate()
-	return {}
-
-
 ## Whether card `id` is framed as selected.
 func is_selected(id: String) -> bool:
 	return card(id) != null and (card(id).get_node(HubDoorPanel.EDGE) as Node3D).visible
@@ -133,8 +102,8 @@ func _card(data: Dictionary) -> Node3D:
 			_layers, HubDoorPanel.PLATE))
 		made.add_child(HubFlat.box(Vector3(0.0, 0.0, -HubDoorPanel.THICK_M * 0.5), Vector3.ONE, _look["selected_color"],
 			_layers, HubDoorPanel.EDGE))
-		made.add_child(_make_label.call(HubDoorPanel.TITLE, int(_look["card_title_font_size"]), _look["title_color"], 1.0))
-		made.add_child(_make_label.call(HubDoorPanel.NOTE, int(_look["card_note_font_size"]), _look["note_color"], 1.0))
+		made.add_child(HubDoorWords.label(HubDoorPanel.TITLE, _look, "card_title_font_size", _look["title_color"], _layers))
+		made.add_child(HubDoorWords.label(HubDoorPanel.NOTE, _look, "card_note_font_size", _look["note_color"], _layers))
 		add_child(made)
 	made.visible = true
 	return made
@@ -147,13 +116,8 @@ func _fill(made: Node3D, data: Dictionary, width: float) -> float:
 	var title: Label3D = made.get_node(HubDoorPanel.TITLE) as Label3D
 	var note: Label3D = made.get_node(HubDoorPanel.NOTE) as Label3D
 	var notes: String = "\n".join(card_notes(data, _shaft_look))
-	for each: Array in [[title, str(data["text"])], [note, notes]]:
-		var label: Label3D = each[0]
-		label.width = inner / label.pixel_size
-		if label.text != str(each[1]):
-			label.text = str(each[1])  # Label3D rebuilds its glyphs on every assignment.
-	var title_h: float = _measure.call(title, inner)
-	var note_h: float = _measure.call(note, inner) if notes != "" else 0.0
+	var title_h: float = HubDoorWords.put(title, str(data["text"]), inner)
+	var note_h: float = HubDoorWords.put(note, notes, inner)
 	note.visible = notes != ""
 	made.set_meta("title_h", title_h)
 	made.set_meta("note_h", note_h)

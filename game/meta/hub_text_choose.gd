@@ -13,6 +13,7 @@ extends RefCounted
 static func station(text: HubText, id: String) -> void:
 	if text.model.launch_asking:
 		text.keep.forget()  # The Launch rows stop asking.
+		text.model.first_mine.choose("")  # A card's pick only waits for the confirm: Launch flies the seed's (#2752).
 	text.model.launch_asking = false  # Coming back to Launch asks again from the first step.
 	text.station = id if HubStationPages.STATIONS.has(id) else ""
 	text.fit_slot = ""

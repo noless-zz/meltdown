@@ -10,24 +10,20 @@ extends RefCounted
 ## After the replay the ship is lost and restart pressed, opening the base on
 ## the next run as `hub_room` does. Scripted controller values go through the
 ## scene's own `apply_controls` and `advance_frame`: the stick and A take the
-## Launch station into use, which hops the pilot to the hangar door, and A on
-## the first mine twice picks the second of the three shafts the run offers
-## for its first level. The door must name it with its label, and its risk and
-## reward lines must stand on its card (#2566: the first mine's note no longer
-## repeats the picked card's lines, which ran past the door), and a frame of the door from its spot is saved as
+## Launch station into use, which hops the pilot to the hangar door. The first
+## mine is a heading there (#2752): it repeats none of its cards' names, and
+## neither the stick nor the aim selects it. The aim on Launch and A, with no
+## card picked, must then name the shaft the run's seed takes on the door while
+## the launch fades, and fly it into level 1 on the same run seed, without
+## counting a second run. A frame of the door from its spot is saved as
 ## `<step id>_door.png` (skipped on a headless display, never failing the
-## step). A on Launch must then fly that shaft into level 1 on the same run
-## seed, without counting a second run. It moves the run on, so it is the
-## step's last check.
+## step). It moves the run on, so it is the step's last check. Picking a card is
+## `door_three_shafts`.
 
 const CHECK: String = "door_first_mine"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
 const LAYOUT_CHECK: GDScript = preload("res://acceptance/checks/base_layout_check.gd")
 const LAUNCH_CHECK: GDScript = preload("res://acceptance/checks/base_launch_check.gd")
-const LAUNCH: Dictionary = {"action": HubText.ACTION_LAUNCH}
-const PICK: Dictionary = {"action": HubFirstMine.ACTION}
-## The offer's index the step picks: the second of the three.
-const PICKED: int = 1
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -65,33 +61,30 @@ static func _pick_and_launch(runner: AcceptanceRunner, step_id: String, hub: Hub
 		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the launch station into use"]
 	if LAUNCH_CHECK._standing_at(hub) != HubDoorPanel.PROP:
 		return [AcceptanceReport.RESULT_FAIL, "the Launch station stands the pilot at %s" % LAUNCH_CHECK._standing_at(hub)]
-	for i: int in PICKED + 1:
-		if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, PICK):
-			return [AcceptanceReport.RESULT_FAIL, "no first mine to press at the door: %s" % [hub.stations.texts()]]
-	var want: String = mine.offer[PICKED]
-	measurements["picked"] = mine.pick
-	if mine.pick != want:
-		return [AcceptanceReport.RESULT_FAIL, "two presses picked %s, not %s" % [mine.pick, want]]
 	hub.stations.redraw()
 	var door: HubDoorPanel = hub.stations.door
-	var label: String = str(run.shafts.labels[want])
-	var notes: String = str((door.button(HubDoor.FIRST_MINE).get_node(HubDoorPanel.NOTE) as Label3D).text)
-	measurements["door_notes"] = notes
-	var lines: String = ShaftPanelLook.detail_line(ShaftPanelLook.load_file(), run.shafts.risks[want],
-		run.shafts.rewards[want])
-	var card: PackedStringArray = door.cards().texts(HubDoor.card_id(PICKED)) if door.cards() != null \
-		else PackedStringArray()
-	if not door.is_selected(HubDoor.FIRST_MINE) or not notes.contains(label) or card.size() < 2 or card[1] != lines:
-		return [AcceptanceReport.RESULT_FAIL, "the door's first mine reads \"%s\", its card %s, framed %s" % [notes,
-			card, door.is_selected(HubDoor.FIRST_MINE)]]
+	var want: String = mine.seeded
+	measurements["seeded"] = want
+	var heading: String = _heading(door)
+	measurements["door_heading"] = heading
+	for kind: String in mine.offer:
+		if heading.contains(HubDoor.short_name(str(run.shafts.labels[kind]))):
+			return [AcceptanceReport.RESULT_FAIL, "the first mine's heading repeats its cards: \"%s\"" % heading]
+	if HubDoorAim.choices(door).has(HubDoor.FIRST_MINE):
+		return [AcceptanceReport.RESULT_FAIL, "the first mine's heading can be pressed"]
 	var eye: Vector3 = LAUNCH_CHECK._eye(hub)
 	var problem: String = door.problem(hub.room, eye)
 	if problem != "":
 		return [AcceptanceReport.RESULT_FAIL, problem]
 	measurements["screenshot_door"] = LAYOUT_CHECK._view(runner, hub.room, "%s_door" % step_id, eye,
 		HubScreenMeasure.in_space_of(door, hub.room).origin)
-	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, LAUNCH):
-		return [AcceptanceReport.RESULT_FAIL, "no Launch at the door: %s" % [hub.stations.texts()]]
+	if not AcceptanceDoorPick.press(main, hub, HubDoor.LAUNCH, false):
+		return [AcceptanceReport.RESULT_FAIL, "the aim found no Launch on the door: %s" % hub.text.selected()]
+	measurements["door_fading"] = _heading(door)
+	if not _heading(door).contains(HubDoor.short_name(str(run.shafts.labels[want]))):
+		return [AcceptanceReport.RESULT_FAIL, "as the launch fades the door says \"%s\", the seed took %s" %
+			[_heading(door), want]]
+	AcceptanceBaseWalk._finish_launch(main, hub)
 	if hub.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "A on Launch at the door did not leave the base: %s" % hub.reason_text()]
 	measurements["flown"] = run.state.first_shaft() if run.active() else ""
@@ -99,7 +92,13 @@ static func _pick_and_launch(runner: AcceptanceRunner, step_id: String, hub: Hub
 		return [AcceptanceReport.RESULT_FAIL, "the launch flies %s on seed %s, not %s on %d" % [measurements["flown"],
 			run.state.plan.run_seed if run.active() else 0, want, run_seed]]
 	if run.profile.stats.runs_started != started:
-		return [AcceptanceReport.RESULT_FAIL, "the pick counted a second run: %d started, was %d" %
+		return [AcceptanceReport.RESULT_FAIL, "the launch counted a second run: %d started, was %d" %
 			[run.profile.stats.runs_started, started]]
-	return [AcceptanceReport.RESULT_PASS, "the door offered %s; two presses picked %s and Launch flew it on seed %d" %
+	return [AcceptanceReport.RESULT_PASS, "the door offered %s; Launch without a card named and flew the seed's %s on seed %d" %
 		[mine.offer, want, run_seed]]
+
+
+## What the first mine's heading says: its title, then its note.
+static func _heading(door: HubDoorPanel) -> String:
+	var mine: Node3D = door.button(HubDoor.FIRST_MINE)
+	return "%s\n%s" % [(mine.get_node(HubDoorPanel.TITLE) as Label3D).text, (mine.get_node(HubDoorPanel.NOTE) as Label3D).text]
