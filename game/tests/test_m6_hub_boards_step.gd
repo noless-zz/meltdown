@@ -62,6 +62,13 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 				or int(measured.get("stations", 0)) != 6 \
 				or int(measured.get("locker_tiles", 0)) != 2 or not str(measured.get("locker_from", "")).begins_with("From "):
 			problem = "the step measured %s" % measured
+		for what: String in ["cards", "bars", "locker"]:
+			if problem == "" and DisplayServer.get_name() == "headless" \
+					and not str(measured.get("picture_%s" % what, "")).begins_with("skipped"):
+				problem = "a headless run judged a picture of the %s: %s" % [what, measured]
+		if problem == "" and DisplayServer.get_name() == "headless" \
+				and not str(runner.reports[0].steps[0]["message"]).contains("the pictures were not judged"):
+			problem = "the message hides that no picture was judged: %s" % runner.reports[0].steps[0]["message"]
 	var check: GDScript = load(CHECK_SCRIPT)
 	for path: String in [check.PROFILE_FILE, check.FITTING_FILE]:
 		if FileAccess.file_exists(path):
