@@ -76,8 +76,10 @@ fi
 # #2198, CMF-6, ARC-3: calm stays a skin, not a setting. No file under game/ names
 # the recipe's file, and no skin, comfort, preset or dev menu file has "calm" as an
 # id or a value (the music table's calm layer and the wall_calm check are unrelated).
-output="$(grep -rlE '(^|[^a-z_])calm\.json|skin_recipes/calm' "$tools/../game" || true)"
-output="$output$(find "$tools/../game" -type f \( -iname '*skin*' -o -iname '*comfort*' -o -iname '*preset*' -o -iname 'dev_menu*' \) \
+# The shipped pack's own folder (#2771) names its recipe as provenance and is no wiring.
+calm_pack="$tools/../game/data/skins/calm"
+output="$(grep -rlE '(^|[^a-z_])calm\.json|skin_recipes/calm' "$tools/../game" | grep -vF "$calm_pack/" || true)"
+output="$output$(find "$tools/../game" -path "$calm_pack" -prune -o -type f \( -iname '*skin*' -o -iname '*comfort*' -o -iname '*preset*' -o -iname 'dev_menu*' \) \
 	-exec grep -liE '"calm"' {} + || true)"
 if [ -z "$output" ]; then
 	pass "calm: nothing under game/ names the recipe; it is never wired to a comfort preset"

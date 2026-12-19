@@ -106,8 +106,16 @@ func test_the_list_is_the_available_packs_with_default_first() -> String:
 	_restore()
 	if problem != "":
 		return problem
-	if ids != [Skins.DEFAULT_ID, BROKEN, GOOD]:  # `default`, then by id.
-		return "the Skin row lists %s" % [ids]
+	# `default`, then by id, with the packs the build ships beside it (#2771).
+	var others: Array[String] = [BROKEN, GOOD]
+	for id: String in SkinRoots.ids_in(Skins.ROOT):
+		if id != Skins.DEFAULT_ID:
+			others.append(id)
+	others.sort()
+	var expected: Array[String] = [Skins.DEFAULT_ID]
+	expected.append_array(others)
+	if ids != expected:
+		return "the Skin row lists %s, expected %s" % [ids, expected]
 	if not text.contains(model.spec.skin_in_use_text):
 		return "the row opens on \"%s\", not the pack in use" % text
 	return ""
