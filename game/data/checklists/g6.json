@@ -27,7 +27,7 @@
 				{
 					"id": "tavern_miners",
 					"do": "After a run with rescues, look into the tavern, then walk in (presets 2 to 4).",
-					"look_for": "A huge hall; each rescued miner a person, a full hall a crowd. Far miners do not look like cut-outs or pop as you come near; nobody crowds the seat, a station or the doorway."
+					"look_for": "A huge hall; each miner a person, a full hall a crowd. Every role and rank shows, ranks clear at a glance. Far miners never look cut out or pop; nobody crowds the seat, a station or the doorway."
 				},
 				{
 					"id": "station_opening",

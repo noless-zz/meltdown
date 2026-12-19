@@ -141,7 +141,7 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 		coop.use_room_server(RoomServerSettings.load_file())  # Room codes, when a server is named (#2297).
 	text.outside["coop"] = coop  # The Co-op station's rows (#2297).
 	if room != null:
-		room.seat_crew(CrewRoster.roles_of(run.profile))  # One figure per rescued miner (#1769).
+		room.seat_crew(CrewRoster.roles_of(run.profile), CrewRoster.ranks_of(run.profile))  # One figure per rescued miner (#1769).
 	if stations != null:
 		stations.open(text, true)  # Built over the arrival fade's frames (#1567).
 		if hop != null:

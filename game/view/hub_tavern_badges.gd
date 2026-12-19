@@ -16,12 +16,14 @@ extends RefCounted
 ## (PRF-4). A role the block does not name wears no badge. Presentation only
 ## (ARC-3, MP-2).
 ##
-## The miner's badge number reaches the shader in its instance's custom alpha
-## beside the seat height (`pack`), because the role colour fills the other
-## three channels and a seat is never more than a metre high.
+## The miner's badge number and rank (`HubTavernRanks`) reach the shader in its
+## instance's custom alpha beside the seat height (`pack`), because the role
+## colour fills the other three channels and a seat is never more than a metre high.
 
 ## A seat height is below half of this, so the two never mix in `pack`.
 const STRIDE: float = 2.0
+## A badge's number is below this, so badge and rank never mix in `pack` either.
+const RANK_STRIDE: int = 8
 const MAX_PIECES: int = 4
 ## The badges' part: the upper body, so a seated miner's badge sits on its chest.
 const PART: int = 0
@@ -36,6 +38,8 @@ var order: Array[String] = []
 func read(raw: Variant, crowd: HubTavernCrowdSpec) -> String:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return "\"badges\" must be an object of role id to a list of pieces"
+	if (raw as Dictionary).size() >= RANK_STRIDE:
+		return "\"badges\" may name at most %d roles" % (RANK_STRIDE - 1)
 	for role: Variant in raw:
 		var id: String = str(role)
 		if not crowd.roles.has(id):
@@ -62,16 +66,26 @@ func number(role: String) -> int:
 	return order.find(role) + 1
 
 
-## A seat height and a badge number in one float, for the instance's custom alpha.
-static func pack(seat: float, badge: int) -> float:
-	return seat + STRIDE * float(badge)
+## A seat height, a badge number and a rank in one float, for the instance's custom alpha.
+static func pack(seat: float, badge: int, rank: int = 0) -> float:
+	return seat + STRIDE * float(badge + RANK_STRIDE * rank)
 
 
 ## The badge number `pack` put in `packed`; the shader reads it the same way.
 static func badge_of(packed: float) -> int:
-	return floori(packed / STRIDE + 0.25)
+	return _marks(packed) % RANK_STRIDE
+
+
+## The rank `pack` put in `packed`.
+static func rank_of(packed: float) -> int:
+	@warning_ignore("integer_division")
+	return _marks(packed) / RANK_STRIDE
 
 
 ## The seat height `pack` put in `packed`.
 static func seat_of(packed: float) -> float:
-	return packed - STRIDE * float(badge_of(packed))
+	return packed - STRIDE * float(_marks(packed))
+
+
+static func _marks(packed: float) -> int:
+	return floori(packed / STRIDE + 0.25)

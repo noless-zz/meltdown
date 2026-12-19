@@ -8,8 +8,10 @@ extends RefCounted
 ## and its part in UV.y for `hub_tavern_figure.gdshader`, which reads the
 ## miner's role colour, seat and badge from the instance's custom data. The
 ## full figure also carries every role's chest badge (#2539), each vertex with
-## its badge's number in UV2.x (0 on the rest of the figure); the shader folds
-## away every badge but the miner's own.
+## its badge's number in UV2.x (0 on the rest of the figure), and every rank's
+## bars (#2593), each vertex with the lowest rank that shows it in UV2.y (0 for
+## all); the shader folds away every badge but the miner's own and every bar
+## above its rank.
 ##
 ## The material takes a skin pack's `miners` target on the suit (#1990, SKN-1):
 ## the role-coloured uniform (jacket and trousers, #2539) and the pieces
@@ -30,28 +32,34 @@ const SUIT_PAINTS: Array[String] = []
 const SUIT_FLOOR: float = 0.5
 
 
-## The figure with every role's badge, or with `pieces` given (the hall's
+## The figure with every role's badge and every rank's bars, or with `pieces` given (the hall's
 ## stand-in, #2536) those pieces alone in the same codes, so one material draws
 ## both.
 static func build(spec: HubTavernCrowdSpec, pieces: Array[Dictionary] = []) -> ArrayMesh:
 	var vertices: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var uvs: PackedVector2Array = PackedVector2Array()
-	var badge_uvs: PackedVector2Array = PackedVector2Array()
+	var mark_uvs: PackedVector2Array = PackedVector2Array()
 	var indices: PackedInt32Array = PackedInt32Array()
 	var drawn: Array[Dictionary] = []
-	var badge_of: PackedInt32Array = PackedInt32Array()
+	# Each drawn piece's badge number and the lowest rank that shows it.
+	var marks: PackedVector2Array = PackedVector2Array()
 	for piece: Dictionary in (pieces if not pieces.is_empty() else spec.pieces):
 		drawn.append(piece)
-		badge_of.append(0)
+		marks.append(Vector2(0.0, 1.0 if int(piece["paint"]) == HubTavernCrowdSpec.RANK else 0.0))
 	if pieces.is_empty():
 		for role: String in spec.badges.order:
 			for piece: Dictionary in spec.badges.pieces[role]:
 				drawn.append(piece)
-				badge_of.append(spec.badges.number(role))
+				marks.append(Vector2(float(spec.badges.number(role)), 0.0))
+		if not spec.ranks.plate.is_empty():
+			drawn.append(spec.ranks.plate)
+			marks.append(Vector2(0.0, 1.0))
+		for i: int in spec.ranks.bars.size():
+			drawn.append(spec.ranks.bars[i])
+			marks.append(Vector2(0.0, float(i + 1)))
 	for p: int in drawn.size():
 		var piece: Dictionary = drawn[p]
-		var badge: Vector2 = Vector2(float(badge_of[p]), 0.0)
 		var arrays: Array = _unit(piece["shape"]).get_mesh_arrays()
 		var size: Vector3 = piece["size"]
 		var centre: Vector3 = piece["centre"]
@@ -65,7 +73,7 @@ static func build(spec: HubTavernCrowdSpec, pieces: Array[Dictionary] = []) -> A
 			vertices.append(centre + local_vertices[i] * unit * size)
 			normals.append((local_normals[i] / (unit * size)).normalized())
 			uvs.append(code)
-			badge_uvs.append(badge)
+			mark_uvs.append(marks[p])
 		var local_indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 		if local_indices.is_empty():
 			for i: int in local_vertices.size():
@@ -77,7 +85,7 @@ static func build(spec: HubTavernCrowdSpec, pieces: Array[Dictionary] = []) -> A
 	surface[Mesh.ARRAY_VERTEX] = vertices
 	surface[Mesh.ARRAY_NORMAL] = normals
 	surface[Mesh.ARRAY_TEX_UV] = uvs
-	surface[Mesh.ARRAY_TEX_UV2] = badge_uvs
+	surface[Mesh.ARRAY_TEX_UV2] = mark_uvs
 	surface[Mesh.ARRAY_INDEX] = indices
 	var mesh: ArrayMesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, surface)
@@ -92,11 +100,18 @@ static func material(spec: HubTavernCrowdSpec) -> ShaderMaterial:
 	for i: int in spec.paints.size():
 		colours[i] = Vector3(spec.paints[i].r, spec.paints[i].g, spec.paints[i].b)
 	made.set_shader_parameter("paints", colours)
+	var rank_colours: PackedVector3Array = PackedVector3Array()
+	rank_colours.resize(HubTavernRanks.MAX_RANKS + 1)  # By rank; 0, no rank, shows none.
+	for i: int in spec.ranks.colours.size():
+		var colour: Color = spec.ranks.colours[i]
+		rank_colours[i + 1] = Vector3(colour.r, colour.g, colour.b)
+	made.set_shader_parameter("rank_paints", rank_colours)
 	made.set_shader_parameter("hip_m", spec.hip)
 	made.set_shader_parameter("thigh_m", spec.thigh)
 	made.set_shader_parameter("sit_lift_m", spec.sit_lift)
 	made.set_shader_parameter("role_dark_share", spec.role_dark_share)
 	made.set_shader_parameter("badge_stride", HubTavernBadges.STRIDE)
+	made.set_shader_parameter("rank_stride", float(HubTavernBadges.RANK_STRIDE))
 	made.set_shader_parameter("suit_paints", suit_mask(spec))
 	made.set_shader_parameter("suit_floor", SUIT_FLOOR)
 	Skins.dress(made, Skins.MINERS_TARGET)

@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ##     {"figure": {"hip_m", "thigh_m", "sit_lift_m", "paints": {name: [r, g, b]},
 ##                 "role_dark_share", "pieces": [{"shape", "size_m", "centre_m", "part", "paint"}]},
-##      "roles": {role id: [r, g, b]}, "other_role": [r, g, b], "badges": {role id: [piece, ...]},
+##      "roles": {role id: [r, g, b]}, "other_role": [r, g, b], "badges": {role id: [piece, ...]}, "ranks": {...},
 ##      "seats": [{"position_m": [x, z], "face": prop id, "seat_m"}],
 ##      "standing": {...}, "min_places", "hall": {...}}
 ##
@@ -20,8 +20,8 @@ extends RefCounted
 ## `roles` (`other_role` for a role the file does not name), or `ROLE_DARK_PAINT`,
 ## that colour at `role_dark_share` of its brightness, so the jacket and the
 ## trousers are one uniform in the role's colour (#2539). Each role also wears a
-## chest badge of its own shape (`badges`, `HubTavernBadges`). A role's look is
-## data and later variety per miner is too.
+## chest badge of its own shape (`badges`, `HubTavernBadges`), and each rank its
+## bars beside it (`ranks`, `HubTavernRanks`), in the rank's colour (`RANK_PAINT`).
 ##
 ## `seats` are filled first, in the order given; `standing` (`HubTavernPlaces`)
 ## gives the free floor the rest stand on: a standing area may set its own
@@ -36,15 +36,11 @@ extends RefCounted
 ## drawn (`HubTavernHallSpec`, #2536).
 
 const DEFAULT_FILE: String = "res://view/hub_tavern_crowd.json"
-const KEYS: Array[String] = ["figure", "roles", "other_role", "badges", "seats", "standing", "min_places", "hall"]
+const KEYS: Array[String] = ["figure", "roles", "other_role", "badges", "ranks", "seats", "standing", "min_places",
+	"hall"]
 const FIGURE_KEYS: Array[String] = ["hip_m", "thigh_m", "sit_lift_m", "role_dark_share", "paints", "pieces"]
 const PIECE_KEYS: Array[String] = ["shape", "size_m", "centre_m", "part", "paint"]
 const SEAT_KEYS: Array[String] = ["position_m", "face", "seat_m"]
-const STANDING_KEYS: Array[String] = ["areas", "from_m", "spacing_m", "edge_m", "prop_clear_m", "seat_clear_m",
-	"gather_around", "keep_clear_m", "path_width_m", "path_length_m", "stations_file", "keep_off", "yaw_jitter_deg",
-	"place_jitter_m", "height_jitter"]
-const AREA_KEYS: Array[String] = ["floor_area", "fill", "face_m", "spacing_m", "optional"]
-const FILLS: Array[String] = ["far_first", "near_first"]
 const SHAPES: Array[String] = ["box", "cylinder", "sphere", "capsule"]
 ## In this order; the shader is told a vertex's part by its index.
 const PARTS: Array[String] = ["upper", "thigh", "shin", "stool"]
@@ -54,6 +50,10 @@ const ROLE_DARK_PAINT: String = "role_dark"
 const MAX_PAINTS: int = 7
 ## A piece's paint index for `ROLE_DARK_PAINT`; `ROLE_PAINT`'s is `MAX_PAINTS`.
 const ROLE_DARK: int = MAX_PAINTS + 1
+## The colour of the miner's rank, and its paint index.
+const RANK_PAINT: String = "rank"
+const RANK: int = MAX_PAINTS + 2
+const OWN_PAINTS: Dictionary[String, int] = {ROLE_PAINT: MAX_PAINTS, ROLE_DARK_PAINT: ROLE_DARK, RANK_PAINT: RANK}
 const MAX_PIECES: int = 24
 const MAX_SEATS: int = 40
 const RANGES: Dictionary = {
@@ -79,6 +79,8 @@ var roles: Dictionary[String, Color] = {}
 var other_role: Color = Color.GRAY
 ## Each role's chest badge (#2539).
 var badges: HubTavernBadges = HubTavernBadges.new()
+## Each rank's bars (#2593).
+var ranks: HubTavernRanks = HubTavernRanks.new()
 ## Each {"position": Vector2 (x, z), "face": prop id, "seat": metres}.
 var seats: Array[Dictionary] = []
 ## `standing` as read, numbers as floats, points as Vector2 and rects as Rect2.
@@ -110,9 +112,11 @@ static func parse(text: String) -> HubTavernCrowdSpec:
 	if spec.error == "":
 		spec.error = spec.badges.read(data["badges"], spec)
 	if spec.error == "":
+		spec.error = spec.ranks.read(data["ranks"], spec)
+	if spec.error == "":
 		spec.error = spec._read_seats(data["seats"])
 	if spec.error == "":
-		spec.error = spec._read_standing(data["standing"])
+		spec.error = HubTavernStandingSpec.read(data["standing"], spec.standing)
 	if spec.error == "":
 		spec.error = MinerLook.check_number("min_places", data["min_places"], RANGES["min_places"])
 		spec.min_places = int(data["min_places"]) if spec.error == "" else 0
@@ -127,11 +131,11 @@ func role_color(role: String) -> Color:
 	return roles.get(role, other_role)
 
 
-## A figure's instance custom data for a miner of `role` on a seat `seat`
-## metres high (0 standing): its role colour, and its seat with its badge's
-## number (`HubTavernBadges.pack`).
-func custom(role: String, seat: float) -> Color:
-	return Color(role_color(role), HubTavernBadges.pack(seat, badges.number(role)))
+## A figure's instance custom data for a miner of `role` and `rank` (0 for none)
+## on a seat `seat` metres high (0 standing): its role colour, and its seat with
+## its badge's number and its rank (`HubTavernBadges.pack`).
+func custom(role: String, seat: float, rank: int = 0) -> Color:
+	return Color(role_color(role), HubTavernBadges.pack(seat, badges.number(role), ranks.shown(rank)))
 
 
 func _read_figure(raw: Variant) -> String:
@@ -152,8 +156,8 @@ func _read_figure(raw: Variant) -> String:
 		var color: Variant = MinerLook.parse_color("figure.paints.%s" % paint, raw["paints"][paint])
 		if color is String:
 			return color
-		if str(paint) == ROLE_PAINT or str(paint) == ROLE_DARK_PAINT:
-			return "\"figure.paints\" may not name \"%s\": it is the miner's role colour" % paint
+		if OWN_PAINTS.has(str(paint)):
+			return "\"figure.paints\" may not name \"%s\": it is the miner's own colour" % paint
 		paint_names.append(str(paint))
 		paints.append(color)
 	if typeof(raw["pieces"]) != TYPE_ARRAY or (raw["pieces"] as Array).is_empty() or (raw["pieces"] as Array).size() > MAX_PIECES:
@@ -176,9 +180,8 @@ func piece(raw: Variant, field: String) -> Variant:
 	if not PARTS.has(str(raw["part"])):
 		return "\"%spart\" must be one of %s" % [field, PARTS]
 	var paint: String = str(raw["paint"])
-	if paint != ROLE_PAINT and paint != ROLE_DARK_PAINT and not paint_names.has(paint):
-		return "\"%spaint\" is \"%s\", not one of figure.paints, \"%s\" or \"%s\"" % [field, paint, ROLE_PAINT,
-			ROLE_DARK_PAINT]
+	if not OWN_PAINTS.has(paint) and not paint_names.has(paint):
+		return "\"%spaint\" is \"%s\", not one of figure.paints or %s" % [field, paint, OWN_PAINTS.keys()]
 	var size: Variant = _vector3(raw["size_m"], field + "size_m")
 	if size is String:
 		return size
@@ -186,7 +189,7 @@ func piece(raw: Variant, field: String) -> Variant:
 	if centre is String:
 		return centre
 	return {"shape": str(raw["shape"]), "size": size, "centre": centre, "part": PARTS.find(str(raw["part"])),
-		"paint": MAX_PAINTS if paint == ROLE_PAINT else ROLE_DARK if paint == ROLE_DARK_PAINT else paint_names.find(paint)}
+		"paint": OWN_PAINTS.get(paint, paint_names.find(paint))}
 
 
 func _read_roles(raw: Variant, other: Variant) -> String:
@@ -217,59 +220,6 @@ func _read_seats(raw: Variant) -> String:
 		if at is String:
 			return at
 		seats.append({"position": at, "face": str(raw[i]["face"]), "seat": float(raw[i]["seat_m"])})
-	return ""
-
-
-func _read_standing(raw: Variant) -> String:
-	var problem: String = _unknown_or_missing(raw, STANDING_KEYS, "standing.")
-	if problem != "":
-		return problem
-	for key: String in ["spacing_m", "edge_m", "prop_clear_m", "seat_clear_m", "yaw_jitter_deg", "place_jitter_m", "height_jitter",
-			"keep_clear_m", "path_width_m", "path_length_m"]:
-		problem = MinerLook.check_number("standing." + key, raw[key], RANGES[key])
-		if problem != "":
-			return problem
-		standing[key] = float(raw[key])
-	var from: Variant = _point(raw["from_m"], "standing.from_m")
-	if from is String:
-		return from
-	standing["from"] = from
-	if typeof(raw["gather_around"]) != TYPE_ARRAY or (raw["gather_around"] as Array).is_empty():
-		return "\"standing.gather_around\" must be a list of prop ids"
-	standing["gather_around"] = (raw["gather_around"] as Array).map(func(id: Variant) -> String: return str(id))
-	if typeof(raw["stations_file"]) != TYPE_STRING or not str(raw["stations_file"]).begins_with("res://"):
-		return "\"standing.stations_file\" must be a res:// path to the stations' places"
-	standing["stations_file"] = str(raw["stations_file"])
-	if typeof(raw["keep_off"]) != TYPE_ARRAY:
-		return "\"standing.keep_off\" must be a list of prop or detail id prefixes"
-	standing["keep_off"] = (raw["keep_off"] as Array).map(func(id: Variant) -> String: return str(id))
-	if typeof(raw["areas"]) != TYPE_ARRAY or (raw["areas"] as Array).is_empty():
-		return "\"standing.areas\" must be a list of floor areas"
-	var areas: Array[Dictionary] = []
-	for i: int in (raw["areas"] as Array).size():
-		var field: String = "standing.areas[%d]." % i
-		var entry: Variant = raw["areas"][i]
-		if typeof(entry) != TYPE_DICTIONARY or not entry.has("floor_area") or not entry.has("fill"):
-			return "\"%s\" must be {\"floor_area\", \"fill\"}" % field.trim_suffix(".")
-		for key: Variant in entry:
-			if not AREA_KEYS.has(str(key)):
-				return "\"%s%s\" is not a key it knows" % [field, key]
-		if not FILLS.has(str(entry["fill"])):
-			return "\"%sfill\" must be one of %s" % [field, FILLS]
-		var area: Dictionary = {"floor_area": str(entry["floor_area"]), "fill": str(entry["fill"]),
-			"optional": entry.get("optional", false) == true}
-		if entry.has("face_m"):
-			var face: Variant = _point(entry["face_m"], field + "face_m")
-			if face is String:
-				return face
-			area["face"] = face
-		if entry.has("spacing_m"):
-			problem = MinerLook.check_number(field + "spacing_m", entry["spacing_m"], RANGES["spacing_m"])
-			if problem != "":
-				return problem
-			area["spacing"] = float(entry["spacing_m"])
-		areas.append(area)
-	standing["areas"] = areas
 	return ""
 
 

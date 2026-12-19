@@ -158,5 +158,12 @@ func test_roles_of_lists_the_crew_in_order_without_touching_it() -> String:
 	for i: int in 3:
 		if roles[i] != String(profile.crew[i][Profile.CREW_ROLE]):
 			return "role %d is %s, the crew's is %s" % [i, roles[i], profile.crew[i][Profile.CREW_ROLE]]
+	var ranks: Array[int] = CrewRoster.ranks_of(profile)
+	if ranks != [1, 1, 1] or not CrewRoster.ranks_of(null).is_empty():
+		return "three miners of a first level have ranks %s" % [ranks]
+	profile.crew[1][Profile.CREW_RANK] = 3
+	if CrewRoster.ranks_of(profile) != [1, 3, 1]:
+		return "ranks %s are not in crew order" % [CrewRoster.ranks_of(profile)]
+	profile.crew[1][Profile.CREW_RANK] = 1
 	roles.clear()
 	return "" if profile.to_json() == before else "changing the list changed the profile"
