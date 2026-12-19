@@ -12,7 +12,8 @@ extends RefCounted
 ## a level's own (`SceneLights`, the reactor's), or every light of a frame. A
 ## hidden light is not counted, nor one the `LightBudget` holds dark (#2634); any
 ## other shown one is, even at zero energy, since the renderer still works it
-## out (measured for #2622).
+## out (measured for #2622). A light whose cull mask leaves the piece's layer out
+## is not: the cockpit's lamp on every wall (#2621).
 ##
 ## `LevelView` does not cut its walls along light ranges, as `TestTunnel` does:
 ## the only light a generated mine has of its own is the reactor's, and every
@@ -50,9 +51,11 @@ static func touches(a: AABB, b: AABB) -> bool:
 ## for; -1 for a box that draws no walls, so it is not taken for an unlit piece.
 static func lights_per_piece(view: LevelView, lights: Array[Light3D]) -> PackedInt32Array:
 	var light_boxes: Array[AABB] = []
+	var masks: PackedInt64Array = PackedInt64Array()
 	for light: Light3D in lights:
 		if LightBudgetDraw.drawn(light):
 			light_boxes.append(range_box(light))
+			masks.append(light.light_cull_mask)
 	var counts: PackedInt32Array = PackedInt32Array()
 	for index: int in view.box_count():
 		var piece: MeshInstance3D = view.walls_of(index)
@@ -61,8 +64,8 @@ static func lights_per_piece(view: LevelView, lights: Array[Light3D]) -> PackedI
 			continue
 		var box: AABB = piece_box(piece)
 		var count: int = 0
-		for light_box: AABB in light_boxes:
-			if touches(light_box, box):
+		for i: int in light_boxes.size():
+			if masks[i] & piece.layers != 0 and touches(light_boxes[i], box):
 				count += 1
 		counts.append(count)
 	return counts

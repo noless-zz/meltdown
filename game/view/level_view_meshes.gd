@@ -74,6 +74,7 @@ static func walls(node_name: String, lists: Array[Array], materials: Array[Mater
 		bake: AmbientBake = null) -> MeshInstance3D:
 	var instance: MeshInstance3D = MeshInstance3D.new()
 	instance.name = node_name
+	instance.layers = LevelView.WALLS_LAYER_BIT
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mesh: ArrayMesh = ArrayMesh.new()
 	for index: int in lists.size():
@@ -113,6 +114,7 @@ static func bevels(bevels: Array[Dictionary], material: Material, bake: AmbientB
 		strips: Array[Dictionary] = [], strip_color: Color = Color.BLACK) -> MeshInstance3D:
 	var instance: MeshInstance3D = MeshInstance3D.new()
 	instance.name = LevelView.BEVELS_NAME
+	instance.layers = LevelView.WALLS_LAYER_BIT
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if bevels.is_empty() and strips.is_empty():
 		return instance

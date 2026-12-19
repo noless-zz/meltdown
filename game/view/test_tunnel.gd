@@ -201,6 +201,7 @@ func _add_shell_box(parent: Node3D, box_name: String, size: Vector3, at: Vector3
 	mesh.material = material
 	var box: MeshInstance3D = MeshInstance3D.new()
 	box.name = box_name
+	box.layers = LevelView.WALLS_LAYER_BIT  # As a level's walls (#2621).
 	box.mesh = mesh
 	box.position = at
 	parent.add_child(box)
