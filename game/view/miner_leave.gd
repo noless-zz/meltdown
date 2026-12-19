@@ -86,14 +86,15 @@ func look() -> Dictionary:
 ## Starts a leaving for every `MINER_RESCUED` in `events`. `markers` are the
 ## view's miner markers as last drawn, by index in `MinerRescue.trapped`
 ## before the rescue, to record how far the leaving starts from the marker.
-func feed(events: Array[SimEvent], markers: Array[Node3D]) -> void:
+## A miner rescued by `own_ship`, the local ship, flies into it (#2698).
+func feed(events: Array[SimEvent], markers: Array[Node3D], own_ship: int) -> void:
 	for event: SimEvent in events:
 		if event.kind != SimEvent.Kind.MINER_RESCUED:
 			continue
 		var index: int = int(event.magnitude)
 		if index >= 0 and index < markers.size() and markers[index].visible:
 			largest_offset_m = maxf(largest_offset_m, markers[index].position.distance_to(event.vector))
-		start(event.vector, event.ship == 0)
+		start(event.vector, event.ship == own_ship)
 
 
 ## Starts one leaving from `at`, into the local ship when `into_ship`. It

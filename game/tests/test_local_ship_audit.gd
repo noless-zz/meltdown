@@ -1,10 +1,11 @@
 extends RefCounted
 
-## Lists the view and xr code that takes ship 0 for the local ship (#2697,
-## MP-1, MP-2). Ship 0 is the local ship only in solo play and for a co-op
-## host, so each such line makes a joiner feel, see or hear the host's events
-## instead of their own. The lines found today wait on #2698; a new one fails
-## here, and so does a listed one that is gone, so the fix updates the list.
+## The view and xr code must not take ship 0 for the local ship (#2697,
+## #2698, MP-1, MP-2). Ship 0 is the local ship only in solo play and for a
+## co-op host, so such a line makes a joiner feel, see or hear the host's
+## events instead of their own. Code names the local ship by
+## `LocalSession.own_ship`; a line testing against ship 0 fails here unless it
+## is listed with the reason it is right.
 
 ## The layers that decide what the local pilot sees, hears and feels: the
 ## scene scripts at the project root, `view/` and `xr/`. The simulation,
@@ -13,18 +14,10 @@ const ROOTS: Array[String] = ["res://", "res://view", "res://xr"]
 const PATTERNS: Array[String] = [
 	"\\.ship\\s*[=!]=\\s*0\\b",  # An event or record tested against ship 0.
 	"feed\\([^)]*,\\s*0\\s*,",  # A cue fed with ship 0 as its ship.
-	"FELT_SHIP: int = 0",  # The ship `TickFeel` feeds.
 ]
-## "file: line" for each line found today, with the issue that fixes it.
-const KNOWN: Dictionary[String, int] = {
-	"res://combat_hit_cues.gd: for side: String in flash.feed(events, 0, ship.orientation, ship.shield, ship.hull):": 2698,
-	"res://combat_hit_cues.gd: if event.ship == 0 and event.kind == SimEvent.Kind.SHIP_HIT:": 2698,
-	"res://combat_hit_cues.gd: if event.ship == 0 and event.kind == SimEvent.Kind.SALVAGE_COLLECTED:": 2698,
-	"res://combat_hit_cues.gd: if event.ship == 0 and event.kind == SimEvent.Kind.WALL_IMPACT \\": 2698,
-	"res://tick_feel.gd: const FELT_SHIP: int = 0": 2698,
-	"res://view/miner_leave.gd: start(event.vector, event.ship == 0)": 2698,
-	"res://view/component_view.gd: if event.ship == 0 and event.kind == SimEvent.Kind.COMPONENT_COLLECTED:": 2698,
-}
+## "file: line" for a line that rightly names ship 0, with the issue that says
+## why. None today.
+const KNOWN: Dictionary[String, int] = {}
 
 
 ## "file: line" for every line of the scripts under ROOTS (each root's own

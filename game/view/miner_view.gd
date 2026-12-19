@@ -90,9 +90,10 @@ func load_look(path: String = DEFAULT_LOOK_FILE) -> String:
 
 
 ## Takes in the copies of one advance's events: each rescued miner starts
-## boarding from where its marker was drawn (#1375).
-func feed(events: Array[SimEvent]) -> void:
-	leave.feed(events, _markers)
+## boarding from where its marker was drawn (#1375), into the local ship,
+## `own_ship`, when it rescued the miner (#2698).
+func feed(events: Array[SimEvent], own_ship: int) -> void:
+	leave.feed(events, _markers, own_ship)
 
 
 ## Draws a marker per miner of `rescue.trapped`, its ring filled by how long a

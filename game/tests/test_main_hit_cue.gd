@@ -105,7 +105,7 @@ func test_the_cue_writes_no_simulation_state() -> String:
 	for frame: int in 40:
 		if frame % 10 == 0:
 			var session_now: LocalSession = main.get("session")
-			combat.feed_events(hit, session_now.current_ship(), false)
+			combat.feed_events(hit, session_now.current_ship(), session_now.own_ship, false)
 		main.call("apply_controls", ControllerSampler.idle_values())
 		main.call("advance_frame", FRAME)
 	var session: LocalSession = main.get("session")

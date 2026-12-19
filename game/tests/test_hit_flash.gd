@@ -206,7 +206,7 @@ func test_combat_wiring_cues_each_hit_and_each_pickup_on_the_local_ship() -> Str
 		SimEvent.new(SimEvent.Kind.SALVAGE_COLLECTED, 0, 0.0, Vector3.ZERO),
 		SimEvent.new(SimEvent.Kind.SALVAGE_COLLECTED, 1, 0.0, Vector3.ZERO),
 	]
-	combat.feed_events(events, ship, false)
+	combat.feed_events(events, ship, 0, false)
 	var spec: HapticsSpec = HapticsSpec.load_file()
 	var hit_s: float = spec.pulse_for(HapticsSpec.SHIP_HIT)["duration_s"]
 	var pickup_s: float = spec.pulse_for(HapticsSpec.SALVAGE_PICKUP)["duration_s"]

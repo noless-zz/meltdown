@@ -22,8 +22,8 @@ func test_a_pickup_gives_exactly_one_mark() -> String:
 	taken.component = "cell_salts"
 	var others: SimEvent = SimEvent.new(SimEvent.Kind.COMPONENT_COLLECTED, 1, 0.0, Vector3(3, 0, -4))
 	others.component = "cell_salts"
-	view.feed([taken, others] as Array[SimEvent])
-	view.feed([] as Array[SimEvent])
+	view.feed([taken, others] as Array[SimEvent], 0)
+	view.feed([] as Array[SimEvent], 0)
 	var started: int = view.marks.started_count
 	view.free()
 	if started != 1:

@@ -213,17 +213,17 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	ViewPartTimes.lap(&"sound")
 
 
-## Takes in the events of one session advance and `ship`, the local ship (0)
-## after it, a session copy (#618): `CombatHitCues` flashes and pulses for
+## Takes in the events of one session advance and `ship`, the local ship
+## after it, a session copy (#618), whose index is `own_ship` (#2698): `CombatHitCues` flashes and pulses for
 ## them. Taken heaps and rescued miners show (#1375). Each alarm chime's
 ## meaning shows on the console's Alarm read-out (#2540).
 ## Call it after every advance, so a frame split for a snap loses no event.
-func feed_events(events: Array[SimEvent], ship: ShipState, xr_running: bool) -> void:
+func feed_events(events: Array[SimEvent], ship: ShipState, own_ship: int, xr_running: bool) -> void:
 	console_cues.hear(events)
 	if component_view != null:
-		component_view.feed(events)
-		miner_view.feed(events)
-	CombatHitCues.feed(events, ship, xr_running, hit_flash, hit_haptics)
+		component_view.feed(events, own_ship)
+		miner_view.feed(events, own_ship)
+	CombatHitCues.feed(events, ship, own_ship, xr_running, hit_flash, hit_haptics)
 
 
 ## The slot popup's step on one frame's mapped `input` (#1263): `values` are

@@ -69,7 +69,7 @@ func test_a_heap_the_local_ship_takes_leaves_a_mark_where_it_lay_in_its_colour()
 	var view: ComponentView = _view_with_heap(at)
 	var event: SimEvent = _collected(0, "cell_salts", at)
 	var before: String = str(event)
-	view.feed([event] as Array[SimEvent])
+	view.feed([event] as Array[SimEvent], 0)
 	view.show_heaps(Sim.new(1, 1), 0.0, Vector3(0, 0, 0))
 	var marks: PickupMarks = view.marks
 	var problem: String = ""
@@ -92,7 +92,7 @@ func test_another_ships_pickup_and_other_events_leave_no_mark() -> String:
 	var events: Array[SimEvent] = [_collected(1, "cell_salts", Vector3.ZERO),
 		SimEvent.new(SimEvent.Kind.SALVAGE_COLLECTED, 0, 1.0, Vector3.ZERO),
 		SimEvent.new(SimEvent.Kind.MINER_RESCUED, 0, 0.0, Vector3.ZERO)]
-	view.feed(events)
+	view.feed(events, 0)
 	view.show_heaps(Sim.new(1, 1), 0.0)
 	var started: int = view.marks.started_count
 	view.free()

@@ -93,8 +93,8 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 static func end_one_tick_if_flown(main: MainScene) -> void:
 	ViewPartTimes.lap(&"session_copies")  # Without the ticks, the report's simulation part (`skip`, #2654).
 	var session: LocalSession = main.session
-	TickFeel.feed(session.frame_events(), session.current_ship(), main.comfort.shaking, main.combat,
-		main._xr_running)  # #618, #2697.
+	TickFeel.feed(session.frame_events(), session.current_ship(), session.own_ship, main.comfort.shaking,
+		main.combat, main._xr_running)  # #618, #2697, #2698.
 	if main.comfort.end_one_tick_if_flown(session.ticks_last_advance):
 		main.reset_hold.reset_flown()
 		main.head_recentre.request()
