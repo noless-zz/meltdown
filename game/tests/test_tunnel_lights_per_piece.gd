@@ -1,10 +1,13 @@
 extends RefCounted
 
-## The test tunnel's walls are cut so that no wall pixel pays for a tunnel
-## light out of its reach (#2377, PRF-2, GFX-1). The renderer lights a mesh
-## with every light whose range box touches the mesh's box, and each of those
-## lights is worked out on every pixel of it. These tests pin the count per
-## piece, and that the cut changes no light a wall pixel actually receives.
+## The test tunnel's walls are cut so that a light costs only the stretch of
+## wall it is in (#2377, PRF-2, GFX-1). The renderer lights a mesh with every
+## light whose range box touches the mesh's box, and each of those lights is
+## worked out on every pixel of it. The tunnel has no lamps of its own since
+## #2730; the lights that move through it (shots, flares) still pay by this.
+
+## The longest stretch one light down the tunnel may cost.
+const MAX_PIECE_M: float = 10.0
 
 
 func _built() -> TestTunnel:
@@ -28,53 +31,12 @@ func _box_of(piece: MeshInstance3D) -> AABB:
 	return AABB(piece.position - size / 2.0, size)
 
 
-func _lights(tunnel: TestTunnel) -> Array[OmniLight3D]:
-	var lights: Array[OmniLight3D] = []
-	for child: Node in tunnel.get_node("Lights").get_children():
-		lights.append(child as OmniLight3D)
-	return lights
-
-
-## Touching counts: stricter than the renderer, so the count is never low.
-func _touches(light: OmniLight3D, box: AABB) -> bool:
-	var reach: Vector3 = Vector3.ONE * light.omni_range
-	var light_box: AABB = AABB(light.position - reach, reach * 2.0)
-	for axis: int in 3:
-		if light_box.position[axis] > box.end[axis] or box.position[axis] > light_box.end[axis]:
-			return false
-	return true
-
-
-func test_no_wall_piece_is_lit_by_more_than_two_tunnel_lights() -> String:
-	var tunnel: TestTunnel = _built()
-	var result: String = ""
-	var pieces: Array[MeshInstance3D] = _wall_pieces(tunnel)
-	if pieces.size() < 6:
-		result = "only %d wall pieces" % pieces.size()
-	for piece: MeshInstance3D in pieces:
-		var count: int = 0
-		for light: OmniLight3D in _lights(tunnel):
-			if _touches(light, _box_of(piece)):
-				count += 1
-		if result == "" and count > TestTunnel.MAX_TUNNEL_LIGHTS_PER_PIECE:
-			result = "%s is lit by %d tunnel lights, at most %d" % [piece.name, count, TestTunnel.MAX_TUNNEL_LIGHTS_PER_PIECE]
-	if result == "" and TestTunnel.MAX_TUNNEL_LIGHTS_PER_PIECE > 2:
-		result = "the limit rose to %d" % TestTunnel.MAX_TUNNEL_LIGHTS_PER_PIECE
-	tunnel.free()
-	return result
-
-
-func test_a_light_left_off_a_piece_cannot_reach_any_of_it() -> String:
+func test_no_wall_piece_is_as_long_as_the_tunnel() -> String:
 	var tunnel: TestTunnel = _built()
 	var result: String = ""
 	for piece: MeshInstance3D in _wall_pieces(tunnel):
-		var box: AABB = _box_of(piece)
-		for light: OmniLight3D in _lights(tunnel):
-			if _touches(light, box):
-				continue
-			var nearest: Vector3 = light.position.clamp(box.position, box.end)
-			if result == "" and light.position.distance_to(nearest) < light.omni_range:
-				result = "%s loses %s, which reaches it" % [piece.name, light.name]
+		if result == "" and _box_of(piece).size.z > MAX_PIECE_M:
+			result = "%s is %.1f m long, at most %.1f" % [piece.name, _box_of(piece).size.z, MAX_PIECE_M]
 	tunnel.free()
 	return result
 
@@ -99,18 +61,5 @@ func test_the_pieces_run_the_whole_tunnel_without_gaps() -> String:
 			result = "%s stops at z %.3f" % [base, at]
 		if result == "" and spans.size() < 2:
 			result = "%s is not cut" % base
-	tunnel.free()
-	return result
-
-
-func test_the_lights_reach_as_far_as_the_cuts_assume() -> String:
-	var tunnel: TestTunnel = _built()
-	var result: String = ""
-	var lights: Array[OmniLight3D] = _lights(tunnel)
-	if lights.size() != TestTunnel.LIGHT_POSITIONS_Z.size():
-		result = "%d tunnel lights" % lights.size()
-	for light: OmniLight3D in lights:
-		if result == "" and light.omni_range != TestTunnel.LIGHT_RANGE:
-			result = "%s reaches %.2f m, the cuts assume %.2f" % [light.name, light.omni_range, TestTunnel.LIGHT_RANGE]
 	tunnel.free()
 	return result

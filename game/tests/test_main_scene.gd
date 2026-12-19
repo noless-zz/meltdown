@@ -37,19 +37,18 @@ func test_main_scene_has_rig_and_tunnel() -> String:
 	return ""
 
 
-func test_tunnel_builds_lights_and_markers() -> String:
+func test_tunnel_builds_strips_and_markers() -> String:
 	var tunnel: Node = _instantiate("res://view/test_tunnel.tscn")
 	if tunnel == null:
 		return "test_tunnel.tscn did not load"
 	tunnel.call("build")
-	var lights: Node = tunnel.get_node_or_null("Lights")
+	var has_strips: bool = tunnel.get_node_or_null(TestTunnel.STRIPS_NAME) != null
 	var markers: Node = tunnel.get_node_or_null("Markers")
-	var light_count: int = lights.get_child_count() if lights != null else 0
 	var marker_count: int = markers.get_child_count() if markers != null else 0
 	var has_shell: bool = tunnel.get_node_or_null("Shell/Floor") != null
 	tunnel.free()
-	if light_count < 3:
-		return "expected at least 3 lights, found %d" % light_count
+	if not has_strips:
+		return "the tunnel has no guide strips"
 	if marker_count != 3:
 		return "expected 3 distance markers, found %d" % marker_count
 	if not has_shell:
