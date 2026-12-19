@@ -9,7 +9,8 @@ extends RefCounted
 ## After the replay the ship is lost and the end screen's restart pressed, as
 ## the `hub_room` check does, so the hub opens in the home base room. From then
 ## until the stations' opening walk is done the room's cover must be full and
-## the docking scene playing; the scene must last its `min_seconds`; then the
+## the docking scene playing, its hangar's port open with rock all over it
+## behind the doors (`AcceptanceOpenPort`, #2723); the scene must last its `min_seconds`; then the
 ## room fades in and the scene ends. On every fully covered frame the bay's
 ## doors, clamps and cradle must be drawn, and once the cover starts to clear
 ## they must stand at their end places with the doors shut
@@ -77,6 +78,12 @@ static func _judge_arrival(step: AcceptanceStep, runner: AcceptanceRunner, hub: 
 	measurements["still"] = motion.still
 	if not launch.docking():
 		return [AcceptanceReport.RESULT_FAIL, "the docking scene is not playing as the base opens"]
+	var pieces: Array[MeshInstance3D] = launch.dock.hangar_pieces()
+	var blocked: String = AcceptanceOpenPort.walls(pieces, launch.dock.hangar_look)
+	if blocked == "":
+		blocked = AcceptanceOpenPort.rock(pieces, launch.dock.hangar_look)
+	if blocked != "":
+		return [AcceptanceReport.RESULT_FAIL, blocked]
 	measurements["screenshot_start"] = ROOM_CHECK._screenshot(runner, "%s_dock_start" % step.id)
 	var mid: int = ceili(motion.min_seconds * 0.5 / FRAME)
 	var walk_frames: int = 0

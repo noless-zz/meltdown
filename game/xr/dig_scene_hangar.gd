@@ -22,6 +22,10 @@ const SKIN_TARGETS: Dictionary[String, String] = {
 	"Front": Skins.BASE_WALLS_TARGET,
 }
 const KIND_META: StringName = &"hangar_piece"
+## How far back the seam plate is pushed in the sort. No piece tests depth, so
+## the farther centre is drawn first, and from a raised head the lowest rock
+## strip's centre is farther off than the seam's: the seam would hide it (#2723).
+const SEAM_BEHIND_M: float = 10.0
 
 
 ## Builds the hangar under `parent` from the dig look `look`, each piece drawn
@@ -51,7 +55,7 @@ static func build(parent: Node3D, look: Dictionary, material: Callable, layers: 
 	for sign_x: float in [-1.0, 1.0]:
 		add.call("Front", Vector3(side_w, height, 0.1), Vector3(sign_x * (port_w + side_w * 0.5), mid_y, port_z), wall)
 	add.call("Front", Vector3(port_w * 2.0, roof_y - port_h, 0.1), Vector3(0.0, (roof_y + port_h) * 0.5, port_z), wall)
-	add.call("Front", Vector3(port_w * 2.0, port_h - floor_y, 0.1), Vector3(0.0, (floor_y - port_h) * 0.5, port_z), wall)
+	add.call("Front", Vector3(port_w * 2.0, -port_h - floor_y, 0.1), Vector3(0.0, (floor_y - port_h) * 0.5, port_z), wall)
 	var frame: StandardMaterial3D = material.call(look["frame_color"])
 	for sign_x: float in [-1.0, 1.0]:
 		add.call("Frame", Vector3(0.08, port_h * 2.0 + 0.16, 0.12), Vector3(sign_x * (port_w + 0.04), 0.0, port_z + 0.05), frame)
@@ -59,6 +63,7 @@ static func build(parent: Node3D, look: Dictionary, material: Callable, layers: 
 		add.call("Frame", Vector3(port_w * 2.0 + 0.16, 0.08, 0.12), Vector3(0.0, sign_y * (port_h + 0.04), port_z + 0.05), frame)
 	var rock_z: float = port_z - float(look["rock_behind_m"])
 	add.call("Seam", Vector3(port_w * 4.0, port_h * 4.0, 0.05), Vector3(0.0, 0.0, rock_z - 0.3), material.call(look["seam_color"]))
+	built[-1].sorting_offset = -SEAM_BEHIND_M
 	var rock: StandardMaterial3D = material.call(look["rock_color"])
 	var spacing: float = float(look["rock_spacing_m"])
 	for i: int in int(look["rock_strip_count"]):

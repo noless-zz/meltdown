@@ -75,6 +75,9 @@ static func load_file(path: String) -> Dictionary:
 		return _fallback("%s: arrive_seconds and stop_seconds run past min_seconds" % path)
 	if float(values["port_half_width_m"]) >= float(values["hangar_half_width_m"]):
 		return _fallback("%s: the port is wider than the hangar" % path)
+	# The front wall's panels over and under the port fill what is left (#2723).
+	if float(values["port_half_height_m"]) >= minf(-float(values["floor_y_m"]), float(values["roof_y_m"])):
+		return _fallback("%s: the port is taller than the hangar" % path)
 	var progress: Dictionary = ShaftPanelProgress.parse(values.get("progress"))
 	if progress.has("error"):
 		return _fallback("%s: %s" % [path, progress["error"]])
