@@ -18,7 +18,7 @@ func test_the_check_is_registered_and_the_step_is_in_the_base_part() -> String:
 		return "no check file judges %s: %s" % [CHECK.CHECK, AcceptanceCheckFiles.problem()]
 	if not FileAccess.get_file_as_string(PART_PATH).contains("\"id\": \"%s\"" % CHECK.CHECK):
 		return "%s has no step %s" % [PART_PATH, CHECK.CHECK]
-	return ""
+	return "" if AcceptanceCheckFiles.frame_work().has(CHECK.CHECK) else "the check opens the base in its judge (#2687)"
 
 
 func test_the_step_reads_the_board_from_the_seat_and_every_place() -> String:
@@ -40,6 +40,9 @@ func test_the_step_reads_the_board_from_the_seat_and_every_place() -> String:
 		elif problem == "" and DisplayServer.get_name() == "headless" \
 				and not str(measured["screenshot_seat"]).begins_with("skipped"):
 			problem = "a headless run claims a screenshot: %s" % measured["screenshot_seat"]
+		if problem == "" and DisplayServer.get_name() == "headless" \
+				and not str(runner.reports[0].steps[0]["message"]).contains("the pictures were not judged"):
+			problem = "the message hides that no picture was judged: %s" % runner.reports[0].steps[0]["message"]
 		if problem == "" and (runner.main.get("hub") as HubWiring).is_open():
 			problem = "the check left the hub open"
 	Step.new()._done(runner)
