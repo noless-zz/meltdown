@@ -8,12 +8,16 @@ extends Node
 ## a smaller rectangle of the eye picture, which is also the one shown. The
 ## viewport's own `scaling_3d_scale` is held at exactly 1.0, on or off: on the
 ## Quest a lower value magnified the picture (#1503, `RenderRegion`).
-## `OpenXRInterface.render_target_size_multiplier` is not used: it sizes the
-## swapchain when the session starts and does not follow later changes.
+## `OpenXRInterface.render_target_size_multiplier` is not used: every change
+## makes the headset's eye pictures anew (`FoveationSwapchain`).
 ##
 ## The headset's model picks the bounds (#2655, PLT-3, `RenderScaleTable`): the
 ## first headset frame is drawn at the ceiling, and the log names the model and
 ## the row in use.
+##
+## Held at 1.0 while foveation is on (#2758): the runtime's density map covers
+## the whole eye picture, sharpest at its middle, and the engine does not tell
+## it of the smaller rectangle, so the sharp part would sit off the view's.
 ##
 ## Only while the viewport renders to the headset (`use_xr`). In the flat
 ## build it does nothing and the scale stays 1.0. With the table off the whole
@@ -78,15 +82,21 @@ func tick(viewport: Viewport) -> void:
 		# The times read back start with the next frame; this one has none.
 		RenderingServer.viewport_set_measure_render_time(rid, true)
 		_measuring = rid
-		apply(viewport, controller.scale)  # A headset's ceiling holds from its first frame (PLT-3).
+		# A headset's ceiling holds from its first frame (PLT-3).
+		apply(viewport, 1.0 if is_held(viewport) else controller.scale)
 		return
 	# Not TIME_PROCESS: it spans the draw and the wait for the display (#1509).
 	var cpu_ms: float = frame_times.read_cpu_ms(rid)
 	var gpu_ms: float = RenderFrameTimes.read_gpu_ms(rid)
 	var hz: float = refresh_hz()
-	var next_scale: float = controller.advance(cpu_ms, gpu_ms, hz)
+	var next_scale: float = 1.0 if is_held(viewport) else controller.advance(cpu_ms, gpu_ms, hz)
 	recent.add(cpu_ms, gpu_ms, in_use, hz)  # The scale this frame was drawn at.
 	apply(viewport, next_scale)
+
+
+## Whether foveation draws `viewport`, so its whole picture must be used.
+static func is_held(viewport: Viewport) -> bool:
+	return viewport.vrs_mode == Viewport.VRS_XR
 
 
 ## Draws `viewport` at `scale` when it renders to the headset; a flat viewport
