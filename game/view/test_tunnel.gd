@@ -11,13 +11,17 @@ extends Node3D
 ## Walls, fog and ambient light come from the same look file as every other
 ## level (`LevelLook`, #609), so the tunnel reads like the mines do.
 ##
+## It is lit the way a mine tunnel is (#2730, LGT-1): guide strips placed,
+## coloured and drawn by the mine's own code (`GuideLights`,
+## `LevelViewMeshes`) and the ambient the mine gives a tunnel this wide
+## (`AmbientBake`), all from the look file. It has no lamps and no light setting
+## of its own, so it cannot drift from the mine.
+##
 ## The long walls, floor and ceiling are cut across the tunnel into pieces
 ## (#2377, PRF-2): the renderer lights a mesh with every light whose range box
 ## touches it, and every wall pixel pays for each of those lights whether it is
-## in reach or not. One 30 m box per side took all three tunnel lights on every
-## pixel; cut just past the edge of each light's reach, no piece takes more
-## than `MAX_TUNNEL_LIGHTS_PER_PIECE`. A light adds nothing beyond its range,
-## so the walls look exactly as before.
+## in reach or not. Cut, a shot's light down the tunnel costs only the stretch
+## it is in, not the wall at the pilot's nose.
 
 const LENGTH: float = 30.0
 const WIDTH: float = 4.0
@@ -34,19 +38,12 @@ const MARKER_OFFSETS_X: Array[float] = [-0.5, 1.0, 0.0]
 # label sat about 34 degrees up from the start eye, outside the preset 1 and 2
 # windows (#249); farther labels stay above, where they already fit.
 const LABEL_BELOW_UNDER_M: float = 2.0
-const LIGHT_POSITIONS_Z: Array[float] = [-3.0, -12.0, -22.0]
-const LIGHT_RANGE: float = 9.0
-## A cut lies this far beyond the edge of a light's range box, so the next
-## piece neither touches the box nor shares a face with it.
-const CUT_MARGIN: float = 0.5
-## The most tunnel lights any shell piece is lit by (#2377).
-const MAX_TUNNEL_LIGHTS_PER_PIECE: int = 2
-const LIGHT_COLORS: Array[Color] = [
-	Color(1.0, 0.45, 0.3),
-	Color(0.3, 1.0, 0.6),
-	Color(0.35, 0.5, 1.0),
-]
+## How many equal pieces each long box is cut into (#2377).
+const LONG_PIECES: int = 4
+const STRIPS_NAME: String = "GuideStrips"
 
+## The guide light strips, as a level's (`LevelView.guide_lights`).
+var guide_lights: GuideLights = GuideLights.new()
 var _built: bool = false
 var _look: Dictionary = {}
 
@@ -71,15 +68,17 @@ func _process(delta: float) -> void:
 	ViewPartTimes.lap(&"test_tunnel")
 
 
-## Creates the tunnel once. Public so tests can build it outside the tree.
-func build() -> void:
+## Creates the tunnel once. Public so tests can build it outside the tree, and
+## under a `look` of their own; empty takes the mine's.
+func build(look: Dictionary = {}) -> void:
 	if _built:
 		return
 	_built = true
-	_look = LevelLook.load_or_fallback()
+	_look = LevelLook.load_or_fallback() if look.is_empty() else look
 	_add_environment()
 	_add_shell()
-	_add_lights()
+	_add_guide_strips()
+	_light_as_the_mine()
 	_add_markers()
 
 
@@ -112,32 +111,47 @@ func _add_shell() -> void:
 		_add_box(shell, "Stripe%d" % i, Vector3(WIDTH, 0.02, 0.2), Vector3(0.0, 0.01, z), stripe_color)
 
 
-func _add_lights() -> void:
-	var lights: Node3D = Node3D.new()
-	lights.name = "Lights"
-	add_child(lights)
-	for i: int in LIGHT_POSITIONS_Z.size():
-		var light: OmniLight3D = OmniLight3D.new()
-		light.name = "Light%d" % i
-		light.light_color = LIGHT_COLORS[i]
-		light.light_energy = 2.0
-		light.omni_range = LIGHT_RANGE
-		light.position = Vector3(0.0, HEIGHT - 0.5, LIGHT_POSITIONS_Z[i])
-		lights.add_child(light)
+## The strips the mine's rules give a level of this one box, in the mine's material.
+func _add_guide_strips() -> void:
+	guide_lights = GuideLights.for_look(_union(), _look, null)
+	if guide_lights.error != "":
+		push_warning("TestTunnel draws no guide lights; %s" % guide_lights.error)
+	var material: ShaderMaterial = LevelLookMaterials.bevel_material(_look)
+	guide_lights.use_in(material)
+	var none: Array[Dictionary] = []
+	var strips: MeshInstance3D = LevelViewMeshes.bevels(none, material, null, guide_lights.strips_of(0), guide_lights.color_of(0))
+	strips.name = STRIPS_NAME
+	add_child(strips)
 
 
-## Where the long boxes are cut, as z values from the near end to the far end:
-## just beyond each end of each light's range box, where that falls inside the
-## tunnel. Pieces run between consecutive values, the tunnel's ends included.
+## Gives every wall the ambient the mine bakes for a tunnel of this size. One box
+## blends into no other, so it is the same everywhere and needs no vertices.
+func _light_as_the_mine() -> void:
+	var baked: Dictionary = AmbientBake.for_look(_union(), _look, null)
+	if baked["error"] != "":
+		push_warning("TestTunnel uses the global ambient; %s" % baked["error"])
+	var bake: AmbientBake = baked["bake"]
+	if bake == null:
+		return
+	var ambient: Color = bake.ambients[0]
+	for node: Node in find_children("*", "MeshInstance3D", true, false):
+		var material: ShaderMaterial = (node as MeshInstance3D).get_active_material(0) as ShaderMaterial
+		if material != null:
+			material.set_shader_parameter("ambient_light", Vector3(ambient.r, ambient.g, ambient.b))
+
+
+## The tunnel as the mine's code takes a level: a union of its one box.
+static func _union() -> BoxUnion:
+	var boxes: Array[BoxBounds] = [interior_box()]
+	return BoxUnion.new(boxes)
+
+
+## Where the long boxes are cut, as z values from the near end to the far end,
+## the tunnel's ends included.
 static func shell_cuts() -> Array[float]:
-	var far_z: float = START_Z - LENGTH
-	var cuts: Array[float] = [START_Z, far_z]
-	for z: float in LIGHT_POSITIONS_Z:
-		for cut: float in [z + LIGHT_RANGE + CUT_MARGIN, z - LIGHT_RANGE - CUT_MARGIN]:
-			if cut < START_Z and cut > far_z and not cuts.has(cut):
-				cuts.append(cut)
-	cuts.sort()
-	cuts.reverse()
+	var cuts: Array[float] = []
+	for i: int in LONG_PIECES + 1:
+		cuts.append(START_Z - LENGTH * float(i) / float(LONG_PIECES))
 	return cuts
 
 
