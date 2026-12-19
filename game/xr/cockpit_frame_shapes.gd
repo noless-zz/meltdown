@@ -93,7 +93,8 @@ func _row(yaw_breaks: PackedFloat32Array, pitch_span: Vector2, distance: float, 
 
 
 ## Each pillar runs from the bottom of the ledge to the top of the rim, so the
-## shapes join into one frame round the window.
+## shapes join into one frame round the window. Its pieces are drawn tapered
+## (`CockpitGeometry.taper`), so each end is as wide as the one it meets (#2681).
 func _pillars() -> Array[Transform3D]:
 	var band: Vector2 = pillar_band()
 	if band == Vector2.ZERO:
@@ -105,8 +106,6 @@ func _pillars() -> Array[Transform3D]:
 	var pieces: Array[Transform3D] = []
 	for side: float in [-1.0, 1.0]:
 		for j: int in pitch_breaks.size() - 1:
-			var a: Vector2 = Vector2(minf(side * band.x, side * band.y), pitch_breaks[j])
-			var b: Vector2 = Vector2(maxf(side * band.x, side * band.y), pitch_breaks[j + 1])
-			var box: Transform3D = CockpitGeometry.cell_piece(a, b, spec.pillar_distance_m, spec.part_depth_m, OVERLAP)
-			pieces.append(CockpitGeometry.keep_out(box, true, CockpitGeometry.Edge.YAW, side, band.x))
+			pieces.append(CockpitGeometry.pillar_piece(side * band.x, side * band.y,
+				Vector2(pitch_breaks[j], pitch_breaks[j + 1]), spec.pillar_distance_m, spec.part_depth_m, OVERLAP))
 	return pieces

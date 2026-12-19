@@ -67,14 +67,54 @@ static func cell_piece(cell_a: Vector2, cell_b: Vector2, distance: float, depth:
 	return Transform3D(basis, direction(yaw, pitch) * (distance + depth * 0.5))
 
 
-## The corners of a unit piece placed by `placed`: eight for a box, four for
-## a flat quad.
-static func corners(placed: Transform3D, deep: bool) -> Array[Vector3]:
+## A box like `cell_piece`'s for a piece of a pillar (#2681), at its width
+## halfway along. Drawn with its `taper`, its edges nearest the eye lie in the
+## two upright planes through the eye at yaw `inner` and at the far side of the
+## band from `inner` to `outer` drawn `overlap` times wider. All pieces of a
+## pillar share those planes, so they meet with no step, and the window's edge
+## is one straight line, `CLEARANCE_DEG` beyond `inner`.
+static func pillar_piece(inner: float, outer: float, pitch_span: Vector2, distance: float,
+		depth: float, overlap: float) -> Transform3D:
+	var half: float = atan(tan(deg_to_rad(absf(outer - inner)) * 0.5) * overlap)
+	var yaw: float = inner + signf(outer - inner) * (CLEARANCE_DEG + rad_to_deg(half))
+	var pitch: float = (pitch_span.x + pitch_span.y) * 0.5
+	var width: float = 2.0 * distance * cos(deg_to_rad(pitch)) * tan(half)
+	var height: float = 2.0 * distance * tan(deg_to_rad(pitch_span.y - pitch_span.x) * 0.5) * overlap
+	var basis: Basis = facing_basis(yaw, pitch).scaled_local(Vector3(width, height, depth))
+	return Transform3D(basis, direction(yaw, pitch) * (distance + depth * 0.5))
+
+
+## How much wider the high end of the pillar box `placed` is than its low end,
+## as a share of its width halfway, on its front face (x) and its back (y). The
+## width follows how far ahead of the eye the front face is, which is less
+## toward the poles. The next piece meets the back face farther along it than
+## the front, as it lies farther from the eye, so the back tapers less.
+static func taper(placed: Transform3D) -> Vector2:
+	var low: Vector3 = placed * Vector3(0.0, -0.5, 0.5)
+	var high: Vector3 = placed * Vector3(0.0, 0.5, 0.5)
+	var low_ahead: float = Vector2(low.x, low.z).length()
+	var high_ahead: float = Vector2(high.x, high.z).length()
+	var front: float = 2.0 * (high_ahead - low_ahead) / (high_ahead + low_ahead)
+	var to_front: float = (placed * Vector3(0.0, 0.0, 0.5)).length()
+	var to_back: float = (placed * Vector3(0.0, 0.0, -0.5)).length()
+	return Vector2(front, front * to_front / to_back)
+
+
+## Where the surface shader draws the point `local` of a unit box whose taper
+## is `p_taper`, still in the box's own space.
+static func tapered(local: Vector3, p_taper: Vector2) -> Vector3:
+	var here: float = lerpf(p_taper.y, p_taper.x, local.z + 0.5)
+	return Vector3(local.x * (1.0 + here * local.y), local.y, local.z)
+
+
+## The corners of a unit piece placed by `placed`, as it is drawn with
+## `p_taper`: eight for a box, four for a flat quad.
+static func corners(placed: Transform3D, deep: bool, p_taper: Vector2 = Vector2.ZERO) -> Array[Vector3]:
 	var result: Array[Vector3] = []
 	for x: float in [-0.5, 0.5]:
 		for y: float in [-0.5, 0.5]:
 			for z: float in ([-0.5, 0.5] if deep else [0.0]):
-				result.append(placed * Vector3(x, y, z))
+				result.append(placed * tapered(Vector3(x, y, z), p_taper))
 	return result
 
 

@@ -51,6 +51,11 @@
 // along the rib cross the band, and a face shared with the next piece
 // (`joined_ends`, from `CockpitFrame`) has no edge.
 //
+// Since #2681 a pillar's pieces are tapered, so each is as wide at its ends as
+// the piece it meets: `INSTANCE_CUSTOM.zw` is how much wider the high end is
+// than the low one, in front and at the back (`CockpitGeometry.taper`). The pattern narrows with it. With
+// a taper of 0, as on every other part, the surface draws exactly as before.
+//
 // Not fogged: the cockpit is inside the ship, like the status panel.
 shader_type spatial;
 render_mode blend_mix, cull_disabled, fog_disabled, shadows_disabled;
@@ -88,7 +93,8 @@ uniform float plating_edge = 0.0;
 // data is the colour of the lamp it carries (`CockpitDash`).
 uniform bool instance_tint = false;
 // A rib's pieces carry in their custom data which of their ends, along the
-// axis `edge_axis` leaves out, meet the next piece: x the low end, y the high.
+// axis `edge_axis` leaves out, meet the next piece: x the low end, y the high;
+// and in z and w the piece's taper, front and back.
 uniform bool joined_ends = false;
 uniform bool skin_use_albedo = false;
 uniform bool skin_use_normal = false;
@@ -115,13 +121,19 @@ varying vec3 lamp;
 varying vec2 wear_offset;
 // `edge_axis` for this face: zero on a face shared with the next piece.
 varying flat vec2 face_edge_axis;
+// The piece's taper on the faces whose width it changes along `face_uv.y`.
+varying flat float face_taper;
 
 void vertex() {
 	// The instance's scale along each local axis is its size in metres.
 	vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	vec3 n = abs(NORMAL);
+	face_taper = 0.0;
+	float taper = joined_ends ? mix(INSTANCE_CUSTOM.w, INSTANCE_CUSTOM.z, VERTEX.z + 0.5) : 0.0;
+	float spread = 1.0 + taper * VERTEX.y;
 	if (n.z > 0.5) {
-		face_uv = VERTEX.xy + 0.5;
+		face_taper = taper;
+		face_uv = vec2(VERTEX.x * spread, VERTEX.y) + 0.5;
 		face_size = scale.xy;
 	} else if (n.x > 0.5) {
 		face_uv = VERTEX.zy + 0.5;
@@ -142,6 +154,14 @@ void vertex() {
 		float end = edge_axis.y > 0.5 ? NORMAL.x : NORMAL.y;
 		if ((end < -0.5 && INSTANCE_CUSTOM.x > 0.5) || (end > 0.5 && INSTANCE_CUSTOM.y > 0.5)) {
 			face_edge_axis = vec2(0.0);
+		}
+	}
+	if (taper != 0.0) {
+		VERTEX.x *= spread;
+		if (n.x > 0.5) {
+			// The side leans with the taper; divided by the scale, as the
+			// instance's matrix multiplies the normal by it.
+			NORMAL = vec3(NORMAL.x / scale.x, -0.5 * taper * scale.x / (scale.y * scale.y), 0.0);
 		}
 	}
 	// Each piece wears differently, so the cells do not repeat one patch.
@@ -188,15 +208,25 @@ void fragment() {
 	float detail = 1.0 - smoothstep(0.08, 0.2, pixel_m / pattern_scale_m);
 	float contrast = pattern_contrast * detail;
 
-	vec2 d = vec2(border_distance(face_uv.x, face_size.x, pattern_scale_m),
-		border_distance(face_uv.y, face_size.y, pattern_scale_m));
+	// `uv` and `size` follow a tapered face's own sides.
+	vec2 uv = face_uv;
+	vec2 size = face_size;
+	float spread = 1.0;
+	if (face_taper != 0.0) {
+		spread = 1.0 + face_taper * (face_uv.y - 0.5);
+		uv.x = (face_uv.x - 0.5) / spread + 0.5;
+		size.x *= spread;
+	}
+	// The panels are counted at the face's middle width, so none appears part way.
+	vec2 d = vec2(border_distance(uv.x, face_size.x, pattern_scale_m) * spread,
+		border_distance(uv.y, face_size.y, pattern_scale_m));
 	float bare_band = 0.0;
 	if (plating_edge > 0.0 && face_edge_axis != vec2(0.0)) {
-		vec2 to_edge = min(face_uv, 1.0 - face_uv) * face_size;
+		vec2 to_edge = min(uv, 1.0 - uv) * size;
 		float along = min(mix(1e3, to_edge.x, face_edge_axis.x), mix(1e3, to_edge.y, face_edge_axis.y));
 		// A rim or pillar can be narrower than two of the base's bands;
 		// it keeps a fifth of its width either side, not a bare face.
-		float across = min(mix(1e3, face_size.x, face_edge_axis.x), mix(1e3, face_size.y, face_edge_axis.y));
+		float across = min(mix(1e3, size.x, face_edge_axis.x), mix(1e3, size.y, face_edge_axis.y));
 		float band = min(PLATING_EDGE_M, 0.2 * across);
 		float blur = max(fwidth(along), 1e-4);
 		bare_band = 1.0 - smoothstep(band - blur, band + blur, along);
@@ -296,7 +326,7 @@ void fragment() {
 		}
 	}
 	if (edge_width_m > 0.0) {
-		vec2 from_edge = min(face_uv, 1.0 - face_uv) * face_size;
+		vec2 from_edge = min(uv, 1.0 - uv) * size;
 		float far_away = 1e3;
 		float nearest = min(mix(far_away, from_edge.x, face_edge_axis.x), mix(far_away, from_edge.y, face_edge_axis.y));
 		float edge = 1.0 - smoothstep(edge_width_m, edge_width_m + pixel_m, nearest);

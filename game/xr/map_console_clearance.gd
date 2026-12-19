@@ -31,9 +31,8 @@ static func problem(frame: CockpitFrame, centre: Vector3, edge_m: float) -> Stri
 		if ConsoleBoxes.shared(map, instrument.seen_rect()):
 			return "map %s overlaps %s plate" % [_text(map), instrument.id]
 	for part: String in PARTS:
-		var pieces: Array[Transform3D] = frame.instance_transforms(part)
-		for index: int in pieces.size():
-			if ConsoleBoxes.shared(map, piece_rect(pieces[index])):
+		for index: int in frame.instance_count(part):
+			if ConsoleBoxes.shared(map, corners_rect(frame.instance_corners(part, index))):
 				return "map %s overlaps %s piece %d" % [_text(map), part, index]
 	return ""
 
@@ -44,10 +43,9 @@ static func mount_problem(frame: CockpitFrame) -> String:
 	return problem(frame, mount.spot(), mount.size_m)
 
 
-## The yaw/pitch box, degrees, round the corners of a unit box placed by `placed`.
-static func piece_rect(placed: Transform3D) -> Rect2:
+## The yaw/pitch box, degrees, round `corners`.
+static func corners_rect(corners: Array[Vector3]) -> Rect2:
 	var rect: Rect2 = Rect2()
-	var corners: Array[Vector3] = CockpitGeometry.corners(placed, true)
 	for index: int in corners.size():
 		var seen: Vector2 = CockpitGeometry.yaw_pitch(corners[index])
 		rect = Rect2(seen, Vector2.ZERO) if index == 0 else rect.expand(seen)
