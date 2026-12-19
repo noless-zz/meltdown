@@ -51,6 +51,8 @@ func _init(spec: HubRoomSpec, places: HubPlaces, p_settings: BaseWalkSettings) -
 		blocks.add_ship(spec.ship, ShipLook.load_file().look, band)
 	if places != null and settings.console_half > 0.0:
 		for place: Dictionary in places.places:
+			if place["on_wall"]:
+				continue  # No console stands there (#2753).
 			blocks.add_square("console_%s" % place["station"], place["console"], settings.console_half)
 	block_ids = blocks.ids()
 

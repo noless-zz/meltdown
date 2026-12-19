@@ -6,7 +6,7 @@ extends RefCounted
 ## a still hand does not undo a stick step, and each station keeps its rows.
 
 const STATIONS_TEST: GDScript = preload("res://tests/test_hub_stations.gd")
-const ORDER: Array[String] = ["crew", "craft", "fit", "resume", "launch"]
+const ORDER: Array[String] = ["crew", "craft", "fit", "launch"]
 
 
 static func _hub(profile: Profile) -> HubText:
@@ -71,11 +71,11 @@ func test_pointing_highlights_and_a_still_hand_keeps_a_stick_step() -> String:
 	var points: Dictionary[String, Vector3] = (stations.get_parent() as HubRoom).station_points()
 	var hand: Vector3 = Vector3(0.2, -0.4, -0.3)
 	var result: String = ""
-	stations.point(hand, points["resume"] - hand)
-	if stations.highlighted_id() != "resume":
-		result = "pointing at resume highlights %s" % stations.highlighted_id()
+	stations.point(hand, points["fit"] - hand)
+	if stations.highlighted_id() != "fit":
+		result = "pointing at fit highlights %s" % stations.highlighted_id()
 	_tap(stations, DevMenuModel.RIGHT)
-	stations.point(hand, points["resume"] - hand)
+	stations.point(hand, points["fit"] - hand)
 	if result == "" and stations.highlighted_id() != "launch":
 		result = "a still hand undid the stick step: %s" % stations.highlighted_id()
 	stations.point(hand, Vector3.UP)

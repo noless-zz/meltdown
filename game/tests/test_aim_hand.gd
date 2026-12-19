@@ -77,15 +77,15 @@ func test_the_hub_picks_stations_with_the_aiming_hand() -> String:
 	hub.aiming.rig = rig
 	var hand: Vector3 = Vector3(0.2, -0.4, -0.3)
 	AimHand.script_pose(rig, AimHand.RIGHT, _aim(hand, points["craft"]))
-	AimHand.script_pose(rig, AimHand.LEFT, _aim(-hand, points["resume"]))
+	AimHand.script_pose(rig, AimHand.LEFT, _aim(-hand, points["crew"]))
 	var problem: String = ""
 	hub._point()
 	if stations.highlighted_id() != "craft":
 		problem = "right-handed, the hub picked %s, not the right hand's Workbench" % stations.highlighted_id()
 	_set_left_handed(rig, true)
 	hub._point()
-	if problem == "" and stations.highlighted_id() != "resume":
-		problem = "left-handed, the hub picked %s, not the left hand's resume" % stations.highlighted_id()
+	if problem == "" and stations.highlighted_id() != "crew":
+		problem = "left-handed, the hub picked %s, not the left hand's Crew station" % stations.highlighted_id()
 	rig.free()
 	Stations._free(stations)
 	return problem

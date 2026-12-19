@@ -52,6 +52,8 @@ static func _overlap(rig: Node3D) -> String:
 	var stations: HubStations = rig.get_node(HubStations.NODE_NAME) as HubStations
 	for state: String in ["at rest", "in use"]:
 		for id: String in stations.ids:
+			if stations.screen(id) == null:
+				continue  # The hangar door's wall has no screen to come forward (#2753).
 			if state == "in use":
 				stations.screen(id).show_rows("Station", ["Row"], 0, "", "")
 			else:

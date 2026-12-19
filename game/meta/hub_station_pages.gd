@@ -5,8 +5,8 @@ extends RefCounted
 ## (#1299, decision record 0012). The ids are the room's stations
 ## (`HubRoomSpec.STATION_IDS`; `meta/` cannot read `view/`, so a test keeps the
 ## two lists equal). The Fitting Bay page holds the ways into the mine as well
-## as the slots; its resume and launch rows carry a group and have stations of
-## their own. The Parts Locker sits on the Workbench, under what can be built
+## as the slots; its resume and launch rows carry a group and have a station of
+## their own, the hangar door's wall (one for both since #2753). The Parts Locker sits on the Workbench, under what can be built
 ## from it, or, when the hub file draws it (#1413), on the Workbench's second
 ## face (`HubLocker`), switched to by a row at the top of the first.
 ## The Logbook has no station (#2529, the owner: the board above is enough):
@@ -23,7 +23,6 @@ const STATIONS: Dictionary[String, Dictionary] = {
 	"crew": {"pages": [HubConfig.CREW], "group": ""},
 	"craft": {"pages": [HubConfig.CRAFT, HubConfig.STORE], "group": ""},
 	"fit": {"pages": [HubConfig.FIT], "group": ""},
-	"resume": {"pages": [HubConfig.FIT], "group": GROUP_RESUME},
 	# Resume first, so it is the highlighted action while a run waits (#1547).
 	"launch": {"pages": [HubConfig.FIT], "group": GROUP_LAUNCH, "also": GROUP_RESUME},
 	# Its rows and title come from outside the meta layer (`HubOutside`, #2297).
@@ -32,8 +31,7 @@ const STATIONS: Dictionary[String, Dictionary] = {
 
 
 ## Station `station`'s rows: its pages' rows of its group, a later page
-## starting under its title. A station with no row of its group shows the
-## group's empty line. The Workbench draws its tree in place of the Workbench
+## starting under its title. The Workbench draws its tree in place of the Workbench
 ## page's rows when the hub file has one (#1367); the Parts Locker stays under it.
 ## `ahead` holds tree nodes' rows read already (`HubCraftTree.rows`, #2236).
 static func rows(model: HubModel, station: String, ahead: Dictionary = {}) -> Array[Dictionary]:
@@ -57,8 +55,6 @@ static func rows(model: HubModel, station: String, ahead: Dictionary = {}) -> Ar
 		if i > 0 and not kept.is_empty():
 			out.append(HubRows.shown(model.page_title(page)))
 		out.append_array(kept)
-	if out.is_empty() and spec["group"] == GROUP_RESUME:
-		out.append(HubRows.shown(model.config.words.row("resume_none")))
 	return HubBoard.trim(model, station, out)
 
 

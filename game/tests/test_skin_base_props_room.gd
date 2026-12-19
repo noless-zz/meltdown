@@ -14,7 +14,7 @@ const MARKED: Array[String] = ["rack_left_far", "shaft_post_left", "shaft_post_r
 
 
 ## The room file marks the cradle, the tool racks, the shaft mouth's frame and
-## every station; not the walls, the floor, the amber rim or the tools.
+## every station with a console; not the walls, the floor, the amber rim or the tools.
 func test_the_room_marks_the_named_props_and_nothing_else() -> String:
 	var spec: HubRoomSpec = HubRoomSpec.load_shipped()
 	var marked: Array[String] = []
@@ -27,7 +27,7 @@ func test_the_room_marks_the_named_props_and_nothing_else() -> String:
 	if marked != wanted:
 		return "the room marks %s, expected %s" % [marked, wanted]
 	for station: Dictionary in spec.stations:
-		if not bool(station["skin"]):
+		if not bool(station["skin"]) and not HubRoomWallStation.is_on(station):
 			return "station %s's frame is not marked" % station["id"]
 	return ""
 

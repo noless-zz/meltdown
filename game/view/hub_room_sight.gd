@@ -42,11 +42,12 @@ static func segment_hits_box(from: Vector3, to: Vector3, half: Vector3) -> bool:
 
 
 ## "" when no piece in `pieces` (named `field` in the file) blocks a station
-## in `stations`; otherwise which piece blocks which station.
+## in `stations`; otherwise which piece blocks which station. One on a prop is
+## read from its own place, not the seat.
 static func problem(field: String, pieces: Array[Dictionary], stations: Array[Dictionary]) -> String:
 	for i: int in pieces.size():
 		for station: Dictionary in stations:
-			if blocks(pieces[i], station["position"]):
+			if not HubRoomWallStation.is_on(station) and blocks(pieces[i], station["position"]):
 				return "%s[%d] (%s) stands between the seat and the %s station" % [field, i, pieces[i]["id"],
 					station["id"]]
 	return ""

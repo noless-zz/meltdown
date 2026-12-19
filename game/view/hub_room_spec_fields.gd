@@ -8,7 +8,7 @@ extends RefCounted
 ## `HubRoomSpec` extends this, so every name still reads as `HubRoomSpec.X`.
 
 const DEFAULT_FILE: String = "res://data/hub/room.json"
-const STATION_IDS: Array[String] = ["craft", "fit", "crew", "resume", "launch", "coop"]
+const STATION_IDS: Array[String] = ["craft", "fit", "crew", "launch", "coop"]
 const SHAPES: Array[String] = ["box", "cylinder", "sphere", "capsule", "prism"]
 ## Props may also be frames; details are merged as primitives, so they may not.
 const PROP_SHAPES: Array[String] = ["box", "cylinder", "sphere", "capsule", "prism", "frame"]
@@ -64,7 +64,8 @@ var details: Array[Dictionary] = []
 var lights: Array[Dictionary] = []
 ## `HubRoomShip.parse`'s {"position": Vector3, "facing_deg", "scale"}, or empty for no ship.
 var ship: Dictionary = {}
-## Each {"id", "label", "position": Vector3, "screen": material name, "console": material name}.
+## Each {"id", "label", "position": Vector3, "screen": material name, "console": material name},
+## or `HubRoomWallStation.read`'s for one on a prop.
 var stations: Array[Dictionary] = []
 ## `HubRoomSide.parse`'s rooms off the main room.
 var side_rooms: Array[Dictionary] = []

@@ -3,12 +3,12 @@ extends RefCounted
 ## The Logbook's station is gone (#2529, part of playtest #2519; CRW-2, DEV-7).
 ## The owner: "the board on top which shows all the view is good enough and
 ## don't need the logbook station". The stick steps through crew, craft, fit,
-## resume, launch and coop and never stops at a Logbook; the wall billboard
+## launch and coop and never stops at a Logbook; the wall billboard
 ## still shows every lifetime counter; and a profile saved before the change
 ## loads and shows the same log, both on the hub text and on the billboard.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
-const SIX: Array[String] = ["crew", "craft", "fit", "resume", "launch", "coop"]
+const FIVE: Array[String] = ["crew", "craft", "fit", "launch", "coop"]
 ## A profile saved before #2529 (the m6 `hub_boards` and `log_billboard` steps' own).
 const OLD_PROFILE: String = "res://acceptance/fittings/hub_boards_profile.json"
 ## What its Logbook showed before #2529, in `ProfileStats.KEYS` order: runs
@@ -22,10 +22,10 @@ static func _old_profile() -> Profile:
 	return Profile.parse_json(FileAccess.get_file_as_string(OLD_PROFILE))
 
 
-func test_the_stick_steps_through_six_stations_and_never_a_logbook() -> String:
+func test_the_stick_steps_through_five_stations_and_never_a_logbook() -> String:
 	var stations: HubStations = Stations._open(Stations._hub(Profile.new()))
-	var result: String = "" if stations.ids == SIX else "the stations are %s" % [stations.ids]
-	for i: int in SIX.size() * 2:
+	var result: String = "" if stations.ids == FIVE else "the stations are %s" % [stations.ids]
+	for i: int in FIVE.size() * 2:
 		if result == "" and stations.highlighted_id() == "logbook":
 			result = "the stick stopped at a Logbook after %d steps" % i
 		Stations._tap(stations, DevMenuModel.RIGHT)

@@ -10,7 +10,7 @@ extends RefCounted
 ## the hub text's `point_item` selects it (#1771). At the Fitting Bay a mount
 ## on the cradle ship (`HubShipMounts`, #1776) the aim passes is picked before
 ## the station's picture, and the hub text's `point_mount` selects its slot.
-## At the Launch and Resume stations, which draw nothing of their own, the aim
+## At the Launch station, whose screen is the hangar door's wall, the aim
 ## picks a button or card on the hangar door (#2546, #2752). Split from `HubStations`.
 
 var hold: HubPointHold
@@ -36,7 +36,7 @@ func point(hub: Object, station: String, drawn: Node3D, room: Node, origin: Vect
 		hold.reset()
 		pointed = ""
 		_station = station
-	if drawn == null and HubDoor.STATIONS.has(station) and hub is HubText:
+	if drawn == null and station == HubDoor.STATION and hub is HubText:
 		return _point_door(hub, room, origin, direction)
 	var mounts: HubShipMounts = HubShipMounts.of(room) if hub.has_method("point_mount") else null
 	var mounted: bool = mounts != null and mounts.can_point()
@@ -66,7 +66,7 @@ func point(hub: Object, station: String, drawn: Node3D, room: Node, origin: Vect
 	return selects
 
 
-## At a door station (#2546, #2752): the aim on Resume, Launch or one of the first
+## At the Launch station (#2546, #2752): the aim on Resume, Launch or one of the first
 ## mine's cards on the hangar door selects the station's row with the same
 ## action, so A presses it. One is selected only when the aim newly reaches it, as a slot is.
 func _point_door(hub: Object, room: Node, origin: Vector3, direction: Vector3) -> bool:

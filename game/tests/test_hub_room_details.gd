@@ -111,7 +111,7 @@ func test_no_piece_stands_between_the_seat_and_a_station() -> String:
 	pieces.append_array(spec.details)
 	for piece: Dictionary in pieces:
 		for station: Dictionary in spec.stations:
-			if HubRoomSight.blocks(piece, station["position"]):
+			if not HubRoomWallStation.is_on(station) and HubRoomSight.blocks(piece, station["position"]):
 				return "%s blocks the %s station" % [piece["id"], station["id"]]
 	return ""
 

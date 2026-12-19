@@ -23,7 +23,8 @@ extends HubRoomSpecFields
 ## "screen"}; `position_m` is its screen's centre. Each task the hub pages do
 ## has exactly one station, and each must sit in front of the seat within
 ## `max_station_distance_m` and `max_station_yaw_deg` of straight ahead, so
-## nothing needs the body turned (CMF-11). Only primitives, no image files.
+## nothing needs the body turned (CMF-11). A station with "on" is a prop's own
+## face instead (`HubRoomWallStation`, #2753). Only primitives, no image files.
 ## A prop may also be a "frame" (#1767): two posts and a head, a doorway.
 ## `side_rooms` are `HubRoomSide`'s (the tavern, whose named layout
 ## `HubTavernLayouts` adds first, #2535), `floor_areas` `HubRoomFloor`'s
@@ -208,6 +209,12 @@ func _read_stations(raw: Variant) -> String:
 		if not STATION_IDS.has(id) or seen.has(id):
 			return "%s: \"id\" must be one of %s, each once" % [field, ", ".join(STATION_IDS)]
 		seen.append(id)
+		if (station as Dictionary).has("on"):
+			var on_prop: Variant = HubRoomWallStation.read(station, field, props)
+			if typeof(on_prop) == TYPE_STRING:
+				return on_prop
+			stations.append(on_prop)
+			continue
 		if not HubRoomValues.is_vector(station.get("position_m"), 3, -30.0, 30.0):
 			return "%s: \"position_m\" must be [x, y, z]" % field
 		var position: Vector3 = HubRoomValues.vector3(station["position_m"])

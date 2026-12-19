@@ -39,8 +39,9 @@ const FIRST_MINE: String = "first_mine"
 const ACTION_FLY: String = "first_mine_fly"
 ## Random's card id; a shaft's card is `card_id(index)`.
 const RANDOM: String = "random"
-## The stations at the door whose selected row the door's buttons show selected.
-const STATIONS: Array[String] = ["launch", "resume"]
+## The station whose wall the door is and whose selected row its buttons show
+## selected; the Resume station went with the two consoles (#2753).
+const STATION: String = "launch"
 
 
 ## The door's buttons for `model`, top to bottom: {"id", "text", "notes"

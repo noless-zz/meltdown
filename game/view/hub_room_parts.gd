@@ -164,6 +164,12 @@ static func station(spec: HubRoomSpec, data: Dictionary, looks: Dictionary, laye
 	node.add_child(part("Pedestal", "box", Vector3(PEDESTAL_SIZE_M.x, height, PEDESTAL_SIZE_M.y),
 		Transform3D(Basis(), Vector3(0.0, pedestal_bottom + height * 0.5, 0.0)), looks[data["console"]], layers,
 		HubRoomSkin.rule(data)))
+	node.add_child(sign_label(data, layers))
+	return node
+
+
+## The sign with station `data`'s name, over its point.
+static func sign_label(data: Dictionary, layers: int) -> Label3D:
 	var label: Label3D = Label3D.new()
 	label.name = "Label"
 	label.text = data["label"]
@@ -174,5 +180,4 @@ static func station(spec: HubRoomSpec, data: Dictionary, looks: Dictionary, laye
 	label.layers = layers
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	label.position = Vector3(0.0, LABEL_RISE_M, 0.0)  # Reads from +z, the pilot's side.
-	node.add_child(label)
-	return node
+	return label

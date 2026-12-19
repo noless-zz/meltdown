@@ -143,6 +143,8 @@ func test_nothing_glows_brighter_than_the_screens_in_their_direction() -> String
 	var room: HubRoom = HubRoom.new(spec)
 	var dimmest: float = INF
 	for station: Dictionary in spec.stations:
+		if HubRoomWallStation.is_on(station):
+			continue
 		dimmest = minf(dimmest, HubRoomParts.glow(HubRoomParts.material(spec.materials[station["screen"]])))
 	var points: Dictionary[String, Vector3] = room.station_points()
 	var problem: String = ""

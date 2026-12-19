@@ -9,6 +9,8 @@ extends RefCounted
 const RUN_SEED: int = 12345
 const PINNED_OFFER: Array[String] = ["deep", "hot", "steady"]
 const EPSILON: float = 0.0005
+## The hangar door's panel stands at most this far in front of the door, metres.
+const WALL_M: float = 0.02
 
 
 func _aim(hand: Vector3, target: Vector3) -> Transform3D:
@@ -81,6 +83,10 @@ func test_the_ray_ends_on_the_point_the_stations_pick() -> String:
 		var to_station: Vector3 = target - end
 		if picked != id or not ray.visible or not ray.shows_dot():
 			problem = "aiming at %s picked '%s', ray shown %s, dot %s" % [id, picked, ray.visible, ray.shows_dot()]
+		elif id == HubDoorPanel.STATION:  # On the hangar door's wall, not across from its middle (#2753).
+			var out: Vector3 = (room.transform.basis * (room.get_node("Station_%s" % id) as Node3D).basis.z).normalized()
+			if off_ray > EPSILON or absf(to_station.dot(out)) > WALL_M:
+				problem = "the ray at the wall ends %.4f m off its line, %.4f m off the wall" % [off_ray, to_station.dot(out)]
 		elif off_ray > EPSILON or absf(to_station.dot(-aim.basis.z.normalized())) > EPSILON:
 			problem = "the ray at %s ends %.4f m off its line, not across from the station" % [id, off_ray]
 		if problem != "":

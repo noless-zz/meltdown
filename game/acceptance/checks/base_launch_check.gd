@@ -68,6 +68,11 @@ static func _resume_at_door(runner: AcceptanceRunner, step_id: String, hub: HubW
 	measurements["waiting_buttons"] = door.ids()
 	if door.ids() != [HubDoor.RESUME, HubDoor.LAUNCH, HubDoor.FIRST_MINE]:
 		return [AcceptanceReport.RESULT_FAIL, "with a run waiting the door shows %s" % [door.ids()]]
+	# The Resume console told him from the seat; the door's sign does now (#2753).
+	var sign: Label3D = hub.stations.signs.sign_of(HubDoor.STATION)
+	measurements["door_sign"] = sign.text if sign != null and sign.visible else ""
+	if measurements["door_sign"] != hub.text.model.config.words.row("resume_row", hub.text.model.waiting()):
+		return [AcceptanceReport.RESULT_FAIL, "with a run waiting the sign over the door says \"%s\"" % measurements["door_sign"]]
 	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, "launch"):
 		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the launch station into use"]
 	var standing: String = _standing_at(hub)

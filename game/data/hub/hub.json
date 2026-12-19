@@ -176,7 +176,6 @@
 		"launch_ask_row": "Start a new run?",
 		"launch_lost_row": "Level {level} run will be lost",
 		"launch_confirm_row": "Start new run",
-		"resume_none": "No run waiting",
 		"first_mine_row": "First mine: entry level",
 		"first_mine_note": "Then choose: {shafts}",
 		"first_mine_none_row": "Pick the first mine",

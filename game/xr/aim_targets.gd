@@ -86,14 +86,13 @@ static func station_hit(stations: HubStations, room: HubRoom, aim: Transform3D) 
 	if stations.in_use != "":
 		var landed: Variant = slot_hit(stations, room, origin, direction)
 		return room.transform * (landed as Vector3) if landed is Vector3 else null
-	var all: Dictionary[String, Vector3] = room.station_points()
-	var points: Dictionary[String, Vector3] = {}
-	for id: String in stations.ids:
-		points[id] = all[id]
-	var id: String = HubStations.pick(origin, direction, points, HubStations.POINT_RADIUS_M)
+	var id: String = stations.aimed(origin, direction)
 	if id == "":
 		return null
-	return room.transform * on_ray(origin, direction, points[id])
+	var on_wall: Variant = HubDoorAim.landing(stations.door, room, origin, direction) if id == HubDoorPanel.STATION else null
+	if on_wall is Vector2:  # The hangar door's wall is the launch station's screen (#2753).
+		return room.transform * HubScreenMeasure.in_space_of(stations.door, room) * Vector3(on_wall.x, on_wall.y, 0.0)
+	return room.transform * on_ray(origin, direction, room.station_points()[id])
 
 
 ## Inside the station in use: the point on the ray from `origin` along
