@@ -102,30 +102,21 @@ function Invoke-Adb {
 	return [pscustomobject]@{ Ok = $ok; Text = ($lines -join "`n") }
 }
 
-# Writes `Source` to the game's file `Relative` byte for byte: adb's input
-# stream is fed from the file, as pull_checklist.ps1 reads its output stream,
-# so PowerShell never re-encodes a PNG as text. Returns "" or what failed.
+# Copies `Source` to the game's file `Relative`: `adb push` to a folder of the
+# shell user's, then run-as copies it into the game's storage. A pipe into
+# `adb exec-in` is not used: Windows PowerShell 5.1 puts a byte order mark in
+# front of what it writes to a process's input, which made every PNG
+# unreadable on the headset (#2771). Returns "" or what failed.
 function Send-GameFile {
 	param([string]$Source, [string]$Relative)
-	$info = New-Object System.Diagnostics.ProcessStartInfo
-	$info.FileName = (Get-Command adb -CommandType Application | Select-Object -First 1).Source
-	$info.Arguments = "-s $script:device exec-in run-as $package sh -c `"cat > '$Relative'`""
-	$info.UseShellExecute = $false
-	$info.RedirectStandardInput = $true
-	$info.RedirectStandardOutput = $true
-	$info.RedirectStandardError = $true
-	$process = [System.Diagnostics.Process]::Start($info)
-	$file = [IO.File]::OpenRead($Source)
-	try {
-		$file.CopyTo($process.StandardInput.BaseStream)
-	} finally {
-		$file.Dispose()
-		$process.StandardInput.Close()
+	$staged = "$script:stage/$([IO.Path]::GetFileName($Source))"
+	$pushed = Invoke-Adb @('-s', $script:device, 'push', $Source, $staged)
+	if (-not $pushed.Ok) {
+		return "adb could not push $Source ($($pushed.Text.Trim()))"
 	}
-	$errorText = $process.StandardError.ReadToEnd()
-	$process.WaitForExit()
-	if ($process.ExitCode -ne 0) {
-		return "adb could not write $Relative ($($errorText.Trim()))"
+	$copied = Invoke-Adb @('-s', $script:device, 'shell', 'run-as', $package, 'cp', $staged, $Relative)
+	if (-not $copied.Ok) {
+		return "adb could not copy $staged to $Relative ($($copied.Text.Trim()))"
 	}
 	return ''
 }
@@ -151,12 +142,27 @@ $made = Invoke-Adb @('-s', $script:device, 'shell', 'run-as', $package, 'mkdir',
 if (-not $made.Ok) {
 	Stop-Push "Cannot make $target on $script:device`: $($made.Text)"
 }
+$script:stage = "/data/local/tmp/meltdown_skin_push"
+Invoke-Adb @('-s', $script:device, 'shell', 'rm', '-rf', $script:stage) | Out-Null
+$staging = Invoke-Adb @('-s', $script:device, 'shell', 'mkdir', '-p', $script:stage)
+if (-not $staging.Ok) {
+	Stop-Push "Cannot make $script:stage on $script:device`: $($staging.Text)"
+}
 foreach ($file in $files) {
 	$failed = Send-GameFile -Source $file.FullName -Relative "$target/$($file.Name)"
 	if ($failed) {
 		Stop-Push $failed
 	}
+	# A file changed on the way reads as "not a readable PNG" in the game (#2771),
+	# so each one's size on the headset is checked against the PC's.
+	$size = Invoke-Adb @('-s', $script:device, 'shell', 'run-as', $package, 'stat', '-c', '%s', "$target/$($file.Name)")
+	$landed = $size.Text.Trim()
+	if (-not $size.Ok -or $landed -ne "$($file.Length)") {
+		Stop-Push "$($file.Name) arrived as $landed bytes of $($file.Length) on $script:device; the push did not copy it byte for byte."
+	}
 }
+
+Invoke-Adb @('-s', $script:device, 'shell', 'rm', '-rf', $script:stage) | Out-Null
 
 Write-Host "Pushed pack $id ($($files.Count) file(s)) to $script:device`: user://meltdown_skins/$id (/data/data/$package/$target)"
 Write-Host 'The game now lists it beside the packs in the build; a broken pack is listed with the reason it is refused.'
