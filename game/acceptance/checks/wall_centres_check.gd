@@ -16,8 +16,8 @@ extends RefCounted
 ##   on). Any other light the scene has stays as it is: that is what a pilot sees.
 ##   The `wall_centres` step names no level, so `AcceptanceWallViewTunnel` draws
 ##   the test tunnel when it starts, whatever the step before left (#2651).
-##   The test tunnel is not a generated level: it has no strips, so its edge
-##   picture is lit by its three coloured lamps and ambient alone;
+##   The test tunnel is one box, lit by the mine's own strips and ambient
+##   (#2730), so both scenes are judged by the same limits;
 ## - judges, in each picture, the middle `middle_share` of the wall (both
 ##   ways); in the headlight picture only the part of that inside the lamp's
 ##   spot (#2238). Both areas are projected with the camera that drew the
@@ -113,7 +113,7 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 
 
 ## What `main` draws: {"name", "root" (the node), "view" (a `LevelView` or
-## null), "union" and "kinds" in the root's space}. A generated level is its
+## null), "guides" (its `GuideLights`), "union" and "kinds" in the root's space}. A generated level is its
 ## `LevelView`; the test tunnel is one box of kind tunnel. Empty when neither.
 static func shown_level(main: Node) -> Dictionary:
 	if main == null:
@@ -123,12 +123,14 @@ static func shown_level(main: Node) -> Dictionary:
 		var kinds: Array[String] = view.guide_lights.kinds.duplicate()
 		while kinds.size() < view.guide_lights.union.boxes.size():
 			kinds.append(GuideLightRules.KIND_TUNNEL)
-		return {"name": "level", "root": view, "view": view, "union": view.guide_lights.union, "kinds": kinds}
-	var tunnel: Node3D = main.find_child(LevelSwitch.TUNNEL_NODE, true, false) as Node3D
+		return {"name": "level", "root": view, "view": view, "guides": view.guide_lights,
+			"union": view.guide_lights.union, "kinds": kinds}
+	var tunnel: TestTunnel = main.find_child(LevelSwitch.TUNNEL_NODE, true, false) as TestTunnel
 	if tunnel != null:
 		var boxes: Array[BoxBounds] = [TestTunnel.interior_box()]
 		var only: Array[String] = [GuideLightRules.KIND_TUNNEL]
-		return {"name": "test tunnel", "root": tunnel, "view": null, "union": BoxUnion.new(boxes), "kinds": only}
+		return {"name": "test tunnel", "root": tunnel, "view": null, "guides": tunnel.guide_lights,
+			"union": BoxUnion.new(boxes), "kinds": only}
 	return {}
 
 
@@ -213,12 +215,13 @@ static func _draw_all(runner: AcceptanceRunner, scene: Dictionary, camera: Camer
 		wall: Dictionary, distance: float) -> Dictionary:
 	var root: Node3D = scene["root"]
 	var view: LevelView = scene["view"]
+	var guides: GuideLights = scene["guides"]
 	var away: float = minf(distance, float(wall["depth"]) * 0.9)
 	var eye: Vector3 = wall["centre"] + wall["normal"] * away
 	var to_level: Transform3D = Transform3D(Basis.IDENTITY, eye).looking_at(wall["centre"], Vector3.UP)
 	var pose: Transform3D = root.global_transform * to_level
 	var kept_camera: Transform3D = camera.global_transform
-	var strips_on: bool = view.guide_lights.is_on() if view != null else false
+	var strips_on: bool = guides.is_on()
 	var materials: Array[ShaderMaterial] = _wall_materials(root)
 	var kept_detail: Array[Dictionary] = []
 	for material: ShaderMaterial in materials:
@@ -239,8 +242,7 @@ static func _draw_all(runner: AcceptanceRunner, scene: Dictionary, camera: Camer
 				materials[index].set_shader_parameter(key, 0.0 if plain else kept_detail[index][key])
 		for condition: String in CONDITIONS:
 			var headlight: bool = condition == "headlight"
-			if view != null:
-				view.guide_lights.set_on(not headlight)
+			guides.set_on(not headlight)
 			RenderingServer.instance_set_visible(lamp.get_instance(), headlight)
 			RenderingServer.instance_set_transform(lamp.get_instance(), pose.translated_local(Vector3(0.0, -LAMP_DROP_M, 0.0)))
 			RenderingServer.force_draw(true, 0.0)
@@ -262,8 +264,8 @@ static func _draw_all(runner: AcceptanceRunner, scene: Dictionary, camera: Camer
 	RenderingServer.instance_set_transform(lamp.get_instance(), lamp.global_transform)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), kept_camera)
 	AcceptanceEyeImage.pose_mirror(camera, kept_camera)  # The eye mirror sees the same pose (#1935).
+	guides.set_on(strips_on)
 	if view != null:
-		view.guide_lights.set_on(strips_on)
 		var back: Transform3D = root.global_transform.affine_inverse() * kept_camera
 		view.cull(back.origin, back.basis)
 	return shots
