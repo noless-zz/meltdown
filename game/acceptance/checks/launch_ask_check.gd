@@ -10,17 +10,16 @@ extends RefCounted
 ## `hub_room` does. A suspended run is then saved to a scratch store and handed
 ## to the hub, as a suspend's restart hands it. Scripted controller values go
 ## through the scene's own `apply_controls` and `advance_frame`: at the Launch
-## station Resume must be the selected, first action; one A on Launch must
-## leave the hub open with the save on disk and show the question; the
-## confirm row under Resume must then leave the hub and scrap the save. It
+## station Resume must be the selected, first action; one A on the hangar
+## door's Launch (the aim on the wall, #2752) must leave the hub open with the
+## save on disk and show the question on it; A on it again must then leave the
+## hub and scrap the save. It
 ## moves the run on, so it is the step's last check.
 
 const CHECK: String = "launch_ask"
 const SAVE_FILE: String = "user://meltdown_acceptance_launch_ask_run.json"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
 const RESUME: Dictionary = {"action": HubText.ACTION_RESUME}
-const ASK: Dictionary = {"action": HubText.ACTION_LAUNCH_ASK}
-const LAUNCH: Dictionary = {"action": HubText.ACTION_LAUNCH}
 const LEVEL: int = 2
 
 
@@ -60,8 +59,8 @@ static func _ask_then_launch(main: Node, hub: HubWiring, run: RunWiring, saves: 
 		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the launch station into use"]
 	if hub.text.selected() != RESUME:
 		return [AcceptanceReport.RESULT_FAIL, "the launch station opens on %s, not Resume" % hub.text.selected()]
-	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, ASK):
-		return [AcceptanceReport.RESULT_FAIL, "no Launch row at the launch station: %s" % [hub.stations.texts()]]
+	if not AcceptanceDoorPick.press(main, hub, HubDoor.LAUNCH):
+		return [AcceptanceReport.RESULT_FAIL, "the aim found no Launch on the door: %s" % hub.text.selected()]
 	var question: String = hub.text.model.config.words.row("launch_ask_row")
 	measurements["asked"] = hub.stations.texts()
 	if not hub.is_open() or hub.launching.is_launching() or not saves.has_save():
@@ -70,8 +69,12 @@ static func _ask_then_launch(main: Node, hub: HubWiring, run: RunWiring, saves: 
 	if not hub.stations.texts().has(question) or hub.text.selected() != RESUME:
 		return [AcceptanceReport.RESULT_FAIL, "after one A the screen shows %s, selected %s" %
 			[hub.stations.texts(), hub.text.selected()]]
-	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, LAUNCH) or hub.is_open():
-		return [AcceptanceReport.RESULT_FAIL, "the confirm row did not leave the hub: %s" % hub.reason_text()]
+	var on_door: String = (hub.stations.door.button(HubDoor.LAUNCH).get_node(HubDoorPanel.NOTE) as Label3D).text
+	measurements["asked_on_door"] = on_door
+	if not on_door.contains(question):
+		return [AcceptanceReport.RESULT_FAIL, "after one A the door's Launch says \"%s\"" % on_door]
+	if not AcceptanceDoorPick.press(main, hub, HubDoor.LAUNCH) or hub.is_open():
+		return [AcceptanceReport.RESULT_FAIL, "the confirm on the door did not leave the hub: %s" % hub.reason_text()]
 	if saves.has_save():
 		return [AcceptanceReport.RESULT_FAIL, "the confirmed launch left the waiting run's save"]
 	return [AcceptanceReport.RESULT_PASS, "Resume first; one A on Launch asked and kept the save; the confirm launched"]

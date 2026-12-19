@@ -9,16 +9,13 @@ extends RefCounted
 ## It holds the three shafts the run offers for its first level
 ## (`RunState.first_offer`), the one its seed takes with none picked
 ## (`RunState.first_shaft` of a run started with ""), and the pilot's pick.
-## Each press steps the pick: none, then each offered shaft in offer order,
-## then none again. It is hub view state like `HubModel.launch_asking`: never
+## A door card's press sets the pick (`choose`, #2546). It is hub view state like `HubModel.launch_asking`: never
 ## saved, and it changes no run. Launching hands `pick` to the run start
 ## (`HubLaunch.hand_first`), which builds the first level through it.
 ##
 ## An empty offer (no run is ready at its first level, as after a suspend,
 ## when Launch starts a run with a seed not yet picked) leaves the first mine
 ## read only, as the door showed it before.
-
-const ACTION: String = "first_mine"
 
 ## The first level's offer, in offer order; empty when none can be picked.
 var offer: Array[String] = []
@@ -46,15 +43,6 @@ static func of(state: RunState) -> HubFirstMine:
 ## Whether the pilot can pick here.
 func can_pick() -> bool:
 	return not offer.is_empty()
-
-
-## Steps the pick to the next offered shaft, past the last back to none.
-func step() -> void:
-	if not can_pick():
-		return
-	var at: int = offer.find(pick)
-	pick = offer[at + 1] if at + 1 < offer.size() else ""
-	revealed = false
 
 
 ## Picks offered shaft `kind` straight away (a door card, #2546); "" or a

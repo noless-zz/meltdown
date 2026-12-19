@@ -10,11 +10,11 @@ extends RefCounted
 ## After the replay the ship is lost and restart pressed, opening the base as
 ## `hub_room` does, and a suspended run is handed to the hub as a suspend's
 ## restart hands it. The hangar door must carry Resume (the main button, on
-## top), Launch and the first mine, read only. Scripted controller values go
+## top), Launch and the first mine's heading. Scripted controller values go
 ## through the scene's own `apply_controls` and `advance_frame`: the stick and
 ## A take the Launch station into use, which hops the pilot to the door; Resume
-## must be the framed button there, and A on it must leave the base on the
-## waiting run's level. The base then opens again with no run waiting: the
+## must be the framed button there, and the aim and A on it must leave the base
+## on the waiting run's level (#2752: the wall itself is pressed). The base then opens again with no run waiting: the
 ## door shows Launch as its main button and no Resume, and A on Launch at the
 ## door must start the launch fade. A frame of the door from its spot is saved
 ## as `<step id>_door.png` (skipped on a headless display, never failing the
@@ -24,8 +24,6 @@ const CHECK: String = "base_launch"
 const SAVE_FILE: String = "user://meltdown_acceptance_base_launch_run.json"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
 const LAYOUT_CHECK: GDScript = preload("res://acceptance/checks/base_layout_check.gd")
-const RESUME: Dictionary = {"action": HubText.ACTION_RESUME}
-const LAUNCH: Dictionary = {"action": HubText.ACTION_LAUNCH}
 const LEVEL: int = 2
 
 
@@ -84,7 +82,7 @@ static func _resume_at_door(runner: AcceptanceRunner, step_id: String, hub: HubW
 		return [AcceptanceReport.RESULT_FAIL, problem]
 	measurements["screenshot_door"] = LAYOUT_CHECK._view(runner, hub.room, "%s_door" % step_id, eye,
 		HubScreenMeasure.in_space_of(door, hub.room).origin)
-	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, RESUME) or hub.is_open():
+	if not AcceptanceDoorPick.press(main, hub, HubDoor.RESUME) or hub.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "Resume at the door did not leave the base: %s" % hub.reason_text()]
 	measurements["resumed_level"] = run.state.current_depth() if run.active() else 0
 	if not run.active() or run.state.current_depth() != LEVEL or saves.has_save():
@@ -107,7 +105,7 @@ static func _launch_at_door(main: Node, hub: HubWiring, run: RunWiring, measurem
 		return [AcceptanceReport.RESULT_FAIL, "the Launch station did not take the pilot to the door"]
 	if not door.is_selected(HubDoor.LAUNCH):
 		return [AcceptanceReport.RESULT_FAIL, "at the door Launch is not framed: %s" % hub.text.selected()]
-	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, LAUNCH):
+	if not AcceptanceDoorPick.press(main, hub, HubDoor.LAUNCH):
 		return [AcceptanceReport.RESULT_FAIL, "no Launch at the door: %s" % [hub.stations.texts()]]
 	if hub.is_open() and not hub.launching.is_launching():
 		return [AcceptanceReport.RESULT_FAIL, "A on Launch at the door started no launch: %s" % hub.reason_text()]
