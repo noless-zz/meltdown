@@ -785,8 +785,9 @@ Pack rust refused, nothing written:
 ```
 
 An image whose name is not a slot, or that is not a PNG, is refused by name, so a typo
-cannot drop a texture silently. A pack may not take the id of a pack in the build, such as
-`default`.
+cannot drop a texture silently. A pack may not take the id `default`. A pack the build already ships, such as
+`calm`, can be made again and put back with `tools/ship_skin.py --replace` (#2771); it
+cannot be pushed to the headset under that id, because the build's copy wins.
 
 ## 3. Record it in `docs/licences.md`
 
