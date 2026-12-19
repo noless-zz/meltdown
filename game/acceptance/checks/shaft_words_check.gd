@@ -11,7 +11,8 @@ extends RefCounted
 ## between levels as `shaft_choice_look` does (the escape screen's prompt,
 ## then A). Every card must show, in words and colour, what its shaft changes:
 ## `ShaftPanelLines.for_shaft` on the run's own `ShaftOffer` values, one line
-## per gauge, and the key line must stand under the cards. The open panel is
+## per gauge, no two words on a card may lie over each other (#2724), and the
+## key line must stand under the cards. The open panel is
 ## drawn and saved as `<step id>_open.png`; a screenshot that cannot be taken
 ## is noted and never fails the step.
 ##
@@ -120,7 +121,8 @@ static func _send_places(node: Node) -> void:
 
 
 ## Whether each card of the open `choice` says what its shaft of `shafts`
-## changes, in the colours of its tone, and the key stands under the cards.
+## changes, in the colours of its tone and with no word over another, and the
+## key stands under the cards.
 static func judge_open(choice: ShaftChoiceWiring, shafts: ShaftOffer, measurements: Dictionary) -> Array:
 	var model: ShaftPanelModel = choice.model
 	var cards: Array[ShaftPanelCard] = choice.panel.cards()
@@ -142,6 +144,9 @@ static func judge_open(choice: ShaftChoiceWiring, shafts: ShaftOffer, measuremen
 			if shown[j] != [want[j]["text"], want[j]["color"], want[j]["color"]]:
 				return [AcceptanceReport.RESULT_FAIL, "%s shows %s, expected \"%s\" in its %s colour" % [kind,
 					shown[j], want[j]["text"], want[j]["tone"]]]
+		var overlap: String = ShaftPanelWords.overlap(cards[i])
+		if overlap != "":
+			return [AcceptanceReport.RESULT_FAIL, "on the %s card %s" % [kind, overlap]]
 	measurements["lines"] = read
 	measurements["key"] = choice.panel.key_text()
 	if choice.panel.key_text() != look["lines"]["key_text"]:

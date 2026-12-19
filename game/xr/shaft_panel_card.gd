@@ -15,7 +15,7 @@ extends Node3D
 ## Everything draws unshaded over the fade quad without depth test, like the
 ## panel's words. Without depth test the order comes from `sorting_offset`:
 ## the plate first, then the look's parts in file order, then the gauges, then
-## the words.
+## the words (`ShaftPanelWords`, which also keeps the name on one line, #2724).
 ##
 ## Only the look's own parts move, and only while the card is the pointed one
 ## and `play` is called (#2656, `ShaftPanelMotion`): the same nodes are placed
@@ -26,7 +26,6 @@ extends Node3D
 const PART_OFFSET: float = 0.1
 const PART_OFFSET_STEP: float = 0.005
 const GAUGE_OFFSET: float = 0.4
-const WORD_OFFSET: float = 0.6
 const GAUGE_LABEL_PAD_M: float = 0.02
 const MARK_WIDTH_M: float = 0.004
 ## The square before a gauge's words, and its gap from the plate's edge and the words.
@@ -61,11 +60,10 @@ func _init(shapes: ShaftPanelShapes, look: Dictionary) -> void:
 	_object.name = "Look"
 	_object.position = Vector3(0.0, -_shapes.lengths["object_drop_m"], 0.0)
 	add_child(_object)
-	_label = _word("Label", look["label_font_size"], HORIZONTAL_ALIGNMENT_CENTER)
+	_label = _word("Label", shapes.name_font_size, HORIZONTAL_ALIGNMENT_CENTER)
 	_detail = _word("Detail", look["detail_font_size"], HORIZONTAL_ALIGNMENT_CENTER)
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail.width = shapes.plate_size_m.x * 0.9 / float(look["pixel_size"])
-	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.width = _detail.width
 
 
@@ -78,11 +76,16 @@ func show_entry(model: ShaftPanelModel, index: int, lit: bool) -> void:
 	if key != _look_key:
 		_build_look(key)
 	var drop: float = _shapes.lengths["object_drop_m"]
-	var text: String = (_look["mark_text"] if lit else "") + (_shapes.looks[key]["label"] if key != "" else model.labels[index])
-	_put(_label, text, Vector3(0.0, -drop - (_shapes.lengths["label_drop_m"] if key != "" else 0.0), 0.0), color)
+	var mark: String = _look["mark_text"] if lit else ""
+	var words_at: Vector3 = Vector3(0.0, -drop - _shapes.lengths["label_drop_m"], 0.0)
 	_detail.visible = key == ""
-	if key == "":
-		_put(_detail, model.details[index], Vector3(0.0, -drop - _shapes.lengths["label_drop_m"], 0.0), color)
+	if key != "":
+		ShaftPanelWords.put_name(_label, mark, _shapes.looks[key]["label"], words_at, color)
+	else:
+		# The shaft's full label, a sentence, stands where the look would.
+		_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ShaftPanelWords.put(_label, mark + model.labels[index], Vector3(0.0, -drop, 0.0), color)
+		ShaftPanelWords.put(_detail, model.details[index], words_at, color)
 	var gauges: Array = model.gauges[index]
 	for i: int in _gauge_nodes.size():
 		var shown: bool = i < gauges.size()
@@ -231,7 +234,7 @@ func _show_gauge(index: int, gauge: Dictionary, word_color: Color) -> void:
 	icon.visible = not line.is_empty()
 	line_node.visible = not line.is_empty()
 	if line.is_empty():
-		_put(nodes["label"], gauge["label"], Vector3(left - GAUGE_LABEL_PAD_M, y, 0.0), word_color)
+		ShaftPanelWords.put(nodes["label"], gauge["label"], Vector3(left - GAUGE_LABEL_PAD_M, y, 0.0), word_color)
 		return
 	(nodes["label"] as Node3D).visible = false
 	var line_y: float = y + _shapes.lengths["gauge_height_m"] * 0.5 + LINE_GAP_M \
@@ -239,7 +242,7 @@ func _show_gauge(index: int, gauge: Dictionary, word_color: Color) -> void:
 	var edge: float = -_shapes.plate_size_m.x * 0.5 + LINE_INSET_M
 	icon.position = Vector3(edge + ICON_M * 0.5, line_y, 0.0)
 	_set_color(icon, line["color"])
-	_put(line_node, line["text"], Vector3(edge + ICON_M + LINE_INSET_M * 0.5, line_y, 0.0), line["color"])
+	ShaftPanelWords.put(line_node, line["text"], Vector3(edge + ICON_M + LINE_INSET_M * 0.5, line_y, 0.0), line["color"])
 
 
 ## An unshaded colour drawn over the fade quad, as the panel's words are.
@@ -257,14 +260,6 @@ static func _set_color(instance: MeshInstance3D, color: Color) -> void:
 	(instance.material_override as StandardMaterial3D).albedo_color = color
 
 
-static func _put(label: Label3D, text: String, at: Vector3, color: Color) -> void:
-	if label.text != text:  # Label3D rebuilds its glyphs on every text assignment.
-		label.text = text
-	label.position = at
-	label.modulate = color
-	label.visible = true
-
-
 func _box(box_name: String, size: Vector3, at: Vector3, color: Color, offset: float) -> MeshInstance3D:
 	var box: BoxMesh = BoxMesh.new()
 	box.size = size
@@ -280,17 +275,6 @@ func _box(box_name: String, size: Vector3, at: Vector3, color: Color, offset: fl
 
 
 func _word(word_name: String, font_size: float, align: HorizontalAlignment) -> Label3D:
-	var label: Label3D = Label3D.new()
-	label.name = word_name
-	label.pixel_size = _look["pixel_size"]
-	label.font_size = roundi(font_size)
-	label.outline_size = 0
-	label.shaded = false
-	label.double_sided = false
-	label.horizontal_alignment = align
-	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	label.no_depth_test = true
-	label.render_priority = DestroyedScreen.RENDER_PRIORITY
-	label.sorting_offset = WORD_OFFSET
+	var label: Label3D = ShaftPanelWords.label(word_name, font_size, _look["pixel_size"], align)
 	add_child(label)
 	return label

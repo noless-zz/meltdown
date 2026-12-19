@@ -10,7 +10,7 @@ extends RefCounted
 ##      "gauge_length_m": ..., "gauge_height_m": ..., "gauge_x_m": ..., "plate_size_m": [w, h],
 ##      "plate_drop_m": ..., "suspend_gap_m": ..., "point_radius_m": ...,
 ##      "plate_color": [r, g, b], "plate_lit_color": [..], "gauge_back_color": [..],
-##      "mark_color": [..],
+##      "mark_color": [..], "name_font_size": 16..64,
 ##      "gauges": [{"source": "robots"|"alarm"|"finds", "label": "...", "min": n,
 ##                  "max": n, "mark": n, "color": [r, g, b]}, ...],
 ##      "move_on": {"1": bool, "2": bool, "3": bool, "4": bool, "custom": bool},
@@ -39,11 +39,14 @@ const LENGTH_KEYS: Dictionary[String, Array] = {
 }
 const COLOR_KEYS: Array[String] = ["plate_color", "plate_lit_color", "gauge_back_color", "mark_color"]
 const LABEL_LIMITS: Array[int] = [8, 64]
+const NAME_FONT_LIMITS: Array[float] = [16.0, 64.0]
 ## Half the cube a look's parts must stay within, from its centre.
 const OBJECT_HALF_M: float = 0.15
 const MAX_PARTS: int = 24
 
 var label_max_chars: int = 24
+## The size of every card's name, pointed at or not (#2724).
+var name_font_size: float = 42.0
 ## Lengths in metres, keyed as in the file.
 var lengths: Dictionary[String, float] = {}
 var plate_size_m: Vector2 = Vector2.ZERO
@@ -98,7 +101,7 @@ func moves_on(number: int) -> bool:
 
 
 func _read(data: Dictionary) -> String:
-	var known: Array = ["label_max_chars", "plate_size_m", "gauges", "move_on", "shafts", "looks"]
+	var known: Array = ["label_max_chars", "name_font_size", "plate_size_m", "gauges", "move_on", "shafts", "looks"]
 	known.append_array(LENGTH_KEYS.keys())
 	known.append_array(COLOR_KEYS)
 	for key: Variant in data:
@@ -112,6 +115,10 @@ func _read(data: Dictionary) -> String:
 			or int(limit) > LABEL_LIMITS[1]:
 		return "\"label_max_chars\" must be a whole number within %d..%d" % [LABEL_LIMITS[0], LABEL_LIMITS[1]]
 	label_max_chars = int(limit)
+	var name_size: Variant = data["name_font_size"]
+	if not _is_number(name_size) or float(name_size) < NAME_FONT_LIMITS[0] or float(name_size) > NAME_FONT_LIMITS[1]:
+		return "\"name_font_size\" must be a number within %s..%s" % [NAME_FONT_LIMITS[0], NAME_FONT_LIMITS[1]]
+	name_font_size = float(name_size)
 	for key: String in LENGTH_KEYS:
 		var bounds: Array = LENGTH_KEYS[key]
 		if not _is_number(data[key]) or float(data[key]) < float(bounds[0]) or float(data[key]) > float(bounds[1]):
