@@ -24,10 +24,8 @@ extends RefCounted
 ## bars beside it (`ranks`, `HubTavernRanks`), in the rank's colour (`RANK_PAINT`).
 ##
 ## `seats` are filled first, in the order given; `standing` (`HubTavernPlaces`)
-## gives the free floor the rest stand on: a standing area may set its own
-## `spacing_m`, and an `optional` one is skipped when the room's layout has no
-## such floor (the snug has no hall); `keep_off` names prop or detail id
-## prefixes nobody stands in. Nobody sits or stands within `keep_clear_m` of
+## gives the free floor the rest stand on in groups, key by key in
+## `HubTavernStandingSpec`. Nobody sits or stands within `keep_clear_m` of
 ## the pilot's seat or of a station's spot in `stations_file` (the hop's places,
 ## read as data), nor on a `path_width_m` way `path_length_m` in from each side
 ## room's doorway (#2537): the areas are worked out from where those are, so
@@ -58,9 +56,10 @@ const MAX_PIECES: int = 24
 const MAX_SEATS: int = 40
 const RANGES: Dictionary = {
 	"hip_m": [0.4, 1.2], "thigh_m": [0.2, 0.8], "sit_lift_m": [0.0, 0.3], "role_dark_share": [0.1, 1.0], "seat_m": [0.2, 1.0],
-	"size_m": [0.01, 2.0], "centre_m": [-1.0, 2.0], "spacing_m": [0.3, 2.0], "edge_m": [0.0, 1.0],
+	"size_m": [0.01, 2.0], "centre_m": [-1.0, 2.0], "group_spacing_m": [0.8, 6.0], "group_radius_m": [0.3, 2.0],
+	"group_jitter_deg": [0.0, 180.0], "apart_m": [0.3, 1.0], "turn": [0.0, 1.0], "lane_m": [0.0, 5.0], "edge_m": [0.0, 1.0],
 	"prop_clear_m": [0.0, 1.0], "seat_clear_m": [0.0, 1.0], "yaw_jitter_deg": [0.0, 90.0],
-	"place_jitter_m": [0.0, 0.2], "height_jitter": [0.0, 0.2], "min_places": [0.0, 2000.0],
+	"height_jitter": [0.0, 0.2], "min_places": [0.0, 2000.0],
 	"keep_clear_m": [0.0, 5.0], "path_width_m": [0.0, 3.0], "path_length_m": [0.0, 30.0],
 }
 
