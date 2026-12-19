@@ -49,19 +49,9 @@ func test_the_step_finds_the_whole_logbook_on_the_billboard() -> String:
 	return problem
 
 
-## The frames the base is drawn before it is judged (#2652): without them the
-## board is photographed before its plates and letters are in place.
-func test_the_judge_waits_for_drawn_frames() -> String:
-	var frames: AcceptanceFrameHook = AcceptanceFrameHook.new()
-	frames.draws = true
-	var work: Dictionary = {CHECK.KEY_PROBLEM: "", CHECK.KEY_LEFT: CHECK.SETTLE_FRAMES}
-	CHECK._settle(frames, work)
-	for drawn: int in CHECK.SETTLE_FRAMES:
-		if not frames.still_waiting():
-			return "the step stopped waiting after %d of %d drawn frames" % [drawn, CHECK.SETTLE_FRAMES]
-		frames.frame_drawn()
-	if frames.still_waiting() or int(work[CHECK.KEY_LEFT]) != 0:
-		return "after %d drawn frames %d are left" % [CHECK.SETTLE_FRAMES, work[CHECK.KEY_LEFT]]
+## Without drawn frames the board is photographed before its plates and letters
+## are in place (#2652); how many is `test_acceptance_drawn_base.gd`'s.
+func test_the_base_is_opened_before_the_judge() -> String:
 	return "" if AcceptanceCheckFiles.frame_work().has(CHECK.CHECK) else "the check has no frame work"
 
 
@@ -80,7 +70,7 @@ func test_a_flat_board_or_title_fails_and_a_title_out_of_view_does_not() -> Stri
 	var cases: Array[Array] = [[lettered, lettered, ""], [flat, flat, "the board is one flat"],
 		[lettered, flat, "title is one flat"], [lettered, unseen, ""], [unseen, unseen, "only 2% of the board"]]
 	for each: Array in cases:
-		var got: String = CHECK.picture_problem({"board": each[0], "title": each[1]})
+		var got: String = AcceptanceBoardShot.problem({"board": each[0], "title": each[1]})
 		if (each[2] == "") != (got == "") or (each[2] != "" and not got.contains(each[2])):
 			return "board %s, title %s gave '%s'" % [each[0], each[1], got]
 	return ""

@@ -1,0 +1,124 @@
+class_name AcceptanceDrawnBase
+extends RefCounted
+
+## The home base opened for a check that takes pictures of it, with drawn frames
+## between each change and its picture (#2687, DEV-6, CRW-2).
+##
+## Opened or changed and photographed inside one frame, the base is saved half
+## built (#2652): a moved node's place reaches the renderer only when the frame
+## ends, so the words' plates are still 1 m cubes over the whole board, and a
+## `Label3D` builds its letters in a call deferred to the frame's end. The pilot
+## never sees it, because the game draws the room over many frames.
+##
+## A check opens the base in its `frame_work` (`AcceptanceFrameHook`) and gives
+## `run` the rest of its work as steps; its judge starts with `problem_for`:
+##
+##     static func _start(_step, runner, frames):
+##         var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
+##         base.run(frames, [_show_cards.bind(base), _shoot_cards.bind(base)])
+##
+## Each step returns what went wrong, or "". `SETTLE_FRAMES` drawn frames pass
+## after the opening and after every step, the last included, so the judge may
+## take a picture too. The first problem ends the work and is the judge's message.
+## The base closes and the scratch files go as the step ends, timed out or not.
+
+const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
+## Frames drawn after a change; one settles the room, the second is slack.
+const SETTLE_FRAMES: int = 2
+
+var runner: AcceptanceRunner = null
+var hub: HubWiring = null
+## What went wrong first, or "".
+var problem: String = ""
+## Whether every step ran and its frames were drawn.
+var done: bool = false
+## What the steps measured, for the judge to merge into the step's measurements.
+var measured: Dictionary = {}
+## Whether a step's picture could not be taken, and why; "" when all were.
+var unjudged: String = ""
+
+
+## Opens the base on the flown run with scratch files and waits out the
+## arrival. Leaves itself for `check`'s judge in `frames.results`.
+static func open(check: String, p_runner: AcceptanceRunner, frames: AcceptanceFrameHook, profile_file: String,
+		fitting_file: String) -> AcceptanceDrawnBase:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.new()
+	base.runner = p_runner
+	frames.results[check] = base
+	base.problem = base._open(frames, profile_file, fitting_file)
+	return base
+
+
+## Why `check` cannot judge the base, or "" when it is open and drawn.
+static func problem_for(check: String, p_runner: AcceptanceRunner) -> String:
+	var hook: AcceptanceFrameHook = p_runner.frame_hook()
+	if hook == null or not hook.results.has(check):
+		return "the hub was not opened: the check's frame work did not run"
+	var base: AcceptanceDrawnBase = hook.results[check]
+	if base.problem != "":
+		return base.problem
+	return "" if base.done else "the base was not drawn before it was judged"
+
+
+## The base `check` opened; only after its frame work ran.
+static func of(check: String, p_runner: AcceptanceRunner) -> AcceptanceDrawnBase:
+	return p_runner.frame_hook().results[check]
+
+
+## Runs `steps` in order once the opening is drawn, each a Callable without
+## arguments that returns a problem or "".
+func run(frames: AcceptanceFrameHook, steps: Array[Callable] = []) -> void:
+	if problem == "":
+		_settle(frames, steps, SETTLE_FRAMES)
+
+
+## Notes a picture (`AcceptanceBoardShot.take`) as `what`'s in `measured`.
+## Returns what is wrong with its board, or "" when that is fine or unjudged.
+func note_shot(what: String, shot: Dictionary) -> String:
+	measured["screenshot_%s" % what] = shot["shot"]
+	measured["picture_%s" % what] = shot["parts"] if shot.has("parts") else shot["shot"]
+	if not shot.has("parts"):
+		unjudged = "; the pictures were not judged (%s)" % shot["shot"]
+		return ""
+	return AcceptanceBoardShot.problem(shot["parts"])
+
+
+static func remove_scratch(files: Array[String]) -> void:
+	for path: String in files:
+		for each: String in [path, SafeFileWrite.temp_path(path)]:
+			if FileAccess.file_exists(each):
+				DirAccess.remove_absolute(each)
+
+
+# Nothing here may keep `frames`: it holds this object in its results.
+func _settle(frames: AcceptanceFrameHook, steps: Array[Callable], left: int) -> void:
+	frames.next_drawn_frame(func(_drawn: bool, _usec: int) -> void:
+		if left > 1:
+			_settle(frames, steps, left - 1)
+		elif steps.is_empty():
+			done = true
+		else:
+			problem = str(steps[0].call())
+			run(frames, steps.slice(1)))
+
+
+func _open(frames: AcceptanceFrameHook, profile_file: String, fitting_file: String) -> String:
+	if not runner.flown():
+		return "no replay was flown"
+	var main: Node = runner.main
+	var level_start: LevelStart = main.get("level_start") as LevelStart
+	var opened: HubWiring = main.get("hub") as HubWiring
+	if level_start == null or opened == null or level_start.run == null or not level_start.run.active():
+		return "the scene flies no run"
+	hub = opened
+	var scratch: Array[String] = [profile_file, fitting_file]
+	remove_scratch(scratch)
+	level_start.run.store = ProfileStore.new(profile_file)
+	level_start.run.ship.fittings = FittingStore.new(fitting_file)
+	frames.on_end(func() -> void:
+		if opened.is_open():
+			opened.close()
+		remove_scratch(scratch))
+	if not hub.open_for(level_start.run):
+		return "the hub did not open"
+	return ROOM_CHECK.wait_for_arrival(main, hub)
