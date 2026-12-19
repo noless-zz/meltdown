@@ -47,7 +47,7 @@ func test_a_rescued_miner_rises_into_the_ship_shrinking_and_is_gone() -> String:
 		view.free()
 		return "setup: %d rescue events" % events.size()
 	var at: Vector3 = view.marker(0).position
-	view.feed(events)
+	view.feed(events, 0)
 	var ship: ShipState = ShipState.new()
 	ship.position = Vector3(0, 0.5, 0)
 	var seconds: float = view.leave.look()["seconds"]
@@ -81,7 +81,7 @@ func test_a_rescue_by_another_ship_rises_straight_up() -> String:
 	leave.configure({}, BoxMesh.new(), MinerPod.new())
 	var at: Vector3 = Vector3(3, 0, -4)
 	var event: SimEvent = SimEvent.new(SimEvent.Kind.MINER_RESCUED, 1, 0.0, at)
-	leave.feed([event] as Array[SimEvent], [] as Array[Node3D])
+	leave.feed([event] as Array[SimEvent], [] as Array[Node3D], 0)
 	var ship: ShipState = ShipState.new()
 	ship.position = Vector3(-10, 0, 0)
 	leave.advance(float(MinerLeave.FALLBACK["seconds"]) * 0.99, ship)
@@ -100,7 +100,7 @@ func test_other_events_start_no_leaving_and_the_rescue_state_is_unchanged() -> S
 	view.show_miners(sim.rescue, sim.ships[0])
 	var before: int = MinerRescue.state_hash(sim)
 	var collected: SimEvent = SimEvent.new(SimEvent.Kind.COMPONENT_COLLECTED, 0, 1.0, Vector3.ZERO)
-	view.feed([collected] as Array[SimEvent])
+	view.feed([collected] as Array[SimEvent], 0)
 	view.show_miners(sim.rescue, sim.ships[0], null, 0.1)
 	var started: int = view.leave.started_count
 	var same: bool = MinerRescue.state_hash(sim) == before

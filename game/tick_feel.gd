@@ -8,16 +8,12 @@ extends RefCounted
 ## the very calls the frame makes. It reads session copies and never writes
 ## simulation state (MP-2).
 
-## The ship whose events these cues follow. Ship 0 is the local ship only in
-## solo play and for a co-op host; a joiner flies another ship, so it feels
-## the host's hits and not its own (#2698). The checker marks that as known.
-const FELT_SHIP: int = 0
-
-
 ## Feeds `events`, one session advance's, with `ship`, the local ship's copy
-## after it, to the shake in `shaking` and to `combat`.
-static func feed(events: Array[SimEvent], ship: ShipState, shaking: HitShakeWiring,
+## after it, to the shake in `shaking` and to `combat`. `own_ship` is the
+## local ship's index (`LocalSession.own_ship`): 0 in solo play and for a
+## co-op host, another ship for a joiner, who feels only its own hits (#2698).
+static func feed(events: Array[SimEvent], ship: ShipState, own_ship: int, shaking: HitShakeWiring,
 		combat: CombatWiring, xr_running: bool) -> void:
 	if shaking != null:
-		shaking.feed(events, FELT_SHIP, ship.orientation)
-	combat.feed_events(events, ship, xr_running)
+		shaking.feed(events, own_ship, ship.orientation)
+	combat.feed_events(events, ship, own_ship, xr_running)
