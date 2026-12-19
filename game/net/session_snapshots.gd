@@ -167,7 +167,7 @@ static func _seconds_until_solid(source: MeltdownDebris, index: int) -> float:
 ## Copies every script variable, so fields added to `ShipState` or
 ## `Projectile` later are carried along without changing this file.
 ## The names are kept as `StringName`: a plain string is looked up in the engine's
-## name table on every `get` and every `set`, half the cost of the copy (#2719).
+## name table on every `get` and every `set`, a quarter to a half of the copy (#2719).
 static func copy_fields(from: Object, to: Object) -> void:
 	for prop_name: StringName in _field_names(from):
 		to.set(prop_name, from.get(prop_name))
