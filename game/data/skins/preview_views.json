@@ -185,6 +185,30 @@
 			"targets": ["base_props"],
 			"camera": {"position": [0.6, 0.5, 0.4], "look_at": [-0.6, -0.8, -3.8], "fov_deg": 90.0},
 			"lightings": ["normal"]
+		},
+		{
+			"id": "dig_hangar",
+			"place": "scene",
+			"scene": "dig",
+			"targets": ["base_walls", "base_floor"],
+			"camera": {"position": [0.0, 0.0, 0.0], "look_at": [0.0, 0.2, -4.0], "fov_deg": 80.0},
+			"lightings": ["normal"]
+		},
+		{
+			"id": "end_screen_room",
+			"place": "scene",
+			"scene": "end_screen",
+			"targets": ["base_walls", "base_floor"],
+			"camera": {"position": [0.0, 0.0, 0.0], "look_at": [0.0, 0.0, -4.0], "fov_deg": 65.0},
+			"lightings": ["normal"]
+		},
+		{
+			"id": "launch_wall",
+			"place": "scene",
+			"scene": "launch",
+			"targets": ["base_walls"],
+			"camera": {"position": [0.0, 0.0, 0.0], "look_at": [0.0, 0.0, -4.6], "fov_deg": 85.0},
+			"lightings": ["normal"]
 		}
 	]
 }

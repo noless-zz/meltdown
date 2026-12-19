@@ -142,6 +142,10 @@ the iris. It is painted like the rooms above, so only the colour and emission im
 it, dimmed to `skin_light` in `game/view/exit_iris_launch.json`. The iris's rim and blades
 and the rock beyond are the game's here.
 
+The skin preview shows these rooms in its `dig_hangar` (the dock has the same walls),
+`end_screen_room` and `launch_wall` views (#2726), with the signs, lamps, banner and iris
+that must stay readable over your images.
+
 `game/view/skin_face_uv.gdshaderinc` holds the rule (`SkinFaceUV` in GDScript for the
 tests). The skin preview's `--test-image` switch (step 4 below) shows a test picture, a red
 arrow pointing up and a blue F, on the walls and floor, so you can see at a glance which way
@@ -802,7 +806,8 @@ Before the pack goes to the headset, open it in the skin preview scene. It shows
 on the game's own assets and lighting, one view at a time: a mine tunnel, every robot type
 in a mine room, a live reactor beside a wreck, dropped guns and shots, the mine room, the cockpit (seated in the
 tunnel), the ship on its cradle
-and the home base walls and floor from two corners (between them they show all four walls).
+and the home base walls and floor from two corners (between them they show all four walls),
+the carrier's hangar as it digs, the end screens' room and the wall round the launch iris.
 From the repository, with Godot 4 on the PATH:
 
 ```powershell
@@ -832,11 +837,11 @@ clone and after a pull; `tools\skin_preview.ps1` does that for you.
   `user://meltdown_skin_test` folder, which the dev menu does not list. The `skin_preview`
   acceptance step shows it on the mine tunnel, the robots, the reactor, the guns and
   shots, the component heaps and rings, the hazards, the exit, the hangar behind it, the miners, the mine room, the
-  mine room's props and the home base views (`skin_preview_test_image_*` screenshots). On the base props' sides
+  mine room's props, the home base views and the rooms between flights (`skin_preview_test_image_*` screenshots). On the base props' sides
   every arrow points up and every F reads normally.
 - Right and Left arrows step through the views. E switches between the normal lighting and
-  the emergency lighting the mine takes once the reactor has died. The base views have no
-  emergency lighting, because the game draws none there.
+  the emergency lighting the mine takes once the reactor has died. The base views and the
+  rooms between flights have no emergency lighting, because the game draws none there.
 - T switches between your pack and `default` on the same view, so you can compare before
   and after; the caption says which one is shown.
 - The panel in the top right says whether the pack is usable, each line PASS or FAIL with
@@ -873,7 +878,9 @@ clone and after a pull; `tools\skin_preview.ps1` does that for you.
 The pack is loaded exactly as the game loads it, so a pack the game would refuse is refused
 here too: the caption shows the reason and the preview carries on with `default` (SKN-3).
 The views and their camera poses are in `game/data/skins/preview_views.json`; move a camera
-or add a view there, no code needed.
+or add a view there, no code needed. A view of a room between flights has `"place": "scene"`
+and `"scene"`: `dig`, `end_screen` or `launch`; its camera stays at `[0, 0, 0]`, the pilot's
+head, because these rooms are painted to be seen from there.
 
 The same scene is a step of the m6 acceptance suite (`skin_preview` in
 `game/acceptance/suites/m6/look.json`): it saves one screenshot per view and lighting with

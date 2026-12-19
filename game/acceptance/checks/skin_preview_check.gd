@@ -11,7 +11,7 @@ extends RefCounted
 ## `default` and saves one screenshot per view and lighting, one with T
 ## toggled to `default` and one of the pass / fail panel (#1816), then each view
 ## the test picture shows on with it on the walls and floors: the home base
-## (#1954) and the mine tunnel and room (#1955). Every view must
+## (#1954), the mine tunnel and room (#1955) and the rooms between flights (#2726). Every view must
 ## build; a display that draws nothing reports the check skipped, never
 ## passed. The preview is presentation only, so `final_hash` shows the flight
 ## is untouched.
