@@ -69,6 +69,17 @@ static func roles_of(profile: Profile) -> Array[String]:
 	return roles
 
 
+## Each crew member's rank, in the order of `roles_of`; 0 for one saved without
+## a rank and not dealt one yet (`CrewRankSpread`).
+static func ranks_of(profile: Profile) -> Array[int]:
+	var ranks: Array[int] = []
+	if profile == null:
+		return ranks
+	for member: Dictionary in profile.crew:
+		ranks.append(int(member.get(Profile.CREW_RANK, 0)))
+	return ranks
+
+
 ## Seed for miner `miner` (counted from 0) rescued on level `level_index` of the
 ## run seeded `run_seed`.
 static func miner_seed(run_seed: int, level_index: int, miner: int) -> int:

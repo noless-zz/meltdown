@@ -53,6 +53,16 @@
 			{"shape": "sphere", "size_m": [0.06, 0.06, 0.03], "centre_m": [-0.044, 1.25, -0.112], "part": "upper", "paint": "badge"}
 		]
 	},
+	"ranks": {
+		"colours": [[0.82, 0.86, 0.9], [0.2, 0.85, 0.9], [1.0, 0.78, 0.12], [1.0, 0.4, 0.85]],
+		"plate": {"shape": "box", "size_m": [0.145, 0.13, 0.06], "centre_m": [0.085, 1.27, -0.1], "part": "upper", "paint": "boots"},
+		"bars": [
+			{"shape": "box", "size_m": [0.022, 0.1, 0.02], "centre_m": [0.033, 1.27, -0.134], "part": "upper", "paint": "rank"},
+			{"shape": "box", "size_m": [0.022, 0.1, 0.02], "centre_m": [0.068, 1.27, -0.134], "part": "upper", "paint": "rank"},
+			{"shape": "box", "size_m": [0.022, 0.1, 0.02], "centre_m": [0.103, 1.27, -0.134], "part": "upper", "paint": "rank"},
+			{"shape": "box", "size_m": [0.022, 0.1, 0.02], "centre_m": [0.138, 1.27, -0.134], "part": "upper", "paint": "rank"}
+		]
+	},
 	"seats": [
 		{"position_m": [-4.0, -1.2], "face": "tavern_table_0", "seat_m": 0.45},
 		{"position_m": [-4.75, -0.3], "face": "tavern_table_1", "seat_m": 0.45},
@@ -98,7 +108,8 @@
 			{"shape": "box", "size_m": [0.32, 0.45, 0.17], "centre_m": [0.0, 0.675, 0.0], "part": "thigh", "paint": "role_dark"},
 			{"shape": "box", "size_m": [0.56, 0.62, 0.24], "centre_m": [0.0, 1.19, 0.0], "part": "upper", "paint": "role"},
 			{"shape": "box", "size_m": [0.2, 0.25, 0.21], "centre_m": [0.0, 1.62, 0.0], "part": "upper", "paint": "skin"},
-			{"shape": "box", "size_m": [0.27, 0.08, 0.27], "centre_m": [0.0, 1.73, 0.0], "part": "upper", "paint": "helmet"}
+			{"shape": "box", "size_m": [0.27, 0.08, 0.27], "centre_m": [0.0, 1.73, 0.0], "part": "upper", "paint": "helmet"},
+			{"shape": "box", "size_m": [0.15, 0.13, 0.03], "centre_m": [0.085, 1.27, -0.125], "part": "upper", "paint": "rank"}
 		]
 	}
 }

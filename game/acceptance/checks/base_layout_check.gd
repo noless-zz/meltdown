@@ -102,11 +102,12 @@ static func judge_layout(room: HubRoom, measurements: Dictionary) -> Array:
 
 
 ## Saves the room as `shot_name`.png, seen from `eye` (room space) towards
-## `target`; returns the path, or why there is none. A node's new transform
+## `target`, `fov` degrees tall; returns the path, or why there is none. A node's new transform
 ## reaches the renderer only when the scene tree next flushes, which no forced
 ## draw does, so the head camera's pose is set on the rendering server for the
 ## picture and its own pose put back after it.
-static func _view(runner: AcceptanceRunner, room: HubRoom, shot_name: String, eye: Vector3, target: Vector3) -> String:
+static func _view(runner: AcceptanceRunner, room: HubRoom, shot_name: String, eye: Vector3, target: Vector3,
+		fov: float = WIDE_FOV_DEG) -> String:
 	if DisplayServer.get_name() == "headless":
 		return "skipped: headless display, nothing is drawn"
 	var camera: Camera3D = room.get_viewport().get_camera_3d() if room.is_inside_tree() else null
@@ -115,7 +116,7 @@ static func _view(runner: AcceptanceRunner, room: HubRoom, shot_name: String, ey
 	var saved_fov: float = camera.fov
 	var wanted: Transform3D = Transform3D(Basis(), room.to_global(eye)).looking_at(room.to_global(target))
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), wanted)
-	camera.fov = WIDE_FOV_DEG
+	camera.fov = fov
 	var shot: String = _screenshot(runner, shot_name)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), camera.global_transform)
 	camera.fov = saved_fov

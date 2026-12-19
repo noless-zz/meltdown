@@ -129,10 +129,10 @@ func shows_hands() -> bool:
 	return hides_mine() and (_camera.cull_mask & HANDS_LAYER_BIT) != 0
 
 
-## Shows a figure in the tavern for each of the crew's `roles`, in crew order
-## (#1769); how many are shown, 0 when the room has no tavern crowd.
-func seat_crew(roles: Array[String]) -> int:
-	return crowd.seat(roles) if crowd != null else 0
+## Shows a figure in the tavern for each of the crew's `roles`, in crew order,
+## with its rank's bars from `ranks` (#1769, #2593); how many are shown, 0 when the room has no tavern crowd.
+func seat_crew(roles: Array[String], ranks: Array[int] = []) -> int:
+	return crowd.seat(roles, ranks) if crowd != null else 0
 
 
 ## Each station's screen centre in the room's space (from the eye point), by id.

@@ -115,8 +115,8 @@ func test_a_seat_and_a_badge_share_the_custom_alpha_without_mixing() -> String:
 	if spec.badges.number("unknown_role") != 0:
 		return "a role the file does not name wears a badge"
 	var shader: String = FileAccess.get_file_as_string(FIGURE_SHADER)
-	for line: String in ["float own_badge = floor(INSTANCE_CUSTOM.a / badge_stride + 0.25);",
-			"float seat = INSTANCE_CUSTOM.a - badge_stride * own_badge;", "if (badge > 0.5 && abs(badge - own_badge) > 0.5) {",
+	for line: String in ["float own_marks = floor(INSTANCE_CUSTOM.a / badge_stride + 0.25);",
+			"float seat = INSTANCE_CUSTOM.a - badge_stride * own_marks;", "(badge > 0.5 && abs(badge - own_badge) > 0.5)",
 			"tint = INSTANCE_CUSTOM.rgb * role_dark_share;"]:
 		if not shader.contains(line):
 			return "the figure shader lacks \"%s\"" % line

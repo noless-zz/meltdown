@@ -48,7 +48,7 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 			verdict = [AcceptanceReport.RESULT_FAIL, arrival]
 	if verdict[0] == AcceptanceReport.RESULT_PASS:
 		verdict = judge_crowds(runner, step.id, hub.room, measurements)
-		hub.room.seat_crew(CrewRoster.roles_of(level_start.run.profile))
+		hub.room.seat_crew(CrewRoster.roles_of(level_start.run.profile), CrewRoster.ranks_of(level_start.run.profile))
 	if hub.is_open():
 		hub.close()
 	_remove_scratch()

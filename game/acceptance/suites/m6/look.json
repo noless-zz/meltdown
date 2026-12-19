@@ -13,6 +13,13 @@
 			"checks": ["no_script_errors", "tavern_crowd"]
 		},
 		{
+			"id": "crew_ranks",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"profile": "res://acceptance/fittings/crew_ranks_profile.json",
+			"checks": ["no_script_errors", "crew_ranks"]
+		},
+		{
 			"id": "base_ship",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

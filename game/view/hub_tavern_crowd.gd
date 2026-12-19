@@ -14,14 +14,14 @@ extends MultiMeshInstance3D
 ## again when the viewer has moved a step (`split`).
 ##
 ## The places and the instances are made once, with the room; `seat` only
-## works out each shown miner's custom data (its role colour, seat height and
-## badge, `HubTavernCrowdSpec.custom`) and which are near, so opening the
+## works out each shown miner's custom data (its role colour, seat height, badge
+## and rank, `HubTavernCrowdSpec.custom`) and which are near, so opening the
 ## base makes no node, mesh or material (`HubCensus`). The instances are
 ## written over the next frames, at most the hall's `instances_per_frame` a
 ## frame (`HubTavernCrowdWrites`, #2584): written in one go, a full hall's
 ## opening and every walk back from a station wrote up to 1000 of them in one
-## frame. It is handed the crew's roles as plain
-## strings by the hub wiring, which reads them from the profile through
+## frame. It is handed the crew's roles and ranks as
+## plain strings and numbers by the hub wiring, which reads them from the profile through
 ## `meta/`; nothing here reads or writes the profile or the simulation (MP-2,
 ## ARC-3).
 
@@ -38,8 +38,10 @@ var spec: HubTavernCrowdSpec = null
 var places: Array[Dictionary] = []
 ## The roles shown, in crew order; one figure each.
 var shown_roles: Array[String] = []
+## Each shown miner's rank, 0 for none.
+var shown_ranks: Array[int] = []
 ## What each instance was last given as custom data: the role colour, and the
-## seat height with the badge's number (`HubTavernBadges.pack`). Kept here because a headless renderer keeps no instance data.
+## seat height with the badge's number and the rank (`HubTavernBadges.pack`). Kept here because a headless renderer keeps no instance data.
 var customs: PackedColorArray = PackedColorArray()
 ## The far miners' stand-ins, a child sharing this node's material.
 var far: MultiMeshInstance3D = null
@@ -99,14 +101,17 @@ static func build(room: HubRoomSpec, layer_bit: int, crowd: HubTavernCrowdSpec =
 
 
 ## Shows one figure for each of `roles` (the crew's, in crew order), each in
-## its role's uniform and badge, in the places' order. A crew larger than the places or
+## its role's uniform and badge with the bars of its rank in `ranks` (none for a
+## miner past that list's end), in the places' order. A crew larger than the places or
 ## the hall's cap is shown up to them; returns how many figures stand in the
 ## tavern. They are drawn over the next frames (`work`).
-func seat(roles: Array[String]) -> int:
+func seat(roles: Array[String], ranks: Array[int] = []) -> int:
 	var count: int = mini(mini(roles.size(), places.size()), spec.hall.max_miners)
 	shown_roles = roles.slice(0, count)
+	shown_ranks = ranks.slice(0, count)
+	shown_ranks.resize(count)
 	for i: int in count:
-		customs[i] = spec.custom(roles[i], float(places[i]["seat"]))
+		customs[i] = spec.custom(roles[i], float(places[i]["seat"]), shown_ranks[i])
 	split(split_from)
 	return count
 
