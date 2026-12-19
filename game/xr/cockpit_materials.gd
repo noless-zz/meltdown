@@ -10,6 +10,8 @@ const SURFACE_SHADER: String = "res://xr/cockpit_surface.gdshader"
 const GLASS_SHADER: String = "res://xr/cockpit_glass.gdshader"
 const GLASS_REFLECTION_SHADER: String = "res://xr/cockpit_glass_reflection.gdshader"
 const LIGHT_NAME: String = "CockpitLight"
+## What the frame's light shines on: every render layer but the walls' (#2621).
+const LIGHT_MASK: int = 0xFFFFFFFF & ~LevelView.WALLS_LAYER_BIT
 ## Which face edges of each part get the highlight: x the cell's yaw edges, y
 ## its pitch edges. The ledge and rim run across the view, so their long
 ## edges are the pitch edges; the pillars run up it. The shell gets none.
@@ -140,7 +142,9 @@ static func glass_filter(tint: Color) -> Color:
 
 ## The frame's own dim light above the eye, or null when its energy is 0. It
 ## casts no shadow (GFX-4 keeps shadows for the headlight) and its reach ends
-## inside the ship, so it lights the cockpit and never the mine.
+## inside the ship. The renderer works a light out on every pixel of each mesh
+## its range box touches, so at a close wall the lamp cost the whole view GPU
+## time; its mask leaves the walls out (#2621, PRF-2).
 static func light(look: CockpitLook) -> OmniLight3D:
 	if look.light_energy <= 0.0:
 		return null
@@ -151,4 +155,5 @@ static func light(look: CockpitLook) -> OmniLight3D:
 	omni.light_energy = look.light_energy
 	omni.omni_range = look.light_range_m
 	omni.shadow_enabled = false
+	omni.light_cull_mask = LIGHT_MASK
 	return omni
