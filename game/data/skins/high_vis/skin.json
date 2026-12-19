@@ -1,0 +1,132 @@
+{
+	"id": "high_vis",
+	"name": "high_vis",
+	"slots": {
+		"mine_wall_rock.albedo": {
+			"file": "mine_wall_rock.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/mine_wall_rock.md, seed 1711172716, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"mine_wall_rock.normal": "",
+		"mine_wall_rock.roughness": "",
+		"mine_wall_rock.emission": "",
+		"cockpit.albedo": {
+			"file": "cockpit.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/cockpit.md, seed 1406698719, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"cockpit.normal": "",
+		"cockpit.roughness": "",
+		"cockpit.emission": "",
+		"ship_hull.albedo": {
+			"file": "ship_hull.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/ship_hull.md, seed 1927500930, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"ship_hull.normal": "",
+		"ship_hull.roughness": "",
+		"ship_hull.emission": "",
+		"base_walls.albedo": {
+			"file": "base_walls.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/base_walls.md, seed 778460828, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"base_walls.normal": "",
+		"base_walls.roughness": "",
+		"base_walls.emission": "",
+		"base_floor.albedo": {
+			"file": "base_floor.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/base_floor.md, seed 1408548652, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"base_floor.normal": "",
+		"base_floor.roughness": "",
+		"base_floor.emission": "",
+		"robots.albedo": {
+			"file": "robots.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/robots.md, seed 872589498, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"robots.normal": "",
+		"robots.roughness": "",
+		"robots.emission": "",
+		"reactor.albedo": {
+			"file": "reactor.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/reactor.md, seed 1793904137, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"reactor.normal": "",
+		"reactor.roughness": "",
+		"reactor.emission": "",
+		"weapons.albedo": {
+			"file": "weapons.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/weapons.md, seed 576286990, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"weapons.normal": "",
+		"weapons.roughness": "",
+		"weapons.emission": "",
+		"pickups.albedo": {
+			"file": "pickups.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/pickups.md, seed 559993130, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"pickups.normal": "",
+		"pickups.roughness": "",
+		"pickups.emission": "",
+		"hazards.albedo": {
+			"file": "hazards.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/hazards.md, seed 143832552, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"hazards.normal": "",
+		"hazards.roughness": "",
+		"hazards.emission": "",
+		"exit.albedo": {
+			"file": "exit.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/exit.md, seed 329497751, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"exit.normal": "",
+		"exit.roughness": "",
+		"exit.emission": "",
+		"miners.albedo": {
+			"file": "miners.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/miners.md, seed 1034585719, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"miners.normal": "",
+		"miners.roughness": "",
+		"miners.emission": "",
+		"base_props.albedo": {
+			"file": "base_props.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/base_props.md, seed 896271719, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"base_props.normal": "",
+		"base_props.roughness": "",
+		"base_props.emission": "",
+		"mine_props.albedo": {
+			"file": "mine_props.albedo.png",
+			"source": "made with tools/skin_workbench.py from game/data/skin_prompts/mine_props.md, seed 1777337010, 1024 px, 28 steps, cfg 6.5, dpmpp_2m / karras, repaint denoise 0.9, band 0.22, recipe high_vis",
+			"generator": "sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py",
+			"licence": "CreativeML Open RAIL++-M (Stability AI, SDXL base 1.0)"
+		},
+		"mine_props.normal": "",
+		"mine_props.roughness": "",
+		"mine_props.emission": ""
+	}
+}

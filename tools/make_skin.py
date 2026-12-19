@@ -36,6 +36,7 @@ BUILD_PACKS = os.path.join(TOOLS, "..", "game", "data", "skins")
 SLOTS_FILE = os.path.join(BUILD_PACKS, "slots.json")
 ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 MANIFEST = "skin.json"
+DEFAULT_ID = "default"
 
 
 def texture_bytes(px):
@@ -82,7 +83,10 @@ def make(images, pack_id, name, source, generator, licence, out, slots_path):
 	report = []
 	if not ID_PATTERN.match(pack_id):
 		problems.append("the id may hold only letters, digits, _ and -: %s" % pack_id)
-	elif os.path.isdir(os.path.join(BUILD_PACKS, pack_id)):
+	elif pack_id == DEFAULT_ID:
+		# Only the game's own look is off limits. A recipe pack already in the build
+		# (#2771) can be made again, then put back with tools/ship_skin.py --replace;
+		# tools/push_skin.ps1 still refuses to push a copy under a built-in id.
 		problems.append("the build already has a pack \"%s\"; pick another id" % pack_id)
 	for label, value in (("source", source), ("generator", generator), ("licence", licence), ("name", name)):
 		if not value.strip():

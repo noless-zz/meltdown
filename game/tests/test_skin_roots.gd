@@ -163,8 +163,8 @@ func test_the_list_is_in_a_fixed_order_with_names_and_reasons() -> String:
 	_heavy("beta")
 	_good("alpha")
 	_pack("gamma", "{}")
-	var first: Array[Dictionary] = Skins.available()
-	var second: Array[Dictionary] = Skins.available()
+	var first: Array[Dictionary] = _without_shipped(Skins.available())
+	var second: Array[Dictionary] = _without_shipped(Skins.available())
 	_restore()
 	var ids: Array[String] = []
 	for entry: Dictionary in first:
@@ -181,6 +181,16 @@ func test_the_list_is_in_a_fixed_order_with_names_and_reasons() -> String:
 	if not String(first[2]["reason"]).contains("over the budget") or first[2]["name"] != "beta":
 		return "beta listed as %s" % [first[2]]
 	return "" if String(first[3]["reason"]).contains("\"id\" must be") else "gamma listed as %s" % [first[3]]
+
+
+## The list without the packs the build ships beside `default` (#2771), so the
+## order of `default` and the storage packs is checked whatever the build holds.
+func _without_shipped(list: Array[Dictionary]) -> Array[Dictionary]:
+	var kept: Array[Dictionary] = []
+	for entry: Dictionary in list:
+		if entry["source"] != SkinRoots.SOURCE_BUILD or entry["id"] == Skins.DEFAULT_ID:
+			kept.append(entry)
+	return kept
 
 
 func test_without_a_storage_folder_only_the_build_is_listed() -> String:

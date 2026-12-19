@@ -63,8 +63,10 @@ fi
 
 if grep -qxF -- "-s SERIAL1 shell run-as io.github.nolesszz.meltdown rm -rf files/meltdown_skins/rust" "$log" \
 	&& grep -qxF -- "-s SERIAL1 shell run-as io.github.nolesszz.meltdown mkdir -p files/meltdown_skins/rust" "$log" \
-	&& grep -qxF -- "-s SERIAL1 exec-in run-as io.github.nolesszz.meltdown sh -c cat > 'files/meltdown_skins/rust/albedo.png'" "$log" \
-	&& grep -qxF -- "-s SERIAL1 exec-in run-as io.github.nolesszz.meltdown sh -c cat > 'files/meltdown_skins/rust/skin.json'" "$log"; then
+	&& grep -qxF -- "-s SERIAL1 shell run-as io.github.nolesszz.meltdown cp /data/local/tmp/meltdown_skin_push/albedo.png files/meltdown_skins/rust/albedo.png" "$log" \
+	&& grep -qxF -- "-s SERIAL1 shell run-as io.github.nolesszz.meltdown cp /data/local/tmp/meltdown_skin_push/skin.json files/meltdown_skins/rust/skin.json" "$log" \
+	&& grep -qxF -- "-s SERIAL1 shell rm -rf /data/local/tmp/meltdown_skin_push" "$log" \
+	&& ! grep -q 'exec-in' "$log"; then
 	pass "paths: the earlier copy is cleared and each file goes to files/meltdown_skins/rust/<file>"
 else
 	output="$output"$'\n'"$(cat "$log")"
@@ -126,10 +128,17 @@ else
 fi
 
 run_push serial "SERIAL1\tdevice\nSERIAL2\tdevice\n" "$pack" -Serial SERIAL2
-if [ "$status" -eq 0 ] && grep -qF -- "-s SERIAL2 exec-in run-as io.github.nolesszz.meltdown sh -c cat > 'files/meltdown_skins/rust/albedo.png'" "$log"; then
+if [ "$status" -eq 0 ] && grep -qF -- "-s SERIAL2 shell run-as io.github.nolesszz.meltdown cp /data/local/tmp/meltdown_skin_push/albedo.png files/meltdown_skins/rust/albedo.png" "$log"; then
 	pass "two headsets: -Serial picks one"
 else
 	fail "two headsets: -Serial picks one"
+fi
+
+STUB_CP_PREFIX=BOM run_push changed "SERIAL1\tdevice\n" "$pack"
+if [ "$status" -ne 0 ] && grep -qF 'arrived as 259 bytes of 256' <<< "$output"; then
+	pass "changed on the way: a file whose size differs on the headset stops the push and says so (#2771)"
+else
+	fail "changed on the way: a file whose size differs on the headset stops the push and says so (#2771)"
 fi
 
 STUB_RUNAS_FAILS=1 run_push release "SERIAL1\tdevice\n" "$pack"
