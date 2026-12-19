@@ -258,4 +258,8 @@ without a GPU would otherwise run into the steps' time limits. The pictures are 
 
 `tools/publish_release_pictures.sh` puts a set on the `main-latest` release and on a dated
 pre-release, `pictures-<date>`, which keeps every set of that day: one release holds at most
-1,000 files. No workflow runs these scripts yet (#2590).
+1,000 files. An older build's set never replaces a newer one's on `main-latest`.
+
+The job "Pictures of the build" in `.github/workflows/ci.yml` does all this after the tests on
+every push to `main` that changes more than devlog entries. When a picture is missing the job
+shows as failed and the run on `main` stays green (the owner's decision on #2590).
