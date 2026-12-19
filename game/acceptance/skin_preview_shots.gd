@@ -11,7 +11,8 @@ extends RefCounted
 ## after T switched the pack to `default`, and `<step id>_panel` with the
 ## candidate back and the pass / fail panel shown. Last, every view the test
 ## picture (`SkinTestImage`) shows on again with it as the candidate, the mine
-## tunnel and room (#1955) and the home base views (#1954),
+## tunnel and room (#1955), the home base views (#1954) and the rooms between
+## flights (#2726),
 ## `<step id>_test_image_<view>`, so which way a pack's image lies on the
 ## walls and floors is seen at a glance. On a headless display
 ## nothing is drawn: no file is written and every shot says skipped.
