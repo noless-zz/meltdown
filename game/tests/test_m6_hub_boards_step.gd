@@ -59,7 +59,7 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		if int(measured.get("cards_drawn", 0)) != 3 or int(measured.get("bars_drawn", 0)) < 1 \
-				or int(measured.get("stations", 0)) != 6 \
+				or int(measured.get("stations", 0)) != HubRoomSpec.STATION_IDS.size() \
 				or int(measured.get("locker_tiles", 0)) != 2 or not str(measured.get("locker_from", "")).begins_with("From "):
 			problem = "the step measured %s" % measured
 		for what: String in ["cards", "bars", "locker"]:

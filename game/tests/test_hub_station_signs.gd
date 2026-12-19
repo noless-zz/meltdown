@@ -47,7 +47,7 @@ func test_no_other_sign_draws_over_an_open_station() -> String:
 			var sign: Label3D = stations.signs.sign_of(other)
 			if sign.is_visible_in_tree() and sign.no_depth_test:
 				result = "with %s open, the sign over %s draws through it" % [id, other]
-			for found: Node in stations.screen(other).find_children("*", "Label3D", true, false):
+			for found: Node in stations.front(other).find_children("*", "Label3D", true, false):
 				if result == "" and (found as Label3D).no_depth_test:
 					result = "with %s open, %s on %s's screen draws through it" % [id, found.name, other]
 			if result == "" and sign.visible:
@@ -66,8 +66,8 @@ func test_the_open_station_is_named_once() -> String:
 		if stations.signs.sign_of(id).visible:
 			result = "the sign over %s shows while its panel, which names it, is open" % id
 			break
-		if not stations.screen(id).texts().has(stations._labels[id]):
-			result = "the open panel of %s does not say its name: %s" % [id, stations.screen(id).texts()]
+		if not stations.texts().has(stations._labels[id]):
+			result = "the open panel of %s does not say its name: %s" % [id, stations.texts()]
 			break
 	Stations._free(stations)
 	return result

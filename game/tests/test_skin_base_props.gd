@@ -109,7 +109,7 @@ func test_a_pack_dresses_the_props_live_and_default_takes_it_off() -> String:
 	_write_pack("grey", Color(0.4, 0.4, 0.4))
 	var problem: String = Skins.apply("grey", ROOT)
 	var dressed: Array[String] = ["Detail_cradle", "Detail_beam", "Prop_rack_left_far", "Station_crew/Pedestal",
-			"Station_launch/Pedestal"]
+			"Station_craft/Pedestal"]
 	for node: String in dressed:
 		var material: ShaderMaterial = found[node] as ShaderMaterial
 		for kind: String in SkinSlots.TEXTURE_KINDS:
@@ -169,6 +169,8 @@ func test_the_test_picture_reads_right_on_a_station_frame() -> String:
 	var picture: Image = SkinTestImage.image()
 	var problem: String = ""
 	for station: Dictionary in room.spec.stations:
+		if HubRoomWallStation.is_on(station):
+			continue  # The hangar door's wall has no frame of its own (#2753).
 		var node: Node3D = room.get_node("Station_%s" % station["id"]) as Node3D
 		var pedestal: MeshInstance3D = node.get_node("Pedestal") as MeshInstance3D
 		if problem == "" and not pedestal.transform.basis.is_equal_approx(Basis.IDENTITY):

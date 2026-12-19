@@ -9,7 +9,7 @@ extends Node3D
 ## synthesised by `tools/synth_hub_sounds.py` (NAM-3).
 ##
 ## `HubWiring` hands it each frame's stations state before and after the aim
-## and the stick (`hear`). A sound plays from the screen of the station it
+## and the stick (`hear`). A sound plays from the screen (or wall) of the station it
 ## happened on, so it is heard from there (positional), on the existing
 ## `Effects` bus; the bus layout is not changed. It follows the hub's own
 ## actions and results only: it changes no hub, profile or simulation state
@@ -97,7 +97,7 @@ func play(sound_name: String, station: String) -> bool:
 		return true
 	var player: AudioStreamPlayer3D = _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
-	var screen: Node3D = _stations.screen(station)
+	var screen: Node3D = _stations.front(station)
 	if screen != null and screen.is_inside_tree():
 		player.global_position = screen.global_position
 	player.stream = stream

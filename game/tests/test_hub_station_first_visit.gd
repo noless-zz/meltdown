@@ -112,10 +112,9 @@ func test_every_word_the_stations_and_the_room_pictures_write_is_at_a_warmed_siz
 	var warmed: Array[int] = stations.keep.warm.warmed_sizes
 	var holders: Array[Node] = []
 	for id: String in stations.ids:
-		holders.append(stations.screen(id))
-	for drawn: Node in [stations.billboard, stations.door]:
-		if drawn != null:
-			holders.append(drawn)
+		holders.append(stations.front(id))
+	if stations.billboard != null:
+		holders.append(stations.billboard)
 	var result: String = ""
 	if stations.billboard == null or stations.door == null:
 		result = "the shipped room has no Logbook billboard or door panel to check"

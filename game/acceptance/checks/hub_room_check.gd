@@ -9,7 +9,7 @@ extends RefCounted
 ## After the replay the ship is lost and the end screen's restart pressed
 ## through the scene's own `apply_controls` and `advance_frame`, as a lost run
 ## opens the hub, with the profile and fitting kept in scratch files. The hub
-## must then be open in the home base room, with its six stations present and
+## must then be open in the home base room, with its five stations present and
 ## each in reach of the seat or of its place (#1772), at most 8 lights, and the camera drawing the room
 ## alone. Closing the hub must hide the room and give the camera back its view.
 ## The pilot's ship must stand on the cradle. With the room open, two frames

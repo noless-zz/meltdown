@@ -5,7 +5,7 @@ extends RefCounted
 ## RUN-8, PLT-5, DEV-6): the aim, scripted on the aiming hand (`AimHand.
 ## script_pose`, read on the headset too, #1854), points at Resume, Launch, a
 ## shaft card or Random (`HubDoorAim` ids) from the pilot's eye, through the
-## scene's own frames, then A. The Launch or Resume station must be in use.
+## scene's own frames, then A. The Launch station must be in use.
 
 const Helper: GDScript = preload("res://acceptance/acceptance_craft_and_fit_check.gd")
 ## Frames the smoothed aim is given to settle on a choice.

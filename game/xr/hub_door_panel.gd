@@ -20,6 +20,8 @@ extends Node3D
 
 const NODE_NAME: String = "DoorPanel"
 const PROP: String = "hangar_door"
+## The station whose screen this is (#2753).
+const STATION: String = HubDoor.STATION
 const LOOK_FILE: String = "res://xr/hub_door_panel.json"
 const BUTTON_PREFIX: String = "Button_"
 const PLATE: String = "Plate"
@@ -43,6 +45,8 @@ var _look: Dictionary
 var _shaft_look: Dictionary = ShaftPanelLook.load_file()
 var _screen: Dictionary
 var _layers: int
+## The wall's frame and its confirm and back words (#2753).
+var _marks: HubDoorMarks = null
 
 
 ## The panel hung on `room`'s `hangar_door` prop, or null when the room has
@@ -59,6 +63,8 @@ static func on(room: HubRoom, screen: Dictionary, look: Dictionary = load_look()
 		return null
 	var made: HubDoorPanel = HubDoorPanel.new(screen, look, HubRoom.LAYER_BIT)
 	made.place(size, prop.transform)
+	made._marks = HubDoorMarks.new(made.face_m, look, HubRoom.LAYER_BIT, HubStationTemplate.load_file())
+	made.add_child(made._marks)
 	prop.add_child(made)
 	return made
 
@@ -141,7 +147,7 @@ func show_buttons(buttons: Array) -> void:
 		drawn.append(id)
 		top -= height + float(_look["gap_m"])
 	for child: Node in get_children():
-		if not drawn.has(child.name.trim_prefix(BUTTON_PREFIX)):
+		if child != _marks and not drawn.has(child.name.trim_prefix(BUTTON_PREFIX)):
 			(child as Node3D).visible = false
 
 
@@ -161,6 +167,29 @@ func ids() -> Array[String]:
 ## Whether button `id` is framed as selected.
 func is_selected(id: String) -> bool:
 	return button(id) != null and button(id).visible and (button(id).get_node(EDGE) as Node3D).visible
+
+
+## The main button's words: the run that waits, else Launch; "" before the first drawing.
+func main_text() -> String:
+	for data: Dictionary in shown:
+		if data["main"]:
+			return str(data["text"])
+	return ""
+
+
+## The frame and the cue words, or null for a panel not made by `on`.
+func marks() -> HubDoorMarks:
+	return _marks
+
+
+## Every word said on the wall now, buttons top to bottom, cards after their heading.
+func texts() -> Array[String]:
+	var out: Array[String] = []
+	for data: Dictionary in shown:
+		for each: Dictionary in [data] + (data.get("cards", []) as Array):
+			out.append(str(each["text"]))
+			out.append_array(PackedStringArray(each.get("notes", [])))
+	return out
 
 
 ## What is wrong with the door read from `eye` (room space), or "" (`HubDoorWords.problem`).

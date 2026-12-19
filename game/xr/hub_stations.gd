@@ -42,22 +42,25 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 		return
 	_icons = HubIcons.load_file()
 	var points: Dictionary[String, Vector3] = room.station_points()
+	door = HubDoorPanel.on(room, screen)
 	for station: Dictionary in room.spec.stations:
 		var id: String = station["id"]
 		var mesh: Node3D = room.get_node_or_null("Station_%s/Screen" % id) as Node3D
-		if mesh == null or not points.has(id):
+		var on_wall: bool = id == HubDoorPanel.STATION and door != null
+		if not points.has(id) or (mesh == null and not on_wall):
 			continue
 		ids.append(id)
 		_labels[id] = station["label"]
 		_points[id] = points[id]
+		if mesh == null:
+			continue  # The hangar door's wall is its screen (#2753).
 		_screens[id] = HubStationScreen.new(look, HubRoom.LAYER_BIT, screen)
 		_screens[id].set_eye(HubScreenMeasure.in_space_of(mesh, room).affine_inverse() * Vector3.ZERO)
 		mesh.add_child(_screens[id])
 	signs = HubStationSigns.new(room, ids)
 	billboard = HubLogBillboard.on(room, _icons, screen)
-	door = HubDoorPanel.on(room, screen)
-	if has_stations():
-		keep = HubStationKeep.new(_screens[ids[0]], look, screen, _icons, HubRoom.LAYER_BIT)
+	if not _screens.is_empty():
+		keep = HubStationKeep.new(_screens.values()[0], look, screen, _icons, HubRoom.LAYER_BIT)
 
 
 func _process(delta: float) -> void:
@@ -70,7 +73,7 @@ func _process(delta: float) -> void:
 func advance(seconds: float) -> void:
 	stepper.advance(seconds)
 	aim_point.advance(seconds)
-	for id: String in ids:
+	for id: String in _screens:
 		_screens[id].advance(seconds)
 	if keep != null:
 		keep.advance(seconds)
@@ -128,7 +131,7 @@ func close() -> void:
 	in_use = ""
 	if hub != null:
 		hub.call("leave_station")
-	for id: String in ids:
+	for id: String in _screens:
 		_screens[id].show_title(_labels[id], false)
 	for drawn: Node3D in _views.values():
 		drawn.visible = false
@@ -167,7 +170,7 @@ func point(origin: Vector3, direction: Vector3) -> String:
 		return _point_in_station(origin, direction)
 	if not visible:
 		return ""
-	var id: String = pick(origin, direction, _points, POINT_RADIUS_M)
+	var id: String = aimed(origin, direction)
 	if id != _pointed and id != "":
 		highlighted = ids.find(id)
 		_refresh()
@@ -196,9 +199,9 @@ func _point_in_station(origin: Vector3, direction: Vector3) -> String:
 func _refresh() -> void:
 	signs.show_for(in_use)
 	HubLogBillboard.draw_from(billboard, hub)
-	HubDoorPanel.draw_from(door, hub, _reason)
+	_draw_door()
 	HubShipMounts.draw_in(_room, hub, _screen_look)  # The slots' mounts on the cradle ship (#1776).
-	for id: String in ids:
+	for id: String in _screens:
 		if id != in_use:
 			_screens[id].show_title(_labels[id], in_use == "" and id == highlighted_id())
 			if _views.has(id):
@@ -206,6 +209,17 @@ func _refresh() -> void:
 			if HubStationCues.of(_screens[id]) != null:
 				HubStationCues.of(_screens[id]).hide_cues()
 	_refresh_in_use()
+
+
+## The hangar door's wall, the launch station's screen (#2753): its buttons, its
+## frame and cue words as a console's, and the sign over it naming the run that waits.
+func _draw_door() -> void:
+	HubDoorPanel.draw_from(door, hub, _reason)
+	if door == null:
+		return
+	signs.say(HubDoorPanel.STATION, door.main_text())
+	var used: bool = in_use == HubDoorPanel.STATION
+	door.marks().show_for(in_use == "" and highlighted_id() == HubDoorPanel.STATION, used, AimHand.hand_on(get_parent()))
 
 
 ## The opening walk's drawing of a station's later rows (#2463), and a build's

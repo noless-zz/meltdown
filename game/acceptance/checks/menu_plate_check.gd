@@ -152,7 +152,7 @@ static func _poses(menu: DevMenu, hub: HubWiring) -> Array[Transform3D]:
 	var rig: Node = menu.get_parent()
 	var poses: Array[Transform3D] = [menu.eye(), hub.room.transform]
 	for id: String in hub.stations.ids:
-		poses.append(HubScreenMeasure.in_space_of(hub.stations.screen(id), rig))
+		poses.append(HubScreenMeasure.in_space_of(hub.stations.front(id), rig))
 	return poses
 
 

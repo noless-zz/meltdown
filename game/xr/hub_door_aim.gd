@@ -12,18 +12,28 @@ extends RefCounted
 ## (room space) passes through, or "": the first mine's heading, the gaps and
 ## the door round them are no choice.
 static func choice_at(panel: HubDoorPanel, room: Node, origin: Vector3, direction: Vector3) -> String:
-	if panel == null:
+	var landed: Variant = landing(panel, room, origin, direction)
+	if landed == null:
 		return ""
+	for id: String in choices(panel):
+		if rect_of(panel, id).has_point(landed):
+			return id
+	return ""
+
+
+## Where the ray from `origin` along `direction` (room space) meets the door's
+## whole face, as a `Vector2` in metres from its middle, or null when it misses.
+static func landing(panel: HubDoorPanel, room: Node, origin: Vector3, direction: Vector3) -> Variant:
+	if panel == null:
+		return null
 	var to_face: Transform3D = HubScreenMeasure.in_space_of(panel, room).affine_inverse()
 	var from: Vector3 = to_face * origin
 	var way: Vector3 = to_face.basis * direction
 	if absf(way.z) < 0.000001 or -from.z / way.z <= 0.0:
-		return ""
+		return null
 	var hit: Vector3 = from + way * (-from.z / way.z)
-	for id: String in choices(panel):
-		if rect_of(panel, id).has_point(Vector2(hit.x, hit.y)):
-			return id
-	return ""
+	var at: Vector2 = Vector2(hit.x, hit.y)
+	return at if Rect2(-panel.face_m * 0.5, panel.face_m).has_point(at) else null
 
 
 ## The ids of every choice drawn now, in the order the door draws them.

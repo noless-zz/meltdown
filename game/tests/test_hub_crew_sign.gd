@@ -78,7 +78,7 @@ func test_the_other_signs_keep_their_place_over_their_screens() -> String:
 	var result: String = ""
 	for station: Dictionary in room.spec.stations:
 		var sign: Label3D = signs.sign_of(station["id"])
-		if station["id"] != HubBoard.CREW_STATION and sign != null \
+		if station["id"] not in [HubBoard.CREW_STATION, HubDoorPanel.STATION] and sign != null \
 				and not sign.position.is_equal_approx(Vector3(0.0, HubRoomParts.LABEL_RISE_M, 0.0)):
 			result = "the %s sign moved to %s" % [station["id"], sign.position]
 	room.free()

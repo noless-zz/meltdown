@@ -18,7 +18,7 @@ func _shipped() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(ROOM_FILE))
 
 
-func test_the_shipped_room_builds_with_six_stations() -> String:
+func test_the_shipped_room_builds_with_five_stations() -> String:
 	var spec: HubRoomSpec = HubRoomSpec.load_shipped()
 	if spec.error != "":
 		return "the shipped room is rejected: %s" % spec.error
@@ -33,8 +33,8 @@ func test_the_shipped_room_builds_with_six_stations() -> String:
 			problem = "no %s" % wall
 	if spec.props.is_empty():
 		problem = "the room has no props"
-	if points.size() != 6:  # Five, and the Co-op station (#2297); no Logbook since #2529.
-		problem = "%d stations, expected 6" % points.size()
+	if points.size() != 5:  # With the Co-op station (#2297); no Logbook since #2529 and no Resume since #2753.
+		problem = "%d stations, expected 5" % points.size()
 	room.free()
 	return problem
 
@@ -46,6 +46,8 @@ func test_every_station_is_in_reach_of_the_seat() -> String:
 	var room: HubRoom = HubRoom.new(spec)
 	var problem: String = ""
 	for id: String in room.station_points():
+		if id == HubDoorPanel.STATION:
+			continue  # The hangar door's wall: the pilot goes to it (#2753).
 		var at: Vector3 = room.station_points()[id]
 		var yaw: float = rad_to_deg(atan2(absf(at.x), -at.z))
 		if at.z >= 0.0 or at.length() > MAX_DISTANCE_M or yaw > MAX_YAW_DEG:
@@ -89,9 +91,11 @@ func test_every_part_is_drawn_on_the_room_layer_only() -> String:
 func test_a_missing_optional_key_falls_back_to_its_default() -> String:
 	var data: Dictionary = _shipped()
 	# The side rooms' doorways are props, so the layout goes with them (#1767).
-	for key: String in ["eye_height_m", "max_station_distance_m", "max_station_yaw_deg", "props", "ambient_energy",
-			"side_rooms", "floor_areas"]:
+	for key: String in ["eye_height_m", "max_station_distance_m", "max_station_yaw_deg", "ambient_energy", "side_rooms",
+			"floor_areas"]:
 		data.erase(key)
+	# The launch station is the hangar door, so that prop stays (#2753).
+	data["props"] = (data["props"] as Array).filter(func(prop: Dictionary) -> bool: return prop["id"] == HubDoorPanel.PROP)
 	(data["stations"][0] as Dictionary).erase("label")
 	(data["materials"]["wall"] as Dictionary).erase("roughness")
 	var spec: HubRoomSpec = HubRoomSpec.parse(JSON.stringify(data))
@@ -100,8 +104,8 @@ func test_a_missing_optional_key_falls_back_to_its_default() -> String:
 	if spec.eye_height != 1.2 or spec.max_station_distance != 1.6 or spec.max_station_yaw_deg != 60.0:
 		return "defaults not used: eye %s, distance %s, yaw %s" % [spec.eye_height, spec.max_station_distance,
 			spec.max_station_yaw_deg]
-	if not spec.props.is_empty() or spec.ambient_energy != 0.35:
-		return "props or ambient energy did not fall back"
+	if spec.ambient_energy != 0.35 or not spec.side_rooms.is_empty():
+		return "ambient energy or the side rooms did not fall back"
 	if spec.stations[0]["label"] != str(spec.stations[0]["id"]).capitalize():
 		return "a missing label did not fall back to the station's name"
 	if spec.materials["wall"]["roughness"] != 0.8:

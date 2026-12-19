@@ -1,0 +1,54 @@
+class_name HubRoomWallStation
+extends RefCounted
+
+## A home base station whose screen is a prop of the room rather than a console
+## of its own (#2753, CRW-2, ARC-4): the launch station is the hangar door's
+## wall. The owner: "we can depricate both lunch and resume screens for the
+## single lunch wall". Its entry in `data/hub/room.json` is
+##
+##     {"id": one of STATION_IDS, "label": its sign's words, "on": a prop's id}
+##
+## Its point is the middle of that prop's face towards the seat, so the file
+## gives no place for it: moving the door moves the station. Nothing is drawn
+## but its sign, and nothing of it stands on the floor. It may be behind the
+## seat, since the pilot goes to it and never reads it from there.
+
+const KEYS: Array[String] = ["id", "label", "on"]
+
+
+## The station in `raw` (named `field` in the file) as `HubRoomSpec.stations`
+## holds it, with "on" and "basis" (+z out of the wall), or what is wrong with it.
+static func read(raw: Dictionary, field: String, props: Array[Dictionary]) -> Variant:
+	for key: Variant in raw:
+		if not KEYS.has(key):
+			return "%s: unknown key \"%s\" for a station on a prop" % [field, str(key)]
+	for prop: Dictionary in props:
+		if prop["id"] == str(raw["on"]) and prop["shape"] == "box":
+			var at: Transform3D = face(prop["size"], HubRoomDetails.placed(prop))
+			return {"id": str(raw["id"]), "label": str(raw.get("label", str(raw["id"]).capitalize())),
+				"position": at.origin, "basis": at.basis, "on": str(raw["on"]), "skin": false}
+	return "%s: \"on\" must be one of the room's box props" % field
+
+
+## Whether `station` (a row of `HubRoomSpec.stations`) is on a prop.
+static func is_on(station: Dictionary) -> bool:
+	return station.has("on")
+
+
+## The middle of the face towards the seat of a thin box of `size` standing at
+## `prop_at` in the room, upright, its +z out of the face.
+static func face(size: Vector3, prop_at: Transform3D) -> Transform3D:
+	var thin: int = 0 if size.x <= size.z else 2
+	var normal: Vector3 = prop_at.basis * (Vector3.RIGHT if thin == 0 else Vector3.BACK)
+	if normal.dot(-prop_at.origin) < 0.0:
+		normal = -normal
+	return Transform3D(Basis.looking_at(-normal, Vector3.UP), prop_at.origin + normal * size[thin] * 0.5)
+
+
+## The station's node, `Station_<id>`, with its sign and nothing else.
+static func build(station: Dictionary, layers: int) -> Node3D:
+	var node: Node3D = Node3D.new()
+	node.name = "Station_%s" % station["id"]
+	node.transform = Transform3D(station["basis"], station["position"])
+	node.add_child(HubRoomParts.sign_label(station, layers))
+	return node
