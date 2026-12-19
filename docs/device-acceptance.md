@@ -236,6 +236,12 @@ says so in its row. Each setting's reports, screenshots and device log are in it
 next to the summary. `-Serial` picks the headset and `-Force` installs the build again on the
 first run.
 
+Each `MELTDOWN_FOVEATION` line also says whether the viewport draws with the density map
+(`vrs`: `xr` while a level is on, else `off`) and whether subsampled images are on
+(`subsampled`, read back; always false at level 0). They are off in the project (#2758). The
+intent extra `meltdown_foveation_subsampled` with `on` turns them on for one launch; the sweep
+does not pass it. While a level is on, the render scale stays at 1.0.
+
 The `foveation` suite is marked `by_name_only`, so `all` and `nightly` leave it out. The
 default setting is the owner's choice from the table, recorded in a decision record (#734).
 

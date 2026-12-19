@@ -78,7 +78,7 @@ func test_nothing_is_applied_without_a_switch() -> String:
 	chosen.begin(runtime)
 	if not runtime.writes.is_empty():
 		return "wrote %s without a switch" % [runtime.writes]
-	var expected: String = 'MELTDOWN_FOVEATION {"level":0,"dynamic":false,"source":"default"}'
+	var expected: String = 'MELTDOWN_FOVEATION {"level":0,"dynamic":false,"source":"default","vrs":"off","subsampled":false}'
 	if chosen.lines != PackedStringArray([expected]):
 		return "start lines %s, expected [%s]" % [chosen.lines, expected]
 	return ""
@@ -91,7 +91,7 @@ func test_the_seam_receives_the_chosen_values() -> String:
 	chosen.begin(runtime)
 	if str(runtime.writes) != str(["level=2", "dynamic=true"]):
 		return "writes %s, expected level=2 then dynamic=true" % [runtime.writes]
-	var expected: String = 'MELTDOWN_FOVEATION {"level":2,"dynamic":true,"source":"switch"}'
+	var expected: String = 'MELTDOWN_FOVEATION {"level":2,"dynamic":true,"source":"switch","vrs":"off","subsampled":false}'
 	if chosen.lines != PackedStringArray([expected]):
 		return "start lines %s, expected [%s]" % [chosen.lines, expected]
 	return ""
@@ -113,7 +113,7 @@ func test_the_change_line_is_printed_only_on_a_change() -> String:
 	if chosen.lines.size() != 1:
 		return "read back sooner than once a second"
 	chosen.advance(0.5)
-	var expected: String = 'MELTDOWN_FOVEATION {"level":1,"dynamic":true,"source":"switch"}'
+	var expected: String = 'MELTDOWN_FOVEATION {"level":1,"dynamic":true,"source":"switch","vrs":"off","subsampled":false}'
 	if chosen.lines.size() != 2 or chosen.lines[1] != expected:
 		return "after the change got %s, expected a second line %s" % [chosen.lines, expected]
 	for frame: int in 300:
