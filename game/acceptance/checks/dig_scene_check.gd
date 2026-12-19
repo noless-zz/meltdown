@@ -13,7 +13,9 @@ extends RefCounted
 ## escape screen's prompt shows, then A opens the shaft choice. The carrier's
 ## dig (`DigScene`) must then be playing from depth 1 to 2 with the shaft
 ## panel still hidden, its rock must move on every frame until it eases to a
-## stop once the gauge is full (#2542, `dig_ends` checks the stop), and after the dig's
+## stop once the gauge is full (#2542, `dig_ends` checks the stop), the hangar's port
+## must be open with rock from its bottom to its top on every frame
+## (`AcceptanceOpenPort`, #2723), and after the dig's
 ## least time the readout must show the next depth and the panel must show. Pictures are saved beside the replay
 ## screenshots for the reviewer (decision record 0005):
 ## `<step id>_dig_start.png` as the dig starts and `<step id>_dig_arrived.png`
@@ -71,6 +73,9 @@ static func judge_dig(runner: AcceptanceRunner, step_id: String, choice: ShaftCh
 	if motion.from_depth != 1 or motion.to_depth != 2:
 		return [AcceptanceReport.RESULT_FAIL, "the dig goes from depth %d to %d, not 1 to 2" % [motion.from_depth,
 			motion.to_depth]]
+	var blocked: String = AcceptanceOpenPort.walls(dig.hangar_pieces(), dig.look)
+	if blocked != "":
+		return [AcceptanceReport.RESULT_FAIL, blocked]
 	measurements["screenshot_start"] = _screenshot(runner, "%s_dig_start" % step_id)
 	var frames: int = ceili(maxf(motion.min_seconds, motion.arrive_seconds) / ShipState.TICK_DT) + 1
 	var last: PackedFloat32Array = dig.strip_heights()
@@ -83,6 +88,9 @@ static func judge_dig(runner: AcceptanceRunner, step_id: String, choice: ShaftCh
 		# Once the rock has eased to a stop it rightly stands still (#2542).
 		if now == last and motion.rock_travel() - travel > 0.00001:
 			return [AcceptanceReport.RESULT_FAIL, "frame %d: the rock stood still" % frame]
+		var bare: String = AcceptanceOpenPort.rock(dig.hangar_pieces(), dig.look)
+		if bare != "":
+			return [AcceptanceReport.RESULT_FAIL, "frame %d: %s" % [frame, bare]]
 		last = now
 	measurements["readout"] = dig.readout_text()
 	if dig.readout_text() != str(dig.look["readout_format"]) % 2:

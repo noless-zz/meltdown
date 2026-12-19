@@ -234,7 +234,7 @@
 				{
 					"id": "carrier_dig",
 					"do": "Escape a level and go deeper, watching the hangar port; later, Return to base from the menu.",
-					"look_for": "One story from one hangar. Deeper: rock streams past while the gauge fills, eases to a stop, and only then the shaft panel (about 2.5 s). Home: the rock stands still and the clamps close."
+					"look_for": "One story from one hangar. Deeper: rock streams past the whole open port while the gauge fills, stops, and only then the shaft panel (about 2.5 s). Home: the rock stands still and the clamps close."
 				},
 				{
 					"id": "shaft_choice",
