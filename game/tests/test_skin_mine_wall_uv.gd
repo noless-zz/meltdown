@@ -141,7 +141,7 @@ func test_the_test_picture_shows_on_the_mine_robot_and_base_views_only() -> Stri
 		if SkinTestImage.shows_on(view):
 			shown.append(String(view["id"]))
 	var wanted: Array[String] = ["mine_tunnel", "robots", "reactor", "weapons", "pickups", "hazards", "exit", "exit_hangar", "miners", "mine_room", "mine_props", "cockpit", "base_walls_and_floor",
-			"base_door_walls_and_floor", "base_props"]
+			"base_door_walls_and_floor", "base_props", "dig_hangar", "end_screen_room", "launch_wall"]
 	return "" if shown == wanted else "the test picture shows on %s, expected %s" % [shown, wanted]
 
 

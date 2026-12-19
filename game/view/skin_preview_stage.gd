@@ -15,6 +15,11 @@ extends Node3D
 ##
 ## The cockpit is built in `xr/`, which a view may not depend on, so the scene
 ## hands this stage a `cockpit_builder` (`Callable(preset: int) -> Node3D`).
+## A scene view (#2726) is one of the painted rooms between flights, the game's
+## own scene class over black, as the game shows it over a dark fade. Two of
+## them are in `xr/` too, so they come through `scene_builder`
+## (`Callable(id: String) -> Node3D`); they take a pack on when they are next
+## shown, so `refresh` shows them again through `scene_refresher`.
 ##
 ## Presentation only (ARC-3, SKN-2): no session, no simulation state; the boxes
 ## are drawn, never flown, and the reactor is only a number of seconds.
@@ -24,6 +29,10 @@ const CAMERA_NAME: String = "Camera"
 
 ## `Callable(preset: int) -> Node3D`, or empty for no cockpit.
 var cockpit_builder: Callable = Callable()
+## `Callable(id: String) -> Node3D` and `Callable(scene: Node3D) -> void`, or
+## empty for no rooms between flights.
+var scene_builder: Callable = Callable()
+var scene_refresher: Callable = Callable()
 ## The view shown, its lighting, and why it could not be built ("" when it was).
 var view_id: String = ""
 var lighting: String = ""
@@ -34,6 +43,7 @@ var _camera: Camera3D = null
 var _content: Node3D = null
 var _level: LevelView = null
 var _room: HubRoom = null
+var _scene: Node3D = null
 
 
 func _init() -> void:
@@ -58,14 +68,26 @@ func camera() -> Camera3D:
 	return _camera
 
 
-## The mine drawn for the view shown, or null for a base view.
+## The mine drawn for the view shown, or null for any other view.
 func level_view() -> LevelView:
 	return _level
 
 
-## The base room drawn for the view shown, or null for a mine view.
+## The base room drawn for the view shown, or null for any other view.
 func hub_room() -> HubRoom:
 	return _room
+
+
+## The room between flights drawn for the view shown, or null for any other view.
+func flight_scene() -> Node3D:
+	return _scene
+
+
+## Shows the room between flights again after the pack in use changed; the
+## other views' materials are redressed by `Skins` alone.
+func refresh() -> void:
+	if _scene != null and scene_refresher.is_valid():
+		scene_refresher.call(_scene)
 
 
 ## Builds view `id` under `wanted` lighting, replacing what was drawn. A
@@ -88,7 +110,13 @@ func show_view(id: String, wanted: String) -> String:
 	_content = Node3D.new()
 	_content.name = CONTENT_NAME
 	add_child(_content)
-	problem = _build_mine(view) if view["place"] == SkinPreviewViews.PLACE_MINE else _build_base()
+	match String(view["place"]):
+		SkinPreviewViews.PLACE_MINE:
+			problem = _build_mine(view)
+		SkinPreviewViews.PLACE_SCENE:
+			problem = _build_scene(String(view["scene"]))
+		_:
+			problem = _build_base()
 	if problem == "" and int(view["cockpit_preset"]) > 0:
 		problem = _seat_cockpit(int(view["cockpit_preset"]))
 	return problem
@@ -125,6 +153,20 @@ func _build_base() -> String:
 	return ""
 
 
+func _build_scene(id: String) -> String:
+	if not scene_builder.is_valid():
+		return "no scene builder: open the preview through its scene file"
+	_scene = scene_builder.call(id) as Node3D
+	if _scene == null:
+		return "the scene \"%s\" was not built" % id
+	_content.add_child(_scene)
+	var dark: Environment = Environment.new()
+	dark.background_mode = Environment.BG_COLOR
+	dark.background_color = Color.BLACK
+	_camera.environment = dark
+	return ""
+
+
 func _seat_cockpit(preset: int) -> String:
 	if not cockpit_builder.is_valid():
 		return "no cockpit builder: open the preview through its scene file"
@@ -142,6 +184,7 @@ func _clear() -> void:
 		_room.hide_room()
 	_level = null
 	_room = null
+	_scene = null
 	_camera.cull_mask = 0xFFFFF
 	_camera.environment = null
 	if _content != null:

@@ -8,7 +8,8 @@ extends RefCounted
 ##
 ##     {"emergency_seconds": float,
 ##      "mine_boxes": [{"low": [x, y, z], "high": [x, y, z]}, ...],
-##      "views": [{"id": "<name>", "place": "mine" | "base",
+##      "views": [{"id": "<name>", "place": "mine" | "base" | "scene",
+##        "scene": "dig" | "end_screen" | "launch",
 ##        "targets": ["<slot list target>", ...],
 ##        "camera": {"position": [x, y, z], "look_at": [x, y, z], "fov_deg": float},
 ##        "cockpit_preset": 1..4,
@@ -18,11 +19,15 @@ extends RefCounted
 ##
 ## `mine` views stand in a level drawn from `mine_boxes` (a tunnel and a room),
 ## `base` views in the home base room, in the room's own space (its origin is
-## the seated eye). `cockpit_preset` seats the cockpit of that comfort preset at
+## the seated eye). `scene` views (#2726) show one of the painted rooms between
+## flights, named by `scene`: the carrier's hangar as it digs, the end screens'
+## room or the wall round the launch iris. They are painted for the pilot's head
+## at their origin, with no depth to sort them from elsewhere, so that is where
+## their camera must stand. `cockpit_preset` seats the cockpit of that comfort preset at
 ## the camera; only a mine view may have one, since the cockpit flies there.
 ## `emergency_seconds` is how long after the reactor's death the emergency look
 ## is shown (`MeltdownWalls.amount`). The emergency look lives in the mine's
-## wall shader only: the base never shows it in the game, so a base view may
+## wall shader only: nothing else shows it in the game, so any other view may
 ## list only `normal`. `fov_deg` is optional. `props` (optional, mine views
 ## only, #1816) places a hazard, a pickup or a robot, drawn as in the game, so
 ## their readability under a pack can be judged (SKN-2, `SkinPreviewProps`).
@@ -34,18 +39,23 @@ extends RefCounted
 const DEFAULT_FILE: String = "res://data/skins/preview_views.json"
 const PLACE_MINE: String = "mine"
 const PLACE_BASE: String = "base"
-const PLACES: Array[String] = [PLACE_MINE, PLACE_BASE]
+const PLACE_SCENE: String = "scene"
+const PLACES: Array[String] = [PLACE_MINE, PLACE_BASE, PLACE_SCENE]
+const SCENE_DIG: String = "dig"
+const SCENE_END_SCREEN: String = "end_screen"
+const SCENE_LAUNCH: String = "launch"
+const SCENES: Array[String] = [SCENE_DIG, SCENE_END_SCREEN, SCENE_LAUNCH]
 const NORMAL: String = "normal"
 const EMERGENCY: String = "emergency"
 const LIGHTINGS: Array[String] = [NORMAL, EMERGENCY]
 const DEFAULT_FOV_DEG: float = 70.0
 const VIEW_KEYS: Array[String] = ["id", "place", "targets", "camera", "cockpit_preset", "lightings", "props",
-		"room_modules"]
+		"room_modules", "scene"]
 const MAX_COCKPIT_PRESET: int = 4
 
 
 ## The parsed file: {"emergency_seconds": float, "mine_boxes": Array[BoxBounds],
-## "views": [{"id", "place", "targets": Array[String], "camera": Transform3D,
+## "views": [{"id", "place", "scene" ("" for none), "targets": Array[String], "camera": Transform3D,
 ## "fov_deg", "cockpit_preset" (0 for none), "lightings": Array[String],
 ## "props": Array[Dictionary], "room_modules": Array[String]}]}, or
 ## {"error"} naming the field. `targets` must name targets of `slots_list`
@@ -112,6 +122,13 @@ static func _view(raw: Variant, known: Dictionary) -> Variant:
 	var camera: Variant = _camera(data.get("camera"))
 	if camera is String:
 		return camera
+	if data["place"] == PLACE_SCENE:
+		if not SCENES.has(data.get("scene")):
+			return "\"scene\" must be one of %s" % [SCENES]
+		if not (camera["transform"] as Transform3D).origin.is_zero_approx():
+			return "\"camera\": a scene view is seen from its origin, [0, 0, 0]"
+	elif data.has("scene"):
+		return "\"scene\" is only for a scene view"
 	var preset: int = 0
 	if data.has("cockpit_preset"):
 		var value: Variant = data["cockpit_preset"]
@@ -134,7 +151,8 @@ static func _view(raw: Variant, known: Dictionary) -> Variant:
 	var modules: Variant = _room_modules(data.get("room_modules"))
 	if modules is String:
 		return modules
-	return {"id": String(data["id"]), "place": String(data["place"]), "targets": targets,
+	return {"id": String(data["id"]), "place": String(data["place"]), "scene": String(data.get("scene", "")),
+		"targets": targets,
 		"camera": camera["transform"], "fov_deg": camera["fov_deg"], "cockpit_preset": preset,
 		"lightings": lightings, "props": props, "room_modules": modules}
 

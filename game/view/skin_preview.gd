@@ -37,6 +37,8 @@ const ROOT_ARG: String = "--skin-root="
 const TEST_IMAGE_ARG: String = "--test-image"
 ## The sibling node whose `build(preset)` makes the cockpit (`xr/`).
 const COCKPIT_NODE: String = "Cockpit"
+## The sibling node that builds and refreshes the rooms between flights (`xr/`).
+const SCENES_NODE: String = "Scenes"
 const KEY_NEXT: Key = KEY_RIGHT
 const KEY_BACK: Key = KEY_LEFT
 const KEY_LIGHTING: Key = KEY_E
@@ -117,6 +119,10 @@ func open(args: PackedStringArray, views_path: String = SkinPreviewViews.DEFAULT
 	var cockpit: Node = get_node_or_null(COCKPIT_NODE)
 	if cockpit != null and cockpit.has_method("build"):
 		_stage.cockpit_builder = Callable(cockpit, "build")
+	var scenes: Node = get_node_or_null(SCENES_NODE)
+	if scenes != null and scenes.has_method("build") and scenes.has_method("refresh"):
+		_stage.scene_builder = Callable(scenes, "build")
+		_stage.scene_refresher = Callable(scenes, "refresh")
 	if asked["test_image"]:
 		var written: String = SkinTestImage.write_pack()
 		if written != "":
@@ -168,6 +174,7 @@ func show_view(index: int, wanted: String) -> String:
 func toggle_default() -> String:
 	showing_default = not showing_default
 	var problem: String = Skins.apply(Skins.DEFAULT_ID if showing_default else asked_skin, asked_root)
+	_stage.refresh()
 	_caption()
 	return problem
 
@@ -228,6 +235,7 @@ func _use(id: String, root: String) -> void:
 	asked_skin = id
 	asked_root = root
 	refusal = Skins.apply(asked_skin, asked_root)
+	_stage.refresh()
 	showing_default = false
 	panel_rows = SkinPreviewPanel.rows(asked_skin, asked_root)
 	_panel_text.text = SkinPreviewPanel.text(asked_skin, panel_rows)

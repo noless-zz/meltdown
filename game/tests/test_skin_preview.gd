@@ -98,8 +98,8 @@ func _show_all(preview: SkinPreview) -> String:
 			var stage: SkinPreviewStage = preview.stage()
 			if stage.view_id != view["id"] or stage.lighting != lighting:
 				return "showed %s %s for %s %s" % [stage.view_id, stage.lighting, view["id"], lighting]
-			var built: bool = stage.level_view() != null if view["place"] == "mine" else stage.hub_room() != null
-			if not built:
+			var drawn: Dictionary = {"mine": stage.level_view(), "base": stage.hub_room(), "scene": stage.flight_scene()}
+			if drawn[view["place"]] == null:
 				return "%s drew no %s" % [view["id"], view["place"]]
 			if stage.level_view() != null:
 				var glowing: bool = stage.level_view().meltdown_walls.value() != MeltdownWalls.OFF
