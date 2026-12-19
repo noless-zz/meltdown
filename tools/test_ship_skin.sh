@@ -24,29 +24,61 @@ make_pack() {
 mkdir -p "$work/root"
 make_pack good good
 if python3 "$tools/ship_skin.py" "$work/made/good" --root "$work/root" > /dev/null; then
-	files="$(cd "$work/root/good" && ls | tr '\n' ' ')"
-	[ "$files" = "cockpit.albedo.png cockpit.albedo.png.import skin.json " ] && pass "copies the named files only" || fail "copies the named files only: $files"
-	grep -qx 'importer="keep"' "$work/root/good/cockpit.albedo.png.import" && pass "keep import beside the PNG" || fail "keep import beside the PNG"
+	files="$(cd "$work/root/good" && find . -type f | sort | tr '\n' ' ')"
+	if [ "$files" = "./cockpit.albedo.png ./cockpit.albedo.png.import ./skin.json " ]; then
+		pass "copies the named files only"
+	else
+		fail "copies the named files only: $files"
+	fi
+	if grep -qx 'importer="keep"' "$work/root/good/cockpit.albedo.png.import"; then
+		pass "keep import beside the PNG"
+	else
+		fail "keep import beside the PNG"
+	fi
 else
 	fail "ships a good pack"
 fi
 
-python3 "$tools/ship_skin.py" "$work/made/good" --root "$work/root" > /dev/null && fail "refuses an id already there" || pass "refuses an id already there"
-python3 "$tools/ship_skin.py" "$work/made/good" --root "$work/root" --replace > /dev/null && pass "replaces with --replace" || fail "replaces with --replace"
+if python3 "$tools/ship_skin.py" "$work/made/good" --root "$work/root" > /dev/null; then
+	fail "refuses an id already there"
+else
+	pass "refuses an id already there"
+fi
+if python3 "$tools/ship_skin.py" "$work/made/good" --root "$work/root" --replace > /dev/null; then
+	pass "replaces with --replace"
+else
+	fail "replaces with --replace"
+fi
 
 make_pack default default
-python3 "$tools/ship_skin.py" "$work/made/default" --root "$work/root" > /dev/null && fail "refuses default" || pass "refuses default"
+if python3 "$tools/ship_skin.py" "$work/made/default" --root "$work/root" > /dev/null; then
+	fail "refuses default"
+else
+	pass "refuses default"
+fi
 
 make_pack other wrong
-python3 "$tools/ship_skin.py" "$work/made/other" --root "$work/root" > /dev/null && fail "refuses an id unlike the folder" || pass "refuses an id unlike the folder"
+if python3 "$tools/ship_skin.py" "$work/made/other" --root "$work/root" > /dev/null; then
+	fail "refuses an id unlike the folder"
+else
+	pass "refuses an id unlike the folder"
+fi
 
 make_pack gone gone
 rm "$work/made/gone/cockpit.albedo.png"
-python3 "$tools/ship_skin.py" "$work/made/gone" --root "$work/root" > /dev/null && fail "refuses a missing PNG" || pass "refuses a missing PNG"
+if python3 "$tools/ship_skin.py" "$work/made/gone" --root "$work/root" > /dev/null; then
+	fail "refuses a missing PNG"
+else
+	pass "refuses a missing PNG"
+fi
 
 mkdir -p "$work/made/bare"
 printf '{"id": "bare", "name": "B", "slots": {"cockpit.albedo": ""}}' > "$work/made/bare/skin.json"
-python3 "$tools/ship_skin.py" "$work/made/bare" --root "$work/root" > /dev/null && fail "refuses a pack with no picture" || pass "refuses a pack with no picture"
+if python3 "$tools/ship_skin.py" "$work/made/bare" --root "$work/root" > /dev/null; then
+	fail "refuses a pack with no picture"
+else
+	pass "refuses a pack with no picture"
+fi
 
 if [ "$failures" -gt 0 ]; then
 	echo "$failures check(s) failed"
