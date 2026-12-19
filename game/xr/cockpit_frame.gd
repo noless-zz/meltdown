@@ -33,7 +33,8 @@ const KNOB_SIDES: int = 24
 ## Instance transforms of each built part, by part name. Kept here because a
 ## headless renderer does not store multimesh transforms for reading back.
 var _transforms: Dictionary[String, Array] = {}
-## Which ends of each rib's pieces meet the next (#2660), for the same reason.
+## Which ends of each rib's pieces meet the next (#2660), and each piece's
+## taper (#2681), for the same reason.
 var _joins: Dictionary[String, Array] = {}
 ## The glass mesh's points, in this node's space, for the same reason.
 var _glass_points: PackedVector3Array = []
@@ -78,11 +79,21 @@ func instance_transforms(part_name: String) -> Array[Transform3D]:
 
 
 ## Which ends of each instance of rib part `part_name` meet the next piece
-## (`rib_joins`); empty for a part that is not a rib.
+## (`rib_joins`), and in blue and alpha its taper (`CockpitGeometry.taper`), 0
+## for a plain box; empty for a part that is not a rib.
 func instance_joins(part_name: String) -> Array[Color]:
 	var result: Array[Color] = []
 	result.assign(_joins.get(part_name, []))
 	return result
+
+
+## The corners of instance `index` of part `part_name` as drawn, its taper
+## included, in this node's space: eight for a box, four for a flat panel.
+func instance_corners(part_name: String, index: int) -> Array[Vector3]:
+	var joins: Array = _joins.get(part_name, [])
+	var join: Color = joins[index] if index < joins.size() else Color(0.0, 0.0, 0.0, 0.0)
+	return CockpitGeometry.corners(_transforms[part_name][index], BOX_PARTS.has(part_name),
+		Vector2(join.b, join.a))
 
 
 ## The points of the glass mesh in this node's space; empty with no glass.
@@ -137,11 +148,15 @@ func _surface(part_name: String, base: Color) -> ShaderMaterial:
 
 
 ## Part `part_name` of the structure, `ribs` ribs built from `pieces`, each
-## piece told which of its ends are seams (#2660).
+## piece told which of its ends are seams (#2660) and a pillar's its taper (#2681).
 func _add_rib(part_name: String, pieces: Array[Transform3D], ribs: int) -> void:
 	if pieces.is_empty():
 		return
-	_joins[part_name] = rib_joins(pieces.size(), ribs)
+	var joins: Array[Color] = rib_joins(pieces.size(), ribs)
+	for k: int in pieces.size():
+		var taper: Vector2 = CockpitGeometry.taper(pieces[k]) if part_name == "Pillars" else Vector2.ZERO
+		joins[k] = Color(joins[k].r, joins[k].g, taper.x, taper.y)
+	_joins[part_name] = joins
 	_add_part(part_name, _box(), _surface(part_name, spec.structure_color), pieces, [], instance_joins(part_name))
 
 

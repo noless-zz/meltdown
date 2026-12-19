@@ -48,9 +48,8 @@ static func _window_clear_message(frame: CockpitFrame) -> String:
 		# `test_cockpit_view_block.gd` measures it instead (#1546).
 		if frame.spec.max_view_blocked > 0.0 and CockpitDashPiece.SHAPE_PART.values().has(part_name):
 			continue
-		var deep: bool = CockpitFrame.BOX_PARTS.has(part_name)
-		for placed: Transform3D in frame.instance_transforms(part_name):
-			var message: String = _outside_message(frame.spec, CockpitGeometry.corners(placed, deep))
+		for index: int in frame.instance_count(part_name):
+			var message: String = _outside_message(frame.spec, frame.instance_corners(part_name, index))
 			if message != "":
 				return "%s: %s" % [part_name, message]
 	return ""
@@ -123,8 +122,8 @@ func test_the_glass_is_one_seamless_sheet_inside_the_window() -> String:
 
 static func _nearest(frame: CockpitFrame, part_name: String) -> float:
 	var nearest: float = INF
-	for placed: Transform3D in frame.instance_transforms(part_name):
-		for corner: Vector3 in CockpitGeometry.corners(placed, true):
+	for index: int in frame.instance_count(part_name):
+		for corner: Vector3 in frame.instance_corners(part_name, index):
 			nearest = minf(nearest, corner.length())
 	return nearest
 

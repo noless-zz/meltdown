@@ -52,7 +52,8 @@ static func spec_for(number: int) -> CockpitSpec:
 ## instance of any part, as (nearest, farthest). Each instance is a box with
 ## orthogonal axes, so its nearest point is the eye clamped into the box. The
 ## glass is one sheet whose points lie on a sphere; a triangle between them
-## comes no nearer than its points times the cosine of one cell.
+## comes no nearer than its points times the cosine of one cell. A tapered
+## piece (#2681) lies inside a box as wide as its wider end.
 static func distance_range(frame: CockpitFrame) -> Vector2:
 	var result: Vector2 = Vector2(INF, 0.0)
 	for point: Vector3 in frame.glass_points():
@@ -63,8 +64,12 @@ static func distance_range(frame: CockpitFrame) -> Vector2:
 		if node == null or part_name == "Glass":
 			continue
 		var box: AABB = node.multimesh.mesh.get_aabb()
-		for instance: Transform3D in frame.instance_transforms(part_name):
-			var t: Transform3D = node.transform * instance
+		var instances: Array[Transform3D] = frame.instance_transforms(part_name)
+		var joins: Array[Color] = frame.instance_joins(part_name)
+		for k: int in instances.size():
+			var t: Transform3D = node.transform * instances[k]
+			if not joins.is_empty():
+				t = t * Transform3D(Basis.from_scale(Vector3(1.0 + 0.5 * absf(joins[k].b), 1.0, 1.0)), Vector3.ZERO)
 			var centre: Vector3 = t * box.get_center()
 			var nearest: Vector3 = centre
 			for axis: int in 3:
