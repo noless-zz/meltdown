@@ -645,6 +645,23 @@ powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 $HOME\skins\calm
    pack, confirm. All five are listed beside `default` once pushed; look at every skinnable
    surface under each, and fly `high_vis` and `calm` at speed in a tunnel.
 
+#### The packs with the PC job
+
+The same packs can be made by a job on the PC instead of typing the commands (#2759):
+`.github/workflows/skin-packs.yml` runs on the quest-pc runner, which runs in your
+signed-in session, so it reaches the Comfy Desktop open there.
+
+1. Start Comfy Desktop and wait for its address, as in step 1 above. Leave the number next
+   to its Run button at 1: the job sends its own jobs and does not use it.
+2. On GitHub: Actions, **Skin packs**, **Run workflow** on `main`. `recipes` holds the
+   recipes to make, separated by spaces (all five by default); `seed` is empty for new
+   pictures.
+3. The job checks that Comfy answers, then runs `tools\skin_workbench.ps1 -Recipe <id>`
+   for each recipe into its own folder: about 70 minutes for all five. It stops with one
+   line at the first problem, and the packs made before it are still uploaded.
+4. The packs (not the full-size images) are the run's `skin-packs` artifact, kept 14
+   days. Put them into the build as in "Packs in the build" below.
+
 A recipe has `id` (its file name), `name`, `purpose` (one line), `words`, `negative`, `slots`
 (every target of `game/data/skins/slots.json`, `""` where the shared words fit) and
 `readability` (a line per slot group, at least `hazards`, `pickups` and `robots`, saying
@@ -867,6 +884,25 @@ powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 my_images\rust
 
 The pack lands in the game's storage, `user://meltdown_skins/rust`, beside the packs in the
 build, with no new build (SKN-4). Switch to it live in the dev menu: Display, Skin (#1726).
+
+## Packs in the build
+
+A pack in `game/data/skins/<id>` ships in every build beside `default`, and is chosen
+in the dev menu: Display, Skin (decision record 0014; nothing else in the game lists
+packs). The game reads a pack's PNGs as raw bytes, but Godot imports a PNG under the
+project as a texture and leaves the raw file out of the APK. So each built-in PNG has a
+`<name>.png.import` holding only `importer="keep"`, which exports the file as it is.
+`tools/ship_skin.py` copies a made pack in and writes those files:
+
+```sh
+python3 tools/ship_skin.py <the made pack's folder>
+```
+
+It copies `skin.json` and the PNGs it names, refuses `default` and an id already in the
+build (`--replace` to replace it). `game/tests/test_skin_build_packs.gd` fails on a
+built-in PNG without the keep import and on a built-in pack the loader refuses. Then add
+the pack's rows to `docs/licences.md` (step 3 above). PNGs go through Git LFS
+(`.gitattributes`).
 
 ## Later
 
