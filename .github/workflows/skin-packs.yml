@@ -1,0 +1,102 @@
+name: Skin packs
+
+# Makes skin packs from the recipes on the owner's PC (#2759, SKN-5, decision
+# record 0014): the quest-pc runner runs tools\skin_workbench.ps1 -Recipe for
+# each recipe against the Comfy Desktop open on that PC, and uploads the packs
+# as one artifact. Committing them to game/data/skins is a separate pull
+# request (tools/ship_skin.py). Dispatched by hand only: the repository is
+# public and this job runs on his machine. Only the owner merges changes to
+# this file (decision record 0003). tools/test_skin_packs_workflow.sh asserts
+# the trigger and the runner.
+on:
+  workflow_dispatch:
+    inputs:
+      recipes:
+        description: Recipes to make, separated by spaces (files in tools/skin_recipes)
+        required: true
+        default: winter_holiday future retro high_vis calm
+        type: string
+      seed:
+        description: First seed, to make the same pictures again (empty for new pictures)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # One graphics card on that PC.
+  group: skin-packs
+  cancel-in-progress: false
+
+env:
+  RECIPES: ${{ inputs.recipes }}
+  SEED: ${{ inputs.seed }}
+
+jobs:
+  packs:
+    name: Make the packs on the PC
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, quest-pc]
+    # About a minute per slot on the owner's RTX 3070 Ti, 14 slots a pack:
+    # five packs take some 70 minutes.
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check the inputs
+        run: |
+          if ($env:RECIPES -notmatch '^[A-Za-z0-9_ -]+$') {
+            Write-Host "::error::Recipes may only hold letters, digits, -, _ and spaces."
+            exit 1
+          }
+          if ($env:SEED -notmatch '^[0-9]*$') {
+            Write-Host "::error::The seed must be a whole number, or empty."
+            exit 1
+          }
+
+      - name: Check that Comfy Desktop answers
+        run: |
+          $server = (Get-Content tools\skin_workbench.json -Raw | ConvertFrom-Json).server
+          try {
+            Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 "$server/system_stats" | Out-Null
+          } catch {
+            Write-Host "::error::Nothing answers at $server. Open Comfy Desktop on the PC, wait for its console to show that address, and run this again."
+            exit 1
+          }
+
+      - name: Make each pack
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'skin-packs'
+          if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+          New-Item -ItemType Directory -Path $out | Out-Null
+          foreach ($recipe in ($env:RECIPES -split '\s+' | Where-Object { $_ -ne '' })) {
+            Write-Host "== $recipe"
+            if ($env:SEED -ne '') {
+              & tools\skin_workbench.ps1 -Recipe $recipe -OutDir $out -Seed $env:SEED
+            } else {
+              & tools\skin_workbench.ps1 -Recipe $recipe -OutDir $out
+            }
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "::error::The $recipe pack stopped; the lines above say why. Packs made before it are still uploaded."
+              exit 1
+            }
+          }
+
+      # The packs only: each <id> folder holds skin.json and the slot-sized
+      # PNGs. The full-size <id>_images folders stay on the PC.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skin-packs
+          path: |
+            ${{ runner.temp }}/skin-packs/*
+            !${{ runner.temp }}/skin-packs/*_images
+          if-no-files-found: warn
+          retention-days: 14
