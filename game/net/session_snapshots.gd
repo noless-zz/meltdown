@@ -19,8 +19,15 @@ const DEBRIS_SECONDS: String = "seconds_to_solid"
 ## rock still to fall.
 const DEBRIS_KINDS: String = "kinds"
 
+## The ship's properties that only reach into its `weapons`: copying that field
+## has already brought their arrays along.
+const THROUGH_WEAPONS: Array[StringName] = [&"primary_slots", &"secondary_slots", &"primary_ids",
+	&"fire_cooldowns"]
+
 ## Script variable names per script (`script_variables`).
 static var _variables: Dictionary[Script, PackedStringArray] = {}
+## The names `copy_fields` copies, ready for `Object.get` and `set`.
+static var _names: Dictionary[Script, Array] = {}
 
 
 ## The alarm level of `alarm`, 0..1, as a plain number; 0 without an alarm
@@ -66,24 +73,47 @@ static func projectiles(source: Array[Projectile],
 
 
 ## A copy of each robot. The type is shared: `RobotDef` is never changed
-## after it is read.
-static func robots(source: Array[RobotState]) -> Array[RobotState]:
-	var copies: Array[RobotState] = []
-	for robot: RobotState in source:
-		var copy: RobotState = RobotState.new(robot.def)
-		copy_fields(robot, copy)
-		copies.append(copy)
-	return copies
+## after it is read. With `reuse`, an older list of copies nobody reads any more,
+## its objects are overwritten and the list returned, so only a robot more than it
+## holds makes a new object: 20 new ones every tick were the stress scene's
+## costliest copies (#2719).
+static func robots(source: Array[RobotState], reuse: Array[RobotState] = []) -> Array[RobotState]:
+	if reuse.size() > source.size():
+		reuse.resize(source.size())
+	for index: int in source.size():
+		if index == reuse.size():
+			reuse.append(RobotState.new(source[index].def))
+		_copy_robot(source[index], reuse[index])
+	return reuse
 
 
-## A copy of each floating part.
-static func salvage(source: Array[SalvageItem]) -> Array[SalvageItem]:
-	var copies: Array[SalvageItem] = []
-	for item: SalvageItem in source:
-		var copy: SalvageItem = SalvageItem.new()
-		copy_fields(item, copy)
-		copies.append(copy)
-	return copies
+## Every field written out: for 20 robots a tick it takes 0.6 of the time
+## `copy_fields` does. A new field of `RobotState` must be added here;
+## `test_session_copies.gd` fails until it is.
+static func _copy_robot(from: RobotState, to: RobotState) -> void:
+	to.def = from.def
+	to.position = from.position
+	to.velocity = from.velocity
+	to.orientation = from.orientation
+	to.hull = from.hull
+	to.strafe_direction = from.strafe_direction
+	to.weapon = from.weapon
+	to.fire_cooldown = from.fire_cooldown
+	to.awake = from.awake
+	to.unseen_ticks = from.unseen_ticks
+	to.burst_shots_left = from.burst_shots_left
+	to.windup_elapsed = from.windup_elapsed
+
+
+## A copy of each floating part; `reuse` as for `robots`.
+static func salvage(source: Array[SalvageItem], reuse: Array[SalvageItem] = []) -> Array[SalvageItem]:
+	if reuse.size() > source.size():
+		reuse.resize(source.size())
+	for index: int in source.size():
+		if index == reuse.size():
+			reuse.append(SalvageItem.new())
+		copy_fields(source[index], reuse[index])
+	return reuse
 
 
 ## A copy of the level's reactor, or null when there is none. The view reads
@@ -136,9 +166,24 @@ static func _seconds_until_solid(source: MeltdownDebris, index: int) -> float:
 
 ## Copies every script variable, so fields added to `ShipState` or
 ## `Projectile` later are carried along without changing this file.
+## The names are kept as `StringName`: a plain string is looked up in the engine's
+## name table on every `get` and every `set`, half the cost of the copy (#2719).
 static func copy_fields(from: Object, to: Object) -> void:
-	for prop_name: String in script_variables(from):
+	for prop_name: StringName in _field_names(from):
 		to.set(prop_name, from.get(prop_name))
+
+
+static func _field_names(source: Object) -> Array[StringName]:
+	var script: Script = source.get_script() as Script
+	if script != null and _names.has(script):
+		return _names[script]
+	var names: Array[StringName] = []
+	for prop_name: StringName in script_variables(source):
+		if not (source is ShipState and THROUGH_WEAPONS.has(prop_name)):
+			names.append(prop_name)
+	if script != null:
+		_names[script] = names
+	return names
 
 
 ## The names of `source`'s script variables, in property-list order. Read once

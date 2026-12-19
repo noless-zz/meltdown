@@ -30,11 +30,10 @@ func next_input(_tick: int) -> ShipInput:
 
 
 ## Copies every script property of `ShipInput`, so a field added to it later
-## reaches the simulation without a change here (#99).
+## reaches the simulation without a change here (#99). `SessionSnapshots` keeps the
+## property names: listing them again for every ship on every tick cost the
+## stress scene nearly as much as copying its robots (#2719).
 static func _copy(input: ShipInput) -> ShipInput:
 	var copy: ShipInput = ShipInput.new()
-	for property: Dictionary in input.get_script().get_script_property_list():
-		if int(property["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			var property_name: StringName = StringName(property["name"])
-			copy.set(property_name, input.get(property_name))
+	SessionSnapshots.copy_fields(input, copy)
 	return copy
