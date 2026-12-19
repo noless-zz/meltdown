@@ -17,7 +17,7 @@ extends RefCounted
 ##
 ## A picture is saved as `<step id>_<view>.png` from each of `VIEWS`, all at a
 ## seated eye's height: the pilot's own seat, from where the wall leaves only
-## what the doorway shows, and two inside the tavern, as no one place sees every
+## what the doorway shows, and two by groups in the hall (#2751), as no one place sees every
 ## chest. Between them they must show every role and every rank, facing the eye
 ## with nobody in between. A picture that cannot be
 ## taken is noted and never fails the step. Whether the ranks read at a glance
@@ -30,8 +30,8 @@ const MIN_BAR_DEG: float = 0.9
 ## far to each side the eye sees: the seat's is the doorway's width.
 const VIEWS: Dictionary[String, Array] = {
 	"seat": [Vector2.ZERO, Vector2(-3.55, 0.7), 8.0],
-	"tavern_corner": [Vector2(-7.125, -3.0), Vector2(-8.5, -4.8), 25.0],
-	"tavern_bar": [Vector2(-8.625, -2.6), Vector2(-9.1, -4.5), 30.0],
+	"tavern_past_the_bar": [Vector2(-10.0, -6.5), Vector2(-11.9, -9.6), 25.0],
+	"tavern_hall": [Vector2(-17.5, -4.5), Vector2(-20.7, -6.3), 25.0],
 }
 const VIEW_FOV_DEG: float = 50.0
 ## The bars sit on the right of a miner's chest, which curves away: they show to
