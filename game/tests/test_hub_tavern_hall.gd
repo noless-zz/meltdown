@@ -43,7 +43,7 @@ func test_a_thousand_crew_get_a_thousand_places_apart_on_the_floor() -> String:
 	for area: Dictionary in room.floor_areas:
 		if area["room"] == "tavern":
 			tavern_floor.append(area["rect"])
-	var apart: float = float(spec.standing["spacing_m"]) * 0.7
+	var apart: float = float(spec.standing["apart_m"]) - 0.001
 	var spots: Array[Vector2] = []
 	for i: int in FULL:
 		var at: Vector2 = Vector2(places[i]["position"].x, places[i]["position"].z)
@@ -188,9 +188,9 @@ func test_bad_hall_files_are_refused_with_the_field_named() -> String:
 		[func(d: Dictionary) -> void: d["hall"]["near_m"] = -1.0, "hall.near_m"],
 		[func(d: Dictionary) -> void: d["hall"]["stand_in"] = [], "hall.stand_in"],
 		[func(d: Dictionary) -> void: d["hall"]["stand_in"][0]["paint"] = "gold", "hall.stand_in[0].paint"],
-		[func(d: Dictionary) -> void: d["standing"]["areas"][1]["spacing_m"] = 0.1, "standing.areas[1].spacing_m"],
+		[func(d: Dictionary) -> void: d["standing"]["apart_m"] = 0.1, "standing.apart_m"],
 		[func(d: Dictionary) -> void: d["standing"]["keep_off"] = "barrels", "standing.keep_off"],
-		[func(d: Dictionary) -> void: d["standing"]["areas"][1]["colour"] = 1, "standing.areas[1].colour"],
+		[func(d: Dictionary) -> void: d["standing"]["colour"] = 1, "standing.colour"],
 	]
 	for case: Array in cases:
 		var data: Dictionary = _shipped()
@@ -199,9 +199,8 @@ func test_bad_hall_files_are_refused_with_the_field_named() -> String:
 		if spec.error == "" or not spec.error.contains(case[1]):
 			return "a file breaking %s gave \"%s\"" % [case[1], spec.error]
 	var data: Dictionary = _shipped()
-	data["standing"]["areas"][1].erase("optional")
-	data["standing"]["areas"][1]["floor_area"] = "cellar"
+	data["standing"]["floor_areas"] = ["cellar"]
 	var planned: Variant = HubTavernPlaces.plan(HubTavernCrowdSpec.parse(JSON.stringify(data)), HubRoomSpec.load_shipped())
-	if not planned is String or not (planned as String).contains("standing.areas[1].floor_area"):
+	if not planned is String or not (planned as String).contains("standing.floor_areas"):
 		return "a hall area on a missing floor gave %s" % ("places" if not planned is String else planned)
 	return ""
