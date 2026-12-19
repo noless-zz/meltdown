@@ -78,7 +78,6 @@ const PLACEHOLDERS: Dictionary[String, Array] = {
 	"first_mine_note": ["shafts"],
 	"first_mine_none_row": [],
 	"first_mine_pick_row": ["shaft"],
-	"first_mine_offer_note": ["shafts"],
 	"first_mine_seeded_note": [],
 	"first_mine_fly_row": ["shaft"],
 	"first_mine_random_row": [],

@@ -1,18 +1,16 @@
 extends RefCounted
 
-## The hangar door's first-mine button (#1920, part 2 of #1837; RUN-1, RUN-8,
-## CRF-7, CRW-2, ARC-3, MP-2): selectable at the Launch station under Launch,
-## each press steps through the three shafts the run offers for level 1, each
-## shown with its label, risk and reward in the shaft panel's words and data.
-## Launching hands the pick, or none, to `RunWiring.start` (#1837's entry
-## point) without counting a second run; no pick flies the seeded default, and
-## the door names it once Launch is pressed. The pick changes no run before it.
+## The hangar door's first mine (#1920, part 2 of #1837; RUN-1, RUN-8, CRF-7,
+## CRW-2, ARC-3, MP-2): a heading over the three shafts the run offers for
+## level 1 (#2752). Launching hands the pick, or none, to `RunWiring.start`
+## (#1837's entry point) without counting a second run; no pick flies the
+## seeded default, and the door names it once Launch is pressed. The pick
+## changes no run before it, and waits only for the confirm of the press that
+## made it.
 
 const LaunchAsk: GDScript = preload("res://tests/test_hub_launch_ask.gd")
-const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 const RUN_SEED: int = 12345
 const LAUNCH: Dictionary = {"action": HubText.ACTION_LAUNCH}
-const PICK: Dictionary = {"action": HubFirstMine.ACTION}
 
 
 static func _shafts() -> ShaftOffer:
@@ -39,15 +37,12 @@ static func _mine(hub: HubText) -> Dictionary:
 	return {}
 
 
-## Selects the first mine at the station and presses it `times` times.
-static func _press(hub: HubText, times: int) -> String:
-	for i: int in times:
-		if not LaunchAsk._select(hub, PICK):
-			return "the Launch station has no first-mine row: %s" % [LaunchAsk._actions(hub)]
-		var reason: String = hub.press()
-		if reason != "":
-			return reason
-	return ""
+## Selects the offered shaft `index`'s card at the station and presses it.
+static func _press(hub: HubText, index: int) -> String:
+	var action: Dictionary = HubDoor.fly_action(hub.model.first_mine.offer[index])
+	if not LaunchAsk._select(hub, action):
+		return "the Launch station has no row %s: %s" % [action, LaunchAsk._actions(hub)]
+	return hub.press()
 
 
 func test_the_pick_holds_the_runs_first_offer_and_its_seeded_shaft() -> String:
@@ -61,24 +56,21 @@ func test_the_pick_holds_the_runs_first_offer_and_its_seeded_shaft() -> String:
 	return ""
 
 
-func test_each_press_steps_through_the_three_and_back_to_none() -> String:
+func test_choosing_takes_an_offered_shaft_or_none() -> String:
 	var mine: HubFirstMine = HubFirstMine.of(_run().state)
-	var seen: Array[String] = []
-	for i: int in 4:
-		mine.step()
-		seen.append(mine.pick)
-	var want: Array[String] = [mine.offer[0], mine.offer[1], mine.offer[2], ""]
-	if seen != want:
-		return "the presses picked %s, not %s" % [seen, want]
+	for kind: String in mine.offer + (["", "no_such_shaft"] as Array[String]):
+		mine.choose(kind)
+		if mine.pick != (kind if mine.offer.has(kind) else ""):
+			return "choosing \"%s\" picked \"%s\"" % [kind, mine.pick]
 	return ""
 
 
-func test_no_offer_leaves_the_first_mine_read_only() -> String:
+func test_no_offer_leaves_nothing_to_pick() -> String:
 	var run: RunWiring = _run()
 	for state: RunState in [null, RunState.new(run.state.plan, run.shafts, null, RunState.NO_FIRST_SHAFT),
 			RunState.new(run.state.plan)]:
 		var mine: HubFirstMine = HubFirstMine.of(state)
-		mine.step()
+		mine.choose("steady")
 		if mine.can_pick() or mine.pick != "":
 			return "a run with no first offer can pick %s" % [mine.offer]
 	var past: RunState = RunState.new(run.state.plan, run.shafts)
@@ -88,47 +80,64 @@ func test_no_offer_leaves_the_first_mine_read_only() -> String:
 	return ""
 
 
-func test_the_station_row_sits_under_launch_and_the_door_button_is_selectable() -> String:
+func test_the_first_mine_is_a_heading_that_repeats_no_card() -> String:
 	var hub: HubText = _hub(_run())
-	var actions: Array[Dictionary] = LaunchAsk._actions(hub)
-	if actions.slice(0, 2) != [LAUNCH, PICK]:  # The door's card rows follow (#2546, test_hub_door_cards.gd).
-		return "the Launch station acts %s" % [actions]
-	if not LaunchAsk._select(hub, PICK):
-		return "the first mine cannot be selected"
 	var mine: Dictionary = _mine(hub)
-	if not mine["selectable"] or not mine["selected"] or mine["main"] or mine["action"] != PICK:
-		return "the first mine's button is %s" % mine
-	var words: HubWords = LaunchAsk._words()
-	if mine["text"] != words.row("first_mine_none_row") or str(mine["kind"]) != "":
-		return "with nothing picked the button reads %s (%s)" % [mine["text"], mine["kind"]]
-	for kind: String in hub.model.first_mine.offer:
-		if not str(mine["notes"][0]).contains(HubDoor.short_name(str(hub.model.shafts.labels[kind]))):
-			return "the note %s does not name %s" % [mine["notes"], kind]
+	if mine["selectable"] or mine["selected"] or mine["main"] or not (mine["action"] as Dictionary).is_empty():
+		return "the first mine can be pressed: %s" % mine
+	if mine["text"] != LaunchAsk._words().row("first_mine_none_row") or str(mine["kind"]) != "":
+		return "with nothing picked the heading reads %s (%s)" % [mine["text"], mine["kind"]]
+	if not (mine["notes"] as Array).is_empty():
+		return "the heading still has lines under it: %s" % [mine["notes"]]
 	return ""
 
 
-func test_each_pick_shows_its_label_risk_and_reward_as_the_shaft_panel_does() -> String:
-	var hub: HubText = _hub(_run())
-	var offer: Array[String] = hub.model.first_mine.offer
-	var panel: ShaftPanelModel = ShaftPanelModel.build(offer, hub.model.shafts, ShaftPanelLook.load_file())
-	var words: HubWords = LaunchAsk._words()
-	for i: int in offer.size():
-		var problem: String = _press(hub, 1)
-		if problem != "":
-			return problem
+func test_a_pick_waiting_for_the_confirm_is_named_by_the_heading_and_its_card() -> String:
+	for i: int in 3:
+		var hub: HubText = _hub(_run())
+		hub.model.set_waiting(LaunchAsk._save())
+		hub.move(0)
+		var problem: String = _press(hub, i)
+		if problem != "" or not hub.model.launch_asking:
+			return "card %d did not ask: %s" % [i, problem]
 		var mine: Dictionary = _mine(hub)
-		var kind: String = offer[i]
-		if mine["kind"] != kind or hub.model.first_mine.pick != kind or not mine["selected"]:
-			return "press %d shows %s, picked %s" % [i + 1, mine["kind"], hub.model.first_mine.pick]
-		if mine["text"] != words.row("first_mine_pick_row", {"shaft": HubDoor.short_name(panel.labels[i])}):
-			return "press %d reads %s" % [i + 1, mine["text"]]
-		if hub.note() != panel.labels[i] or mine["notes"] != [panel.labels[i]]:
-			return "press %d notes %s / %s, the panel's label %s" % [i + 1, hub.note(), mine["notes"], panel.labels[i]]
-		var lines: Array[String] = HubDoorPanel.notes_of(mine, ShaftPanelLook.load_file())
-		if lines != [panel.labels[i], panel.details[i]]:
-			return "the door words %s as %s, the shaft panel as %s" % [kind, lines, panel.details[i]]
-		if mine["risk"] != hub.model.shafts.risks[kind] or mine["reward"] != hub.model.shafts.rewards[kind]:
-			return "the button carries %s %s for %s" % [mine["risk"], mine["reward"], kind]
+		var kind: String = hub.model.first_mine.offer[i]
+		var shaft_name: String = HubDoor.short_name(str(hub.model.shafts.labels[kind]))
+		if mine["text"] != LaunchAsk._words().row("first_mine_pick_row", {"shaft": shaft_name}) or mine["kind"] != kind:
+			return "with %s picked the heading reads %s" % [kind, mine["text"]]
+		if not (mine["notes"] as Array).is_empty():
+			return "the heading repeats the card: %s" % [mine["notes"]]
+		for j: int in 3:
+			if mine["cards"][j]["picked"] != (i == j):
+				return "with card %d picked, card %d shows picked %s" % [i, j, mine["cards"][j]["picked"]]
+	return ""
+
+
+func test_leaving_the_question_drops_the_pick_so_launch_flies_the_seeds_shaft() -> String:
+	var run: RunWiring = _run()
+	var hub: HubText = _hub(run)
+	hub.model.set_waiting(LaunchAsk._save())
+	hub.move(0)
+	if _press(hub, 1) != "" or hub.model.first_mine.pick == "":
+		return "the card did not wait for a confirm"
+	hub.leave_station()
+	hub.choose_station("launch")
+	if hub.model.first_mine.pick != "":
+		return "back at the door %s is still picked" % hub.model.first_mine.pick
+	for action: Dictionary in [{"action": HubText.ACTION_LAUNCH_ASK}, LAUNCH]:
+		if not LaunchAsk._select(hub, action) or hub.press() != "":
+			return "no %s at the door" % action
+	HubLaunch.start_run(run, hub.model.first_mine)
+	if run.state.first_shaft() != run.state.plan.default_first(run.shafts):
+		return "Launch flies %s" % run.state.first_shaft()
+	return ""
+
+
+func test_a_refused_card_picks_nothing() -> String:
+	var hub: HubText = _hub(_run())
+	hub.model.fitting.primary[0] = "arc_lance"  # Not crafted: the fitting check refuses it.
+	if _press(hub, 1) == "" or hub.model.first_mine.pick != "" or not hub.launched.is_empty():
+		return "a refused card left %s picked, launched %s" % [hub.model.first_mine.pick, hub.launched]
 	return ""
 
 
@@ -137,7 +146,7 @@ func test_each_of_the_three_reaches_the_run_start_counted_once() -> String:
 		var run: RunWiring = _run()
 		var hub: HubText = _hub(run)
 		var started: int = run.profile.stats.runs_started
-		var problem: String = _press(hub, i + 1)
+		var problem: String = _press(hub, i)
 		if problem != "":
 			return problem
 		var want: String = hub.model.first_mine.offer[i]
@@ -162,24 +171,12 @@ func test_no_pick_flies_the_seeded_shaft_and_the_door_names_it_at_launch() -> St
 	if not LaunchAsk._select(hub, LAUNCH) or hub.press() != "" or hub.launched.is_empty():
 		return "Launch did not launch"
 	var mine: Dictionary = _mine(hub)
-	var label: String = str(run.shafts.labels[seeded])
-	if mine["kind"] != seeded or mine["notes"] != [label, LaunchAsk._words().row("first_mine_seeded_note")]:
+	var named: String = LaunchAsk._words().row("first_mine_pick_row", {"shaft": HubDoor.short_name(str(run.shafts.labels[seeded]))})
+	if mine["kind"] != seeded or mine["text"] != named or mine["notes"] != [LaunchAsk._words().row("first_mine_seeded_note")]:
 		return "launching with no pick the door shows %s %s, the seed took %s" % [mine["kind"], mine["notes"], seeded]
 	HubLaunch.start_run(run, hub.model.first_mine)
 	if run.state.first_shaft() != seeded or hub.model.first_mine.pick != "":
 		return "no pick flies %s, not the seeded %s" % [run.state.first_shaft(), seeded]
-	return ""
-
-
-func test_a_picked_then_stepped_back_to_none_flies_the_seeded_shaft() -> String:
-	var run: RunWiring = _run()
-	var hub: HubText = _hub(run)
-	var problem: String = _press(hub, 4)
-	if problem != "":
-		return problem
-	HubLaunch.start_run(run, hub.model.first_mine)
-	if run.state.first_shaft() != run.state.plan.default_first(run.shafts):
-		return "back at none the run flies %s" % run.state.first_shaft()
 	return ""
 
 
@@ -197,7 +194,7 @@ func test_the_hub_launch_flies_the_picked_shaft() -> String:
 	hub.level_start = level_start
 	if result == "":
 		hub.text.choose_station("launch")
-		result = _press(hub.text, 2)
+		result = _press(hub.text, 1)
 	var want: String = hub.text.model.first_mine.offer[1] if result == "" else ""
 	if result == "":
 		hub.launch()
@@ -207,33 +204,4 @@ func test_the_hub_launch_flies_the_picked_shaft() -> String:
 			result = "the level flown is %s, the run's %s" % [level_start.source, level_start.run.level_source()]
 	if hub.panel != null:
 		hub.panel.free()
-	return result
-
-
-func test_the_door_panel_draws_three_notes_inside_the_door() -> String:
-	var hub: HubText = Stations._hub(Profile.new())
-	var run: RunWiring = _run()
-	hub.model.shafts = run.shafts
-	hub.model.first_mine = HubFirstMine.of(run.state)
-	hub.model.set_waiting(LaunchAsk._save())
-	var stations: HubStations = Stations._open(hub)
-	var panel: HubDoorPanel = stations.door
-	var room: HubRoom = stations.room()
-	var result: String = ""
-	Stations._use(stations, "launch")
-	for i: int in 3:
-		LaunchAsk._select(hub, PICK)  # Not the last row since the door's cards (#2546).
-		hub.press()
-		stations.redraw()
-	if panel.ids() != [HubDoor.RESUME, HubDoor.LAUNCH, HubDoor.FIRST_MINE]:
-		result = "the panel draws %s" % [panel.ids()]
-	elif hub.model.first_mine.pick != hub.model.first_mine.offer[2]:
-		result = "three presses picked %s" % hub.model.first_mine.pick
-	elif not panel.is_selected(HubDoor.FIRST_MINE):
-		result = "the picked first mine is not framed"
-	else:
-		var places: HubPlaces = HubPlaces.load_for(room.spec)
-		var spot: Vector2 = places.places[places.index_of("launch")]["spot"]
-		result = panel.problem(room, Vector3(spot.x, 0.0, spot.y))
-	Stations._free(stations)
 	return result

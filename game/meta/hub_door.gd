@@ -13,23 +13,20 @@ extends RefCounted
 ## (`HubFitRows.launch_row`): with a run waiting it only asks, and the question
 ## stands on it until the confirm.
 ##
-## The first mine (#1920) is the Launch station's row under Launch
-## (`pick_row`): each press steps the pick (`HubFirstMine`) through the three
-## shafts the run offers for its first level. The button names the shaft shown,
-## its label under it, and carries the shaft's `kind`, `risk` and `reward` from
-## the shaft file, so the door panel words them as the between-level shaft
-## panel does. With nothing picked it lists the three; once Launch is pressed
-## it names the shaft the seed took. With no offer (no run ready at its first
-## level) it is read only and names every shaft in the file, as before.
+## The first mine (#1920) is a heading over its `cards`, with no press of its
+## own (#2752). The cards (#2546; the owner: "a door should have like a screen
+## ... which you can select, one of the three doors or maybe press random") are
+## the three shafts the run offers for its first level side by side, each with
+## its label and its risk and reward, then "Random". A card's action flies that
+## shaft at once (`ACTION_FLY`); Random's and Launch's fly the one the run's
+## seed takes, the same for the same seed. The heading names the shaft only
+## while a card's pick waits for the confirm, or once the seed took one. With
+## no offer (no run ready at its first level) there are no cards and the
+## heading names every shaft in the file.
 ##
-## Under the first mine's button, while the pilot can pick (#2546; the owner:
-## "a door should have like a screen ... which you can select, one of the
-## three doors or maybe press random"), its `cards`: the three offered shafts
-## side by side, each with its label and its risk and reward, then "Random".
-## A card's action flies that shaft at once (`ACTION_FLY`); Random's flies the
-## one the run's seed takes, the same for the same seed. The Launch station has
-## a row for each card under the first mine (`card_rows`), so the stick and A,
-## or the aim on a card, select and press the same action.
+## The Launch station's rows are Resume, Launch and a row for each card
+## (`card_rows`), in the order the door draws them, so the stick and A, or the
+## aim on the door (`HubDoorAim`), select and press the same action.
 ##
 ## The buttons' actions are the Launch station's rows' actions, so pressing at
 ## the door is the Launch station's press and the run starts through the same
@@ -49,7 +46,9 @@ const STATIONS: Array[String] = ["launch", "resume"]
 ## The door's buttons for `model`, top to bottom: {"id", "text", "notes"
 ## (Array[String], lines under the text), "action" (the row action a press
 ## performs; {} for none), "main", "selectable", "selected"}. `selected` is the
-## action of the row selected at a door station, or {}.
+## action of the row selected at a door station, or {}. Launch also has "hold",
+## the lines it keeps room for while a run waits: were it to grow as it asks, the
+## cards would slide under a still aim and the next A would scrap the run (#2752).
 static func buttons(model: HubModel, selected: Dictionary = {}) -> Array[Dictionary]:
 	var words: HubWords = model.config.words
 	var waiting: Dictionary = model.waiting()
@@ -59,26 +58,32 @@ static func buttons(model: HubModel, selected: Dictionary = {}) -> Array[Diction
 		out.append(_button(RESUME, words.row("resume_row", waiting), [words.row("resume_note", waiting)],
 			resume_action, true, selected))
 	var launch: Dictionary = HubFitRows.launch_row(model)
-	var asked: Array[String] = []
-	if not waiting.is_empty() and model.launch_asking:
-		asked = [words.row("launch_ask_row", waiting), words.row("launch_lost_row", waiting)]
-	out.append(_button(LAUNCH, str(launch["text"]), asked, launch["action"], waiting.is_empty(), selected))
+	var question: Array[String] = []
+	if not waiting.is_empty():
+		question = [words.row("launch_ask_row", waiting), words.row("launch_lost_row", waiting)]
+	var asked: Array[String] = question if model.launch_asking else ([] as Array[String])
+	var button: Dictionary = _button(LAUNCH, str(launch["text"]), asked, launch["action"], waiting.is_empty(), selected)
+	button["hold"] = question
+	out.append(button)
 	out.append(first_mine_button(model, selected))
 	return out
 
 
-## The first mine's button: the pick's row and notes, and the shown shaft's
-## `kind`, `risk` and `reward` ("" and {} for none); read only with no offer.
+## The first mine's heading, never pressed (#2752), with its cards and the
+## shown shaft's `kind` ("" for none); without cards when there is no offer.
 static func first_mine_button(model: HubModel, selected: Dictionary) -> Dictionary:
 	var mine: HubFirstMine = model.first_mine
 	if not mine.can_pick():
 		return _button(FIRST_MINE, model.config.words.row("first_mine_row"), first_mine_notes(model), {}, false, selected)
-	var row: Dictionary = pick_row(model)
-	var made: Dictionary = _button(FIRST_MINE, str(row["text"]), _pick_notes(model), row["action"], false, selected)
+	var words: HubWords = model.config.words
 	var kind: String = mine.shown()
+	var text: String = words.row("first_mine_none_row") if kind == "" else \
+		words.row("first_mine_pick_row", {"shaft": short_name(_label(model, kind))})
+	var notes: Array[String] = []
+	if kind != "" and mine.pick == "":
+		notes = [words.row("first_mine_seeded_note")]
+	var made: Dictionary = _button(FIRST_MINE, text, notes, {}, false, selected)
 	made["kind"] = kind
-	made["risk"] = model.shafts.risks.get(kind, {}) if model.shafts != null else {}
-	made["reward"] = model.shafts.rewards.get(kind, []) if model.shafts != null else []
 	made["cards"] = cards(model, selected)
 	return made
 
@@ -114,7 +119,7 @@ static func cards(model: HubModel, selected: Dictionary = {}) -> Array[Dictionar
 	return out
 
 
-## The Launch station's rows for the cards (#2546), under the first mine: "Fly
+## The Launch station's rows for the cards (#2546), under Launch: "Fly
 ## Long drop" per offered shaft with its label as the note, then Random. [] with no offer.
 static func card_rows(model: HubModel) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -138,36 +143,6 @@ static func fly_action(kind: String) -> Dictionary:
 
 static func card_id(index: int) -> String:
 	return "shaft_%d" % index
-
-
-## The Launch station's first-mine row (#1920): "First mine: Long drop" for the
-## shaft shown, or not picked; pressing it steps the pick. {} with no offer.
-static func pick_row(model: HubModel) -> Dictionary:
-	var mine: HubFirstMine = model.first_mine
-	if not mine.can_pick():
-		return {}
-	var words: HubWords = model.config.words
-	var kind: String = mine.shown()
-	var text: String = words.row("first_mine_none_row") if kind == "" else \
-		words.row("first_mine_pick_row", {"shaft": short_name(_label(model, kind))})
-	var note: String = _label(model, kind) if kind != "" else _pick_notes(model)[0]
-	return HubRows.noted(HubRows.acting(text, {"action": HubFirstMine.ACTION}), note)
-
-
-## Under the first mine while picking: the shown shaft's label (and, revealed,
-## that the seed picked it), or the three offered by their short names.
-static func _pick_notes(model: HubModel) -> Array[String]:
-	var mine: HubFirstMine = model.first_mine
-	var words: HubWords = model.config.words
-	var kind: String = mine.shown()
-	if kind == "":
-		var names: Array[String] = []
-		for each: String in mine.offer:
-			names.append(short_name(_label(model, each)))
-		return [words.row("first_mine_offer_note", {"shafts": words.row("list_join").join(names)})]
-	if mine.pick == "":
-		return [_label(model, kind), words.row("first_mine_seeded_note")]
-	return [_label(model, kind)]
 
 
 static func _label(model: HubModel, kind: String) -> String:

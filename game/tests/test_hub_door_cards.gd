@@ -6,13 +6,12 @@ extends RefCounted
 ## door shows the three offered shafts at once, each with its label and its
 ## risk and reward line; picking one by the stick and A, or by the aim, flies
 ## it; Random flies the shaft the run's seed takes, the same for the same seed.
-## Launch and the stepping first-mine row stay as they were.
+## The aim on them is `test_hub_door_wall.gd` (#2752).
 
 const FirstMine: GDScript = preload("res://tests/test_hub_first_mine.gd")
 const LaunchAsk: GDScript = preload("res://tests/test_hub_launch_ask.gd")
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 const LAUNCH: Dictionary = {"action": HubText.ACTION_LAUNCH}
-const PICK: Dictionary = {"action": HubFirstMine.ACTION}
 
 
 static func _door_hub(run: RunWiring) -> HubText:
@@ -63,11 +62,11 @@ func test_no_offer_shows_no_cards_and_no_card_rows() -> String:
 	return ""
 
 
-func test_the_station_keeps_launch_and_the_first_mine_then_a_row_per_card() -> String:
+func test_the_station_keeps_launch_then_a_row_per_card() -> String:
 	var run: RunWiring = FirstMine._run()
 	var hub: HubText = _door_hub(run)
 	var offer: Array[String] = hub.model.first_mine.offer
-	var want: Array[Dictionary] = [LAUNCH, PICK]
+	var want: Array[Dictionary] = [LAUNCH]
 	for kind: String in offer:
 		want.append(HubDoor.fly_action(kind))
 	want.append(HubDoor.fly_action(""))
@@ -118,9 +117,11 @@ func test_random_flies_the_seeds_shaft_the_same_for_the_same_seed() -> String:
 func test_a_random_after_a_pick_drops_the_pick() -> String:
 	var run: RunWiring = FirstMine._run()
 	var hub: HubText = _door_hub(run)
-	var problem: String = FirstMine._press(hub, 2)
-	if problem != "":
-		return problem
+	hub.model.set_waiting(LaunchAsk._save())
+	hub.move(0)
+	var problem: String = FirstMine._press(hub, 1)
+	if problem != "" or hub.model.first_mine.pick == "":
+		return "the card did not wait for a confirm: %s" % problem
 	if _press(hub, HubDoor.fly_action("")) != "":
 		return "Random did not launch"
 	HubLaunch.start_run(run, hub.model.first_mine)
@@ -173,38 +174,6 @@ func test_the_door_draws_the_cards_framing_the_selected_one_inside_the_door() ->
 		result = "the door draws no Random card"
 	else:
 		result = panel.problem(room, _eye(room))
-	Stations._free(stations)
-	return result
-
-
-func test_the_aim_on_a_card_selects_its_row_and_a_flies_it() -> String:
-	var run: RunWiring = FirstMine._run()
-	var hub: HubText = Stations._hub(Profile.new())
-	hub.model.shafts = run.shafts
-	hub.model.first_mine = HubFirstMine.of(run.state)
-	var stations: HubStations = Stations._open(hub)
-	var panel: HubDoorPanel = stations.door
-	var room: HubRoom = stations.room()
-	var result: String = ""
-	Stations._use(stations, "launch")
-	stations.redraw()
-	var cards: HubDoorCards = panel.cards()
-	var kind: String = hub.model.first_mine.offer[1]
-	if cards == null:
-		result = "the door draws no cards"
-	else:
-		var eye: Vector3 = _eye(room) + Vector3.UP * 1.2
-		var at: Vector3 = HubScreenMeasure.in_space_of(cards.card(HubDoor.card_id(1)), room).origin
-		if panel.card_at(room, eye, at - eye) != HubDoor.card_id(1):
-			result = "the ray on the second card finds \"%s\"" % panel.card_at(room, eye, at - eye)
-		elif panel.card_at(room, eye, eye - at) != "":
-			result = "a ray away from the door finds a card"
-		else:
-			stations.point(eye, at - eye)
-			if hub.selected() != HubDoor.fly_action(kind):
-				result = "the aim on the second card selects %s" % hub.selected()
-			elif hub.press() != "" or hub.launched.is_empty() or hub.model.first_mine.pick != kind:
-				result = "A after the aim did not fly %s: pick %s" % [kind, hub.model.first_mine.pick]
 	Stations._free(stations)
 	return result
 

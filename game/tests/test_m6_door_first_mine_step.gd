@@ -2,9 +2,9 @@ extends RefCounted
 
 ## The m6 `door_first_mine` step (#1920, part 2 of #1837; RUN-1, CRW-2,
 ## decision record 0005): run through the acceptance runner on the real scene,
-## a lost run opens the base on the next run; at the hangar door A on the first
-## mine twice picks the second of the three offered shafts, the door names it,
-## and Launch flies it into level 1 on the same run seed. Headless, the door's
+## a lost run opens the base on the next run; at the hangar door the first mine
+## is a heading (#2752), and the aim and A on Launch name the seed's shaft on the
+## door and fly it into level 1 on the same run seed. Headless, the door's
 ## picture is noted as skipped and never fails the step.
 
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
@@ -25,7 +25,7 @@ func test_the_check_is_registered_and_the_step_names_its_preset() -> String:
 	return "%s has no step %s" % [SUITE_PATH, CHECK.CHECK]
 
 
-func test_the_step_picks_the_second_shaft_at_the_door_and_flies_it() -> String:
+func test_the_step_launches_on_the_wall_and_flies_the_seeds_shaft() -> String:
 	var runner: AcceptanceRunner = _run()
 	var problem: String = ""
 	if runner.reports.is_empty() or not runner.reports[0].passed():
@@ -33,10 +33,10 @@ func test_the_step_picks_the_second_shaft_at_the_door_and_flies_it() -> String:
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		var offer: Array = measured.get("offer", [])
-		if offer.size() != 3 or measured.get("picked", "") != offer[CHECK.PICKED]:
-			problem = "the step picked %s from %s" % [measured.get("picked", ""), offer]
-		elif measured.get("flown", "") != offer[CHECK.PICKED]:
-			problem = "the step flew %s" % measured.get("flown", "")
+		if offer.size() != 3 or not offer.has(measured.get("seeded", "")):
+			problem = "the seed takes %s from %s" % [measured.get("seeded", ""), offer]
+		elif measured.get("flown", "") != measured["seeded"]:
+			problem = "the step flew %s, not %s" % [measured.get("flown", ""), measured["seeded"]]
 		elif not measured.has("screenshot_door"):
 			problem = "the step saved no picture of the door"
 		elif DisplayServer.get_name() == "headless" and not str(measured["screenshot_door"]).begins_with("skipped"):

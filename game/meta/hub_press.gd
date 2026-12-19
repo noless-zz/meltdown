@@ -36,8 +36,6 @@ static func act(text: HubText, action: Dictionary) -> String:
 			reason = fly(text, action)
 		HubText.ACTION_OUTSIDE:
 			reason = HubOutside.press(text, action)  # The co-op station's own rows (#2297).
-		HubFirstMine.ACTION:
-			text.model.first_mine.step()
 		HubText.ACTION_RESUME:
 			var result: Variant = text.model.resume()
 			if typeof(result) == TYPE_DICTIONARY:
@@ -60,14 +58,16 @@ static func launch(text: HubText) -> String:
 ## A door card's press (#2546): picks its shaft (Random picks none, so the
 ## run's seed takes one) and launches as Launch does; with a run waiting it
 ## only asks first, as Launch does (#1547), and the pick stands for the confirm.
+## A refused press picks nothing, so Launch after it still flies the seed's.
 static func fly(text: HubText, action: Dictionary) -> String:
+	var reason: String = text.model.launch_check()
+	if reason != "":
+		return reason
 	text.model.first_mine.choose(str(action.get("shaft", "")))
 	if not text.model.run_waits() or text.model.launch_asking:
 		return launch(text)
-	var reason: String = text.model.launch_check()
-	if reason == "":
-		ask_launch(text)
-	return reason
+	ask_launch(text)
+	return ""
 
 
 ## The first step of Launch while a run waits (#1547): the rows now ask whether

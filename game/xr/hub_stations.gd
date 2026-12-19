@@ -196,7 +196,7 @@ func _point_in_station(origin: Vector3, direction: Vector3) -> String:
 func _refresh() -> void:
 	signs.show_for(in_use)
 	HubLogBillboard.draw_from(billboard, hub)
-	HubDoorPanel.draw_from(door, hub)
+	HubDoorPanel.draw_from(door, hub, _reason)
 	HubShipMounts.draw_in(_room, hub, _screen_look)  # The slots' mounts on the cradle ship (#1776).
 	for id: String in ids:
 		if id != in_use:

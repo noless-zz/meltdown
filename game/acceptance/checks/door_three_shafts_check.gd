@@ -14,8 +14,8 @@ extends RefCounted
 ## with its short name and what it changes (#2566), and Random; a frame of
 ## the door from its spot is saved as `<step id>_door.png` (skipped on a
 ## headless display, never failing the step), with the stick moved down to the
-## second card, which the door frames. A then flies that shaft into level 1 on
-## the same run seed, without counting a second run. It moves the run on, so
+## second card, which the door frames. The aim on that card and A (#2752) then
+## fly its shaft into level 1 on the same run seed, without counting a second run. It moves the run on, so
 ## it is the step's last check.
 
 const CHECK: String = "door_three_shafts"
@@ -89,8 +89,8 @@ static func _pick_card(runner: AcceptanceRunner, step_id: String, hub: HubWiring
 		return [AcceptanceReport.RESULT_FAIL, problem]
 	measurements["screenshot_door"] = LAYOUT_CHECK._view(runner, hub.room, "%s_door" % step_id, eye,
 		HubScreenMeasure.in_space_of(door, hub.room).origin)
-	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, HubDoor.fly_action(want)):
-		return [AcceptanceReport.RESULT_FAIL, "no second card to press at the door: %s" % [hub.stations.texts()]]
+	if not AcceptanceDoorPick.press(main, hub, HubDoor.card_id(PICKED)):
+		return [AcceptanceReport.RESULT_FAIL, "the aim found no second card on the door: %s" % hub.text.selected()]
 	measurements["picked"] = mine.pick
 	if hub.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "A on the second card did not leave the base: %s" % hub.reason_text()]
