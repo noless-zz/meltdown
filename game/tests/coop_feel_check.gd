@@ -37,7 +37,7 @@ static func judge(events: Array[SimEvent], own_ship: int, ship: ShipState) -> Di
 			own_count += 1
 		else:
 			other_count += 1
-		var felt: bool = felt_alone(event, ship)
+		var felt: bool = felt_alone(event, own_ship, ship)
 		if own and not felt and missed == "":
 			missed = "ship %d did not feel its own %s" % [own_ship, describe(event)]
 		elif not own and felt and foreign == "":
@@ -45,9 +45,9 @@ static func judge(events: Array[SimEvent], own_ship: int, ship: ShipState) -> Di
 	return {"checked": own_count + other_count, "own": own_count, "missed": missed, "foreign": foreign}
 
 
-## Whether `event` alone, fed the way the frame feeds a tick's events, pulses
-## a hand or shakes the cockpit.
-static func felt_alone(event: SimEvent, ship: ShipState) -> bool:
+## Whether `event` alone, fed the way the frame feeds a tick's events to the
+## pilot of `own_ship`, pulses a hand or shakes the cockpit.
+static func felt_alone(event: SimEvent, own_ship: int, ship: ShipState) -> bool:
 	var combat: CombatWiring = CombatWiring.new()
 	combat.hit_haptics.spec = HapticsSpec.load_file()
 	var pulses: Array[int] = [0]
@@ -55,7 +55,7 @@ static func felt_alone(event: SimEvent, ship: ShipState) -> bool:
 		pulses[0] += 1
 	var shaking: HitShakeWiring = HitShakeWiring.new()
 	var one: Array[SimEvent] = [event]
-	TickFeel.feed(one, ship, shaking, combat, false)
+	TickFeel.feed(one, ship, own_ship, shaking, combat, false)
 	var shook: bool = shaking.hit_shake != null and shaking.hit_shake.strength() > 0.0
 	return pulses[0] > 0 or shook
 

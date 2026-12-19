@@ -42,7 +42,7 @@ static func _feed(events: Array[SimEvent], ship: ShipState = ShipState.new()) ->
 	var requests: Array = []
 	combat.hit_haptics.request_hook = func(hand: String, pulse: Dictionary) -> void:
 		requests.append([hand, snappedf(pulse["amplitude"], 0.0001)])
-	combat.feed_events(events, ship, false)
+	combat.feed_events(events, ship, 0, false)
 	return requests
 
 

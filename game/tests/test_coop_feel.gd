@@ -3,8 +3,7 @@ extends RefCounted
 ## Each pilot feels their own ship's events and no one else's (#2697, MP-1,
 ## MP-2): two ships in one sim ram the far wall of a box, and `CoopFeelCheck`
 ## feeds each event through the frame's own cue path for the host (ship 0)
-## and for a joiner (ship 1). The joiner's checks are marked known while
-## #2698 is open (`CoopFlowKnown`).
+## and for a joiner (ship 1). Before #2698 every headset felt ship 0.
 
 const FORWARD_Q: Vector3i = Vector3i(0, 0, -1000)
 ## The far wall is 40 m ahead; four seconds is plenty to reach it.
@@ -80,10 +79,11 @@ func test_the_joiner_feels_its_own_hits_only() -> String:
 
 
 func test_a_mark_that_no_longer_fails_is_reported() -> String:
-	if CoopFlowKnown.verdict("feel.joiner.own_missed", "") == "":
+	var marks: Dictionary = {"feel.joiner.own_missed": 2698}
+	if CoopFlowKnown.verdict_with(marks, "feel.joiner.own_missed", "") == "":
 		return "a passing check with a mark was not reported"
-	if CoopFlowKnown.verdict("feel.joiner.own_missed", "missed") != "":
+	if CoopFlowKnown.verdict_with(marks, "feel.joiner.own_missed", "missed") != "":
 		return "a failing check with a mark was reported"
-	if CoopFlowKnown.verdict("feel.host.own_missed", "missed") == "":
+	if CoopFlowKnown.verdict_with(marks, "feel.host.own_missed", "missed") == "":
 		return "a failing check with no mark was not reported"
 	return ""

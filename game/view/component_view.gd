@@ -162,11 +162,12 @@ func looked_kinds() -> Array[String]:
 	return ids
 
 
-## Takes in the copies of one advance's events: every heap ship 0, the local
-## ship, took starts a mark in its kind's colour where it lay (#1375).
-func feed(events: Array[SimEvent]) -> void:
+## Takes in the copies of one advance's events: every heap the local ship,
+## `own_ship`, took starts a mark in its kind's colour where it lay (#1375,
+## #2698); another player's pickups leave no mark on this headset.
+func feed(events: Array[SimEvent], own_ship: int) -> void:
 	for event: SimEvent in events:
-		if event.ship == 0 and event.kind == SimEvent.Kind.COMPONENT_COLLECTED:
+		if event.ship == own_ship and event.kind == SimEvent.Kind.COMPONENT_COLLECTED:
 			marks.start(event.vector, color_for(event.component), _drawn_at, event.component)
 
 
