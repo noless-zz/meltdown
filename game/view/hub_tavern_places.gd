@@ -48,24 +48,36 @@ static func plan(spec: HubTavernCrowdSpec, room: HubRoomSpec, stations: Variant 
 			"seat": float(seat["seat"]), "scale": 1.0, "group": -1})
 		taken.append(at)
 	var standing: Dictionary = spec.standing
-	var avoid: Array[Rect2] = []
-	# A prefix may match nothing: the snug layout has no barrels or pillars.
-	for prefix: String in standing["keep_off"]:
-		for piece: Dictionary in room.props + room.details:
-			if str(piece["id"]).begins_with(prefix):
-				avoid.append(footprint(piece))
-	var rect: Variant = null
-	for id: String in standing["floor_areas"]:
-		rect = _floor_area(room, id) if rect == null else rect
-	if rect == null:
-		return "standing.floor_areas: the room has no floor area of %s" % [standing["floor_areas"]]
-	for spot: Dictionary in HubTavernGroups.plan(rect, standing, avoid, taken, kept):
+	var rect: Variant = standing_rect(spec, room)
+	if rect is String:
+		return rect
+	for spot: Dictionary in HubTavernGroups.plan(rect, standing, kept_off(spec, room), taken, kept):
 		var at: Vector2 = spot["position"]
 		places.append({"position": Vector3(at.x, floor_y, at.y), "yaw": spot["yaw"], "seat": 0.0,
 			"scale": 1.0 + HubTavernGroups.jitter(places.size(), 3) * float(standing["height_jitter"]), "group": spot["group"]})
 	if places.size() < spec.min_places:
 		return "the tavern offers %d places, fewer than min_places %d" % [places.size(), spec.min_places]
 	return places
+
+
+## The floor area the miners without a seat stand on, or a String when the room has none of the spec's.
+static func standing_rect(spec: HubTavernCrowdSpec, room: HubRoomSpec) -> Variant:
+	for id: String in spec.standing["floor_areas"]:
+		var rect: Variant = _floor_area(room, id)
+		if rect != null:
+			return rect
+	return "standing.floor_areas: the room has no floor area of %s" % [spec.standing["floor_areas"]]
+
+
+## The plan rectangles of the pieces nobody stands in. A prefix may match
+## nothing: the snug layout has no barrels or pillars.
+static func kept_off(spec: HubTavernCrowdSpec, room: HubRoomSpec) -> Array[Rect2]:
+	var avoid: Array[Rect2] = []
+	for prefix: String in spec.standing["keep_off"]:
+		for piece: Dictionary in room.props + room.details:
+			if str(piece["id"]).begins_with(prefix):
+				avoid.append(footprint(piece))
+	return avoid
 
 
 ## A prop's plan rectangle: its size turned by its rotation about y, round

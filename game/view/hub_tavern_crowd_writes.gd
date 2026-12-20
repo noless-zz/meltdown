@@ -17,6 +17,9 @@ extends RefCounted
 ##
 ## Each multimesh's drawn miners fill its leading slots and it shows no more
 ## than those, so a slot with nothing or something old in it never draws.
+##
+## A walker (#2789) is moved in his slot by `move`, counted apart: at most one
+## write a frame for each, the file's `standing.walk_writes_per_frame` in all.
 ## Presentation only (ARC-3, MP-2).
 
 enum Side { NONE, NEAR, FAR }
@@ -43,6 +46,8 @@ var cursor: int = 0
 ## Instances written by the last `step`, and in all, for the tests.
 var written_last: int = 0
 var written_total: int = 0
+## Walkers moved in their slots, in all.
+var moved_total: int = 0
 
 
 func _init(places: int) -> void:
@@ -85,6 +90,15 @@ func plan(crowd: HubTavernCrowd) -> void:
 	for alone: PackedInt32Array in [to_far.slice(pairs), to_near.slice(pairs), restyled, arriving]:
 		for place: int in alone:
 			_list(place, -1)
+
+
+## Draws `place`'s miner where `crowd` has him now; one not drawn yet is written there in his turn.
+func move(crowd: HubTavernCrowd, place: int) -> void:
+	if sides[place] == Side.NONE:
+		return
+	var many: MultiMesh = crowd.multimesh if sides[place] == Side.NEAR else crowd.far.multimesh
+	many.set_instance_transform(slots[place], crowd.transforms[place])
+	moved_total += 1
 
 
 ## Whether miners are still to be written.

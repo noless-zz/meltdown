@@ -94,7 +94,14 @@
 		"stations_file": "res://xr/hub_places.json",
 		"keep_off": ["tavern_table_", "tavern_bar", "tavern_backbar", "tavern_pillar_"],
 		"yaw_jitter_deg": 6.0,
-		"height_jitter": 0.04
+		"height_jitter": 0.04,
+		"walkers": 24,
+		"walker_one_in": 8,
+		"walk_speed_m_s": 0.8,
+		"walk_stay_s": [10, 30],
+		"walk_turn_deg_s": 200,
+		"walk_pilot_clear_m": 1.0,
+		"walk_writes_per_frame": 24
 	},
 	"min_places": 40,
 	"hall": {
