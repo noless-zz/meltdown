@@ -14,10 +14,12 @@ extends RefCounted
 ## escape screen's prompt shows, then A opens the shaft choice. Every offered
 ## shaft must stand as a card with its look's parts and one gauge per entry of
 ## the shapes file, and any row that is not a shaft must sit below them. The
-## open panel is then drawn and saved as `<step id>_open.png` beside the
-## replay screenshots; a screenshot that cannot be taken is noted and never
-## fails the step. The panel is closed again without choosing. Whether the
-## shafts can be told apart without reading stays human-checked in the headset.
+## open panel is photographed as `<step id>_open.png` beside the replay
+## screenshots, once it has been drawn (`AcceptanceDrawnBase`, #2728): in the
+## frame that opens it its labels have no letters yet. No word on a card may be
+## one flat colour in the picture; where none can be taken the step says "not
+## judged" and does not fail. The panel is closed again without choosing. Whether
+## the shafts can be told apart without reading stays human-checked in the headset.
 
 const CHECK: String = "shaft_choice_look"
 ## The escape screen's fade and hold are a few seconds; 30 s of frames is ample.
@@ -29,33 +31,72 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin(CHECK, runner, frames)
+	base.run(frames, [open_panel.bind(runner.main, frames), _look.bind(base, step.id)] as Array[Callable])
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+static func _look(base: AcceptanceDrawnBase, step_id: String) -> String:
+	var choice: ShaftChoiceWiring = choice_of(base.runner.main)
+	var verdict: Array = judge_open(choice, base.measured)
+	var shot: Dictionary = photograph(base.runner, "%s_open" % step_id)
+	base.measured["screenshot"] = shot["shot"]
+	if verdict[0] != AcceptanceReport.RESULT_PASS:
+		return verdict[1]
+	base.summary = verdict[1]
+	return cards_problem(base, "open", shot, choice)
+
+
+## Frames until the escape screen's prompt shows. Returns why it did not, or "".
+static func wait_for_prompt(main: Node) -> String:
 	var destroyed: DestroyedWiring = main.get("destroyed") as DestroyedWiring
 	var level_start: LevelStart = main.get("level_start") as LevelStart
 	if destroyed == null or level_start == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
+		return "the scene flies no run"
 	var waited: int = 0
 	while not destroyed.escape.sequence.prompt_shown() and waited < WAIT_FRAMES:
 		_frame(main, {})
 		waited += 1
-	if not destroyed.escape.sequence.prompt_shown():
-		return [AcceptanceReport.RESULT_FAIL, "the escape screen's prompt never showed"]
+	return "" if destroyed.escape.sequence.prompt_shown() else "the escape screen's prompt never showed"
+
+
+## Waits for the prompt and opens the shaft choice with A; it is closed again
+## without choosing as the step ends. Returns what went wrong, or "".
+static func open_choice(main: Node, frames: AcceptanceFrameHook) -> String:
+	var problem: String = wait_for_prompt(main)
+	if problem != "":
+		return problem
 	_frame(main, {})
 	_frame(main, {DestroyedWiring.RESTART_BUTTON: true})
-	var choice: ShaftChoiceWiring = destroyed.escape.choice
-	if not choice.is_open() or choice.panel == null:
-		return [AcceptanceReport.RESULT_FAIL, "A on the escape screen did not open the shaft choice"]
-	if not AcceptanceShaftChoiceCheck.wait_for_panel(main, choice):
-		return [AcceptanceReport.RESULT_FAIL, "the shaft panel never showed after the dig"]
+	var choice: ShaftChoiceWiring = choice_of(main)
+	if not choice.is_open():
+		return "A on the escape screen did not open the shaft choice"
+	frames.on_end(choice.close)
+	return ""
+
+
+## `open_choice`, then the carrier's dig, until the shaft panel shows.
+static func open_panel(main: Node, frames: AcceptanceFrameHook) -> String:
+	var problem: String = open_choice(main, frames)
+	if problem != "":
+		return problem
+	var choice: ShaftChoiceWiring = choice_of(main)
+	if choice.panel == null or not AcceptanceShaftChoiceCheck.wait_for_panel(main, choice):
+		return "the shaft panel never showed after the dig"
 	_frame(main, {})
-	var verdict: Array = judge_open(choice, measurements)
-	flush_places(main)
-	measurements["screenshot"] = _screenshot(runner, step.id)
-	choice.close()
-	return verdict
+	return ""
+
+
+static func choice_of(main: Node) -> ShaftChoiceWiring:
+	return (main.get("destroyed") as DestroyedWiring).escape.choice
 
 
 ## Whether the open `choice` draws its shafts as things with gauges and the
@@ -81,28 +122,46 @@ static func judge_open(choice: ShaftChoiceWiring, measurements: Dictionary) -> A
 	return [AcceptanceReport.RESULT_PASS, "%d shafts drawn as %s" % [cards.size(), measurements["looks"]]]
 
 
-## Sends every place set since the last drawn frame to the renderer, which the scene tree otherwise
-## does between frames: without it the forced draw showed the cards on top of each other (#2590).
-static func flush_places(node: Node) -> void:
-	if node is Node3D and node.is_inside_tree():
-		(node as Node3D).force_update_transform()
-	for child: Node in node.get_children():
-		flush_places(child)
-
-
-## Draws the frame and saves it; returns the path, or why there is none.
-static func _screenshot(runner: AcceptanceRunner, step_id: String) -> String:
+## Draws the frame and saves it as `file`.png: {"shot" (the path, or why there
+## is none), "image" (only when there is one)}.
+static func photograph(runner: AcceptanceRunner, file: String) -> Dictionary:
 	if DisplayServer.get_name() == "headless":
-		return "skipped: headless display, nothing is drawn"
+		return {"shot": "skipped: headless display, nothing is drawn"}
 	RenderingServer.force_draw(true, 0.0)
 	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
 	if not got is Image:
-		return "skipped: %s" % str(got)
+		return {"shot": "skipped: %s" % str(got)}
 	var folder: String = runner.screenshots.dir.path_join(SHOT_FOLDER)
 	DirAccess.make_dir_recursive_absolute(folder)
-	var path: String = folder.path_join("%s_open.png" % step_id)
+	var path: String = folder.path_join("%s.png" % file)
 	var error: Error = (got as Image).save_png(path)
-	return path if error == OK else "skipped: cannot write %s: %s" % [path, error_string(error)]
+	return {"shot": path if error == OK else "skipped: cannot write %s: %s" % [path, error_string(error)], "image": got}
+
+
+## `words_problem` of `choice`'s cards in the picture `shot` (`photograph`).
+static func cards_problem(base: AcceptanceDrawnBase, what: String, shot: Dictionary, choice: ShaftChoiceWiring) -> String:
+	for card: ShaftPanelCard in choice.panel.cards():
+		var problem: String = words_problem(base, "%s_%s" % [what, card.name], shot, card)
+		if problem != "":
+			return problem
+	return ""
+
+
+## The shown word under `shown` that is one flat colour in the picture `shot`
+## (`photograph`), said as a problem, or "". Without an image the base notes
+## that the pictures were not judged. `what` names the picture in the report.
+static func words_problem(base: AcceptanceDrawnBase, what: String, shot: Dictionary, shown: Node3D) -> String:
+	var camera: Camera3D = shown.get_viewport().get_camera_3d() if shown.is_inside_tree() else null
+	if not shot.has("image") or camera == null:
+		base.unjudged = "; the pictures were not judged (%s)" % (shot["shot"] if camera != null or not shot.has("image") \
+			else "no camera draws them")
+		return ""
+	var image: Image = shot["image"]
+	var plainest: Dictionary = AcceptanceBoardShot.measure_card(image,
+		AcceptanceWallView.drawn_with(camera, camera.global_transform, image), shown)
+	base.measured["plainest_words_%s" % what] = plainest
+	var problem: String = AcceptanceBoardPicture.problem("\"%s\"" % plainest["words"], plainest)
+	return "" if problem == "" else "in the picture %s, %s" % [what, problem]
 
 
 static func _frame(main: Node, buttons: Dictionary) -> void:

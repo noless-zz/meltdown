@@ -13,8 +13,9 @@ extends RefCounted
 ## `ShaftPanelLines.for_shaft` on the run's own `ShaftOffer` values, one line
 ## per gauge, no two words on a card may lie over each other (#2724), and the
 ## key line must stand under the cards. The open panel is
-## drawn and saved as `<step id>_open.png`; a screenshot that cannot be taken
-## is noted and never fails the step.
+## photographed as `<step id>_open.png` once it has been drawn
+## (`AcceptanceDrawnBase`, #2728), and no word on a card may be one flat colour in
+## it; a screenshot that cannot be taken is noted and never fails the step.
 ##
 ## Then the pointed card's object must move and nothing else (#2656, CMF-3,
 ## CMF-8): on preset 1 a stretch of frames leaves every part in place, on
@@ -38,62 +39,71 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var destroyed: DestroyedWiring = main.get("destroyed") as DestroyedWiring
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	if destroyed == null or level_start == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	var waited: int = 0
-	while not destroyed.escape.sequence.prompt_shown() and waited < LOOK_CHECK.WAIT_FRAMES:
-		LOOK_CHECK._frame(main, {})
-		waited += 1
-	if not destroyed.escape.sequence.prompt_shown():
-		return [AcceptanceReport.RESULT_FAIL, "the escape screen's prompt never showed"]
-	LOOK_CHECK._frame(main, {})
-	LOOK_CHECK._frame(main, {DestroyedWiring.RESTART_BUTTON: true})
-	var choice: ShaftChoiceWiring = destroyed.escape.choice
-	if not choice.is_open() or choice.panel == null:
-		return [AcceptanceReport.RESULT_FAIL, "A on the escape screen did not open the shaft choice"]
-	if not AcceptanceShaftChoiceCheck.wait_for_panel(main, choice):
-		return [AcceptanceReport.RESULT_FAIL, "the shaft panel never showed after the dig"]
-	LOOK_CHECK._frame(main, {})
-	var verdict: Array = judge_open(choice, level_start.run.shafts, measurements)
-	_send_places(choice.panel)
-	measurements["screenshot"] = LOOK_CHECK._screenshot(runner, step.id)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		var moving: String = _moving_problem(main, choice, level_start.comfort, measurements, func(shot: String) -> String:
-			_send_places(choice.panel)
-			return LOOK_CHECK._screenshot(runner, "%s_%s" % [step.id, shot]))
-		if moving != "":
-			verdict = [AcceptanceReport.RESULT_FAIL, moving]
-	choice.close()
-	return verdict
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
 
 
-## What is wrong with how the open panel's objects move, or "". `shoot` saves a
-## picture by name and returns its path or why there is none.
-static func _moving_problem(main: Node, choice: ShaftChoiceWiring, comfort: ComfortWiring, measurements: Dictionary,
-		shoot: Callable) -> String:
-	var before: int = comfort.number
-	main.call("set_comfort_preset", STILL_PRESET)
-	var problem: String = ""
-	var moved: Array[int] = _moved_over(main, choice)
-	if not moved.is_empty():
-		problem = "on preset %d the objects of cards %s moved" % [STILL_PRESET, moved]
-	main.call("set_comfort_preset", MOVING_PRESET)
-	var shots: Array[String] = [shoot.call("moving_1")]
-	moved = _moved_over(main, choice)
-	shots.append(shoot.call("moving_2"))
-	main.call("set_comfort_preset", before)
-	measurements["moving_card"] = choice.model.kinds[choice.model.highlight]
-	measurements["moving_screenshots"] = shots
-	if problem == "" and moved != [choice.model.highlight]:
-		problem = "on preset %d the objects of cards %s moved, expected only the pointed card %d" % [MOVING_PRESET,
-			moved, choice.model.highlight]
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin(CHECK, runner, frames)
+	base.run(frames, [_open.bind(base, frames), _read.bind(base, step.id), _hold_still.bind(base),
+		_move.bind(base, step.id), _shoot_moved.bind(base, step.id)] as Array[Callable])
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## The open panel; the step's preset is put back as the step ends.
+static func _open(base: AcceptanceDrawnBase, frames: AcceptanceFrameHook) -> String:
+	var main: Node = base.runner.main
+	var problem: String = LOOK_CHECK.open_panel(main, frames)
+	if problem == "":
+		frames.on_end(main.set_comfort_preset.bind((main.get("level_start") as LevelStart).comfort.number))
 	return problem
+
+
+static func _read(base: AcceptanceDrawnBase, step_id: String) -> String:
+	var main: Node = base.runner.main
+	var choice: ShaftChoiceWiring = LOOK_CHECK.choice_of(main)
+	var verdict: Array = judge_open(choice, (main.get("level_start") as LevelStart).run.shafts, base.measured)
+	var shot: Dictionary = LOOK_CHECK.photograph(base.runner, "%s_open" % step_id)
+	base.measured["screenshot"] = shot["shot"]
+	if verdict[0] != AcceptanceReport.RESULT_PASS:
+		return verdict[1]
+	base.summary = verdict[1]
+	return LOOK_CHECK.cards_problem(base, "open", shot, choice)
+
+
+static func _hold_still(base: AcceptanceDrawnBase) -> String:
+	var main: Node = base.runner.main
+	main.call("set_comfort_preset", STILL_PRESET)
+	var moved: Array[int] = _moved_over(main, LOOK_CHECK.choice_of(main))
+	main.call("set_comfort_preset", MOVING_PRESET)
+	return "" if moved.is_empty() else "on preset %d the objects of cards %s moved" % [STILL_PRESET, moved]
+
+
+## The first picture of the moving card, then the frames up to the second.
+static func _move(base: AcceptanceDrawnBase, step_id: String) -> String:
+	var choice: ShaftChoiceWiring = LOOK_CHECK.choice_of(base.runner.main)
+	var pointed: int = choice.model.highlight
+	base.measured["moving_card"] = choice.model.kinds[pointed]
+	base.measured["moving_screenshots"] = []
+	var problem: String = _shoot_moving(base, step_id, 1)
+	if problem != "":
+		return problem
+	var moved: Array[int] = _moved_over(base.runner.main, choice)
+	return "" if moved == [pointed] else "on preset %d the objects of cards %s moved, expected only the pointed card %d" % [
+		MOVING_PRESET, moved, pointed]
+
+
+static func _shoot_moved(base: AcceptanceDrawnBase, step_id: String) -> String:
+	return _shoot_moving(base, step_id, 2)
+
+
+static func _shoot_moving(base: AcceptanceDrawnBase, step_id: String, number: int) -> String:
+	var shot: Dictionary = LOOK_CHECK.photograph(base.runner, "%s_moving_%d_open" % [step_id, number])
+	(base.measured["moving_screenshots"] as Array).append(shot["shot"])
+	return LOOK_CHECK.cards_problem(base, "moving_%d" % number, shot, LOOK_CHECK.choice_of(base.runner.main))
 
 
 ## The cards whose parts stand elsewhere after `SHOT_FRAMES` frames.
@@ -109,15 +119,6 @@ static func _moved_over(main: Node, choice: ShaftChoiceWiring) -> Array[int]:
 		if cards[i].part_places() != from[i]:
 			moved.append(i)
 	return moved
-
-
-## Sends the places set since the last drawn frame to the renderer. The scene
-## tree does it between frames, but the picture is forced inside one.
-static func _send_places(node: Node) -> void:
-	if node is Node3D and node.is_inside_tree():
-		(node as Node3D).force_update_transform()
-	for child: Node in node.get_children():
-		_send_places(child)
 
 
 ## Whether each card of the open `choice` says what its shaft of `shafts`

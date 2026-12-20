@@ -32,7 +32,7 @@ static func _saved_by(step: AcceptanceStep) -> Array[String]:
 	# These two name their pictures in the code that saves them.
 	if step.has_check("base_layout") and _source("base_layout").contains("\"%s_seat\" % step.id"):
 		names.append("seat")
-	if step.has_check("shaft_choice_look") and _source("shaft_choice_look").contains("\"%s_open.png\" % step_id"):
+	if step.has_check("shaft_choice_look") and _source("shaft_choice_look").contains("\"%s_open\" % step_id"):
 		names.append("open")
 	return names
 
