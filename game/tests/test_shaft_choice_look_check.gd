@@ -40,10 +40,29 @@ func test_the_runner_passes_the_step_and_closes_the_choice() -> String:
 		var destroyed: DestroyedWiring = runner.main.get("destroyed")
 		if measured.get("looks") != "crawl,lift,drop" or not str(measured.get("screenshot")).begins_with("skipped"):
 			problem = "measured %s" % measured
+		elif not str(runner.reports[0].steps[0]["message"]).contains("not judged"):
+			problem = "a headless run does not say its picture was not judged: %s" % [runner.messages]
 		elif destroyed.escape.choice.is_open():
 			problem = "the check left the choice open"
 	_done(runner)
 	return problem
+
+
+## Each changes the panel or the dig and photographs it, so each must wait for drawn frames between (#2728).
+func test_the_shaft_checks_work_over_drawn_frames() -> String:
+	for check: String in [CHECK.CHECK, "shaft_words", "dig_scene"]:
+		if not AcceptanceCheckFiles.frame_work().has(check):
+			return "%s photographs in the frame that changes the scene: %s" % [check, AcceptanceCheckFiles.problem()]
+	return ""
+
+
+func test_a_picture_without_an_image_is_said_to_be_not_judged() -> String:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.new()
+	var card: Node3D = Node3D.new()
+	var problem: String = CHECK.words_problem(base, "open", {"shot": "skipped: no display"}, card)
+	card.free()
+	return "" if problem == "" and base.unjudged.contains("not judged (skipped: no display)") \
+		else "it gave '%s' and noted '%s'" % [problem, base.unjudged]
 
 
 func test_the_open_choice_fails_without_things() -> String:

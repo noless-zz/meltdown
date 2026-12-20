@@ -23,6 +23,9 @@ extends RefCounted
 ## A check whose steps leave all there is to say in `measured` and `summary`
 ## needs no judging of its own: `judge` is its verdict (#2717).
 ## The base closes and the scratch files go as the step ends, timed out or not.
+##
+## A check that photographs something else that changes between two pictures (the
+## shaft panel, the end screens) starts with `begin`, which opens no base (#2728).
 
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
 ## Frames drawn after a change; one settles the room, the second is slack.
@@ -46,10 +49,20 @@ var summary: String = ""
 ## arrival. Leaves itself for `check`'s judge in `frames.results`.
 static func open(check: String, p_runner: AcceptanceRunner, frames: AcceptanceFrameHook, profile_file: String,
 		fitting_file: String) -> AcceptanceDrawnBase:
+	var base: AcceptanceDrawnBase = begin(check, p_runner, frames)
+	if base.problem == "":
+		base.problem = base._open(frames, profile_file, fitting_file)
+	return base
+
+
+## The same steps and waits for `check` with no home base opened: the check puts
+## what it photographs in the scene itself.
+static func begin(check: String, p_runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> AcceptanceDrawnBase:
 	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.new()
 	base.runner = p_runner
 	frames.results[check] = base
-	base.problem = base._open(frames, profile_file, fitting_file)
+	if not p_runner.flown():
+		base.problem = "no replay was flown"
 	return base
 
 
@@ -114,13 +127,22 @@ func _settle(frames: AcceptanceFrameHook, steps: Array[Callable], left: int) -> 
 		elif steps.is_empty():
 			done = true
 		else:
-			problem = str(steps[0].call())
+			problem = _without_overrun(steps[0])
 			run(frames, steps.slice(1)))
 
 
+## Calls `step`. What it flies of the ended replay by itself, as the end screens'
+## fades, does not count against the replay; a tick flown while waiting still does.
+func _without_overrun(step: Callable) -> String:
+	var source: ReplayInputSource = runner.replay_source if runner != null else null
+	var before: int = source.overrun_ticks if source != null else 0
+	var found: String = str(step.call())
+	if source != null:
+		source.overrun_ticks = before
+	return found
+
+
 func _open(frames: AcceptanceFrameHook, profile_file: String, fitting_file: String) -> String:
-	if not runner.flown():
-		return "no replay was flown"
 	var main: Node = runner.main
 	var level_start: LevelStart = main.get("level_start") as LevelStart
 	var opened: HubWiring = main.get("hub") as HubWiring

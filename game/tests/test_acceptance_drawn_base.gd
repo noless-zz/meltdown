@@ -103,6 +103,40 @@ func test_a_failed_opening_reaches_the_judge() -> String:
 		else "a failed opening gave '%s', waiting %s, ran %s" % [got, waits, _ran]
 
 
+## The end screens' fades fly the ended replay on: those ticks are the step's own.
+## Ticks flown before it, or while it waits, are faults and still count.
+func test_only_the_ticks_a_step_flies_itself_are_not_counted_past_the_replay() -> String:
+	var frames: AcceptanceFrameHook = _hook()
+	var runner: AcceptanceRunner = _runner(frames)
+	var source: ReplayInputSource = ReplayInputSource.new(Replay.new())
+	runner.replay_source = source
+	source.next_input(0)
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin(CHECK, runner, frames)
+	var flies_on: Callable = func() -> String:
+		for tick: int in 3:
+			source.next_input(tick)
+		return ""
+	base.run(frames, [flies_on] as Array[Callable])
+	_draw(frames, AcceptanceDrawnBase.SETTLE_FRAMES)
+	source.next_input(0)
+	_draw(frames, AcceptanceDrawnBase.SETTLE_FRAMES)
+	var counted: int = source.overrun_ticks
+	var done: bool = base.done
+	runner.free()
+	return "" if done and counted == 2 else "done %s with %d ticks counted, 2 expected" % [done, counted]
+
+
+func test_without_a_flight_no_step_runs() -> String:
+	_ran.clear()
+	var frames: AcceptanceFrameHook = _hook()
+	var runner: AcceptanceRunner = _runner(frames)
+	AcceptanceDrawnBase.begin(CHECK, runner, frames).run(frames, [_step.bind("first")] as Array[Callable])
+	var got: String = AcceptanceDrawnBase.problem_for(CHECK, runner)
+	var waits: bool = frames.still_waiting()
+	runner.free()
+	return "" if got == "no replay was flown" and not waits and _ran.is_empty() else "it gave '%s' and ran %s" % [got, _ran]
+
+
 func test_the_judge_gives_what_the_steps_measured_and_said() -> String:
 	var frames: AcceptanceFrameHook = _hook()
 	var runner: AcceptanceRunner = _runner(frames)

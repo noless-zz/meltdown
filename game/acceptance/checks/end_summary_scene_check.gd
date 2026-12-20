@@ -17,106 +17,129 @@ extends RefCounted
 ## the run's own counts: each must show its banner (won, lost) over its list.
 ## Pictures are saved for the reviewer (decision record 0005):
 ## `<step>_escape_summary.png`, `<step>_run_won.png` and
-## `<step>_destroyed_summary.png`. A screenshot that cannot be taken is noted
-## and never fails the step. Whether the end of a level and of a run read as a
+## `<step>_destroyed_summary.png`, each after its screen has been drawn
+## (`AcceptanceDrawnBase`, #2728). No word on the screen, the lists' headings
+## included, may be one flat colour in its picture; where none can be taken the
+## step says "not judged" and does not fail. Whether the end of a level and of a run read as a
 ## scene with pictures, and the banners as clear, stays the owner's headset check.
 
 const CHECK: String = "end_summary_scene"
 const LOOK_CHECK: GDScript = preload("res://acceptance/checks/shaft_choice_look_check.gd")
-## The escape screen's fade and hold are a few seconds; 30 s of frames is ample.
-const WAIT_FRAMES: int = 1800
 
 
 static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+static func _start(_step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin(CHECK, runner, frames)
+	base.run(frames, [_wait.bind(base, frames), _escaped.bind(base), _win.bind(base), _won.bind(base), _lose.bind(base),
+		_lost.bind(base)] as Array[Callable])
+
+
 static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var wiring: DestroyedWiring = main.get("destroyed") as DestroyedWiring
-	var session: LocalSession = main.get("session") as LocalSession
-	if wiring == null or session == null or wiring.escape.run == null or wiring.escape.run.state == null:
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	var end: EscapeEndWiring = wiring.escape
-	var waited: int = 0
-	while not end.sequence.prompt_shown() and waited < WAIT_FRAMES:
-		LOOK_CHECK._frame(main, {})
-		waited += 1
-	if not end.sequence.prompt_shown():
-		return [AcceptanceReport.RESULT_FAIL, "the escape screen's prompt never showed"]
-	if end.screen == null or wiring.screen == null:
-		return [AcceptanceReport.RESULT_FAIL, "the scene has no end screen nodes"]
-	var verdict: Array = judge_escape(runner, end, session, measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		verdict = judge_won(runner, end, session, measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		verdict = judge_lost(runner, wiring, session, measurements)
-	# Put the screens back as the replay left them.
-	wiring.screen.visible = false
-	LOOK_CHECK._frame(main, {})
-	return verdict
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## The escape screen with its prompt up; the screens are put back as the step ends.
+static func _wait(base: AcceptanceDrawnBase, frames: AcceptanceFrameHook) -> String:
+	var main: Node = base.runner.main
+	var problem: String = LOOK_CHECK.wait_for_prompt(main)
+	if problem != "":
+		return problem
+	var wiring: DestroyedWiring = _wiring(base)
+	if wiring.escape.screen == null or wiring.screen == null:
+		return "the scene has no end screen nodes"
+	frames.on_end(func() -> void:
+		wiring.screen.visible = false
+		LOOK_CHECK._frame(main, {}))
+	return ""
+
+
+static func _wiring(base: AcceptanceDrawnBase) -> DestroyedWiring:
+	return base.runner.main.get("destroyed") as DestroyedWiring
+
+
+static func _session(base: AcceptanceDrawnBase) -> LocalSession:
+	return base.runner.main.get("session") as LocalSession
 
 
 ## The escape between levels: the room up, the level's lists, no banner.
-static func judge_escape(runner: AcceptanceRunner, end: EscapeEndWiring, session: LocalSession,
-		measurements: Dictionary) -> Array:
+static func _escaped(base: AcceptanceDrawnBase) -> String:
+	var end: EscapeEndWiring = _wiring(base).escape
+	var session: LocalSession = _session(base)
 	var scene: EndScreenScene = end.screen.scene()
-	measurements["escape_room_opacity"] = scene.opacity()
+	base.measured["escape_room_opacity"] = scene.opacity()
 	if not end.screen.line_visible() or not scene.is_visible_in_tree():
-		return [AcceptanceReport.RESULT_FAIL, "the escape screen does not stand in its room"]
+		return "the escape screen does not stand in its room"
 	if scene.opacity() < 0.99:
-		return [AcceptanceReport.RESULT_FAIL, "with the fade dark the room is at %.2f" % scene.opacity()]
+		return "with the fade dark the room is at %.2f" % scene.opacity()
 	if scene.banner_kind() != EndScreenScene.BANNER_NONE:
-		return [AcceptanceReport.RESULT_FAIL, "the escape from level 1 of 3 shows the %s banner" % scene.banner_kind()]
+		return "the escape from level 1 of 3 shows the %s banner" % scene.banner_kind()
 	var problem: String = _rows_problem(end.screen.list_rows(),
 		end.lists.escape_rows(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim)))
 	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, "the escape summary %s" % problem]
-	measurements["escape_summary_screenshot"] = _shot(runner, "escape_summary")
-	return [AcceptanceReport.RESULT_PASS, ""]
+		return "the escape summary %s" % problem
+	return _shoot(base, "escape_summary", end.screen)
 
 
-## The escape that wins the run: the won banner over the same lists.
-static func judge_won(runner: AcceptanceRunner, end: EscapeEndWiring, session: LocalSession,
-		measurements: Dictionary) -> Array:
+## The same screen told that the escape won the run.
+static func _win(base: AcceptanceDrawnBase) -> String:
+	var end: EscapeEndWiring = _wiring(base).escape
+	var session: LocalSession = _session(base)
 	var collected: Dictionary = session.sim.collected.duplicate()
 	var rescued: int = RunLevelEnd.rescued_in(session.sim)
 	end.screen.show_state(true, true, EscapeEndWiring.seconds_left(session), true, true,
 		end.lists.escape_text(collected, rescued), end.lists.base_prompt(true), end.lists.escape_rows(collected, rescued))
-	var scene: EndScreenScene = end.screen.scene()
-	measurements["won_banner"] = scene.banner_text()
+	return ""
+
+
+## The escape that wins the run: the won banner over the same lists.
+static func _won(base: AcceptanceDrawnBase) -> String:
+	var screen: EscapeScreen = _wiring(base).escape.screen
+	var scene: EndScreenScene = screen.scene()
+	base.measured["won_banner"] = scene.banner_text()
 	if not scene.banner_visible() or scene.banner_kind() != EndScreenScene.BANNER_WON \
 			or scene.banner_text() != scene.look["won_text"]:
-		return [AcceptanceReport.RESULT_FAIL, "a won run shows the banner \"%s\"" % scene.banner_text()]
-	measurements["run_won_screenshot"] = _shot(runner, "run_won")
-	end.screen.visible = false
-	return [AcceptanceReport.RESULT_PASS, ""]
+		return "a won run shows the banner \"%s\"" % scene.banner_text()
+	return _shoot(base, "run_won", screen)
 
 
-## The loss that ends the run: the run's kept and this level's lost lists
-## under the lost banner, on the destroyed screen where the escape's stood.
-static func judge_lost(runner: AcceptanceRunner, wiring: DestroyedWiring, session: LocalSession,
-		measurements: Dictionary) -> Array:
+## The destroyed screen, where the escape's stood, told that the loss ended the
+## run: the run's kept and this level's lost lists.
+static func _lose(base: AcceptanceDrawnBase) -> String:
+	var wiring: DestroyedWiring = _wiring(base)
 	var lists: EndScreenLists = wiring.escape.lists
-	var kept: Dictionary = wiring.escape.run.state.banked.duplicate()
-	var lost: Dictionary = session.sim.collected.duplicate()
-	var miners: int = RunLevelEnd.rescued_in(session.sim)
+	var lost: Dictionary = _session(base).sim.collected.duplicate()
+	var kept: Dictionary = wiring.escape.run.state.banked
+	var miners: int = RunLevelEnd.rescued_in(_session(base).sim)
+	wiring.escape.screen.visible = false
 	wiring.screen.transform = wiring.escape.screen.transform
 	wiring.screen.show_state(true, true, true, lists.destroyed_text(kept, lost, miners), lists.base_prompt(true),
 		lists.destroyed_rows(kept, lost, miners))
+	return ""
+
+
+## The loss that ends the run: those lists under the lost banner.
+static func _lost(base: AcceptanceDrawnBase) -> String:
+	var wiring: DestroyedWiring = _wiring(base)
+	var sim: Sim = _session(base).sim
 	var scene: EndScreenScene = wiring.screen.scene()
-	measurements["lost_banner"] = scene.banner_text()
+	base.measured["lost_banner"] = scene.banner_text()
 	if not scene.banner_visible() or scene.banner_kind() != EndScreenScene.BANNER_LOST \
 			or scene.banner_text() != scene.look["lost_text"]:
-		return [AcceptanceReport.RESULT_FAIL, "a lost run shows the banner \"%s\"" % scene.banner_text()]
-	var problem: String = _rows_problem(wiring.screen.list_rows(), lists.destroyed_rows(kept, lost, miners))
+		return "a lost run shows the banner \"%s\"" % scene.banner_text()
+	var problem: String = _rows_problem(wiring.screen.list_rows(), wiring.escape.lists.destroyed_rows(
+		wiring.escape.run.state.banked, sim.collected, RunLevelEnd.rescued_in(sim)))
 	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, "the destroyed summary %s" % problem]
-	measurements["destroyed_summary_screenshot"] = _shot(runner, "destroyed_summary")
-	return [AcceptanceReport.RESULT_PASS, "the escape summary, \"%s\" and \"%s\" stand in the lit room" % [
-		measurements.get("won_banner", ""), scene.banner_text()]]
+		return "the destroyed summary %s" % problem
+	base.summary = "the escape summary, \"%s\" and \"%s\" stand in the lit room" % [base.measured["won_banner"],
+		scene.banner_text()]
+	return _shoot(base, "destroyed_summary", wiring.screen)
 
 
 ## "" when `rows` draw `expected`: each heading, and per entry its icon and count.
@@ -140,9 +163,16 @@ static func _rows_problem(rows: EndScreenIconRows, expected: Array[Dictionary]) 
 	return ""
 
 
-## Draws the frame as the screens now stand and saves it as `<step>_<shot_name>.png`.
-static func _shot(runner: AcceptanceRunner, shot_name: String) -> String:
+## Draws the frame as the screens now stand, saves it as `<step>_<shot_name>.png`
+## and judges the words on `screen` in it. Returns the problem, or "".
+static func _shoot(base: AcceptanceDrawnBase, shot_name: String, screen: Node3D) -> String:
 	if AcceptanceFrameHook.draws_here():
 		RenderingServer.force_draw(true, 0.0)
-	var shot: Dictionary = runner.screenshots.take_named(shot_name, AcceptanceFrameHook.draws_here())
-	return str(shot.get("path", shot.get("skipped", "")))
+	var taken: Dictionary = base.runner.screenshots.take_named(shot_name, AcceptanceFrameHook.draws_here())
+	var shot: Dictionary = {"shot": str(taken.get("path", taken.get("skipped", "")))}
+	base.measured["%s_screenshot" % shot_name] = shot["shot"]
+	if taken.has("path"):
+		var got: Variant = base.runner.screenshots.picture()["got"]  # The frame just saved.
+		if got is Image:
+			shot["image"] = got
+	return LOOK_CHECK.words_problem(base, shot_name, shot, screen)
