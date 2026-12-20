@@ -32,6 +32,8 @@ const STEP_M: float = 0.25
 const CLEAR_M: float = 0.5
 ## How far the eye rises, as a share of its distance.
 const RISE_SHARE: float = 0.2
+## How far a heap's rocks must reach along each axis, as a share of the radius that stops the ship (#2713).
+const LEAST_REACH: float = 0.9
 
 
 static func kind_of(is_box: bool, is_fire: bool) -> String:
@@ -50,6 +52,23 @@ static func parts_problem(kind: String, parts: Dictionary) -> String:
 		if count <= 0:
 			missing.append(part)
 	return "" if missing.is_empty() else "has no %s" % ", ".join(missing)
+
+
+## Why the heap `mesh`, turned by `turned`, does not fill the unit sphere that
+## stops the ship (#2713), or "": it must reach it along every axis, not pass it.
+static func heap_problem(mesh: Mesh, turned: Basis) -> String:
+	var low: Vector3 = Vector3.INF
+	var high: Vector3 = -Vector3.INF
+	for corner: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if corner.length() > 1.0 + 1e-4:
+			return "reaches %.3f of its radius, outside what stops the ship" % corner.length()
+		low = low.min(turned * corner)
+		high = high.max(turned * corner)
+	for axis: int in 3:
+		var reach: float = minf(-low[axis], high[axis])
+		if reach < LEAST_REACH:
+			return "reaches only %.2f of its radius along %s" % [reach, "xyz"[axis]]
+	return ""
 
 
 ## The eye's pose looking at a hazard at `centre` of half size `reach` metres,
