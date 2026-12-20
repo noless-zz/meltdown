@@ -17,6 +17,12 @@ extends RefCounted
 ## three pictures and one of them side by side, `<step>_<pose>_side_by_side.png`.
 ## The `wall_calm` step names no level, so `AcceptanceWallViewTunnel` draws the
 ## test tunnel when it starts, whatever the step before left (#2651).
+## Every run of one replay draws the same pictures (#2721): the parts that age
+## by the engine's frame time, not the replay's ticks (the comfort vignette, the
+## reactor's pulse, sparks, flashes, spinning pickups, particles), are held
+## still for the draw by `AcceptanceWallCalmStill`, the headlight is placed in
+## both poses, and each pose is drawn once before its pictures, so the first is
+## not a frame the others are not.
 ## It passes when in the flight pose the local contrast spread (as
 ## `wall_centres` measures it) of `after_fast` is below `before`'s, so less
 ## detail streams past in fast flight, and every `after` mean stays within
@@ -32,6 +38,9 @@ const LOOKS: Array[String] = ["before", "after", "after_fast"]
 const POSES: Array[String] = ["flight", "wall"]
 ## A speed past any fade's end, for `after_fast`.
 const FAST_MPS: float = 1000.0
+
+## Hides (true) or shows again the vignettes it is given; tests watch it here.
+static var hide_vignettes: Callable = AcceptanceWallView.hide_vignettes
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -98,7 +107,8 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 
 
 ## Every pose drawn in every look: {"<pose>_<look>": Image}, or {"skipped":
-## why}. The materials' uniforms, the camera, the lamp and the culling are put back.
+## why}. The materials' uniforms, the camera, the lamp, the culling and the
+## vignette are put back, whether every picture was taken or not.
 static func draw_looks(runner: AcceptanceRunner, scene: Dictionary, camera: Camera3D, lamp: Headlight,
 		materials: Array[ShaderMaterial], poses: Dictionary, before: Dictionary) -> Dictionary:
 	var root: Node3D = scene["root"]
@@ -108,6 +118,9 @@ static func draw_looks(runner: AcceptanceRunner, scene: Dictionary, camera: Came
 	for material: ShaderMaterial in materials:
 		kept.append(uniforms_of(material))
 	var shots: Dictionary = {}
+	var still: AcceptanceWallCalmStill = AcceptanceWallCalmStill.new()
+	still.hide_vignettes = hide_vignettes
+	still.hold(runner.main if runner != null else null)
 	for pose: String in poses:
 		var to_level: Transform3D = poses[pose]
 		var global_pose: Transform3D = root.global_transform * to_level
@@ -115,8 +128,12 @@ static func draw_looks(runner: AcceptanceRunner, scene: Dictionary, camera: Came
 			view.cull(to_level.origin, to_level.basis)
 		RenderingServer.camera_set_transform(camera.get_camera_rid(), global_pose)
 		AcceptanceEyeImage.pose_mirror(camera, global_pose)  # The eye mirror sees the same pose (#1935).
-		if lamp != null and pose != "flight":
-			RenderingServer.instance_set_transform(lamp.get_instance(), global_pose.translated_local(Vector3(0.0, -0.25, 0.0)))
+		if lamp != null:
+			# Placed in the flight pose too, where it stays where it is: left alone, the lamp lit the
+			# near walls about one run in seven far less than in the others.
+			var lamp_pose: Transform3D = lamp.global_transform if pose == "flight" else global_pose.translated_local(Vector3(0.0, -0.25, 0.0))
+			RenderingServer.instance_set_transform(lamp.get_instance(), lamp_pose)
+		RenderingServer.force_draw(true, 0.0)  # Not kept: the pose's first frame differed from run to run.
 		for look: String in LOOKS:
 			for index: int in materials.size():
 				set_look(materials[index], look, kept[index], before)
@@ -131,6 +148,7 @@ static func draw_looks(runner: AcceptanceRunner, scene: Dictionary, camera: Came
 			break
 	for index: int in materials.size():
 		restore(materials[index], kept[index])
+	still.release()
 	if lamp != null:
 		RenderingServer.instance_set_transform(lamp.get_instance(), lamp.global_transform)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), kept_camera)
