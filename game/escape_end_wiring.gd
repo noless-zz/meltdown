@@ -109,7 +109,16 @@ func banked_rows(session: LocalSession) -> Array[Dictionary]:
 	var flying: RunWiring = flown()
 	if flying == null or flying.state == null:
 		return []
-	return lists.escape_rows(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim))
+	return lists.escape_rows(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim),
+		rescue_rank(flying.state.level_index))
+
+
+## The rank `CrewRoster` gives a miner brought out of level `level_index` (from
+## 0, CRW-4), for the mark beside their count (#2729); 0 when the ranks file
+## could not be read, as no rank is saved then.
+static func rescue_rank(level_index: int, ranks: CrewRanks = null) -> int:
+	var known: CrewRanks = ranks if ranks != null else CrewRanks.shipped()
+	return known.for_level(level_index + 1) if known.error == "" else 0
 
 
 ## The meltdown time `session`'s reactor holds, in seconds; 0 without a reactor.

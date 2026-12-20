@@ -173,8 +173,8 @@
 				},
 				{
 					"id": "pickups_miners",
-					"do": "Find dropped guns, components and a trapped miner in a dark tunnel.",
-					"look_for": "Guns told apart at 5 to 15 m; component kinds told apart without reading; the miner reads as someone to rescue."
+					"do": "Find dropped guns, components and a trapped miner in a dark tunnel; bring him out.",
+					"look_for": "Guns told apart at 5 to 15 m; component kinds told apart without reading; the miner reads as someone to rescue; the bars beside his count on the escape screen read as his rank."
 				},
 				{
 					"id": "pickup_tally",

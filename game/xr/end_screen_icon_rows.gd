@@ -5,7 +5,8 @@ extends Node3D
 ## icons with counts under their headings (#1810, RUN-7, CRW-2, DEV-1; the
 ## owner's note in #1547 that the "SHIP DESTROYED" screen's lines were tiny).
 ## Each row is a heading, then its entries side by side and centred, each the
-## home base's icon for the kind (`HubIcon`) with its count to the right.
+## home base's icon for the kind (`HubIcon`) with its count to the right, and
+## after the miners brought out the rank they get (`EndScreenRankMark`, #2729).
 ##
 ## The counts' digits are `count_height_m` tall: the screen title's cap height
 ## times the look's `icon_cap_factor`, so they grow with the title they sit
@@ -22,6 +23,7 @@ const HEADING_NAME: String = "Heading"
 const ENTRY_NAME: String = "Entry"
 const COUNT_NAME: String = "Count"
 const NONE_NAME: String = "None"
+const RANK_NAME: String = "Rank"
 ## Cap height and digit advance of Godot's default font (Open Sans), as shares
 ## of the font size: 1462 and 1171 of 2048 units. A Label3D's glyphs are
 ## `font_size * pixel_size` metres to the em.
@@ -32,6 +34,8 @@ const LINE_RATIO: float = 1.5
 const ICON_BOX: float = 1.4
 ## The gap between an icon and its count, as a share of the icon.
 const COUNT_GAP_SHARE: float = 0.1
+## The gap between a count and the rank mark after it, as a share of the icon.
+const RANK_GAP_SHARE: float = 0.3
 ## A hair in front of the icon's parts, as the hub's counts are (`HubIconCount`).
 const COUNT_Z_M: float = 0.004
 
@@ -43,7 +47,8 @@ var count_font_size: int = 0
 var _lists: EndScreenLists
 var _pixel_size: float = 0.0
 var _rows: Array[Dictionary] = []
-## Per row drawn: {"heading": Label3D, "icons": Array[HubIcon], "counts": Array[Label3D]}.
+## Per row drawn: {"heading": Label3D, "icons": Array[HubIcon], "counts": Array[Label3D],
+## "marks": Array[EndScreenRankMark]}.
 var _drawn: Array[Dictionary] = []
 
 
@@ -109,12 +114,19 @@ func heading_in(row: int) -> Label3D:
 	return _drawn[row]["heading"]
 
 
+## The rank marks in `row`: one after the miners when they get a rank, else none.
+func rank_marks_in(row: int) -> Array[EndScreenRankMark]:
+	var found: Array[EndScreenRankMark] = []
+	found.assign(_drawn[row]["marks"])
+	return found
+
+
 ## Draws `row` with its heading's top at `top`; returns the next row's top.
 func _draw_row(row: Dictionary, top: float) -> float:
 	var heading_size: int = roundi(float(_lists.look["font_size"]))
 	var heading: Label3D = _label(HEADING_NAME, row["heading"], Vector3(0.0, top, 0.0), heading_size,
 		HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_TOP)
-	var drawn: Dictionary = {"heading": heading, "icons": [], "counts": []}
+	var drawn: Dictionary = {"heading": heading, "icons": [], "counts": [], "marks": []}
 	_drawn.append(drawn)
 	var middle: float = top - heading_size * _pixel_size * LINE_RATIO - icon_size_m * 0.5
 	var entries: Array = row["entries"]
@@ -135,13 +147,23 @@ func _draw_row(row: Dictionary, top: float) -> float:
 				HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
 			(drawn["icons"] as Array).append(icon)
 			(drawn["counts"] as Array).append(count)
+			if entry.has(EndScreenLists.RANK):
+				var mark: EndScreenRankMark = EndScreenRankMark.new(entry[EndScreenLists.RANK], icon_size_m, _lists.crowd,
+					_lists.look["color"])
+				mark.name = RANK_NAME
+				mark.position = Vector3(x + _entry_width(entry) - mark.width_m * 0.5, middle, 0.0)
+				add_child(mark)
+				(drawn["marks"] as Array).append(mark)
 			x += _entry_width(entry) + float(_lists.look["icon_gap_m"])
 	return middle - icon_size_m * 0.5 - float(_lists.look["row_gap_m"])
 
 
 func _entry_width(entry: Dictionary) -> float:
 	var digits: int = str(entry["count"]).length()
-	return icon_size_m * (1.0 + COUNT_GAP_SHARE) + digits * count_font_size * _pixel_size * DIGIT_RATIO
+	var width: float = icon_size_m * (1.0 + COUNT_GAP_SHARE) + digits * count_font_size * _pixel_size * DIGIT_RATIO
+	if entry.has(EndScreenLists.RANK):
+		width += icon_size_m * RANK_GAP_SHARE + EndScreenRankMark.width_for(icon_size_m, _lists.crowd)
+	return width
 
 
 func _row_width(entries: Array) -> float:
@@ -156,10 +178,11 @@ func _over_fade(icon: HubIcon) -> void:
 	for child: Node in icon.get_children():
 		var mesh: MeshInstance3D = child as MeshInstance3D
 		if mesh != null:
-			mesh.material_override = _material((mesh.material_override as StandardMaterial3D).albedo_color)
+			mesh.material_override = over_fade_material((mesh.material_override as StandardMaterial3D).albedo_color)
 
 
-static func _material(color: Color) -> StandardMaterial3D:
+## The one unshaded material of `color` that draws over the fade.
+static func over_fade_material(color: Color) -> StandardMaterial3D:
 	if _materials.has(color):
 		return _materials[color]
 	var material: StandardMaterial3D = StandardMaterial3D.new()
