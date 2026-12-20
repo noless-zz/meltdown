@@ -196,7 +196,8 @@ func test_solid_hazards_are_outlined_and_fire_is_not() -> String:
 func test_the_most_debris_stays_within_its_draw_calls() -> String:
 	var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DEBRIS_PLAN))
 	var rocks: int = int(plan["count"][1])
-	var boxes: int = int(plan["doors"]["count"][1]) + int(plan["caveins"]["count"][1])
+	var doors: int = int(plan["doors"]["count"][1])
+	var boxes: int = doors + int(plan["caveins"]["count"][1])
 	var fires: int = int(plan["fires"]["count"][1])
 	var at: Array[Vector3] = []
 	var radii: Array[float] = []
@@ -206,7 +207,9 @@ func test_the_most_debris_stays_within_its_draw_calls() -> String:
 		at.append(Vector3(0.0, 0.0, -10.0 * index))
 		radii.append(3.0 if index < rocks or index >= rocks + boxes else 0.0)
 		sizes.append(DOOR_SIZE if index >= rocks and index < rocks + boxes else Vector3.ZERO)
-		kinds.append(MeltdownFire.KIND_FIRE if index >= rocks + boxes else "")
+		# The cave-ins are drawn as rock slabs (#2714), each still one draw.
+		var cavein: bool = index >= rocks + doors and index < rocks + boxes
+		kinds.append(MeltdownFire.KIND_FIRE if index >= rocks + boxes else MeltdownFire.KIND_CAVEIN if cavein else "")
 	var count: int = at.size()
 	var held: Array[bool] = []
 	held.resize(count)
@@ -219,7 +222,7 @@ func test_the_most_debris_stays_within_its_draw_calls() -> String:
 	# Warn first, then fall, so every rock and slab raises its dust.
 	view.show_debris(at, radii, solid, held, falling, sizes, kinds, 0)
 	for index: int in count:
-		solid[index] = kinds[index] == ""
+		solid[index] = kinds[index] != MeltdownFire.KIND_FIRE
 		falling[index] = 0.0
 	view.show_debris(at, radii, solid, held, falling, sizes, kinds, 60)
 	var draws: int = 0

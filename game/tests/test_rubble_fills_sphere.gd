@@ -8,8 +8,8 @@ const HEAPS: int = 24
 const LEAST_COVER: float = 0.75
 ## Sampled points are this far apart across the unit disc.
 const GRID: float = 0.05
-## A view turns each heap about y by where it lies, so the sides are tried at these turns too.
-const TURNS: int = 8
+## A view turns each heap about y by where it lies, to one of these turns (#2714), so each is tried.
+const TURNS: int = HazardShapes.HEAP_TURNS
 
 
 static func _look() -> Dictionary:
@@ -113,4 +113,19 @@ func test_a_short_and_an_oversized_heap_are_refused() -> String:
 		ball.height = radius * 2.0
 		if AcceptanceHazardPose.heap_problem(ball, Basis.IDENTITY) == "":
 			return "a ball of %.2f of the radius passed" % radius
+	return ""
+
+
+## The view turns a heap only to one of the turns tried above (#2714): a heap of
+## seed 29 turned 40 degrees stopped short of its sphere. Heaps still differ.
+func test_the_view_turns_a_heap_only_to_a_tested_turn() -> String:
+	var seen: Dictionary[int, bool] = {}
+	for index: int in 200:
+		var at: Vector3 = Vector3(float(index) * 1.37, -float(index) * 0.29, float(index % 17) * 3.1)
+		var steps: float = HazardShapes.heap_turn(at) / TAU * float(TURNS)
+		if absf(steps - roundf(steps)) > 1e-4 or steps < 0.0 or steps > float(TURNS - 1) + 1e-4:
+			return "a heap at %s is turned %.1f degrees, not a tested turn" % [at, rad_to_deg(HazardShapes.heap_turn(at))]
+		seen[roundi(steps)] = true
+	if seen.size() < TURNS:
+		return "200 places use only %d of the %d turns" % [seen.size(), TURNS]
 	return ""

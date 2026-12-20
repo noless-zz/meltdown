@@ -3,16 +3,19 @@ extends RefCounted
 ## The `hazards_look` check (#2605, the pictures of #2564; RUN-4, GFX-2, DEV-6,
 ## DEV-7, decision record 0005). In `suites/m6/hazards.json`:
 ##
-##     {"id": "hazards_look", "seed": 506,
+##     {"id": "hazards_look", "seed": 29,
 ##      "replay": "res://acceptance/replays/hazards_look.replay",
 ##      "checks": ["final_hash", "level_hash", "no_script_errors", "hazards_look"]}
 ##
-## The replay ends with a cave-in, a blast door and a fire down in the mine.
+## The replay ends with a cave-in, a blast door, a fire and a cave-in slab down
+## in the mine, on seed 29, the first suite seed with a slab (#2714).
 ## Every fallen or burning hazard must be drawn in its built shape (a heap of
 ## rocks that fills its sphere, #2713; a door's panel, frame, ribs and stripes; a
-## fire's cards and bed), and there must be one of each. Then the renderer's camera and the headlight are
+## fire's cards and bed; a slab's rocks filling its box with no hole the ship
+## could take, #2714), and there must be one of each. Then the renderer's camera and the headlight are
 ## posed in front of the first of each kind (`AcceptanceHazardPose`), and
-## `<step id>_cave_in.png`, `_blast_door.png` and `_fire.png` are saved. No
+## `<step id>_cave_in.png`, `_blast_door.png`, `_fire.png` and `_cave_in_slab.png`
+## are saved. No
 ## node moves; what is shown for the draw is put back, and the step's pinned
 ## hash holds the simulation (ARC-1). The shapes are judged headless too, where
 ## the pictures are listed as skipped. Whether a hazard reads at a glance stays
@@ -61,6 +64,9 @@ static func judge_view(view: DebrisView, measurements: Dictionary) -> Array:
 		var problem: String = AcceptanceHazardPose.parts_problem(kind, view.entry_parts(index))
 		if problem == "" and kind == AcceptanceHazardPose.CAVE_IN:
 			problem = AcceptanceHazardPose.heap_problem(view.entry(index).mesh, Basis.from_euler(view.entry(index).rotation))
+		if problem == "" and kind == AcceptanceHazardPose.CAVE_IN_SLAB:
+			problem = AcceptanceHazardPose.slab_problem(view.entry(index).mesh, view.entry_size(index),
+				ShipState.new().radius)
 		if problem != "":
 			return [AcceptanceReport.RESULT_FAIL, "the %s, debris %d, %s" % [kind, index, problem]]
 		counts[kind] = int(counts.get(kind, 0)) + 1
@@ -68,8 +74,9 @@ static func judge_view(view: DebrisView, measurements: Dictionary) -> Array:
 		measurements[kind + "_count"] = int(counts.get(kind, 0))
 		if not counts.has(kind):
 			return [AcceptanceReport.RESULT_FAIL, "no %s is down at the end of the step" % kind]
-	return [AcceptanceReport.RESULT_PASS, "%d cave-ins as rocks, %d blast doors as framed doors, %d fires as flames" % [
-		counts[AcceptanceHazardPose.CAVE_IN], counts[AcceptanceHazardPose.BLAST_DOOR], counts[AcceptanceHazardPose.FIRE]]]
+	return [AcceptanceReport.RESULT_PASS, "%d cave-ins as rocks, %d blast doors as framed doors, %d fires as flames, %d cave-in slabs as rock" % [
+		counts[AcceptanceHazardPose.CAVE_IN], counts[AcceptanceHazardPose.BLAST_DOOR], counts[AcceptanceHazardPose.FIRE],
+		counts[AcceptanceHazardPose.CAVE_IN_SLAB]]]
 
 
 ## The first hazard down of each kind `view` draws, in the order of `KINDS`.
@@ -100,7 +107,7 @@ static func _is_down(view: DebrisView, index: int) -> bool:
 
 
 static func _kind(view: DebrisView, index: int) -> String:
-	return AcceptanceHazardPose.kind_of(view.entry_is_box(index), view.entry_is_fire(index))
+	return AcceptanceHazardPose.kind_of(view.entry_is_box(index), view.entry_is_fire(index), view.entry_is_cavein(index))
 
 
 ## Half the widest side of entry `index`, metres.

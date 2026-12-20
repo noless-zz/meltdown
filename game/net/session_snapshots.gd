@@ -152,7 +152,7 @@ static func debris(source: MeltdownDebris) -> Dictionary:
 		solid.append(source.is_solid(index))
 		held.append(source.is_skipped(index))
 		seconds.append(_seconds_until_solid(source, index))
-		kinds.append(MeltdownFire.KIND_FIRE if source.is_fire(index) else MeltdownFire.KIND_SOLID)
+		kinds.append(MeltdownFire.KIND_FIRE if source.is_fire(index) else MeltdownFire.KIND_CAVEIN if source.is_cavein(index) else MeltdownFire.KIND_SOLID)
 	return {DEBRIS_POSITIONS: positions, DEBRIS_RADII: radii, DEBRIS_SIZES: sizes,
 		DEBRIS_SOLID: solid, DEBRIS_HELD: held, DEBRIS_SECONDS: seconds, DEBRIS_KINDS: kinds}
 

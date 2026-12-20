@@ -18,6 +18,7 @@ extends RefCounted
 ##      "rubble_rock_min": 0.15..0.6, "rubble_rock_max": 0.2..0.8,
 ##      "rubble_press": 0..0.4,
 ##      "slab_frame": 0.04..0.3, "slab_ribs": 0..6, "slab_stripes": 0..8,
+##      "cavein_rock_m": 0.5..4,
 ##      "fire_cards": 3..8, "fire_rise_hz": 0..2.5, "max_draw_calls": 1..150}
 ##
 ## Energies are emission multipliers. A held entry never became solid, so it
@@ -43,7 +44,9 @@ extends RefCounted
 ## in `rubble_variants` shared heaps, each rock pushed `rubble_press` of the radius
 ## past the sphere that stops the ship and cut back to it (#2713); a fallen slab or shut door is a panel in a
 ## frame `slab_frame` of its face wide, with `slab_ribs` ribs and `slab_stripes`
-## diagonal warning stripes; a burning fire is `fire_cards` flame cards over a
+## diagonal warning stripes; a generated cave-in's slab is rocks about
+## `cavein_rock_m` metres across filling its box (#2714, `HazardRocks`), in the
+## fallen rock's colours and warning, so it never reads as a door; a burning fire is `fire_cards` flame cards over a
 ## glowing bed, whose brightness climbs them `fire_rise_hz` times a second. The
 ## colour stays `fire_color`: a warm fire would come within 60 degrees of the
 ## reactor's orange, which `test_look_hues` keeps out (#1208). `max_draw_calls`
@@ -79,6 +82,8 @@ const RANGES: Dictionary[String, Array] = {
 	"slab_frame": [0.04, 0.3],
 	"slab_ribs": [0.0, 6.0],
 	"slab_stripes": [0.0, 8.0],
+	# Under half a metre the slab is gravel; past four a rock or two fills a tunnel.
+	"cavein_rock_m": [0.5, 4.0],
 	"fire_cards": [3.0, 8.0],
 	# Under 3 Hz, the flash rate photosensitivity guidance warns about.
 	"fire_rise_hz": [0.0, 2.5],
@@ -89,7 +94,7 @@ const WHOLE_KEYS: Array[String] = ["rubble_rocks", "rubble_variants", "slab_ribs
 	"fire_cards", "max_draw_calls"]
 ## The keys `HazardShapes` builds the meshes from.
 const SHAPE_KEYS: Array[String] = ["rubble_rocks", "rubble_variants", "rubble_rock_min", "rubble_rock_max",
-	"rubble_press", "slab_frame", "slab_ribs", "slab_stripes", "fire_cards"]
+	"rubble_press", "slab_frame", "slab_ribs", "slab_stripes", "cavein_rock_m", "fire_cards"]
 ## The flicker's two waves, in cycles per second. Both stay under 3 Hz, the
 ## flash rate photosensitivity guidance warns about, and they never line up, so
 ## the glow wavers instead of pulsing.
@@ -125,6 +130,7 @@ const FALLBACK: Dictionary = {
 	"slab_frame": 0.1,
 	"slab_ribs": 3.0,
 	"slab_stripes": 5.0,
+	"cavein_rock_m": 1.6,
 	"fire_cards": 4.0,
 	"fire_rise_hz": 1.1,
 	"max_draw_calls": 32.0,
