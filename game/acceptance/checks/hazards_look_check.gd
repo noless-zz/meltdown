@@ -9,8 +9,8 @@ extends RefCounted
 ##
 ## The replay ends with a cave-in, a blast door and a fire down in the mine.
 ## Every fallen or burning hazard must be drawn in its built shape (a heap of
-## rocks; a door's panel, frame, ribs and stripes; a fire's cards and bed), and
-## there must be one of each. Then the renderer's camera and the headlight are
+## rocks that fills its sphere, #2713; a door's panel, frame, ribs and stripes; a
+## fire's cards and bed), and there must be one of each. Then the renderer's camera and the headlight are
 ## posed in front of the first of each kind (`AcceptanceHazardPose`), and
 ## `<step id>_cave_in.png`, `_blast_door.png` and `_fire.png` are saved. No
 ## node moves; what is shown for the draw is put back, and the step's pinned
@@ -59,6 +59,8 @@ static func judge_view(view: DebrisView, measurements: Dictionary) -> Array:
 			continue
 		var kind: String = _kind(view, index)
 		var problem: String = AcceptanceHazardPose.parts_problem(kind, view.entry_parts(index))
+		if problem == "" and kind == AcceptanceHazardPose.CAVE_IN:
+			problem = AcceptanceHazardPose.heap_problem(view.entry(index).mesh, Basis.from_euler(view.entry(index).rotation))
 		if problem != "":
 			return [AcceptanceReport.RESULT_FAIL, "the %s, debris %d, %s" % [kind, index, problem]]
 		counts[kind] = int(counts.get(kind, 0)) + 1
