@@ -6,11 +6,16 @@ extends Node3D
 ## gauge per thing it changes, all from `ShaftPanelShapes`. A shaft with no
 ## look shows its full label and risk lines as text instead.
 ##
-## Over each gauge stands what it means in words (#2566): "more robots
-## (+30%)", "alarm rises 50% faster", from `ShaftPanelLines`, behind a small
-## square, both coloured worse, better or usual, so the cost and the gain read
+## Over each gauge stands what it means in words (#2566): "more robots +30%",
+## "faster alarm +50%", from `ShaftPanelLines`, and a small square before the
+## gauge, both coloured worse, better or usual, so the cost and the gain read
 ## without reading. The words replaced the gauge's name ("Robots") and its
 ## "x1.3" value; a gauge with no line keeps its name.
+##
+## The words take the card's whole width, and the square stands on the gauge's
+## row where the name was, so the letters can be large enough to read from the
+## seat (#2785, #1359). Each line sits just over its gauge and its mark, with
+## its height measured from the font, so no line touches the gauge above.
 ##
 ## Everything draws unshaded over the fade quad without depth test, like the
 ## panel's words. Without depth test the order comes from `sorting_offset`:
@@ -28,14 +33,17 @@ const PART_OFFSET_STEP: float = 0.005
 const GAUGE_OFFSET: float = 0.4
 const GAUGE_LABEL_PAD_M: float = 0.02
 const MARK_WIDTH_M: float = 0.004
-## The square before a gauge's words, and its gap from the plate's edge and the words.
+## The square before a gauge, on its row.
 const ICON_M: float = 0.016
-const LINE_INSET_M: float = 0.014
-## Gap between a gauge's words and the gauge under them.
+## Gap between the plate's edge and a gauge's words or square.
+const LINE_INSET_M: float = 0.008
+## Gap between a gauge's words and the gauge's mark under them.
 const LINE_GAP_M: float = 0.003
 ## A gauge with words sits this much lower, into the room under the last
 ## gauge, so the first words clear the look's label.
-const LINE_ROOM_M: float = 0.012
+const LINE_ROOM_M: float = 0.0135
+## The gauge's mark stands this many times the gauge's height.
+const MARK_HEIGHT: float = 1.5
 
 var _shapes: ShaftPanelShapes
 var _look: Dictionary
@@ -198,7 +206,7 @@ func _new_gauge(index: int) -> Dictionary:
 			_shapes.colors["gauge_back_color"], GAUGE_OFFSET),
 		"fill": _box("GaugeFill%d" % index, Vector3(length, height, 0.002), Vector3.ZERO, Color.WHITE,
 			GAUGE_OFFSET + 0.05),
-		"mark": _box("GaugeMark%d" % index, Vector3(MARK_WIDTH_M, height * 1.5, 0.002), Vector3.ZERO,
+		"mark": _box("GaugeMark%d" % index, Vector3(MARK_WIDTH_M, height * MARK_HEIGHT, 0.002), Vector3.ZERO,
 			_shapes.colors["mark_color"], GAUGE_OFFSET + 0.1),
 		"label": _word("GaugeLabel%d" % index, _look["detail_font_size"], HORIZONTAL_ALIGNMENT_RIGHT),
 		"icon": _box("GaugeIcon%d" % index, Vector3(ICON_M, ICON_M, 0.002), Vector3.ZERO, Color.WHITE,
@@ -237,12 +245,12 @@ func _show_gauge(index: int, gauge: Dictionary, word_color: Color) -> void:
 		ShaftPanelWords.put(nodes["label"], gauge["label"], Vector3(left - GAUGE_LABEL_PAD_M, y, 0.0), word_color)
 		return
 	(nodes["label"] as Node3D).visible = false
-	var line_y: float = y + _shapes.lengths["gauge_height_m"] * 0.5 + LINE_GAP_M \
-		+ line_node.font_size * line_node.pixel_size * 0.5
+	var line_y: float = y + _shapes.lengths["gauge_height_m"] * MARK_HEIGHT * 0.5 + LINE_GAP_M \
+		+ ShaftPanelWords.height_m(line_node) * 0.5
 	var edge: float = -_shapes.plate_size_m.x * 0.5 + LINE_INSET_M
-	icon.position = Vector3(edge + ICON_M * 0.5, line_y, 0.0)
+	icon.position = Vector3(edge + ICON_M * 0.5, y, 0.0)
 	_set_color(icon, line["color"])
-	ShaftPanelWords.put(line_node, line["text"], Vector3(edge + ICON_M + LINE_INSET_M * 0.5, line_y, 0.0), line["color"])
+	ShaftPanelWords.put(line_node, line["text"], Vector3(edge, line_y, 0.0), line["color"])
 
 
 ## An unshaded colour drawn over the fade quad, as the panel's words are.
