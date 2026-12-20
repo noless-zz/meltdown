@@ -22,6 +22,7 @@ static func begin(step: AcceptanceStep, xr_available: bool, on_headset: bool, gr
 		checks.frames = AcceptanceFrameBudgetCheck.new(step)
 	if step.has_check(AcceptanceStep.CHECK_FRAME_BUDGET):
 		checks.cpu_parts = AcceptanceCpuParts.new(step.settle_seconds, step.measure_seconds)
+		if AcceptanceHeadlessParts.wanted(): checks.cpu_parts.headless = AcceptanceHeadlessParts.new()  # #2720.
 		checks.perf = AcceptancePerfNotices.new()
 	checks.view = AcceptanceViewFlatCheck.for_step(step, xr_available, on_headset, grab)
 	checks.lights = AcceptanceLightsSampler.for_step(step, on_headset)
