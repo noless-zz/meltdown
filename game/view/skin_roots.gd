@@ -81,8 +81,9 @@ static func _stamp(dir: String) -> String:
 
 
 ## Every pack in both roots, its manifest checked and no picture read:
-## [{"id", "name", "source", "reason"}], `reason` "" for a pack nothing is known against. `default_id` first, then by id, the build's
-## before storage's for the same id. A refused pack's name is its id.
+## [{"id", "name", "source", "reason"}], `reason` "" for a pack nothing is
+## known against. `default_id` first, then by id, the build's before storage's
+## for the same id. A refused pack's name is its id.
 static func available(build_root: String, slots_list: Dictionary, default_id: String) -> Array[Dictionary]:
 	var built: Array[String] = ids_in(build_root)
 	var entries: Array[Dictionary] = []
