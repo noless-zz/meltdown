@@ -14,6 +14,12 @@ var yaw: float = 0.0
 var was_at: Vector2 = Vector2.ZERO
 var was_yaw: float = 0.0
 var walking: bool = false
+## The strides he has walked and how far he is into striding, 0 to 1, at the last
+## tick and the one before (`HubTavernGait`).
+var phase: float = 0.0
+var pace: float = 0.0
+var was_phase: float = 0.0
+var was_pace: float = 0.0
 ## Points to walk to in turn, and which is next. Empty while he walks: he lost his way and looks for another.
 var way: PackedVector2Array = PackedVector2Array()
 var next: int = 0
@@ -42,3 +48,25 @@ func drawn_at(share: float) -> Vector2:
 
 func drawn_yaw(share: float) -> float:
 	return lerp_angle(was_yaw, yaw, share)
+
+
+## Takes his stride on by the ground he covered in the last tick, one
+## stride being `stride` metres of it (0: his legs stay still). One who has stopped
+## ends the step he is in, so he stands with his feet together.
+func step_on(stride: float, ease_per_tick: float) -> void:
+	was_phase = phase
+	was_pace = pace
+	if stride <= 0.0:
+		return
+	var gone: float = at.distance_to(was_at)
+	if gone > 0.0:
+		phase += gone / stride
+		pace = move_toward(pace, 1.0, ease_per_tick)
+	elif pace > 0.0:
+		phase = lerpf(phase, ceilf(phase * 2.0 - 0.001) * 0.5, minf(1.0, ease_per_tick / pace))
+		pace = move_toward(pace, 0.0, ease_per_tick)
+
+
+## His stride as he is drawn at `share`, for his instance (`HubTavernGait.code`).
+func drawn_gait(share: float) -> int:
+	return HubTavernGait.code(lerpf(was_phase, phase, share), lerpf(was_pace, pace, share))

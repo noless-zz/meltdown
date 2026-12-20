@@ -15,7 +15,7 @@ extends RefCounted
 ## as `<step id>_<count>.png` from a standing pilot's eye in front of its
 ## doorway, as `base_layout` takes it. The largest crew's clock then runs on by
 ## `WALK_S` (#2789): some of its miners must have walked off, as data allows,
-## each shown once. The hall is pictured from above before and after, the same view, as
+## each shown once and striding on the way (#2790), his legs still again when he stands. The hall is pictured from above before and after, the same view, as
 ## `<step id>_hall.png` and `<step id>_hall_walked.png`; the doorway shows too little of it.
 ## The run's own crew is seated again at
 ## the end. A screenshot that cannot be taken is noted and never fails the
@@ -101,13 +101,18 @@ static func judge_crowds(runner: AcceptanceRunner, step_id: String, room: HubRoo
 ## Lets the crew shown walk for `WALK_S` with the pilot in his seat; what is wrong, or "".
 static func _judge_walk(crowd: HubTavernCrowd, measurements: Dictionary) -> String:
 	var most_written: int = 0
+	var strode: Dictionary[int, bool] = {}
 	for frame: int in roundi(WALK_S / ROOM_CHECK.FRAME):
 		most_written = maxi(most_written, crowd.advance(ROOM_CHECK.FRAME, Vector3.ZERO))
+		for walker: HubTavernWalker in crowd.walkers.list:
+			if HubTavernBadges.gait_of(crowd.customs[walker.home].a) > 0:
+				strode[walker.home] = true
 	var walked: int = 0
 	for i: int in crowd.shown():
 		walked += 1 if crowd.transforms[i].origin.distance_to(crowd.placed(i).origin) > WALKED_M else 0
 	measurements["walkers"] = crowd.walkers.list.size()
 	measurements["walked"] = walked
+	measurements["strode"] = strode.size()
 	measurements["walk_writes_in_a_frame"] = most_written
 	var drawn: int = crowd.multimesh.visible_instance_count + crowd.far.multimesh.visible_instance_count
 	if drawn != crowd.shown():
@@ -116,6 +121,8 @@ static func _judge_walk(crowd: HubTavernCrowd, measurements: Dictionary) -> Stri
 		return "%d instances were written for walkers in a frame" % most_written
 	if walked == 0 and int(crowd.spec.standing["walkers"]) > 0:
 		return "no miner walked off in %.0f s" % WALK_S
+	if strode.size() < walked and crowd.spec.motion.stride > 0.0:
+		return "%d miners walked off but only %d moved their legs" % [walked, strode.size()]
 	return ""
 
 
