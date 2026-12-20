@@ -112,6 +112,7 @@ static func material(spec: HubTavernCrowdSpec) -> ShaderMaterial:
 	made.set_shader_parameter("role_dark_share", spec.role_dark_share)
 	made.set_shader_parameter("badge_stride", HubTavernBadges.STRIDE)
 	made.set_shader_parameter("rank_stride", float(HubTavernBadges.RANK_STRIDE))
+	made.set_shader_parameter("moment_stride", float(HubTavernBadges.MOMENT_STRIDE))
 	made.set_shader_parameter("suit_paints", suit_mask(spec))
 	made.set_shader_parameter("suit_floor", SUIT_FLOOR)
 	Skins.dress(made, Skins.MINERS_TARGET)

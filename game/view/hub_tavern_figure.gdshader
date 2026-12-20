@@ -8,12 +8,20 @@ shader_type spatial;
 // the badges (#2539), and UV2.y the lowest rank that shows the vertex, 0 for
 // all (#2593). INSTANCE_CUSTOM.a is the seat height in metres plus
 // `badge_stride` times the miner's marks: its badge number plus `rank_stride`
-// times its rank (`HubTavernBadges.pack`). A badge piece not the miner's own
+// times its rank, plus `moment_stride` times its own moment, less the stride of
+// one who walks (`HubTavernBadges.pack`). A badge piece not the miner's own
 // folds to nothing, and so do a bar above its rank and the stool when the seat
 // is 0, the miner standing. Seated, the upper body drops
 // onto the seat, the thighs swing forward about the hip and the shins reach
 // from the knees to the floor. One mesh and one material for the whole crowd,
 // so it costs one draw call (PRF-4).
+//
+// The figures move here alone (#2790, `HubTavernMotionSpec`). A walker's feet
+// follow `HubTavernGait`'s formulas and his legs lean between hip, knee and
+// foot with their ends kept level, so no joint opens and no sole dips into the
+// floor; his arms swing against his legs. Everyone else shifts his weight over
+// his feet, or over his seat, and now and then turns his head, by `clock` and
+// a moment of his own. A material not told these numbers draws still figures.
 //
 // A skin pack's `miners` target dresses the suit (#1990, SKN-1): the pieces
 // whose paint's bit is set in `suit_paints`. The picture is laid by the object
@@ -37,6 +45,21 @@ uniform float sit_lift_m = 0.08;
 uniform float role_dark_share = 1.0;
 uniform float badge_stride = 2.0;
 uniform float rank_stride = 8.0;
+uniform float moment_stride = 64.0;
+uniform float stride_m = 0.0;
+uniform float stride_down = 0.6;
+uniform float foot_lift_m = 0.0;
+uniform float step_dip_m = 0.0;
+uniform float arm_swing = 0.0;
+uniform float arm_from_m = 1.0;
+uniform float shoulder_m = 1.4;
+uniform float sway_m = 0.0;
+uniform float sway_cycles = 1.0;
+uniform float look_turn = 0.0;
+uniform float look_cycles = 1.0;
+uniform float neck_m = 1.5;
+// 0 to 1 over `HubTavernMotionSpec.LOOP_S`.
+uniform float clock = 0.0;
 uniform int suit_paints = 0;
 uniform float suit_floor = 0.5;
 uniform bool skin_use_albedo = false;
@@ -63,13 +86,39 @@ varying vec3 view_x;
 varying vec3 view_y;
 varying vec3 view_z;
 
+// `HubTavernGait.foot`: (metres ahead of the hip, metres above the floor).
+vec2 gait_foot(float leg, float pace) {
+	float down = stride_down * 0.5;
+	if (min(leg, 1.0 - leg) < down) {
+		return vec2((leg < 0.5 ? -leg : 1.0 - leg) * stride_m * pace, 0.0);
+	}
+	float swung = (leg - down) / (1.0 - 2.0 * down);
+	return vec2(mix(-down, down, smoothstep(0.0, 1.0, swung)) * stride_m, sin(PI * swung) * foot_lift_m) * pace;
+}
+
+// `HubTavernGait.knee`.
+vec2 gait_knee(vec2 hip, vec2 foot, float thigh, float shin) {
+	float reach = distance(hip, foot);
+	vec2 along = (foot - hip) / reach;
+	if (reach >= thigh + shin) {
+		return hip + along * reach * thigh / (thigh + shin);
+	}
+	float down_it = (thigh * thigh - shin * shin + reach * reach) / (2.0 * reach);
+	return hip + along * down_it + vec2(-along.y, along.x) * sqrt(max(thigh * thigh - down_it * down_it, 0.0));
+}
+
 void vertex() {
 	int paint = int(round(UV.x));
 	float part = UV.y;
 	float own_marks = floor(INSTANCE_CUSTOM.a / badge_stride + 0.25);
 	float seat = INSTANCE_CUSTOM.a - badge_stride * own_marks;
-	float own_rank = floor((own_marks + 0.5) / rank_stride);
-	float own_badge = own_marks - rank_stride * own_rank;
+	float own_moment = floor((own_marks + 0.5) / moment_stride);
+	float own_rank = floor((own_marks - moment_stride * own_moment + 0.5) / rank_stride);
+	float own_badge = own_marks - moment_stride * own_moment - rank_stride * own_rank;
+	// `HubTavernGait.code`, as `HubTavernBadges.gait_of` reads it.
+	float gait = max(0.0, floor(0.5 - seat * 4096.0));
+	float phase = floor(gait / 8.0) / 256.0;
+	float pace = mod(gait, 8.0) / 7.0;
 	if (paint == 9) {
 		tint = rank_paints[int(own_rank)];
 	} else if (paint == 8) {
@@ -88,6 +137,34 @@ void vertex() {
 	if (seat <= 0.0) {
 		if (part > 2.5) {
 			VERTEX = vec3(0.0);
+		} else if (pace > 0.0) {
+			float leg = fract(phase + (VERTEX.x < 0.0 ? 0.0 : 0.5));
+			float apart = sin(TAU * phase);
+			float hip_line = hip_m - step_dip_m * apart * apart * pace;
+			if (part < 0.5) {
+				if (abs(VERTEX.x) > arm_from_m) {
+					float swing = arm_swing * sin(TAU * leg) * pace;
+					float c = cos(swing);
+					float s = sin(swing);
+					bend = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, c, s), vec3(0.0, -s, c));
+					VERTEX = bend * (VERTEX - vec3(0.0, shoulder_m, 0.0)) + vec3(0.0, shoulder_m, 0.0);
+					NORMAL = bend * NORMAL;
+				}
+				VERTEX.y -= hip_m - hip_line;
+			} else {
+				float shin_m = hip_m - thigh_m;
+				vec2 hip = vec2(0.0, hip_line);
+				vec2 foot = gait_foot(leg, pace);
+				vec2 knee = gait_knee(hip, foot, thigh_m, shin_m);
+				bool is_thigh = part < 1.5;
+				vec2 low = is_thigh ? knee : foot;
+				vec2 rise = ((is_thigh ? hip : knee) - low) / (is_thigh ? thigh_m : shin_m);
+				vec2 at = low + rise * (VERTEX.y - (is_thigh ? shin_m : 0.0));
+				VERTEX.y = at.y;
+				VERTEX.z -= at.x;
+				NORMAL = normalize(vec3(NORMAL.x, (NORMAL.y + rise.x * NORMAL.z) / max(rise.y, 0.2), NORMAL.z));
+				bend = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, rise.y, -rise.x), vec3(0.0, 0.0, 1.0));
+			}
 		}
 	} else {
 		float hip_line = seat + sit_lift_m;
@@ -106,6 +183,30 @@ void vertex() {
 			VERTEX.z -= thigh_m;
 		} else {
 			VERTEX.y *= seat;
+		}
+	}
+	float still = 1.0 - pace;
+	if (part < 0.5 && look_turn > 0.0 && object_metres.y > neck_m) {
+		// One look in each cycle, to a side and as far as that cycle has it.
+		float looks = clock * look_cycles + fract(own_marks * 0.754878);
+		float now = fract(looks);
+		float which = fract(sin(mod(floor(looks), look_cycles) * 12.9898 + own_marks) * 437.585);
+		float turn = look_turn * (2.0 * which - 1.0) * smoothstep(0.0, 0.06, now) * (1.0 - smoothstep(0.24, 0.32, now)) * still;
+		float c = cos(turn);
+		float s = sin(turn);
+		mat3 look = mat3(vec3(c, 0.0, -s), vec3(0.0, 1.0, 0.0), vec3(s, 0.0, c));
+		VERTEX = look * VERTEX;
+		NORMAL = look * NORMAL;
+		bend = look * bend;
+	}
+	if (sway_m > 0.0) {
+		float lean = sin(TAU * (clock * sway_cycles + fract(own_marks * 0.618034)));
+		// Slower at the ends than a plain wave: he rests on one leg, then on the other.
+		lean = sway_m * lean * (1.5 - 0.5 * lean * lean) * still;
+		if (seat <= 0.0) {
+			VERTEX.x += lean * min(VERTEX.y / hip_m, 1.0);
+		} else if (part < 0.5) {
+			VERTEX.x += lean * max(object_metres.y - hip_m, 0.0) / hip_m;
 		}
 	}
 	float badge = round(UV2.x);

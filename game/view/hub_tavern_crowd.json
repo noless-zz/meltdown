@@ -103,6 +103,21 @@
 		"walk_pilot_clear_m": 1.0,
 		"walk_writes_per_frame": 24
 	},
+	"motion": {
+		"stride_m": 1.1,
+		"stride_down": 0.6,
+		"foot_lift_m": 0.07,
+		"step_dip_m": 0.03,
+		"stride_ease_s": 0.2,
+		"arm_swing_deg": 20,
+		"arm_from_m": 0.195,
+		"shoulder_m": 1.4,
+		"sway_m": 0.025,
+		"sway_s": 9,
+		"look_deg": 35,
+		"look_s": 13,
+		"neck_m": 1.49
+	},
 	"min_places": 40,
 	"hall": {
 		"max_miners": 1000,
