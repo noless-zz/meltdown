@@ -29,8 +29,8 @@ png() { printf '\x89PNG\r\n\x1a\n%s' "$2" > "$1"; }
 # A results folder as the steps leave it, with the pictures that are not kept.
 results="$work/results"
 mkdir -p "$results/m6"
-kept=(wall_centres_headlight wall_centres_g2_headlight base_layout_seat cockpit_look_700 tavern_crowd_60 shaft_choice_look_open)
-for file in "${kept[@]}" wall_centres_edge_lights wall_centres_headlight_judged base_layout_doorway cockpit_look_1450 tavern_crowd_5; do
+kept=(wall_centres_headlight wall_centres_g2_headlight base_layout_seat cockpit_look_700 tavern_crowd_full shaft_choice_look_open)
+for file in "${kept[@]}" wall_centres_edge_lights wall_centres_headlight_judged base_layout_doorway cockpit_look_1450 tavern_crowd_60; do
 	png "$results/m6/$file.png" "$file"
 done
 
@@ -44,14 +44,14 @@ test_tunnel_wall-0123456.png"
 check "six files, named by the short hash" "$(same "$(cd "$work/one" && printf '%s\n' ./* | sed 's|^\./||' | LC_ALL=C sort)" "$wanted")"
 check "the tunnel wall is the headlight picture" "$(same "$(tail -c 22 "$work/one/test_tunnel_wall-0123456.png")" wall_centres_headlight)"
 check "the cockpit is the picture at tick 700" "$(same "$(tail -c 16 "$work/one/cockpit-0123456.png")" cockpit_look_700)"
-check "the tavern is the fullest one" "$(same "$(tail -c 15 "$work/one/full_tavern-0123456.png")" tavern_crowd_60)"
+check "the tavern is the fullest one" "$(same "$(tail -c 17 "$work/one/full_tavern-0123456.png")" tavern_crowd_full)"
 "$here/release_pictures.sh" pick "$results" "$sha" "$work/two" > "$work/second.txt"
 check "the same results give the same names" "$(same "$(cat "$work/first.txt")" "$(cat "$work/second.txt")")"
 
-rm "$results/m6/tavern_crowd_60.png"
+rm "$results/m6/tavern_crowd_full.png"
 echo "not a picture" > "$results/m6/base_layout_seat.png"
 check "a missing picture fails" "$(fails "$here/release_pictures.sh" pick "$results" "$sha" "$work/three")"
-check "it is named with its step" "$(has "$(cat "$work/out.txt")" "full_tavern is missing: step m6/tavern_crowd saved no tavern_crowd_60.png")"
+check "it is named with its step" "$(has "$(cat "$work/out.txt")" "full_tavern is missing: step m6/tavern_crowd saved no tavern_crowd_full.png")"
 check "a file that is no PNG is named" "$(has "$(cat "$work/out.txt")" "base_from_seat is not a PNG")"
 check "nothing is copied" "$([ ! -e "$work/three" ] && echo yes || echo no)"
 check "a short commit is refused" "$(fails "$here/release_pictures.sh" pick "$results" 0123456 "$work/four")"

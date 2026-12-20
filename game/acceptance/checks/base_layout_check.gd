@@ -7,11 +7,12 @@ extends RefCounted
 ##     {"id": "base_layout", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
 ##      "checks": ["no_script_errors", "base_layout"]}
 ##
-## After the replay the ship is lost and restart pressed, as a lost run opens
-## the hub in the home base room (`hub_room_check.gd`), and the arrival fade is
-## waited out. The room must hold the tavern behind its doorway, every place
+## After the replay the hub opens on the run in the home base room and the
+## arrival fade is waited out (`AcceptanceDrawnBase`, #2718; that a lost run
+## opens it too is `hub_room_check.gd`'s). The room must hold the tavern behind its doorway, every place
 ## later parts find by id (`HubRoomPlaces.ANCHOR_IDS`) and its walkable floor.
-## Three frames are then saved beside the replay screenshots: `<step
+## Three pictures, taken once the room has been drawn as the pilot sees it
+## (in the frame that opened it the words' plates were black cubes), are saved beside the replay screenshots: `<step
 ## id>_seat.png`, the main room wide from the seat; `<step id>_doorway.png`,
 ## the view from the seat turned to the doorway; and `<step id>_tavern.png`,
 ## the tavern seen through the doorway from a standing pilot's eye in front of
@@ -28,54 +29,62 @@ const WIDE_FOV_DEG: float = 100.0
 const STANDING_EYE_M: float = 1.6
 ## How far in front of the doorway that view is taken.
 const BEFORE_DOOR_M: float = 1.4
-const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
 
 
 static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	_remove_scratch()
-	level_start.run.store = ProfileStore.new(PROFILE_FILE)
-	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
-	var verdict: Array = ROOM_CHECK.judge_open_room(main, hub, measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		var arrival: String = ROOM_CHECK.wait_for_arrival(main, hub)
-		if arrival != "":
-			verdict = [AcceptanceReport.RESULT_FAIL, arrival]
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		verdict = judge_layout(hub.room, measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		var tavern: Dictionary = hub.room.spec.side_rooms[0]
-		var door: Vector3 = (hub.room.get_node("Prop_%s" % tavern["doorway"]) as Node3D).position
-		var centre: Vector2 = (tavern["rect"] as Rect2).get_center()
-		var inside: Vector3 = Vector3(centre.x, 0.0, centre.y)
-		var floor_y: float = -hub.room.spec.eye_height
-		var out: Vector3 = door - inside  # Square out of the wall, into the main room.
-		out.y = 0.0
-		if HubRoomSide.along_axis(tavern["wall"]) == 1:
-			out.z = 0.0
-		else:
-			out.x = 0.0
-		var standing: Vector3 = door + out.normalized() * BEFORE_DOOR_M
-		standing.y = floor_y + STANDING_EYE_M
-		measurements["screenshot_seat"] = _view(runner, hub.room, "%s_seat" % step.id, Vector3.ZERO, Vector3(0.0, -0.2, -1.0))
-		measurements["screenshot_doorway"] = _view(runner, hub.room, "%s_doorway" % step.id, Vector3.ZERO,
-			door + Vector3(0.0, 0.3, 0.0))
-		measurements["screenshot_tavern"] = _view(runner, hub.room, "%s_tavern" % step.id, standing,
-			Vector3(inside.x, floor_y + 1.0, inside.z))
-	if hub.is_open():
-		hub.close()
-	_remove_scratch()
-	return verdict
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
+	base.run(frames, [_layout.bind(base), _shoot.bind(base, step)] as Array[Callable])
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+static func _layout(base: AcceptanceDrawnBase) -> String:
+	if base.hub.room == null or not base.hub.room.visible:
+		return "the hub opened without its room"
+	var verdict: Array = judge_layout(base.hub.room, base.measured)
+	if verdict[0] != AcceptanceReport.RESULT_PASS:
+		return verdict[1]
+	base.summary = verdict[1]
+	return ""
+
+
+static func _shoot(base: AcceptanceDrawnBase, step: AcceptanceStep) -> String:
+	var room: HubRoom = base.hub.room
+	var tavern: Dictionary = room.spec.side_rooms[0]
+	var door: Vector3 = (room.get_node("Prop_%s" % tavern["doorway"]) as Node3D).position
+	var centre: Vector2 = (tavern["rect"] as Rect2).get_center()
+	base.measured["screenshot_seat"] = _view(base.runner, room, "%s_seat" % step.id, Vector3.ZERO, Vector3(0.0, -0.2, -1.0))
+	base.measured["screenshot_doorway"] = _view(base.runner, room, "%s_doorway" % step.id, Vector3.ZERO,
+		door + Vector3(0.0, 0.3, 0.0))
+	base.measured["screenshot_tavern"] = _view(base.runner, room, "%s_tavern" % step.id, before_door(room),
+		Vector3(centre.x, 1.0 - room.spec.eye_height, centre.y))
+	return ""
+
+
+## A standing pilot's eye in the main room, `BEFORE_DOOR_M` in front of the tavern's doorway.
+static func before_door(room: HubRoom) -> Vector3:
+	var tavern: Dictionary = room.spec.side_rooms[0]
+	var door: Vector3 = (room.get_node("Prop_%s" % tavern["doorway"]) as Node3D).position
+	var centre: Vector2 = (tavern["rect"] as Rect2).get_center()
+	var out: Vector3 = door - Vector3(centre.x, 0.0, centre.y)  # Square out of the wall, into the main room.
+	out.y = 0.0
+	if HubRoomSide.along_axis(tavern["wall"]) == 1:
+		out.z = 0.0
+	else:
+		out.x = 0.0
+	var eye: Vector3 = door + out.normalized() * BEFORE_DOOR_M
+	eye.y = STANDING_EYE_M - room.spec.eye_height
+	return eye
 
 
 ## Whether `room` holds the tavern behind its doorway, every place by id and
@@ -133,10 +142,3 @@ static func _screenshot(runner: AcceptanceRunner, shot_name: String) -> String:
 	var path: String = folder.path_join("%s.png" % shot_name)
 	var error: Error = (got as Image).save_png(path)
 	return path if error == OK else "skipped: cannot write %s: %s" % [path, error_string(error)]
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		for each: String in [path, SafeFileWrite.temp_path(path)]:
-			if FileAccess.file_exists(each):
-				DirAccess.remove_absolute(each)

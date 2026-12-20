@@ -7,17 +7,23 @@ extends RefCounted
 ##     {"id": "tavern_crowd", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
 ##      "checks": ["no_script_errors", "tavern_crowd"]}
 ##
-## After the replay the ship is lost and restart pressed, as a lost run opens
-## the hub in the home base room (`hub_room_check.gd`), and the arrival fade is
-## waited out. The room must hold the tavern's crowd. Then crews of each size
-## in `COUNTS` are seated in turn, their roles taken in turn from the crowd
-## file's, and each must show exactly that many figures; the tavern is saved
-## as `<step id>_<count>.png` from a standing pilot's eye in front of its
+## After the replay the hub opens on the run in the home base room and the
+## arrival fade is waited out (`AcceptanceDrawnBase`, #2718). The room must hold
+## the tavern's crowd. Then crews of each size in `COUNTS` are seated in turn,
+## their roles and ranks taken in turn from the data (`crew_of`), and each must
+## show exactly that many figures; the tavern is saved as
+## `<step id>_<count>.png` from a standing pilot's eye in front of its
 ## doorway, as `base_layout` takes it. The largest crew's clock then runs on by
 ## `WALK_S` (#2789): some of its miners must have walked off, as data allows,
 ## each shown once and striding on the way (#2790), his legs still again when he stands. The hall is pictured from above before and after, the same view, as
 ## `<step id>_hall.png` and `<step id>_hall_walked.png`; the doorway shows too little of it.
-## The run's own crew is seated again at
+##
+## Last the hall is filled (`hall.max_miners`) and pictured from inside as
+## `<step id>_full.png`, the release's `full_tavern` (#2590): how many figures
+## and stand-ins it shows is reported, and the step fails when that picture is
+## one flat colour. Every picture waits for drawn frames after the crew it
+## shows was seated, and between the steps the crowd does not move by itself, so
+## the pictures are the same every run. The run's own crew is seated again at
 ## the end. A screenshot that cannot be taken is noted and never fails the
 ## step. Whether each miner reads as a person, and a full tavern as a crowd,
 ## stays human-checked in the headset.
@@ -31,6 +37,11 @@ const WALKED_M: float = 1.0
 ## The hall's pictures: the eye and what it looks at, [x, metres above the floor, z].
 const HALL_EYE: Vector3 = Vector3(-6.0, 5.0, -1.5)
 const HALL_TARGET: Vector3 = Vector3(-16.5, 0.0, -3.0)
+## The full hall's picture: its name, the eye and what it looks at, as above.
+const FULL_SHOT: String = "full"
+const FULL_EYE: Vector3 = Vector3(-5.0, 3.0, -9.0)
+const FULL_TARGET: Vector3 = Vector3(-20.0, 0.2, 1.5)
+const FULL_FOV_DEG: float = 60.0
 const PROFILE_FILE: String = "user://meltdown_acceptance_tavern_crowd_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_tavern_crowd_fitting.json"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
@@ -41,61 +52,128 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	_remove_scratch()
-	level_start.run.store = ProfileStore.new(PROFILE_FILE)
-	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
-	var verdict: Array = ROOM_CHECK.judge_open_room(main, hub, measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		var arrival: String = ROOM_CHECK.wait_for_arrival(main, hub)
-		if arrival != "":
-			verdict = [AcceptanceReport.RESULT_FAIL, arrival]
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		verdict = judge_crowds(runner, step.id, hub.room, measurements)
-		hub.room.seat_crew(CrewRoster.roles_of(level_start.run.profile), CrewRoster.ranks_of(level_start.run.profile))
-	if hub.is_open():
-		hub.close()
-	_remove_scratch()
-	return verdict
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
 
 
-## Seats each crew size of `COUNTS` in `room` and pictures it; [result, message].
-static func judge_crowds(runner: AcceptanceRunner, step_id: String, room: HubRoom, measurements: Dictionary) -> Array:
-	var crowd: HubTavernCrowd = room.crowd
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
+	frames.on_end(_give_back.bind(base))
+	var steps: Array[Callable] = [_hold.bind(base)]
+	for count: int in COUNTS:
+		steps.append(_seat.bind(base, count))
+		steps.append(_shoot_doorway.bind(base, step.id, count))
+	steps.append_array([_walk.bind(base, step.id), _shoot_hall.bind(base, step.id, "hall_walked"),
+		_fill.bind(base), _shoot_full.bind(base, step.id)])
+	base.run(frames, steps)
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## The roles and ranks of a crew of `count`, each taken in turn. The ranks start
+## one further on each time round, so that a role is not always of one rank.
+static func crew_of(count: int, role_ids: Array[String], rank_count: int) -> Dictionary:
+	var roles: Array[String] = []
+	var ranks: Array[int] = []
+	for i: int in count:
+		roles.append(role_ids[i % role_ids.size()])
+		ranks.append((i + i / rank_count) % rank_count + 1)
+	return {"roles": roles, "ranks": ranks}
+
+
+## Keeps the crowd still but for what the steps do: frames drawn in between would walk it on.
+static func _hold(base: AcceptanceDrawnBase) -> String:
+	var crowd: HubTavernCrowd = base.hub.room.crowd if base.hub.room != null else null
 	if crowd == null:
-		return [AcceptanceReport.RESULT_FAIL, "the base has no tavern crowd"]
-	measurements["places"] = crowd.places.size()
+		return "the base has no tavern crowd"
+	crowd.set_process(false)
+	base.measured["places"] = crowd.places.size()
+	base.measured["shown"] = {}
+	return ""
+
+
+static func _give_back(base: AcceptanceDrawnBase) -> void:
+	var crowd: HubTavernCrowd = base.hub.room.crowd if base.hub != null and base.hub.room != null else null
+	if crowd == null:
+		return
+	var profile: Profile = (base.runner.main.get("level_start") as LevelStart).run.profile
+	crowd.seat(CrewRoster.roles_of(profile), CrewRoster.ranks_of(profile))
+	crowd.set_process(true)
+
+
+## Seats `count` miners with the pilot at `viewer` and draws them; what is wrong, or "".
+static func _seat(base: AcceptanceDrawnBase, count: int, viewer: Vector3 = Vector3.ZERO) -> String:
+	var crowd: HubTavernCrowd = base.hub.room.crowd
 	var role_ids: Array[String] = []
 	role_ids.assign(crowd.spec.roles.keys())
 	role_ids.sort()
-	var shown: Dictionary[String, int] = {}
-	for count: int in COUNTS:
-		var roles: Array[String] = []
-		for i: int in count:
-			roles.append(role_ids[i % role_ids.size()])
-		shown[str(count)] = room.seat_crew(roles)
-		crowd.settle()  # Seating draws over the next frames (#2584); the picture is taken now.
-		measurements["screenshot_%d" % count] = _picture(runner, room, "%s_%d" % [step_id, count])
-	measurements["shown"] = shown
-	for count: int in COUNTS:
-		if shown[str(count)] != count:
-			return [AcceptanceReport.RESULT_FAIL, "a crew of %d showed %d figures" % [count, shown[str(count)]]]
-	var down: Vector3 = Vector3.DOWN * room.spec.eye_height
-	measurements["screenshot_hall"] = LAYOUT_CHECK._view(runner, room, "%s_hall" % step_id, HALL_EYE + down, HALL_TARGET + down)
-	var problem: String = _judge_walk(crowd, measurements)
-	measurements["screenshot_hall_walked"] = LAYOUT_CHECK._view(runner, room, "%s_hall_walked" % step_id,
+	var crew: Dictionary = crew_of(count, role_ids, CrewRanks.shipped().count())
+	crowd.split_from = viewer
+	var shown: int = crowd.seat(crew["roles"], crew["ranks"])
+	crowd.settle()  # Seating draws over the next frames (#2584), by the process held here.
+	base.measured["shown"][str(count)] = shown
+	return "" if shown == count else "a crew of %d showed %d figures" % [count, shown]
+
+
+static func _shoot_doorway(base: AcceptanceDrawnBase, step_id: String, count: int) -> String:
+	var room: HubRoom = base.hub.room
+	var centre: Vector2 = (room.spec.side_rooms[0]["rect"] as Rect2).get_center()
+	base.measured["screenshot_%d" % count] = LAYOUT_CHECK._view(base.runner, room, "%s_%d" % [step_id, count],
+		LAYOUT_CHECK.before_door(room), Vector3(centre.x, 0.9 - room.spec.eye_height, centre.y))
+	return ""
+
+
+static func _walk(base: AcceptanceDrawnBase, step_id: String) -> String:
+	_shoot_hall(base, step_id, "hall")
+	return _judge_walk(base.hub.room.crowd, base.measured)
+
+
+static func _shoot_hall(base: AcceptanceDrawnBase, step_id: String, what: String) -> String:
+	var down: Vector3 = Vector3.DOWN * base.hub.room.spec.eye_height
+	base.measured["screenshot_%s" % what] = LAYOUT_CHECK._view(base.runner, base.hub.room, "%s_%s" % [step_id, what],
 		HALL_EYE + down, HALL_TARGET + down)
-	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, problem]
-	return [AcceptanceReport.RESULT_PASS, "crews of %s showed that many figures among %d places, and %d miners walked off" %
-		[COUNTS, crowd.places.size(), measurements["walked"]]]
+	return ""
+
+
+## The hall with as many miners as its data allows, seen by a pilot at the picture's eye.
+static func _fill(base: AcceptanceDrawnBase) -> String:
+	var crowd: HubTavernCrowd = base.hub.room.crowd
+	var problem: String = _seat(base, crowd.spec.hall.max_miners, FULL_EYE + Vector3.DOWN * base.hub.room.spec.eye_height)
+	base.measured["full_figures"] = crowd.multimesh.visible_instance_count
+	base.measured["full_stand_ins"] = crowd.far.multimesh.visible_instance_count
+	var drawn: int = base.measured["full_figures"] + base.measured["full_stand_ins"]
+	if problem == "" and drawn != crowd.shown():
+		problem = "%d of %d miners are drawn in the full hall" % [drawn, crowd.shown()]
+	return problem
+
+
+static func _shoot_full(base: AcceptanceDrawnBase, step_id: String) -> String:
+	var measured: Dictionary = base.measured
+	var down: Vector3 = Vector3.DOWN * base.hub.room.spec.eye_height
+	var shot: String = LAYOUT_CHECK._view(base.runner, base.hub.room, "%s_%s" % [step_id, FULL_SHOT],
+		FULL_EYE + down, FULL_TARGET + down, FULL_FOV_DEG)
+	measured["screenshot_%s" % FULL_SHOT] = shot
+	base.summary = "crews of %s showed that many figures among %d places, and %d miners walked off; the full hall shows %d figures and %d stand-ins" % [
+		COUNTS, measured["places"], measured["walked"], measured["full_figures"], measured["full_stand_ins"]]
+	if shot.begins_with("skipped"):
+		base.unjudged = "; its picture was not judged (%s)" % shot
+		return ""
+	return flat_problem(Image.load_from_file(shot), measured)
+
+
+## Why `image` does not show the full hall, or "". What is flat is `view_not_flat`'s measure.
+static func flat_problem(image: Image, measured: Dictionary) -> String:
+	if image == null:
+		return "the picture of the full hall cannot be read"
+	var limits: AcceptanceViewFlatCheck = AcceptanceViewFlatCheck.from_file()
+	var sample: Dictionary = limits.sample(image, 0.0)
+	measured["full_stddev"] = sample["stddev"]
+	measured["full_colours"] = sample["colours"]
+	if not sample["flat"]:
+		return ""
+	return "the picture of the full hall is one flat colour (luminance spread %.4f, %d colours)" % [sample["stddev"], sample["colours"]]
 
 
 ## Lets the crew shown walk for `WALK_S` with the pilot in his seat; what is wrong, or "".
@@ -124,27 +202,3 @@ static func _judge_walk(crowd: HubTavernCrowd, measurements: Dictionary) -> Stri
 	if strode.size() < walked and crowd.spec.motion.stride > 0.0:
 		return "%d miners walked off but only %d moved their legs" % [walked, strode.size()]
 	return ""
-
-
-## The tavern through its doorway from a standing eye in front of it.
-static func _picture(runner: AcceptanceRunner, room: HubRoom, shot_name: String) -> String:
-	var tavern: Dictionary = room.spec.side_rooms[0]
-	var door: Vector3 = (room.get_node("Prop_%s" % tavern["doorway"]) as Node3D).position
-	var centre: Vector2 = (tavern["rect"] as Rect2).get_center()
-	var floor_y: float = -room.spec.eye_height
-	var out: Vector3 = door - Vector3(centre.x, 0.0, centre.y)
-	out.y = 0.0
-	if HubRoomSide.along_axis(tavern["wall"]) == 1:
-		out.z = 0.0
-	else:
-		out.x = 0.0
-	var eye: Vector3 = door + out.normalized() * LAYOUT_CHECK.BEFORE_DOOR_M
-	eye.y = floor_y + LAYOUT_CHECK.STANDING_EYE_M
-	return LAYOUT_CHECK._view(runner, room, shot_name, eye, Vector3(centre.x, floor_y + 0.9, centre.y))
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		for each: String in [path, SafeFileWrite.temp_path(path)]:
-			if FileAccess.file_exists(each):
-				DirAccess.remove_absolute(each)
