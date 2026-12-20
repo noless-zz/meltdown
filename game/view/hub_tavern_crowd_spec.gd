@@ -61,6 +61,8 @@ const RANGES: Dictionary = {
 	"prop_clear_m": [0.0, 1.0], "seat_clear_m": [0.0, 1.0], "yaw_jitter_deg": [0.0, 90.0],
 	"height_jitter": [0.0, 0.2], "min_places": [0.0, 2000.0],
 	"keep_clear_m": [0.0, 5.0], "path_width_m": [0.0, 3.0], "path_length_m": [0.0, 30.0],
+	"walkers": [0.0, 100.0], "walker_one_in": [1.0, 1000.0], "walk_speed_m_s": [0.1, 2.0], "walk_stay_s": [1.0, 600.0],
+	"walk_turn_deg_s": [30.0, 1000.0], "walk_pilot_clear_m": [0.5, 5.0], "walk_writes_per_frame": [0.0, 200.0],
 }
 
 ## Why the file was refused, naming the field, or "".

@@ -24,6 +24,10 @@ extends MultiMeshInstance3D
 ## plain strings and numbers by the hub wiring, which reads them from the profile through
 ## `meta/`; nothing here reads or writes the profile or the simulation (MP-2,
 ## ARC-3).
+##
+## Some of the standing miners walk from group to group (`HubTavernWalkers`,
+## #2789): `advance` runs their clock and moves their transforms and spots, so a
+## split and a reader find each miner where he is.
 
 const NODE_NAME: String = "TavernCrowd"
 ## The side room the crowd belongs in; a room without one has no crowd.
@@ -54,12 +58,14 @@ var far_count: int = 0
 ## first. Which slot draws each is `writes`' own (`near_drawn`, `far_drawn`).
 var near_places: PackedInt32Array = PackedInt32Array()
 var far_places: PackedInt32Array = PackedInt32Array()
-## Each place's transform, made once so a split only copies them.
+## Where each place's miner is drawn, made once so a split only copies them; only a walker's changes.
 var transforms: Array[Transform3D] = []
-## Each place in plan as (x, z), for the split's distance test.
+## Each place's miner in plan as (x, z), for the split's distance test.
 var spots: PackedVector2Array = PackedVector2Array()
 ## The instance writes still to do, spread over frames (#2584).
 var writes: HubTavernCrowdWrites = null
+## The miners who walk from group to group (#2789).
+var walkers: HubTavernWalkers = null
 
 
 ## The crowd for `room`, or null when the room has no tavern or the files do
@@ -88,6 +94,7 @@ static func build(room: HubRoomSpec, layer_bit: int, crowd: HubTavernCrowdSpec =
 	made.add_child(made.far)
 	made.customs.resize(made.places.size())
 	made.writes = HubTavernCrowdWrites.new(made.places.size())
+	made.walkers = HubTavernWalkers.build(crowd, room, made.places)
 	var bounds: AABB = AABB(made.places[0]["position"], Vector3.ZERO)
 	for i: int in made.places.size():
 		made.customs[i] = crowd.custom("", float(made.places[i]["seat"]))
@@ -104,7 +111,8 @@ static func build(room: HubRoomSpec, layer_bit: int, crowd: HubTavernCrowdSpec =
 ## its role's uniform and badge with the bars of its rank in `ranks` (none for a
 ## miner past that list's end), in the places' order. A crew larger than the places or
 ## the hall's cap is shown up to them; returns how many figures stand in the
-## tavern. They are drawn over the next frames (`work`).
+## tavern. They are drawn over the next frames (`work`). A crew of another size
+## starts with every miner at his own place; the same size walks on.
 func seat(roles: Array[String], ranks: Array[int] = []) -> int:
 	var count: int = mini(mini(roles.size(), places.size()), spec.hall.max_miners)
 	shown_roles = roles.slice(0, count)
@@ -112,8 +120,40 @@ func seat(roles: Array[String], ranks: Array[int] = []) -> int:
 	shown_ranks.resize(count)
 	for i: int in count:
 		customs[i] = spec.custom(roles[i], float(places[i]["seat"]), shown_ranks[i])
+	_seat_walkers(count)
 	split(split_from)
 	return count
+
+
+## Puts every walker back at his own place when the crew is another size.
+func _seat_walkers(count: int) -> void:
+	var walked: Array[HubTavernWalker] = walkers.list.duplicate()
+	if not walkers.start(count):
+		return
+	for walker: HubTavernWalker in walked:
+		_put(walker.home, placed(walker.home))
+
+
+## Runs the walkers' clock on by `delta` seconds with the pilot at `viewer` (in
+## this node's space) and draws them where they are; how many instances it wrote.
+func advance(delta: float, viewer: Vector3) -> int:
+	var set_off: bool = walkers.advance(delta, Vector2(viewer.x, viewer.z))
+	var before: int = writes.moved_total
+	var share: float = walkers.share()
+	for walker: HubTavernWalker in walkers.list:
+		var at: Vector2 = walker.drawn_at(share)
+		_put(walker.home, _standing_at(walker.home, Vector3(at.x, places[walker.home]["position"].y, at.y), walker.drawn_yaw(share)))
+	if set_off and far_count > 0:
+		split(split_from)  # He may come close now, so he is drawn as a full figure.
+	return writes.moved_total - before
+
+
+## Draws place `i`'s miner at `to` when he is not there already.
+func _put(i: int, to: Transform3D) -> void:
+	if transforms[i] != to:
+		transforms[i] = to
+		spots[i] = Vector2(to.origin.x, to.origin.z)
+		writes.move(self, i)
 
 
 ## One frame's instance writes (`HubTavernCrowdWrites.step`); how many were written.
@@ -137,7 +177,8 @@ func settle() -> void:
 ## viewer than a full figure (a crowded hall has far more than `max_near`
 ## within reach); equal distances go to the lower place, so a split is the
 ## same every time. Only decides who is near; `work` draws it, and until then
-## every drawn miner shows as before (`HubTavernCrowdWrites`).
+## every drawn miner shows as before (`HubTavernCrowdWrites`). A miner who has
+## walked off counts as nearest, or he would come up to the viewer as a stand-in.
 func split(viewer: Vector3) -> void:
 	split_from = viewer
 	near_count = 0
@@ -168,7 +209,7 @@ func _nearest(from: Vector2) -> PackedByteArray:
 	# a script comparator cost about ten times as much.
 	var keys: PackedInt64Array = PackedInt64Array()
 	for i: int in shown_roles.size():
-		var gap: float = spots[i].distance_squared_to(from)
+		var gap: float = spots[i].distance_squared_to(from) if walkers.left[i] == 0 else 0.0
 		if gap <= reach:
 			keys.append((int(gap * 10000.0) << PLACE_BITS) | i)
 	if keys.size() > spec.hall.max_near:
@@ -179,20 +220,21 @@ func _nearest(from: Vector2) -> PackedByteArray:
 	return is_near
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	ViewPartTimes.begin()
-	follow_viewer()
+	follow_viewer(delta)
 	ViewPartTimes.lap(&"tavern_crowd")
 
 
-## Builds what is left of the crowd, then keeps the near figures round the pilot.
-func follow_viewer() -> void:
+## Builds what is left of the crowd, walks the walkers, then keeps the near figures round the pilot.
+func follow_viewer(delta: float) -> void:
 	if not settled():
 		work()  # Hidden or not: the base opens under a cover (#2584).
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera == null or not is_visible_in_tree() or shown_roles.is_empty():
 		return
 	var viewer: Vector3 = to_local(camera.global_position)
+	advance(delta, viewer)
 	if Vector2(viewer.x - split_from.x, viewer.z - split_from.z).length() >= spec.hall.reload_step:
 		split(viewer)
 
@@ -210,11 +252,13 @@ func shown() -> int:
 	return shown_roles.size()
 
 
-## Where figure `i` stands, turned and scaled.
+## Figure `i` at his own place, turned and scaled.
 func placed(i: int) -> Transform3D:
-	var place: Dictionary = places[i]
-	var basis: Basis = Basis(Vector3.UP, float(place["yaw"])).scaled(Vector3.ONE * float(place["scale"]))
-	return Transform3D(basis, place["position"])
+	return _standing_at(i, places[i]["position"], float(places[i]["yaw"]))
+
+
+func _standing_at(i: int, at: Vector3, yaw: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * float(places[i]["scale"])), at)
 
 
 static func _instances(mesh: Mesh, count: int) -> MultiMesh:

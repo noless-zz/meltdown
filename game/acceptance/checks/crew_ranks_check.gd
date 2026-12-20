@@ -157,7 +157,7 @@ static func readable(crowd: HubTavernCrowd, eye: Vector2, target: Vector2, half_
 	var found: Array[int] = []
 	var plate: Vector3 = crowd.spec.ranks.plate["centre"]
 	for i: int in crowd.shown():
-		var turned: Basis = Basis(Vector3.UP, float(crowd.places[i]["yaw"]))
+		var turned: Basis = crowd.transforms[i].basis.orthonormalized()  # As drawn: some walk (#2789).
 		var offset: Vector3 = turned * Vector3(plate.x, 0.0, plate.z)
 		var bars: Vector2 = crowd.spots[i] + Vector2(offset.x, offset.z)
 		var to_eye: Vector3 = turned.inverse() * Vector3(eye.x - bars.x, 0.0, eye.y - bars.y)
