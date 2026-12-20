@@ -41,9 +41,9 @@ func test_the_panel_lists_run_12345s_offer_after_level_one_in_pinned_order() -> 
 	if choice.model.labels != want_labels:
 		return "labels %s, expected %s" % [choice.model.labels, want_labels]
 	var want_details: Array[String] = [
-		"usual robots\nalarm rises 30% faster\nfewer rare components (-40%)",
-		"usual robots\nalarm rises as usual\nfewer rare components (-70%)",
-		"more robots (+30%)\nalarm rises 10% faster\nfewer rare components (-10%)"]
+		"usual robots\nfaster alarm +30%\nfewer rare finds -40%",
+		"usual robots\nusual alarm\nfewer rare finds -70%",
+		"more robots +30%\nfaster alarm +10%\nfewer rare finds -10%"]
 	if choice.model.details != want_details:
 		return "details %s, expected %s" % [choice.model.details, want_details]
 	if run.state.level_index != 1 or not run.escape_taken:
@@ -159,7 +159,7 @@ func test_the_shipped_look_loads_and_bad_files_are_named() -> String:
 	var good: String = FileAccess.get_file_as_string(ShaftPanelLook.DEFAULT_FILE)
 	var cases: Dictionary[String, String] = {
 		good.replace("\"title_text\"", "\"titel\""): "unknown key \"titel\"",
-		good.replace("more robots (+{percent}%)", "more robots"): "\"lines.rows[0].more\" must contain {percent}",
+		good.replace("more robots +{percent}%", "more robots"): "\"lines.rows[0].more\" must contain {percent}",
 		good.replace("\"lines\"", "\"words\""): "unknown key \"words\"",
 		good.replace("\"entry_step_m\": 0.14", "\"entry_step_m\": true"): "\"entry_step_m\" must be a number",
 		good.replace("[0.0, 0.3, -1.5]", "[0.0, 0.3, 1.5]"): "\"title_position_m\" must be",
@@ -169,7 +169,7 @@ func test_the_shipped_look_loads_and_bad_files_are_named() -> String:
 		if not str(parsed.get("error", "")).contains(cases[text]):
 			return "expected an error saying %s, got %s" % [cases[text], parsed.get("error", "no error")]
 	if ShaftPanelLook.detail_line(look, {"robot_count": 1.0, "alarm": 1.0}, [1, 1, 1]) \
-			!= "usual robots\nalarm rises as usual\nusual rare components":
+			!= "usual robots\nusual alarm\nusual rare finds":
 		return "a plain shaft reads %s" % ShaftPanelLook.detail_line(look, {"robot_count": 1.0, "alarm": 1.0}, [1, 1, 1])
 	return ""
 

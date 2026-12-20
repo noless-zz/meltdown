@@ -36,7 +36,7 @@ func test_the_step_reads_every_cards_lines_and_the_key() -> String:
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		var lines: Array = measured.get("lines", [])
-		if lines.size() < 2 or not str(lines[0]).contains("robots") or not str(lines[0]).contains("alarm rises"):
+		if lines.size() < 2 or not str(lines[0]).contains("robots") or not str(lines[0]).contains("alarm"):
 			problem = "the step read %s" % [lines]
 		elif measured.get("key", "") != ShaftPanelLines.FALLBACK["key_text"]:
 			problem = "the step read the key %s" % measured.get("key", "")

@@ -56,6 +56,11 @@ static func width_m(on: Label3D, text: String) -> float:
 	return _font(on).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, on.font_size).x * on.pixel_size
 
 
+## How tall one line of `on` is, in metres, as `box` measures it.
+static func height_m(on: Label3D) -> float:
+	return _font(on).get_height(on.font_size) * on.pixel_size
+
+
 ## The box the words of `on` take in its parent's space, wrapped as it wraps
 ## them. Measured from the font: a Label3D knows its own box only once drawn.
 static func box(on: Label3D) -> Rect2:

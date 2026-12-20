@@ -1,8 +1,8 @@
 extends RefCounted
 
 ## What each shaft changes, in words (#2566, RUN-1, RUN-6, CRF-7, DEV-7): the
-## shaft panel's cards and the hangar door's cards say "more robots (+30%)",
-## "alarm rises 50% faster" and "fewer rare components (-70%)", worse amber,
+## shaft panel's cards and the hangar door's cards say "more robots +30%",
+## "faster alarm +50%" and "fewer rare finds -70%", worse amber,
 ## better green and usual grey. The words and colours are `shaft_panel.json`'s
 ## `lines`; the numbers are the shaft's own `ShaftOffer` values.
 
@@ -26,8 +26,8 @@ static func _by_source(risk: Dictionary, weights: Array) -> Dictionary:
 
 
 func test_the_robot_line_reads_more_usual_or_fewer_from_the_offers_numbers() -> String:
-	var want: Dictionary = {1.3: ["more robots (+30%)", "worse"], 1.0: ["usual robots", "usual"],
-		0.8: ["fewer robots (-20%)", "better"]}
+	var want: Dictionary = {1.3: ["more robots +30%", "worse"], 1.0: ["usual robots", "usual"],
+		0.8: ["fewer robots -20%", "better"]}
 	for count: float in want:
 		var got: Array = _by_source({"robot_count": count, "alarm": 1.0}, EVEN)["robots"]
 		if got != want[count]:
@@ -36,8 +36,8 @@ func test_the_robot_line_reads_more_usual_or_fewer_from_the_offers_numbers() -> 
 
 
 func test_the_alarm_line_says_how_much_faster_or_slower_it_rises() -> String:
-	var want: Dictionary = {1.5: ["alarm rises 50% faster", "worse"], 1.0: ["alarm rises as usual", "usual"],
-		0.8: ["alarm rises 20% slower", "better"]}
+	var want: Dictionary = {1.5: ["faster alarm +50%", "worse"], 1.0: ["usual alarm", "usual"],
+		0.8: ["slower alarm -20%", "better"]}
 	for alarm: float in want:
 		var got: Array = _by_source({"robot_count": 1.0, "alarm": alarm}, EVEN)["alarm"]
 		if got != want[alarm]:
@@ -61,8 +61,8 @@ func test_the_alarm_lines_percent_is_the_cores_rise() -> String:
 
 
 func test_the_finds_line_counts_rare_components_as_the_drops_weigh_them() -> String:
-	var want: Dictionary = {[2, 3, 5]: ["more rare components (+50%)", "better"],
-		[1, 1, 1]: ["usual rare components", "usual"], [6, 3, 1]: ["fewer rare components (-70%)", "worse"]}
+	var want: Dictionary = {[2, 3, 5]: ["more rare finds +50%", "better"],
+		[1, 1, 1]: ["usual rare finds", "usual"], [6, 3, 1]: ["fewer rare finds -70%", "worse"]}
 	for weights: Array in want:
 		var got: Array = _by_source(PLAIN, weights)["finds"]
 		if got != want[weights]:
@@ -82,7 +82,7 @@ func test_the_finds_line_counts_rare_components_as_the_drops_weigh_them() -> Str
 
 func test_every_lines_words_and_colours_come_from_the_file() -> String:
 	var text: String = FileAccess.get_file_as_string(ShaftPanelLook.DEFAULT_FILE)
-	var edited: String = text.replace("more robots (+{percent}%)", "a crowd, plus {percent} in a hundred") \
+	var edited: String = text.replace("more robots +{percent}%", "a crowd, plus {percent} in a hundred") \
 		.replace("\"worse_color\": [1.0, 0.7, 0.2]", "\"worse_color\": [0.9, 0.1, 0.1]")
 	var look: Dictionary = ShaftPanelLook.parse(edited)
 	if look.has("error") or edited == text:
@@ -106,13 +106,13 @@ func test_no_number_is_written_in_the_words() -> String:
 					return "%s.%s holds a number: %s" % [row["source"], key, words]
 	var text: String = FileAccess.get_file_as_string(ShaftPanelLook.DEFAULT_FILE)
 	var cases: Dictionary[String, String] = {
-		text.replace("more robots (+{percent}%)", "more robots (+30%)"): "holds a number",
+		text.replace("more robots +{percent}%", "more robots +30%"): "holds a number",
 		text.replace("\"usual robots\"", "\"usual robots, {percent}%\""): "must not contain {percent}",
 		text.replace("craft the higher upgrades", "craft tier 3"): "lines.key_text\" holds a number",
 		text.replace("\"source\": \"alarm\"", "\"source\": \"robots\""): "lines.rows[1].source",
 		text.replace("\"more_is\": \"better\"", "\"more_is\": \"good\""): "lines.rows[2].more_is",
 		text.replace("\"usual_color\": [0.62, 0.64, 0.68]", "\"usual_color\": [2, 0, 0]"): "lines.usual_color",
-		text.replace("\"font_size\": 23", "\"font_size\": 4"): "lines.font_size",
+		text.replace("\"font_size\": 37", "\"font_size\": 4"): "lines.font_size",
 	}
 	for bad: String in cases:
 		var parsed: Dictionary = ShaftPanelLook.parse(bad)
@@ -157,7 +157,7 @@ func test_the_cards_draw_each_shafts_lines_in_their_colours_and_the_key_under_th
 	if problem == "" and (cards[2].lines_shown()[0][1] != look["lines"]["worse_color"]
 			or cards[1].lines_shown()[1][1] != look["lines"]["usual_color"]):
 		problem = "the tones are coloured %s and %s" % [cards[2].lines_shown()[0], cards[1].lines_shown()[1]]
-	if problem == "" and panel.key_text() != "Rare components craft the higher upgrades.":
+	if problem == "" and panel.key_text() != "Rare finds craft the higher upgrades.":
 		problem = "the key reads \"%s\"" % panel.key_text()
 	panel.free()
 	return problem

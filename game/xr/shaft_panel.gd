@@ -14,7 +14,7 @@ extends Node3D
 ## rows, one under the other.
 ##
 ## Right under the cards a one-line key says what the finds are for (#2566,
-## `lines.key_text`): "Rare components craft the higher upgrades."
+## `lines.key_text`): "Rare finds craft the higher upgrades."
 ##
 ## It only shows the `ShaftPanelModel` it is handed and never reads the run or
 ## the session. Nothing moves but the pointed card's object, slowly and within
