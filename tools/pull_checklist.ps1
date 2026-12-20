@@ -16,6 +16,10 @@ that is short, or whose size cannot be read, is deleted and named in the output
 and at the end of the report, and the script ends with exit code 1; run it
 again to get a whole copy.
 
+No notes folder on the headset means no note was spoken yet. When the notes
+cannot be listed for any other reason (#2711), the results are kept, the report
+says the notes were not listed, and the script ends with exit code 1.
+
 If whisper.cpp is on this PC, each note's text is added under it. The program
 is found as `whisper-cli` (or `whisper-cpp`) on PATH, or given with
 -Transcriber; the model is -WhisperModel, else MELTDOWN_WHISPER_MODEL, else the
@@ -152,10 +156,13 @@ if ($failed) {
 	exit 1
 }
 
-# Every note file, whichever checklist or step it names; none yet is fine.
+# Every note file, whichever checklist or step it names; none yet is fine. Only
+# `ls` itself missing the folder means none yet: a lost link or a refusal by
+# run-as must not pass for a session without notes.
 $listing = Invoke-Adb @('-s', $script:device, 'shell', 'run-as', $package, 'ls', $notesFolder)
 $pulled = 0
 $notCopied = [ordered]@{}
+$notListed = ''
 if ($listing.Ok) {
 	foreach ($name in @($listing.Text -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -like '*.wav' })) {
 		# A name, never a path, so nothing lands outside the results folder.
@@ -170,6 +177,11 @@ if ($listing.Ok) {
 		}
 		$pulled += 1
 	}
+} elseif ($listing.Text -notmatch '(?m)^ls: .*No such file or directory') {
+	$notListed = (($listing.Text -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join '; ')
+	if (-not $notListed) {
+		$notListed = 'adb failed without a reason'
+	}
 }
 
 $found = Find-Transcriber -Program $Transcriber -Model $WhisperModel
@@ -181,6 +193,12 @@ if ($notCopied.Count -gt 0) {
 	}
 	$report += (@('', '## Notes that did not copy', '', 'They are still on the headset; pull again to get them.', '') `
 		+ @($notCopied.Values | ForEach-Object { "- $_" }) + '') -join "`n"
+}
+if ($notListed) {
+	# An empty folder reads as "no notes"; here it is not known whether there are any.
+	$report = $report.Replace("`nSpoken notes: none.`n", "`nSpoken notes: not listed, see the end of this report.`n")
+	$report = $report.Replace('` (not found on the headset)', '` (the notes could not be listed)')
+	$report += @('', '## Notes not listed', '', 'The spoken notes on the headset could not be listed, so none was pulled; pull again to get them.', '', "- $notListed", '') -join "`n"
 }
 $reportPath = Join-Path $OutDir "$Checklist.md"
 [IO.File]::WriteAllText($reportPath, $report, $script:Utf8)
@@ -195,6 +213,11 @@ if ($notCopied.Count -gt 0) {
 	foreach ($problem in $notCopied.Values) {
 		Write-Host "  $problem" -ForegroundColor Red
 	}
+	exit 1
+}
+if ($notListed) {
+	Write-Host "Could not list the spoken notes on $($script:device): $notListed" -ForegroundColor Red
+	Write-Host 'Check the connection to the headset and run this again.'
 	exit 1
 }
 exit 0
