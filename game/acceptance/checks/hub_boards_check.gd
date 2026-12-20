@@ -139,19 +139,3 @@ static func _shoot(base: AcceptanceDrawnBase, step_id: String, id: String, what:
 	var seen: String = base.note_shot(what, AcceptanceBoardShot.take(base.runner, room, path, room.pilot_eye.origin,
 		screen, screen.face_size(), screen.get_node("Title") as Label3D, SHOT_FOV_DEG))
 	return "" if seen == "" else "in the picture of the %s, %s" % [what, seen]
-
-
-## Draws the frame and saves it; returns the path, or why there is none. Kept
-## for `locker_look_check.gd`, which does not wait for drawn frames yet (#2717).
-static func _screenshot(runner: AcceptanceRunner, step_id: String, what: String) -> String:
-	if DisplayServer.get_name() == "headless":
-		return "skipped: headless display, nothing is drawn"
-	RenderingServer.force_draw(true, 0.0)
-	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
-	if not got is Image:
-		return "skipped: %s" % str(got)
-	var folder: String = runner.screenshots.dir.path_join(CHECK)
-	DirAccess.make_dir_recursive_absolute(folder)
-	var path: String = folder.path_join("%s_%s.png" % [step_id, what])
-	var error: Error = (got as Image).save_png(path)
-	return path if error == OK else "skipped: cannot write %s: %s" % [path, error_string(error)]

@@ -17,16 +17,17 @@ extends RefCounted
 ## component's card stand in the card box with the template's rows: its name
 ## and count, where it comes from and what spends it (`HubLocker.card`).
 ## Every row and tile must subtend the template's `min_target_deg` from the
-## seat. One screenshot is saved (skipped on a headless display). Whether it
-## reads like the Workbench stays a headset check.
+## seat. It is photographed after a few drawn frames (#2717): the screen, its
+## title and the card's words must not be one flat colour in the picture
+## (`AcceptanceStationShot`); a headless display takes and judges none. Whether
+## it reads like the Workbench stays a headset check.
 ##
 ## Then the confirm and back cues (#1663): in right- and left-handed mode both
 ## stand in the template's one cue place, naming A and then X
 ## (`AcceptanceStationCuesLook`).
 
 const CHECK: String = "locker_look"
-const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
-const BOARDS_CHECK: GDScript = preload("res://acceptance/checks/hub_boards_check.gd")
+const SHOT_FOLDER: String = "hub_boards"
 const PROFILE_FILE: String = "user://meltdown_acceptance_locker_look_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_locker_look_fitting.json"
 
@@ -35,43 +36,37 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	_remove_scratch()
-	level_start.run.store = ProfileStore.new(PROFILE_FILE)
-	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
-	var verdict: Array = [AcceptanceReport.RESULT_FAIL, "the hub did not open"]
-	if hub.open_for(level_start.run):
-		var arrival: String = ROOM_CHECK.wait_for_arrival(main, hub)
-		verdict = _look(runner, step.id, hub, measurements) if arrival == "" \
-			else [AcceptanceReport.RESULT_FAIL, arrival]
-	if hub.is_open():
-		hub.close()
-	_remove_scratch()
-	return verdict
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
 
 
-static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, measurements: Dictionary) -> Array:
-	var main: Node = runner.main
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
+	base.run(frames, [_look.bind(base), _shoot.bind(base, step.id)] as Array[Callable])
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## The Workbench switched to its Parts Locker, on its first component.
+static func _look(base: AcceptanceDrawnBase) -> String:
+	var main: Node = base.runner.main
+	var hub: HubWiring = base.hub
+	var measurements: Dictionary = base.measured
 	if hub.stations == null:
-		return [AcceptanceReport.RESULT_FAIL, "the hub opened on the flat panel, not the stations"]
+		return "the hub opened on the flat panel, not the stations"
 	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, HubLocker.STATION):
-		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the Workbench into use"]
+		return "the stick and A did not take the Workbench into use"
 	var switch: Dictionary = {"action": HubText.ACTION_FACE, "face": HubLocker.LOCKER}
 	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, switch):
-		return [AcceptanceReport.RESULT_FAIL, "the Workbench has no row that opens the Parts Locker"]
+		return "the Workbench has no row that opens the Parts Locker"
 	AcceptanceCraftAndFitCheck._tap(main, {}, AcceptanceCraftAndFitCheck.STICK_DOWN)  # Onto the first component.
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
 	var view: HubTreeView = hub.stations.tree_view(HubLocker.STATION)
 	var screen: HubStationScreen = hub.stations.screen(HubLocker.STATION)
 	if view == null or not view.board.visible or not view.board.selected_item.begins_with(HubLocker.ITEM_PREFIX):
-		return [AcceptanceReport.RESULT_FAIL, "the Workbench draws no Parts Locker with a component selected"]
+		return "the Workbench draws no Parts Locker with a component selected"
 	var template: Dictionary = HubStationTemplate.load_file()
 	var problem: String = screen_problem(hub.text.model, screen, view, template)
 	var card: HubItemCardView = HubStationList.card_of(view)
@@ -84,12 +79,17 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 		if target < float(template["min_target_deg"]):
 			problem = "a row or tile is %.2f° from the seat, the template asks %.2f°" % [target, template["min_target_deg"]]
 	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, problem]
-	var cues: String = AcceptanceStationCuesLook.problem(runner.main, hub.stations, HubLocker.STATION, measurements)  # #1663, both hands.
+		return problem
+	var cues: String = AcceptanceStationCuesLook.problem(main, hub.stations, HubLocker.STATION, measurements)  # #1663, both hands.
 	if cues != "":
-		return [AcceptanceReport.RESULT_FAIL, cues]
-	measurements["screenshot"] = BOARDS_CHECK._screenshot(runner, step_id, "locker_look")
-	return [AcceptanceReport.RESULT_PASS, "%d tiles on the picture side, card %s" % [view.board.items.size(), card.words()]]
+		return cues
+	base.summary = "%d tiles on the picture side, card %s" % [view.board.items.size(), card.words()]
+	return ""
+
+
+## Photographs the Locker; the problem with the picture, or "".
+static func _shoot(base: AcceptanceDrawnBase, step_id: String) -> String:
+	return AcceptanceStationShot.shoot(base, SHOT_FOLDER, "%s_locker_look.png" % step_id, HubLocker.STATION, "locker")
 
 
 ## What is wrong with the Locker on the template, or "": the list's own
@@ -105,10 +105,3 @@ static func screen_problem(model: HubModel, screen: HubStationScreen, view: HubT
 	if wanted.is_empty() or shown != [wanted["name"], wanted["needs_text"], wanted["have_text"]]:
 		return "the card reads %s for %s" % [shown, id]
 	return ""
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		for each: String in [path, SafeFileWrite.temp_path(path)]:
-			if FileAccess.file_exists(each):
-				DirAccess.remove_absolute(each)

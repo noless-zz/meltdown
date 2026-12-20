@@ -17,9 +17,8 @@ extends RefCounted
 ## must stand in the template's box with its rows in order (`HubItemCardView.ROWS`), name the
 ## selected node and carry its need icons, no row of words may show beside the
 ## title, every node's icon must subtend at least `min_icon_deg` from the seat
-## and every node's pick target the template's `min_target_deg`. One
-## screenshot is saved (skipped on a headless display). Whether the tree and
-## card read at a glance stays a headset check.
+## and every node's pick target the template's `min_target_deg`. Whether the
+## tree and card read at a glance stays a headset check.
 ##
 ## Each branch band wide enough for its name carries it at its foot (#1709's
 ## legend); the names read go into the measurements.
@@ -29,11 +28,12 @@ extends RefCounted
 ## (`AcceptanceStationCuesLook`).
 ##
 ## Last, the stick steps down to a node short of a component, whose card must
-## show at least one source for it (#1559, `AcceptanceWorkbenchSources`); the
-## screenshot is taken there.
+## show at least one source for it (#1559, `AcceptanceWorkbenchSources`). It is
+## photographed there after a few drawn frames (#2717): the screen, its title
+## and the card's words must not be one flat colour in the picture
+## (`AcceptanceStationShot`); a headless display takes and judges none.
 
 const CHECK: String = "workbench_look"
-const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
 const PROFILE_FILE: String = "user://meltdown_acceptance_workbench_look_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_workbench_look_fitting.json"
 const STATION: String = "craft"
@@ -43,33 +43,28 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	_remove_scratch()
-	level_start.run.store = ProfileStore.new(PROFILE_FILE)
-	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
-	var verdict: Array = [AcceptanceReport.RESULT_FAIL, "the hub did not open"]
-	if hub.open_for(level_start.run):
-		var arrival: String = ROOM_CHECK.wait_for_arrival(main, hub)
-		verdict = _look(runner, step.id, hub, measurements) if arrival == "" \
-			else [AcceptanceReport.RESULT_FAIL, arrival]
-	if hub.is_open():
-		hub.close()
-	_remove_scratch()
-	return verdict
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
 
 
-static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, measurements: Dictionary) -> Array:
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
+	base.run(frames, [_look.bind(base), _shoot.bind(base, step.id)] as Array[Callable])
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## Everything asked of the filled screen, left on the node short of a component.
+static func _look(base: AcceptanceDrawnBase) -> String:
+	var main: Node = base.runner.main
+	var hub: HubWiring = base.hub
+	var measurements: Dictionary = base.measured
 	if hub.stations == null:
-		return [AcceptanceReport.RESULT_FAIL, "the hub opened on the flat panel, not the stations"]
-	if not AcceptanceCraftAndFitCheck.choose_station(runner.main, hub, STATION):
-		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the Workbench into use"]
+		return "the hub opened on the flat panel, not the stations"
+	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, STATION):
+		return "the stick and A did not take the Workbench into use"
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
 	var view: HubTreeView = hub.stations.tree_view(STATION)
 	var model: HubModel = hub.text.model
@@ -78,7 +73,7 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 		if view != null and model.tree.has_upgrade(view.selected_node) else ""
 	var problem: String = screen_problem(hub.stations, view, named, size)
 	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, problem]
+		return problem
 	var picture: HubTreePicture = view.picture
 	measurements["picture_share"] = snappedf(picture.picture_share, 0.001)
 	measurements["min_picture_share"] = picture.min_picture_share()
@@ -96,27 +91,32 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 	var legend: Dictionary[String, Dictionary] = picture.legend()
 	measurements["legend"] = legend.keys().map(func(branch: String) -> String: return legend[branch]["text"])
 	if legend.is_empty():
-		return [AcceptanceReport.RESULT_FAIL, "no branch band on the Workbench carries its name"]
+		return "no branch band on the Workbench carries its name"
 	var least: float = icon_deg(view, hub.room)
 	measurements["icon_deg"] = snappedf(least, 0.01)
 	if least < picture.min_icon_deg():
-		return [AcceptanceReport.RESULT_FAIL, "a node's icon is %.2f° from the seat, the look file asks %.2f°" % [
-			least, picture.min_icon_deg()]]
+		return "a node's icon is %.2f° from the seat, the look file asks %.2f°" % [
+			least, picture.min_icon_deg()]
 	var target: float = target_deg(view, hub.room, model.config.craft_tree.pick_radius_m * 2.0)
 	var wanted: float = HubStationTemplate.load_file()["min_target_deg"]
 	measurements["target_deg"] = snappedf(target, 0.01)
 	if target < wanted:
-		return [AcceptanceReport.RESULT_FAIL, "a node's pick target is %.2f° from the seat, the template asks %.2f°" % [
-			target, wanted]]
-	var cues: String = AcceptanceStationCuesLook.problem(runner.main, hub.stations, STATION, measurements)  # #1663, both hands.
+		return "a node's pick target is %.2f° from the seat, the template asks %.2f°" % [
+			target, wanted]
+	var cues: String = AcceptanceStationCuesLook.problem(main, hub.stations, STATION, measurements)  # #1663, both hands.
 	if cues != "":
-		return [AcceptanceReport.RESULT_FAIL, cues]
-	var sources: String = AcceptanceWorkbenchSources.problem(runner.main, hub, view, measurements)  # #1559.
+		return cues
+	var sources: String = AcceptanceWorkbenchSources.problem(main, hub, view, measurements)  # #1559.
 	if sources != "":
-		return [AcceptanceReport.RESULT_FAIL, sources]
-	measurements["screenshot"] = _screenshot(runner, step_id)
-	return [AcceptanceReport.RESULT_PASS, "the tree paints %.2f of the picture side (at least %.2f asked), card %s" %
-		[picture.picture_share, picture.min_picture_share(), picture.card.words()]]
+		return sources
+	base.summary = "the tree paints %.2f of the picture side (at least %.2f asked), card %s" % [
+		picture.picture_share, picture.min_picture_share(), picture.card.words()]
+	return ""
+
+
+## Photographs the tree; the problem with the picture, or "".
+static func _shoot(base: AcceptanceDrawnBase, step_id: String) -> String:
+	return AcceptanceStationShot.shoot(base, CHECK, "%s_tree.png" % step_id, STATION, "tree")
 
 
 ## What is wrong with the Workbench's filled screen, or "": the picture's own
@@ -171,25 +171,3 @@ static func target_deg(view: HubTreeView, seat: Node, across: float) -> float:
 		var at: Transform3D = HubScreenMeasure.from_seat(view.nodes[id], seat)
 		least = minf(least, HubScreenMeasure.angle_deg(across * at.basis.get_scale().y, at.origin.length()))
 	return least
-
-
-## Draws the frame and saves it; returns the path, or why there is none.
-static func _screenshot(runner: AcceptanceRunner, step_id: String) -> String:
-	if DisplayServer.get_name() == "headless":
-		return "skipped: headless display, nothing is drawn"
-	RenderingServer.force_draw(true, 0.0)
-	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
-	if not got is Image:
-		return "skipped: %s" % str(got)
-	var folder: String = runner.screenshots.dir.path_join(CHECK)
-	DirAccess.make_dir_recursive_absolute(folder)
-	var path: String = folder.path_join("%s_tree.png" % step_id)
-	var error: Error = (got as Image).save_png(path)
-	return path if error == OK else "skipped: cannot write %s: %s" % [path, error_string(error)]
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		for each: String in [path, SafeFileWrite.temp_path(path)]:
-			if FileAccess.file_exists(each):
-				DirAccess.remove_absolute(each)

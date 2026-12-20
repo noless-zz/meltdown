@@ -5,6 +5,7 @@ extends RefCounted
 ## Workbench's tree fills its screen and the selected node's caption stands
 ## under it. The pilot's own files are never touched.
 
+const StationPictures: GDScript = preload("res://tests/station_picture_checks.gd")
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
 const CHECK: GDScript = preload("res://acceptance/checks/workbench_look_check.gd")
 const TreeView: GDScript = preload("res://tests/test_hub_tree_view.gd")
@@ -90,6 +91,8 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 				or (measured.get("sources", []) as Array).is_empty() \
 				or float(measured.get("target_deg", 0.0)) <= 0.0:
 			problem = "the step measured %s" % measured
+		if problem == "":
+			problem = StationPictures.headless_problem(runner.reports[0].steps[0], ["tree"] as Array[String])
 	for path: String in [CHECK.PROFILE_FILE, CHECK.FITTING_FILE]:
 		if FileAccess.file_exists(path):
 			problem = "the step left %s behind" % path

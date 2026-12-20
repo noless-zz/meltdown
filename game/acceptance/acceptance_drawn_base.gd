@@ -20,6 +20,8 @@ extends RefCounted
 ## Each step returns what went wrong, or "". `SETTLE_FRAMES` drawn frames pass
 ## after the opening and after every step, the last included, so the judge may
 ## take a picture too. The first problem ends the work and is the judge's message.
+## A check whose steps leave all there is to say in `measured` and `summary`
+## needs no judging of its own: `judge` is its verdict (#2717).
 ## The base closes and the scratch files go as the step ends, timed out or not.
 
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
@@ -36,6 +38,8 @@ var done: bool = false
 var measured: Dictionary = {}
 ## Whether a step's picture could not be taken, and why; "" when all were.
 var unjudged: String = ""
+## What a step that passes says, set by the check's steps.
+var summary: String = ""
 
 
 ## Opens the base on the flown run with scratch files and waits out the
@@ -58,6 +62,18 @@ static func problem_for(check: String, p_runner: AcceptanceRunner) -> String:
 	if base.problem != "":
 		return base.problem
 	return "" if base.done else "the base was not drawn before it was judged"
+
+
+## [result, message] of `check`, whose steps did all the judging, with what
+## they measured put in `measurements`.
+static func judge(check: String, p_runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	var found: String = problem_for(check, p_runner)
+	var hook: AcceptanceFrameHook = p_runner.frame_hook()
+	if hook != null and hook.results.has(check):
+		measurements.merge(of(check, p_runner).measured)
+	if found != "":
+		return [AcceptanceReport.RESULT_FAIL, found]
+	return [AcceptanceReport.RESULT_PASS, of(check, p_runner).summary + of(check, p_runner).unjudged]
 
 
 ## The base `check` opened; only after its frame work ran.
