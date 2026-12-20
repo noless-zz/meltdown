@@ -5,6 +5,7 @@ extends RefCounted
 ## a shield upgrade's card on the Workbench compares it with what is fitted
 ## and with the default ship. The pilot's own files are never touched.
 
+const StationPictures: GDScript = preload("res://tests/station_picture_checks.gd")
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
 const CHECK: GDScript = preload("res://acceptance/checks/workbench_compare_check.gd")
 const TreeView: GDScript = preload("res://tests/test_hub_tree_view.gd")
@@ -81,6 +82,8 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		if (measured.get("compare", []) as Array).is_empty() or str(measured.get("node", "")) == "":
 			problem = "the step measured %s" % measured
+		if problem == "":
+			problem = StationPictures.headless_problem(runner.reports[0].steps[0], ["card"] as Array[String])
 	for path: String in [CHECK.PROFILE_FILE, CHECK.FITTING_FILE]:
 		if FileAccess.file_exists(path):
 			problem = "the step left %s behind" % path

@@ -20,8 +20,10 @@ extends RefCounted
 ## from the seat. Before the mount, with the slot chosen and the weapon's row
 ## highlighted, the item list must keep to the template's picture side with
 ## the weapon's card in the card box and every row and strip at least
-## `min_target_deg` from the seat (#1669, `HubListMeasure`). One screenshot is
-## saved (skipped on a headless display).
+## `min_target_deg` from the seat (#1669, `HubListMeasure`). The bay is
+## photographed after a few drawn frames (#2717): the screen, its title and the
+## card's words must not be one flat colour in the picture
+## (`AcceptanceStationShot`); a headless display takes and judges none.
 ## Whether the picture reads well, and as one design with the Workbench, stays
 ## a headset check.
 ##
@@ -30,8 +32,7 @@ extends RefCounted
 ## (`AcceptanceStationCuesLook`).
 
 const CHECK: String = "fitting_look"
-const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
-const SHIP_CHECK: GDScript = preload("res://acceptance/checks/fitting_ship_check.gd")
+const SHOT_FOLDER: String = "fitting_ship"
 const PROFILE_FILE: String = "user://meltdown_acceptance_fitting_look_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_fitting_look_fitting.json"
 const SLOT: String = "primary[0]"
@@ -41,52 +42,45 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	_remove_scratch()
-	level_start.run.store = ProfileStore.new(PROFILE_FILE)
-	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
-	var verdict: Array = [AcceptanceReport.RESULT_FAIL, "the hub did not open"]
-	if hub.open_for(level_start.run):
-		var arrival: String = ROOM_CHECK.wait_for_arrival(main, hub)
-		verdict = _look(runner, step.id, hub, measurements) if arrival == "" \
-			else [AcceptanceReport.RESULT_FAIL, arrival]
-	if hub.is_open():
-		hub.close()
-	_remove_scratch()
-	return verdict
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
 
 
-static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, measurements: Dictionary) -> Array:
-	var main: Node = runner.main
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
+	base.run(frames, [_look.bind(base), _shoot.bind(base, step.id)] as Array[Callable])
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## The weapon built and mounted, and the bay's filled screen measured.
+static func _look(base: AcceptanceDrawnBase) -> String:
+	var main: Node = base.runner.main
+	var hub: HubWiring = base.hub
+	var measurements: Dictionary = base.measured
 	if hub.stations == null:
-		return [AcceptanceReport.RESULT_FAIL, "the hub opened on the flat panel, not the stations"]
+		return "the hub opened on the flat panel, not the stations"
 	var model: HubModel = hub.text.model
 	var weapon: String = AcceptanceCraftAndFitCheck.first_weapon(model)
 	if weapon == "" or not AcceptanceCraftAndFitCheck.press_row(main, hub, {"action": HubText.ACTION_CRAFT, "id": weapon}):
-		return [AcceptanceReport.RESULT_FAIL, AcceptanceCraftAndFitCheck.no_row(hub,
-			weapon if weapon != "" else "a weapon from the profile's bank")]
+		return AcceptanceCraftAndFitCheck.no_row(hub, weapon if weapon != "" else "a weapon from the profile's bank")
 	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, HubFitBay.STATION):
-		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the Fitting Bay into use"]
+		return "the stick and A did not take the Fitting Bay into use"
 	var fit: Dictionary = {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}
 	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubFitBay.ACTION_SLOT, "slot": SLOT}):
-		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not choose %s" % SLOT]
+		return "the stick and A did not choose %s" % SLOT
 	var listed: String = _list(main, hub, fit, model.tree.get_upgrade(weapon).display_name, measurements)
 	if listed != "":
-		return [AcceptanceReport.RESULT_FAIL, listed]
+		return listed
 	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, fit):
-		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not mount %s in %s" % [weapon, SLOT]]
+		return "the stick and A did not mount %s in %s" % [weapon, SLOT]
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
 	var view: HubFittingView = hub.stations.view(HubFitBay.STATION)
 	var picture: HubFittingPicture = HubFittingPicture.of(view)
 	if picture == null:
-		return [AcceptanceReport.RESULT_FAIL, "the Fitting Bay has no picture"]
+		return "the Fitting Bay has no picture"
 	measurements["picture_share"] = snappedf(picture.picture_share, 0.001)
 	measurements["min_picture_share"] = picture.min_picture_share()
 	measurements["hull_share"] = snappedf(picture.hull_share, 0.001)
@@ -107,13 +101,18 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 		if target < wanted:
 			problem = "a slot's pick target is %.2f° from the seat, the template asks %.2f°" % [target, wanted]
 	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, problem]
-	var cues: String = AcceptanceStationCuesLook.problem(runner.main, hub.stations, HubFitBay.STATION, measurements)  # #1663, both hands.
+		return problem
+	var cues: String = AcceptanceStationCuesLook.problem(main, hub.stations, HubFitBay.STATION, measurements)  # #1663, both hands.
 	if cues != "":
-		return [AcceptanceReport.RESULT_FAIL, cues]
-	measurements["screenshot"] = SHIP_CHECK._screenshot(runner, step_id, "picture")
-	return [AcceptanceReport.RESULT_PASS, "the ship covers %.2f of the picture side (at least %.2f asked), card %s" %
-		[picture.picture_share, picture.min_picture_share(), picture.card.words()]]
+		return cues
+	base.summary = "the ship covers %.2f of the picture side (at least %.2f asked), card %s" % [
+		picture.picture_share, picture.min_picture_share(), picture.card.words()]
+	return ""
+
+
+## Photographs the bay's picture; the problem with the picture, or "".
+static func _shoot(base: AcceptanceDrawnBase, step_id: String) -> String:
+	return AcceptanceStationShot.shoot(base, SHOT_FOLDER, "%s_picture.png" % step_id, HubFitBay.STATION, "ship")
 
 
 ## What is wrong with the item list once the stick is on row `want`, or "":
@@ -195,10 +194,3 @@ static func target_deg(view: HubFittingView, seat: Node, across: float) -> float
 		var at: Vector3 = HubScreenMeasure.from_seat(view.slot_nodes[slot], seat).origin
 		least = minf(least, HubScreenMeasure.angle_deg(across * minf(ship.x, ship.y), at.length()))
 	return least
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		for each: String in [path, SafeFileWrite.temp_path(path)]:
-			if FileAccess.file_exists(each):
-				DirAccess.remove_absolute(each)

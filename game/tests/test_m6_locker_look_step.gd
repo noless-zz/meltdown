@@ -6,6 +6,7 @@ extends RefCounted
 ## the selected component's card stands in the template's card box. The
 ## pilot's own files are never touched.
 
+const StationPictures: GDScript = preload("res://tests/station_picture_checks.gd")
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
 const CHECK: GDScript = preload("res://acceptance/checks/locker_look_check.gd")
 const Lists: GDScript = preload("res://tests/test_hub_template_lists.gd")
@@ -87,6 +88,8 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 		if (measured.get("card", []) as Array).size() != 3 or int(measured.get("tiles", 0)) < 1 \
 				or float(measured.get("target_deg", 0.0)) <= 0.0:
 			problem = "the step measured %s" % measured
+		if problem == "":
+			problem = StationPictures.headless_problem(runner.reports[0].steps[0], ["locker"] as Array[String])
 	for path: String in [CHECK.PROFILE_FILE, CHECK.FITTING_FILE]:
 		if FileAccess.file_exists(path):
 			problem = "the step left %s behind" % path

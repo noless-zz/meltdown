@@ -7,6 +7,7 @@ extends RefCounted
 ## item list keeps to the picture side with the weapon's card (#1669). The
 ## pilot's own files are never touched.
 
+const StationPictures: GDScript = preload("res://tests/station_picture_checks.gd")
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
 const CHECK: GDScript = preload("res://acceptance/checks/fitting_look_check.gd")
 const View: GDScript = preload("res://tests/test_hub_fitting_view.gd")
@@ -85,6 +86,8 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 				or (measured.get("card", []) as Array).is_empty() or float(measured.get("icon_deg", 0.0)) <= 0.0 \
 				or (measured.get("list_card", []) as Array).is_empty() or float(measured.get("list_target_deg", 0.0)) <= 0.0:
 			problem = "the step measured %s" % measured
+		if problem == "":
+			problem = StationPictures.headless_problem(runner.reports[0].steps[0], ["ship"] as Array[String])
 	for path: String in [CHECK.PROFILE_FILE, CHECK.FITTING_FILE]:
 		if FileAccess.file_exists(path):
 			problem = "the step left %s behind" % path
