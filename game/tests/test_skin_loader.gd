@@ -10,7 +10,7 @@ extends RefCounted
 const STORAGE: String = "user://skin_loader_tests/skins"
 const CHOICE_FILE: String = "user://skin_loader_tests/choice.json"
 const OLD: String = "retro"
-const NEW: String = "calm"
+const NEW: String = "winter_holiday"
 const TORN: String = "loader_torn"
 const TARGETS: Array[String] = [Skins.WALL_TARGET, Skins.COCKPIT_TARGET, Skins.BASE_WALLS_TARGET, Skins.ROBOTS_TARGET]
 
