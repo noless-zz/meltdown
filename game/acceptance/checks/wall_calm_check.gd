@@ -20,8 +20,9 @@ extends RefCounted
 ## Every run of one replay draws the same pictures (#2721): the parts that age
 ## by the engine's frame time, not the replay's ticks (the comfort vignette, the
 ## reactor's pulse, sparks, flashes, spinning pickups, particles), are held
-## still for the draw by `AcceptanceWallCalmStill`, and each pose is drawn once
-## before its pictures, so the first is not a frame the others are not.
+## still for the draw by `AcceptanceWallCalmStill`, the headlight is placed in
+## both poses, and each pose is drawn once before its pictures, so the first is
+## not a frame the others are not.
 ## It passes when in the flight pose the local contrast spread (as
 ## `wall_centres` measures it) of `after_fast` is below `before`'s, so less
 ## detail streams past in fast flight, and every `after` mean stays within
@@ -127,8 +128,11 @@ static func draw_looks(runner: AcceptanceRunner, scene: Dictionary, camera: Came
 			view.cull(to_level.origin, to_level.basis)
 		RenderingServer.camera_set_transform(camera.get_camera_rid(), global_pose)
 		AcceptanceEyeImage.pose_mirror(camera, global_pose)  # The eye mirror sees the same pose (#1935).
-		if lamp != null and pose != "flight":
-			RenderingServer.instance_set_transform(lamp.get_instance(), global_pose.translated_local(Vector3(0.0, -0.25, 0.0)))
+		if lamp != null:
+			# Placed in the flight pose too, where it stays where it is: left alone, the lamp lit the
+			# near walls about one run in seven far less than in the others.
+			var lamp_pose: Transform3D = lamp.global_transform if pose == "flight" else global_pose.translated_local(Vector3(0.0, -0.25, 0.0))
+			RenderingServer.instance_set_transform(lamp.get_instance(), lamp_pose)
 		RenderingServer.force_draw(true, 0.0)  # Not kept: the pose's first frame differed from run to run.
 		for look: String in LOOKS:
 			for index: int in materials.size():
