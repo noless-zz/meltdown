@@ -29,6 +29,9 @@ const PLAIN: Color = Color.WHITE
 const ROCK_STRETCH: Vector2 = Vector2(0.8, 1.15)
 ## How far each corner of a rock moves in or out, as a share of its size.
 const ROCK_ROUGH: Vector2 = Vector2(0.8, 1.1)
+## How far a heap's rocks reach; a hair inside the unit sphere, so rounding
+## never puts a corner outside it.
+const RUBBLE_REACH: float = 0.999
 ## The door panel's half depth and a rib's, as shares of the slab's thickness.
 const PANEL_HALF: float = 0.3
 const RIB_HALF: float = 0.4
@@ -51,8 +54,10 @@ const _ICO_FACES: Array[Vector3i] = [
 ]
 
 
-## A heap of `look["rubble_rocks"]` rocks inside the unit sphere, heap number
-## `variant`: the first rocks are the biggest, the rest fill round them.
+## A heap of `look["rubble_rocks"]` rocks filling the unit sphere, heap number
+## `variant`. The sphere is what stops the ship, so the rocks are spread evenly
+## over it and each is pushed out to it (#2713): a heap that stops short of its
+## sphere is a wall the pilot cannot see.
 static func rubble(look: Dictionary, variant: int) -> Dictionary:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 2564 + variant
@@ -61,17 +66,16 @@ static func rubble(look: Dictionary, variant: int) -> Dictionary:
 	var count: int = int(look["rubble_rocks"])
 	var smallest: float = float(look["rubble_rock_min"])
 	var biggest: float = float(look["rubble_rock_max"])
+	var press: float = float(look["rubble_press"])
+	var spin: Basis = _random_turn(rng)
 	for index: int in count:
-		var share: float = 1.0 - float(index) / float(maxi(count - 1, 1))
-		var size: float = lerpf(smallest, biggest, clampf(share * 0.7 + rng.randf() * 0.3, 0.0, 1.0))
+		# Golden-ratio steps mix big and small rocks all over the heap.
+		var size: float = lerpf(smallest, biggest, fposmod(float(index) * (_PHI - 1.0), 1.0))
 		var stretch: Vector3 = Vector3(rng.randf_range(ROCK_STRETCH.x, ROCK_STRETCH.y),
 			rng.randf_range(ROCK_STRETCH.x, ROCK_STRETCH.y), rng.randf_range(ROCK_STRETCH.x, ROCK_STRETCH.y))
-		var reach: float = size * ROCK_STRETCH.y * ROCK_ROUGH.y
-		var direction: Vector3 = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0),
-			rng.randf_range(-1.0, 1.0)).normalized()
-		var centre: Vector3 = direction * rng.randf_range(0.15, 1.0) * maxf(1.0 - reach, 0.0)
-		var turn: Basis = Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
-		rocks.append(_rock(st, rng, centre, turn, stretch * size))
+		var corners: Array[Vector3] = _rock_corners(rng, _random_turn(rng), stretch * size)
+		var direction: Vector3 = spin * _spread(index, count)
+		rocks.append(_rock(st, _pressed(corners, direction * (_distance_to_sphere(corners, direction) + press))))
 	return {"mesh": st.commit(), "parts": {"rocks": rocks}}
 
 
@@ -181,23 +185,62 @@ static func _triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outwa
 		_vertex(st, corner, normal, Vector2(corner.x, corner.y), color)
 
 
-## A rough rock: an icosahedron with each corner moved in or out, stretched by
-## `size`, turned by `turn` and set at `centre`. Returns its box.
-static func _rock(st: SurfaceTool, rng: RandomNumberGenerator, centre: Vector3, turn: Basis, size: Vector3) -> AABB:
+static func _random_turn(rng: RandomNumberGenerator) -> Basis:
+	return Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
+
+
+## Direction `index` of `count` spread evenly over the sphere (a Fibonacci spiral).
+static func _spread(index: int, count: int) -> Vector3:
+	var y: float = 1.0 - 2.0 * (float(index) + 0.5) / float(count)
+	var angle: float = TAU * _PHI * float(index)
+	var ring: float = sqrt(1.0 - y * y)
+	return Vector3(cos(angle) * ring, y, sin(angle) * ring)
+
+
+## How far along `direction` a rock's middle lies when the first of its
+## `corners` touches the sphere of radius `RUBBLE_REACH`.
+static func _distance_to_sphere(corners: Array[Vector3], direction: Vector3) -> float:
+	var distance: float = RUBBLE_REACH
+	for corner: Vector3 in corners:
+		var along: float = corner.dot(direction)
+		var room: float = along * along + RUBBLE_REACH * RUBBLE_REACH - corner.length_squared()
+		distance = minf(distance, sqrt(maxf(room, 0.0)) - along)
+	return distance
+
+
+## `corners` moved to `centre`, those outside the sphere pulled back onto it, so
+## a rock meets the sphere with a face instead of one corner.
+static func _pressed(corners: Array[Vector3], centre: Vector3) -> Array[Vector3]:
+	var placed: Array[Vector3] = []
+	for corner: Vector3 in corners:
+		placed.append((centre + corner).limit_length(RUBBLE_REACH))
+	return placed
+
+
+## The corners of a rough rock round its own middle: an icosahedron's, each
+## moved in or out, stretched by `size` and turned by `turn`.
+static func _rock_corners(rng: RandomNumberGenerator, turn: Basis, size: Vector3) -> Array[Vector3]:
 	var corners: Array[Vector3] = []
 	for base: Vector3 in [Vector3(-1, _PHI, 0), Vector3(1, _PHI, 0), Vector3(-1, -_PHI, 0), Vector3(1, -_PHI, 0),
 			Vector3(0, -1, _PHI), Vector3(0, 1, _PHI), Vector3(0, -1, -_PHI), Vector3(0, 1, -_PHI),
 			Vector3(_PHI, 0, -1), Vector3(_PHI, 0, 1), Vector3(-_PHI, 0, -1), Vector3(-_PHI, 0, 1)]:
 		var rough: Vector3 = base.normalized() * rng.randf_range(ROCK_ROUGH.x, ROCK_ROUGH.y)
-		corners.append(centre + turn * (rough * size))
+		corners.append(turn * (rough * size))
+	return corners
+
+
+## Adds the rock with these `corners`. Returns its box.
+static func _rock(st: SurfaceTool, corners: Array[Vector3]) -> AABB:
 	var box: AABB = AABB(corners[0], Vector3.ZERO)
+	var middle: Vector3 = Vector3.ZERO
 	for corner: Vector3 in corners:
 		box = box.expand(corner)
+		middle += corner / float(corners.size())
 	for face: Vector3i in _ICO_FACES:
 		var a: Vector3 = corners[face.x]
 		var b: Vector3 = corners[face.y]
 		var c: Vector3 = corners[face.z]
-		_triangle(st, a, b, c, (a + b + c) / 3.0 - centre, PLAIN)
+		_triangle(st, a, b, c, (a + b + c) / 3.0 - middle, PLAIN)
 	return box
 
 

@@ -164,7 +164,8 @@ func test_the_pieces_come_from_the_look_file() -> String:
 
 ## The new keys are checked like the others.
 func test_bad_shape_keys_are_rejected_naming_the_key() -> String:
-	var cases: Dictionary = {"rubble_rocks": 4, "fire_cards": 3.5, "fire_rise_hz": 3.0, "rubble_rock_max": 0.2}
+	var cases: Dictionary = {"rubble_rocks": 4, "fire_cards": 3.5, "fire_rise_hz": 3.0, "rubble_rock_max": 0.2,
+		"rubble_press": 0.5}
 	for key: String in cases:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DebrisLook.DEFAULT_FILE))
 		data[key] = cases[key]

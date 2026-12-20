@@ -16,6 +16,7 @@ extends RefCounted
 ##      "fire_flicker": 0..0.5,
 ##      "rubble_rocks": 5..16, "rubble_variants": 1..8,
 ##      "rubble_rock_min": 0.15..0.6, "rubble_rock_max": 0.2..0.8,
+##      "rubble_press": 0..0.4,
 ##      "slab_frame": 0.04..0.3, "slab_ribs": 0..6, "slab_stripes": 0..8,
 ##      "fire_cards": 3..8, "fire_rise_hz": 0..2.5, "max_draw_calls": 1..150}
 ##
@@ -39,7 +40,8 @@ extends RefCounted
 ## The shape keys (#2564) say what each hazard is built of, so a hazard reads as
 ## the thing it is without training (`HazardShapes`): a fallen rock is a heap of
 ## `rubble_rocks` rocks of `rubble_rock_min` to `rubble_rock_max` of its radius,
-## in `rubble_variants` shared heaps; a fallen slab or shut door is a panel in a
+## in `rubble_variants` shared heaps, each rock pushed `rubble_press` of the radius
+## past the sphere that stops the ship and cut back to it (#2713); a fallen slab or shut door is a panel in a
 ## frame `slab_frame` of its face wide, with `slab_ribs` ribs and `slab_stripes`
 ## diagonal warning stripes; a burning fire is `fire_cards` flame cards over a
 ## glowing bed, whose brightness climbs them `fire_rise_hz` times a second. The
@@ -72,6 +74,8 @@ const RANGES: Dictionary[String, Array] = {
 	"rubble_variants": [1.0, 8.0],
 	"rubble_rock_min": [0.15, 0.6],
 	"rubble_rock_max": [0.2, 0.8],
+	# Past this the rocks flatten against the sphere and the heap reads as a ball.
+	"rubble_press": [0.0, 0.4],
 	"slab_frame": [0.04, 0.3],
 	"slab_ribs": [0.0, 6.0],
 	"slab_stripes": [0.0, 8.0],
@@ -85,7 +89,7 @@ const WHOLE_KEYS: Array[String] = ["rubble_rocks", "rubble_variants", "slab_ribs
 	"fire_cards", "max_draw_calls"]
 ## The keys `HazardShapes` builds the meshes from.
 const SHAPE_KEYS: Array[String] = ["rubble_rocks", "rubble_variants", "rubble_rock_min", "rubble_rock_max",
-	"slab_frame", "slab_ribs", "slab_stripes", "fire_cards"]
+	"rubble_press", "slab_frame", "slab_ribs", "slab_stripes", "fire_cards"]
 ## The flicker's two waves, in cycles per second. Both stay under 3 Hz, the
 ## flash rate photosensitivity guidance warns about, and they never line up, so
 ## the glow wavers instead of pulsing.
@@ -113,10 +117,11 @@ const FALLBACK: Dictionary = {
 	"fire_energy": 2.0,
 	"fire_alpha": 0.4,
 	"fire_flicker": 0.2,
-	"rubble_rocks": 8.0,
+	"rubble_rocks": 15.0,
 	"rubble_variants": 4.0,
 	"rubble_rock_min": 0.3,
 	"rubble_rock_max": 0.55,
+	"rubble_press": 0.2,
 	"slab_frame": 0.1,
 	"slab_ribs": 3.0,
 	"slab_stripes": 5.0,
