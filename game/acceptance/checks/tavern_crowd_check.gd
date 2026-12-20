@@ -13,13 +13,24 @@ extends RefCounted
 ## in `COUNTS` are seated in turn, their roles taken in turn from the crowd
 ## file's, and each must show exactly that many figures; the tavern is saved
 ## as `<step id>_<count>.png` from a standing pilot's eye in front of its
-## doorway, as `base_layout` takes it. The run's own crew is seated again at
+## doorway, as `base_layout` takes it. The largest crew's clock then runs on by
+## `WALK_S` (#2789): some of its miners must have walked off, as data allows,
+## each shown once. The hall is pictured from above before and after, the same view, as
+## `<step id>_hall.png` and `<step id>_hall_walked.png`; the doorway shows too little of it.
+## The run's own crew is seated again at
 ## the end. A screenshot that cannot be taken is noted and never fails the
 ## step. Whether each miner reads as a person, and a full tavern as a crowd,
 ## stays human-checked in the headset.
 
 const CHECK: String = "tavern_crowd"
 const COUNTS: Array[int] = [0, 1, 5, 60]
+## How long the last crew is left to walk: longer than a walker's first stay.
+const WALK_S: float = 40.0
+## A walker has walked when he is farther than this from his own place.
+const WALKED_M: float = 1.0
+## The hall's pictures: the eye and what it looks at, [x, metres above the floor, z].
+const HALL_EYE: Vector3 = Vector3(-6.0, 5.0, -1.5)
+const HALL_TARGET: Vector3 = Vector3(-16.5, 0.0, -3.0)
 const PROFILE_FILE: String = "user://meltdown_acceptance_tavern_crowd_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_tavern_crowd_fitting.json"
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
@@ -76,8 +87,36 @@ static func judge_crowds(runner: AcceptanceRunner, step_id: String, room: HubRoo
 	for count: int in COUNTS:
 		if shown[str(count)] != count:
 			return [AcceptanceReport.RESULT_FAIL, "a crew of %d showed %d figures" % [count, shown[str(count)]]]
-	return [AcceptanceReport.RESULT_PASS, "crews of %s showed that many figures among %d places" %
-		[COUNTS, crowd.places.size()]]
+	var down: Vector3 = Vector3.DOWN * room.spec.eye_height
+	measurements["screenshot_hall"] = LAYOUT_CHECK._view(runner, room, "%s_hall" % step_id, HALL_EYE + down, HALL_TARGET + down)
+	var problem: String = _judge_walk(crowd, measurements)
+	measurements["screenshot_hall_walked"] = LAYOUT_CHECK._view(runner, room, "%s_hall_walked" % step_id,
+		HALL_EYE + down, HALL_TARGET + down)
+	if problem != "":
+		return [AcceptanceReport.RESULT_FAIL, problem]
+	return [AcceptanceReport.RESULT_PASS, "crews of %s showed that many figures among %d places, and %d miners walked off" %
+		[COUNTS, crowd.places.size(), measurements["walked"]]]
+
+
+## Lets the crew shown walk for `WALK_S` with the pilot in his seat; what is wrong, or "".
+static func _judge_walk(crowd: HubTavernCrowd, measurements: Dictionary) -> String:
+	var most_written: int = 0
+	for frame: int in roundi(WALK_S / ROOM_CHECK.FRAME):
+		most_written = maxi(most_written, crowd.advance(ROOM_CHECK.FRAME, Vector3.ZERO))
+	var walked: int = 0
+	for i: int in crowd.shown():
+		walked += 1 if crowd.transforms[i].origin.distance_to(crowd.placed(i).origin) > WALKED_M else 0
+	measurements["walkers"] = crowd.walkers.list.size()
+	measurements["walked"] = walked
+	measurements["walk_writes_in_a_frame"] = most_written
+	var drawn: int = crowd.multimesh.visible_instance_count + crowd.far.multimesh.visible_instance_count
+	if drawn != crowd.shown():
+		return "%d of %d miners are drawn after the walk" % [drawn, crowd.shown()]
+	if most_written > int(crowd.spec.standing["walk_writes_per_frame"]):
+		return "%d instances were written for walkers in a frame" % most_written
+	if walked == 0 and int(crowd.spec.standing["walkers"]) > 0:
+		return "no miner walked off in %.0f s" % WALK_S
+	return ""
 
 
 ## The tavern through its doorway from a standing eye in front of it.

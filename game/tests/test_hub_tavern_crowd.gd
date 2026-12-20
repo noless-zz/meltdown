@@ -10,7 +10,8 @@ const CROWD_FILE: String = "res://view/hub_tavern_crowd.json"
 const ROLES: Array[String] = ["surveyor", "shield_tech", "cargo_rigger", "reactor_hand"]
 const VIEW_SCRIPTS: Array[String] = ["res://view/hub_tavern_crowd.gd", "res://view/hub_tavern_crowd_spec.gd",
 	"res://view/hub_tavern_places.gd", "res://view/hub_tavern_groups.gd", "res://view/hub_tavern_figure_mesh.gd",
-	"res://view/hub_tavern_keep_clear.gd"]
+	"res://view/hub_tavern_keep_clear.gd", "res://view/hub_tavern_walkers.gd", "res://view/hub_tavern_walker.gd",
+	"res://view/hub_tavern_walk_floor.gd"]
 
 
 func _roles(count: int) -> Array[String]:

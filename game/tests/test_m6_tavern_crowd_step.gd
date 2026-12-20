@@ -3,7 +3,8 @@ extends RefCounted
 ## The m6 `tavern_crowd` step (#1769, part 2 of #1757; CRW-1, CRW-2, GFX-2,
 ## decision record 0005): a lost run opens the hub in the home base room, and
 ## crews of 0, 1, 5 and 60 miners each show exactly that many figures in the
-## tavern, pictured through its doorway. Headless, the pictures are noted as
+## tavern, pictured through its doorway; some of the sixty then walk, and the
+## hall is pictured before and after (#2789). Headless, the pictures are noted as
 ## skipped and never fail the step. `m6/perf.json` times the base with a
 ## profile that fills every place in the tavern (PRF-1, #2418), a full hall of
 ## 1000 since #2536.
@@ -33,6 +34,10 @@ func test_the_step_passes_and_notes_a_picture_per_crew() -> String:
 			elif DisplayServer.get_name() != "headless" and not (got.begins_with("skipped")
 					or got.ends_with("%s_%d.png" % [STEP_ID, count])):
 				problem = "the picture of %d was saved under another name: %s" % [count, got]
+		if problem == "" and int(measured.get("walked", 0)) < 1:
+			problem = "no miner walked: %s" % measured
+		if problem == "" and not (measured.has("screenshot_hall") and measured.has("screenshot_hall_walked")):
+			problem = "the hall is not pictured before and after the walk"
 		var hub: HubWiring = runner.main.get("hub") as HubWiring
 		if problem == "" and hub.is_open():
 			problem = "the check left the hub open"

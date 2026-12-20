@@ -19,14 +19,23 @@ extends RefCounted
 ##   `open_to_m`, are in line, which the order of the groups avoids.
 ## - `edge_m`, `prop_clear_m`, `seat_clear_m`: the least from a miner's middle to a
 ##   wall, to a piece whose id starts with one of `keep_off`, and to a taken seat.
+## - `walkers`: the most miners that walk from group to group (#2789,
+##   `HubTavernWalkers`), 0 for none; `walker_one_in`: one in this many standing
+##   miners walks, up to that. `walk_speed_m_s` and `walk_turn_deg_s` are how fast one
+##   walks and turns, `walk_stay_s` the shortest and longest he stays at a group.
+## - `walk_pilot_clear_m`: no walker comes nearer to the pilot than this.
+## - `walk_writes_per_frame`: the most instances the walkers write in a frame, beside
+##   the hall's `instances_per_frame`; at least `walkers`, as each moves every frame.
 ##
 ## The kept-clear keys are said in `HubTavernCrowdSpec`.
 
 const KEYS: Array[String] = ["floor_areas", "group_sizes", "group_spacing_m", "group_radius_m", "group_jitter_deg", "apart_m",
 	"open_to_m", "turn", "lane_m", "edge_m", "prop_clear_m", "seat_clear_m", "keep_clear_m", "path_width_m", "path_length_m",
-	"stations_file", "keep_off", "yaw_jitter_deg", "height_jitter"]
+	"stations_file", "keep_off", "yaw_jitter_deg", "height_jitter",
+	"walkers", "walker_one_in", "walk_speed_m_s", "walk_stay_s", "walk_turn_deg_s", "walk_pilot_clear_m", "walk_writes_per_frame"]
 const NUMBERS: Array[String] = ["group_spacing_m", "group_radius_m", "group_jitter_deg", "apart_m", "turn", "lane_m", "edge_m",
-	"prop_clear_m", "seat_clear_m", "keep_clear_m", "path_width_m", "path_length_m", "yaw_jitter_deg", "height_jitter"]
+	"prop_clear_m", "seat_clear_m", "keep_clear_m", "path_width_m", "path_length_m", "yaw_jitter_deg", "height_jitter",
+	"walkers", "walker_one_in", "walk_speed_m_s", "walk_turn_deg_s", "walk_pilot_clear_m", "walk_writes_per_frame"]
 
 
 ## Reads `raw` into `standing`, numbers as floats and points as Vector2; returns
@@ -40,6 +49,11 @@ static func read(raw: Variant, standing: Dictionary) -> String:
 		if problem != "":
 			return problem
 		standing[key] = float(raw[key])
+	if int(standing["walk_writes_per_frame"]) < int(standing["walkers"]):
+		return "\"standing.walk_writes_per_frame\" must be at least standing.walkers: each walker moves every frame"
+	problem = _read_stay(raw["walk_stay_s"], standing)
+	if problem != "":
+		return problem
 	var open_to: Variant = HubTavernCrowdSpec._point(raw["open_to_m"], "standing.open_to_m")
 	if open_to is String:
 		return open_to
@@ -63,4 +77,17 @@ static func read(raw: Variant, standing: Dictionary) -> String:
 	if typeof(raw["floor_areas"]) != TYPE_ARRAY or (raw["floor_areas"] as Array).is_empty():
 		return "\"standing.floor_areas\" must be a list of floor area ids"
 	standing["floor_areas"] = (raw["floor_areas"] as Array).map(func(id: Variant) -> String: return str(id))
+	return ""
+
+
+static func _read_stay(raw: Variant, standing: Dictionary) -> String:
+	if typeof(raw) != TYPE_ARRAY or (raw as Array).size() != 2:
+		return "\"standing.walk_stay_s\" must be [shortest, longest]"
+	for value: Variant in raw:
+		var problem: String = MinerLook.check_number("standing.walk_stay_s", value, HubTavernCrowdSpec.RANGES["walk_stay_s"])
+		if problem != "":
+			return problem
+	if float(raw[0]) > float(raw[1]):
+		return "\"standing.walk_stay_s\" must give the shortest stay first"
+	standing["stay"] = Vector2(float(raw[0]), float(raw[1]))
 	return ""
