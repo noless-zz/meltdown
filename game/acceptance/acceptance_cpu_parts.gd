@@ -17,6 +17,9 @@ extends RefCounted
 ## how long it takes (decision record 0005). Off the headset the frame_budget
 ## check is skipped, so the draw calls sampled here are the only ones there.
 ## Nothing here writes simulation state: the marks only read the clock.
+##
+## On a headless display nothing is drawn and no frame is sampled, unless the launch switch of
+## `AcceptanceHeadlessParts` is given (#2720).
 
 const PART_TICK: String = "sim_tick"
 const PART_ROBOTS: String = "robots"
@@ -65,6 +68,9 @@ var view_parts: AcceptanceViewParts = AcceptanceViewParts.new()
 ## Each measured frame as a row, for the over-budget lines (#1953).
 var over_budget: AcceptanceOverBudgetLog = AcceptanceOverBudgetLog.load_file()
 
+## Ends the frames where none are drawn, when the launch switch asks for it, or null (#2720).
+var headless: AcceptanceHeadlessParts = null
+
 var _main: Node = null
 var _seen_seconds: float = 0.0
 var _seen_frames: int = 0
@@ -92,11 +98,21 @@ func begin(main: Node) -> void:
 	_attach()
 	ViewPartTimes.set_enabled(true)
 	var tree: SceneTree = main.get_tree() if main != null and main.is_inside_tree() else null
-	if tree == null or _listening:
+	if tree != null:
+		listen(tree)
+
+
+## Starts timing `tree`'s frames; tests pass a tree of their own.
+func listen(tree: SceneTree) -> void:
+	if _listening:
 		return
 	tree.process_frame.connect(_times.begin_process)
-	_edges.attach(tree)
-	RenderingServer.frame_pre_draw.connect(_frame_drawn)
+	if headless != null:
+		headless.start(_frame_drawn)
+		_edges.attach(tree, headless.scripts_done.bind(tree))
+	else:
+		_edges.attach(tree)
+		RenderingServer.frame_pre_draw.connect(_frame_drawn)
 	_viewport = tree.root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_viewport, true)
 	_listening = true
@@ -108,10 +124,14 @@ func add_frame(frame_seconds: float) -> void:
 	_attach()  # A level switch builds a new simulation.
 	if not frame_seconds > 0.0 or _seen_seconds >= settle_seconds + measure_seconds:
 		return
-	_seen_seconds += frame_seconds
+	# Headless, every run samples the same ticks, however long its frames are.
+	_seen_seconds += frame_seconds if headless == null else ShipState.TICK_DT
 	_seen_frames += 1
 	var counted: Array = over_budget.read_counters()  # Every frame, so a measured frame's counts are its own.
 	if _seen_seconds <= settle_seconds or _last.is_empty():
+		return
+	if headless != null:  # Nothing is drawn, and no frame is held against a limit.
+		add(_last[1], _last[2], _last[0], 0.0, _last_views)
 		return
 	var draw_ms: float = 0.0
 	if _viewport.is_valid():
@@ -155,6 +175,8 @@ func end() -> void:
 			tree.process_frame.disconnect(_times.begin_process)
 		if RenderingServer.frame_pre_draw.is_connected(_frame_drawn):
 			RenderingServer.frame_pre_draw.disconnect(_frame_drawn)
+		if headless != null:
+			headless.stop()
 		_listening = false
 	_main = null
 
@@ -185,6 +207,9 @@ func report(measurements: Dictionary) -> String:
 		measurements["%s_max" % DRAW_CALLS_KEY] = draw_calls.max()
 		summary += "; draw calls p95 %d" % int(percentile(draw_calls, 0.95))
 	summary += "; " + view_parts.report(measurements)
+	if headless != null:
+		measurements[AcceptanceHeadlessParts.MEASUREMENT_KEY] = AcceptanceHeadlessParts.NOTE
+		summary = "%s: %s" % [AcceptanceHeadlessParts.NOTE, summary]
 	measurements["cpu_parts_summary"] = summary
 	return summary
 

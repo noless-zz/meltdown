@@ -24,6 +24,8 @@ const LAST: int = RenderScaler.PROCESS_LAST + 1
 class Edge:
 	extends Node
 	var is_first: bool = false
+	## Called after the last script, when set (#2720).
+	var scripts_done: Callable = Callable()
 
 	func _init(p_is_first: bool) -> void:
 		is_first = p_is_first
@@ -34,18 +36,22 @@ class Edge:
 			ViewPartTimes.lap(BEFORE)
 		else:
 			ViewPartTimes.begin()
+			if scripts_done.is_valid():
+				scripts_done.call()
 
 
 var _nodes: Array[Edge] = []
 
 
-## Starts marking `tree`'s frames.
-func attach(tree: SceneTree) -> void:
+## Starts marking `tree`'s frames. `scripts_done`, when given, is called after each frame's
+## last script; a headless step ends its frame from there (`AcceptanceHeadlessParts`).
+func attach(tree: SceneTree, scripts_done: Callable = Callable()) -> void:
 	if not _nodes.is_empty():
 		return
 	tree.process_frame.connect(ViewPartTimes.begin)
 	for is_first: bool in [true, false]:
 		var edge: Edge = Edge.new(is_first)
+		edge.scripts_done = scripts_done
 		tree.root.add_child(edge)
 		_nodes.append(edge)
 
@@ -61,5 +67,6 @@ func detach(tree: SceneTree) -> void:
 		tree.process_frame.disconnect(ViewPartTimes.begin)
 	for edge: Edge in _nodes:
 		if is_instance_valid(edge):
+			edge.scripts_done = Callable()  # It may still run once before it is freed.
 			edge.queue_free()
 	_nodes.clear()
