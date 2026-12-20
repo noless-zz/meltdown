@@ -4,9 +4,9 @@ extends RefCounted
 ## #2214; DEV-6, DEV-7, ARC-4). `OPEN_CHECKS` is every headset check still open
 ## for G6, by source: an item of the Planner's "headset checks" comments on gate
 ## #1304 (3 to 10 Dec, the 1 Dec check for #1645, the 4 Dec evening shaping, and
-## those of 17 and 18 Dec that #2646 names) or an open `playtest` parent whose parts have merged. Each maps to
-## the step id that covers it, or to "dropped: <reason>". The same table is in
-## the pull request body.
+## those of 17 and 18 Dec that #2646 names), a check in #2712's tables, or an open
+## `playtest` parent whose parts have merged. Each maps to the step id that
+## covers it, or to "dropped: <reason>". The same table is in the pull request body.
 
 const NameCheck := preload("res://tests/name_check.gd")
 const PATH: String = "res://data/checklists/g6.json"
@@ -103,6 +103,26 @@ const OPEN_CHECKS: Dictionary[String, String] = {
 	"#1304 18 Dec: #2589 the Logbook billboard reads from the seat": "station_opening",
 	"#1304 18 Dec: #2548 a spoken remark during a run": "remark",
 	"#1304 18 Dec: #1614 dynamic resolution softens, never zooms": "render_scale",
+	"#2712: #2368 places told apart by colour": "mine_places",
+	"#2712: #2368 rings show a tunnel's run": "mine_places",
+	"#2712: #2368 the mine still feels dark": "mine_places",
+	"#2712: #2656 moving shaft pictures help, do not distract from the lines, still on preset 1": "shaft_cards",
+	"#2712: #2648 heading and roll read at a glance from the ship marker": "map_place",
+	"#2712: #2661 with a pack on, rock outcrops and girders told apart": "skin_mine_walls",
+	"#2712: #2658 with a pack on, the hangar behind the exit iris is the base's ship": "skin_same_ship",
+	"#2712: #2659 with a pack on, the dig, the dock and the end screens are the base's ship": "skin_same_ship",
+	"#2712: #2546 the hangar door's Random card": "hangar_door_random",
+	"#2712: #2563 a robot's drop bursts out, settles apart, none in rock": "drop_burst",
+	"#2712: #2530 the Crew station's sign is found and says what is there": "crew_station_sign",
+	"#2712: #2681 pillars one piece, meeting the rim cleanly, on presets 1 and 2": "cockpit",
+	"#2712: #2621 a wall at the glass is darker and still reads as a wall": "wall_at_glass",
+	"#2712: #2724 the pointed shaft card reads cleanly, its name on one line": "shaft_cards",
+	"#2712: #2751 the hall lived in, not packed, ranks read walking through": "tavern_hall",
+	"#2712: #2730 the first flight test's dark tunnel shows its walls and its run": "test_tunnel",
+	"#2712: #2725 with a pack on, launching looks like leaving the same ship": "skin_same_ship",
+	"#2712: #2771 the five packs in the build, each by name": "skin_packs_built_in",
+	"#2712: #2771 high_vis and calm at speed in a tunnel": "skin_packs_speed",
+	"#2712: #2758 / #734 foveation level 1, then 3 dynamic, a minute each, no flat colour": "foveation",
 }
 
 ## Steps kept from the 30 Nov list (#1541) under their ids, so marks already
@@ -210,6 +230,18 @@ func test_the_steps_for_the_remark_and_the_render_scale_are_there() -> String:
 	for id: String in ["remark", "render_scale"]:
 		if g6.step(id) == null:
 			return "g6.json has no %s step" % id
+	return ""
+
+
+## The packs in the build are asked by name (#2712), so a pack added or renamed
+## later shows here as a step to update.
+func test_the_built_in_packs_are_asked_by_name() -> String:
+	var step: ChecklistStep = _g6().step("skin_packs_built_in")
+	if step == null:
+		return "g6.json has no skin_packs_built_in step"
+	for id: String in DirAccess.get_directories_at("res://data/skins"):
+		if id != "default" and not step.do_text.contains(id):
+			return "skin_packs_built_in does not name the pack %s" % id
 	return ""
 
 
