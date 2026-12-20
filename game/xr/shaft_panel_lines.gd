@@ -28,6 +28,10 @@ extends RefCounted
 ##   weight. A level with no shaft drops unweighted, as equal weights would.
 ##
 ## The change is rounded to a whole percent; 0 reads as `usual`.
+##
+## The words are short so the letters can be large (#2785): a line must reach
+## #1359's 0.9 degrees from the seat on an outer card and still fit its card on
+## one line, "more rare finds +80%" being the widest a shipped shaft gives.
 
 const KEYS: Array[String] = ["rows", "worse_color", "better_color", "usual_color", "key_text", "font_size"]
 const ROW_KEYS: Array[String] = ["source", "more", "fewer", "usual", "more_is"]
@@ -41,18 +45,18 @@ const RARE_TIER: int = 3
 ## Used when the file is missing or rejected; matches the shipped file.
 const FALLBACK: Dictionary = {
 	"rows": [
-		{"source": "robots", "more": "more robots (+{percent}%)", "fewer": "fewer robots (-{percent}%)",
+		{"source": "robots", "more": "more robots +{percent}%", "fewer": "fewer robots -{percent}%",
 			"usual": "usual robots", "more_is": "worse"},
-		{"source": "alarm", "more": "alarm rises {percent}% faster", "fewer": "alarm rises {percent}% slower",
-			"usual": "alarm rises as usual", "more_is": "worse"},
-		{"source": "finds", "more": "more rare components (+{percent}%)",
-			"fewer": "fewer rare components (-{percent}%)", "usual": "usual rare components", "more_is": "better"},
+		{"source": "alarm", "more": "faster alarm +{percent}%", "fewer": "slower alarm -{percent}%",
+			"usual": "usual alarm", "more_is": "worse"},
+		{"source": "finds", "more": "more rare finds +{percent}%", "fewer": "fewer rare finds -{percent}%",
+			"usual": "usual rare finds", "more_is": "better"},
 	],
 	"worse_color": Color(1.0, 0.7, 0.2),
 	"better_color": Color(0.35, 1.0, 0.45),
 	"usual_color": Color(0.62, 0.64, 0.68),
-	"key_text": "Rare components craft the higher upgrades.",
-	"font_size": 23.0,
+	"key_text": "Rare finds craft the higher upgrades.",
+	"font_size": 37.0,
 }
 
 
