@@ -19,11 +19,20 @@ extends RefCounted
 ## The miner's badge number and rank (`HubTavernRanks`) reach the shader in its
 ## instance's custom alpha beside the seat height (`pack`), because the role
 ## colour fills the other three channels and a seat is never more than a metre high.
+## So do the miner's own moment, which keeps him out of step with his neighbours, and
+## a walker's stride (`HubTavernGait.code`), below a seat height of 0 (#2790). The
+## largest number is below 2048, where the instance's 32-bit float still holds
+## every stride exactly and a seat to a tenth of a millimetre.
 
 ## A seat height is below half of this, so the two never mix in `pack`.
 const STRIDE: float = 2.0
 ## A badge's number is below this, so badge and rank never mix in `pack` either.
 const RANK_STRIDE: int = 8
+## A rank is below `RANK_STRIDE` too; above it come this many moments.
+const MOMENTS: int = 16
+const MOMENT_STRIDE: int = RANK_STRIDE * RANK_STRIDE
+## Strides in a metre below the seat: all of `HubTavernGait.CODES` fit in the half metre there is.
+const GAIT_STRIDE: int = HubTavernGait.CODES * 2
 const MAX_PIECES: int = 4
 ## The badges' part: the upper body, so a seated miner's badge sits on its chest.
 const PART: int = 0
@@ -66,9 +75,11 @@ func number(role: String) -> int:
 	return order.find(role) + 1
 
 
-## A seat height, a badge number and a rank in one float, for the instance's custom alpha.
-static func pack(seat: float, badge: int, rank: int = 0) -> float:
-	return seat + STRIDE * float(badge + RANK_STRIDE * rank)
+## A seat height, a badge number, a rank, a moment below `MOMENTS` and the stride of one
+## who walks (and so has no seat) in one float, for the instance's custom alpha.
+static func pack(seat: float, badge: int, rank: int = 0, moment: int = 0, gait: int = 0) -> float:
+	var height: float = seat if gait == 0 else -float(gait) / float(GAIT_STRIDE)
+	return height + STRIDE * float(badge + RANK_STRIDE * rank + MOMENT_STRIDE * moment)
 
 
 ## The badge number `pack` put in `packed`; the shader reads it the same way.
@@ -79,12 +90,22 @@ static func badge_of(packed: float) -> int:
 ## The rank `pack` put in `packed`.
 static func rank_of(packed: float) -> int:
 	@warning_ignore("integer_division")
-	return _marks(packed) / RANK_STRIDE
+	return _marks(packed) / RANK_STRIDE % RANK_STRIDE
+
+
+static func moment_of(packed: float) -> int:
+	@warning_ignore("integer_division")
+	return _marks(packed) / MOMENT_STRIDE
+
+
+## The stride `pack` put in `packed`, 0 for one who does not walk.
+static func gait_of(packed: float) -> int:
+	return maxi(0, roundi((STRIDE * float(_marks(packed)) - packed) * float(GAIT_STRIDE)))
 
 
 ## The seat height `pack` put in `packed`.
 static func seat_of(packed: float) -> float:
-	return packed - STRIDE * float(_marks(packed))
+	return maxf(0.0, packed - STRIDE * float(_marks(packed)))
 
 
 static func _marks(packed: float) -> int:

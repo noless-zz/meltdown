@@ -92,12 +92,15 @@ func plan(crowd: HubTavernCrowd) -> void:
 			_list(place, -1)
 
 
-## Draws `place`'s miner where `crowd` has him now; one not drawn yet is written there in his turn.
+## Draws `place`'s miner where `crowd` has him now and as he strides; one not drawn yet is written so in his turn.
 func move(crowd: HubTavernCrowd, place: int) -> void:
 	if sides[place] == Side.NONE:
 		return
 	var many: MultiMesh = crowd.multimesh if sides[place] == Side.NEAR else crowd.far.multimesh
 	many.set_instance_transform(slots[place], crowd.transforms[place])
+	if looks[place] != crowd.customs[place]:
+		many.set_instance_custom_data(slots[place], crowd.customs[place])
+		looks[place] = crowd.customs[place]
 	moved_total += 1
 
 
