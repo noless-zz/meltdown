@@ -27,7 +27,7 @@
 				{
 					"id": "tavern_miners",
 					"do": "After a run with rescues, look into the tavern, then walk in (presets 2 to 4).",
-					"look_for": "Each miner a person, role and rank clear at a glance. Some walk, feet not sliding, never into anything or at you; none looks nervous. Nobody looks cut out, pops, or crowds the seat, a station or the doorway."
+					"look_for": "Each miner a person, role and rank clear at a glance. Some walk, feet not sliding, never into anything or at you. Nobody looks nervous or cut out, pops, or crowds the seat, a station or the doorway."
 				},
 				{
 					"id": "station_opening",
