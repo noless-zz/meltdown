@@ -23,6 +23,8 @@ const SHIELD_KEY: String = "max_shield"
 const SALVAGE_STAT: String = "salvage_slots"
 ## Benefit stat that adds seconds to the meltdown countdown.
 const MELTDOWN_STAT: String = "meltdown_seconds"
+## Every key of a whole crew entry, the only shape `_count` takes its short way for.
+const ENTRY_KEYS: Array[String] = [Profile.CREW_ID, Profile.CREW_ROLE, Profile.CREW_RANK]
 
 
 ## Stat to summed amount for the profile's crew, each clamped to its cap in
@@ -38,19 +40,26 @@ static func totals(profile: Profile, roles: CrewRoles, problems: Array[String] =
 	if profile == null:
 		problems.append("no profile to read")
 		return {}
-	var reason: String = CrewRoster.check(profile, roles)
-	if reason != "":
-		problems.append(reason)
 	var known: CrewRanks = ranks if ranks != null else CrewRanks.shipped()
+	# Miners by role and rank, `top` places a role. Ranks above the highest known one
+	# share its place, because `CrewRanks.scaled` gives them the same amount.
+	var top: int = maxi(known.count(), 1)
+	var counts: PackedInt32Array = PackedInt32Array()
+	counts.resize(roles.ids.size() * top)
+	if not _count(profile.crew, roles, top, counts):
+		var reason: String = CrewRoster.check(profile, roles)
+		if reason != "":
+			problems.append(reason)
 	if known.error != "":
 		problems.append("crew ranks add nothing: %s" % known.error)
 	var sums: Dictionary[String, int] = {}  # In hundredths, rounded once at the end.
-	for entry: Variant in profile.crew:
-		var role: String = _role_of(entry)
-		if not roles.has_role(role):
+	for i: int in counts.size():
+		if counts[i] == 0:
 			continue
+		@warning_ignore("integer_division")
+		var role: String = roles.ids[i / top]
 		var stat: String = roles.benefit_stat(role)
-		sums[stat] = sums.get(stat, 0) + known.scaled(roles.benefit_amount(role), Profile.rank_of(entry))
+		sums[stat] = sums.get(stat, 0) + counts[i] * known.scaled(roles.benefit_amount(role), i % top + 1)
 	var stats: Array[String] = []
 	stats.assign(sums.keys())
 	stats.sort()
@@ -78,6 +87,34 @@ static func apply_to_ship(ship_data: Dictionary, crew_totals: Dictionary) -> Dic
 ## a value core refuses comes back with `error` set and is not installed.
 static func bonus(crew_totals: Dictionary) -> CrewBonus:
 	return CrewBonus.of(int(crew_totals.get(SALVAGE_STAT, 0)), int(crew_totals.get(MELTDOWN_STAT, 0)))
+
+
+## Adds each miner with a known role to `counts` (see `totals`). True when every
+## entry was seen to be one `CrewRoster.check` accepts; false when only `check`
+## can tell. The base counts 1000 miners in the frame it opens (#2727, PRF-2), so
+## the walk asks of an entry only what a whole one needs and leaves naming what is
+## wrong to `check`, which alone takes several times as long as this walk.
+static func _count(crew: Array[Dictionary], roles: CrewRoles, top: int, counts: PackedInt32Array) -> bool:
+	var places: Dictionary = {}  # Role to where its rank 1 is counted. Untyped, so a bad role may be asked for.
+	for i: int in roles.ids.size():
+		places[roles.ids[i]] = i * top
+	var seen: Dictionary = {}
+	var whole: bool = true
+	for member: Dictionary in crew:
+		if member.size() == ENTRY_KEYS.size() and member.has_all(ENTRY_KEYS):
+			var id: Variant = member[Profile.CREW_ID]
+			var role: Variant = member[Profile.CREW_ROLE]
+			var rank: Variant = member[Profile.CREW_RANK]
+			var place: int = places.get(role, -1)
+			if place >= 0 and role is String and id is String and rank is int and rank >= 1:
+				seen[id] = true
+				counts[place + mini(rank, top) - 1] += 1
+				continue
+		whole = false
+		var named: String = _role_of(member)
+		if places.has(named):
+			counts[places[named] + clampi(Profile.rank_of(member), 1, top) - 1] += 1
+	return whole and seen.size() == crew.size() and not seen.has("")
 
 
 ## Role id of a crew entry, or "" when the entry has none.
