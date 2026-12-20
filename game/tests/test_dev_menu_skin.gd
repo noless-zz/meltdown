@@ -2,8 +2,8 @@ extends RefCounted
 
 ## The dev menu's Skin entry (#1726, SKN-4, SKN-3, ARC-3, decision record
 ## 0014), driven through `DevMenuModel.press` as the controllers would: the
-## list is `Skins.available()` with `default` first, a usable pack is applied
-## at once and saved on this device, and a refused pack is listed with its
+## list is `Skins.available()` with `default` first, a usable pack is put in
+## use once it has loaded (#2784) and saved on this device, and a refused pack is listed with its
 ## reason and cannot be chosen. Each test points `SkinRoots.storage` and the
 ## choice file at scratch paths, and puts them and `default` back.
 
@@ -121,7 +121,7 @@ func test_the_list_is_the_available_packs_with_default_first() -> String:
 	return ""
 
 
-func test_choosing_a_pack_applies_it_at_once_and_keeps_it() -> String:
+func test_choosing_a_pack_puts_it_in_use_and_keeps_it() -> String:
 	_setup()
 	var wall: ShaderMaterial = LevelLookMaterials.wall_material(LevelLook.FALLBACK, LevelLook.FALLBACK["wall_color"])
 	var entry: DevMenuSkin = _entry()
@@ -135,6 +135,11 @@ func test_choosing_a_pack_applies_it_at_once_and_keeps_it() -> String:
 	if problem == "":
 		entry.choose(result)
 		entry.follow(model)
+		if not model.value_text(DevMenuSpec.KIND_SKIN).contains(model.spec.skin_loading_text):
+			problem = "the chosen pack is not marked as loading: %s" % model.value_text(DevMenuSpec.KIND_SKIN)
+		SkinLoadWait.until_done(entry)
+		entry.follow(model)
+	if problem == "":
 		var drawn: Texture2D = wall.get_shader_parameter("skin_albedo")
 		if Skins.active_id() != GOOD or drawn == null or drawn != Skins.texture(SLOT):
 			problem = "after %s, %s is in use and the wall draws %s" % [result, Skins.active_id(), drawn]
@@ -175,16 +180,17 @@ func test_a_refused_pack_is_listed_with_its_reason_and_cannot_be_chosen() -> Str
 
 func test_the_choice_is_a_view_setting_on_this_device() -> String:
 	_setup()
-	var store: SkinChoice = SkinChoice.new(CHOICE_FILE)
-	var reason: String = store.choose(GOOD)
+	var entry: DevMenuSkin = _entry()
+	entry.choose(SkinChoice.PREFIX + GOOD)
+	var waited: String = SkinLoadWait.until_done(entry)
 	var saved: String = FileAccess.get_file_as_string(CHOICE_FILE)
 	var profile_untouched: bool = not saved.is_empty() and SkinChoice.DEFAULT_PATH != ProfileStore.DEFAULT_PATH
 	_write(CHOICE_FILE, "[1]")
 	var broken: SkinChoice = SkinChoice.new(CHOICE_FILE)
 	var after_broken: String = broken.saved()
 	_restore()
-	if reason != "" or JSON.parse_string(saved) != {SkinChoice.FIELD: GOOD}:
-		return "choosing %s gave \"%s\" and saved %s" % [GOOD, reason, saved]
+	if waited != "" or JSON.parse_string(saved) != {SkinChoice.FIELD: GOOD}:
+		return "choosing %s gave \"%s\" and saved %s" % [GOOD, waited, saved]
 	if not profile_untouched or not SkinChoice.DEFAULT_PATH.begins_with("user://"):
 		return "the choice is not kept in its own file on the device: %s" % SkinChoice.DEFAULT_PATH
 	if after_broken != Skins.DEFAULT_ID or broken.warnings.size() != 1:

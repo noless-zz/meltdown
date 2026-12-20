@@ -9,7 +9,8 @@ extends RefCounted
 ## `map_cockpit_text` and `map_fixed_text` / `map_follows_text`.
 ## The `render_scale` entry shows the render scale; read-only (#1417).
 ## The `skin` entry (#1726, SKN-4) lists the skin packs: a refused one shows
-## `skin_refused_text` after its id, the pack in use `skin_in_use_text`.
+## `skin_refused_text` after its id, the pack in use `skin_in_use_text`,
+## one still being read `skin_loading_text` (#2784).
 ## The `rock_soften` entry (#2274) switches `WallDetailFade.rock_soften_on`, a
 ## test for the owner: off by default and in no comfort preset. It shows the
 ## break entry's On / Off words.
@@ -28,4 +29,5 @@ const TEXTS: Dictionary[String, String] = {
 	"map_follows_text": "follows ship",
 	"skin_refused_text": "(refused)",
 	"skin_in_use_text": "(in use)",
+	"skin_loading_text": "(loading)",
 }

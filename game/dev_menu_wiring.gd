@@ -153,6 +153,8 @@ func read(values: Dictionary, now: float = MenuTap.steady_seconds()) -> Dictiona
 	values = trigger.read(values, where.screen(is_open(), _top.checklist.page_shown()))
 	_top.step(_update)
 	_mine.advance(now, hub_is_open())
+	for entry: DevMenuEntry in entries:
+		entry.step()  # A skin pack loads on when the menu closes (#2784).
 	var tapped: bool = _top.tap_left(tap.feed(ResetHold.is_held(values), now), _update)
 	ignored_tap = tapped and blocked()
 	if menu == null:

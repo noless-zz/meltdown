@@ -13,6 +13,9 @@ extends RefCounted
 ## `default`; an unreadable one gives `default` with one warning. A saved pack
 ## that is refused at start (deleted, broken, over budget) leaves `default`
 ## in use as `Skins.apply` does (SKN-3), and the file is left as it is.
+##
+## At the start the saved pack is read in one go, as nothing is shown yet. A
+## pack chosen later loads away from the main thread (`SkinLoader`, #2784).
 
 const DEFAULT_PATH: String = "user://meltdown_skin_choice.json"
 const FIELD: String = "skin"
@@ -24,6 +27,7 @@ const LOG_PREFIX: String = "Meltdown: skin"
 var warnings: PackedStringArray = PackedStringArray()
 
 var _path: String
+var _loader: SkinLoader = SkinLoader.new()
 
 
 func _init(path: String = DEFAULT_PATH) -> void:
@@ -50,13 +54,25 @@ func start() -> String:
 	return Skins.apply(id) if id != Skins.DEFAULT_ID else ""
 
 
-## Puts pack `id` in use at once and, when it was taken, saves it. Returns ""
-## or the reason it was refused (`default` is then in use, nothing saved).
-func choose(id: String) -> String:
-	var reason: String = Skins.apply(id)
-	if reason == "":
-		_save(id)
-	return reason
+## Begins loading pack `id`; the pack in use stays until `step` puts it on. A
+## pack still loading is dropped: the last choice wins.
+func choose(id: String) -> void:
+	_loader.start(id)
+
+
+## The pack chosen and still loading, "" for none.
+func loading() -> String:
+	return _loader.wanted
+
+
+## Once a frame. Returns {} while nothing has come in; in the frame the chosen
+## pack goes on, {"id", "reason": ""} and the choice is saved; when it is
+## refused, its reason: the pack in use then stays and nothing is saved.
+func step() -> Dictionary:
+	var done: Dictionary = _loader.step()
+	if done.get("reason") == "":
+		_save(String(done["id"]))
+	return done
 
 
 func _save(id: String) -> void:

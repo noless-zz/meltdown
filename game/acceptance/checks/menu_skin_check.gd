@@ -11,7 +11,8 @@ extends RefCounted
 ## Then scripted controller values go through the scene's own `apply_controls`
 ## and `advance_frame`: a tap opens the menu in the mine, the stick steps down
 ## to the section holding the Skin row and A opens it, the stick steps down to
-## the row and right to the pack, and A chooses it. The pack must be in use,
+## the row and right to the pack, and A chooses it. The pack loads away from the
+## main thread (#2784), so frames go by until it is on. It must then be in use,
 ## its wall texture loaded and the row marked in use; the view is saved as
 ## `m6/<step id>_pack.png` (skipped headless). The stick then steps back to
 ## `default`, A chooses it and a tap closes the menu. The choice goes to a
@@ -25,6 +26,10 @@ const FRAME: float = 1.0 / 72.0
 const A: String = "right_button_lower"
 ## More presses than the menu has rows or packs; a walk that needs more is lost.
 const MAX_STEPS: int = 24
+## Frames a chosen pack may take to go on, and the real wait before each, as a
+## step's frames follow each other faster than a thread reads.
+const MAX_LOAD_FRAMES: int = 1000
+const LOAD_WAIT_MSEC: int = 5
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -99,12 +104,18 @@ static func judge_switch(runner: AcceptanceRunner, step_id: String, menu: DevMen
 		listed, SkinFromStorage.PACK_ID, measurements["screenshot"]]]
 
 
-## Steps the Skin row by `stick` to pack `id` and confirms it; it must then be in use.
+## Steps the Skin row by `stick` to pack `id` and confirms it; it must then come into use.
 static func _choose(main: Node, model: DevMenuModel, id: String, stick: Vector2) -> Array:
 	if not _press_until(main, {"right_stick": stick},
 			func() -> bool: return model.values.skin.current().get("id", "") == id):
 		return [AcceptanceReport.RESULT_FAIL, "the Skin row never showed %s" % id]
 	_press(main, {"buttons": {A: true}})
+	for i: int in MAX_LOAD_FRAMES:
+		if Skins.active_id() == id:
+			break
+		OS.delay_msec(LOAD_WAIT_MSEC)
+		_frame(main, {})
+	_frame(main, {})  # The row's note follows a frame later.
 	if Skins.active_id() != id:
 		return [AcceptanceReport.RESULT_FAIL, "choosing %s left %s in use" % [id, Skins.active_id()]]
 	return [AcceptanceReport.RESULT_PASS, ""]
