@@ -102,7 +102,7 @@
 		{"id": "tool_drill_body", "shape": "box", "size_m": [0.09, 0.12, 0.22], "position_m": [3.36, 0.13, -1.85], "material": "tool"},
 		{"id": "tool_drill_grip", "shape": "box", "size_m": [0.07, 0.14, 0.05], "position_m": [3.36, 0.0, -1.8], "material": "tool"},
 		{"id": "tool_canister", "shape": "cylinder", "size_m": [0.12, 0.22, 0.12], "position_m": [3.33, 0.17, -2.6], "material": "tool"},
-		{"id": "tool_gas_bottle", "shape": "cylinder", "size_m": [0.25, 1.0, 0.25], "position_m": [3.15, -0.7, -0.9], "material": "tool"},
+		{"id": "tool_gas_bottle", "shape": "cylinder", "size_m": [0.25, 1.0, 0.25], "position_m": [3.3, -0.7, -0.3], "material": "tool"},
 		{"id": "seat_pan", "shape": "box", "size_m": [0.55, 0.12, 0.55], "position_m": [0.0, -0.8, 0.12], "material": "seat"},
 		{"id": "seat_back", "shape": "box", "size_m": [0.55, 0.85, 0.1], "position_m": [0.0, -0.33, 0.42], "rotation_deg": [-10.0, 0.0, 0.0], "material": "seat"},
 		{"id": "seat_post", "shape": "cylinder", "size_m": [0.14, 0.34, 0.14], "position_m": [0.0, -1.03, 0.12], "material": "beam"},
