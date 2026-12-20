@@ -68,7 +68,7 @@
 				{
 					"id": "fitting_on_ship",
 					"do": "At the Fitting Bay, point at every mark on the ship, the far side and the middle (shield, armour, engine) too, and fit a gun and a middle part.",
-					"look_for": "Every mark is easy to hit, the far ones on thin stalks that do not clutter the ship; pointing rings a mark and selects its slot; A opens what fits; the part shows at its mount, and another part looks different.",
+					"look_for": "The ship never covers the screen; every mark is easy to hit, the far ones on stalks that do not clutter it; pointing rings a mark and selects its slot; A opens what fits; each part looks different at its mount.",
 					"action": {"station": "fit"}
 				},
 				{
