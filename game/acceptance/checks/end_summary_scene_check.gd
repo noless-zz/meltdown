@@ -5,11 +5,11 @@ extends RefCounted
 ## `suites/m6/menu.json`:
 ##
 ##     {"id": "end_summary", "run": 12345,
-##      "replay": "res://acceptance/replays/run_advances.replay",
-##      "checks": ["outcome", "no_script_errors", "end_summary_scene"]}
+##      "replay": "res://acceptance/replays/crew_joins.replay",
+##      "checks": ["outcome", "no_script_errors", "end_summary_scene", "end_summary_rank"]}
 ##
-## The replay escapes the first of the run's three levels, as `m4/run_advances`
-## does. Frames go through the scene's own `apply_controls` and `advance_frame`
+## The replay escapes the first of the run's three levels with a miner on board,
+## as `m4/crew_joins` does. Frames go through the scene's own `apply_controls` and `advance_frame`
 ## until the escape screen's prompt shows; the escape screen must then stand in
 ## its lit room at full opacity, listing the level's banked salvage and miners,
 ## with no banner, since the run goes on. The same screen is then told the

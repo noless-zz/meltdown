@@ -16,7 +16,8 @@ extends RefCounted
 ## heading (#1810): `escape_rows` and `destroyed_rows` give each row as
 ## {"heading": text, "entries": [{"group", "id", "count"}, ..]}, the ids looked
 ## up in the home base's icon set (`HubIcons`) so a component shows the same
-## picture there and here.
+## picture there and here. The escape's miners entry also has a "rank" when
+## they get one (#2729), drawn as the bars they will wear in the tavern.
 
 ## Where an id's icon is looked for, in order: components first, then the
 ## ship's parts, so a lost part would show its own picture.
@@ -24,18 +25,23 @@ const ITEM_GROUPS: Array[String] = ["component", "part_family", "weapon", "utili
 ## The Logbook's rescued-miners picture stands for the miners on both screens.
 const MINERS_GROUP: String = "logbook"
 const MINERS_ID: String = "miners_rescued"
+## The key of the miners' rank in their entry; left out when none shows.
+const RANK: String = "rank"
 
 var look: Dictionary
 var icons: HubIcons
+## The tavern's crowd file, read only for how a rank looks.
+var crowd: HubTavernCrowdSpec
 var _tally: StatusPanelTally
 
 
 ## `p_look` is the lists' look; `names` maps a component id to the name shown;
-## `p_icons` is the icon set, the shipped one when null.
+## `p_icons` is the icon set and `p_crowd` the tavern's look, the shipped ones when null.
 func _init(p_look: Dictionary = EndScreenListsLook.FALLBACK, names: Dictionary[String, String] = {},
-		p_icons: HubIcons = null) -> void:
+		p_icons: HubIcons = null, p_crowd: HubTavernCrowdSpec = null) -> void:
 	look = p_look
 	icons = p_icons if p_icons != null else HubIcons.load_file()
+	crowd = p_crowd if p_crowd != null else HubTavernCrowdSpec.load_shipped()
 	# The tally words the items only through `tally_none_text`.
 	_tally = StatusPanelTally.new({"tally_none_text": look["none_text"]}, names)
 
@@ -65,9 +71,14 @@ func destroyed_text(kept: Dictionary, lost: Dictionary, lost_miners: int) -> Str
 
 
 ## The escape screen's rows: the `collected` components banked, and the
-## `rescued` miners brought out.
-func escape_rows(collected: Dictionary, rescued: int) -> Array[Dictionary]:
-	return [_row(look["banked_heading"], collected, -1), _row(look["brought_out_heading"], {}, maxi(rescued, 0))]
+## `rescued` miners brought out, with the `rank` they get (0 when not known).
+## The rank is left out with no miners, or when the tavern's look was refused.
+func escape_rows(collected: Dictionary, rescued: int, rank: int = 0) -> Array[Dictionary]:
+	var miners: Dictionary = _row(look["brought_out_heading"], {}, maxi(rescued, 0))
+	var shown: int = crowd.ranks.shown(rank) if crowd.error == "" else 0
+	if rescued > 0 and shown > 0:
+		miners["entries"][0][RANK] = shown
+	return [_row(look["banked_heading"], collected, -1), miners]
 
 
 ## The destroyed screen's rows: the run's `kept` components, and this level's

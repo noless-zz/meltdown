@@ -54,6 +54,8 @@ const CHECK_RUN_PLACE: String = "run_place"
 const CHECK_DIG_ENDS: String = "dig_ends"
 ## The check file's check that leaves a level both ways, deeper and home (#2543).
 const CHECK_LEAVE_STORY: String = "leave_story"
+## The check file's check that reads the rank of the miners brought out (#2729), so it needs rescues.
+const CHECK_END_SUMMARY_RANK: String = "end_summary_rank"
 ## The checks that press on to the run's next level; a step lists at most one.
 const MOVING_CHECKS: Array[String] = [AcceptanceStep.CHECK_RUN_ADVANCES, AcceptanceStep.CHECK_SHAFT_CHOICE,
 	AcceptanceStep.CHECK_COMPONENTS_BANK, AcceptanceStep.CHECK_CREW_JOINS,
@@ -136,7 +138,7 @@ static func plan_for(run_seed: int) -> RunPlan:
 ## door_first_mine, dig_scene, dig_ends or leave_story step (#990, #1107, #1320, #2566, #1455, #1450,
 ## #1520, #1920, #1959, #2542, #2543); the run_advances step pins the run's own level order, as a
 ## run without a shaft file flies it. A step with `next_replay` (#1065) has the shafts and flies
-## with drops on, as does a step with the collected check.
+## with drops on, as does a step with the collected or the end_summary_rank check.
 static func begin(main: Node, step: AcceptanceStep) -> void:
 	AcceptancePickupCounts.begin(main)  # Each step counts only its own pickups and rescues (#1861).
 	var level_start: LevelStart = main.get("level_start") as LevelStart
@@ -170,7 +172,8 @@ static func run_for(step: AcceptanceStep) -> RunWiring:
 		# first level had a shaft (#1837); the hangar door's step picks one (#1920).
 		run.state = RunState.new(run.state.plan, run.shafts, null, RunState.NO_FIRST_SHAFT)
 	run.level_rules = RULES_CHECKS.has(moving_check(step)) \
-		or step.has_check(AcceptanceStep.CHECK_COLLECTED) or flies_on  # #1028, #1065, #1084.
+		or step.has_check(AcceptanceStep.CHECK_COLLECTED) or step.has_check(CHECK_END_SUMMARY_RANK) \
+		or flies_on  # #1028, #1065, #1084, #2729.
 	AcceptanceFittedStart.begin(run, step)  # Scratch stores or the plain ship (#1057).
 	return run
 
