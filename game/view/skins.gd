@@ -122,7 +122,9 @@ static func check(id: String, root: String = "") -> Dictionary:
 
 ## Every pack in the build and in storage, for the dev menu's list (#1726):
 ## [{"id", "name", "source": "build" | "storage", "reason"}], `default` first,
-## then by id; `reason` is "" for a pack `apply` would take (`SkinRoots`).
+## then by id. No picture is read (#2783): `reason` is the manifest's fault or
+## the one `apply` last found, so a pack listed with "" can still be refused
+## by `apply` (`SkinRoots`).
 static func available() -> Array[Dictionary]:
 	return SkinRoots.available(ROOT, slot_list(), DEFAULT_ID)
 
@@ -241,7 +243,10 @@ static func _load(id: String, root: String) -> Dictionary:
 		root = String(found["dir"]).get_base_dir()
 	elif root == SkinRoots.storage and SkinRoots.ids_in(ROOT).has(id):
 		return {"error": SkinRoots.shadow_reason(id, ROOT)}
-	return SkinPack.load_dir(root.path_join(id), slot_list())
+	var dir: String = root.path_join(id)
+	var pack: Dictionary = SkinPack.load_dir(dir, slot_list())
+	SkinRoots.remember(dir, String(pack.get("error", "")))
+	return pack
 
 
 static func _pack() -> Dictionary:

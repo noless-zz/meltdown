@@ -8,11 +8,16 @@ extends DevMenuEntry
 ## `Skins.apply` through `SkinChoice`, which redresses every registered
 ## material at once (walls, cockpit, ship, base) while the menu stays open,
 ## and saves the choice on this device. One of `DevMenuWiring`'s entry helpers
-## (`DevMenuEntry`). View only: no pack or choice reaches the simulation or the
-## profile.
+## (`DevMenuEntry`). The list reads no picture, so opening the menu does not
+## stop the view (#2783); a pack found to be broken only when it is chosen
+## turns into a refused one in the open menu, with its reason. View only: no
+## pack or choice reaches the simulation or the profile.
 
 ## Saves the choice; tests point it at a temporary file.
 var store: SkinChoice = SkinChoice.new()
+## The pack refused when it was last chosen, and why; "" for none.
+var _refused_id: String = ""
+var _refused_reason: String = ""
 
 
 func _init() -> void:
@@ -28,13 +33,20 @@ static func started() -> DevMenuSkin:
 
 ## Lists the packs, read now, and shows the one in use on `model`.
 func show_on(model: DevMenuModel) -> void:
+	_refused_id = ""  # The list itself now says what is known of it.
 	model.values.skin.show(Skins.available(), Skins.active_id())
 
 
-## Keeps the "in use" note on the pack just chosen.
+## Keeps the "in use" note on the pack just chosen, or gives the reason on its
+## row when it was refused.
 func follow(model: DevMenuModel) -> void:
 	model.values.skin.active = Skins.active_id()
+	if _refused_id != "":
+		model.values.skin.refuse(_refused_id, _refused_reason)
+		_refused_id = ""
 
 
 func choose(result: String) -> void:
-	store.choose(result.substr(SkinChoice.PREFIX.length()))
+	var id: String = result.substr(SkinChoice.PREFIX.length())
+	_refused_reason = store.choose(id)
+	_refused_id = id if _refused_reason != "" else ""

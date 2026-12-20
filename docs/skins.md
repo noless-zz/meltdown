@@ -899,6 +899,9 @@ powershell -ExecutionPolicy Bypass -File tools\push_skin.ps1 my_images\rust
 
 The pack lands in the game's storage, `user://meltdown_skins/rust`, beside the packs in the
 build, with no new build (SKN-4). Switch to it live in the dev menu: Display, Skin (#1726).
+Opening the menu checks each pack's `skin.json` but reads no picture, so a pack with a bad
+picture is listed like a good one until you choose it. It is then refused, its row gives the
+reason, and the row keeps it until the pack's files change (#2783).
 
 ## Packs in the build
 

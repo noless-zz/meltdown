@@ -21,6 +21,11 @@ extends RefCounted
 ## not as imported resources, so a pack copied onto the headset reads the same
 ## way later (SKN-4).
 ##
+## Reading a pack has two halves. `read_manifest` checks all that can be told
+## without reading a picture; the dev menu's list needs no more, so opening it
+## does not stop the view (#2783, PRF-3). `load_dir` goes on to read and check
+## the pictures, when the pack is to be used.
+##
 ## A refusal also names the check that failed (`CHECK_*`), so the skin preview's
 ## panel (#1816) shows this loader's own verdicts rather than a copy of them:
 ## `surfaces` when the pack names a slot or target outside the slot list (the
@@ -39,6 +44,10 @@ const CHECK_SURFACES: String = "surfaces"
 const CHECK_BUDGET: String = "budget"
 const CHECK_WARNING: String = "warning"
 
+## How many pictures have been read from disk since the start, so a test can
+## show that a path reads none (#2783).
+static var pictures_read: int = 0
+
 
 ## The pack in folder `dir`, checked against the slot list `slots_list`
 ## (`SkinSlots.parse`): {"id", "name", "images": {slot: Image}, "values":
@@ -46,6 +55,30 @@ const CHECK_WARNING: String = "warning"
 ## "check": which `CHECK_*` failed}, plus "bytes" for a `budget` or `warning`
 ## refusal. `warning_rule` is `SkinWarningColour.load_rule()` when left empty.
 static func load_dir(dir: String, slots_list: Dictionary, warning_rule: Dictionary = {}) -> Dictionary:
+	var pack: Dictionary = read_manifest(dir, slots_list)
+	if pack.has("error"):
+		return pack
+	var images: Variant = _images(dir, pack["files"], slots_list)
+	if typeof(images) == TYPE_STRING:
+		return _refused(dir, images)
+	var bytes: int = 0
+	for slot: String in images:
+		bytes += texture_bytes((images[slot] as Image).get_width())
+	var rule: Dictionary = warning_rule if not warning_rule.is_empty() else SkinWarningColour.load_rule()
+	var warning: String = SkinWarningColour.image_problem(images, rule)
+	if warning != "":
+		return _refused(dir, warning, CHECK_WARNING, {"bytes": bytes})
+	if bytes > int(slots_list["max_pack_bytes"]):
+		return _refused(dir, "textures need %d bytes, over the budget of %d" % [bytes, slots_list["max_pack_bytes"]],
+				CHECK_BUDGET, {"bytes": bytes})
+	return {"id": pack["id"], "name": pack["name"], "images": images, "values": pack["values"], "bytes": bytes}
+
+
+## The first half of `load_dir`, reading `skin.json` alone: {"id", "name",
+## "files": {slot: file name}, "values"}, or the refusal. Every file named is
+## there, but none is opened, so a broken, wrongly sized, warning coloured or
+## over-budget picture is found by `load_dir` only.
+static func read_manifest(dir: String, slots_list: Dictionary) -> Dictionary:
 	var path: String = dir.path_join(MANIFEST)
 	if not FileAccess.file_exists(path):
 		return _refused(dir, "%s not found" % MANIFEST)
@@ -65,23 +98,13 @@ static func load_dir(dir: String, slots_list: Dictionary, warning_rule: Dictiona
 	var reach: String = reach_problem(data, slots_list)
 	if reach != "":
 		return _refused(dir, reach, CHECK_SURFACES)
-	var images: Variant = _images(dir, data.get("slots", {}), slots_list)
-	if typeof(images) == TYPE_STRING:
-		return _refused(dir, images)
+	var files: Variant = _files(dir, data.get("slots", {}))
+	if typeof(files) == TYPE_STRING:
+		return _refused(dir, files)
 	var values: Variant = _values(data.get("values", {}), slots_list)
 	if typeof(values) == TYPE_STRING:
 		return _refused(dir, values)
-	var bytes: int = 0
-	for slot: String in images:
-		bytes += texture_bytes((images[slot] as Image).get_width())
-	var rule: Dictionary = warning_rule if not warning_rule.is_empty() else SkinWarningColour.load_rule()
-	var warning: String = SkinWarningColour.image_problem(images, rule)
-	if warning != "":
-		return _refused(dir, warning, CHECK_WARNING, {"bytes": bytes})
-	if bytes > int(slots_list["max_pack_bytes"]):
-		return _refused(dir, "textures need %d bytes, over the budget of %d" % [bytes, slots_list["max_pack_bytes"]],
-				CHECK_BUDGET, {"bytes": bytes})
-	return {"id": data["id"], "name": data["name"], "images": images, "values": values, "bytes": bytes}
+	return {"id": data["id"], "name": data["name"], "files": files, "values": values}
 
 
 ## Memory of one square texture `px` wide, as RGBA8 with a full mip chain.
@@ -115,11 +138,11 @@ static func reach_problem(data: Dictionary, slots_list: Dictionary) -> String:
 	return ""
 
 
-## {slot: Image} for every filled slot, or a String naming the problem.
-static func _images(dir: String, raw: Variant, slots_list: Dictionary) -> Variant:
+## {slot: file name} for every filled slot, or a String naming the problem.
+static func _files(dir: String, raw: Variant) -> Variant:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return "\"slots\" must be an object"
-	var images: Dictionary = {}
+	var files: Dictionary = {}
 	for slot: Variant in raw:
 		var entry: Variant = raw[slot]
 		if typeof(entry) == TYPE_STRING and entry == "":
@@ -129,7 +152,20 @@ static func _images(dir: String, raw: Variant, slots_list: Dictionary) -> Varian
 		for key: String in LICENCE_KEYS:
 			if typeof(entry.get(key)) != TYPE_STRING or String(entry[key]).strip_edges() == "":
 				return "slot \"%s\": \"%s\" must be a non-empty string" % [slot, key]
-		var image: Variant = _image(dir, String(entry["file"]), slots_list)
+		var file: String = entry["file"]
+		if file.get_extension().to_lower() != "png" or file.get_file() != file:
+			return "slot \"%s\": \"%s\" must be a PNG file in the pack's folder" % [slot, file]
+		if not FileAccess.file_exists(dir.path_join(file)):
+			return "slot \"%s\": file \"%s\" is missing" % [slot, file]
+		files[slot] = file
+	return files
+
+
+## {slot: Image} for `files` as `_files` gives them, or a String naming the problem.
+static func _images(dir: String, files: Dictionary, slots_list: Dictionary) -> Variant:
+	var images: Dictionary = {}
+	for slot: String in files:
+		var image: Variant = _image(dir, String(files[slot]), slots_list)
 		if typeof(image) == TYPE_STRING:
 			return "slot \"%s\": %s" % [slot, image]
 		images[slot] = image
@@ -138,13 +174,9 @@ static func _images(dir: String, raw: Variant, slots_list: Dictionary) -> Varian
 
 ## The checked image in `file`, or a String naming the problem.
 static func _image(dir: String, file: String, slots_list: Dictionary) -> Variant:
-	if file.get_extension().to_lower() != "png" or file.get_file() != file:
-		return "\"%s\" must be a PNG file in the pack's folder" % file
-	var path: String = dir.path_join(file)
-	if not FileAccess.file_exists(path):
-		return "file \"%s\" is missing" % file
+	pictures_read += 1
 	var image: Image = Image.new()
-	if image.load_png_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
+	if image.load_png_from_buffer(FileAccess.get_file_as_bytes(dir.path_join(file))) != OK:
 		return "file \"%s\" is not a readable PNG" % file
 	var width: int = image.get_width()
 	var height: int = image.get_height()
