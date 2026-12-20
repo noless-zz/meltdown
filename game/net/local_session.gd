@@ -44,8 +44,9 @@ const PAUSE_FOCUS: String = "focus"
 ## The dev menu is open in solo play (#1245, `DevMenuPause.hold`).
 const PAUSE_MENU: String = "menu"
 
-## Solo pause (PLT-7). True while any pause reason holds. While true, `advance`
-## runs nothing and throws the frame time away, so the view holds the last
+## Solo pause (PLT-7). True while any pause reason holds. While true, a solo
+## `advance` runs nothing and throws the frame time away (a co-op one goes on,
+## #2699), so the view holds the last
 ## pose. When the last reason clears, a one-frame limit is armed, so the frame
 ## that spans the pause cannot run catch-up ticks. Setting it sets the focus
 ## reason only, which is what the focus callbacks always meant (#1245).
@@ -85,7 +86,10 @@ func advance(delta_seconds: float) -> int:
 	# Paused time is not owed to the simulation; keeping it would replay the
 	# pause as a burst of ticks on resume. The fraction stays put so the rig
 	# shows the same pose every paused frame (CMF-8).
-	if paused:
+	# A co-op game is shared and its connection must keep answering, so a
+	# pause (the dev menu, the checklist page) never stops it (#2699): the
+	# menu takes the ship's input away instead (`DevMenuWiring.read`).
+	if paused and hosted == null:
 		return 0
 	# A negative or non-finite frame time can only come from a broken clock;
 	# feeding it in would run time backwards or poison the accumulator.
