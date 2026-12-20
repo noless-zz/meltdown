@@ -30,6 +30,11 @@
 					"look_for": "Each miner a person, role and rank clear at a glance. Some walk, feet not sliding, never into anything or at you. Nobody looks nervous or cut out, pops, or crowds the seat, a station or the doorway."
 				},
 				{
+					"id": "tavern_hall",
+					"do": "With many miners rescued, walk through the whole tavern hall (presets 2 to 4).",
+					"look_for": "It feels lived in, not packed: small groups with room between them; you read the ranks on their chests as you walk through."
+				},
+				{
 					"id": "station_opening",
 					"do": "Open each station with A or the right trigger, leave with B or the left; build one upgrade; read the Logbook billboard from the seat.",
 					"look_for": "Entering and leaving feel like a pair; no stutter at an opening or after a build, and the pages then show the new counts. The billboard reads without leaning in."
@@ -38,6 +43,12 @@
 					"id": "station_cards",
 					"do": "Read Workbench, Fitting, Parts Locker, Crew and the Logbook billboard, then look at the miners.",
 					"look_for": "One layout on every station: a big picture, a short caption, the item's card always in one place; Crew as figures with role icons, Logbook as gauges. Miners' jobs told apart by uniform and badge.",
+					"remarks": ["unclear", "too small", "looks wrong", "broken"]
+				},
+				{
+					"id": "crew_station_sign",
+					"do": "From the seat, with miners in the tavern, find the Crew station; then open it.",
+					"look_for": "Its sign is found at once, above the crowd; the station's first line says what it holds, before any list.",
 					"remarks": ["unclear", "too small", "looks wrong", "broken"]
 				},
 				{
@@ -92,6 +103,12 @@
 					"do": "At the hangar door, pick each of the three shafts with the stick and A, and with the trigger; once, launch without picking.",
 					"look_for": "Nothing hides any of the wall; the door shows each shaft's label and its risk and reward line; the log names the shaft flown; without a pick the door names the seed's shaft during the fade.",
 					"action": {"station": "launch"}
+				},
+				{
+					"id": "hangar_door_random",
+					"do": "At the hangar door, point at the Random card across the bottom and press A.",
+					"look_for": "The card is easy to find and comfortable to aim at, low on the door; it launches at once, and the door names the shaft during the fade.",
+					"action": {"station": "launch"}
 				}
 			]
 		},
@@ -124,6 +141,12 @@
 					"look_for": "Each has its own sound from the right direction, and it moves between the ears as you turn."
 				},
 				{
+					"id": "test_tunnel",
+					"do": "Fly the first flight test's tunnel, with the headlight on, then off.",
+					"look_for": "Dark with blue strips, like the mine; its walls still show, and you can tell which way it runs.",
+					"action": {"tunnel": true}
+				},
+				{
 					"id": "remark",
 					"do": "In a run, hold both stick clicks, speak, let go; three times.",
 					"look_for": "A red dot shows low on the left while it records. The ship does not jerk, the map and the labels do not toggle, no part slots; one click of a stick still does its own job.",
@@ -141,6 +164,18 @@
 					"action": {"seed": 31}
 				},
 				{
+					"id": "wall_at_glass",
+					"do": "Fly up to a wall until it fills the glass, with the headlight on, then off.",
+					"look_for": "The cockpit no longer lights the wall, so it is darker than it was; it still reads as a wall.",
+					"action": {"seed": 31}
+				},
+				{
+					"id": "mine_places",
+					"do": "Fly seed #31 through several rooms and the tunnels between them.",
+					"look_for": "Each place told from the next by its colour; the glowing rings show which way a tunnel runs; the mine still feels dark.",
+					"action": {"seed": 31}
+				},
+				{
 					"id": "portals",
 					"do": "Turn fast at a junction and fly through doors.",
 					"look_for": "Nothing pops in or flickers at an opening; smooth in a large room cluster."
@@ -149,6 +184,13 @@
 					"id": "render_scale",
 					"do": "Fly a heavy room and fight in it, then open the dev menu there, Display, and read Render scale; look again at the base.",
 					"look_for": "The picture may soften a little under load (80% at the least) and is never zoomed in, in the mine or at the base.",
+					"remarks": ["looks wrong", "too slow", "broken"]
+				},
+				{
+					"id": "foveation",
+					"do": "In a mine, dev menu, Comfort, Foveation: choose 1, then hold A until the rising tone; fly a minute. The same with 3 dynamic.",
+					"look_for": "The picture is right the whole minute, at the edges too, and never one flat colour; a short hitch as it goes on is expected. Set it back to Off.",
+					"action": {"seed": 31},
 					"remarks": ["looks wrong", "too slow", "broken"]
 				},
 				{
@@ -175,6 +217,11 @@
 					"id": "pickups_miners",
 					"do": "Find dropped guns, components and a trapped miner in a dark tunnel; bring him out.",
 					"look_for": "Guns told apart at 5 to 15 m; component kinds told apart without reading; the miner reads as someone to rescue; the bars beside his count on the escape screen read as his rank."
+				},
+				{
+					"id": "drop_burst",
+					"do": "Kill robots that drop several pieces, one of them close to a wall.",
+					"look_for": "The components burst out a little way and settle apart, none in the rock; a dropped gun stays where the robot died."
 				},
 				{
 					"id": "pickup_tally",
@@ -242,6 +289,11 @@
 					"look_for": "Clear from its three lines alone (robots, alarm, rare components), amber for worse and green for better; the lines read at the panel's distance; pointing highlights a shaft at every preset."
 				},
 				{
+					"id": "shaft_cards",
+					"do": "At the shaft choice on preset 2, 3 or 4, point at each card in turn; another time, look on preset 1.",
+					"look_for": "The pointed card's picture moves and helps tell the shafts apart without drawing the eye from the lines; its name reads cleanly on one line. On preset 1 nothing moves."
+				},
+				{
 					"id": "suspend_resume",
 					"do": "Suspend at a shaft choice, quit the game completely, start it and resume.",
 					"look_for": "The same guns and hull as when suspended."
@@ -289,7 +341,7 @@
 				{
 					"id": "map_place",
 					"do": "Hold up the map on preset 1, then try the cockpit place and both turns.",
-					"look_for": "Readable at 27° right, 10° down, 40 cm; note whether turning with the ship or fixed should be the default.",
+					"look_for": "Readable at 27° right, 10° down, 40 cm; your heading and roll read at a glance from the ship marker; note whether turning with the ship or fixed should be the default.",
 					"action": {"comfort": 1}
 				},
 				{
@@ -307,7 +359,7 @@
 				{
 					"id": "cockpit",
 					"do": "Look around the cockpit on each preset.",
-					"look_for": "Metal and glass under the headlight; nothing moves with the view; seams calm in peripheral vision on presets 1 and 2."
+					"look_for": "Metal and glass under the headlight; nothing moves with the view; on presets 1 and 2 seams are calm in peripheral vision and each pillar reads as one piece and meets the rim cleanly."
 				},
 				{
 					"id": "map_shimmer",
@@ -332,9 +384,24 @@
 					"look_for": "The pack is listed and switches mine walls, cockpit, ship and base at once; the restart keeps it; no seams show."
 				},
 				{
+					"id": "skin_packs_built_in",
+					"do": "In the dev menu, Display, Skin, switch through the five packs in the build: winter_holiday, future, retro, high_vis and calm.",
+					"look_for": "All five are listed; each has a look of its own on mine, cockpit, ship and base; hazards, pickups and robots stay easy to read."
+				},
+				{
+					"id": "skin_packs_speed",
+					"do": "Fly a tunnel at full speed with high_vis on, then with calm.",
+					"look_for": "Walls and openings read in time at speed; nothing flickers or shimmers past; say whether calm is easier on the eyes, and whether each is worth keeping."
+				},
+				{
 					"id": "skin_base",
 					"do": "With the pack on, look round the base: walls, floor, props, crew and the guns fitted on the ship.",
 					"look_for": "Pictures the right way and unmirrored; the floor's top points to the hangar door; crew keep their role colours; the station screens stay the easiest thing to read."
+				},
+				{
+					"id": "skin_same_ship",
+					"do": "With a pack on, launch, escape a level and go deeper; then Return to base from the menu.",
+					"look_for": "One ship all the way: the wall round the launch iris, the hangar behind the exit iris, the dig, the end screen's room and the dock look like the base; their signs and gauges still read."
 				},
 				{
 					"id": "skin_ship_hull",
@@ -349,7 +416,7 @@
 				{
 					"id": "skin_mine_walls",
 					"do": "With the test pack, fly tunnels running every way.",
-					"look_for": "Text or arrows read correctly on every wall whichever way the tunnel runs; floors and ceilings point the picture the same way."
+					"look_for": "Text or arrows read correctly on every wall whichever way the tunnel runs; floors and ceilings point the picture the same way; rock outcrops and girders are still told apart."
 				},
 				{
 					"id": "skin_robots",
