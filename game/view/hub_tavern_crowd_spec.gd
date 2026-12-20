@@ -9,7 +9,7 @@ extends RefCounted
 ##                 "role_dark_share", "pieces": [{"shape", "size_m", "centre_m", "part", "paint"}]},
 ##      "roles": {role id: [r, g, b]}, "other_role": [r, g, b], "badges": {role id: [piece, ...]}, "ranks": {...},
 ##      "seats": [{"position_m": [x, z], "face": prop id, "seat_m"}],
-##      "standing": {...}, "min_places", "hall": {...}}
+##      "standing": {...}, "motion": {...}, "min_places", "hall": {...}}
 ##
 ## A figure stands on its own origin facing -z. Its pieces are the primitives of
 ## `SHAPES`, each on one of `PARTS`: a seated figure (`HubTavernFigureMesh`'s
@@ -31,11 +31,12 @@ extends RefCounted
 ## room's doorway (#2537): the areas are worked out from where those are, so
 ## they follow when the seat, a spot or the doorway moves. `min_places` is the
 ## fewest places the room must offer, so a crew that large is shown whole. `hall` is how a full hall is
-## drawn (`HubTavernHallSpec`, #2536).
+## drawn (`HubTavernHallSpec`, #2536), and `motion` how the figures move
+## (`HubTavernMotionSpec`, #2790).
 
 const DEFAULT_FILE: String = "res://view/hub_tavern_crowd.json"
-const KEYS: Array[String] = ["figure", "roles", "other_role", "badges", "ranks", "seats", "standing", "min_places",
-	"hall"]
+const KEYS: Array[String] = ["figure", "roles", "other_role", "badges", "ranks", "seats", "standing", "motion",
+	"min_places", "hall"]
 const FIGURE_KEYS: Array[String] = ["hip_m", "thigh_m", "sit_lift_m", "role_dark_share", "paints", "pieces"]
 const PIECE_KEYS: Array[String] = ["shape", "size_m", "centre_m", "part", "paint"]
 const SEAT_KEYS: Array[String] = ["position_m", "face", "seat_m"]
@@ -86,6 +87,8 @@ var ranks: HubTavernRanks = HubTavernRanks.new()
 var seats: Array[Dictionary] = []
 ## `standing` as read, numbers as floats, points as Vector2 and rects as Rect2.
 var standing: Dictionary = {}
+## How the figures stride, shift their weight and look about.
+var motion: HubTavernMotionSpec = HubTavernMotionSpec.new()
 var min_places: int = 0
 ## How the full hall is drawn: the cap, the draw calls and the far stand-in.
 var hall: HubTavernHallSpec = null
@@ -119,6 +122,8 @@ static func parse(text: String) -> HubTavernCrowdSpec:
 	if spec.error == "":
 		spec.error = HubTavernStandingSpec.read(data["standing"], spec.standing)
 	if spec.error == "":
+		spec.error = spec.motion.read(data["motion"])
+	if spec.error == "":
 		spec.error = MinerLook.check_number("min_places", data["min_places"], RANGES["min_places"])
 		spec.min_places = int(data["min_places"]) if spec.error == "" else 0
 	if spec.error == "":
@@ -134,9 +139,9 @@ func role_color(role: String) -> Color:
 
 ## A figure's instance custom data for a miner of `role` and `rank` (0 for none)
 ## on a seat `seat` metres high (0 standing): its role colour, and its seat with
-## its badge's number and its rank (`HubTavernBadges.pack`).
-func custom(role: String, seat: float, rank: int = 0) -> Color:
-	return Color(role_color(role), HubTavernBadges.pack(seat, badges.number(role), ranks.shown(rank)))
+## its badge's number, its rank, its own moment and its stride (`HubTavernBadges.pack`).
+func custom(role: String, seat: float, rank: int = 0, moment: int = 0, gait: int = 0) -> Color:
+	return Color(role_color(role), HubTavernBadges.pack(seat, badges.number(role), ranks.shown(rank), moment, gait))
 
 
 func _read_figure(raw: Variant) -> String:

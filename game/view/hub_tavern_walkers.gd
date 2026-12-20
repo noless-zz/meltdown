@@ -43,6 +43,7 @@ var left: PackedByteArray = PackedByteArray()
 var _places: Array[Dictionary] = []
 var _standing: Dictionary = {}
 var _floor: HubTavernWalkFloor = null
+var _motion: HubTavernMotionSpec = null
 var _shown: int = 0
 var _chosen: bool = false
 var _tick: int = 0
@@ -58,10 +59,11 @@ var _pilot: Vector2 = Vector2.INF
 var _looked: bool = false
 
 
-func _init(places: Array[Dictionary], standing: Dictionary, walk_floor: HubTavernWalkFloor) -> void:
+func _init(places: Array[Dictionary], standing: Dictionary, walk_floor: HubTavernWalkFloor, motion: HubTavernMotionSpec) -> void:
 	_places = places
 	_standing = standing
 	_floor = walk_floor
+	_motion = motion
 	left.resize(places.size())
 
 
@@ -72,7 +74,7 @@ static func build(crowd: HubTavernCrowdSpec, room: HubRoomSpec, places: Array[Di
 		if float(place["seat"]) > 0.0:
 			seats.append(Vector2(place["position"].x, place["position"].z))
 	return HubTavernWalkers.new(places, crowd.standing, HubTavernWalkFloor.new(HubTavernPlaces.standing_rect(crowd, room),
-		crowd.standing, HubTavernPlaces.kept_off(crowd, room), seats, HubTavernKeepClear.areas(crowd, room)))
+		crowd.standing, HubTavernPlaces.kept_off(crowd, room), seats, HubTavernKeepClear.areas(crowd, room)), crowd.motion)
 
 
 ## A crew of `shown` miners is in the tavern, each at his own place. The same
@@ -126,6 +128,7 @@ func _step() -> void:
 			walker.yaw = _turned(walker.yaw, float(_places[walker.spot]["yaw"]))
 			if _tick >= walker.due and _to_stand >= _shown and not _looked:
 				_set_off(walker)
+		walker.step_on(_motion.stride * float(_places[walker.home]["scale"]), TICK_S / _motion.stride_ease)
 
 
 ## Picks who walks, from the largest groups first, and the places open to them.

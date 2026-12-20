@@ -27,7 +27,9 @@ extends MultiMeshInstance3D
 ##
 ## Some of the standing miners walk from group to group (`HubTavernWalkers`,
 ## #2789): `advance` runs their clock and moves their transforms and spots, so a
-## split and a reader find each miner where he is.
+## split and a reader find each miner where he is. He strides by the ground he
+## covers; the others shift their weight and look about, each at his own moment,
+## by one clock the material is told and no instance write (#2790).
 
 const NODE_NAME: String = "TavernCrowd"
 ## The side room the crowd belongs in; a room without one has no crowd.
@@ -66,6 +68,10 @@ var spots: PackedVector2Array = PackedVector2Array()
 var writes: HubTavernCrowdWrites = null
 ## The miners who walk from group to group (#2789).
 var walkers: HubTavernWalkers = null
+## Each place's own moment (`HubTavernBadges.MOMENTS`): no two in a group share one.
+var moments: PackedInt32Array = PackedInt32Array()
+## The figures' clock, 0 to 1 over `HubTavernMotionSpec.LOOP_S`.
+var clock: float = 0.0
 
 
 ## The crowd for `room`, or null when the room has no tavern or the files do
@@ -84,6 +90,7 @@ static func build(room: HubRoomSpec, layer_bit: int, crowd: HubTavernCrowdSpec =
 	made.layers = layer_bit
 	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # GFX-4: headlight shadows only.
 	made.material_override = HubTavernFigureMesh.material(crowd)
+	crowd.motion.dress(made.material_override)
 	made.multimesh = _instances(HubTavernFigureMesh.build(crowd), made.places.size())
 	made.far = MultiMeshInstance3D.new()
 	made.far.name = FAR_NODE_NAME
@@ -96,8 +103,12 @@ static func build(room: HubRoomSpec, layer_bit: int, crowd: HubTavernCrowdSpec =
 	made.writes = HubTavernCrowdWrites.new(made.places.size())
 	made.walkers = HubTavernWalkers.build(crowd, room, made.places)
 	var bounds: AABB = AABB(made.places[0]["position"], Vector3.ZERO)
+	var in_group: Dictionary[int, int] = {}
 	for i: int in made.places.size():
-		made.customs[i] = crowd.custom("", float(made.places[i]["seat"]))
+		var group: int = made.places[i]["group"]
+		in_group[group] = in_group.get(group, 0) + 1
+		made.moments.append(posmod(group * 3 + in_group[group] * 5, HubTavernBadges.MOMENTS))
+		made.customs[i] = crowd.custom("", float(made.places[i]["seat"]), 0, made.moments[i])
 		made.transforms.append(made.placed(i))
 		made.spots.append(Vector2(made.places[i]["position"].x, made.places[i]["position"].z))
 		bounds = bounds.expand(made.places[i]["position"])
@@ -119,8 +130,10 @@ func seat(roles: Array[String], ranks: Array[int] = []) -> int:
 	shown_ranks = ranks.slice(0, count)
 	shown_ranks.resize(count)
 	for i: int in count:
-		customs[i] = spec.custom(roles[i], float(places[i]["seat"]), shown_ranks[i])
+		customs[i] = _look(i)
 	_seat_walkers(count)
+	for walker: HubTavernWalker in walkers.list:
+		customs[walker.home] = _look(walker.home, walker.drawn_gait(walkers.share()))
 	split(split_from)
 	return count
 
@@ -131,27 +144,38 @@ func _seat_walkers(count: int) -> void:
 	if not walkers.start(count):
 		return
 	for walker: HubTavernWalker in walked:
-		_put(walker.home, placed(walker.home))
+		_put(walker.home, placed(walker.home), customs[walker.home])
 
 
 ## Runs the walkers' clock on by `delta` seconds with the pilot at `viewer` (in
 ## this node's space) and draws them where they are; how many instances it wrote.
+## The others' movement takes one number for the whole crowd.
 func advance(delta: float, viewer: Vector3) -> int:
+	if spec.motion.idles():
+		clock = fposmod(clock + delta / HubTavernMotionSpec.LOOP_S, 1.0)
+		(material_override as ShaderMaterial).set_shader_parameter("clock", clock)
 	var set_off: bool = walkers.advance(delta, Vector2(viewer.x, viewer.z))
 	var before: int = writes.moved_total
 	var share: float = walkers.share()
 	for walker: HubTavernWalker in walkers.list:
 		var at: Vector2 = walker.drawn_at(share)
-		_put(walker.home, _standing_at(walker.home, Vector3(at.x, places[walker.home]["position"].y, at.y), walker.drawn_yaw(share)))
+		_put(walker.home, _standing_at(walker.home, Vector3(at.x, places[walker.home]["position"].y, at.y), walker.drawn_yaw(share)),
+			_look(walker.home, walker.drawn_gait(share)))
 	if set_off and far_count > 0:
 		split(split_from)  # He may come close now, so he is drawn as a full figure.
 	return writes.moved_total - before
 
 
-## Draws place `i`'s miner at `to` when he is not there already.
-func _put(i: int, to: Transform3D) -> void:
-	if transforms[i] != to:
+## What miner `i`'s instance carries, striding by `gait` (`HubTavernGait.code`).
+func _look(i: int, gait: int = 0) -> Color:
+	return spec.custom(shown_roles[i], float(places[i]["seat"]), shown_ranks[i], moments[i], gait)
+
+
+## Draws place `i`'s miner at `to` and looking as `custom` when he does not already.
+func _put(i: int, to: Transform3D, custom: Color) -> void:
+	if transforms[i] != to or customs[i] != custom:
 		transforms[i] = to
+		customs[i] = custom
 		spots[i] = Vector2(to.origin.x, to.origin.z)
 		writes.move(self, i)
 
