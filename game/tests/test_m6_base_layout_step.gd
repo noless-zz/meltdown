@@ -1,7 +1,7 @@
 extends RefCounted
 
-## The m6 `base_layout` step (#1767, CRW-2, GFX-2, decision record 0005): a
-## lost run opens the hub in the home base room, which holds the tavern behind
+## The m6 `base_layout` step (#1767, CRW-2, GFX-2, decision record 0005): the
+## hub opens in the home base room, which holds the tavern behind
 ## its doorway, the places later parts find and the walkable floor, and three
 ## pictures are taken: from the seat, of the doorway and of the tavern through
 ## it. Headless, they are noted as skipped and never fail the step. The base's
