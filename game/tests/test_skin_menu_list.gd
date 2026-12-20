@@ -5,7 +5,7 @@ extends RefCounted
 ## manifest tells is known at once; a broken picture is found when the pack is
 ## chosen, and is then remembered for as long as the pack's files stay as they
 ## were. The menu is driven as `DevMenuWiring` does: `show_on` as it opens, then
-## `choose` and `follow`. Each test has its own storage and choice file, and
+## `choose`, `step` until the pack has loaded (#2784) and `follow`. Each test has its own storage and choice file, and
 ## puts them and `default` back.
 
 const STORAGE: String = "user://skin_menu_list_tests/skins"
@@ -82,6 +82,7 @@ func _listed(id: String) -> Dictionary:
 
 func _choose(id: String) -> void:
 	_entry.choose(SkinChoice.PREFIX + id)
+	SkinLoadWait.until_done(_entry)
 	_entry.follow(_model)
 
 

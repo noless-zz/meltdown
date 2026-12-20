@@ -67,7 +67,8 @@ func _init(spec: DevMenuSpec, levels: DevMenuLevels) -> void:
 		DevMenuAccelVignette.OFF, spec.break_on_text, spec.break_off_text, "", true)
 	rock_soften = DevMenuValueToggle.new(DevMenuRockSoften.PREFIX, DevMenuRockSoften.ON,
 		DevMenuRockSoften.OFF, spec.break_on_text, spec.break_off_text)
-	skin = DevMenuValueSkin.new(SkinChoice.PREFIX, spec.skin_refused_text, spec.skin_in_use_text)
+	skin = DevMenuValueSkin.new(SkinChoice.PREFIX, spec.skin_refused_text, spec.skin_in_use_text,
+		spec.skin_loading_text)
 	_by_kind = {DevMenuSpec.KIND_CONTROLS: scheme,
 		DevMenuSpec.KIND_HANDS: hands, DevMenuSpec.KIND_PITCH: pitch,
 		DevMenuSpec.KIND_COMFORT: comfort, DevMenuSpec.KIND_BREAK: break_reminder,

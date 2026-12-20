@@ -7,13 +7,15 @@ extends DevMenuValue
 ## `refused_text` after its id and the reason as the highlighted row's note,
 ## and confirming it returns "", so it cannot be chosen. A pack whose pictures
 ## are at fault becomes a refused one when it is first chosen (`refuse`,
-## #2783). The pack in use is noted with `in_use_text`. The list is given by
+## #2783). The pack in use is noted with `in_use_text`, the one chosen but still
+## being read with `loading_text` (#2784). The list is given by
 ## `DevMenuSkin` each time the menu opens, so a pack pushed while the game runs
 ## shows on the next open. Only the menu's own choice is held here (MP-2, ARC-3).
 
 var prefix: String
 var refused_text: String
 var in_use_text: String
+var loading_text: String
 ## [{"id", "name", "source", "reason"}], `default` first, as the skin list
 ## gives them; `default` alone until the menu first opens.
 var packs: Array[Dictionary] = [{"id": Skins.DEFAULT_ID, "name": Skins.DEFAULT_ID, "reason": ""}]
@@ -21,12 +23,15 @@ var packs: Array[Dictionary] = [{"id": Skins.DEFAULT_ID, "name": Skins.DEFAULT_I
 var index: int = 0
 ## The id of the pack in use.
 var active: String = Skins.DEFAULT_ID
+## The id of the pack being read, "" for none.
+var loading: String = ""
 
 
-func _init(p_prefix: String, p_refused_text: String, p_in_use_text: String) -> void:
+func _init(p_prefix: String, p_refused_text: String, p_in_use_text: String, p_loading_text: String) -> void:
 	prefix = p_prefix
 	refused_text = p_refused_text
 	in_use_text = p_in_use_text
+	loading_text = p_loading_text
 
 
 ## Lists `p_packs` and shows `p_active`, the pack in use (the first when it is not listed).
@@ -74,6 +79,8 @@ func note_text() -> String:
 		return ""
 	if pack["reason"] != "":
 		return str(pack["reason"])
+	if pack["id"] == loading:
+		return loading_text
 	return in_use_text if pack["id"] == active else ""
 
 

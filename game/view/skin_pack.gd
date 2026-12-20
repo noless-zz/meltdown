@@ -24,7 +24,8 @@ extends RefCounted
 ## Reading a pack has two halves. `read_manifest` checks all that can be told
 ## without reading a picture; the dev menu's list needs no more, so opening it
 ## does not stop the view (#2783, PRF-3). `load_dir` goes on to read and check
-## the pictures, when the pack is to be used.
+## the pictures, when the pack is to be used. It touches nothing but the folder
+## and the lists given, so `SkinLoader` runs it away from the main thread (#2784).
 ##
 ## A refusal also names the check that failed (`CHECK_*`), so the skin preview's
 ## panel (#1816) shows this loader's own verdicts rather than a copy of them:
@@ -45,8 +46,11 @@ const CHECK_BUDGET: String = "budget"
 const CHECK_WARNING: String = "warning"
 
 ## How many pictures have been read from disk since the start, so a test can
-## show that a path reads none (#2783).
+## show that a path reads none (#2783), and how many of them on the main thread,
+## where each one holds up the view (#2784).
 static var pictures_read: int = 0
+static var pictures_read_on_main: int = 0
+static var _counting: Mutex = Mutex.new()
 
 
 ## The pack in folder `dir`, checked against the slot list `slots_list`
@@ -54,11 +58,14 @@ static var pictures_read: int = 0
 ## {target: theme values}, "bytes": int}, or a refusal: {"error": the reason,
 ## "check": which `CHECK_*` failed}, plus "bytes" for a `budget` or `warning`
 ## refusal. `warning_rule` is `SkinWarningColour.load_rule()` when left empty.
-static func load_dir(dir: String, slots_list: Dictionary, warning_rule: Dictionary = {}) -> Dictionary:
+## Posting `stop` from another thread ends the reading at the next picture, with
+## a refusal nobody should show.
+static func load_dir(dir: String, slots_list: Dictionary, warning_rule: Dictionary = {},
+		stop: Semaphore = null) -> Dictionary:
 	var pack: Dictionary = read_manifest(dir, slots_list)
 	if pack.has("error"):
 		return pack
-	var images: Variant = _images(dir, pack["files"], slots_list)
+	var images: Variant = _images(dir, pack["files"], slots_list, stop)
 	if typeof(images) == TYPE_STRING:
 		return _refused(dir, images)
 	var bytes: int = 0
@@ -105,6 +112,17 @@ static func read_manifest(dir: String, slots_list: Dictionary) -> Dictionary:
 	if typeof(values) == TYPE_STRING:
 		return _refused(dir, values)
 	return {"id": data["id"], "name": data["name"], "files": files, "values": values}
+
+
+## A copy of a pack's `image` as it goes to the GPU: with its mip levels, and as
+## RGBA8 when it is RGB8, which the renderer would otherwise turn into RGBA8
+## itself while the texture is made.
+static func ready_image(image: Image) -> Image:
+	var made: Image = image.duplicate() as Image
+	if made.get_format() == Image.FORMAT_RGB8:
+		made.convert(Image.FORMAT_RGBA8)
+	made.generate_mipmaps()
+	return made
 
 
 ## Memory of one square texture `px` wide, as RGBA8 with a full mip chain.
@@ -162,9 +180,11 @@ static func _files(dir: String, raw: Variant) -> Variant:
 
 
 ## {slot: Image} for `files` as `_files` gives them, or a String naming the problem.
-static func _images(dir: String, files: Dictionary, slots_list: Dictionary) -> Variant:
+static func _images(dir: String, files: Dictionary, slots_list: Dictionary, stop: Semaphore) -> Variant:
 	var images: Dictionary = {}
 	for slot: String in files:
+		if stop != null and stop.try_wait():
+			return "reading was stopped"
 		var image: Variant = _image(dir, String(files[slot]), slots_list)
 		if typeof(image) == TYPE_STRING:
 			return "slot \"%s\": %s" % [slot, image]
@@ -174,7 +194,7 @@ static func _images(dir: String, files: Dictionary, slots_list: Dictionary) -> V
 
 ## The checked image in `file`, or a String naming the problem.
 static func _image(dir: String, file: String, slots_list: Dictionary) -> Variant:
-	pictures_read += 1
+	_count_picture()
 	var image: Image = Image.new()
 	if image.load_png_from_buffer(FileAccess.get_file_as_bytes(dir.path_join(file))) != OK:
 		return "file \"%s\" is not a readable PNG" % file
@@ -187,6 +207,14 @@ static func _image(dir: String, file: String, slots_list: Dictionary) -> Variant
 	if (width & (width - 1)) != 0:
 		return "\"%s\" is %d pixels wide, not a power of two" % [file, width]
 	return image
+
+
+static func _count_picture() -> void:
+	_counting.lock()
+	pictures_read += 1
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		pictures_read_on_main += 1
+	_counting.unlock()
 
 
 ## {target: theme values} for the targets given, or a String naming the problem.

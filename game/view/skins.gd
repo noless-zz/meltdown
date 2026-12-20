@@ -101,7 +101,8 @@ static func active_id() -> String:
 ## (`SkinRoots`, SKN-4); with it, in folder `root` only, except that a storage
 ## copy of a built-in pack is refused. Returns "" or the reason the pack was
 ## refused; a refused pack leaves `default` in use (SKN-3). `default` always
-## comes from `ROOT`.
+## comes from `ROOT`. It reads the pictures at once and so holds up the view:
+## while the game is shown, `SkinLoader` does it instead (#2784).
 static func apply(id: String, root: String = "") -> String:
 	var pack: Dictionary = _default_pack() if id == DEFAULT_ID else _load(id, root)
 	var reason: String = ""
@@ -111,6 +112,15 @@ static func apply(id: String, root: String = "") -> String:
 		pack = _default_pack()
 	_use(pack)
 	return reason
+
+
+## Puts `pack`, as `SkinPack.load_dir` gives it, in use with `made`, its
+## textures by slot, and redresses every live material in this one frame.
+static func put_on(pack: Dictionary, made: Dictionary) -> void:
+	_active = pack
+	_textures = made
+	for entry: Dictionary in _dressed:
+		_dress(entry)
 
 
 ## Pack `id` as `apply` would read it, without putting it in use: the loaded
@@ -236,14 +246,14 @@ static func _material_kind(target: String) -> String:
 ## Pack `id`, checked, from `root` or, without one, from where `SkinRoots`
 ## finds it; or {"error"} with the reason.
 static func _load(id: String, root: String) -> Dictionary:
+	var found: Dictionary = {"dir": root.path_join(id)}
 	if root == "":
-		var found: Dictionary = SkinRoots.find(id, ROOT)
-		if found.has("error"):
-			return found
-		root = String(found["dir"]).get_base_dir()
+		found = SkinRoots.find(id, ROOT)
 	elif root == SkinRoots.storage and SkinRoots.ids_in(ROOT).has(id):
 		return {"error": SkinRoots.shadow_reason(id, ROOT)}
-	var dir: String = root.path_join(id)
+	if found.has("error"):
+		return found
+	var dir: String = String(found["dir"])
 	var pack: Dictionary = SkinPack.load_dir(dir, slot_list())
 	SkinRoots.remember(dir, String(pack.get("error", "")))
 	return pack
@@ -256,15 +266,11 @@ static func _pack() -> Dictionary:
 
 
 static func _use(pack: Dictionary) -> void:
-	_active = pack
-	_textures = {}
+	var made: Dictionary = {}
 	var images: Dictionary = pack["images"]
 	for slot: String in images:
-		var image: Image = (images[slot] as Image).duplicate() as Image
-		image.generate_mipmaps()
-		_textures[slot] = ImageTexture.create_from_image(image)
-	for entry: Dictionary in _dressed:
-		_dress(entry)
+		made[slot] = ImageTexture.create_from_image(SkinPack.ready_image(images[slot] as Image))
+	put_on(pack, made)
 
 
 ## `default`, read once. If its files are broken, the look before skins.
