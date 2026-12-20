@@ -163,6 +163,7 @@ func test_the_list_is_in_a_fixed_order_with_names_and_reasons() -> String:
 	_heavy("beta")
 	_good("alpha")
 	_pack("gamma", "{}")
+	Skins.apply("beta")  # Its pictures are at fault, which only a full check finds (#2783).
 	var first: Array[Dictionary] = _without_shipped(Skins.available())
 	var second: Array[Dictionary] = _without_shipped(Skins.available())
 	_restore()
