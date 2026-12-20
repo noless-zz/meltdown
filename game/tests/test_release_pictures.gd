@@ -29,6 +29,7 @@ static func _saved_by(step: AcceptanceStep) -> Array[String]:
 	if step.has_check("tavern_crowd"):
 		for count: int in TAVERN_CHECK.COUNTS:
 			names.append(str(count))
+		names.append(TAVERN_CHECK.FULL_SHOT)
 	# These two name their pictures in the code that saves them.
 	if step.has_check("base_layout") and _source("base_layout").contains("\"%s_seat\" % step.id"):
 		names.append("seat")

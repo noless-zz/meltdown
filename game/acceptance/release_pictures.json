@@ -4,7 +4,7 @@
 		{"name": "g2_room_wall", "suite": "m6", "step": "wall_centres_g2", "shot": "headlight"},
 		{"name": "base_from_seat", "suite": "m6", "step": "base_layout", "shot": "seat"},
 		{"name": "cockpit", "suite": "m6", "step": "cockpit_look", "shot": "700"},
-		{"name": "full_tavern", "suite": "m6", "step": "tavern_crowd", "shot": "60"},
+		{"name": "full_tavern", "suite": "m6", "step": "tavern_crowd", "shot": "full"},
 		{"name": "shaft_panel", "suite": "m6", "step": "shaft_choice_look", "shot": "open"}
 	]
 }
