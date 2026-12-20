@@ -902,6 +902,9 @@ build, with no new build (SKN-4). Switch to it live in the dev menu: Display, Sk
 Opening the menu checks each pack's `skin.json` but reads no picture, so a pack with a bad
 picture is listed like a good one until you choose it. It is then refused, its row gives the
 reason, and the row keeps it until the pack's files change (#2783).
+A chosen pack is read away from the main thread and goes on every surface in one frame when
+it is ready; until then the old look stays and the row says "(loading)". A refused pack
+leaves the look that was on, and the last of several quick choices wins (#2784).
 
 ## Packs in the build
 

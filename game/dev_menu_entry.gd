@@ -43,6 +43,11 @@ func follow(_model: DevMenuModel) -> void:
 	pass
 
 
+## Once a frame, menu open or not, for work that goes on after a choice.
+func step() -> void:
+	pass
+
+
 ## Acts on a result this helper `takes`.
 func choose(_result: String) -> void:
 	pass

@@ -101,6 +101,7 @@
 	"map_follows_text": "follows ship",
 	"skin_refused_text": "(refused)",
 	"skin_in_use_text": "(in use)",
+	"skin_loading_text": "(loading)",
 	"labels_auto_text": "Auto",
 	"labels_shown_text": "Always on",
 	"labels_hidden_text": "Hidden"
