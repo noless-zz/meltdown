@@ -6,6 +6,7 @@ extends RefCounted
 ## built node and the node it unlocked drawn at rest. The pilot's own files
 ## are never touched.
 
+const StationPictures: GDScript = preload("res://tests/station_picture_checks.gd")
 const TreeStep: GDScript = preload("res://tests/test_m6_workbench_tree_step.gd")
 const STEP_ID: String = "craft_moment"
 const CHECK_SCRIPT: String = "res://acceptance/checks/craft_moment_check.gd"
@@ -69,6 +70,11 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 			problem = "the step measured %s" % measured
 		elif not measured.has("room_fade") or float(measured["room_fade"]) != 0.0:
 			problem = "the mid-craft picture was taken through the arrival fade: %s" % measured.get("room_fade")
+		if problem == "":
+			problem = StationPictures.headless_problem(runner.reports[0].steps[0], ["mid_craft"] as Array[String])
+	var view: HubTreeView = (main.get("hub") as HubWiring).stations.tree_view("craft")
+	if problem == "" and not view.is_processing():
+		problem = "the step left the Workbench's tree stopped, so no later build would play its moment"
 	var check: GDScript = load(CHECK_SCRIPT)
 	for path: String in [check.PROFILE_FILE, check.FITTING_FILE]:
 		if FileAccess.file_exists(path):

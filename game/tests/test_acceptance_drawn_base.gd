@@ -103,6 +103,27 @@ func test_a_failed_opening_reaches_the_judge() -> String:
 		else "a failed opening gave '%s', waiting %s, ran %s" % [got, waits, _ran]
 
 
+func test_the_judge_gives_what_the_steps_measured_and_said() -> String:
+	var frames: AcceptanceFrameHook = _hook()
+	var runner: AcceptanceRunner = _runner(frames)
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.new()
+	frames.results[CHECK] = base
+	base.measured["tiles"] = 2
+	base.summary = "2 tiles"
+	base.unjudged = "; not judged"
+	var early: Array = AcceptanceDrawnBase.judge(CHECK, runner, {})
+	base.done = true
+	var measurements: Dictionary = {}
+	var passed: Array = AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+	base.problem = "the board is bare"
+	var failed: Array = AcceptanceDrawnBase.judge(CHECK, runner, {})
+	runner.free()
+	if early[0] != AcceptanceReport.RESULT_FAIL or failed != [AcceptanceReport.RESULT_FAIL, "the board is bare"]:
+		return "not drawn it gave %s, with a problem %s" % [early, failed]
+	return "" if passed == [AcceptanceReport.RESULT_PASS, "2 tiles; not judged"] and measurements.get("tiles") == 2 \
+		else "drawn it gave %s and %s" % [passed, measurements]
+
+
 func test_a_picture_not_taken_is_said_and_a_flat_one_is_a_problem() -> String:
 	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.new()
 	if base.note_shot("seat", {"shot": "skipped: no display"}) != "" or not base.unjudged.contains("not judged (skipped: no display)"):

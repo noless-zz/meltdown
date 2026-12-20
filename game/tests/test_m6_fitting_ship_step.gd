@@ -5,6 +5,7 @@ extends RefCounted
 ## Fitting Bay's drawn ship, its item list for Primary 1 and the mount, with
 ## scripted stick and A presses. The pilot's own files are never touched.
 
+const StationPictures: GDScript = preload("res://tests/station_picture_checks.gd")
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
 const M4_PATH: String = "res://acceptance/suites/m4.json"
 const STEP_ID: String = "fitting_ship"
@@ -66,6 +67,8 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 		if measured.get("crafted", "") == "" or int(measured.get("slots_drawn", 0)) < 9 \
 				or int(measured.get("item_icons", 0)) < 1:
 			problem = "the step measured %s" % measured
+		if problem == "":
+			problem = StationPictures.headless_problem(runner.reports[0].steps[0], ["ship", "items"] as Array[String])
 	var check: GDScript = load(CHECK_SCRIPT)
 	for path: String in [check.PROFILE_FILE, check.FITTING_FILE]:
 		if FileAccess.file_exists(path):
