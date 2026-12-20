@@ -44,6 +44,8 @@ func test_the_step_reads_every_cards_lines_and_the_key() -> String:
 			problem = "a headless run claims a screenshot: %s" % measured.get("screenshot", "")
 		elif (measured.get("moving_screenshots", []) as Array).size() != 2 or measured.get("moving_card", "") == "":
 			problem = "the step did not take two pictures of the moving card: %s" % measured.get("moving_screenshots", [])
+		elif (runner.main.get("level_start") as LevelStart).comfort.number != ComfortPresetFiles.START_NUMBER:
+			problem = "the step left its moving preset on"
 	DOOR_STEP.new()._done(runner)
 	return problem
 
