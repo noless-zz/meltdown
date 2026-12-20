@@ -5,10 +5,11 @@ extends DevMenuValue
 ## and right step through the pack list `DevMenuSkin` gives, `default`
 ## first, and confirming returns `skin:<id>`. A refused pack is listed with
 ## `refused_text` after its id and the reason as the highlighted row's note,
-## and confirming it returns "", so it cannot be chosen. The pack in use is
-## noted with `in_use_text`. The list is given by `DevMenuSkin` each time the
-## menu opens, so a pack pushed while the game runs shows on the next open.
-## Only the menu's own choice is held here (MP-2, ARC-3).
+## and confirming it returns "", so it cannot be chosen. A pack whose pictures
+## are at fault becomes a refused one when it is first chosen (`refuse`,
+## #2783). The pack in use is noted with `in_use_text`. The list is given by
+## `DevMenuSkin` each time the menu opens, so a pack pushed while the game runs
+## shows on the next open. Only the menu's own choice is held here (MP-2, ARC-3).
 
 var prefix: String
 var refused_text: String
@@ -36,6 +37,13 @@ func show(p_packs: Array[Dictionary], p_active: String) -> void:
 	for at: int in packs.size():
 		if packs[at]["id"] == p_active and packs[at]["reason"] == "":
 			index = at
+
+
+## Marks pack `id` refused for `reason`, a fault found only when it was chosen.
+func refuse(id: String, reason: String) -> void:
+	for pack: Dictionary in packs:
+		if pack["id"] == id and pack["reason"] == "":
+			pack["reason"] = reason
 
 
 ## The pack shown, or {} when none is listed.
