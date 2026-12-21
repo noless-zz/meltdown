@@ -3,7 +3,8 @@ extends RefCounted
 
 ## The helpers behind the dev menu's top list, the entries in no section
 ## (#1301, #2034): Update (#763; a waiting build is a menu entry, decision
-## record 0009, `UpdateWiring`), Check for updates, Test checklist (#1325) and
+## record 0009, `UpdateWiring`), Check for updates, Test checklist (#1325),
+## Remarks (#2831; `DevMenu` opens its page itself, so its helper does nothing) and
 ## Close. Update and Check for updates lead `DevMenuWiring.entries` and Test checklist and Close end it, around the
 ## sections' helpers. Split from `DevMenuWiring` so a new top entry adds its
 ## helper here.
@@ -13,7 +14,8 @@ var check: DevMenuCheckUpdate = DevMenuCheckUpdate.new()
 var checklist: DevMenuChecklist = DevMenuChecklist.new()
 ## The helpers before the sections' and after them.
 var first: Array[DevMenuEntry] = [update, check]
-var last: Array[DevMenuEntry] = [checklist, DevMenuEntry.new([DevMenuSpec.KIND_CLOSE], [DevMenuModel.CLOSE], true)]
+var last: Array[DevMenuEntry] = [checklist, DevMenuEntry.new([DevMenuSpec.KIND_REMARKS], [DevMenuModel.REMARKS]),
+	DevMenuEntry.new([DevMenuSpec.KIND_CLOSE], [DevMenuModel.CLOSE], true)]
 
 
 ## Once a frame, first: steps the waiting build's download. `wiring` is

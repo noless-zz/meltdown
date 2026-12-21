@@ -50,15 +50,16 @@ const UPDATE: String = "update"
 const CHECK_UPDATE: String = "check_update"
 const RETURN: String = "return_to_base"
 const CHECKLIST: String = "checklist"
+const REMARKS: String = "remarks"  # Opens the Remarks page in the menu (#2831).
 
 ## The entries confirming acts on with no value to step (`value` gives null).
 const ACTION_KINDS: Array[String] = [DevMenuSpec.KIND_RESTART, DevMenuSpec.KIND_FLIGHT_TEST,
 	DevMenuSpec.KIND_UPDATE, DevMenuSpec.KIND_CLOSE, DevMenuSpec.KIND_RETURN, DevMenuSpec.KIND_CHECKLIST,
-	DevMenuSpec.KIND_CHECK_UPDATE]
+	DevMenuSpec.KIND_CHECK_UPDATE, DevMenuSpec.KIND_REMARKS]
 ## What confirming each action entry but Return to base returns; anything else closes.
 const ACTION_RESULTS: Dictionary = {DevMenuSpec.KIND_RESTART: RESTART, DevMenuSpec.KIND_FLIGHT_TEST: FLIGHT_TEST,
 	DevMenuSpec.KIND_UPDATE: UPDATE, DevMenuSpec.KIND_CHECKLIST: CHECKLIST,
-	DevMenuSpec.KIND_CHECK_UPDATE: CHECK_UPDATE}
+	DevMenuSpec.KIND_CHECK_UPDATE: CHECK_UPDATE, DevMenuSpec.KIND_REMARKS: REMARKS}
 
 ## What `kind` gives on a section row and on a section's Back row (#1301).
 const KIND_SECTION: String = "section"

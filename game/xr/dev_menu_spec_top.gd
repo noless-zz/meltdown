@@ -16,11 +16,15 @@ extends RefCounted
 ## `info_title_text` heads the read-only Info section under the entries
 ## (#1207, `DevMenuInfo`). `back_text` labels the row at the top of each
 ## section that returns to the top list (#1301). Each text is optional.
+## The `remarks` entry (#2831) opens the Remarks page (`DevMenuRemarksPage`):
+## `{count}` in its title is how many remarks are kept, `{reason}` in its notes
+## is the record's own note on a missing clip or picture.
 
 const LABELS: Dictionary[String, String] = {
 	"update": "Update to {version}",
 	"check_update": "Check for updates",
 	"checklist": "Test checklist",
+	"remarks": "Remarks",
 	"close": "Close",
 }
 const TEXTS: Dictionary[String, String] = {
@@ -28,4 +32,13 @@ const TEXTS: Dictionary[String, String] = {
 	"retry_update_text": "Retry update to {version}",
 	"info_title_text": "Info",
 	"back_text": "Back",
+	"remarks_title_text": "Remarks ({count})",
+	"remarks_empty_text": "No remarks yet",
+	"remarks_clip_text": "clip",
+	"remarks_no_clip_text": "no clip",
+	"remarks_delete_text": "Delete",
+	"remarks_delete_all_text": "Delete all",
+	"remarks_confirm_text": "Press again to delete",
+	"remarks_no_clip_note_text": "No clip: {reason}",
+	"remarks_no_picture_note_text": "No picture: {reason}",
 }

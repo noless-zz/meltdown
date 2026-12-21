@@ -40,11 +40,11 @@ func test_sections_and_their_entries_come_from_the_data_file() -> String:
 	var model: DevMenuModel = _shipped()
 	model.open("")
 	var top: Array[String] = _row_texts(model, model.rows.rows())
-	if top != ["Comfort", "Controls", "Mine", "Display", "Close"]:
+	if top != ["Comfort", "Controls", "Mine", "Display", "Remarks", "Close"]:
 		return "the top list without a waiting build is %s" % [top]
 	model.set_update("abc1234", false)
 	top = _row_texts(model, model.rows.rows())
-	if top != ["Comfort", "Controls", "Mine", "Display", "Update to abc1234", "Close"]:
+	if top != ["Comfort", "Controls", "Mine", "Display", "Remarks", "Update to abc1234", "Close"]:
 		return "the top list with a waiting build is %s" % [top]
 	# A file's own grouping is used as written.
 	var text: String = JSON.stringify({"entries": [{"kind": "close", "label": "Done"},
@@ -107,7 +107,7 @@ func test_a_opens_a_section_back_and_closing_return_to_the_top_list() -> String:
 	menu.open("")
 	var reopened: Array[String] = menu.texts()
 	menu.free()
-	if opened != ["> Comfort", "Controls", "Mine", "Display", "Close"]:
+	if opened != ["> Comfort", "Controls", "Mine", "Display", "Remarks", "Close"]:
 		return "the menu opened on %s" % [opened]
 	if in_comfort.size() != 6 or in_comfort[0] != "Back" or comfort_kind != DevMenuSpec.KIND_COMFORT \
 			or not in_comfort[1].begins_with("> Comfort: <"):
@@ -230,6 +230,7 @@ func test_every_row_still_reaches_its_action() -> String:
 		DevMenuSpec.KIND_FLIGHT_TEST: DevMenuModel.FLIGHT_TEST, DevMenuSpec.KIND_UPDATE: DevMenuModel.UPDATE,
 		DevMenuSpec.KIND_RETURN: DevMenuModel.RETURN, DevMenuSpec.KIND_CLOSE: DevMenuModel.CLOSE,
 		DevMenuSpec.KIND_CHECKLIST: DevMenuModel.CHECKLIST, DevMenuSpec.KIND_CHECK_UPDATE: DevMenuModel.CHECK_UPDATE,
+		DevMenuSpec.KIND_REMARKS: DevMenuModel.REMARKS,
 	}
 	var model: DevMenuModel = _shipped()
 	model.open("")

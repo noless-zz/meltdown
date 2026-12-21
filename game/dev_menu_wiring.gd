@@ -83,6 +83,8 @@ var _update: UpdateWiring = null  # The frame's; acceptance checks swap in a wai
 var _level_start: LevelStart = null
 ## The session the open menu pauses (`DevMenuPause`); unset, nothing pauses.
 var _session_of: Callable = Callable()
+## Returns the scene's `RemarkStore` for the menu's Remarks page (#2831); `attach` hands it on.
+var remarks_of: Callable = Callable()
 
 
 func _init(p_scheme: ControlSchemeSwitch = null, p_mapping: ThumbstickMapping = null,
@@ -116,6 +118,7 @@ func attach(rig: Node3D, update: UpdateWiring, level_start: LevelStart, restart:
 	_mine.attach(rig, level_start, restart, flight_test, destroyed, hub_open)
 	_controls.attach(rig)
 	menu = p_menu if p_menu != null else DevMenu.new()
+	menu.remarks.store_of = remarks_of
 	info = DevMenuInfo.new(menu.model.spec.info_title_text)  # The panel's development lines (#1207).
 	info.source = rig
 	menu.add_child(info)

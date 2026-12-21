@@ -58,11 +58,12 @@ const KIND_LABELS: String = "labels"
 const KIND_ACCEL: String = "accel_vignette"
 const KIND_ACCEL_STRENGTH: String = "accel_strength"
 const KIND_ROCK_SOFTEN: String = "rock_soften"  # The rock soften test switch (#2274).
+const KIND_REMARKS: String = "remarks"  # Opens the Remarks page (#2831).
 const KINDS: Array[String] = [KIND_LEVEL, KIND_RESTART, KIND_CLOSE, KIND_UPDATE, KIND_CHECK_UPDATE,
 	KIND_CONTROLS, KIND_HANDS, KIND_PITCH, KIND_COMFORT, KIND_BREAK, KIND_FLIGHT_TEST,
 	KIND_REFRESH, KIND_SWIVEL, KIND_FOVEATION, KIND_AUTO_LEVEL, KIND_RETURN, KIND_MAP_PLACE,
 	KIND_MAP_TURN, KIND_CHECKLIST, KIND_RENDER_SCALE, KIND_SKIN, KIND_LABELS, KIND_ACCEL, KIND_ACCEL_STRENGTH,
-	KIND_ROCK_SOFTEN]
+	KIND_ROCK_SOFTEN, KIND_REMARKS]
 const COUNT_KEYS: Array[String] = ["max_rows_visible", "max_row_chars"]
 ## Each section file's built-in labels and texts (#2034), the top list's first.
 const SECTION_LABELS: Array[Dictionary] = [DevMenuSpecTop.LABELS, DevMenuSpecComfort.LABELS,
@@ -109,6 +110,15 @@ var skin_loading_text: String = ""
 var labels_auto_text: String = ""
 var labels_shown_text: String = ""
 var labels_hidden_text: String = ""
+var remarks_title_text: String = ""
+var remarks_empty_text: String = ""
+var remarks_clip_text: String = ""
+var remarks_no_clip_text: String = ""
+var remarks_delete_text: String = ""
+var remarks_delete_all_text: String = ""
+var remarks_confirm_text: String = ""
+var remarks_no_clip_note_text: String = ""
+var remarks_no_picture_note_text: String = ""
 var distance_m: float = 1.0
 var offset_m: Vector2 = Vector2.ZERO
 var info_title_text: String = ""
