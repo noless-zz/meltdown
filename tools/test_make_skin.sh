@@ -3,7 +3,8 @@
 # SKN-3) on fixture images, so no Windows or image model is needed: a good set
 # becomes a pack identical to game/tests/fixtures/skins/made (which a Godot unit
 # test loads with SkinPack.load_dir), a set that does not tile and a set over the
-# texture budget are refused with the reason and write nothing. The fixture
+# texture budget are refused with the reason and write nothing; a shipped recipe
+# pack is made again under its id and named after its recipe (#2787). The fixture
 # slot lists are the game's targets at 16 and 8 pixels, so the test stays fast.
 # PNGs go through Git LFS and this job checks out pointers only, so the input
 # images are drawn here (fixtures/make_skin/draw.py) and a made PNG is compared
@@ -119,6 +120,38 @@ if [ "$status" -ne 0 ] && grep -q 'the build already has a pack "default"' <<< "
 	pass "id: a pack named after one in the build is refused"
 else
 	fail "id: a pack named after one in the build is refused"
+fi
+
+# #2787, #2771: a pack whose id already ships in the build (here every recipe pack in
+# game/data/skins) can be made again, and without -Name it takes its recipe's name;
+# an id with no recipe is shown by the id. `default` stays refused (above).
+for shipped in "$tools"/skin_recipes/*.json; do
+	id="$(basename "$shipped" .json)"
+	want="$(jq -r .name "$shipped")"
+	out="$work/again-$id"
+	mkdir -p "$out"
+	status=0
+	output="$(python3 "$tools/make_skin.py" "$work/images/good" "$id" --slots "$fixtures/slots.json" \
+		--source 'remade for test_make_skin.sh (#2787)' --generator 'fixtures, no image model' \
+		--licence 'CC0-1.0' --out "$out" 2>&1)" || status=$?
+	if [ "$status" -eq 0 ] && [ -d "$tools/../game/data/skins/$id" ] \
+		&& [ "$(jq -r .id "$out/$id/skin.json")" = "$id" ] \
+		&& [ "$(jq -r .name "$out/$id/skin.json")" = "$want" ] && [ "$want" != "$id" ]; then
+		pass "shipped id $id: made again, shown as \"$want\", the recipe's name"
+	else
+		fail "shipped id $id: made again, shown as \"$want\", the recipe's name"
+	fi
+done
+out="$work/norecipe"
+mkdir -p "$out"
+status=0
+output="$(python3 "$tools/make_skin.py" "$work/images/good" rusty_rock --slots "$fixtures/slots.json" \
+	--source 'made for test_make_skin.sh (#2787)' --generator 'fixtures, no image model' \
+	--licence 'CC0-1.0' --out "$out" 2>&1)" || status=$?
+if [ "$status" -eq 0 ] && [ "$(jq -r .name "$out/rusty_rock/skin.json")" = rusty_rock ]; then
+	pass "an id with no recipe and no -Name is shown by its id"
+else
+	fail "an id with no recipe and no -Name is shown by its id"
 fi
 
 odd="$work/odd-images"

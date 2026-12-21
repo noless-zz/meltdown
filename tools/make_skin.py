@@ -16,7 +16,10 @@ left empty and keep the game's own pattern.
 Standard library only; nothing is downloaded and no service is called (DEV-10).
 Normally run through tools/make_skin.ps1; docs/skins.md has the whole method.
 Usage: python3 tools/make_skin.py <images folder> <id> --source S --generator G --licence L
-	[--name N] [--out <folder>] [--slots <slots.json>]
+	[--name N] [--out <folder>] [--slots <slots.json>] [--recipes <folder>]
+Without --name the pack is shown by the name of the recipe of the same id
+(tools/skin_recipes/, #2787), so a shipped pack made again keeps its menu name;
+an id with no recipe is shown by the id.
 """
 
 import argparse
@@ -29,6 +32,7 @@ import sys
 # No __pycache__ folder left beside the tools in the owner's clone.
 sys.dont_write_bytecode = True
 import skin_png  # noqa: E402
+import skin_recipes  # noqa: E402
 import skin_warning  # noqa: E402
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -183,9 +187,11 @@ def main(argv):
 	parser.add_argument("--licence", required=True)
 	parser.add_argument("--out", default="")
 	parser.add_argument("--slots", default=SLOTS_FILE)
+	parser.add_argument("--recipes", default=skin_recipes.RECIPES)
 	args = parser.parse_args(argv)
 	out = args.out or os.path.dirname(os.path.abspath(args.images))
-	problems, report = make(args.images, args.id, args.name or args.id, args.source, args.generator,
+	name = args.name or skin_recipes.shown_name(args.id, args.recipes)
+	problems, report = make(args.images, args.id, name, args.source, args.generator,
 		args.licence, out, args.slots)
 	for line in report:
 		print(line)
