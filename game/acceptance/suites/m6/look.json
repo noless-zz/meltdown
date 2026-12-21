@@ -80,6 +80,13 @@
 			"expected_hash": 3933338129
 		},
 		{
+			"id": "headlight_far_lights",
+			"level": "g2",
+			"replay": "res://acceptance/replays/bot_g2_level.replay",
+			"checks": ["final_hash", "headlight_far_lights", "no_script_errors"],
+			"expected_hash": 3933338129
+		},
+		{
 			"id": "wall_calm",
 			"replay": "res://acceptance/replays/frame_budget_flight.replay",
 			"checks": ["final_hash", "wall_calm", "no_script_errors"],
