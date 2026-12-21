@@ -269,3 +269,12 @@ pre-release, `pictures-<date>`, which keeps every set of that day: one release h
 The job "Pictures of the build" in `.github/workflows/ci.yml` does all this after the tests on
 every push to `main` that changes more than devlog entries. When a picture is missing the job
 shows as failed and the run on `main` stays green (the owner's decision on #2590).
+
+On a pull request that changes something in `game/` outside the unit tests (issue #2793), the
+job "Pictures of this pull request (draw)" draws the same six from the pull request's code with a
+read-only token, and "(publish)", which checks out `main` and runs none of the pull request's
+code, checks the files (name, PNG, at most 5 MB), compares each with `main-latest`'s
+(`tools/compare_pictures.py`) and posts one comment with only the places that look different;
+a later push edits it. The pictures are assets of the prerelease `pr-pictures`, removed 30 days
+after their pull request closes. Forks and the Reviewer's batch tests are skipped, and neither
+job is required (`tools/pr_release_pictures.sh`).
