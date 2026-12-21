@@ -1,6 +1,6 @@
 {
 	"id": "high_vis",
-	"name": "high_vis",
+	"name": "High vis",
 	"slots": {
 		"mine_wall_rock.albedo": {
 			"file": "mine_wall_rock.albedo.png",

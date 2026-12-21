@@ -600,8 +600,10 @@ This makes the pack `%USERPROFILE%\skins\winter_holiday`; preview and send it as
 and 4 above. Each slot's prompt is the prompt file's prompt, then the recipe's `words`,
 then that slot's words in the recipe, then any `-Words`; the recipe's `negative` is added
 to every negative prompt. `-Pack`, `-Slot`, `-Seed` and `-Words` work as without a recipe,
-and each slot's entry in `skin.json` names the recipe beside its seed. An unknown recipe
-stops with one line naming the recipes there are.
+and each slot's entry in `skin.json` names the recipe beside its seed. The pack is shown
+in the dev menu by the recipe's `name` ("Winter holiday"); one given its own id with `-Pack`
+is shown by that id (#2787). An unknown recipe stops with one line naming the recipes there
+are.
 
 | Recipe | Look |
 | --- | --- |
@@ -673,7 +675,8 @@ signed-in session, so it reaches the Comfy Desktop open there.
 4. The packs (not the full-size images) are the run's `skin-packs` artifact, kept 14
    days. Put them into the build as in "Packs in the build" below.
 
-A recipe has `id` (its file name), `name`, `purpose` (one line), `words`, `negative`, `slots`
+A recipe has `id` (its file name), `name` (the pack's name in the dev menu, short enough
+that "Skin: <name>" fits the menu's row), `purpose` (one line), `words`, `negative`, `slots`
 (every target of `game/data/skins/slots.json`, `""` where the shared words fit) and
 `readability` (a line per slot group, at least `hazards`, `pickups` and `robots`, saying
 how they stay readable, SKN-2; neither the shared `words` nor the `pickups`, `robots` or
@@ -760,6 +763,11 @@ powershell -ExecutionPolicy Bypass -File tools\make_skin.ps1 my_images\rust rust
   -Generator "<model> in <runner>" `
   -Licence "<the model's output licence>"
 ```
+
+`-Name` is the name the dev menu shows. Left out, the pack takes the `name` of the recipe of
+the same id in `tools/skin_recipes`, so a shipped recipe pack made again (`calm`, say) keeps
+its menu name "Calm"; an id with no recipe is shown by the id (#2787). Only `default` is
+refused as an id.
 
 It needs Python 3 (python.org, "Add to PATH" ticked) and nothing else; the work is done by
 `tools/make_skin.py`, which uses only Python's standard library. Keep double quotes out of
