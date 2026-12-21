@@ -1,0 +1,12 @@
+{
+	"port": 8765,
+	"max_seconds": 600,
+	"send_text": "Send to phone",
+	"address_text": "On the phone open {address}",
+	"size_text": "{size}, stops in {left}",
+	"waiting_text": "Phone on the same Wi-Fi",
+	"downloaded_text": "Downloaded",
+	"stopped_text": "Stopped: time is up",
+	"no_network_text": "No Wi-Fi: nothing sent",
+	"failed_text": "Not sent: {reason}"
+}

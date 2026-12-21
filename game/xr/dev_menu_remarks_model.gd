@@ -12,6 +12,9 @@ extends RefCounted
 ## the first press arms the row and shows `remarks_confirm_text`, the second
 ## deletes, and moving to another row disarms it, as Return to base does
 ## (#1246). Deleting goes through `RemarkStore.delete_one` / `delete_all`.
+## "Send to phone" (#2833) under the remarks returns `SEND`: the page offers the
+## package on the Wi-Fi and shows its lines while `sending`, with Back only;
+## Back returns `STOP` and the list.
 ##
 ## Input is the dev menu's named actions (`DevMenuNames`), counted on the frame
 ## each is pressed. The remark chord is never one of them: its clicks are held
@@ -22,17 +25,24 @@ extends RefCounted
 const ROW_BACK: int = -1
 const ROW_DELETE_ALL: int = -2
 const ROW_DELETE: int = -3
+const ROW_SEND: int = -4
 ## What `press` returns: nothing to do, a remark to show and play, back to the
-## dev menu, or a delete was made.
+## dev menu, or a delete was made; or start or stop sending to the phone.
 const NONE: String = ""
 const SHOW: String = "show"
 const LEAVE: String = "leave"
 const DELETED: String = "deleted"
+const SEND: String = "send"
+const STOP: String = "stop"
 
 var spec: DevMenuSpec
 var store: RemarkStore = null
 ## The remark shown large, by index in `store.records`, or -1 while the list shows.
 var showing: int = -1
+## True while the page sends to the phone (after `SEND`, until `STOP`).
+var sending: bool = false
+## The words of the Send row and the title while sending (`RemarkSendRules`).
+var send_text: String = RemarkSendRules.FALLBACK["send_text"]
 ## The highlighted row's place in `rows()`.
 var selected: int = 0
 ## The list's row shown first on screen, so the highlight stays in view.
@@ -56,6 +66,7 @@ func _init(p_spec: DevMenuSpec) -> void:
 func open(p_store: RemarkStore, held: Dictionary = {}) -> void:
 	store = p_store
 	showing = -1
+	sending = false
 	selected = 0
 	first = 0
 	armed = false
@@ -66,6 +77,9 @@ func open(p_store: RemarkStore, held: Dictionary = {}) -> void:
 ## The rows that can be highlighted, top to bottom.
 func rows() -> Array[int]:
 	var shown: Array[int] = []
+	if sending:
+		shown.append(ROW_BACK)
+		return shown
 	if showing >= 0:
 		shown.assign([ROW_DELETE, ROW_BACK])
 		return shown
@@ -73,6 +87,7 @@ func rows() -> Array[int]:
 	for index: int in count:
 		shown.append(count - 1 - index)
 	if count > 0:
+		shown.append(ROW_SEND)
 		shown.append(ROW_DELETE_ALL)
 	shown.append(ROW_BACK)
 	return shown
@@ -99,6 +114,8 @@ func visible_rows(lines: int) -> Array[int]:
 
 ## The line above the rows: the count, or the remark shown.
 func title() -> String:
+	if sending:
+		return send_text
 	if showing >= 0:
 		return when(store.records[showing])
 	if count() == 0:
@@ -111,6 +128,8 @@ func row_text(row_id: int) -> String:
 	match row_id:
 		ROW_BACK:
 			return spec.back_text
+		ROW_SEND:
+			return send_text
 		ROW_DELETE, ROW_DELETE_ALL:
 			if armed and row() == row_id:
 				return spec.remarks_confirm_text
@@ -181,6 +200,11 @@ func _confirm() -> String:
 	var chosen: int = row()
 	match chosen:
 		ROW_BACK:
+			if sending:
+				sending = false
+				_to_list(count() - 1)
+				selected = maxi(rows().find(ROW_SEND), 0)
+				return STOP
 			if showing < 0:
 				return LEAVE
 			_to_list(showing)
@@ -193,6 +217,11 @@ func _confirm() -> String:
 			error = store.delete_one(showing) if chosen == ROW_DELETE else store.delete_all()
 			_to_list(at)
 			return DELETED
+		ROW_SEND:
+			sending = true
+			selected = 0
+			first = 0
+			return SEND
 	showing = chosen
 	selected = 0
 	first = 0
