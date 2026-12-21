@@ -8,6 +8,8 @@ extends RefCounted
 ## bottle is round. `HubRoomSight` keeps the line from the seat clear; since
 ## the stations stand at places of their own (#1772) that line no longer says
 ## what the pilot sees there. The ship and its guns are not judged here (#2777).
+## The stations' own parts are (#2808): the Crew station's pedestal once
+## showed as a line across its screen in use, and the room's data never saw it.
 
 const PLACES_TEST: GDScript = preload("res://tests/test_hub_places.gd")
 const STATIONS_TEST: GDScript = preload("res://tests/test_hub_stations.gd")
@@ -20,6 +22,12 @@ const CARD: String = "card"
 ## Where the gas bottle stood when its top came through the Workbench's screen.
 const BOTTLE: String = "tool_gas_bottle"
 const BOTTLE_BEFORE: Vector3 = Vector3(3.15, -0.7, -0.9)
+## The station's screen with everything hung on it; the rest of a station is its own parts.
+const SCREEN_PART: String = "Screen"
+## The pedestal whose top edge crossed the Crew screen in use, and where it stood
+## in its station then: straight under the screen's centre (#2808).
+const PEDESTAL: String = "Station_crew/Pedestal"
+const PEDESTAL_BEFORE_Z: float = 0.0
 
 
 ## The triangles of `piece` (a `HubRoomSpec` prop or detail) as drawn, in room space.
@@ -65,6 +73,32 @@ static func _corners(screen: HubStationScreen, room: HubRoom, rect: Rect2) -> Pa
 	return corners
 
 
+## The triangles, in room space, of every drawn part of every station in
+## `room` but its screen and what hangs on it: the pedestal, and any frame or
+## stand a station grows. Keyed `Station_<id>/<part>`; a part named in
+## `moved_z` stands that far along its station's z (towards the pilot) instead.
+static func _station_parts(room: HubRoom,
+		moved_z: Dictionary[String, float] = {}) -> Dictionary[String, PackedVector3Array]:
+	var parts: Dictionary[String, PackedVector3Array] = {}
+	for station: Node in room.get_children():
+		if not station.name.begins_with("Station_"):
+			continue
+		for part: Node in station.find_children("*", "MeshInstance3D", true, false):
+			var path: String = "%s/%s" % [station.name, station.get_path_to(part)]
+			if path == "%s/%s" % [station.name, SCREEN_PART] or path.begins_with("%s/%s/" % [station.name, SCREEN_PART]):
+				continue
+			var mesh_part: MeshInstance3D = part as MeshInstance3D
+			if mesh_part.mesh == null:
+				continue
+			var at: Transform3D = HubScreenMeasure.in_space_of(mesh_part, room)
+			if moved_z.has(path):
+				var local: Transform3D = mesh_part.transform
+				local.origin.z = moved_z[path]
+				at = HubScreenMeasure.in_space_of(mesh_part.get_parent() as Node3D, room) * local
+			parts[path] = at * mesh_part.mesh.get_faces()
+	return parts
+
+
 ## The first of `pieces` in front of or inside what `screen` shows, seen from `eye`, or "".
 static func _in_the_way(pieces: Dictionary[String, PackedVector3Array], screen: HubStationScreen, room: HubRoom,
 		eye: Vector3) -> String:
@@ -80,8 +114,10 @@ static func _in_the_way(pieces: Dictionary[String, PackedVector3Array], screen: 
 
 
 ## What stands in the way at any station of the shipped room, on preset
-## `number`, with `moved` (piece id to position) put elsewhere first; or "".
-static func _problem(number: int, moved: Dictionary[String, Vector3] = {}) -> String:
+## `number`, with `moved` (piece id to position) put elsewhere first and the
+## stations' parts in `moved_z` (as `_station_parts`) moved; or "".
+static func _problem(number: int, moved: Dictionary[String, Vector3] = {},
+		moved_z: Dictionary[String, float] = {}) -> String:
 	var opened: Array = PLACES_TEST._open_placed()
 	var room: HubRoom = opened[0]
 	var stations: HubStations = opened[1]
@@ -92,6 +128,7 @@ static func _problem(number: int, moved: Dictionary[String, Vector3] = {}) -> St
 		var put: Dictionary = piece.duplicate()
 		put["position"] = moved.get(piece["id"], piece["position"])
 		pieces[piece["id"]] = _triangles(put)
+	pieces.merge(_station_parts(room, moved_z))
 	var problem: String = ""
 	var judged: int = 0
 	for id: String in stations.ids:
@@ -118,7 +155,7 @@ static func _problem(number: int, moved: Dictionary[String, Vector3] = {}) -> St
 	return problem if problem != "" or judged > 0 else "no station has a screen"
 
 
-func test_nothing_of_the_room_is_in_front_of_a_station_in_use() -> String:
+func test_nothing_of_the_room_or_a_station_is_in_front_of_a_station_in_use() -> String:
 	for number: int in PRESETS:
 		var problem: String = _problem(number)
 		if problem != "":
@@ -131,6 +168,30 @@ func test_the_bottle_where_it_stood_is_found_in_the_workbench_screen() -> String
 		var problem: String = _problem(number, {BOTTLE: BOTTLE_BEFORE})
 		if not problem.contains(", craft, ") or not problem.contains("%s is in front of the %s" % [BOTTLE, SCREEN]):
 			return "preset %d: the bottle at %s gave \"%s\"" % [number, BOTTLE_BEFORE, problem]
+	return ""
+
+
+func test_every_station_has_its_own_parts_judged() -> String:
+	var opened: Array = PLACES_TEST._open_placed()
+	var room: HubRoom = opened[0]
+	var stations: HubStations = opened[1]
+	var parts: Dictionary[String, PackedVector3Array] = _station_parts(room)
+	var problem: String = ""
+	for id: String in stations.ids:
+		if problem == "" and stations.screen(id) != null and not parts.has("Station_%s/Pedestal" % id):
+			problem = "%s's pedestal is not judged (parts: %s)" % [id, parts.keys()]
+	for path: String in parts:
+		if problem == "" and (path.contains("/%s/" % SCREEN_PART) or path.ends_with("/%s" % SCREEN_PART)):
+			problem = "%s is the screen itself, judged as in its own way" % path
+	room.free()
+	return problem
+
+
+func test_the_crew_pedestal_where_it_stood_is_found_in_the_crew_screen() -> String:
+	for number: int in PRESETS:
+		var problem: String = _problem(number, {}, {PEDESTAL: PEDESTAL_BEFORE_Z})
+		if not problem.contains(", crew, ") or not problem.contains("%s is in front of the " % PEDESTAL):
+			return "preset %d: the pedestal at z %.2f gave \"%s\"" % [number, PEDESTAL_BEFORE_Z, problem]
 	return ""
 
 
