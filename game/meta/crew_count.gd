@@ -3,10 +3,11 @@ extends RefCounted
 
 ## What the ship summary and the Crew page need to know of the whole crew,
 ## worked out once (#2649, PRF-2, CRW-2): the capped benefit totals and the
-## crew by role. With 1000 rescued miners the count takes about 7 ms headless
-## on the desktop, and the Fitting Bay's rows need a summary for the ship as it
-## is and two for each candidate part, so each set of rows counted the same
-## crew three times. `HubModel` keeps one of these and hands it to every summary.
+## crew by role, with each role's ranks (#2715). With 1000 rescued miners the
+## count takes about 1.4 ms headless on the desktop (#2727 and #2715 made it a
+## single walk each; it was 7 ms when this was written), and the Fitting Bay's
+## rows need a summary for the ship as it is and two for each candidate part,
+## so each set of rows would count the same crew three times. `HubModel` keeps one of these and hands it to every summary.
 ##
 ## It is for one profile's crew as it was when counted; `holds` says whether it
 ## still is. Shipped code only ever adds to a crew (`CrewRoster.add_rescued`), so

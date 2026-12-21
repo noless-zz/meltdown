@@ -6,6 +6,13 @@
 			"preset": 1,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "station_distance"]
+		},
+		{
+			"id": "crew_rank_card",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"profile": "res://acceptance/fittings/crew_rank_card_profile.json",
+			"checks": ["no_script_errors", "crew_rank_card"]
 		}
 	]
 }
