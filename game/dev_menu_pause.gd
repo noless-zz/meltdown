@@ -10,9 +10,10 @@ extends RefCounted
 ## the menu and its choices are untouched (MP-2, ARC-3).
 ##
 ## Co-op (M5): the shared simulation cannot stop for one player. There the
-## menu does not pause; it only takes the ship's input away, as
-## `DevMenuWiring.read` already does (#1206), and the overlay is the safe one
-## PLT-7 describes. No co-op session exists yet, so nothing here branches on it.
+## pause reason is still held, but `LocalSession.advance` goes on with a hosted
+## game (#2699): stopping it silenced this headset, so the host lost its
+## joiners or the joiners their host. The menu only takes the ship's input
+## away, as `DevMenuWiring.read` already does (#1206).
 
 
 ## Holds or lets go of `session`'s menu pause; the dev menu calls it every

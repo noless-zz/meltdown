@@ -17,6 +17,11 @@ extends RefCounted
 ## Time is passed in, never read here (ARC-1).
 
 const SILENCE_MSEC: int = 1500
+## The silence allowed once the level has ended for this client (#2699): the
+## host may sit on the shaft choice and then build the next level, and both
+## can go quiet for seconds on a headset. A dropped connection still ends the
+## run at once; this only stops a long load reading as a frozen host.
+const MOVE_ON_SILENCE_MSEC: int = 120000
 
 ## True once the host is lost; it never goes back to false.
 var lost: bool = false
@@ -40,7 +45,9 @@ func start(client: NetClient, now_msec: int) -> void:
 
 
 ## Call after each `client.poll()`. Returns true on the poll the host is lost.
-func observe(client: NetClient, now_msec: int) -> bool:
+## `silence_msec` is how long the host may be quiet: SILENCE_MSEC in flight,
+## MOVE_ON_SILENCE_MSEC once the level has ended.
+func observe(client: NetClient, now_msec: int, silence_msec: int = SILENCE_MSEC) -> bool:
 	if not _watching or lost or ended:
 		return false
 	if client.meter.messages_received != _messages_seen:
@@ -48,7 +55,7 @@ func observe(client: NetClient, now_msec: int) -> bool:
 		_last_heard_msec = now_msec
 	if client.disconnected:
 		_lose("the host left the game" if client.refusal.is_empty() else client.refusal)
-	elif now_msec - _last_heard_msec >= SILENCE_MSEC:
+	elif now_msec - _last_heard_msec >= silence_msec:
 		_lose("the host stopped answering")
 	return lost
 
