@@ -4,10 +4,11 @@ extends RefCounted
 ## DEV-7, DEV-6, ARC-3, MP-2): the remark chord is read before the dev menu,
 ## the checklist, the end and escape screens and the base take the controls.
 ## In each place a test can open headless (the open dev menu in a mine, the
-## base seated and walking, its docking scene, the end screen, the carrier's
-## dig and the shaft choice) holding the chord starts a remark, letting go
-## keeps it with that place, and what reads the controls after the remark
-## wiring sees neither click. A single click is still handed on as before.
+## base seated and walking, its docking scene, the destroyed and escape end
+## screens, the carrier's dig and the shaft choice) holding the chord starts a
+## remark, letting go keeps it with that place, and what reads the controls
+## after the remark wiring sees neither click. A single click is still handed
+## on as before.
 
 const FRAME: float = 1.0 / 72.0
 const FOLDER: String = "user://test_remark_everywhere"
@@ -188,6 +189,33 @@ func test_on_the_end_screen_a_remark_records() -> String:
 		problem = _remark(main, DevMenuPlaces.END, _spy(main))
 	if problem == "" and (main.get("hub") as HubWiring).is_open():
 		problem = "the chord pressed on past the end screen"
+	_done(main)
+	return problem
+
+
+## The escape's end screen runs on its own sequence (`destroyed.escape`), so it
+## is held apart from the destroyed one above. Level 1 of three is escaped:
+## a press there would open the dig and the shaft choice, so the chord must not.
+func test_on_the_escape_end_screen_a_remark_records_and_the_screen_stays() -> String:
+	var main: Node = _main()
+	_frames(main, {}, 10)
+	var session: LocalSession = main.get("session")
+	session.sim.reactor.destroyed = true
+	session.sim.reactor.meltdown_ticks_left = 60 * ReactorState.TICKS_PER_SECOND
+	session.sim.ships[0].escaped = true
+	var escape: EscapeEndWiring = (main.get("destroyed") as DestroyedWiring).escape
+	for _wait: int in 360:
+		if escape.sequence.line_shown():
+			break
+		_frames(main, {}, 1)
+	var problem: String = "" if escape.sequence.line_shown() else "the escape screen never showed"
+	if problem == "" and escape.choice.is_open():
+		problem = "test is wrong: the shaft choice opened before the chord"
+	if problem == "":
+		problem = _remark(main, DevMenuPlaces.END, _spy(main))
+	if problem == "" and (escape.choice.is_open() or (main.get("hub") as HubWiring).is_open()
+			or not escape.sequence.line_shown()):
+		problem = "the chord moved on from the escape screen: choice %s" % escape.choice.is_open()
 	_done(main)
 	return problem
 
