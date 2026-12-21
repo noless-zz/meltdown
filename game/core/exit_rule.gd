@@ -3,7 +3,8 @@ extends RefCounted
 
 ## The level's exit and how a run ends (RUN-3, RUN-7). The exit is the entrance:
 ## a sphere `ReactorState.exit_radius_mm` wide around the iris set into the wall
-## behind each ship's start (`Sim.exit_point`, #1957), small enough that the
+## behind ship 0's start, the one exit for every ship (`Sim.exit_point`, #1957,
+## #2741), small enough that the
 ## ship is at the ring when it escapes. In open space it is around the start.
 ## It does nothing until the reactor dies. While the meltdown countdown runs, a
 ## ship whose centre ends a tick inside it escapes; when the countdown reaches

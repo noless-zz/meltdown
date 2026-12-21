@@ -39,6 +39,34 @@ func test_each_pilot_feels_only_their_own_ship_when_both_ram_a_wall() -> String:
 	return CoopFlowKnown.verdicts(results)
 
 
+func test_every_ships_exit_on_both_games_is_the_hosts_iris() -> String:
+	var pair: AcceptanceCoopRunPair = AcceptanceCoopRunPair.new()
+	var problem: String = pair.start(RUN_SEED)
+	if problem == "":
+		problem = _one_exit(pair)
+	pair.stop()
+	return problem
+
+
+## #2741: every ship's exit, on the host's agreed game and on the joiner's, is
+## the host's (ship 0's) iris, the one the level draws.
+func _one_exit(pair: AcceptanceCoopRunPair) -> String:
+	var host_sim: Sim = pair.host.coop.client.sim
+	var bot_sim: Sim = pair.bot.coop.client.sim
+	var joiner: int = pair.bot.coop.client.own_ship
+	if joiner <= 0:
+		return "the joiner flies ship %d" % joiner
+	var iris: Vector3 = host_sim.exit_point(0)
+	for found: Array in [["the host's game, ship %d" % joiner, host_sim.exit_point(joiner)],
+			["the joiner's game, its own ship", bot_sim.exit_point(joiner)],
+			["the joiner's game, ship 0", bot_sim.exit_point(0)]]:
+		var at: Vector3 = found[1]
+		if not at.is_equal_approx(iris):
+			return "%s exits at %s, %.2f m from the host's iris at %s" % [found[0], at,
+				at.distance_to(iris), iris]
+	return ""
+
+
 ## Flies both sessions until each has reported its own wall hit and the game
 ## has settled, then judges both sides into `results`. Returns "" or why the
 ## flow itself could not run.
