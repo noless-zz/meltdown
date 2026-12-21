@@ -407,6 +407,136 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  pr-pictures-draw:
+    # Before and after pictures on a pull request that changes the look (issue
+    # #2793, the first half of #2516; DEV-6, DEV-8, GFX-1). This half runs the pull
+    # request's code, so its token only reads: it draws the same six pictures as
+    # release-pictures and hands them on as an artifact. pr-pictures-publish posts
+    # them. Not for forks or the Reviewer's batch tests; a change with nothing in
+    # the game (a devlog entry, a document) draws nothing. Never required, and a
+    # failure does not turn the pull request red. It waits only for xr-smoke, whose
+    # cached image it uses, and no job waits for it.
+    # tools/test_pr_release_pictures.sh fails if these permissions widen.
+    name: Pictures of this pull request (draw)
+    if: >-
+      !cancelled() && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && !startsWith(github.head_ref, 'batch-')
+    runs-on: ubuntu-latest
+    needs: xr-smoke
+    timeout-minutes: 40
+    continue-on-error: true
+    permissions:
+      contents: read
+    outputs:
+      drawn: ${{ steps.pick.outputs.drawn }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # The merge commit's first parent is main, as in tools/ci_scope.sh.
+      - name: See whether the look may change
+        id: look
+        run: git diff --name-only HEAD^1 HEAD | tools/pr_release_pictures.sh touches-look | tee -a "$GITHUB_OUTPUT"
+
+      # The media are Git LFS files (ARC-5, #1621): without them Godot imports pointers.
+      - uses: ./.github/actions/lfs-pull
+        if: steps.look.outputs.look == 'true'
+
+      - name: Fetch the TwoVoIP extension
+        if: steps.look.outputs.look == 'true'
+        run: tools/fetch_twovoip.sh
+
+      - name: Name the image after its recipe
+        id: image
+        if: steps.look.outputs.look == 'true'
+        run: tools/xr_smoke_image_tag.sh "$GITHUB_REPOSITORY" "$GODOT_VERSION" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v4
+        if: steps.look.outputs.look == 'true'
+        with:
+          path: ${{ runner.temp }}/xr-smoke-image.tar
+          key: xr-smoke-image-${{ steps.image.outputs.tag }}
+          fail-on-cache-miss: true
+
+      - name: Draw the pictures
+        if: steps.look.outputs.look == 'true'
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+          TARBALL: ${{ runner.temp }}/xr-smoke-image.tar
+        run: |
+          docker load -i "$TARBALL"
+          mkdir -p build
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$IMAGE" bash -c '
+            set -euo pipefail
+            godot --headless --path game --import
+            status=0
+            tools/draw_release_pictures.sh build/release-pictures || status=$?
+            chmod -R a+rwX build game/.godot || true
+            exit "$status"
+          '
+
+      # Named after the pull request's own commit, the one its page shows.
+      - name: Pick the six
+        id: pick
+        if: steps.look.outputs.look == 'true'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          tools/release_pictures.sh pick build/release-pictures "$HEAD_SHA" build/pr-pictures
+          echo "drawn=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.pick.outputs.drawn == 'true'
+        with:
+          name: pr-pictures
+          path: build/pr-pictures/
+          retention-days: 3
+
+  pr-pictures-publish:
+    # The half with the write token. It checks out main, never the pull request,
+    # so it runs none of the pull request's code: it only checks the files it was
+    # given (names, PNG, size), compares them with main-latest's and posts one
+    # comment that later pushes edit. The pictures are assets of the prerelease
+    # pr-pictures, removed 30 days after their pull request closes (issue #2793).
+    # tools/test_pr_release_pictures.sh fails if this stops checking out main.
+    name: Pictures of this pull request (publish)
+    if: ${{ !cancelled() && needs.pr-pictures-draw.outputs.drawn == 'true' }}
+    runs-on: ubuntu-latest
+    needs: pr-pictures-draw
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pr-pictures
+          path: ${{ runner.temp }}/given
+
+      - name: Check the pictures and post them
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          tools/pr_release_pictures.sh accept "$RUNNER_TEMP/given" "$RUNNER_TEMP/pictures" "$HEAD_SHA"
+          tools/pr_release_pictures.sh publish "$RUNNER_TEMP/pictures" "$PR" "$HEAD_SHA"
+
+      - name: Remove pictures of pull requests closed over 30 days ago
+        if: always()
+        run: tools/pr_release_pictures.sh clean "$(date +%s)"
+
   quest-apk:
     name: Quest APK (debug)
     runs-on: ubuntu-latest
