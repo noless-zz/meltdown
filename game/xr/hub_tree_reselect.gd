@@ -51,7 +51,7 @@ static func show(view: HubTreeView, drawing: Dictionary, face: Vector2) -> void:
 	for i: int in new_edges.size():
 		var lit: bool = new_edges[i]["lit"]
 		if lit != bool(old_edges[i]["lit"]):
-			view._bars[i].material_override = HubFlat.material(view._edge_color(lit))
+			view._bars[i].material_override = HubFlat.material(HubTreePlace.edge_color(view._screen, lit))
 			view.lit_edges += 1 if lit else -1
 			view.recoloured += 1
 	view._choose(drawing["node_size_m"])
