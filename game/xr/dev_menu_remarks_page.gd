@@ -12,7 +12,9 @@ extends DevMenuText
 ## through a plain `AudioStreamPlayer`, not placed in space. The remarks are the
 ## scene's own `RemarkStore` (`store_of`), so a remark made while the page is
 ## open shows on it, and one deleted here is never written back by the next
-## remark. View only: nothing here touches the simulation (ARC-3, MP-2).
+## remark. "Send to phone" offers every remark as one zip on the home Wi-Fi
+## (`RemarkSend`, #2833) while the page shows it: Back, or the page closing,
+## stops it. View only: nothing here touches the simulation (ARC-3, MP-2).
 
 const NODE_NAME: String = "RemarksPage"
 const LINE_PREFIX: String = "RemarkLine"
@@ -31,6 +33,10 @@ var store_of: Callable = Callable()
 ## The picture shown and the clip played last, by path, for tests and the acceptance step.
 var picture_path: String = ""
 var clip_path: String = ""
+## Sends the package to the phone; its rules name the Send row.
+var send: RemarkSend = RemarkSend.new()
+## Seconds on a steady clock, for the send's time limit; unset, the engine's ticks. A test sets it.
+var clock: Callable = Callable()
 
 var _lines: Array[Label3D] = []
 var _plate: MeshInstance3D
@@ -42,6 +48,7 @@ var _own_store: RemarkStore = null
 func _init(spec: DevMenuSpec) -> void:
 	name = NODE_NAME
 	model = DevMenuRemarksModel.new(spec)
+	model.send_text = send.rules.text("send_text")
 	_plate = DevMenuLook.rect(Vector2.ONE, Vector3(0.0, 0.0, DevMenuLook.PLATE_Z_M),
 		DevMenuLook.PLATE_COLOR, 0, LAYERS)
 	_plate.material_override = DevMenuLook.material(DevMenuLook.PLATE_COLOR, DevMenuLook.PLATE_PRIORITY)
@@ -71,10 +78,11 @@ func open(held: Dictionary = {}) -> void:
 	_refresh()
 
 
-## Hides the page and stops a clip still playing.
+## Hides the page, stops a clip still playing and stops sending.
 func close() -> void:
 	visible = false
 	_show_remark(null)
+	send.stop()
 
 
 ## The remarks the page shows: the scene's, or its own once loaded.
@@ -96,9 +104,14 @@ func update(held: Dictionary) -> bool:
 		return false
 	var now: RemarkStore = store()
 	if now != model.store:
+		send.stop()
 		model.open(now, held)  # The scene's store was swapped: start over on its list.
 	var result: String = model.press(held)
 	match result:
+		DevMenuRemarksModel.SEND:
+			send.start(model.store, _build(), _now())
+		DevMenuRemarksModel.STOP:
+			send.stop()
 		DevMenuRemarksModel.SHOW:
 			_show_remark(model.shown_record())
 		DevMenuRemarksModel.DELETED:
@@ -110,8 +123,19 @@ func update(held: Dictionary) -> bool:
 			return true
 	if model.showing < 0 and _picture.visible:
 		_show_remark(null)  # Back from a remark to the list.
+	if model.sending:
+		send.update(_now())
 	_refresh()
 	return false
+
+
+func _now() -> float:
+	return float(clock.call()) if clock.is_valid() else Time.get_ticks_msec() / 1000.0
+
+
+## The build of the newest remark, which names the package; "" without one.
+func _build() -> String:
+	return model.store.records.back().build if model.count() > 0 else ""
 
 
 ## The text of each shown line, top to bottom, for tests and logs.
@@ -130,7 +154,7 @@ func clip() -> AudioStreamWAV:
 
 func _refresh() -> void:
 	var words: Array[String] = [model.title()]
-	words.append_array(model.detail_lines())
+	words.append_array(send.lines(_now()) if model.sending else model.detail_lines())
 	var head: int = words.size()
 	var rows: Array[int] = model.visible_rows(_lines.size() - HEAD_LINES)
 	for row_id: int in rows:
