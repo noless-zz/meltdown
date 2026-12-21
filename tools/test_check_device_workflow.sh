@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Checks check_device_workflow.sh itself (#1517): it passes the workflow as it
-# is, and fails by name when a fixed wait in seconds comes back or the limit of
-# a job on the owner's PC no longer gives the nightly run its 300 minutes.
+# Checks check_device_workflow.sh itself (#1517, #2754): it passes the workflow
+# as it is, and fails by name when the schedule goes back to every night, a
+# fixed wait in seconds comes back or the limit of a job on the owner's PC no
+# longer gives the nightly run its 300 minutes.
 # Needs python3 with PyYAML and pwsh, as the check does.
 # Usage: tools/test_check_device_workflow.sh
 set -euo pipefail
@@ -48,7 +49,7 @@ expect_fail() {
 
 status=0
 output="$("$tools/check_device_workflow.sh" 2>&1)" || status=$?
-if [ "$status" -eq 0 ] && grep -q "triggers, runners, permissions and waits" <<< "$output"; then
+if [ "$status" -eq 0 ] && grep -q "triggers, weekly schedule, runners, permissions and waits" <<< "$output"; then
 	pass "the workflow as it is passes"
 else
 	fail "the workflow as it is passes"
@@ -63,6 +64,12 @@ expect_fail "the headset step passing -TimeoutSeconds again fails" \
 expect_fail "the simulator step passing -TimeoutSeconds again fails" \
 	's/(simulator_acceptance\.ps1 -Suite \$env:SUITE)/\1 -TimeoutSeconds $env:SUITE_TIMEOUT_SECONDS/' \
 	"job simulator passes -TimeoutSeconds"
+expect_fail "the schedule back to every night fails" \
+	"s/cron: '23 1 \\* \\* 6'/cron: '23 1 * * *'/" \
+	"the schedule must run once a week"
+expect_fail "a second, nightly schedule beside the weekly one fails" \
+	"s/^(    - cron: '23 1 \\* \\* 6')$/\\1\\n    - cron: '23 1 * * *'/" \
+	"the schedule must run once a week"
 expect_fail "a wait in seconds in the workflow's env fails" \
 	's/^(  SUITE: .*)$/\1\n  SUITE_TIMEOUT_SECONDS: 900/' \
 	"sets a wait in seconds in env"

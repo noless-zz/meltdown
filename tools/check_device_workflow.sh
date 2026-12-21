@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Checks the device acceptance workflow without the owner's runner (#154):
-# the YAML parses, it has only the manual and nightly triggers (never pull
-# requests or pushes: it runs on the owner's PC), every job on the PC is
-# limited to main, and every PowerShell script in tools/ parses. Also #1517:
+# the YAML parses, it has only the manual and scheduled triggers (never pull
+# requests or pushes: it runs on the owner's PC), the schedule runs once a week
+# in the night before Saturday, not every night (#2754, decision record 0018),
+# every job on the PC is limited to main, and every PowerShell script in
+# tools/ parses. Also #1517:
 # the workflow sets no wait in seconds, since the scripts work theirs out from
 # the suites asked for (acceptance_wait.ps1), and both jobs on the PC share
 # one time limit, 300 minutes for the nightly run.
@@ -29,6 +31,11 @@ if not isinstance(triggers, dict):
     triggers = {}
 if set(triggers) != {"workflow_dispatch", "schedule"}:
     problems.append("triggers must be exactly workflow_dispatch and schedule, found %s" % sorted(triggers))
+# The full run is long: once a week and before a gate, not every night (#2754,
+# decision record 0018). 01:23 UTC on Saturday is 03:23 in Israel in winter.
+crons = [str((entry or {}).get("cron", "")) for entry in (triggers.get("schedule") or [])]
+if crons != ["23 1 * * 6"]:
+    problems.append("the schedule must run once a week, '23 1 * * 6' (the night before Saturday), found %s" % crons)
 suite = triggers.get("workflow_dispatch", {}) or {}
 if (suite.get("inputs", {}).get("suite", {}) or {}).get("default") != "all":
     problems.append("the manual dispatch needs a suite input that defaults to all")
@@ -76,7 +83,7 @@ for problem in problems:
     print("FAIL %s" % problem, file=sys.stderr)
 if problems:
     sys.exit(1)
-print("ok   %s: triggers, runners, permissions and waits" % path)
+print("ok   %s: triggers, weekly schedule, runners, permissions and waits" % path)
 PY
 
 # Windows PowerShell 5.1 runs these on the PC; PowerShell 7 parses the same

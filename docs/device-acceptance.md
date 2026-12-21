@@ -2,11 +2,29 @@
 
 `tools/device_acceptance.ps1` runs an acceptance suite on the Quest 3 attached to the
 owner's `quest-pc` runner (#154, DEV-6, decision record 0005). The workflow
-`.github/workflows/device-acceptance.yml` calls it by hand and every night. By hand:
+`.github/workflows/device-acceptance.yml` calls it by hand and once a week. By hand:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\device_acceptance.ps1 -Suite m1
 ```
+
+## When the full run happens
+
+The full run is long, so it runs **once a week**, in the night before Saturday (03:23 in
+Israel in winter, cron `23 1 * * 6`), and **before a gate is closed**, not every night
+(#2754, decision record 0018, which amends point 5 of record 0005). The suite it runs keeps
+its name `nightly`, so scripts and old reports still match.
+
+Between those runs, a single fix that needs the headset names its own steps with `-Steps`
+(next section), for example:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\device_acceptance.ps1 -Steps wall_centres
+```
+
+and otherwise waits for the next weekly or gate run. Nobody asks the owner for a full run
+because something merged. `tools/check_device_workflow.sh` fails if the schedule goes back
+to every night.
 
 ## Only some steps
 
@@ -36,7 +54,7 @@ alone it proves little.
 
 `-Record` records the headset with scrcpy while the suite runs and, at the end, cuts one clip
 per step that needs looking at, so a failure can be opened without the whole run's video
-(#1848). A two-hour nightly run with scrcpy's defaults made a single 7.1 GB file.
+(#1848). A two-hour `nightly` run with scrcpy's defaults made a single 7.1 GB file.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\device_acceptance.ps1 -Suite nightly -Record
@@ -69,7 +87,7 @@ powershell -ExecutionPolicy Bypass -File tools\device_acceptance.ps1 -Suite nigh
 The PC side, keeping the `quest-pc` runner online after restarts and checking what the
 simulator job needs, is in `docs/quest-pc-runner.md`.
 
-The nightly run starts at about 03:23 with nobody wearing the headset. It can only run the
+The weekly scheduled run starts at about 03:23 on Saturday with nobody wearing the headset. It can only run the
 game if the headset is:
 
 - **On its charger and connected** by USB (or ADB over Wi-Fi), with USB debugging allowed
@@ -82,7 +100,7 @@ When the headset is locked or asleep, the run **skips** (exit 0, `status: skippe
 "put the headset on and unlock it". It also skips when the game never reaches the
 foreground and no step starts within `-ForegroundGraceSeconds` (60 s): that is a lock screen
 the system flags do not report, or a system dialog in front of the game. A skip is never a
-failure, so the nightly run does not open a `playtest` issue for it.
+failure, so the scheduled run does not open a `playtest` issue for it.
 
 ## What the report holds
 
@@ -198,7 +216,7 @@ Three owner runs on 25 and 26 November lost adb about 60 s after `am start`: 22:
 **Cause not found** from these logs. Highwind appears to be the headset's Quest Link side,
 and the `USB setup has been running` lines suggest it keeps trying to set up a Link
 connection over the cable and gives up by resetting USB, which drops adb. Things to try, one
-at a time, each with a nightly run:
+at a time, each with a scheduled or hand-started run:
 
 1. On the headset, Settings > System > Quest Link: turn Quest Link off for the run. On the
    PC, quit the Meta Quest Link app, so nothing answers a Link request over the cable.
