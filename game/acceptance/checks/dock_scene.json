@@ -1,3 +1,8 @@
 {
-	"watch_seconds": 3.0
+	"watch_seconds": 3.0,
+	"bay_pieces": {
+		"bay_door": 4,
+		"cradle": 4,
+		"clamp": 2
+	}
 }

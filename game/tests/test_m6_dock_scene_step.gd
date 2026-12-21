@@ -6,8 +6,9 @@ extends RefCounted
 ## `min_seconds`, then fades in with the scene gone and stays still for the
 ## watch after it (#2623). The bay's doors, clamps and cradle must be drawn
 ## while the scene plays and end in place (#2653). Headless, the screenshots
-## are noted as skipped and never fail the step. The stand-ins below are
-## arrivals with a blip, which the watch must fail.
+## are noted as skipped and never fail the step; with a stand-in for the
+## renderer, each picture shows the scene as it stands when taken (#2722).
+## The other stand-ins below are arrivals with a blip, which the watch must fail.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const STEP_ID: String = "dock_scene"
@@ -49,6 +50,63 @@ class LateHop extends HubHop:
 		return super.follow(stations, seconds)
 
 
+## A stand-in for the renderer (#2722): after each runner frame it draws the
+## docking scene as it stands then, and a picture shows what it drew last, as
+## a moved node reaches the GPU only when its frame ends.
+class DrawnPoses extends RefCounted:
+	var frames: AcceptanceFrameHook = AcceptanceFrameHook.new()
+	var hub: HubWiring = null
+	var drawn: Array = []
+	## [what was drawn last, the scene as it stands] at each picture of the open base.
+	var shots: Array[Array] = []
+
+	func _init(p_hub: HubWiring) -> void:
+		hub = p_hub
+		frames.draws = true
+
+	## Where every bay piece and the hangar stand in the scene.
+	func pose() -> Array:
+		var dock: DockScene = hub.launching.dock
+		var places: Array = []
+		if dock != null:
+			for node: MeshInstance3D in dock.bay_pieces() + dock.hangar_pieces():
+				places.append(AcceptanceDockPieces._in_scene(dock, node).origin.snappedf(0.0001))
+		return places
+
+	func draw(runner: AcceptanceRunner) -> void:
+		if runner.checks != null and runner.checks.drawn == null:
+			runner.checks.drawn = frames
+		runner.screenshots.grab = grab
+		drawn = pose()
+		frames.frame_drawn()
+
+	func grab() -> Variant:
+		if hub.is_open():
+			shots.append([drawn, pose()])
+		return "a stand-in renderer"
+
+
+func test_each_picture_shows_the_scene_as_it_stands_when_taken() -> String:
+	for preset: int in PRESETS:
+		var poses: Array[DrawnPoses] = []
+		var runner: AcceptanceRunner = _run(preset, func(hub: HubWiring) -> void: poses.append(DrawnPoses.new(hub)),
+			func(each: AcceptanceRunner) -> void: poses[0].draw(each))
+		var passed: bool = not runner.reports.is_empty() and runner.reports[0].passed()
+		var message: String = "\n".join(runner.messages)
+		_done(runner)
+		if not passed:
+			return "preset %d failed: %s" % [preset, message]
+		var shots: Array[Array] = poses[0].shots
+		if shots.size() != AcceptanceDockArrival.SHOTS.size():
+			return "preset %d: %d pictures of the base, not %d" % [preset, shots.size(), AcceptanceDockArrival.SHOTS.size()]
+		for i: int in shots.size():
+			if str(shots[i][0]) != str(shots[i][1]):
+				return "preset %d: the %s picture shows the scene of an earlier frame" % [preset, AcceptanceDockArrival.SHOTS[i]]
+		if preset == 2 and str(shots[0][1]) == str(shots[1][1]):
+			return "preset 2: the scene stood still from the start to the middle, so nothing was tried"
+	return ""
+
+
 func test_the_step_passes_covering_the_room_for_the_scene_and_notes_the_screenshots() -> String:
 	for preset: int in PRESETS:
 		var problem: String = _passing_problem(preset)
@@ -87,7 +145,7 @@ func test_a_lost_or_unshut_bay_door_fails_the_step_naming_it() -> String:
 		[func(hub: HubWiring) -> void: BayStandIn.remove(hub.launching.dock, "Bay door left"),
 			"playing: bay_door 'Bay door left' is missing"],
 		[func(hub: HubWiring) -> void: BayStandIn.stop_half_way(hub.launching.dock, "Bay door right"),
-			"ending: bay_door 'Bay door right' ended 0.54 m from its place"],
+			"the last before the cover clears: bay_door 'Bay door right' ended 0.54 m from its place"],
 	]
 	for each: Array in breaks:
 		var problem: String = _failing_problem(each[0], each[1])
@@ -141,10 +199,15 @@ func _passing_problem(preset: int) -> String:
 			problem = "the room was covered for %s s, under %.1f s" % [measured.get("covered_seconds"), least]
 		elif int(measured.get("bay_pieces", 0)) < DockScenePieces.REQUIRED_ROLES.size():
 			problem = "too few bay pieces were looked for: %s" % measured
+		elif float(measured.get("shut_cover", 0.0)) < 1.0:
+			problem = "the shut picture was not taken under the full cover: %s" % measured
 		elif int(measured.get("walk_frames", 0)) < 1:
 			problem = "no frame of the stations' walk was seen: %s" % measured
-		for key: String in ["screenshot_start", "screenshot_mid", "screenshot_room", "screenshot_settled"]:
+		for what: String in AcceptanceDockArrival.SHOTS:
+			var key: String = "screenshot_%s" % what
 			var shot: String = str(measured.get(key, ""))
+			if problem == "" and not measured.has(key):
+				problem = "no %s picture was noted: %s" % [what, measured]
 			if problem == "" and DisplayServer.get_name() == "headless" and not shot.begins_with("skipped"):
 				problem = "a headless run claims a screenshot: %s %s" % [key, shot]
 		if problem == "" and (runner.main.get("hub") as HubWiring).is_open():
@@ -157,8 +220,9 @@ func _on_quit(code: int) -> void:
 	_quit_codes.append(code)
 
 
-## Runs the shipped step on `preset`, with `change` made to the hub before it starts.
-func _run(preset: int, change: Callable = Callable()) -> AcceptanceRunner:
+## Runs the shipped step on `preset`, with `change` made to the hub before it
+## starts and `each_frame` called with the runner after every frame.
+func _run(preset: int, change: Callable = Callable(), each_frame: Callable = Callable()) -> AcceptanceRunner:
 	_quit_codes.clear()
 	var suite: AcceptanceSuite = AcceptanceSuite.load_file(SUITE_PATH)
 	var kept: Array[AcceptanceStep] = []
@@ -179,6 +243,8 @@ func _run(preset: int, change: Callable = Callable()) -> AcceptanceRunner:
 	var frames: int = 0
 	while not runner.finished and frames < FRAME_LIMIT:
 		runner.process_frame()
+		if each_frame.is_valid():
+			each_frame.call(runner)
 		frames += 1
 	return runner
 

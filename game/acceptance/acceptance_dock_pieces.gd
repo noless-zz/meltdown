@@ -8,13 +8,17 @@ extends RefCounted
 ##
 ## What to look for is read afresh from the shipped file, not from the scene
 ## under test: a scene that lost a piece has also lost it from its own list.
-## The doors are measured against the port as well, so a leaf taken out of the
-## file itself is still found. It reads nodes and changes nothing.
+## A piece taken out of the file itself is found by counting: the check's own
+## data (`acceptance/checks/dock_scene.json`, `bay_pieces`) says how many
+## pieces of each role the bay has, and fewer reject the file (#2722). The
+## doors are measured against the port as well. It reads nodes and changes nothing.
 
 ## How far, in metres, a piece may stand from its end place.
 const PLACE_TOLERANCE_M: float = 0.005
 const SIZE_TOLERANCE_M: float = 0.005
 const DOOR_ROLE: String = "bay_door"
+const COUNTS_FILE: String = "res://acceptance/checks/dock_scene.json"
+const COUNTS_KEY: String = "bay_pieces"
 
 ## Why the shipped file could not be read, or "".
 var error: String = ""
@@ -22,12 +26,43 @@ var error: String = ""
 var pieces: Array[Dictionary] = []
 
 
-func _init(path: String = DockScene.DEFAULT_FILE) -> void:
+func _init(path: String = DockScene.DEFAULT_FILE, counts_path: String = COUNTS_FILE) -> void:
 	var look: Dictionary = DockScene.load_file(path)
 	error = str(look.get("error", ""))
 	for piece: Dictionary in look["pieces"]:
 		if DockScenePieces.REQUIRED_ROLES.has(str(piece["role"])):
 			pieces.append(piece)
+	if error == "":
+		error = _too_few(path, load_counts(counts_path))
+
+
+## How many pieces of each required role the bay has, from the check's data,
+## or a line naming what that file gets wrong.
+static func load_counts(path: String = COUNTS_FILE) -> Variant:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	var counts: Variant = (parsed as Dictionary).get(COUNTS_KEY) if parsed is Dictionary else null
+	if not counts is Dictionary:
+		return "%s: \"%s\" must map each bay role to its count" % [path, COUNTS_KEY]
+	var read: Dictionary[String, int] = {}
+	for role: String in DockScenePieces.REQUIRED_ROLES:
+		var count: Variant = (counts as Dictionary).get(role)
+		if typeof(count) != TYPE_FLOAT or float(count) < 1.0 or float(count) != floorf(float(count)):
+			return "%s: %s.%s must be a whole number above 0" % [path, COUNTS_KEY, role]
+		read[role] = int(count)
+	return read
+
+
+## "" when the file lists at least `counts` pieces of each role, or a line
+## naming the first role it is short of, with both counts.
+func _too_few(path: String, counts: Variant) -> String:
+	if counts is String:
+		return counts
+	for role: String in DockScenePieces.REQUIRED_ROLES:
+		var found: int = DockScenePieces.named(pieces, role).size()
+		var wanted: int = int((counts as Dictionary)[role])
+		if found < wanted:
+			return "%s has %d %s pieces, the bay has %d" % [path, found, role, wanted]
+	return ""
 
 
 ## "" when `dock` draws every piece in full, or a line naming the first it does not.
