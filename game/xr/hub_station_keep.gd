@@ -37,6 +37,9 @@ extends RefCounted
 ## later rows are drawn with the stations' row drawing, which at the Workbench
 ## leaves out the room's shared pictures and the other stations (#2463).
 ##
+## Drawing a row and stepping through a station's rows and pages:
+## `HubWalkRows` (split out in #2716).
+##
 ## It also shows `HubWarm` for the look's `warm_seconds`: the renderer and
 ## the font meet every kind of piece and letter under the fade.
 
@@ -204,7 +207,7 @@ func _take_step() -> void:
 	elif _make:
 		_make_view()
 	else:
-		_draw_next()
+		HubWalkRows.draw_next(self)
 
 
 ## Takes the walk's station into use, on its top row; its drawing is the next step.
@@ -221,67 +224,11 @@ func _enter() -> void:
 	_paging = false
 
 
-## Draws the walk's next row and moves on to the one after it.
-func _draw_next() -> void:
-	var hub: Object = _stations.hub
-	(_redraw if _first else _redraw_row).call()
-	_first = false
-	drawn += 1
-	if _inner:
-		_inner_step += 1
-		if _moved_on(hub) and _inner_step < MAX_ROWS:
-			return
-		_inner = false
-		hub.call("choose_station", _stations.in_use)  # Back out, onto the row it was on.
-		hub.call("move", -MAX_ROWS)
-		if _step != 0:  # `move(0)` would read every station's rows afresh (#1863).
-			hub.call("move", _step)
-	elif not _paging and VIEW_ACTIONS.has(str((hub.call("selected") as Dictionary).get("action", ""))):
-		hub.call("press")
-		hub.call("move", -MAX_ROWS)
-		_inner = true
-		_inner_step = 0
-		return
-	_step += 1
-	if not _paging and _moved_on(hub) and _step < MAX_ROWS:
-		return
-	if _paged_on(hub):
-		return
-	_entered = false
-	_read = false
-	_station += 1
-	if _station >= _stations.ids.size():
-		stop()
-
-
 ## Reads ahead one piece of what taking the walk's next station into use asks
 ## of the hub text. True while pieces are left to read.
 func _read_piece() -> bool:
 	var hub: Object = _stations.hub
 	return hub.has_method("read_ahead") and bool(hub.call("read_ahead", _stations.ids[_station]))
-
-
-## Moves the selection one row down; false when it was already on the last.
-func _moved_on(hub: Object) -> bool:
-	var line: int = hub.call("selected_line")
-	hub.call("move", 1)
-	return int(hub.call("selected_line")) != line
-
-
-## After a station's rows, where its stick flips pages (the Workbench, #1771):
-## onto its first page, then each next one, as the stick shows them, since a
-## page holds the tree's window on a whole branch. False once the last page
-## was drawn, or for a station without pages.
-func _paged_on(hub: Object) -> bool:
-	if not hub.has_method("page_shown"):
-		return false
-	if not _paging:
-		hub.call("choose_station", _stations.in_use)  # Its first page, as the station opens.
-		_paging = int(hub.call("page_shown")) >= 0
-		return _paging
-	var page: int = hub.call("page_shown")
-	hub.call("flip", 1)
-	return int(hub.call("page_shown")) != page
 
 
 ## Whether station `id`, just taken into use, shows a tree or locker face with no view yet.
