@@ -54,6 +54,8 @@ const CHECK_RUN_PLACE: String = "run_place"
 const CHECK_DIG_ENDS: String = "dig_ends"
 ## The check file's check that leaves a level both ways, deeper and home (#2543).
 const CHECK_LEAVE_STORY: String = "leave_story"
+## The check file's check that makes a remark on the shaft choice (#2830).
+const CHECK_REMARK_AT_SHAFT: String = "remark_at_shaft_choice"
 ## The check file's check that reads the rank of the miners brought out (#2729), so it needs rescues.
 const CHECK_END_SUMMARY_RANK: String = "end_summary_rank"
 ## The checks that press on to the run's next level; a step lists at most one.
@@ -135,8 +137,8 @@ static func plan_for(run_seed: int) -> RunPlan:
 ## only (no profile is read or saved); any other step flies without a run.
 ## The run has the shipped shafts only for a shaft_choice, suspend_resume,
 ## shaft_choice_look, shaft_words, shaft_sounds, menu_at_shaft, aim_ray_targets,
-## door_first_mine, dig_scene, dig_ends or leave_story step (#990, #1107, #1320, #2566, #1455, #1450,
-## #1520, #1920, #1959, #2542, #2543); the run_advances step pins the run's own level order, as a
+## door_first_mine, dig_scene, dig_ends, leave_story or remark_at_shaft_choice step (#990, #1107, #1320,
+## #2566, #1455, #1450, #1520, #1920, #1959, #2542, #2543, #2830); the run_advances step pins the run's own level order, as a
 ## run without a shaft file flies it. A step with `next_replay` (#1065) has the shafts and flies
 ## with drops on, as does a step with the collected or the end_summary_rank check.
 static func begin(main: Node, step: AcceptanceStep) -> void:
@@ -166,7 +168,8 @@ static func run_for(step: AcceptanceStep) -> RunWiring:
 		or step.has_check(CHECK_MENU_AT_SHAFT) or step.has_check(CHECK_AIM_RAY_TARGETS)
 		or step.has_check(CHECK_DOOR_THREE_SHAFTS)
 		or step.has_check(CHECK_DOOR_FIRST_MINE) or step.has_check(CHECK_DIG_SCENE) or step.has_check(CHECK_RUN_PLACE)
-		or step.has_check(CHECK_DIG_ENDS) or step.has_check(CHECK_LEAVE_STORY) or flies_on)
+		or step.has_check(CHECK_DIG_ENDS) or step.has_check(CHECK_LEAVE_STORY)
+		or step.has_check(CHECK_REMARK_AT_SHAFT) or flies_on)
 	if run.shafts != null:
 		# Every replay was recorded on the plain first level, from before the
 		# first level had a shaft (#1837); the hangar door's step picks one (#1920).
