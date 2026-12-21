@@ -12,6 +12,9 @@ extends RefCounted
 ## - A burning fire is crossed flame cards over a glowing bed; the flame shader
 ##   shapes each card into a tongue, so no hard face shows.
 ##
+## A generated cave-in, a slab of rock across a tunnel (#2714), is built by
+## `HazardRocks.slab`, which also holds the rock pieces both use.
+##
 ## Every mesh is one surface, so each entry stays one draw however many pieces
 ## it is made of (PRF-4). The numbers come from `DebrisLook`'s shape keys; the
 ## builders are seeded, so the same look gives the same meshes (ARC-1 does not
@@ -25,10 +28,6 @@ extends RefCounted
 ## them in the hazard outline colour. Everything else is white, which it leaves.
 const STRIPE: Color = Color(1.0, 0.0, 0.0)
 const PLAIN: Color = Color.WHITE
-## How far a heap's rock is stretched or squeezed per axis, at most.
-const ROCK_STRETCH: Vector2 = Vector2(0.8, 1.15)
-## How far each corner of a rock moves in or out, as a share of its size.
-const ROCK_ROUGH: Vector2 = Vector2(0.8, 1.1)
 ## How far a heap's rocks reach; a hair inside the unit sphere, so rounding
 ## never puts a corner outside it.
 const RUBBLE_REACH: float = 0.999
@@ -45,13 +44,10 @@ const BED_RADIUS: float = 0.85
 const BED_Y: float = -0.9
 const BED_SEGMENTS: int = 8
 
+## The turns about y a heap may be drawn at (`heap_turn`).
+const HEAP_TURNS: int = 8
+
 const _PHI: float = 1.618034
-const _ICO_FACES: Array[Vector3i] = [
-	Vector3i(0, 11, 5), Vector3i(0, 5, 1), Vector3i(0, 1, 7), Vector3i(0, 7, 10), Vector3i(0, 10, 11),
-	Vector3i(1, 5, 9), Vector3i(5, 11, 4), Vector3i(11, 10, 2), Vector3i(10, 7, 6), Vector3i(7, 1, 8),
-	Vector3i(3, 9, 4), Vector3i(3, 4, 2), Vector3i(3, 2, 6), Vector3i(3, 6, 8), Vector3i(3, 8, 9),
-	Vector3i(4, 9, 5), Vector3i(2, 4, 11), Vector3i(6, 2, 10), Vector3i(8, 6, 7), Vector3i(9, 8, 1),
-]
 
 
 ## A heap of `look["rubble_rocks"]` rocks filling the unit sphere, heap number
@@ -67,15 +63,14 @@ static func rubble(look: Dictionary, variant: int) -> Dictionary:
 	var smallest: float = float(look["rubble_rock_min"])
 	var biggest: float = float(look["rubble_rock_max"])
 	var press: float = float(look["rubble_press"])
-	var spin: Basis = _random_turn(rng)
+	var spin: Basis = HazardRocks.random_turn(rng)
 	for index: int in count:
 		# Golden-ratio steps mix big and small rocks all over the heap.
 		var size: float = lerpf(smallest, biggest, fposmod(float(index) * (_PHI - 1.0), 1.0))
-		var stretch: Vector3 = Vector3(rng.randf_range(ROCK_STRETCH.x, ROCK_STRETCH.y),
-			rng.randf_range(ROCK_STRETCH.x, ROCK_STRETCH.y), rng.randf_range(ROCK_STRETCH.x, ROCK_STRETCH.y))
-		var corners: Array[Vector3] = _rock_corners(rng, _random_turn(rng), stretch * size)
+		var stretch: Vector3 = HazardRocks.stretch(rng)
+		var corners: Array[Vector3] = HazardRocks.corners(rng, HazardRocks.random_turn(rng), stretch * size)
 		var direction: Vector3 = spin * _spread(index, count)
-		rocks.append(_rock(st, _pressed(corners, direction * (_distance_to_sphere(corners, direction) + press))))
+		rocks.append(HazardRocks.add(st, _pressed(corners, direction * (_distance_to_sphere(corners, direction) + press))))
 	return {"mesh": st.commit(), "parts": {"rocks": rocks}}
 
 
@@ -132,7 +127,7 @@ static func flame(look: Dictionary, reach: float) -> Dictionary:
 		var uvs: Array[Vector2] = [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]
 		for triangle: Array in [[0, 2, 1], [0, 3, 2]]:
 			for corner: int in triangle:
-				_vertex(st, corners[corner], normal, uvs[corner], PLAIN)
+				HazardRocks.vertex(st, corners[corner], normal, uvs[corner], PLAIN)
 	# The bed: a disc whose middle glows full and whose rim fades out (UV.x 0.5 to 0).
 	var middle: Vector3 = Vector3(0.0, BED_Y * reach, 0.0)
 	for segment: int in BED_SEGMENTS:
@@ -140,10 +135,19 @@ static func flame(look: Dictionary, reach: float) -> Dictionary:
 		var b: float = TAU * float(segment + 1) / float(BED_SEGMENTS)
 		var rim_a: Vector3 = middle + Vector3(cos(a), 0.0, sin(a)) * BED_RADIUS * reach
 		var rim_b: Vector3 = middle + Vector3(cos(b), 0.0, sin(b)) * BED_RADIUS * reach
-		_vertex(st, middle, Vector3.UP, Vector2(0.5, 0.0), PLAIN)
-		_vertex(st, rim_b, Vector3.UP, Vector2(0.0, 0.0), PLAIN)
-		_vertex(st, rim_a, Vector3.UP, Vector2(0.0, 0.0), PLAIN)
+		HazardRocks.vertex(st, middle, Vector3.UP, Vector2(0.5, 0.0), PLAIN)
+		HazardRocks.vertex(st, rim_b, Vector3.UP, Vector2(0.0, 0.0), PLAIN)
+		HazardRocks.vertex(st, rim_a, Vector3.UP, Vector2(0.0, 0.0), PLAIN)
 	return {"mesh": st.commit(), "parts": {"cards": cards, "bed": 1}}
+
+
+## How far a heap at `position_m` is turned about y, radians: one of
+## `HEAP_TURNS` even steps, the turns `test_rubble_fills_sphere` checks every
+## heap at. Any degree was allowed before #2714, and a heap turned 40 degrees
+## stopped short of its sphere though every tested turn passed.
+static func heap_turn(position_m: Vector3) -> float:
+	# The low bits pick the heap (`DebrisMeshes.rubble_for`), so the turn takes higher ones.
+	return TAU * float((seed_of(position_m) >> 8) % HEAP_TURNS) / float(HEAP_TURNS)
 
 
 ## A seed from where an entry is, so the same entry always gets the same heap
@@ -161,32 +165,6 @@ static func _begin() -> SurfaceTool:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	return st
-
-
-static func _vertex(st: SurfaceTool, at: Vector3, normal: Vector3, uv: Vector2, color: Color) -> void:
-	st.set_color(color)
-	st.set_normal(normal)
-	st.set_uv(uv)
-	st.add_vertex(at)
-
-
-## One flat-shaded triangle facing `outward`. Godot draws a face whose corners
-## run clockwise as seen from the front, so the corners are put in that order.
-static func _triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, outward: Vector3, color: Color) -> void:
-	var normal: Vector3 = (b - a).cross(c - a)
-	if normal.dot(outward) < 0.0:
-		var swap: Vector3 = b
-		b = c
-		c = swap
-		normal = -normal
-	normal = normal.normalized()
-	# a, b, c run anticlockwise seen from the front; a, c, b clockwise.
-	for corner: Vector3 in [a, c, b]:
-		_vertex(st, corner, normal, Vector2(corner.x, corner.y), color)
-
-
-static func _random_turn(rng: RandomNumberGenerator) -> Basis:
-	return Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU))
 
 
 ## Direction `index` of `count` spread evenly over the sphere (a Fibonacci spiral).
@@ -215,33 +193,6 @@ static func _pressed(corners: Array[Vector3], centre: Vector3) -> Array[Vector3]
 	for corner: Vector3 in corners:
 		placed.append((centre + corner).limit_length(RUBBLE_REACH))
 	return placed
-
-
-## The corners of a rough rock round its own middle: an icosahedron's, each
-## moved in or out, stretched by `size` and turned by `turn`.
-static func _rock_corners(rng: RandomNumberGenerator, turn: Basis, size: Vector3) -> Array[Vector3]:
-	var corners: Array[Vector3] = []
-	for base: Vector3 in [Vector3(-1, _PHI, 0), Vector3(1, _PHI, 0), Vector3(-1, -_PHI, 0), Vector3(1, -_PHI, 0),
-			Vector3(0, -1, _PHI), Vector3(0, 1, _PHI), Vector3(0, -1, -_PHI), Vector3(0, 1, -_PHI),
-			Vector3(_PHI, 0, -1), Vector3(_PHI, 0, 1), Vector3(-_PHI, 0, -1), Vector3(-_PHI, 0, 1)]:
-		var rough: Vector3 = base.normalized() * rng.randf_range(ROCK_ROUGH.x, ROCK_ROUGH.y)
-		corners.append(turn * (rough * size))
-	return corners
-
-
-## Adds the rock with these `corners`. Returns its box.
-static func _rock(st: SurfaceTool, corners: Array[Vector3]) -> AABB:
-	var box: AABB = AABB(corners[0], Vector3.ZERO)
-	var middle: Vector3 = Vector3.ZERO
-	for corner: Vector3 in corners:
-		box = box.expand(corner)
-		middle += corner / float(corners.size())
-	for face: Vector3i in _ICO_FACES:
-		var a: Vector3 = corners[face.x]
-		var b: Vector3 = corners[face.y]
-		var c: Vector3 = corners[face.z]
-		_triangle(st, a, b, c, (a + b + c) / 3.0 - middle, PLAIN)
-	return box
 
 
 ## `local` in the door's own frame (u, v across the panel, w through it) put
@@ -273,8 +224,8 @@ static func _box(st: SurfaceTool, thin_axis: int, low: Vector3, high: Vector3, c
 				point[b_axis] = high[b_axis] if corner.y > 0.0 else low[b_axis]
 				quad.append(_place(point, thin_axis))
 			var facing: Vector3 = _place(outward, thin_axis)
-			_triangle(st, quad[0], quad[1], quad[2], facing, color)
-			_triangle(st, quad[0], quad[2], quad[3], facing, color)
+			HazardRocks.triangle(st, quad[0], quad[1], quad[2], facing, color)
+			HazardRocks.triangle(st, quad[0], quad[2], quad[3], facing, color)
 
 
 ## A flat polygon `outline` (u, v) at depth `w`, facing `side` along w, in the stripe colour.
@@ -286,4 +237,4 @@ static func _flat(st: SurfaceTool, thin_axis: int, outline: PackedVector2Array, 
 		for offset: int in 3:
 			var point: Vector2 = outline[order[start + offset]]
 			corners.append(_place(Vector3(point.x, point.y, w), thin_axis))
-		_triangle(st, corners[0], corners[1], corners[2], facing, STRIPE)
+		HazardRocks.triangle(st, corners[0], corners[1], corners[2], facing, STRIPE)

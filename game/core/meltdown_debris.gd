@@ -92,6 +92,11 @@ func is_fire(index: int) -> bool:
 	return index < fire_milli_dps.size() and fire_milli_dps[index] > 0
 
 
+## Whether box entry `index` is a generated cave-in, drawn as rock (#2714).
+func is_cavein(index: int) -> bool:
+	return index < caveins.size() and caveins[index]
+
+
 func is_skipped(index: int) -> bool:
 	return index < skipped.size() and skipped[index]
 
@@ -104,6 +109,7 @@ func fresh_copy() -> MeltdownDebris:
 	copy.sizes_mm = sizes_mm.duplicate()
 	copy.after_ticks = after_ticks.duplicate()
 	copy.fire_milli_dps = fire_milli_dps.duplicate()
+	copy.caveins = caveins.duplicate()
 	copy.skipped.resize(size())
 	copy.skipped.fill(false)
 	return copy

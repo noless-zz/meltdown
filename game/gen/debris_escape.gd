@@ -80,13 +80,13 @@ static func trim(level: LevelDef, debris: MeltdownDebris, ship_radius: float,
 	return dropped
 
 
-## Removes entry `index` from `debris`, whose size and fire lists may be shorter
+## Removes entry `index` from `debris`, whose size, fire and cave-in lists may be shorter
 ## than the rest (entries past their end are spheres and not fire).
 static func remove_entry(debris: MeltdownDebris, index: int) -> void:
 	debris.positions_mm.remove_at(index)
 	debris.radii_mm.remove_at(index)
 	debris.after_ticks.remove_at(index)
-	for list: Array in [debris.sizes_mm, debris.fire_milli_dps, debris.skipped]:
+	for list: Array in [debris.sizes_mm, debris.fire_milli_dps, debris.skipped, debris.caveins]:
 		if index < list.size():
 			list.remove_at(index)
 

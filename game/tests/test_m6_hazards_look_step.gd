@@ -2,11 +2,11 @@ extends RefCounted
 
 ## The m6 `hazards_look` step (#2605, RUN-4, GFX-2, DEV-6, decision record 0005):
 ## `hazards_look.replay` (`hazards_look_flight.gd`) ends with a cave-in, a blast
-## door and a fire down, and the check finds each in its built shape (#2564)
+## door, a fire and a cave-in slab down (#2714), and the check finds each in its built shape (#2564)
 ## and a place in the mine to see it from.
 ##
 ## Re-recording this step only, from the repository root (see `record_switch.gd`),
-## after the m3 door step whose seed and inputs it flies:
+## after the m3 fire step whose seed and inputs it flies:
 ##
 ##     MELTDOWN_RECORD_M6=hazards_look godot --headless --path game -s res://tests/run_tests.gd
 ##
@@ -20,8 +20,8 @@ const RecordSwitch := preload("res://tests/record_switch.gd")
 const SeedPick := preload("res://tests/m3_seed_pick.gd")
 const Flight := preload("res://tests/hazards_look_flight.gd")
 const CheckFile := preload("res://acceptance/checks/hazards_look_check.gd")
-const REPLAY_HEADER: String = """# The m3 door step's flight up to the reactor's death, then a hover until a cave-in, a blast
-# door and a fire are down (#2605). Inputs only: the level is the seed's, from m6/hazards.json.
+const REPLAY_HEADER: String = """# The m3 fire step's flight up to the reactor's death, then a hover until a cave-in, a blast
+# door, a fire and a cave-in slab are down (#2605, #2714). Inputs only: the level is the seed's, from m6/hazards.json.
 # Re-record from the repository root; the seed and hashes are written into that file:
 #     MELTDOWN_RECORD_M6=hazards_look godot --headless --path game -s res://tests/run_tests.gd
 """

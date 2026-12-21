@@ -16,12 +16,16 @@ extends RefCounted
 const CAVE_IN: String = "cave_in"
 const BLAST_DOOR: String = "blast_door"
 const FIRE: String = "fire"
-const KINDS: Array[String] = [CAVE_IN, BLAST_DOOR, FIRE]
+## A generated cave-in's slab across a tunnel, drawn as rock (#2714). `CAVE_IN`
+## is the heap of fallen rock, named before slabs were told apart from doors.
+const CAVE_IN_SLAB: String = "cave_in_slab"
+const KINDS: Array[String] = [CAVE_IN, BLAST_DOOR, FIRE, CAVE_IN_SLAB]
 ## The parts of `DebrisView.entry_parts` each kind is built of.
 const PARTS: Dictionary[String, Array] = {
 	CAVE_IN: ["rocks"],
 	BLAST_DOOR: ["panel", "frame", "ribs", "stripes"],
 	FIRE: ["cards", "bed"],
+	CAVE_IN_SLAB: ["rocks"],
 }
 ## How far off the eye stands, as a share of the hazard's reach: all of it in view.
 const DISTANCE_SHARE: float = 2.5
@@ -34,12 +38,16 @@ const CLEAR_M: float = 0.5
 const RISE_SHARE: float = 0.2
 ## How far a heap's rocks must reach along each axis, as a share of the radius that stops the ship (#2713).
 const LEAST_REACH: float = 0.9
+## How finely a cave-in slab's face is sampled for holes, metres (#2714).
+const SLAB_GRID_M: float = 0.1
 
 
-static func kind_of(is_box: bool, is_fire: bool) -> String:
+static func kind_of(is_box: bool, is_fire: bool, is_cavein: bool = false) -> String:
 	if is_fire:
 		return FIRE
-	return BLAST_DOOR if is_box else CAVE_IN
+	if is_box:
+		return CAVE_IN_SLAB if is_cavein else BLAST_DOOR
+	return CAVE_IN
 
 
 ## Why a hazard of `kind` with `parts` (`DebrisView.entry_parts`) is not drawn
@@ -69,6 +77,59 @@ static func heap_problem(mesh: Mesh, turned: Basis) -> String:
 		if reach < LEAST_REACH:
 			return "reaches only %.2f of its radius along %s" % [reach, "xyz"[axis]]
 	return ""
+
+
+## Why the cave-in slab `mesh`, drawn in the unit box scaled to `size_m`, does
+## not fill the box it stops the ship with (#2714), or "": no corner may leave
+## the box, and seen across its thin side no hole may open wider than `hole_m`
+## metres, so the way never looks open where it is shut. The face is sampled
+## every `SLAB_GRID_M`; the tunnel's walls close it round its rim.
+static func slab_problem(mesh: Mesh, size_m: Vector3, hole_m: float) -> String:
+	var thin: int = size_m.min_axis_index()
+	var u: int = (thin + 1) % 3
+	var v: int = (thin + 2) % 3
+	var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var flat: PackedVector2Array = []
+	for point: Vector3 in points:
+		if absf(point.x) > 0.5 + 1e-4 or absf(point.y) > 0.5 + 1e-4 or absf(point.z) > 0.5 + 1e-4:
+			return "has a corner at %s, outside what stops the ship" % [point]
+		flat.append(Vector2((point[u] + 0.5) * size_m[u], (point[v] + 0.5) * size_m[v]))
+	var columns: int = ceili(size_m[u] / SLAB_GRID_M)
+	var rows: int = ceili(size_m[v] / SLAB_GRID_M)
+	var covered: PackedByteArray = PackedByteArray()
+	covered.resize(columns * rows)
+	for start: int in range(0, flat.size(), 3):
+		var a: Vector2 = flat[start]
+		var b: Vector2 = flat[start + 1]
+		var c: Vector2 = flat[start + 2]
+		var low: Vector2 = a.min(b).min(c) / SLAB_GRID_M
+		var high: Vector2 = a.max(b).max(c) / SLAB_GRID_M
+		for row: int in range(maxi(floori(low.y), 0), mini(ceili(high.y), rows)):
+			for column: int in range(maxi(floori(low.x), 0), mini(ceili(high.x), columns)):
+				var at: Vector2 = (Vector2(column, row) + Vector2(0.5, 0.5)) * SLAB_GRID_M
+				if covered[row * columns + column] == 0 and Geometry2D.point_is_inside_triangle(at, a, b, c):
+					covered[row * columns + column] = 1
+	var reach: int = ceili(hole_m * 0.5 / SLAB_GRID_M)
+	for row: int in rows:
+		for column: int in columns:
+			if covered[row * columns + column] == 0 and _open_disc(covered, columns, rows, column, row, reach):
+				return "leaves a hole over %.2f m wide at %.1f, %.1f m across its face" % [hole_m,
+					(column + 0.5) * SLAB_GRID_M, (row + 0.5) * SLAB_GRID_M]
+	return ""
+
+
+## Whether every cell within `reach` cells of (`column`, `row`) is open and on the face.
+static func _open_disc(covered: PackedByteArray, columns: int, rows: int, column: int, row: int,
+		reach: int) -> bool:
+	for down: int in range(-reach, reach + 1):
+		for along: int in range(-reach, reach + 1):
+			if down * down + along * along > reach * reach:
+				continue
+			var x: int = column + along
+			var y: int = row + down
+			if x < 0 or y < 0 or x >= columns or y >= rows or covered[y * columns + x] != 0:
+				return false
+	return true
 
 
 ## The eye's pose looking at a hazard at `centre` of half size `reach` metres,
