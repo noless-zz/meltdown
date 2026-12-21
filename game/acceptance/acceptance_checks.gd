@@ -46,6 +46,11 @@ func begin_scene(step: AcceptanceStep, main: Node) -> void:
 	map_place = AcceptanceMapPlace.apply(main, step)
 	rock_soften = AcceptanceRockSoften.apply(step, main)  # Draws the test tunnel too (#2587).
 	AcceptanceWallViewTunnel.draw_for(step, main)  # Before the flight, so its walls are the tunnel's (#2651).
+	step_skin = AcceptanceStepSkin.apply(step)  # Before the first sampled frame (#2788).
+	if step_skin != null and step_skin.problem != "":
+		frames = null  # A refused pack leaves `default` on: nothing is measured in its place.
+		cpu_parts = null
+		perf = null
 	if cpu_parts != null: cpu_parts.begin(main)
 	warm = AcceptanceFrameWarm.for_step(step)
 
@@ -67,6 +72,8 @@ func end_step(main: Node) -> void:
 	if rock_soften != null:
 		rock_soften.restore()
 		rock_soften = null
+	if step_skin != null:
+		step_skin.restore()  # The pack before the step, on a pass, a failure or a time-out (#2788).
 
 
 ## One rendered frame. The frame the step starts on is not a frame budget sample.
@@ -80,6 +87,7 @@ func add_frame(frame_seconds: float, step_was_running: bool) -> void:
 		flight.add_frame(frame_seconds)
 	if step_was_running and lights != null:
 		lights.add_frame(frame_seconds)
+	if step_skin != null: step_skin.add_frame(step_was_running)
 
 
 ## Before the frame that flies the replay's `tick`: a preset change or the

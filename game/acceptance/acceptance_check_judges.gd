@@ -26,6 +26,7 @@ var lights: AcceptanceLightsSampler = null  # The lights in view on each frame (
 var wall_lights: AcceptanceWallLights = null  # The lights each wall piece pays for (#2634), or null.
 var map_place: AcceptanceMapPlace = null  # The map's place for the step (#1712), or null.
 var rock_soften: AcceptanceRockSoften = null  # The rock soften test's switch before the step (#2274), or null.
+var step_skin: AcceptanceStepSkin = null  # The step's skin pack and the one before it (#2788), or null.
 ## Script errors logged before the step started, set by the runner once the
 ## samplers above exist; no_script_errors counts the rest.
 var errors_at_start: int = 0
@@ -93,6 +94,8 @@ func _escape_screen(_step: AcceptanceStep, runner: AcceptanceRunner, measurement
 
 
 func _frame_budget(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	if step_skin != null and step_skin.problem != "":
+		return [AcceptanceReport.RESULT_FAIL, step_skin.problem]  # Never `default`'s frames in its place (#2788).
 	var verdict: Array = AcceptanceFrameBudgetCheck.run(runner.main, runner.xr_available(), runner.on_headset,
 		step, frames, measurements)
 	if warm != null: warm.report(measurements)
