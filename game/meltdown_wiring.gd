@@ -68,7 +68,7 @@ func update(session: LocalSession, panel: StatusPanel) -> void:
 	var reactor: ReactorState = SessionSnapshots.reactor(session.sim.reactor)
 	_follow(reactor, session.sim.walls)
 	if reactor_view != null:
-		reactor_view.frozen = session.paused
+		reactor_view.frozen = session.holds_still()
 	_follow_debris(SessionSnapshots.debris(session.sim.debris), session.sim.tick)
 	_show_walls(reactor, session.sim.tick)
 	if panel != null:

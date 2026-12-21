@@ -44,7 +44,7 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 	var resuming: bool = main._resume_frame
 	main._resume_frame = false
 	var to_tick: float = (1.0 - main.session.interpolation_fraction) * ShipState.TICK_DT
-	if comfort.one_tick_pending and not main.session.paused and not hub.is_open() and delta_seconds > to_tick:
+	if comfort.one_tick_pending and not main.session.holds_still() and not hub.is_open() and delta_seconds > to_tick:
 		main.session.advance(to_tick)
 		end_one_tick_if_flown(main)
 		# The session limits a resumed frame to one tick; the split must too.
@@ -54,7 +54,7 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 		main.session.advance(0.0 if hub.is_open() else delta_seconds)  # Nothing flies behind the hub (#1171).
 		end_one_tick_if_flown(main)
 	# A paused view holds still (CMF-8), shake included.
-	comfort.advance_hit_shake(0.0 if main.session.paused else delta_seconds)
+	comfort.advance_hit_shake(0.0 if main.session.holds_still() else delta_seconds)
 	var held: bool = main.level_build_held  # A shaft confirm's level is built a frame after it, behind the dark (#1980).
 	var asked: int = LevelChange.NONE if held else LevelChange.due(hub, destroyed, main.level_start, main.session, main.head_recentre, delta_seconds, main._xr_running)
 	main.level_build_held = asked == LevelChange.CONFIRMED
@@ -70,7 +70,7 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 	ViewPartTimes.lap(&"place_rig")
 	main.vignette.update(comfort, session, delta_seconds, main.get_node_or_null("XRRig"), hub.walk_motion())  # View only (ARC-3).
 	ClimbViewPanel.update_on(comfort.cockpit_frame, comfort.preset, ClimbView.flown_lift(session.replay), ShipHold.is_held(dev_menu, flight_test, session, destroyed) or hub.is_open())  # View only (#1777).
-	flight_test.update(delta_seconds, session.paused)
+	flight_test.update(delta_seconds, session.holds_still())
 	main.break_prompt.update(delta_seconds, BreakPromptWiring.is_flying(session, flight_test, destroyed), main._xr_running)
 	ViewPartTimes.lap(&"comfort_views")
 	main.combat.update(session, main.get_node_or_null("XRRig/Camera") as Node3D, main.status_panel, delta_seconds, hub.is_open(), main.level_start.run)

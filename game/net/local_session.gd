@@ -44,11 +44,11 @@ const PAUSE_FOCUS: String = "focus"
 ## The dev menu is open in solo play (#1245, `DevMenuPause.hold`).
 const PAUSE_MENU: String = "menu"
 
-## Solo pause (PLT-7). True while any pause reason holds. While true, `advance`
-## runs nothing and throws the frame time away, so the view holds the last
-## pose. When the last reason clears, a one-frame limit is armed, so the frame
-## that spans the pause cannot run catch-up ticks. Setting it sets the focus
-## reason only, which is what the focus callbacks always meant (#1245).
+## Solo pause (PLT-7). True while any pause reason holds. While true, a solo
+## `advance` runs nothing and throws the frame time away (co-op goes on, #2699),
+## so the view holds the last pose. When the last reason clears, a one-frame
+## limit is armed, so the frame that spans the pause cannot run catch-up
+## ticks. Setting it sets the focus reason only (#1245).
 var paused: bool:
 	get:
 		return not _pause_reasons.is_empty()
@@ -85,7 +85,7 @@ func advance(delta_seconds: float) -> int:
 	# Paused time is not owed to the simulation; keeping it would replay the
 	# pause as a burst of ticks on resume. The fraction stays put so the rig
 	# shows the same pose every paused frame (CMF-8).
-	if paused:
+	if holds_still():  # A pause never stops a shared co-op game (#2699).
 		return 0
 	# A negative or non-finite frame time can only come from a broken clock;
 	# feeding it in would run time backwards or poison the accumulator.
@@ -117,6 +117,12 @@ func set_paused(reason: String, held: bool) -> void:
 		_pause_reasons.erase(reason)
 	if was_paused and not paused:
 		_resuming = true
+
+
+## Paused and solo: a co-op game goes on through a pause (#2699), with the
+## ship's input held (`ShipHold`), so its view keeps showing motion.
+func holds_still() -> bool:
+	return paused and hosted == null
 
 
 ## Whether `reason` is one of the reasons holding the pause now.
