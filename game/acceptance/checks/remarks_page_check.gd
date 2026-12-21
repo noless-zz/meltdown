@@ -9,7 +9,9 @@ extends RefCounted
 ## The home base is opened on the flown run (`AcceptanceDrawnBase.open`,
 ## scratch profile and fitting) and two remarks are made there by the scripted
 ## hold (`RemarkWiring.hold_for`), each kept before the next starts, into a
-## folder of the step's own so the owner's remarks are never touched. Then,
+## folder of the step's own so the owner's remarks are never touched. The remark
+## wiring's clock steps one 72 Hz frame per frame waited, so the holds take frames,
+## not wall time, and the one-scene base run's frame budget is not burnt waiting. Then,
 ## through the scene's own `apply_controls` and `advance_frame`, a tap of the
 ## menu button opens the dev menu, the stick walks to Remarks and A opens the
 ## page, which must list both. A on the newest shows it, on its Delete row,
@@ -27,6 +29,9 @@ const FITTING_FILE: String = "user://meltdown_acceptance_remarks_page_fitting.js
 const FOLDER: String = "user://acceptance/remarks_page"
 const REMARKS: int = 2
 const MADE_KEY: String = "remarks_page_made"
+const CLOCK_KEY: String = "remarks_page_clock"
+## The steady seconds each waited frame adds to the remark wiring's clock, as at 72 Hz.
+const FRAME_SECONDS: float = 1.0 / 72.0
 const CONFIRM_BUTTON: String = "right_button_lower"
 const DOWN_STICK: Vector2 = Vector2(0.0, -1.0)
 
@@ -48,9 +53,17 @@ static func _start(_step: AcceptanceStep, runner: AcceptanceRunner, frames: Acce
 		frames.results[MADE_KEY] = "the scene has no remark wiring"
 		return
 	var kept: RemarkStore = remarks.store
+	var kept_clock: Callable = remarks.clock
 	empty_folder()
 	remarks.store = RemarkStore.new(FOLDER)
-	frames.on_end(func() -> void: remarks.store = kept)
+	# The hold is timed by frames, not wall time: headless, a frame waiting here costs next to
+	# nothing, and a 1.5 s wait burnt the one-scene base run's frame budget (test_base_steps_own_state).
+	var now: Array[float] = [float(kept_clock.call())]
+	remarks.clock = func() -> float: return now[0]
+	frames.results[CLOCK_KEY] = now
+	frames.on_end(func() -> void:
+		remarks.store = kept
+		remarks.clock = kept_clock)
 	_make(frames, runner.main, remarks, 0)
 
 
@@ -67,6 +80,8 @@ static func _make(frames: AcceptanceFrameHook, main: Node, remarks: RemarkWiring
 static func _wait(frames: AcceptanceFrameHook, main: Node, remarks: RemarkWiring, before: RemarkRecord, index: int,
 		deadline_msec: int) -> void:
 	frames.next_drawn_frame(func(_drawn: bool, _at: int) -> void:
+		var now: Array[float] = frames.results[CLOCK_KEY]
+		now[0] += FRAME_SECONDS
 		var dev_menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
 		remarks.update(main.get("session") as LocalSession, RemarkWiring.level_text(main.get("level_start") as LevelStart),
 				dev_menu.where.place() if dev_menu != null else "")
