@@ -6,7 +6,8 @@ extends Node3D
 ## The crew's figures (`HubCrewFigure`) fill the template's picture side in
 ## `columns` columns, and the selected role's name and benefit stand in the
 ## template's card box (`HubItemCardView`), the same place as on the Workbench
-## and the Fitting Bay. The screen's own rows give way to the picture, so a
+## and the Fitting Bay, with the role's ranks under its rows (`HubCrewRanks`,
+## #2715). The screen's own rows give way to the picture, so a
 ## role is said once. On a ship number's row the board's bars come back as
 ## #1357 drew them.
 ##
@@ -26,6 +27,8 @@ var picture_share: float = 0.0
 var icon_m: float = 0.0
 ## The selected role's card in the template's card box.
 var card: HubItemCardView
+## The selected role's ranks under the card's rows (#2715).
+var ranks: HubCrewRanks
 
 var _look: Dictionary
 var _template: Dictionary
@@ -40,6 +43,8 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int, look: Dictionary = 
 	_screen = screen
 	card = HubItemCardView.new(icons, screen, layers, template)
 	add_child(card)
+	ranks = HubCrewRanks.new(screen, layers, template)
+	card.add_child(ranks)  # Shown and hidden with the card.
 
 
 ## Whether `drawing` (a hub text's) is the Crew Quarters' figures.
@@ -100,6 +105,7 @@ func plan(drawing: Dictionary, face: Vector2) -> Dictionary:
 func fit(view: HubBoardView, drawing: Dictionary, face: Vector2) -> void:
 	filled = fills(drawing)
 	card.show_card(drawing["caption"] if filled else {})
+	ranks.show_ranks((drawing["caption"] as Dictionary).get("ranks", []) if filled else [], ranks_top())
 	picture_share = 0.0
 	if not filled:
 		icon_m = 0.0
@@ -110,6 +116,15 @@ func fit(view: HubBoardView, drawing: Dictionary, face: Vector2) -> void:
 		covered += plate.x * plate.y
 	var side: Vector2 = HubStationTemplate.picture_size(_template, face)
 	picture_share = covered / (side.x * side.y)
+
+
+## Where the ranks start: a row gap under the card's last row that holds anything.
+func ranks_top() -> float:
+	var bottom: float = HubStationTemplate.card_rect(_template).end.y
+	for row: Dictionary in card.rows():
+		if float(row["top"]) > float(row["bottom"]):
+			bottom = minf(bottom, float(row["bottom"]))
+	return bottom - float(_template["row_gap_m"])
 
 
 ## The least the look file asks of the picture's share.
@@ -137,4 +152,4 @@ func problem(view: HubBoardView) -> String:
 			return wrong
 	if card.visible and card.line_m() > card.icon_m():
 		return "a card line of %.4f m is taller than the %.4f m card icon" % [card.line_m(), card.icon_m()]
-	return ""
+	return ranks.problem()

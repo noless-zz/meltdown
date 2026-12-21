@@ -1,0 +1,27 @@
+{
+	"banked": {
+		"cell_salts": 2,
+		"scrap_alloy": 3
+	},
+	"crafted": [],
+	"crew": [
+		{"id": "crew-1", "rank": 1, "role": "surveyor"},
+		{"id": "crew-2", "rank": 4, "role": "surveyor"},
+		{"id": "crew-3", "rank": 2, "role": "surveyor"},
+		{"id": "crew-4", "rank": 3, "role": "surveyor"},
+		{"id": "crew-5", "rank": 4, "role": "surveyor"},
+		{"id": "crew-6", "rank": 1, "role": "shield_tech"},
+		{"id": "crew-7", "rank": 2, "role": "shield_tech"},
+		{"id": "crew-8", "rank": 1, "role": "reactor_hand"}
+	],
+	"stats": {
+		"components_banked": 14,
+		"deepest_level": 4,
+		"levels_escaped": 6,
+		"miners_rescued": 8,
+		"runs_lost": 4,
+		"runs_started": 7,
+		"runs_won": 3
+	},
+	"version": 4
+}
