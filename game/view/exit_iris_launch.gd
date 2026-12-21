@@ -52,6 +52,9 @@ const FALLBACK: Dictionary = {"distance_m": 4.6, "height_m": 0.0, "wall_radius_m
 	"blade_tint_low": 0.78, "skin_light": 0.15, "rock_color": Color(0.11, 0.095, 0.08), "rock_edge_color": Color(0.03, 0.026, 0.022),
 	"rim_color": Color(0.45, 0.5, 0.55)}
 const SEGMENTS: int = 48
+## How far an eye may stand from the head `start` was given, either eye of the
+## pair and a little lean, in any direction: the rock is sized for it (#2786).
+const EYE_REACH_M: float = 0.1
 
 var look: Dictionary
 var iris: ExitIris
@@ -142,6 +145,19 @@ static func wall_uv(point: Vector3) -> Vector2:
 	return SkinFaceUV.uv(point, Vector3.FORWARD)
 
 
+## The rock disc's radius behind an opening of `opening` m in the look
+## `values`: every ray from an eye within `EYE_REACH_M` of the head through the
+## opening lands on it, so the covered room never shows round the rim (#2786).
+## A ray through the edge from an eye `off` m off the iris's axis and `near` m
+## from the wall spreads `(opening + off) * depth / near` beyond the edge by the
+## rock; the disc is a polygon, so its sides stand inside its corners by the cosine.
+static func rock_radius(opening: float, values: Dictionary) -> float:
+	var off: float = absf(float(values["height_m"])) + EYE_REACH_M
+	var near: float = float(values["distance_m"]) - EYE_REACH_M
+	var reach: float = opening + (opening + off) * float(values["rock_depth_m"]) / near
+	return reach / cos(PI / SEGMENTS)
+
+
 ## Whether the pack in use gives the base's walls a picture this wall can show.
 static func _has_wall_picture() -> bool:
 	return SKIN_KINDS.any(func(kind: String) -> bool:
@@ -160,8 +176,8 @@ func _build() -> void:
 	gate.add_child(iris)
 	var radius: float = iris.radius
 	var hangar: Dictionary = ExitIrisHangarLook.shared()
-	var rock: MeshInstance3D = _piece("Rock", _disc(radius * 1.6, look["rock_color"], look["rock_edge_color"]),
-		Vector3(0.0, 0.0, float(look["rock_depth_m"])), -2.0)
+	var rock_disc: ArrayMesh = _disc(rock_radius(radius, look), look["rock_color"], look["rock_edge_color"])
+	var rock: MeshInstance3D = _piece("Rock", rock_disc, Vector3(0.0, 0.0, float(look["rock_depth_m"])), -2.0)
 	wall = _piece("Wall", _ring(radius, float(look["wall_radius_m"]), hangar["wall_color"]),
 		Vector3.ZERO, -1.0)
 	_wall_dressed = _dressed_wall(hangar["wall_color"])
