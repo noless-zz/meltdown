@@ -12,8 +12,8 @@ extends RefCounted
 ## worked out from them (`exit_point`), since the exit is the entrance.
 var positions: Array[Vector3] = []
 var orientations: Array[Basis] = []
-## Each ship's exit, found once from `_exits_walls` and the start poses; emptied
-## whenever a pose changes. Derived from the walls and starts, so never hashed.
+## The level's exit, found once from `_exits_walls` and ship 0's start pose;
+## emptied whenever a pose changes. Derived from the walls and starts, so never hashed.
 var _exits: Array[Vector3] = []
 var _exits_walls: BoxUnion = null
 
@@ -36,19 +36,21 @@ func set_pose(index: int, position: Vector3, orientation: Basis) -> void:
 	_exits.clear()
 
 
-## Where ship `index` escapes (RUN-3, #1957): the iris set into the wall straight
-## behind its start (`ExitIrisPoint`), which the generator, the validator and
-## the view find from the same walls and start. In open space, or with a start
-## that has no wall behind it, the start itself, as before #1957.
+## Where ship `index` escapes (RUN-3, #1957): the level's one iris, set into the
+## wall straight behind ship 0's start (`ExitIrisPoint`), which the generator,
+## the validator and the view find from the same walls and start. Every ship
+## escapes there (#2741): co-op starts the others beside ship 0
+## (`CoopStart`), and an iris found behind each of their own starts sat off
+## the middle of the drawn iris. In open space each ship's own start, as before
+## #1957; with a start that has no wall behind it, ship 0's start.
 func exit_point(index: int, walls: BoxUnion) -> Vector3:
 	if walls == null:
 		return positions[index]
-	if _exits.size() != positions.size() or _exits_walls != walls:
+	if _exits.is_empty() or _exits_walls != walls:
 		_exits.clear()
 		_exits_walls = walls
-		for i: int in positions.size():
-			_exits.append(ExitIrisPoint.find(walls, positions[i], -orientations[i].z))
-	return _exits[index]
+		_exits.append(ExitIrisPoint.find(walls, positions[0], -orientations[0].z))
+	return _exits[0]
 
 
 ## False only while the meltdown countdown runs: the start is then a few metres

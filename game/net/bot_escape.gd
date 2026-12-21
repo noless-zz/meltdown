@@ -171,7 +171,7 @@ func _weigh_fire() -> void:
 			return
 
 
-## The exit: the iris behind this ship's start (`Sim.exit_point`, #1957).
+## The exit: the level's iris, the same for every ship (`Sim.exit_point`, #1957, #2741).
 func exit_point() -> Vector3:
 	return _sim.exit_point(_ship_index)
 
