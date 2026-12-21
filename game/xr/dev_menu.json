@@ -1,5 +1,6 @@
 {
 	"entries": [
+		{"kind": "remarks", "label": "Remarks", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "check_update", "label": "Check for updates", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "update", "label": "Update to {version}", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "comfort", "label": "Comfort", "places": ["mine", "base", "shaft", "end"]},
@@ -60,6 +61,7 @@
 			"skin": "menu/skin",
 			"rock_soften": "menu/rock_soften",
 			"checklist": "menu/checklist",
+			"remarks": "menu/remarks",
 			"close": "menu/close"
 		}
 	},
@@ -104,5 +106,14 @@
 	"skin_loading_text": "(loading)",
 	"labels_auto_text": "Auto",
 	"labels_shown_text": "Always on",
-	"labels_hidden_text": "Hidden"
+	"labels_hidden_text": "Hidden",
+	"remarks_title_text": "Remarks ({count})",
+	"remarks_empty_text": "No remarks yet",
+	"remarks_clip_text": "clip",
+	"remarks_no_clip_text": "no clip",
+	"remarks_delete_text": "Delete",
+	"remarks_delete_all_text": "Delete all",
+	"remarks_confirm_text": "Press again to delete",
+	"remarks_no_clip_note_text": "No clip: {reason}",
+	"remarks_no_picture_note_text": "No picture: {reason}"
 }

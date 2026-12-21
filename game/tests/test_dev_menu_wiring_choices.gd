@@ -88,7 +88,9 @@ func test_a_waiting_update_is_an_entry_that_starts_it_and_none_without() -> Stri
 	update.update_chosen.connect(func(result: Dictionary) -> void: chosen.append(result))
 	var wiring: DevMenuWiring = Wiring.wired("", restarts, update)
 	Wiring.tap(wiring, 1.0)
-	var lines: Array[String] = wiring.menu.texts()
+	var lines: Array[String] = []
+	for row: int in wiring.menu.model.rows.rows():  # The whole list: with Remarks it scrolls (#2831).
+		lines.append(DevMenu.row_text(wiring.menu.model, row, false))
 	# On the top list after the section rows, above Close (#1301).
 	var listed: bool = version != "" and lines.find("Update to %s" % version) == lines.size() - 2 \
 		and lines[lines.size() - 1] == "Close"

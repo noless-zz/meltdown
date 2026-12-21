@@ -70,6 +70,7 @@ func _ready() -> void:
 	MainDevice.start(self, head_recentre)  # OpenXR when a runtime is present, else flat (#2029).
 	MainStart.wire(self)  # The wirings, in the order they depend on each other (#2490).
 	dev_menu.attach($XRRig, update, level_start, restart_level, flight_test, destroyed, null, hub.is_open, get.bind("session"))
+	dev_menu.menu.remarks.store_of = func() -> RemarkStore: return remarks.store  # The page deletes the scene's own remarks (#2831).
 	checklist.attach($XRRig, dev_menu, comfort, level_start, get.bind("session"), build_info.commit, "", hub)  # After the menu it joins.
 	AcceptanceStepLabelWiring.attach(self, AcceptanceRunner.start_if_requested(self))  # Only with --acceptance=<suite> (#165); step label #1438.
 

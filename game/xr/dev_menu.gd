@@ -32,6 +32,8 @@ extends DevMenuText
 ## would draw over its plate from behind is hidden while it shows (`DevMenuCover`).
 ##
 ## Its words' look and row texts are its base, `DevMenuText` (#2078).
+## Its Remarks entry opens the Remarks page in its place (#2831,
+## `DevMenuRemarksPage`), which takes the named actions until its Back.
 
 const NODE_NAME: String = "DevMenu"
 const ENTRY_PREFIX: String = "Entry"
@@ -46,6 +48,8 @@ var pointing: DevMenuPointing = DevMenuPointing.new()
 ## Where it opens at the home base, and what it hides behind its plate (#1548).
 var base_place: DevMenuBasePlace = DevMenuBasePlace.load_file()
 var cover: DevMenuCover = DevMenuCover.new()
+## The Remarks page, shown in place of the rows while open (#2831).
+var remarks: DevMenuRemarksPage
 ## Brings it back in front of the view once the head turns away (`ViewFollow`).
 var follow: ViewFollow = ViewFollow.new()
 ## The head pose the last `place` was given, for the cover without a rig camera.
@@ -80,6 +84,8 @@ func _init(spec: DevMenuSpec = DevMenuSpec.load_file(),
 		var row: DevMenuRow = DevMenuRow.new(index, _icon_x, _draw_x, _words_x, LAYERS)
 		add_child(row)
 		_rows.append(row)
+	remarks = DevMenuRemarksPage.new(spec)
+	add_child(remarks)
 	visible = false
 
 
@@ -111,6 +117,7 @@ func open(source: String, scheme: String = "", left_handed: bool = false,
 	model.open(source, scheme, left_handed, invert_pitch, comfort_number, break_on,
 		custom_base)
 	pointing.reset()
+	remarks.close()
 	visible = true
 	_refresh()
 
@@ -151,6 +158,7 @@ static func placement(head: Transform3D, distance_m: float, offset_m: Vector2) -
 ## Hides the menu; it keeps its choices for the next `open`.
 func close() -> void:
 	visible = false
+	remarks.close()
 	cover.uncover()  # What it hid behind the plate comes back (#1548).
 	model.close()  # Back to the top list; cancels the Return to base confirm step (#1246).
 
@@ -162,11 +170,19 @@ func close() -> void:
 func update(held: Dictionary) -> String:
 	if not visible:
 		return ""
-	pointing.follow(self, held)
-	var result: String = model.press(held)
-	_refresh()
-	if visible and pointing.follow(self):
-		_refresh()  # The rows' places are the new list's only after the first refresh.
+	var result: String = ""
+	if remarks.visible:
+		if remarks.update(held):
+			model.press(held)  # Back on the menu: the press that left the page is not a new one.
+			_refresh()
+	else:
+		pointing.follow(self, held)
+		result = model.press(held)
+		if result == DevMenuModel.REMARKS:
+			remarks.open(held)
+		_refresh()
+		if visible and not remarks.visible and pointing.follow(self):
+			_refresh()  # The rows' places are the new list's only after the first refresh.
 	if visible:
 		var head: Transform3D = eye()
 		transform = follow.step(transform, target(head), head)
@@ -216,7 +232,12 @@ func shown_rows() -> Array[DevMenuRow]:
 ## The rows on screen fill the lines from the top and sit centred on the
 ## menu's origin, so the middle row is where `place` aimed.
 func _refresh() -> void:
-	var rows: Array[int] = model.rows.visible_rows()
+	var info: Node3D = get_node_or_null(DevMenuInfo.NODE_NAME) as Node3D
+	if info != null:
+		info.visible = not remarks.visible  # The page stands where the rows and Info were.
+	var rows: Array[int] = []
+	if not remarks.visible:
+		rows = model.rows.visible_rows()
 	var top: float = (rows.size() - 1) * LINE_PITCH * 0.5
 	var right: float = _draw_x + DevMenuLook.DRAW_W_M
 	for index: int in _lines.size():
