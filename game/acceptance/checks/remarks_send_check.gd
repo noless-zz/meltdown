@@ -35,8 +35,12 @@ static func judges() -> Dictionary[String, Callable]:
 
 
 static func frame_work() -> Dictionary[String, Callable]:
-	return {CHECK: func(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
-		PAGE_CHECK._start(step, runner, frames)}
+	return {CHECK: _start}
+
+
+## The remarks are made as for `remarks_page`.
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	PAGE_CHECK._start(step, runner, frames)
 
 
 static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:

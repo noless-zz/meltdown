@@ -35,8 +35,8 @@ var picture_path: String = ""
 var clip_path: String = ""
 ## Sends the package to the phone; its rules name the Send row.
 var send: RemarkSend = RemarkSend.new()
-## Seconds on a steady clock, for the send's time limit; a test swaps it.
-var clock: Callable = func() -> float: return Time.get_ticks_msec() / 1000.0
+## Seconds on a steady clock, for the send's time limit; unset, the engine's ticks. A test sets it.
+var clock: Callable = Callable()
 
 var _lines: Array[Label3D] = []
 var _plate: MeshInstance3D
@@ -109,7 +109,7 @@ func update(held: Dictionary) -> bool:
 	var result: String = model.press(held)
 	match result:
 		DevMenuRemarksModel.SEND:
-			send.start(model.store, _build(), float(clock.call()))
+			send.start(model.store, _build(), _now())
 		DevMenuRemarksModel.STOP:
 			send.stop()
 		DevMenuRemarksModel.SHOW:
@@ -124,9 +124,13 @@ func update(held: Dictionary) -> bool:
 	if model.showing < 0 and _picture.visible:
 		_show_remark(null)  # Back from a remark to the list.
 	if model.sending:
-		send.update(float(clock.call()))
+		send.update(_now())
 	_refresh()
 	return false
+
+
+func _now() -> float:
+	return float(clock.call()) if clock.is_valid() else Time.get_ticks_msec() / 1000.0
 
 
 ## The build of the newest remark, which names the package; "" without one.
@@ -150,7 +154,7 @@ func clip() -> AudioStreamWAV:
 
 func _refresh() -> void:
 	var words: Array[String] = [model.title()]
-	words.append_array(send.lines(float(clock.call())) if model.sending else model.detail_lines())
+	words.append_array(send.lines(_now()) if model.sending else model.detail_lines())
 	var head: int = words.size()
 	var rows: Array[int] = model.visible_rows(_lines.size() - HEAD_LINES)
 	for row_id: int in rows:

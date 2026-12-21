@@ -29,8 +29,8 @@ var downloads: int = 0
 var refused: int = 0
 ## Requests answered "not found".
 var not_found: int = 0
-## Decides whether a peer's address may be answered; `is_local` unless a test swaps it.
-var allowed: Callable = func(address: String) -> bool: return is_local(address)
+## Decides whether a peer's address may be answered; unset, `is_local`. A test sets it.
+var allowed: Callable = Callable()
 
 var _tcp: TCPServer = null
 var _file_name: String = ""
@@ -91,7 +91,8 @@ func poll(now: float) -> void:
 		return
 	while _tcp.is_connection_available():
 		var peer: StreamPeerTCP = _tcp.take_connection()
-		if not bool(allowed.call(peer.get_connected_host())):
+		var host: String = peer.get_connected_host()
+		if not (bool(allowed.call(host)) if allowed.is_valid() else is_local(host)):
 			refused += 1
 			peer.disconnect_from_host()
 			continue

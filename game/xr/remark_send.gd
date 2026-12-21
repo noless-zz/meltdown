@@ -16,8 +16,9 @@ extends RefCounted
 var rules: RemarkSendRules
 var package: RemarkPackage
 var server: RemarkSendServer = RemarkSendServer.new()
-## Lists the machine's addresses; a test swaps it.
-var addresses: Callable = func() -> PackedStringArray: return IP.get_local_addresses()
+## Lists the machine's addresses; unset, `IP.get_local_addresses`. A test sets it.
+## (No lambda as a member's default: a leaked one crashed the engine at exit.)
+var addresses: Callable = Callable()
 ## The headset's local IPv4 address while sending, or "".
 var host: String = ""
 ## Why nothing is being sent, or "".
@@ -37,7 +38,7 @@ func start(store: RemarkStore, build: String, now: float) -> bool:
 	stop()
 	started = false
 	problem = ""
-	var listed: PackedStringArray = addresses.call()
+	var listed: PackedStringArray = addresses.call() if addresses.is_valid() else IP.get_local_addresses()
 	host = pick_address(listed)
 	if host == "":
 		problem = rules.text("no_network_text")
