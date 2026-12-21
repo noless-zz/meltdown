@@ -41,8 +41,9 @@ func test_the_step_is_on_preset_1_in_the_stations_part() -> String:
 	if not AcceptanceSuite.load_named("m6")[0].includes.has("m6/stations"):
 		return "m6 does not include m6/stations"
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(PART_PATH))
-	if typeof(data) != TYPE_DICTIONARY or (data["steps"] as Array).size() != 1 or data["steps"][0]["id"] != STEP_ID:
-		return "m6/stations does not hold the %s step alone" % STEP_ID
+	# The Crew station's `crew_rank_card` (#2715) joined it in lane-a's part.
+	if typeof(data) != TYPE_DICTIONARY or (data["steps"] as Array).is_empty() or data["steps"][0]["id"] != STEP_ID:
+		return "m6/stations does not open with the %s step" % STEP_ID
 	for found: AcceptanceStep in AcceptanceSuite.load_file(SUITE_PATH).steps:
 		if found.id == STEP_ID:
 			return "" if found.preset == 1 else "the step flies preset %d" % found.preset

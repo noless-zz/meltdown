@@ -51,23 +51,41 @@ static func figures(model: HubModel, chosen: String) -> Array[Dictionary]:
 
 ## The template card for the selected role (`chosen`, a figure's id): its row
 ## words ("Shield Technician ×2") and its benefit ("+10 Shield"), as the flat
-## panel's row and note say them. With no crew, the empty row and its note.
+## panel's row and note say them, and `ranks` (#2715): for each rank held,
+## lowest first, {"rank", "count", "text" ("×3")}; a rank nobody holds has none.
+## `xr/` draws each as the tavern's rank mark beside its count. With no crew,
+## the empty row and its note and no ranks.
 ## {} when `chosen` is no role held and there is crew.
 static func card(model: HubModel, chosen: String) -> Dictionary:
 	var words: HubWords = model.config.words
 	var groups: Array[Dictionary] = model.crew_groups()
 	var name: String = ""
 	var benefit: String = ""
+	var ranks: Array[Dictionary] = []
 	for group: Dictionary in groups:
 		if HubBoard.CREW_PREFIX + str(group["role"]) != chosen:
 			continue
 		var role: String = group["role_name"] if group["role_name"] != "" else group["role"]
 		name = words.row("crew_capped_row" if group["capped"] else "crew_row", {"role": role, "count": group["count"]})
 		benefit = words.row("crew_note", {"amount": group["total"], "stat": words.stat_name(group["stat"])})
+		ranks = rank_counts(model, group)
 	if groups.is_empty():
 		name = model.config.empty_crew
 		benefit = words.row("empty_crew_note")
 	if name == "":
 		return {}
 	return {"id": chosen, "name": name, "numbers": [benefit], "costs": [], "needs_text": "", "have_text": "",
-		"state": "", "status": "", "can_craft": false}
+		"state": "", "status": "", "can_craft": false, "ranks": ranks}
+
+
+## The ranks `group` (`CrewGroups.of`'s) holds, lowest first, each
+## {"rank", "count", "text"}; read from the group, so the crew is not counted
+## again for a card (#2649).
+static func rank_counts(model: HubModel, group: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var held: Array = group.get("ranks", [])
+	for i: int in held.size():
+		if int(held[i]) > 0:
+			out.append({"rank": i + 1, "count": int(held[i]),
+				"text": model.config.words.row("crew_count", {"count": int(held[i])})})
+	return out
