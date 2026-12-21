@@ -11,6 +11,10 @@ const SCREEN_SIZE_M: Vector3 = Vector3(0.36, 0.24, 0.03)
 const PEDESTAL_SIZE_M: Vector2 = Vector2(0.3, 0.22)  # Width and depth.
 ## The pedestal stops this far under the screen's centre.
 const PEDESTAL_GAP_M: float = 0.12
+## The pedestal stands this far behind the screen's centre, so its top front
+## edge stays behind the tilted screen's face: under it, that edge stood 4 mm in
+## front and crossed the lower rows of a screen in use (#2808).
+const PEDESTAL_BACK_M: float = 0.04
 const LABEL_RISE_M: float = 0.18
 const LABEL_PIXEL_SIZE: float = 0.0006
 ## 0.9 degrees of capital height at the seat (#1359): about 23 mm at 1.4 m.
@@ -162,7 +166,7 @@ static func station(spec: HubRoomSpec, data: Dictionary, looks: Dictionary, laye
 	var pedestal_bottom: float = -spec.eye_height - at.y
 	var height: float = maxf(pedestal_top - pedestal_bottom, 0.05)
 	node.add_child(part("Pedestal", "box", Vector3(PEDESTAL_SIZE_M.x, height, PEDESTAL_SIZE_M.y),
-		Transform3D(Basis(), Vector3(0.0, pedestal_bottom + height * 0.5, 0.0)), looks[data["console"]], layers,
+		Transform3D(Basis(), Vector3(0.0, pedestal_bottom + height * 0.5, -PEDESTAL_BACK_M)), looks[data["console"]], layers,
 		HubRoomSkin.rule(data)))
 	node.add_child(sign_label(data, layers))
 	return node
