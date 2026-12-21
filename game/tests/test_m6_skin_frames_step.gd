@@ -17,7 +17,7 @@ const DEFAULT_STEP_ID: String = "stress_scene"
 const SHORT_REPLAY: String = "res://acceptance/replays/basic_flight.replay"
 const SHORT_HASH: int = 861662111
 ## The pack in use before each test's step, so "put back" is not just `default`.
-const BEFORE_ID: String = "calm"
+const BEFORE_ID: String = "retro"
 const SCRATCH: String = "user://meltdown_test_skin_frames"
 const REFUSED_ID: String = "refused_for_2788"
 ## The stress replay is 5,600 ticks, one per frame off the headset.
@@ -266,7 +266,7 @@ func _refused_case(id: String, reason: String) -> String:
 func test_a_bad_skin_field_is_named() -> String:
 	var cases: Dictionary = {
 		"{\"id\": \"a\", \"replay\": \"%s\", \"skin\": \"default\", \"checks\": [\"final_hash\"], \"expected_hash\": 1}" % SHORT_REPLAY: "skin: every step flies default",
-		"{\"id\": \"b\", \"skin\": \"calm\", \"checks\": [\"no_script_errors\"]}": "skin: only used with a replay",
+		"{\"id\": \"b\", \"skin\": \"retro\", \"checks\": [\"no_script_errors\"]}": "skin: only used with a replay",
 		"{\"id\": \"c\", \"replay\": \"%s\", \"skin\": 3, \"checks\": [\"final_hash\"], \"expected_hash\": 1}" % SHORT_REPLAY: "skin: must be a pack id",
 		"{\"id\": \"d\", \"replay\": \"%s\", \"skin\": \"Calm Pack\", \"checks\": [\"final_hash\"], \"expected_hash\": 1}" % SHORT_REPLAY: "skin: must be a pack id",
 	}
