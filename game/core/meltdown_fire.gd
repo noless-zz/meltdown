@@ -13,6 +13,10 @@ extends RefCounted
 
 const KIND_SOLID: String = "solid"
 const KIND_FIRE: String = "fire"
+## Not a file's kind: the view's name for a solid box the generator placed as a
+## cave-in (`MeltdownDebris.is_cavein`, `SessionSnapshots.DEBRIS_KINDS`, #2714),
+## kept beside the other kinds the view reads.
+const KIND_CAVEIN: String = "cavein"
 ## Keeps the thousandths well inside a whole number.
 const MAX_DAMAGE_PER_SECOND: int = 100000
 const MILLI: int = 1000

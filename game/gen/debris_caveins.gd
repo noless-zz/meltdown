@@ -128,6 +128,9 @@ func place(generator: MineGenerator, level: LevelDef, debris: MeltdownDebris,
 	# Spheres built without sizes leave the list short; a cave-in needs its own.
 	while debris.sizes_mm.size() < debris.size():
 		debris.sizes_mm.append(Vector3i.ZERO)
+	# Marked, so the view draws rock and not a door (#2714); the entries before are not.
+	while debris.caveins.size() < debris.size():
+		debris.caveins.append(false)
 	var placed: int = 0
 	while placed < wanted and not free.is_empty():
 		var placement: int = free.pop_at(DebrisPlan._pick(rng, free.size()))
@@ -135,6 +138,7 @@ func place(generator: MineGenerator, level: LevelDef, debris: MeltdownDebris,
 		debris.positions_mm.append(centre_mm(generator, placement))
 		debris.radii_mm.append(0)
 		debris.sizes_mm.append(size_mm(generator, placement))
+		debris.caveins.append(true)
 		debris.after_ticks.append(_within(ticks, fall_limit, fall_rng))
 		debris.skipped.append(false)
 		placed += 1

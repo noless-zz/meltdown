@@ -25,6 +25,7 @@
 	"slab_frame": 0.1,
 	"slab_ribs": 3,
 	"slab_stripes": 5,
+	"cavein_rock_m": 1.6,
 	"fire_cards": 4,
 	"fire_rise_hz": 1.1,
 	"max_draw_calls": 32

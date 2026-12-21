@@ -23,6 +23,7 @@ var boxes: VisibleBoxes = null
 var _entries: Array[MeshInstance3D] = []
 var _boxes: Array[bool] = []
 var _fires: Array[bool] = []
+var _caveins: Array[bool] = []
 ## The tick the fire glow was last set for.
 var _fire_tick: int = 0
 var _effects: DebrisEffects = DebrisEffects.new({}, {}, {})
@@ -52,6 +53,11 @@ func entry_is_box(index: int) -> bool:
 
 func entry_is_fire(index: int) -> bool:
 	return _fires[index]
+
+
+## Whether entry `index` is a generated cave-in, drawn as rock (#2714).
+func entry_is_cavein(index: int) -> bool:
+	return _caveins[index]
 
 
 ## Radius of the drawn sphere (or a burning fire's flame) of entry `index`,

@@ -23,6 +23,10 @@ extends DebrisViewEntries
 ## warning and solid stages; fallen, it is a door panel in a frame with ribs and
 ## warning stripes, across its thinnest side (#2564). A held box is not drawn at all: a see-through
 ## slab across an opening would read as a door, and the route there is open.
+## A box the snapshot's `kinds` marks a generated cave-in (`MeltdownFire.KIND_CAVEIN`,
+## #2714) warns in the rock's orange and falls as rocks filling its box in the
+## rock's material (`HazardRocks.slab`), so a collapsed tunnel never reads as a
+## door. Without the mark, as in a replay file, a box is a door.
 ##
 ## A fire entry (#496) is drawn in its own shape and size, see-through and
 ## glowing in the `fire_*` look, from its fall tick on (`BURNING`). Before that it
@@ -104,6 +108,7 @@ func show_debris(positions_m: Array[Vector3], radii_m: Array[float], solid: Arra
 		_states.pop_back()
 		_boxes.pop_back()
 		_fires.pop_back()
+		_caveins.pop_back()
 		remove_child(extra)
 		extra.free()
 	while _entries.size() < count:
@@ -115,10 +120,12 @@ func show_debris(positions_m: Array[Vector3], radii_m: Array[float], solid: Arra
 		_states.append(EntryState.HIDDEN)
 		_boxes.append(false)
 		_fires.append(false)
+		_caveins.append(false)
 	for index: int in count:
 		var size_m: Vector3 = sizes_m[index] if index < sizes_m.size() else Vector3.ZERO
 		var is_box: bool = size_m != Vector3.ZERO
 		var is_fire: bool = index < kinds.size() and kinds[index] == MeltdownFire.KIND_FIRE
+		var is_cavein: bool = is_box and index < kinds.size() and kinds[index] == MeltdownFire.KIND_CAVEIN
 		var state: EntryState = box_state_for(size_m, solid[index], held[index], seconds_to_fall[index]) \
 			if is_box else state_for(radii_m[index], solid[index], held[index], seconds_to_fall[index])
 		if is_fire:
@@ -129,6 +136,7 @@ func show_debris(positions_m: Array[Vector3], radii_m: Array[float], solid: Arra
 		_states[index] = state
 		_boxes[index] = is_box
 		_fires[index] = is_fire
+		_caveins[index] = is_cavein
 		entry.visible = state != EntryState.HIDDEN and VisibleBoxes.allows(boxes, positions_m[index],
 			maxf(radii_m[index], size_m.length() * 0.5))
 		entry.position = positions_m[index]
@@ -138,12 +146,15 @@ func show_debris(positions_m: Array[Vector3], radii_m: Array[float], solid: Arra
 			entry.scale = size_m.max(Vector3.ONE * 0.001)
 			entry.mesh = _meshes.door_for(size_m) if state == EntryState.SOLID else _meshes.slab
 			entry.material_override = slab_material_for(state)
+			if is_cavein:
+				entry.mesh = _meshes.cavein_for(size_m) if state == EntryState.SOLID else _meshes.slab
+				entry.material_override = material_for(state)
 		else:
 			entry.scale = Vector3.ONE * maxf(radii_m[index], 0.001)
 			entry.mesh = _meshes.cracked if state == EntryState.HELD else _meshes.rock
 			if state == EntryState.SOLID and not is_fire:
 				entry.mesh = _meshes.rubble_for(positions_m[index])
-				turn_y = deg_to_rad(float(HazardShapes.seed_of(positions_m[index]) % 360))
+				turn_y = HazardShapes.heap_turn(positions_m[index])
 			entry.material_override = material_for(state)
 		entry.rotation = Vector3(0.0, turn_y, 0.0)
 		if is_fire:

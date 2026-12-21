@@ -1,16 +1,18 @@
 extends RefCounted
 
-## The flight of `hazards_look.replay` (#2605, RUN-4, GFX-2, DEV-6): the m3 door
+## The flight of `hazards_look.replay` (#2605, RUN-4, GFX-2, DEV-6): the m3 fire
 ## step's seed and its bot's inputs up to the tick the reactor dies, then no
-## input at all until a rock, a blast door and a fire have all come down.
+## input at all until a rock, a blast door, a fire and a cave-in slab have all
+## come down. It flew the door step's seed 506 until #2714, which has no slab.
 ##
 ## No replay the suites already fly ends with one of each down: the bots are out
 ## before. It must end before any escape too, as the escape fades the view out,
 ## so the ship hovers where it killed the reactor. The level is the generator's
 ## own, so the pictures show hazards where a player meets them.
 
-const DOOR_STEP: String = "bot_generated_door_escape"
-const DOOR_REPLAY: String = "res://acceptance/replays/bot_generated_door_escape.replay"
+## Seed 29's: unlike the door step's seed 506, its level has a cave-in slab too (#2714).
+const DOOR_STEP: String = "bot_generated_fire_escape"
+const DOOR_REPLAY: String = "res://acceptance/replays/bot_generated_fire_escape.replay"
 const SeedPick := preload("res://tests/m3_seed_pick.gd")
 const Pose := preload("res://acceptance/acceptance_hazard_pose.gd")
 ## Flown on after the last of the three is down, so the dust has settled.
@@ -31,7 +33,7 @@ static func record() -> Dictionary:
 		return {"error": "seed %d: the reactor never died" % step.level_seed}
 	var wait: int = ticks_until_all(first.sim.debris)
 	if wait < 0:
-		return {"error": "seed %d does not plan a rock, a door and a fire" % step.level_seed}
+		return {"error": "seed %d does not plan a rock, a door, a fire and a cave-in slab" % step.level_seed}
 	var inputs: Replay = Replay.new(flown.run_seed, 1)
 	inputs.frames = flown.frames.slice(0, first.sim.tick)
 	for tick: int in wait + SETTLE_TICKS:
@@ -56,6 +58,8 @@ static func fly(level_seed: int, replay: Replay, until_dead: bool) -> LocalSessi
 static func ticks_until_all(debris: MeltdownDebris) -> int:
 	var first: Dictionary[String, int] = {}
 	for index: int in debris.size():
-		var kind: String = Pose.kind_of(debris.is_box(index), debris.is_fire(index))
+		if debris.is_skipped(index):
+			continue
+		var kind: String = Pose.kind_of(debris.is_box(index), debris.is_fire(index), debris.is_cavein(index))
 		first[kind] = mini(int(first.get(kind, debris.after_ticks[index])), debris.after_ticks[index])
 	return first.values().max() if first.size() == Pose.KINDS.size() else -1

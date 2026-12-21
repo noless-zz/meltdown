@@ -25,6 +25,12 @@ var after_ticks: Array[int] = []
 ## Per entry: a fire's damage in thousandths of a point per second, or 0 for a
 ## solid entry. Code that builds solid entries may leave it short.
 var fire_milli_dps: Array[int] = []
+## Per entry: the box came from a generated cave-in (`DebrisCaveins`) rather
+## than a blast door (#2714), so the view draws it as fallen rock. Only the
+## generator sets it and only the view reads it: it never changes what blocks,
+## when or the hash, and neither `to_json` nor the replay carries it, so every
+## pinned level hash stands. A missing entry, as in every file, is a door.
+var caveins: Array[bool] = []
 ## Per entry: held back by `DebrisRouteGuard` when it fell due, so never solid.
 ## Part of the hash only once one is set, so runs with nothing held keep theirs.
 var skipped: Array[bool] = []
