@@ -3,10 +3,12 @@ extends RefCounted
 ## `AcceptanceDockPieces` (#2653, CRW-2, CMF-8, DEV-6): the shipped docking
 ## scene passes on a still and a flying preset, and a bay that lost a piece,
 ## hides one, or leaves one short of its place is failed by the piece's name.
+## A piece taken out of the file itself is failed by its role's count (#2722).
 
 const FRAME: float = 1.0 / 72.0
 const PRESETS: Array[int] = [1, 2]
 const BayStandIn: GDScript = preload("res://tests/dock_bay_stand_in.gd")
+const COPY_PATH: String = "user://t2722_dock_scene_copy.json"
 
 
 ## The whole scene on `preset` after `change`: [the first undrawn line, the misplaced line].
@@ -92,3 +94,52 @@ func test_doors_that_do_not_cover_the_port_are_failed() -> String:
 		if not found.begins_with("the bay doors leave the port open") or not found.contains(gone[1]):
 			return "without %s in the file: \"%s\"" % [gone[0], found]
 	return ""
+
+
+## A piece taken out of a copy of the scene's file leaves fewer of its role
+## than the step's data says the bay has (#2722): the check names both counts.
+func test_a_piece_taken_out_of_the_file_is_failed_by_its_role_and_both_counts() -> String:
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DockScene.DEFAULT_FILE))
+	var counts: Variant = AcceptanceDockPieces.load_counts()
+	if counts is String:
+		return counts
+	var problem: String = ""
+	for piece: Dictionary in raw["pieces"]:
+		var role: String = piece["role"]
+		if problem != "" or not DockScenePieces.REQUIRED_ROLES.has(role):
+			continue
+		var copy: Dictionary = raw.duplicate(true)
+		copy["pieces"] = (copy["pieces"] as Array).filter(func(p: Dictionary) -> bool: return p["name"] != piece["name"])
+		_write(COPY_PATH, JSON.stringify(copy))
+		var found: String = AcceptanceDockPieces.new(COPY_PATH).error
+		var want: String = "%s has %d %s pieces, the bay has %d" % [COPY_PATH, int(counts[role]) - 1, role, counts[role]]
+		if found != want:
+			problem = "without %s: \"%s\", not \"%s\"" % [piece["name"], found, want]
+	DirAccess.remove_absolute(COPY_PATH)
+	return problem
+
+
+func test_the_counts_match_the_shipped_bay_and_a_bad_count_is_named() -> String:
+	var counts: Variant = AcceptanceDockPieces.load_counts()
+	var bay: AcceptanceDockPieces = AcceptanceDockPieces.new()
+	for role: String in DockScenePieces.REQUIRED_ROLES:
+		if counts is String or int(counts[role]) != DockScenePieces.named(bay.pieces, role).size():
+			return "the step's counts %s do not match the shipped bay" % [counts]
+	var problem: String = ""
+	for text: String in ["{}", "{\"bay_pieces\": {\"cradle\": 4, \"clamp\": 2}}",
+			"{\"bay_pieces\": {\"cradle\": 4, \"clamp\": 0, \"bay_door\": 4}}",
+			"{\"bay_pieces\": {\"cradle\": 4, \"clamp\": 1.5, \"bay_door\": 4}}"]:
+		_write(COPY_PATH, text)
+		var read: Variant = AcceptanceDockPieces.load_counts(COPY_PATH)
+		if not read is String or not (read as String).contains("bay_pieces"):
+			problem = "%s was read as %s" % [text, read]
+		elif AcceptanceDockPieces.new(DockScene.DEFAULT_FILE, COPY_PATH).error != read:
+			problem = "a bay judged with %s is not rejected" % text
+	DirAccess.remove_absolute(COPY_PATH)
+	return problem
+
+
+static func _write(path: String, text: String) -> void:
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
