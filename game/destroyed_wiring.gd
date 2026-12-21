@@ -100,11 +100,11 @@ func update(session: LocalSession, delta_seconds: float, recentre: HeadRecentre,
 	var shield: float = ship.shield / ship.max_shield if ship.max_shield > 0.0 else 0.0
 	var hull: float = ship.hull / ship.max_hull if ship.max_hull > 0.0 else 0.0
 	haptics.update(shield, hull, xr_running)
-	var due: bool = sequence.update(ship.hull, 0.0 if session.paused else delta_seconds, _restart_held,
+	var due: bool = sequence.update(ship.hull, 0.0 if session.holds_still() else delta_seconds, _restart_held,
 		PodWait.waiting(session.sim, session.own_ship))
 	if due:
 		haptics.reset()
-	hull_warning.update(hull, 0.0 if session.paused else delta_seconds,
+	hull_warning.update(hull, 0.0 if session.holds_still() else delta_seconds,
 		end_screen_up() or hull <= 0.0 or session.sim.outcome() != ExitRule.Outcome.RUNNING,
 		RigViews.head_point(recentre))
 	escape.to_base = ends_run(session)

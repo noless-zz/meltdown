@@ -70,6 +70,14 @@ static func shown_speed(previous: ShipState, current: ShipState, fraction: float
 
 
 ## Moves the shown strength on by one frame of `delta` seconds and returns it.
+## One frame of `session`'s motion as shown. A session that holds still shows
+## none, so its vignette eases away; a co-op game with the menu open goes on
+## moving and keeps its vignette (#2699, CMF-1, CMF-9).
+func advance_session(preset: ComfortPreset, session: LocalSession, snapped: bool, delta: float) -> float:
+	return advance(preset, session.previous_ship(), session.current_ship(), session.interpolation_fraction,
+		snapped, session.holds_still(), delta)
+
+
 ## A paused session shows no motion, so its vignette eases away.
 func advance(preset: ComfortPreset, previous: ShipState, current: ShipState, fraction: float,
 		snapped: bool, paused: bool, delta: float) -> float:
@@ -117,8 +125,7 @@ func update(comfort: ComfortWiring, session: LocalSession, delta: float, rig: No
 	if walk != Vector2.ZERO:
 		advance_walk(comfort.preset, walk, delta)
 	else:
-		advance(comfort.preset, session.previous_ship(), session.current_ship(), session.interpolation_fraction,
-			comfort.latest_tick_snapped, session.paused, delta)
+		advance_session(comfort.preset, session, comfort.latest_tick_snapped, delta)
 		accel.note(session.get_instance_id(), session.sim.tick)
 	var node: Vignette = rig.get_node_or_null(NODE_PATH) as Vignette if rig != null else null
 	if node != null:

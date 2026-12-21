@@ -123,6 +123,13 @@ func set_paused(reason: String, held: bool) -> void:
 		_resuming = true
 
 
+## Whether the game holds still on this headset: paused, and solo. A co-op
+## game goes on through a pause (#2699), so the view keeps showing its motion
+## while `paused` still holds the ship's input and the menus' own state.
+func holds_still() -> bool:
+	return paused and hosted == null
+
+
 ## Whether `reason` is one of the reasons holding the pause now.
 func paused_by(reason: String) -> bool:
 	return _pause_reasons.has(reason)

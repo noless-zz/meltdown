@@ -203,9 +203,13 @@ func ended_early(now_msec: int) -> bool:
 
 
 ## How long the host may be quiet: a frozen host is caught fast in flight, but
-## once this level has ended the host may be choosing the shaft and loading
-## the next level (#2699).
+## once the agreed level has ended the host may be choosing the shaft and
+## loading the next level (#2699), whether or not this pilot has pressed on
+## from the escape screen yet.
 func _host_silence_msec() -> int:
+	var agreed: Sim = agreed_sim()
+	if agreed != null and agreed.outcome() != ExitRule.Outcome.RUNNING:
+		return CoopHostWatch.MOVE_ON_SILENCE_MSEC
 	if coop_run != null and coop_run.escape_taken:
 		return CoopHostWatch.MOVE_ON_SILENCE_MSEC
 	return CoopHostWatch.SILENCE_MSEC
