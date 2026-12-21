@@ -243,6 +243,12 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "remarks_page"]
+		},
+		{
+			"id": "remarks_send",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "remarks_send"]
 		}
 	]
 }
