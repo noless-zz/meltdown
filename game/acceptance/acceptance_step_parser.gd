@@ -46,6 +46,7 @@ extends RefCounted
 ## `map_place` (#1712) flies the step with the map open in that place (`AcceptanceMapPlace`).
 ## `coop_host` (#2311) hosts the replay's ships as co-op with bot players (`AcceptanceCoopHost`).
 ## `rock_soften` (#2274) flies the step with the rock soften test on (`AcceptanceRockSoften`).
+## `skin` (#2788) flies the step with that skin pack on (`AcceptanceStepSkin`).
 ##
 ## A field a step does not know, a check not in `AcceptanceCheckFiles.known_checks()` or
 ## a bad value is answered with the field named, as `steps[<n>].<key>: ...`.
@@ -64,7 +65,7 @@ const STEP_KEYS: Array[String] = ["id", "replay", "preset", "checks", "expected_
 	AcceptanceShaftStep.KEY_NEXT_REPLAY, AcceptanceCollectedCheck.KEY, AcceptanceFittedStart.KEY_PROFILE,
 	AcceptanceFittedStart.KEY_FITTING,
 	AcceptanceCrewJoinsCheck.KEY, AcceptanceTimeLimit.KEY, AcceptanceMapPlace.KEY, AcceptanceCoopHost.KEY,
-	AcceptanceCoopHost.KEY_LINK, AcceptanceRockSoften.KEY]
+	AcceptanceCoopHost.KEY_LINK, AcceptanceRockSoften.KEY, AcceptanceStepSkin.KEY]
 ## Largest whole number a JSON double holds exactly; a hash above it could not
 ## be compared reliably.
 const MAX_EXACT_INT: float = 9007199254740992.0
@@ -147,6 +148,8 @@ static func parse(raw: Variant, field: String, step: AcceptanceStep) -> String:
 		problem = AcceptanceMapPlace.parse_step(data, field, step)  # #1712.
 	if problem == "":
 		problem = AcceptanceRockSoften.parse_step(data, field, step)  # #2274.
+	if problem == "":
+		problem = AcceptanceStepSkin.parse_step(data, field, step)  # #2788.
 	if problem == "":
 		problem = AcceptanceRunStep.parse_step(data, field, step)  # #989.
 	if problem == "":

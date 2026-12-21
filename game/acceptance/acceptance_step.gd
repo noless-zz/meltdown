@@ -117,6 +117,8 @@ var refresh_120: bool = false
 var map_place: String = ""
 ## The rock soften test is on for this step only (#2274, `AcceptanceRockSoften`).
 var rock_soften: bool = false
+## The skin pack the step flies with, or "" for the one in use (#2788, `AcceptanceStepSkin`).
+var skin: String = ""
 ## Seconds the step may run before it fails as timed out, or `AcceptanceTimeLimit.UNSET` for the
 ## suite's default (#1444).
 var time_limit_seconds: float = AcceptanceTimeLimit.UNSET
