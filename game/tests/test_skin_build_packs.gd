@@ -43,6 +43,34 @@ func test_every_built_in_pack_loads() -> String:
 	return ""
 
 
+## #2787, SKN-4: the menu shows a shipped pack by its name, so each one reads as a
+## name, not its id, and "<Skin label>: <name>" fits the dev menu's row.
+func test_every_built_in_pack_has_a_shown_name_that_fits_the_menu_row() -> String:
+	var spec: DevMenuSpec = DevMenuSpec.load_file()
+	var label: String = ""
+	for entry: Dictionary in spec.entries:
+		if entry["kind"] == DevMenuSpec.KIND_SKIN:
+			label = str(entry["label"])
+	if label == "":
+		return "the shipped dev menu has no Skin entry"
+	var ids: Array[String] = SkinRoots.ids_in(Skins.ROOT)
+	if ids.size() < 6:
+		return "expected default and the five recipe packs in the build, found %s" % str(ids)
+	var problems: Array[String] = []
+	for id: String in ids:
+		var pack: Dictionary = SkinPack.read_manifest(Skins.ROOT.path_join(id), Skins.slot_list())
+		if pack.has("error"):
+			problems.append("%s refused: %s" % [id, pack["error"]])
+			continue
+		var name: String = str(pack["name"])
+		if name == id:
+			problems.append("%s is shown by its id" % id)
+		var row: String = "%s: %s" % [label, name]
+		if row.length() > spec.max_row_chars:
+			problems.append("\"%s\" is over %d characters" % [row, spec.max_row_chars])
+	return "" if problems.is_empty() else ", ".join(problems)
+
+
 func test_a_png_without_a_keep_import_is_found() -> String:
 	_clear(SCRATCH)
 	DirAccess.make_dir_recursive_absolute(SCRATCH.path_join("kept"))

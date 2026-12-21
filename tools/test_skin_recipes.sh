@@ -6,7 +6,8 @@
 # Against the stand-in ComfyUI (fixtures/skin_workbench/standin.py) a recipe run
 # sends, for each slot, the prompt file's prompt, the recipe's shared words, the
 # slot's words and -Words in that order, names the pack after the recipe and
-# writes the recipe into skin.json; an unknown recipe ends with one line naming
+# writes the recipe into skin.json and its name as the pack's shown name (#2787);
+# an unknown recipe ends with one line naming
 # the recipes there are. The future and retro recipes (#2197) each build a pack
 # that passes make_skin's checks, and retro keeps its stripes broad. The high_vis
 # and calm recipes (#2198) do too; their own checks are in
@@ -150,22 +151,25 @@ else
 fi
 
 if [ "$status" -eq 0 ] && [ "$(jq -r .id "$manifest")" = winter_holiday ] \
+	&& [ "$(jq -r .name "$manifest")" = "$(jq -r .name "$tools/skin_recipes/winter_holiday.json")" ] \
+	&& [ "$(jq -r .name "$manifest")" = 'Winter holiday' ] \
 	&& [ "$(jq '[.slots[] | select(type == "object") | select(.source | test("seed [0-9]+, .*recipe winter_holiday, own words: deep snow"))] | length' "$manifest")" -eq "$targets" ] \
 	&& jq -e 'keys == ["id", "name", "slots"]' "$manifest" > /dev/null; then
-	pass "-Recipe: the pack is named after the recipe and each slot's skin.json entry names the recipe beside its seed"
+	pass "-Recipe: the pack takes the recipe's id and shown name (#2787), and each slot's skin.json entry names the recipe beside its seed"
 else
 	output="$output"$'\n'"$(head -c 1500 "$manifest" 2> /dev/null || true)"
-	fail "-Recipe: the pack is named after the recipe and each slot's skin.json entry names the recipe beside its seed"
+	fail "-Recipe: the pack takes the recipe's id and shown name (#2787), and each slot's skin.json entry names the recipe beside its seed"
 fi
 
 start_server named
 run_bench named -Pack snowy -Recipe winter_holiday -Slot base_walls -Seed 5
 if [ "$status" -eq 0 ] && [ "$(wc -l < "$log")" -eq 3 ] && [ -f "$out/snowy/skin.json" ] && [ ! -e "$out/winter_holiday" ] \
 	&& head -n 1 "$log" | jq -e '.["2"].inputs.text | endswith("frost creeping in from the panel corners")' > /dev/null \
-	&& jq -e '.slots["base_walls.albedo"].source | contains("seed 5") and contains("recipe winter_holiday")' "$out/snowy/skin.json" > /dev/null; then
-	pass "-Pack with -Recipe: the pack takes the given name; -Slot and -Seed work as without a recipe"
+	&& jq -e '.slots["base_walls.albedo"].source | contains("seed 5") and contains("recipe winter_holiday")' "$out/snowy/skin.json" > /dev/null \
+	&& [ "$(jq -r .name "$out/snowy/skin.json")" = snowy ]; then
+	pass "-Pack with -Recipe: the pack takes the given id, shown by that id; -Slot and -Seed work as without a recipe"
 else
-	fail "-Pack with -Recipe: the pack takes the given name; -Slot and -Seed work as without a recipe"
+	fail "-Pack with -Recipe: the pack takes the given id, shown by that id; -Slot and -Seed work as without a recipe"
 fi
 
 start_server unknown
@@ -186,12 +190,13 @@ for recipe in future retro high_vis calm; do
 	expected="$(expected_prompts "$recipe" '' | while IFS= read -r line; do printf '%s\n%s\n%s\n' "$line" "$line" "$line"; done)"
 	if [ "$status" -eq 0 ] && [ "$(wc -l < "$log")" -eq $((targets * 3)) ] && [ "$(sent_prompts)" = "$expected" ] \
 		&& [ "$(jq -r .id "$manifest")" = "$recipe" ] \
+		&& [ "$(jq -r .name "$manifest")" = "$(jq -r .name "$tools/skin_recipes/$recipe.json")" ] \
 		&& [ "$(jq --arg r "recipe $recipe" '[.slots[] | select(type == "object") | select(.source | contains($r))] | length' "$manifest")" -eq "$targets" ] \
 		&& [ "$(find "$out/${recipe}_images" -name '*.albedo.png' | wc -l)" -eq "$targets" ]; then
-		pass "-Recipe $recipe: every slot's prompt carries the recipe and the pack passes make_skin's checks"
+		pass "-Recipe $recipe: every slot's prompt carries the recipe, the pack has the recipe's name and passes make_skin's checks"
 	else
 		output="$output"$'\n'"$(head -c 1500 "$manifest" 2> /dev/null || true)"
-		fail "-Recipe $recipe: every slot's prompt carries the recipe and the pack passes make_skin's checks"
+		fail "-Recipe $recipe: every slot's prompt carries the recipe, the pack has the recipe's name and passes make_skin's checks"
 	fi
 done
 

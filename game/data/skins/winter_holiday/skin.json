@@ -1,6 +1,6 @@
 {
 	"id": "winter_holiday",
-	"name": "winter_holiday",
+	"name": "Winter holiday",
 	"slots": {
 		"mine_wall_rock.albedo": {
 			"file": "mine_wall_rock.albedo.png",

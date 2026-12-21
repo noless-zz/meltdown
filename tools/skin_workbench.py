@@ -18,7 +18,8 @@ Standard library only; it calls only the local ComfyUI, with no account or key
 (DEV-10). Normally run through tools/skin_workbench.ps1; docs/skins.md has the
 steps. With --recipe <id> (tools/skin_recipes/, #2196) each slot's prompt is the
 prompt file's prompt, the recipe's shared words, the slot's own words, then
---words; the pack id defaults to the recipe id.
+--words; the pack id defaults to the recipe id, and a pack made under the recipe's own
+id is shown by the recipe's name (#2787). Any other pack is shown by its id.
 Usage: python3 tools/skin_workbench.py [<pack>] [--recipe R] [--slot S] [--words W]
 	[--seed N] [--settings F] [--out-dir D] [--slots F] [--prompts D] [--recipes D]
 """
@@ -203,13 +204,21 @@ def run(args, say=print):
 		with open(record_path, "w", encoding="utf-8", newline="\n") as handle:
 			handle.write(json.dumps(record, indent="\t", ensure_ascii=False) + "\n")
 		say("[%s] saved %s (%.0f s)" % (slot, os.path.join(images, file), time.monotonic() - started))
-	return pack_images(images, args.pack, out_dir, args.slots, settings, record, say)
+	return pack_images(images, args.pack, out_dir, args.slots, settings, record, say, shown_name(args.pack, recipe))
 
 
-def pack_images(images, pack, out_dir, slots_path, settings, record, say):
+def shown_name(pack, recipe):
+	"""The name the menu shows (#2787): the recipe's when the pack has the recipe's id, else the id.
+	A pack given its own id with -Pack is the developer's variant, so it keeps that id as its name."""
+	if recipe is not None and pack == recipe["id"]:
+		return recipe["name"].strip()
+	return pack
+
+
+def pack_images(images, pack, out_dir, slots_path, settings, record, say, name=""):
 	"""Builds the pack with make_skin, then names each generated image's own seed and settings."""
 	generator = "%s in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py" % settings["model"]
-	problems, report = make_skin.make(images, pack, pack, "images folder %s" % images, generator,
+	problems, report = make_skin.make(images, pack, name or pack, "images folder %s" % images, generator,
 		settings["model_licence"], out_dir, slots_path)
 	for line in report:
 		say(line)

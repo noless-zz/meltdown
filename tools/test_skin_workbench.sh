@@ -80,12 +80,13 @@ run_output="$output"
 if [ "$status" -eq 0 ] && [ "$(wc -l < "$log")" -eq $((targets * 3)) ] \
 	&& [ "$(find "$out/rock1_images" -name '*.albedo.png' | wc -l)" -eq "$targets" ] \
 	&& [ "$(jq '[.slots[] | select(type == "object")] | length' "$manifest")" -eq "$targets" ] \
+	&& [ "$(jq -r .name "$manifest")" = rock1 ] \
 	&& [ "$(jq '[.slots[] | select(type == "object") | select(.source | test("seed [0-9]+, 64 px, 28 steps"))] | length' "$manifest")" -eq "$targets" ] \
 	&& [ "$(jq -r '.slots["cockpit.albedo"].generator' "$manifest")" = 'sd_xl_base_1.0.safetensors in ComfyUI (local HTTP API, built-in nodes), driven by tools/skin_workbench.py' ] \
 	&& jq -e '.slots["cockpit.albedo"].licence | contains("RAIL++-M")' "$manifest" > /dev/null; then
-	pass "every slot: three jobs a slot, one albedo image each, a pack naming each image's seed, model and licence"
+	pass "every slot: three jobs a slot, one albedo image each, a pack shown by its id (no recipe, #2787) naming each image's seed, model and licence"
 else
-	fail "every slot: three jobs a slot, one albedo image each, a pack naming each image's seed, model and licence"
+	fail "every slot: three jobs a slot, one albedo image each, a pack shown by its id (no recipe, #2787) naming each image's seed, model and licence"
 fi
 
 if jq -s -e --argjson builtin "$builtin" '[.[] | .[] | .class_type] | all(. as $type | $builtin | index($type) != null)' "$log" > /dev/null 2>&1 \

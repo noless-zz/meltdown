@@ -186,6 +186,21 @@ def available(folder=RECIPES):
 	return sorted(name[:-5] for name in os.listdir(folder) if name.endswith(".json"))
 
 
+def shown_name(pack_id, folder=RECIPES):
+	"""The menu name of pack `pack_id` (#2787): the `name` of the recipe of the same id, or the id
+	itself when no recipe has that id or its name is unreadable. Read without the full recipe check,
+	so a pack can be made again from pictures while a recipe is being edited."""
+	if ID_PATTERN.match(pack_id) and pack_id in available(folder):
+		try:
+			with open(os.path.join(folder, "%s.json" % pack_id), encoding="utf-8") as handle:
+				name = json.load(handle).get("name")
+		except (OSError, ValueError, AttributeError):
+			name = None
+		if isinstance(name, str) and name.strip():
+			return name.strip()
+	return pack_id
+
+
 def load(recipe_id, targets, folder=RECIPES, name_check=NAME_CHECK):
 	"""The checked recipe `recipe_id`; RecipeError with one plain line otherwise."""
 	ids = available(folder)
