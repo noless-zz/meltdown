@@ -34,6 +34,8 @@ func test_the_runner_passes_the_step_and_puts_the_screens_back() -> String:
 		var wiring: DestroyedWiring = runner.main.get("destroyed") as DestroyedWiring
 		if measured.get("won_banner", "") == "" or measured.get("lost_banner", "") == "":
 			problem = "the step read the banners %s" % measured
+		elif int(measured.get("won_rank_bars", 0)) < 1:
+			problem = "the won run's rows carry no rank for the miners brought out (#2837): %s" % measured
 		elif wiring.screen.visible:
 			problem = "the step left the destroyed screen up"
 		elif DisplayServer.get_name() == "headless":
@@ -43,6 +45,27 @@ func test_the_runner_passes_the_step_and_puts_the_screens_back() -> String:
 				if not str(measured.get("%s_screenshot" % shot, "")).begins_with("no frame was drawn"):
 					problem = "a headless run claims the picture %s: %s" % [shot, measured]
 	DOOR_STEP.new()._done(runner)
+	return problem
+
+
+## The check judges the rank mark too: rows drawn without it are a problem
+## when the game's rows give the miners a rank, and none when both agree (#2837).
+func test_the_check_finds_rows_drawn_without_the_miners_rank() -> String:
+	var lists: EndScreenLists = EndScreenLists.load_shipped()
+	var ranked: Array[Dictionary] = lists.escape_rows({}, 1, 2)
+	if not (ranked[1]["entries"][0] as Dictionary).has(EndScreenLists.RANK):
+		return "the shipped lists give the miners no rank: %s" % ranked
+	var rows: EndScreenIconRows = lists.make_rows(Vector3(0.0, 0.0, -2.0), 0.05, 0.002)
+	var problem: String = ""
+	rows.show_rows(lists.escape_rows({}, 1))
+	var found: String = CHECK._rows_problem(rows, ranked)
+	if found == "" or CHECK.rank_bars(rows) != 0:
+		problem = "rows without a rank pass against ranked rows (%d bars)" % CHECK.rank_bars(rows)
+	rows.show_rows(ranked)
+	if problem == "" and (CHECK._rows_problem(rows, ranked) != "" or CHECK.rank_bars(rows) < 1):
+		problem = "ranked rows do not match themselves: %s, %d bars" % [CHECK._rows_problem(rows, ranked),
+			CHECK.rank_bars(rows)]
+	rows.free()
 	return problem
 
 

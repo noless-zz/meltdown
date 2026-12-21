@@ -18,7 +18,10 @@ extends RefCounted
 ## Pictures are saved for the reviewer (decision record 0005):
 ## `<step>_escape_summary.png`, `<step>_run_won.png` and
 ## `<step>_destroyed_summary.png`, each after its screen has been drawn
-## (`AcceptanceDrawnBase`, #2728). No word on the screen, the lists' headings
+## (`AcceptanceDrawnBase`, #2728). Each screen is given its words and rows
+## by the same calls the game's own frame makes (`EscapeEndWiring.banked_rows`,
+## `DestroyedWiring.lost_rows`), so the miners brought out carry their rank
+## mark in the won run's picture as in the game (#2837). No word on the screen, the lists' headings
 ## included, may be one flat colour in its picture; where none can be taken the
 ## step says "not judged" and does not fail. Whether the end of a level and of a run read as a
 ## scene with pictures, and the banners as clear, stays the owner's headset check.
@@ -80,8 +83,7 @@ static func _escaped(base: AcceptanceDrawnBase) -> String:
 		return "with the fade dark the room is at %.2f" % scene.opacity()
 	if scene.banner_kind() != EndScreenScene.BANNER_NONE:
 		return "the escape from level 1 of 3 shows the %s banner" % scene.banner_kind()
-	var problem: String = _rows_problem(end.screen.list_rows(),
-		end.lists.escape_rows(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim)))
+	var problem: String = _rows_problem(end.screen.list_rows(), end.banked_rows(session))
 	if problem != "":
 		return "the escape summary %s" % problem
 	return _shoot(base, "escape_summary", end.screen)
@@ -91,21 +93,27 @@ static func _escaped(base: AcceptanceDrawnBase) -> String:
 static func _win(base: AcceptanceDrawnBase) -> String:
 	var end: EscapeEndWiring = _wiring(base).escape
 	var session: LocalSession = _session(base)
-	var collected: Dictionary = session.sim.collected.duplicate()
-	var rescued: int = RunLevelEnd.rescued_in(session.sim)
-	end.screen.show_state(true, true, EscapeEndWiring.seconds_left(session), true, true,
-		end.lists.escape_text(collected, rescued), end.lists.base_prompt(true), end.lists.escape_rows(collected, rescued))
+	var rows: Array[Dictionary] = end.banked_rows(session)
+	if rows.is_empty():
+		return "the escape flies no run, so the won run has no rows"
+	end.screen.show_state(true, true, EscapeEndWiring.seconds_left(session), true, true, end.banked_lists(session),
+		end.lists.base_prompt(true), rows)
 	return ""
 
 
 ## The escape that wins the run: the won banner over the same lists.
 static func _won(base: AcceptanceDrawnBase) -> String:
-	var screen: EscapeScreen = _wiring(base).escape.screen
+	var end: EscapeEndWiring = _wiring(base).escape
+	var screen: EscapeScreen = end.screen
 	var scene: EndScreenScene = screen.scene()
 	base.measured["won_banner"] = scene.banner_text()
+	base.measured["won_rank_bars"] = rank_bars(screen.list_rows())
 	if not scene.banner_visible() or scene.banner_kind() != EndScreenScene.BANNER_WON \
 			or scene.banner_text() != scene.look["won_text"]:
 		return "a won run shows the banner \"%s\"" % scene.banner_text()
+	var problem: String = _rows_problem(screen.list_rows(), end.banked_rows(_session(base)))
+	if problem != "":
+		return "the won run's summary %s" % problem
 	return _shoot(base, "run_won", screen)
 
 
@@ -113,28 +121,23 @@ static func _won(base: AcceptanceDrawnBase) -> String:
 ## run: the run's kept and this level's lost lists.
 static func _lose(base: AcceptanceDrawnBase) -> String:
 	var wiring: DestroyedWiring = _wiring(base)
-	var lists: EndScreenLists = wiring.escape.lists
-	var lost: Dictionary = _session(base).sim.collected.duplicate()
-	var kept: Dictionary = wiring.escape.run.state.banked
-	var miners: int = RunLevelEnd.rescued_in(_session(base).sim)
+	var session: LocalSession = _session(base)
 	wiring.escape.screen.visible = false
 	wiring.screen.transform = wiring.escape.screen.transform
-	wiring.screen.show_state(true, true, true, lists.destroyed_text(kept, lost, miners), lists.base_prompt(true),
-		lists.destroyed_rows(kept, lost, miners))
+	wiring.screen.show_state(true, true, true, wiring.lost_lists(session), wiring.escape.lists.base_prompt(true),
+		wiring.lost_rows(session))
 	return ""
 
 
 ## The loss that ends the run: those lists under the lost banner.
 static func _lost(base: AcceptanceDrawnBase) -> String:
 	var wiring: DestroyedWiring = _wiring(base)
-	var sim: Sim = _session(base).sim
 	var scene: EndScreenScene = wiring.screen.scene()
 	base.measured["lost_banner"] = scene.banner_text()
 	if not scene.banner_visible() or scene.banner_kind() != EndScreenScene.BANNER_LOST \
 			or scene.banner_text() != scene.look["lost_text"]:
 		return "a lost run shows the banner \"%s\"" % scene.banner_text()
-	var problem: String = _rows_problem(wiring.screen.list_rows(), wiring.escape.lists.destroyed_rows(
-		wiring.escape.run.state.banked, sim.collected, RunLevelEnd.rescued_in(sim)))
+	var problem: String = _rows_problem(wiring.screen.list_rows(), wiring.lost_rows(_session(base)))
 	if problem != "":
 		return "the destroyed summary %s" % problem
 	base.summary = "the escape summary, \"%s\" and \"%s\" stand in the lit room" % [base.measured["won_banner"],
@@ -142,7 +145,8 @@ static func _lost(base: AcceptanceDrawnBase) -> String:
 	return _shoot(base, "destroyed_summary", wiring.screen)
 
 
-## "" when `rows` draw `expected`: each heading, and per entry its icon and count.
+## "" when `rows` draw `expected`: each heading, per entry its icon and count,
+## and the miners' rank mark with its bars where an entry has a rank.
 static func _rows_problem(rows: EndScreenIconRows, expected: Array[Dictionary]) -> String:
 	if rows.row_count() != expected.size():
 		return "draws %d icon rows, not %d" % [rows.row_count(), expected.size()]
@@ -160,7 +164,25 @@ static func _rows_problem(rows: EndScreenIconRows, expected: Array[Dictionary]) 
 		if rows.icon_keys(i) != keys or drawn != counts:
 			return "draws %s x %s under \"%s\", not %s x %s" % [rows.icon_keys(i), drawn, expected[i]["heading"],
 				keys, counts]
+		var ranks: Array[int] = []
+		for entry: Dictionary in expected[i]["entries"]:
+			if entry.has(EndScreenLists.RANK):
+				ranks.append(int(entry[EndScreenLists.RANK]))
+		var bars: Array[int] = []
+		for mark: EndScreenRankMark in rows.rank_marks_in(i):
+			bars.append(mark.bar_count())
+		if bars != ranks:
+			return "marks ranks %s under \"%s\", not %s" % [bars, expected[i]["heading"], ranks]
 	return ""
+
+
+## The bars of every rank mark `rows` draw, added up; 0 with no mark.
+static func rank_bars(rows: EndScreenIconRows) -> int:
+	var bars: int = 0
+	for i: int in rows.row_count():
+		for mark: EndScreenRankMark in rows.rank_marks_in(i):
+			bars += mark.bar_count()
+	return bars
 
 
 ## Draws the frame as the screens now stand, saves it as `<step>_<shot_name>.png`
