@@ -1,9 +1,11 @@
 class_name RemarkWiring
 extends RefCounted
 
-## Spoken remarks during a run (#2548, DEV-7, DEV-6): while the remark
-## control is held (`RemarkHold`: both stick clicks, or `RemarkRules.keyboard_key`
-## in the flat build) the microphone records, without stopping the game. Each
+## Spoken remarks anywhere in the game (#2548, #2830, DEV-7, DEV-6): in a
+## mine, at the base, on the shaft choice, the end screens and in menus. While
+## the remark control is held (`RemarkHold`: both stick clicks, or
+## `RemarkRules.keyboard_key` in the flat build) the microphone records,
+## without stopping the game. Each
 ## remark keeps the clip, a picture of what he saw as it started
 ## (`RemarkPicture`) and where he was: the mine seed, the level, the place, the
 ## ship's position, the tick and run time, the build. All of it goes in one
@@ -73,8 +75,9 @@ func attach(rig: Node3D = null, p_build: String = "") -> void:
 		mark = RemarkMark.hang_under(rig.get_node_or_null("Camera") as Node3D)
 
 
-## Reads this frame's sampled `values` (after any open menu took them) and
-## returns them for flying, with the remark chord's clicks held back (`RemarkHold`).
+## Reads this frame's sampled `values`, before any open menu, panel or the base
+## takes them (#2830), and returns them for those and for flying, with the
+## remark chord's clicks held back (`RemarkHold`).
 func read(values: Dictionary) -> Dictionary:
 	if hold == null:
 		return values

@@ -12,8 +12,28 @@ extends RefCounted
 ## allowed (a scripted remark never asks), an empty clip with its reason is
 ## allowed. Where nothing is drawn (headless) the picture cannot exist, and
 ## the step is skipped for it, never passed (decision record 0005).
+##
+## `remark_at_base` and `remark_at_shaft_choice` (#2830) make the same remark
+## where a menu or the base has the controls, in `suites/m6/base.json`:
+##
+##     {"id": "remark_at_base", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
+##      "checks": ["no_script_errors", "remark_at_base"]}
+##     {"id": "remark_at_shaft_choice", "run": 12345, "replay": "res://...run_advances.replay",
+##      "checks": ["outcome", "no_script_errors", "remark_at_shaft_choice"], "expected_outcome": "ESCAPED"}
+##
+## The first opens the home base on the flown run (`AcceptanceDrawnBase.open`,
+## scratch profile and fitting), the second presses A on the escape screen and
+## waits out the dig until the shaft panel shows (`shaft_choice_look_check.gd`).
+## Then the remark is made as above, and the list must have grown by one remark
+## whose place is `base` or `shaft` (`DevMenuWhere.place`). Base and panel close
+## as the step ends.
 
 const CHECK: String = "remark"
+const CHECK_BASE: String = "remark_at_base"
+const CHECK_SHAFT: String = "remark_at_shaft_choice"
+const LOOK_CHECK: GDScript = preload("res://acceptance/checks/shaft_choice_look_check.gd")
+const PROFILE_FILE: String = "user://meltdown_acceptance_remark_at_base_profile.json"
+const FITTING_FILE: String = "user://meltdown_acceptance_remark_at_base_fitting.json"
 const HOLD_SECONDS: float = 1.5
 ## Wall time the remark may take to start, record and keep its picture.
 const MAX_WAIT_MSEC: int = 8000
@@ -21,34 +41,63 @@ const MAX_WAIT_MSEC: int = 8000
 const NO_MICROPHONE: Array[String] = ["nothing heard", "no microphone", "microphone not allowed",
 	"microphone not asked for in a scripted remark"]
 const RESULT_KEY: String = "remark"
+## The place the remark of each of these checks must name (`DevMenuWhere.place`).
+const PLACED: Dictionary[String, String] = {CHECK_BASE: DevMenuPlaces.BASE, CHECK_SHAFT: DevMenuPlaces.SHAFT}
 ## The step's remarks go here, beside the run's reports, so the owner's own
 ## remarks folder never holds a test remark; the scene's folder is put back after.
 const FOLDER: String = "user://acceptance/remarks"
 
 
 static func judges() -> Dictionary[String, Callable]:
-	return {CHECK: _remark}
+	return {CHECK: _remark, CHECK_BASE: _remark_placed.bind(CHECK_BASE), CHECK_SHAFT: _remark_placed.bind(CHECK_SHAFT)}
 
 
 static func frame_work() -> Dictionary[String, Callable]:
-	return {CHECK: _start}
+	return {CHECK: _start, CHECK_BASE: _start_at_base, CHECK_SHAFT: _start_at_shaft}
 
 
 static func _start(_step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	start_remark(runner, frames, RESULT_KEY)
+
+
+static func _start_at_base(_step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK_BASE, runner, frames, PROFILE_FILE, FITTING_FILE)
+	if base.problem == "":
+		start_remark(runner, frames, _result_key(CHECK_BASE))
+
+
+## Opened as a step of `AcceptanceDrawnBase.run`, so the escape screen's and the dig's
+## frames do not count as flown past the replay's end.
+static func _start_at_shaft(_step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var opened: AcceptanceDrawnBase = AcceptanceDrawnBase.begin(CHECK_SHAFT, runner, frames)
+	opened.run(frames, [LOOK_CHECK.open_panel.bind(runner.main, frames), func() -> String:
+		start_remark(runner, frames, _result_key(CHECK_SHAFT))
+		return ""] as Array[Callable])
+
+
+static func _result_key(check: String) -> String:
+	return check + "_record"
+
+
+## Makes one remark as if the control were held, into the acceptance folder;
+## the record (or why there is none) goes in `frames.results[key]`, and the
+## list's length before it in `frames.results[key + "_before"]`.
+static func start_remark(runner: AcceptanceRunner, frames: AcceptanceFrameHook, key: String) -> void:
 	var remarks: RemarkWiring = runner.main.get("remarks") as RemarkWiring
 	if remarks == null or remarks.store == null:
-		frames.results[RESULT_KEY] = "the scene has no remark wiring"
+		frames.results[key] = "the scene has no remark wiring"
 		return
 	var before: RemarkRecord = remarks.last
 	var kept: RemarkStore = remarks.store
 	remarks.store = RemarkStore.new(FOLDER)
 	remarks.store.load_list()
+	frames.results[key + "_before"] = remarks.store.records.size()
 	frames.on_end(func() -> void: remarks.store = kept)
 	remarks.hold_for(HOLD_SECONDS)
-	_wait(frames, runner.main, remarks, before, Time.get_ticks_msec() + MAX_WAIT_MSEC)
+	_wait(frames, key, runner.main, remarks, before, Time.get_ticks_msec() + MAX_WAIT_MSEC)
 
 
-static func _wait(frames: AcceptanceFrameHook, main: Node, remarks: RemarkWiring, before: RemarkRecord,
+static func _wait(frames: AcceptanceFrameHook, key: String, main: Node, remarks: RemarkWiring, before: RemarkRecord,
 		deadline_msec: int) -> void:
 	frames.next_drawn_frame(func(_drawn: bool, _at: int) -> void:
 		var level_start: LevelStart = main.get("level_start") as LevelStart
@@ -56,18 +105,47 @@ static func _wait(frames: AcceptanceFrameHook, main: Node, remarks: RemarkWiring
 		remarks.update(main.get("session") as LocalSession, RemarkWiring.level_text(level_start),
 				dev_menu.where.place() if dev_menu != null else "")
 		if remarks.last != before:
-			frames.results[RESULT_KEY] = remarks.last
+			frames.results[key] = remarks.last
 		elif Time.get_ticks_msec() >= deadline_msec:
-			frames.results[RESULT_KEY] = "no remark was kept in %d ms" % MAX_WAIT_MSEC
+			frames.results[key] = "no remark was kept in %d ms" % MAX_WAIT_MSEC
 		else:
-			_wait(frames, main, remarks, before, deadline_msec))
+			_wait(frames, key, main, remarks, before, deadline_msec))
 
 
 static func _remark(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return judge_kept(runner, RESULT_KEY, measurements)
+
+
+## `check`'s place opened, then one more remark listed, at that place, kept whole.
+static func _remark_placed(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary,
+		check: String) -> Array:
+	var hook: AcceptanceFrameHook = runner.frame_hook()
+	if hook == null or not hook.results.has(check):
+		return [AcceptanceReport.RESULT_FAIL, "the check's frame work did not run"]
+	var opened: AcceptanceDrawnBase = hook.results[check]
+	if opened.problem != "":
+		return [AcceptanceReport.RESULT_FAIL, opened.problem]
+	var key: String = _result_key(check)
+	var verdict: Array = judge_kept(runner, key, measurements)
+	if verdict[0] == AcceptanceReport.RESULT_FAIL:
+		return verdict
+	var record: RemarkRecord = hook.results[key]
+	var listed: RemarkStore = RemarkStore.new(FOLDER)
+	listed.load_list()
+	var grew: int = listed.records.size() - int(hook.results.get(key + "_before", 0))
+	if grew != 1:
+		return [AcceptanceReport.RESULT_FAIL, "the list grew by %d remarks, not one" % grew]
+	if record.place != PLACED[check]:
+		return [AcceptanceReport.RESULT_FAIL, "the remark's place is '%s', not '%s'" % [record.place, PLACED[check]]]
+	return verdict
+
+
+## [result, message] for the remark `start_remark` left under `key`.
+static func judge_kept(runner: AcceptanceRunner, key: String, measurements: Dictionary) -> Array:
 	if not runner.flown():
 		return [AcceptanceReport.RESULT_FAIL, "the step's replay was not flown"]
 	var hook: AcceptanceFrameHook = runner.frame_hook()
-	var got: Variant = hook.results.get(RESULT_KEY, "the remark was never made") if hook != null else "no frame work ran"
+	var got: Variant = hook.results.get(key, "the remark was never made") if hook != null else "no frame work ran"
 	if not got is RemarkRecord:
 		return [AcceptanceReport.RESULT_FAIL, str(got)]
 	var record: RemarkRecord = got

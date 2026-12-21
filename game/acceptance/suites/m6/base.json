@@ -224,6 +224,19 @@
 			"preset": 2,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "door_first_mine"]
+		},
+		{
+			"id": "remark_at_base",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "remark_at_base"]
+		},
+		{
+			"id": "remark_at_shaft_choice",
+			"run": 12345,
+			"replay": "res://acceptance/replays/run_advances.replay",
+			"checks": ["outcome", "no_script_errors", "remark_at_shaft_choice"],
+			"expected_outcome": "ESCAPED"
 		}
 	]
 }
