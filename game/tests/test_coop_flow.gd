@@ -39,7 +39,7 @@ func test_each_pilot_feels_only_their_own_ship_when_both_ram_a_wall() -> String:
 	return CoopFlowKnown.verdicts(results)
 
 
-func test_host_and_joiner_escape_through_the_one_iris() -> String:
+func test_every_ships_exit_on_both_games_is_the_hosts_iris() -> String:
 	var pair: AcceptanceCoopRunPair = AcceptanceCoopRunPair.new()
 	var problem: String = pair.start(RUN_SEED)
 	if problem == "":

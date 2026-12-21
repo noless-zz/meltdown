@@ -26,8 +26,13 @@ static func _sim(dead: bool) -> Sim:
 
 
 ## Puts both ships at rest, ship 1 at `at` and ship 0 far from any exit, and
-## steps one tick with no input.
+## steps one tick with no input. The first tick takes the ships' poses then as
+## their starts, so one idle tick runs first: moved before it, ship 1's start
+## would be `at` and its old exit right behind it.
 static func _tick_with_ship_1_at(sim: Sim, at: Vector3) -> void:
+	var idle: Array[ShipInput] = [ShipInput.new(), ShipInput.new()]
+	if sim.tick == 0:
+		sim.step(idle)
 	sim.ships[0].position = Vector3(0, 0, -30)
 	sim.ships[1].position = at
 	for ship: ShipState in sim.ships:
