@@ -15,8 +15,10 @@ static func apply_controls(main: MainScene, values: Dictionary) -> void:
 	var flight_test: FlightTestWiring = main.flight_test
 	var destroyed: DestroyedWiring = main.destroyed
 	var session: LocalSession = main.session
+	# The remark chord is read before any menu, panel or the base takes the controls, so a
+	# remark records everywhere; its clicks reach none of them, nor flying (#2548, #2830).
+	values = main.remarks.read(values)
 	values = main.hub.read(destroyed.escape.read(main.checklist.read(dev_menu.read(values))))  # An open menu or panel takes the controls.
-	values = main.remarks.read(values)  # The remark chord's stick clicks fly nothing (#2548).
 	values = main.voice.hold(values, main.scheme.is_gripped())  # Grips held to talk in co-op fly nothing (#2310).
 	var buttons: Dictionary = flight_test.read_buttons(values.get("buttons", {}), ResetHold.is_held(values))
 	if main.comfort.read_label_button(buttons):
