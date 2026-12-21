@@ -32,6 +32,7 @@ static func wire(main: MainScene) -> void:
 	main.voice.attach(main)  # Voices play where `combat` draws the other ships.
 	main.remarks.attach(rig, main.build_info.commit)  # Its own microphone player, beside the talk one.
 	main.remarks.clock = func() -> float: return float(main.comfort.clock.call())  # The map click's clock: one press, one timing.
+	main.dev_menu.remarks_of = func() -> RemarkStore: return main.remarks.store  # The Remarks page deletes these (#2831).
 	main.away.attach(rig)
 	main.map.attach(rig, main.mapping, main.level_start.crew_totals_for)  # A Surveyor reveals the level (#1393).
 	main.meltdown.attach(main, main.session, main.map.route_wiring)  # One route search for map and arrow (#695).
