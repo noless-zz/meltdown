@@ -116,10 +116,10 @@ func test_the_blades_open_slowly() -> String:
 
 
 func test_the_view_file_is_read() -> String:
-	var values: Dictionary = ExitIrisLaunch.parse(FileAccess.get_file_as_string(ExitIrisLaunch.DEFAULT_FILE))
+	var values: Dictionary = ExitIrisLaunchLook.parse(FileAccess.get_file_as_string(ExitIrisLaunchLook.DEFAULT_FILE))
 	if values.has("error"):
 		return "the shipped launch iris look is rejected: %s" % values["error"]
-	if not ExitIrisLaunch.parse("{\"distance_m\": 1}").has("error"):
+	if not ExitIrisLaunchLook.parse("{\"distance_m\": 1}").has("error"):
 		return "a bad launch iris look is accepted"
 	return ""
 

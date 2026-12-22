@@ -159,7 +159,7 @@ func test_a_pack_costs_no_draw_call_and_makes_nothing_while_playing() -> String:
 
 ## Even a white picture stays darker than the rim round the opening (SKN-2).
 func test_the_opening_still_reads_over_a_white_picture() -> String:
-	var look: Dictionary = ExitIrisLaunch.load_file()
+	var look: Dictionary = ExitIrisLaunchLook.load_file()
 	var rim: float = (look["rim_color"] as Color).srgb_to_linear().get_luminance()
 	if float(look["skin_light"]) >= rim:
 		return "a white picture is drawn at %.2f, the rim at %.2f" % [look["skin_light"], rim]
@@ -167,12 +167,12 @@ func test_the_opening_still_reads_over_a_white_picture() -> String:
 
 
 func test_the_light_must_be_in_the_file_and_in_range() -> String:
-	var text: String = FileAccess.get_file_as_string(ExitIrisLaunch.DEFAULT_FILE)
+	var text: String = FileAccess.get_file_as_string(ExitIrisLaunchLook.DEFAULT_FILE)
 	var values: Dictionary = JSON.parse_string(text)
 	values["skin_light"] = 1.5
-	if not String(ExitIrisLaunch.parse(JSON.stringify(values)).get("error", "")).contains("skin_light"):
+	if not String(ExitIrisLaunchLook.parse(JSON.stringify(values)).get("error", "")).contains("skin_light"):
 		return "a skin_light of 1.5 is accepted"
 	values.erase("skin_light")
-	if not String(ExitIrisLaunch.parse(JSON.stringify(values)).get("error", "")).contains("skin_light"):
+	if not String(ExitIrisLaunchLook.parse(JSON.stringify(values)).get("error", "")).contains("skin_light"):
 		return "a file without skin_light is accepted"
 	return ""
