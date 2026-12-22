@@ -71,6 +71,12 @@ With -Record: a clip for every step, passing and skipped ones too.
 .PARAMETER KeepFull
 With -Record: keep the whole-run video (recording.mkv) after cutting.
 
+.PARAMETER UnlockWaitSeconds
+For a run with the owner at hand (#2858): when the headset is locked or asleep at the
+lock check, ask him to unlock it and wait this many seconds before skipping. 0 (the
+default) skips at once, so unattended runs never hang; a negative value waits with no
+limit (acceptance_unlock.ps1).
+
 .PARAMETER TimeoutSeconds
 How long to wait for the game's exit line. 0 (the default) works it out from the
 suites asked for: the sum of their steps' time limits plus a margin
@@ -98,6 +104,8 @@ param(
 	[int]$DeviceWaitSeconds = 20,
 	# Time for the display to come on after the wake-up key, before the lock check.
 	[int]$WakeSeconds = 3,
+	# How long to wait for the owner to unlock the headset: 0 not at all, negative no limit (#2858).
+	[int]$UnlockWaitSeconds = 0,
 	# Between activity lookups; one can come back empty right after an install (#1392).
 	[int]$ResolveRetrySeconds = 1,
 	# The headset's log buffer, raised so start-up lines survive a busy log (#599).
@@ -124,6 +132,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 . (Join-Path $PSScriptRoot 'acceptance_common.ps1')
 . (Join-Path $PSScriptRoot 'acceptance_headset.ps1')
+. (Join-Path $PSScriptRoot 'acceptance_unlock.ps1')
 . (Join-Path $PSScriptRoot 'acceptance_recover.ps1')
 . (Join-Path $PSScriptRoot 'apk_cache.ps1')
 . (Join-Path $PSScriptRoot 'acceptance_progress.ps1')
