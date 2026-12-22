@@ -18,8 +18,11 @@ extends RefCounted
 ##
 ## Input is the dev menu's named actions (`DevMenuNames`), counted on the frame
 ## each is pressed. The remark chord is never one of them: its clicks are held
-## back before the menu reads the controls (#2830). Nothing here reads or writes the simulation (ARC-3,
-## MP-2): it reads and deletes files in the remarks folder only.
+## back before the menu reads the controls (#2830). The aiming hand moves the
+## highlight as well (`point_at`, #2871), and an armed delete is dropped when it
+## does, as on a step. A list longer than the page scrolls by the stick, just
+## enough to keep the highlight in view. Nothing here reads or writes the
+## simulation (ARC-3, MP-2): it reads and deletes files in the remarks folder only.
 
 ## Rows that are not a remark (a remark's row is its index in `store.records`).
 const ROW_BACK: int = -1
@@ -110,6 +113,17 @@ func visible_rows(lines: int) -> Array[int]:
 	selected = clampi(selected, 0, shown.size() - 1)
 	first = clampi(first, maxi(selected - lines + 1, 0), selected)
 	return shown.slice(first, first + lines)
+
+
+## Highlights the row on screen at `line` (0 at the top), which the aiming hand
+## points at. True when the highlight moved.
+func point_at(line: int) -> bool:
+	var at: int = first + line
+	if line < 0 or at >= rows().size() or at == selected:
+		return false
+	selected = at
+	armed = false
+	return true
 
 
 ## The line above the rows: the count, or the remark shown.

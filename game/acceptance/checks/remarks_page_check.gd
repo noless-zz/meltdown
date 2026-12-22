@@ -14,8 +14,9 @@ extends RefCounted
 ## not wall time, and the one-scene base run's frame budget is not burnt waiting. Then,
 ## through the scene's own `apply_controls` and `advance_frame`, a tap of the
 ## menu button opens the dev menu, the stick walks to Remarks and A opens the
-## page, which must list both. A on the newest shows it, on its Delete row,
-## and A twice deletes it. The list must then hold the older remark only,
+## page, which must list both. The aiming hand, scripted, then points at the
+## older remark and back at the newest (#2871), and A shows the newest, on its
+## Delete row; pointed at Back and then at Delete, A twice deletes it. The list must then hold the older remark only,
 ## and `remarks.json` and the folder must agree: every listed file there, no
 ## clip or picture the list does not name. Headless, remarks keep no picture;
 ## the step still judges the list and the folder (decision record 0005).
@@ -33,6 +34,8 @@ const CLOCK_KEY: String = "remarks_page_clock"
 ## The steady seconds each waited frame adds to the remark wiring's clock, as at 72 Hz.
 const FRAME_SECONDS: float = 1.0 / 72.0
 const CONFIRM_BUTTON: String = "right_button_lower"
+## Where the scripted hand points from, in the menu's space: below its middle, on the pilot's side.
+const HAND_FROM_MENU: Vector3 = Vector3(0.15, -0.3, 0.7)
 const DOWN_STICK: Vector2 = Vector2(0.0, -1.0)
 
 
@@ -124,7 +127,7 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	var problem: String = disagreement(FOLDER)
 	if problem != "":
 		return [AcceptanceReport.RESULT_FAIL, problem]
-	return [AcceptanceReport.RESULT_PASS, "two remarks at the base, the page listed both, Delete twice removed the newest; the list (%s) and the folder (%s) agree" %
+	return [AcceptanceReport.RESULT_PASS, "two remarks at the base, the page listed both, pointing chose the newest and its Delete, Delete twice removed the newest; the list (%s) and the folder (%s) agree" %
 		[", ".join(times), ", ".join(RemarkStore.new(FOLDER).files_in_folder())]]
 
 
@@ -146,20 +149,53 @@ static func _delete_newest(main: Node, menu: DevMenuWiring, measurements: Dictio
 	measurements["remarks_page"] = page.texts()
 	if page.model.count() != REMARKS:
 		return [AcceptanceReport.RESULT_FAIL, "the page lists %d remarks: %s" % [page.model.count(), page.texts()]]
-	_press(main)  # The newest, at the top.
+	var problem: String = _point_at(main, menu.menu, 1, 0)
+	if problem == "":
+		problem = _point_at(main, menu.menu, 0, REMARKS - 1)
+	if problem != "":
+		return _let_go(menu.menu, problem)
+	_press(main)  # The newest, at the top, by pointing.
+	AimHand.clear_scripted(menu.menu.get_parent())
 	if page.model.showing != REMARKS - 1:
 		return [AcceptanceReport.RESULT_FAIL, "A on the top row showed remark %d" % page.model.showing]
 	measurements["remarks_shown"] = page.texts()
 	if page.model.row() != DevMenuRemarksModel.ROW_DELETE:
 		return [AcceptanceReport.RESULT_FAIL, "the remark shown does not open on Delete: %s" % page.texts()]
+	problem = _point_at(main, menu.menu, 1, DevMenuRemarksModel.ROW_BACK)
+	if problem == "":
+		problem = _point_at(main, menu.menu, 0, DevMenuRemarksModel.ROW_DELETE)
+	if problem != "":
+		return _let_go(menu.menu, problem)
 	_press(main)
 	if page.model.count() != REMARKS:
-		return [AcceptanceReport.RESULT_FAIL, "the first press on Delete deleted"]
+		return _let_go(menu.menu, "the first press on Delete deleted")
 	_press(main)
+	AimHand.clear_scripted(menu.menu.get_parent())
 	measurements["remarks_after"] = page.texts()
 	if page.model.error != "":
 		return [AcceptanceReport.RESULT_FAIL, "the delete failed: %s" % page.model.error]
 	return [AcceptanceReport.RESULT_PASS, ""]
+
+
+## Points the aiming hand at the page's shown row `line` for a frame, on the headset
+## too; what is wrong when `row` is not highlighted then, or "".
+static func _point_at(main: Node, menu: DevMenu, line: int, row: int) -> String:
+	var rig: Node = menu.get_parent()
+	var page: DevMenuRemarksPage = menu.remarks
+	if line >= page.row_heights().size():
+		return "the page has no row on line %d: %s" % [line, page.texts()]
+	var target: Vector3 = menu.transform * Vector3(DevMenuRemarksPage.TEXT_X_M, page.row_heights()[line], 0.0)
+	var from: Vector3 = menu.transform * HAND_FROM_MENU
+	AimHand.script_pose(rig, AimHand.hand_on(rig), Transform3D(Basis.looking_at(target - from), from), true)
+	_frame(main, {})
+	return "" if page.model.row() == row else "pointing at line %d highlighted row %d, not %d: %s" % [
+		line, page.model.row(), row, page.texts()]
+
+
+## Fails with `why`, the scripted hand dropped so the controllers aim again.
+static func _let_go(menu: DevMenu, why: String) -> Array:
+	AimHand.clear_scripted(menu.get_parent())
+	return [AcceptanceReport.RESULT_FAIL, why]
 
 
 ## What is wrong between `folder`'s saved list and its files, or "".
