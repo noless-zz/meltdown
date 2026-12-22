@@ -12,7 +12,8 @@ extends RefCounted
 ## keeps it while the list changes under a still hand (a section opening);
 ## an up or down step takes it back, and the highlight then stays where the
 ## stick put it until the hand moves to another row. Pointing at no row
-## leaves the highlight where it is.
+## leaves the highlight where it is. The Remarks page follows the hand by the
+## same rules while it stands in the rows' place (#2871).
 ##
 ## Menu state only: it reads the hand's pose and the menu's nodes and writes
 ## the menu's highlight. It reads no comfort setting and never touches the
@@ -44,7 +45,14 @@ func follow(menu: DevMenu, held: Dictionary = {}) -> bool:
 		_leads = true
 	_line = line
 	var rows: Array[int] = menu.model.rows.visible_rows()
-	if not _leads or line == DevMenuPoint.NONE or line >= rows.size():
+	if not _leads or line == DevMenuPoint.NONE:
+		return false
+	if menu.remarks.visible:
+		if not menu.remarks.model.point_at(line):
+			return false
+		moves += 1
+		return true
+	if line >= rows.size():
 		return false
 	if rows[line] == menu.model.selected:
 		return false
