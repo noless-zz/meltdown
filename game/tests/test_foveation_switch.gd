@@ -57,7 +57,7 @@ func test_bad_values_are_ignored_with_a_warning_naming_them() -> String:
 		if chosen.warnings.size() != 1 or not chosen.warnings[0].contains(case[3]):
 			return "%s: warnings %s do not name %s" % [case[0], chosen.warnings, case[3]]
 		var runtime: RefCounted = FakeRuntime.new(0, false)
-		chosen.begin(runtime)
+		chosen.begin(runtime, runtime)
 		if not runtime.writes.is_empty():
 			return "%s: the default was changed: %s" % [case[0], runtime.writes]
 	return ""
@@ -75,7 +75,7 @@ func test_a_bad_value_leaves_the_other_switch_in_force() -> String:
 func test_nothing_is_applied_without_a_switch() -> String:
 	var chosen: FoveationSwitch = FoveationSwitch.parse(PackedStringArray(["--level=g2"]), "", "")
 	var runtime: RefCounted = FakeRuntime.new(0, false)
-	chosen.begin(runtime)
+	chosen.begin(runtime, runtime)
 	if not runtime.writes.is_empty():
 		return "wrote %s without a switch" % [runtime.writes]
 	var expected: String = 'MELTDOWN_FOVEATION {"level":0,"dynamic":false,"source":"default","vrs":"off","subsampled":false}'
@@ -88,10 +88,10 @@ func test_the_seam_receives_the_chosen_values() -> String:
 	var args: PackedStringArray = PackedStringArray(["--foveation=2", "--foveation-dynamic=on"])
 	var chosen: FoveationSwitch = FoveationSwitch.parse(args, "", "")
 	var runtime: RefCounted = FakeRuntime.new(0, false)
-	chosen.begin(runtime)
-	if str(runtime.writes) != str(["level=2", "dynamic=true"]):
-		return "writes %s, expected level=2 then dynamic=true" % [runtime.writes]
-	var expected: String = 'MELTDOWN_FOVEATION {"level":2,"dynamic":true,"source":"switch","vrs":"off","subsampled":false}'
+	chosen.begin(runtime, runtime)
+	if str(runtime.writes) != str(["vrs=%d" % Viewport.VRS_XR, "level=2", "dynamic=true"]):
+		return "writes %s, expected the mode, level=2, then dynamic=true" % [runtime.writes]
+	var expected: String = 'MELTDOWN_FOVEATION {"level":2,"dynamic":true,"source":"switch","vrs":"xr","subsampled":false}'
 	if chosen.lines != PackedStringArray([expected]):
 		return "start lines %s, expected [%s]" % [chosen.lines, expected]
 	return ""
@@ -103,7 +103,7 @@ func test_the_change_line_is_printed_only_on_a_change() -> String:
 	chosen.advance(5.0)  # Before the session: nothing to read.
 	if not chosen.lines.is_empty():
 		return "printed before the session began: %s" % [chosen.lines]
-	chosen.begin(runtime)
+	chosen.begin(runtime, runtime)
 	for frame: int in 300:
 		chosen.advance(1.0 / 72.0)
 	if chosen.lines.size() != 1:
@@ -113,7 +113,7 @@ func test_the_change_line_is_printed_only_on_a_change() -> String:
 	if chosen.lines.size() != 1:
 		return "read back sooner than once a second"
 	chosen.advance(0.5)
-	var expected: String = 'MELTDOWN_FOVEATION {"level":1,"dynamic":true,"source":"switch","vrs":"off","subsampled":false}'
+	var expected: String = 'MELTDOWN_FOVEATION {"level":1,"dynamic":true,"source":"switch","vrs":"xr","subsampled":false}'
 	if chosen.lines.size() != 2 or chosen.lines[1] != expected:
 		return "after the change got %s, expected a second line %s" % [chosen.lines, expected]
 	for frame: int in 300:
