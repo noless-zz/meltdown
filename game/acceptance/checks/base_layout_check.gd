@@ -125,9 +125,11 @@ static func _view(runner: AcceptanceRunner, room: HubRoom, shot_name: String, ey
 	var saved_fov: float = camera.fov
 	var wanted: Transform3D = Transform3D(Basis(), room.to_global(eye)).looking_at(room.to_global(target))
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), wanted)
+	AcceptanceEyeImage.pose_mirror(camera, wanted)
 	camera.fov = fov
 	var shot: String = _screenshot(runner, shot_name)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), camera.global_transform)
+	AcceptanceEyeImage.pose_mirror(camera, camera.global_transform)
 	camera.fov = saved_fov
 	return shot
 

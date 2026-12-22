@@ -15,14 +15,12 @@ extends RefCounted
 ## neither the stick nor the aim selects it. The aim on Launch and A, with no
 ## card picked, must then name the shaft the run's seed takes on the door while
 ## the launch fades, and fly it into level 1 on the same run seed, without
-## counting a second run. A frame of the door from its spot is saved as
-## `<step id>_door.png` (skipped on a headless display, never failing the
+## counting a second run. A picture of the door from its spot, taken once it has been
+## drawn (`AcceptanceDrawnBase`, #2834), is saved as `<step id>_door.png` (skipped on a headless display, never failing the
 ## step). It moves the run on, so it is the step's last check. Picking a card is
 ## `door_three_shafts`.
 
 const CHECK: String = "door_first_mine"
-const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
-const LAYOUT_CHECK: GDScript = preload("res://acceptance/checks/base_layout_check.gd")
 const LAUNCH_CHECK: GDScript = preload("res://acceptance/checks/base_launch_check.gd")
 
 
@@ -30,54 +28,57 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	var verdict: Array = ROOM_CHECK.judge_open_room(main, hub, measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		verdict = _pick_and_launch(runner, step.id, hub, level_start.run, measurements)
-	if hub.is_open():
-		hub.close()
-	return verdict
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
 
 
-static func _pick_and_launch(runner: AcceptanceRunner, step_id: String, hub: HubWiring, run: RunWiring,
-		measurements: Dictionary) -> Array:
-	var main: Node = runner.main
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin_lost(CHECK, runner, frames)
+	base.run(frames, [base.lose_run, _go_to_door.bind(base), LAUNCH_CHECK.shoot_door.bind(base, step.id)] as Array[Callable])
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	var verdict: Array = AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+	return verdict if verdict[0] != AcceptanceReport.RESULT_PASS else _launch(runner.main, measurements)
+
+
+static func _go_to_door(base: AcceptanceDrawnBase) -> String:
+	var main: Node = base.runner.main
+	var hub: HubWiring = base.hub
+	var run: RunWiring = (main.get("level_start") as LevelStart).run
+	var measurements: Dictionary = base.measured
 	if hub.stations == null or hub.stations.door == null:
-		return [AcceptanceReport.RESULT_FAIL, "the base has no hangar door panel"]
+		return "the base has no hangar door panel"
 	var mine: HubFirstMine = hub.text.model.first_mine
 	measurements["offer"] = mine.offer
 	if mine.offer.size() != 3 or mine.offer != run.state.first_offer():
-		return [AcceptanceReport.RESULT_FAIL, "the door offers %s, the run %s" % [mine.offer, run.state.first_offer()]]
-	var run_seed: int = run.state.plan.run_seed
-	var started: int = run.profile.stats.runs_started
+		return "the door offers %s, the run %s" % [mine.offer, run.state.first_offer()]
 	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, "launch"):
-		return [AcceptanceReport.RESULT_FAIL, "the stick and A did not take the launch station into use"]
+		return "the stick and A did not take the launch station into use"
 	if LAUNCH_CHECK._standing_at(hub) != HubDoorPanel.PROP:
-		return [AcceptanceReport.RESULT_FAIL, "the Launch station stands the pilot at %s" % LAUNCH_CHECK._standing_at(hub)]
+		return "the Launch station stands the pilot at %s" % LAUNCH_CHECK._standing_at(hub)
 	hub.stations.redraw()
 	var door: HubDoorPanel = hub.stations.door
-	var want: String = mine.seeded
-	measurements["seeded"] = want
+	measurements["seeded"] = mine.seeded
 	var heading: String = _heading(door)
 	measurements["door_heading"] = heading
 	for kind: String in mine.offer:
 		if heading.contains(HubDoor.short_name(str(run.shafts.labels[kind]))):
-			return [AcceptanceReport.RESULT_FAIL, "the first mine's heading repeats its cards: \"%s\"" % heading]
+			return "the first mine's heading repeats its cards: \"%s\"" % heading
 	if HubDoorAim.choices(door).has(HubDoor.FIRST_MINE):
-		return [AcceptanceReport.RESULT_FAIL, "the first mine's heading can be pressed"]
-	var eye: Vector3 = LAUNCH_CHECK._eye(hub)
-	var problem: String = door.problem(hub.room, eye)
-	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, problem]
-	measurements["screenshot_door"] = LAYOUT_CHECK._view(runner, hub.room, "%s_door" % step_id, eye,
-		HubScreenMeasure.in_space_of(door, hub.room).origin)
+		return "the first mine's heading can be pressed"
+	return door.problem(hub.room, LAUNCH_CHECK._eye(hub))
+
+
+## With no card picked, the aim on Launch and A at the door: [result, message].
+static func _launch(main: Node, measurements: Dictionary) -> Array:
+	var hub: HubWiring = main.get("hub") as HubWiring
+	var run: RunWiring = (main.get("level_start") as LevelStart).run
+	var door: HubDoorPanel = hub.stations.door
+	var mine: HubFirstMine = hub.text.model.first_mine
+	var want: String = mine.seeded
+	var run_seed: int = run.state.plan.run_seed
+	var started: int = run.profile.stats.runs_started
 	if not AcceptanceDoorPick.press(main, hub, HubDoor.LAUNCH, false):
 		return [AcceptanceReport.RESULT_FAIL, "the aim found no Launch on the door: %s" % hub.text.selected()]
 	measurements["door_fading"] = _heading(door)
