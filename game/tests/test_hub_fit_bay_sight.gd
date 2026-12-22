@@ -83,9 +83,10 @@ static func _fitted(room: HubRoom, hub: HubText) -> Dictionary[String, PackedVec
 	return found
 
 
-## The screen's and the card's corners in room space.
-static func _sheets(stations: HubStations, room: HubRoom) -> Dictionary[String, PackedVector3Array]:
-	var screen: HubStationScreen = stations.screen(HubFitBay.STATION)
+## The corners of the screen and the card of station `id` in room space.
+static func _sheets(stations: HubStations, room: HubRoom,
+		id: String = HubFitBay.STATION) -> Dictionary[String, PackedVector3Array]:
+	var screen: HubStationScreen = stations.screen(id)
 	var box: Vector2 = Vector2(HubRoomParts.SCREEN_SIZE_M.x, HubRoomParts.SCREEN_SIZE_M.y)
 	return {SIGHT.SCREEN: SIGHT._corners(screen, room, Rect2(-box * 0.5, box)),
 		SIGHT.CARD: SIGHT._corners(screen, room, HubStationTemplate.panel_rect(HubStationTemplate.load_file()))}

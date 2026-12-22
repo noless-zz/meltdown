@@ -7,7 +7,9 @@ extends RefCounted
 ## the eye. Judged triangle by triangle as each piece is drawn, so a round
 ## bottle is round. `HubRoomSight` keeps the line from the seat clear; since
 ## the stations stand at places of their own (#1772) that line no longer says
-## what the pilot sees there. The ship and its guns are not judged here (#2777).
+## what the pilot sees there. The ship and its guns are judged in
+## `test_hub_fit_bay_sight.gd` from the bay's place (#2777), and from the
+## walking presets' spots in `test_hub_station_ship_sight.gd` (#2829).
 ## The stations' own parts are (#2808): the Crew station's pedestal once
 ## showed as a line across its screen in use, and the room's data never saw it.
 ## On presets 2 to 4 the eye is also put at the edge of the reach the pilot may
