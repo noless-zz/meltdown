@@ -10,10 +10,14 @@ extends RefCounted
 ## what the pilot sees there. The ship and its guns are not judged here (#2777).
 ## The stations' own parts are (#2808): the Crew station's pedestal once
 ## showed as a line across its screen in use, and the room's data never saw it.
+## On presets 2 to 4 the eye is also put at the edge of the reach the pilot may
+## stand in while he uses a station, in front, left and right (#2829,
+## `hub_station_sight_spots.gd`).
 
 const PLACES_TEST: GDScript = preload("res://tests/test_hub_places.gd")
 const STATIONS_TEST: GDScript = preload("res://tests/test_hub_stations.gd")
 const WALKING_TEST: GDScript = preload("res://tests/test_hub_walking.gd")
+const SPOTS: GDScript = preload("res://tests/hub_station_sight_spots.gd")
 const PRESETS: Array[int] = [1, 2, 3, 4]
 ## The screen is looked at this many times on its way forward, and once settled.
 const STEPS_FORWARD: int = 8
@@ -28,6 +32,11 @@ const SCREEN_PART: String = "Screen"
 ## in its station then: straight under the screen's centre (#2808).
 const PEDESTAL: String = "Station_crew/Pedestal"
 const PEDESTAL_BEFORE_Z: float = 0.0
+## A spot for the bottle on the floor between the Workbench's screen and the
+## edge of the reach on the pilot's right: in front of the screen from there
+## only, not from the station's own place (#2829).
+const BOTTLE_RIGHT: Vector3 = Vector3(2.6, -0.7, -0.4)
+const WALKING_PRESETS: Array[int] = [2, 3, 4]
 
 
 ## The triangles of `piece` (a `HubRoomSpec` prop or detail) as drawn, in room space.
@@ -140,11 +149,14 @@ static func _problem(number: int, moved: Dictionary[String, Vector3] = {},
 		WALKING_TEST._frames(walking, hop, stations, {}, 2)
 		if stations.in_use != id or hop.places.places[hop.at]["station"] != id:
 			problem = "%s was not taken into use at its place" % id
+		var eyes: Dictionary[String, Vector3] = SPOTS.eyes(hop, number)
 		for step: int in STEPS_FORWARD + 1:
-			if problem == "":
-				problem = _in_the_way(pieces, screen, room, hop.eye().origin)
-				if problem != "":
-					problem = "preset %d, %s, %.0f%% forward: %s" % [number, id, screen.focus() * 100.0, problem]
+			for where: String in eyes:
+				if problem == "":
+					problem = _in_the_way(pieces, screen, room, eyes[where])
+					if problem != "":
+						problem = "preset %d, %s, %s, %.0f%% forward: %s" % [number, id, where,
+							screen.focus() * 100.0, problem]
 			screen.advance(float(HubScreenLook.load_file()["focus_seconds"]) / STEPS_FORWARD)
 		if problem == "" and screen.focus() < 1.0:
 			problem = "%s's screen did not come fully forward (%.2f)" % [id, screen.focus()]
@@ -169,6 +181,48 @@ func test_the_bottle_where_it_stood_is_found_in_the_workbench_screen() -> String
 		if not problem.contains(", craft, ") or not problem.contains("%s is in front of the %s" % [BOTTLE, SCREEN]):
 			return "preset %d: the bottle at %s gave \"%s\"" % [number, BOTTLE_BEFORE, problem]
 	return ""
+
+
+func test_the_bottle_seen_only_from_the_right_spot_is_found_on_walking_presets_only() -> String:
+	var problem: String = _problem(1, {BOTTLE: BOTTLE_RIGHT})
+	if problem != "":
+		return "preset 1 sees the bottle at %s from the station's place: \"%s\"" % [BOTTLE_RIGHT, problem]
+	for number: int in WALKING_PRESETS:
+		problem = _problem(number, {BOTTLE: BOTTLE_RIGHT})
+		if not problem.contains(", craft, right ") or not problem.contains("%s is in front of the " % BOTTLE):
+			return "preset %d: the bottle at %s gave \"%s\"" % [number, BOTTLE_RIGHT, problem]
+	return ""
+
+
+func test_walking_presets_judge_the_edge_of_the_reach_in_front_left_and_right() -> String:
+	var reach: float = BaseWalkSettings.load_file().use_reach
+	var opened: Array = PLACES_TEST._open_placed()
+	var room: HubRoom = opened[0]
+	var stations: HubStations = opened[1]
+	var hop: HubHop = opened[2]
+	var problem: String = "" if hop.walk != null else "the base has no walk"
+	for number: int in PRESETS:
+		for id: String in stations.ids:
+			if problem != "" or stations.screen(id) == null:
+				continue
+			hop.open_at(id)
+			var eyes: Dictionary[String, Vector3] = SPOTS.eyes(hop, number)
+			var want: int = 4 if BaseWalk.allowed(number) else 1
+			var spot: Vector3 = hop.places.eye(hop.at).origin
+			var farthest: float = 0.0
+			for where: String in eyes:
+				var out: float = Vector2(eyes[where].x - spot.x, eyes[where].z - spot.z).length()
+				farthest = maxf(farthest, out)
+				if out > reach + 0.0001 or not is_equal_approx(eyes[where].y, spot.y):
+					problem = "preset %d, %s: %s stands %.2f m out at height %.2f" % [number, id, where, out, eyes[where].y]
+				elif not hop.walk.floor_.can_stand(Vector2(eyes[where].x, eyes[where].z)) and where != SPOTS.AT_SPOT:
+					problem = "preset %d, %s: %s is not on the floor" % [number, id, where]
+			if problem == "" and eyes.size() != want:
+				problem = "preset %d, %s: judged from %s" % [number, id, eyes.keys()]
+			elif problem == "" and want > 1 and not is_equal_approx(farthest, reach):
+				problem = "preset %d, %s: no side reaches the %.2f m of base_walk.json (%s)" % [number, id, reach, eyes.keys()]
+	room.free()
+	return problem
 
 
 func test_every_station_has_its_own_parts_judged() -> String:
