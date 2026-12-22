@@ -748,7 +748,7 @@ service and no key: nothing in the repository or the build may hold one (DEV-10,
    Images larger than the slot's size are scaled down; make them at least that size.
 
 **Nothing from the original games (NAM-3).** No names, levels, ships, logos, textures or
-screenshots of the original Descent games may go into a prompt, be used as an input image,
+screenshots of the original games may go into a prompt, be used as an input image,
 or end up in a pack. Do not ask for another game's or film's look by name either. The unit
 tests check the prompt files for the banned names; the rest is yours to keep to.
 

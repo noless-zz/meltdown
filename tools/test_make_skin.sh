@@ -4,7 +4,8 @@
 # becomes a pack identical to game/tests/fixtures/skins/made (which a Godot unit
 # test loads with SkinPack.load_dir), a set that does not tile and a set over the
 # texture budget are refused with the reason and write nothing; a shipped recipe
-# pack is made again under its id and named after its recipe (#2787). The fixture
+# pack is made again under its id and named after its recipe (#2787), as the help for
+# -Name says (#2875). The fixture
 # slot lists are the game's targets at 16 and 8 pixels, so the test stays fast.
 # PNGs go through Git LFS and this job checks out pointers only, so the input
 # images are drawn here (fixtures/make_skin/draw.py) and a made PNG is compared
@@ -152,6 +153,16 @@ if [ "$status" -eq 0 ] && [ "$(jq -r .name "$out/rusty_rock/skin.json")" = rusty
 	pass "an id with no recipe and no -Name is shown by its id"
 else
 	fail "an id with no recipe and no -Name is shown by its id"
+fi
+
+# #2875: the two cases above are what the script's own help promises for -Name.
+output="$(SCRIPT="$tools/make_skin.ps1" pwsh -NoProfile -NonInteractive -Command \
+	'(Get-Help $env:SCRIPT -Parameter Name).description.Text' 2>&1 | tr -s '[:space:]' ' ')" || true
+if grep -qF 'When left out, the name of the recipe with the same id' <<< "$output" \
+	&& grep -qF 'or the id when there is no such recipe' <<< "$output"; then
+	pass "help: -Name says the recipe's name, or the id with no recipe"
+else
+	fail "help: -Name says the recipe's name, or the id with no recipe"
 fi
 
 odd="$work/odd-images"
