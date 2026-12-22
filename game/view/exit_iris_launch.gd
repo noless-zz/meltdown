@@ -108,7 +108,21 @@ static func parse(text: String) -> Dictionary:
 		if not raw is Array or (raw as Array).size() != 3:
 			return {"error": "\"%s\" must be [r, g, b]" % key}
 		values[key] = Color(float(raw[0]), float(raw[1]), float(raw[2]))
-	return values
+	var problem: String = rock_problem(values)
+	return {"error": problem} if problem != "" else values
+
+
+## "" when the rock the look `values` needs behind the iris (the shared exit
+## ring's radius) stays within its wall, else why not (#2838). Each value can be
+## in range while together they push the rock out past the wall, where it would
+## float outside the hangar; such a file is refused rather than drawn with a gap.
+static func rock_problem(values: Dictionary) -> String:
+	var needed: float = rock_radius(float(EscapeCueLook.shared()["exit_ring_radius_m"]), values)
+	var wall_edge: float = float(values["wall_radius_m"])
+	if needed <= wall_edge:
+		return ""
+	return ("the rock behind the opening needs %.2f m, past the wall's %.2f m edge: raise \"wall_radius_m\" " \
+		+ "or \"distance_m\", or lower \"rock_depth_m\" or \"height_m\"") % [needed, wall_edge]
 
 
 ## Stands the view in front of `eye` (the head in the rig), level and turned
@@ -158,6 +172,16 @@ static func rock_radius(opening: float, values: Dictionary) -> float:
 	return reach / cos(PI / SEGMENTS)
 
 
+## The rock disc's radius as drawn: `rock_radius`, but never past the wall's
+## outer corners (#2838). The disc's corners stand at the wall's corner angles,
+## so within that radius it sits inside the wall's polygon, and from any eye
+## inside the wall it stays inside the wall's outline, however deep it lies. A
+## file is refused before this bites (`rock_problem`); it guards a look handed
+## in directly or an exit ring changed in its own file.
+static func rock_size(opening: float, values: Dictionary) -> float:
+	return minf(rock_radius(opening, values), float(values["wall_radius_m"]))
+
+
 ## Whether the pack in use gives the base's walls a picture this wall can show.
 static func _has_wall_picture() -> bool:
 	return SKIN_KINDS.any(func(kind: String) -> bool:
@@ -176,7 +200,7 @@ func _build() -> void:
 	gate.add_child(iris)
 	var radius: float = iris.radius
 	var hangar: Dictionary = ExitIrisHangarLook.shared()
-	var rock_disc: ArrayMesh = _disc(rock_radius(radius, look), look["rock_color"], look["rock_edge_color"])
+	var rock_disc: ArrayMesh = _disc(rock_size(radius, look), look["rock_color"], look["rock_edge_color"])
 	var rock: MeshInstance3D = _piece("Rock", rock_disc, Vector3(0.0, 0.0, float(look["rock_depth_m"])), -2.0)
 	wall = _piece("Wall", _ring(radius, float(look["wall_radius_m"]), hangar["wall_color"]),
 		Vector3.ZERO, -1.0)
