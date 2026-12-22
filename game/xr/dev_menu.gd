@@ -165,24 +165,27 @@ func close() -> void:
 
 ## One frame of named actions while open (see `DevMenuModel.press`). The row
 ## the aiming hand points at is highlighted first, so a confirm acts on it
-## (`DevMenuPointing`, #1550), and again once a press has changed the list.
+## (`DevMenuPointing`, #1550, on the Remarks page too, #2871), and again once a press has changed the list.
 ## Returns what was confirmed, or ""; closed, it ignores input and returns "".
 func update(held: Dictionary) -> String:
 	if not visible:
 		return ""
 	var result: String = ""
+	pointing.follow(self, held)
 	if remarks.visible:
 		if remarks.update(held):
 			model.press(held)  # Back on the menu: the press that left the page is not a new one.
 			_refresh()
 	else:
-		pointing.follow(self, held)
 		result = model.press(held)
 		if result == DevMenuModel.REMARKS:
 			remarks.open(held)
 		_refresh()
-		if visible and not remarks.visible and pointing.follow(self):
-			_refresh()  # The rows' places are the new list's only after the first refresh.
+	if visible and pointing.follow(self):  # The rows' places are the new list's only after the first refresh.
+		if remarks.visible:
+			remarks.refresh()
+		else:
+			_refresh()
 	if visible:
 		var head: Transform3D = eye()
 		transform = follow.step(transform, target(head), head)

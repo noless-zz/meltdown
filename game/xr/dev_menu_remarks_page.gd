@@ -14,7 +14,8 @@ extends DevMenuText
 ## open shows on it, and one deleted here is never written back by the next
 ## remark. "Send to phone" offers every remark as one zip on the home Wi-Fi
 ## (`RemarkSend`, #2833) while the page shows it: Back, or the page closing,
-## stops it. View only: nothing here touches the simulation (ARC-3, MP-2).
+## stops it. The row the aiming hand points at is highlighted by the menu's own
+## pointing (`DevMenuPointing`, #2871). View only: nothing here touches the simulation (ARC-3, MP-2).
 
 const NODE_NAME: String = "RemarksPage"
 const LINE_PREFIX: String = "RemarkLine"
@@ -38,7 +39,13 @@ var send: RemarkSend = RemarkSend.new()
 ## Seconds on a steady clock, for the send's time limit; unset, the engine's ticks. A test sets it.
 var clock: Callable = Callable()
 
+## How far across a row reaches (left, right), for pointing at it: the words and
+## their margin, never a remark's picture.
+var rows_span: Vector2 = Vector2.ZERO
+
 var _lines: Array[Label3D] = []
+## The shown line that is the first row; those above it are the head.
+var _head: int = 0
 var _plate: MeshInstance3D
 var _picture: MeshInstance3D
 var _player: AudioStreamPlayer
@@ -75,7 +82,7 @@ func open(held: Dictionary = {}) -> void:
 	model.open(store(), held)
 	_show_remark(null)
 	visible = true
-	_refresh()
+	refresh()
 
 
 ## Hides the page, stops a clip still playing and stops sending.
@@ -125,7 +132,7 @@ func update(held: Dictionary) -> bool:
 		_show_remark(null)  # Back from a remark to the list.
 	if model.sending:
 		send.update(_now())
-	_refresh()
+	refresh()
 	return false
 
 
@@ -152,10 +159,20 @@ func clip() -> AudioStreamWAV:
 	return _player.stream as AudioStreamWAV
 
 
-func _refresh() -> void:
+## The height of each row on screen in the page's space, top to bottom.
+func row_heights() -> Array[float]:
+	var heights: Array[float] = []
+	for index: int in range(_head, _lines.size()):
+		if _lines[index].visible:
+			heights.append(_lines[index].position.y)
+	return heights
+
+
+## Draws what the model shows now.
+func refresh() -> void:
 	var words: Array[String] = [model.title()]
 	words.append_array(send.lines(_now()) if model.sending else model.detail_lines())
-	var head: int = words.size()
+	_head = words.size()
 	var rows: Array[int] = model.visible_rows(_lines.size() - HEAD_LINES)
 	for row_id: int in rows:
 		var chosen: bool = row_id == model.row()
@@ -170,9 +187,11 @@ func _refresh() -> void:
 		line.position = Vector3(TEXT_X_M, top - index * LINE_PITCH, DevMenuLook.TEXT_Z_M)
 		if line.text != words[index]:
 			line.text = words[index]  # Label3D rebuilds its glyphs on every assignment.
-		var chosen: bool = index >= head and rows[index - head] == model.row()
+		var chosen: bool = index >= _head and rows[index - _head] == model.row()
 		line.modulate = SELECTED_COLOR if chosen else TEXT_COLOR
 		right = maxf(right, TEXT_X_M + DevMenuLook.text_width_m(words[index], FONT, PIXEL_SIZE))
+	rows_span = Vector2(TEXT_X_M - DevMenuLook.PAD_M,
+		right + (DevMenuLook.GAP_M if _picture.visible else DevMenuLook.PAD_M))
 	var half_h: float = (words.size() - 1) * LINE_PITCH * 0.5 + LINE_PITCH * 0.5
 	if _picture.visible:  # Beside the words, however long they run.
 		_picture.position = Vector3(right + DevMenuLook.GAP_M + PICTURE_W_M * 0.5, 0.0, DevMenuLook.TEXT_Z_M * 0.5)
