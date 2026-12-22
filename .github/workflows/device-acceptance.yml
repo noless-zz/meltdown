@@ -14,8 +14,9 @@ on:
         default: all
         type: string
   schedule:
-    # 03:23 in Israel (winter time): nightly, when nobody is wearing the headset.
-    - cron: '23 1 * * *'
+    # 03:23 in Israel (winter time) in the night before Saturday, once a week,
+    # when nobody is wearing the headset (#2754, decision record 0018).
+    - cron: '23 1 * * 6'
 
 permissions:
   contents: read
