@@ -52,7 +52,7 @@ func _all_looks() -> Array[Dictionary]:
 func _looks() -> Array[Dictionary]:
 	var allowed: Array[Dictionary] = []
 	for look: Dictionary in _all_looks():
-		if ExitIrisLaunchLook.rock_problem(look) == "":
+		if ExitIrisLaunchLook.wall_problem(look) == "":
 			allowed.append(look)
 	return allowed
 
@@ -102,7 +102,7 @@ func test_the_corner_case_is_refused_with_a_reason() -> String:
 
 func test_the_shipped_file_and_the_built_in_look_pass_the_check() -> String:
 	for look: Dictionary in [ExitIrisLaunchLook.load_file(), ExitIrisLaunchLook.FALLBACK]:
-		var problem: String = ExitIrisLaunchLook.rock_problem(look)
+		var problem: String = ExitIrisLaunchLook.wall_problem(look)
 		if problem != "":
 			return problem
 	var parsed: Dictionary = ExitIrisLaunchLook.parse(_file_text(ExitIrisLaunchLook.FALLBACK))

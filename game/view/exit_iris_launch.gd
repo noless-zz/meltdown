@@ -114,7 +114,7 @@ func _build() -> void:
 	wall = _piece("Wall", _ring(radius, float(look["wall_radius_m"]), hangar["wall_color"]),
 		Vector3.ZERO, -1.0)
 	_wall_dressed = _dressed_wall(hangar["wall_color"])
-	var rim: MeshInstance3D = _piece("Rim", _ring(radius, radius + 0.12, look["rim_color"]), Vector3(0.0, 0.0, -0.005), -0.5)
+	var rim: MeshInstance3D = _piece("Rim", _ring(radius, radius + ExitIrisLaunchLook.RIM_WIDTH_M, look["rim_color"]), Vector3(0.0, 0.0, -0.005), -0.5)
 	for each: MeshInstance3D in [rock, wall, rim]:
 		gate.add_child(each)
 	_tint_blades()
