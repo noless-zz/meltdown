@@ -29,12 +29,12 @@ const CORNER: Dictionary = {"distance_m": 2.5, "wall_radius_m": 3.0, "rock_depth
 ## The shipped look and every pairing of the ends of the distances' ranges,
 ## the shipped wall's and both ends of the wall's range among them.
 func _all_looks() -> Array[Dictionary]:
-	var shipped: Dictionary = ExitIrisLaunch.load_file()
+	var shipped: Dictionary = ExitIrisLaunchLook.load_file()
 	var looks: Array[Dictionary] = [shipped]
-	var distance: Vector2 = ExitIrisLaunch.RANGES["distance_m"]
-	var depth: Vector2 = ExitIrisLaunch.RANGES["rock_depth_m"]
-	var height: Vector2 = ExitIrisLaunch.RANGES["height_m"]
-	var wall: Vector2 = ExitIrisLaunch.RANGES["wall_radius_m"]
+	var distance: Vector2 = ExitIrisLaunchLook.RANGES["distance_m"]
+	var depth: Vector2 = ExitIrisLaunchLook.RANGES["rock_depth_m"]
+	var height: Vector2 = ExitIrisLaunchLook.RANGES["height_m"]
+	var wall: Vector2 = ExitIrisLaunchLook.RANGES["wall_radius_m"]
 	for d: float in [distance.x, distance.y]:
 		for r: float in [depth.x, depth.y]:
 			for h: float in [0.0, height.x, height.y]:
@@ -52,7 +52,7 @@ func _all_looks() -> Array[Dictionary]:
 func _looks() -> Array[Dictionary]:
 	var allowed: Array[Dictionary] = []
 	for look: Dictionary in _all_looks():
-		if ExitIrisLaunch.rock_problem(look) == "":
+		if ExitIrisLaunchLook.rock_problem(look) == "":
 			allowed.append(look)
 	return allowed
 
@@ -67,7 +67,7 @@ func _file_text(values: Dictionary) -> String:
 
 
 func test_the_shipped_file_is_the_look_tested() -> String:
-	var values: Dictionary = ExitIrisLaunch.parse(FileAccess.get_file_as_string(ExitIrisLaunch.DEFAULT_FILE))
+	var values: Dictionary = ExitIrisLaunchLook.parse(FileAccess.get_file_as_string(ExitIrisLaunchLook.DEFAULT_FILE))
 	if values.has("error"):
 		return "the shipped look is rejected: %s" % values["error"]
 	return ""
@@ -89,11 +89,11 @@ func test_rays_from_both_eyes_through_the_opening_edge_hit_the_rock() -> String:
 
 
 func test_the_corner_case_is_refused_with_a_reason() -> String:
-	var corner: Dictionary = ExitIrisLaunch.load_file().duplicate()
+	var corner: Dictionary = ExitIrisLaunchLook.load_file().duplicate()
 	corner.merge(CORNER, true)
-	for h: float in [0.0, ExitIrisLaunch.RANGES["height_m"].y]:
+	for h: float in [0.0, ExitIrisLaunchLook.RANGES["height_m"].y]:
 		corner["height_m"] = h
-		var parsed: Dictionary = ExitIrisLaunch.parse(_file_text(corner))
+		var parsed: Dictionary = ExitIrisLaunchLook.parse(_file_text(corner))
 		var reason: String = String(parsed.get("error", ""))
 		if not reason.contains("past the wall") or not reason.contains("\"wall_radius_m\""):
 			return "at height %.1f m the corner look gave \"%s\"" % [h, reason]
@@ -101,25 +101,25 @@ func test_the_corner_case_is_refused_with_a_reason() -> String:
 
 
 func test_the_shipped_file_and_the_built_in_look_pass_the_check() -> String:
-	for look: Dictionary in [ExitIrisLaunch.load_file(), ExitIrisLaunch.FALLBACK]:
-		var problem: String = ExitIrisLaunch.rock_problem(look)
+	for look: Dictionary in [ExitIrisLaunchLook.load_file(), ExitIrisLaunchLook.FALLBACK]:
+		var problem: String = ExitIrisLaunchLook.rock_problem(look)
 		if problem != "":
 			return problem
-	var parsed: Dictionary = ExitIrisLaunch.parse(_file_text(ExitIrisLaunch.FALLBACK))
+	var parsed: Dictionary = ExitIrisLaunchLook.parse(_file_text(ExitIrisLaunchLook.FALLBACK))
 	return "" if not parsed.has("error") else "the built-in look as a file: %s" % parsed["error"]
 
 
 func test_the_shipped_rock_keeps_its_size() -> String:
 	# The m6 iris steps' hashes rest on this: with the shipped values the clamp never bites.
-	var view: ExitIrisLaunch = ExitIrisLaunch.new(ExitIrisLaunch.load_file())
-	var expected: float = ExitIrisLaunch.rock_radius(view.iris.radius, view.look)
+	var view: ExitIrisLaunch = ExitIrisLaunch.new(ExitIrisLaunchLook.load_file())
+	var expected: float = ExitIrisLaunchLook.rock_radius(view.iris.radius, view.look)
 	var drawn: float = _rock_reach(view)
 	view.free()
 	return "" if is_equal_approx(drawn, expected) else "the rock is %.4f m, was %.4f m" % [drawn, expected]
 
 
 func test_the_rock_never_reaches_past_the_wall_for_any_look() -> String:
-	var corner: Dictionary = ExitIrisLaunch.load_file().duplicate()
+	var corner: Dictionary = ExitIrisLaunchLook.load_file().duplicate()
 	corner.merge(CORNER, true)
 	var looks: Array[Dictionary] = _all_looks()
 	looks.append(corner)
@@ -128,7 +128,7 @@ func test_the_rock_never_reaches_past_the_wall_for_any_look() -> String:
 		var view: ExitIrisLaunch = ExitIrisLaunch.new(look)
 		var wall: float = float(look["wall_radius_m"])
 		var reach: float = _rock_reach(view)
-		if ExitIrisLaunch.rock_radius(view.iris.radius, look) > wall:
+		if ExitIrisLaunchLook.rock_radius(view.iris.radius, look) > wall:
 			clamped += 1
 		var problem: String = "the rock reaches %.2f m" % reach if reach > wall + 0.0001 else _outside(view, wall)
 		view.free()
@@ -141,16 +141,16 @@ func test_the_rock_never_reaches_past_the_wall_for_any_look() -> String:
 
 func test_the_old_fixed_size_left_a_gap_in_the_shipped_look() -> String:
 	# The test must see the gap the issue names, or it proves nothing.
-	var view: ExitIrisLaunch = ExitIrisLaunch.new(ExitIrisLaunch.load_file())
+	var view: ExitIrisLaunch = ExitIrisLaunch.new(ExitIrisLaunchLook.load_file())
 	var rock: MeshInstance3D = view.get_node("Gate/Rock") as MeshInstance3D
-	rock.scale = Vector3.ONE * (view.iris.radius * 1.6 / ExitIrisLaunch.rock_radius(view.iris.radius, view.look))
+	rock.scale = Vector3.ONE * (view.iris.radius * 1.6 / ExitIrisLaunchLook.rock_radius(view.iris.radius, view.look))
 	var problem: String = _gap(view)
 	view.free()
 	return "" if problem != "" else "a rock 1.6 times the iris's radius showed no gap"
 
 
 func test_the_view_keeps_its_pieces() -> String:
-	var view: ExitIrisLaunch = ExitIrisLaunch.new(ExitIrisLaunch.load_file())
+	var view: ExitIrisLaunch = ExitIrisLaunch.new(ExitIrisLaunchLook.load_file())
 	var meshes: int = 0
 	var multimeshes: int = 0
 	var surfaces: int = 0
@@ -217,15 +217,15 @@ func _outside(view: ExitIrisLaunch, wall: float) -> String:
 	var gate: Node3D = view.get_node("Gate") as Node3D
 	var rock: MeshInstance3D = gate.get_node("Rock") as MeshInstance3D
 	var to_gate: Transform3D = (view.transform * gate.transform).affine_inverse()
-	var side: float = wall * cos(PI / ExitIrisLaunch.SEGMENTS)
+	var side: float = wall * cos(PI / ExitIrisLaunchLook.SEGMENTS)
 	for eye_x: float in [-HALF_EYES_M, HALF_EYES_M]:
 		var eye: Vector3 = to_gate * Vector3(eye_x, 0.0, 0.0)
 		for corner: Vector3 in rock.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			var point: Vector3 = rock.transform * corner
 			# Where the line from the eye to the corner crosses the wall's plane, Z = 0.
 			var seen: Vector3 = eye + (point - eye) * (-eye.z / (point.z - eye.z))
-			for k: int in ExitIrisLaunch.SEGMENTS:
-				var normal: Vector2 = Vector2.from_angle(TAU * (k + 0.5) / ExitIrisLaunch.SEGMENTS)
+			for k: int in ExitIrisLaunchLook.SEGMENTS:
+				var normal: Vector2 = Vector2.from_angle(TAU * (k + 0.5) / ExitIrisLaunchLook.SEGMENTS)
 				if Vector2(seen.x, seen.y).dot(normal) > side + 0.0001:
 					return "from the eye at x %.3f the rock's corner %s shows at %s, outside the wall" % [eye_x,
 						point, seen]
