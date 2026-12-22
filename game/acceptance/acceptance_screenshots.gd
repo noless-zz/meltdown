@@ -231,6 +231,18 @@ func picture() -> Dictionary:
 	return {"got": grab.call() if grab.is_valid() else NOTHING_TO_TAKE_WITH, "view": ""}
 
 
+## For a check about to photograph what it built (#2791): the checks' mirror to the step's end
+## in an XR session, this step's own handed over. False, and none, in a step that times frames.
+func mirror_for_pictures() -> bool:
+	if AcceptanceEyeImage.frame_timed: return false
+	if reads_live_view and AcceptanceEyeImage.mirror == null and xr_session.is_valid() and bool(xr_session.call()):
+		# One mirror, posed by the checks and freed with theirs; started now when the step has none.
+		AcceptanceEyeImage.mirror = _mirror if _mirror != null and is_instance_valid(_mirror) else null
+		_mirror = null
+		AcceptanceEyeImage.start_mirror()
+	return true
+
+
 ## Starts a mirror for a step that takes screenshots in an XR session when the
 ## checks started none; it lives only for the step, as theirs does.
 func _start_mirror(step: AcceptanceStep) -> void:
