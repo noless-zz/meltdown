@@ -19,7 +19,8 @@ extends RefCounted
 ## seated eye's height: the pilot's own seat, from where the wall leaves only
 ## what the doorway shows, and two by groups in the hall (#2751), as no one place sees every
 ## chest. Between them they must show every role and every rank, facing the eye
-## with nobody in between. A picture that cannot be
+## with nobody in between. They are taken once the room has been drawn, with the
+## crowd held still (`AcceptanceDrawnBase`, #2834). A picture that cannot be
 ## taken is noted and never fails the step. Whether the ranks read at a glance
 ## stays human-checked in the headset.
 
@@ -42,7 +43,6 @@ const LEFT_DEG: float = 48.0
 const BODY_M: float = 0.27
 const PROFILE_FILE: String = "user://meltdown_acceptance_crew_ranks_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_crew_ranks_fitting.json"
-const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
 const LAYOUT_CHECK: GDScript = preload("res://acceptance/checks/base_layout_check.gd")
 
 
@@ -50,34 +50,37 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	_remove_scratch()
-	level_start.run.store = ProfileStore.new(PROFILE_FILE)
-	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
-	var verdict: Array = [AcceptanceReport.RESULT_FAIL, "the hub did not open"]
-	if hub.open_for(level_start.run):
-		var arrival: String = ROOM_CHECK.wait_for_arrival(main, hub)
-		verdict = _look(runner, step.id, hub.room, level_start.run.profile, measurements) if arrival == "" \
-			else [AcceptanceReport.RESULT_FAIL, arrival]
-	if hub.is_open():
-		hub.close()
-	_remove_scratch()
-	return verdict
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
 
 
-static func _look(runner: AcceptanceRunner, step_id: String, room: HubRoom, profile: Profile,
-		measurements: Dictionary) -> Array:
-	var crowd: HubTavernCrowd = room.crowd if room != null else null
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
+	frames.on_end(func() -> void:
+		if base.hub != null and base.hub.room != null and base.hub.room.crowd != null:
+			base.hub.room.crowd.set_process(true))
+	base.run(frames, [_seat.bind(base), _look.bind(base, step.id)] as Array[Callable])
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## Every miner in his place, and kept there: frames drawn before the pictures would walk some on.
+static func _seat(base: AcceptanceDrawnBase) -> String:
+	var crowd: HubTavernCrowd = base.hub.room.crowd if base.hub.room != null else null
 	if crowd == null:
-		return [AcceptanceReport.RESULT_FAIL, "the base has no tavern crowd"]
+		return "the base has no tavern crowd"
 	crowd.settle()
+	crowd.set_process(false)
+	return ""
+
+
+static func _look(base: AcceptanceDrawnBase, step_id: String) -> String:
+	var room: HubRoom = base.hub.room
+	var crowd: HubTavernCrowd = room.crowd
+	var profile: Profile = (base.runner.main.get("level_start") as LevelStart).run.profile
+	var measurements: Dictionary = base.measured
 	var all: Array[int] = []
 	all.assign(range(crowd.shown()))
 	measurements["miners"] = crowd.shown()
@@ -97,14 +100,13 @@ static func _look(runner: AcceptanceRunner, step_id: String, room: HubRoom, prof
 		pictured.append_array(here)
 		measurements[view] = here.map(func(i: int) -> String:
 			return "%s rank %d" % [crowd.shown_roles[i], crowd.shown_ranks[i]])
-		measurements["screenshot_%s" % view] = LAYOUT_CHECK._view(runner, room, "%s_%s" % [step_id, view],
+		measurements["screenshot_%s" % view] = LAYOUT_CHECK._view(base.runner, room, "%s_%s" % [step_id, view],
 			Vector3(eye.x, 0.0, eye.y), Vector3(target.x, chest, target.y), VIEW_FOV_DEG)
 	if problem == "":
 		problem = missing(crowd, pictured, "in the pictures")
-	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, problem]
-	return [AcceptanceReport.RESULT_PASS, "%d miners show every role and every rank; the bars are %.2f° tall on the nearest seated one" %
-		[crowd.shown(), deg]]
+	base.summary = "%d miners show every role and every rank; the bars are %.2f° tall on the nearest seated one" % [
+		crowd.shown(), deg]
+	return problem
 
 
 ## What is wrong with the role and rank `crowd`'s miners wear for `profile`'s crew, or "".
@@ -172,10 +174,3 @@ static func readable(crowd: HubTavernCrowd, eye: Vector2, target: Vector2, half_
 		if clear:
 			found.append(i)
 	return found
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		for each: String in [path, SafeFileWrite.temp_path(path)]:
-			if FileAccess.file_exists(each):
-				DirAccess.remove_absolute(each)

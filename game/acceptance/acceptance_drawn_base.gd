@@ -32,6 +32,8 @@ extends RefCounted
 ##
 ## A check that photographs something else that changes between two pictures (the
 ## shaft panel, the end screens) starts with `begin`, which opens no base (#2728).
+## One whose pilot must come to the base by losing his run starts with
+## `begin_lost`, and `lose_run` is its first step (#2834).
 
 const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
 ## Frames drawn after a change; one settles the room, the second is slack.
@@ -76,6 +78,18 @@ static func begin(check: String, p_runner: AcceptanceRunner, frames: AcceptanceF
 	return base
 
 
+## `begin` for a check that opens the base as a lost run does: its first step is
+## `lose_run`, not done here because the frames it flies past the replay's end
+## are a step's own. The base closes with the step, as after `open`. With scratch
+## files the run's profile and fitting are kept in them; without, they are its own.
+static func begin_lost(check: String, p_runner: AcceptanceRunner, frames: AcceptanceFrameHook, profile_file: String = "",
+		fitting_file: String = "") -> AcceptanceDrawnBase:
+	var base: AcceptanceDrawnBase = begin(check, p_runner, frames)
+	if base.problem == "":
+		base.problem = base._take_hub(frames, profile_file, fitting_file)
+	return base
+
+
 ## Why `check` cannot judge the base, or "" when it is open and drawn.
 static func problem_for(check: String, p_runner: AcceptanceRunner) -> String:
 	var hook: AcceptanceFrameHook = p_runner.frame_hook()
@@ -109,6 +123,20 @@ static func of(check: String, p_runner: AcceptanceRunner) -> AcceptanceDrawnBase
 func run(frames: AcceptanceFrameHook, steps: Array[Callable] = []) -> void:
 	if problem == "":
 		_settle(frames, steps, SETTLE_FRAMES)
+
+
+## A step: loses the ship and presses restart, and judges the room the base opens in.
+func lose_run() -> String:
+	var verdict: Array = ROOM_CHECK.judge_open_room(runner.main, hub, measured)
+	if verdict[0] != AcceptanceReport.RESULT_PASS:
+		return verdict[1]
+	summary = verdict[1]
+	return ""
+
+
+## A step: waits out the fade the pilot arrives under.
+func arrive() -> String:
+	return ROOM_CHECK.wait_for_arrival(runner.main, hub)
 
 
 ## Notes a picture (`AcceptanceBoardShot.take`) as `what`'s in `measured`.
@@ -153,20 +181,30 @@ func _without_overrun(step: Callable) -> String:
 
 
 func _open(frames: AcceptanceFrameHook, profile_file: String, fitting_file: String) -> String:
+	var found: String = _take_hub(frames, profile_file, fitting_file)
+	if found != "":
+		return found
+	if not hub.open_for((runner.main.get("level_start") as LevelStart).run):
+		return "the hub did not open"
+	return arrive()
+
+
+## Finds the scene's base and sees to it that it is closed and the scratch files gone as the step ends.
+func _take_hub(frames: AcceptanceFrameHook, profile_file: String, fitting_file: String) -> String:
 	var main: Node = runner.main
 	var level_start: LevelStart = main.get("level_start") as LevelStart
 	var opened: HubWiring = main.get("hub") as HubWiring
 	if level_start == null or opened == null or level_start.run == null or not level_start.run.active():
 		return "the scene flies no run"
 	hub = opened
-	var scratch: Array[String] = [profile_file, fitting_file]
-	remove_scratch(scratch)
-	level_start.run.store = ProfileStore.new(profile_file)
-	level_start.run.ship.fittings = FittingStore.new(fitting_file)
+	var scratch: Array[String] = []
+	if profile_file != "":
+		scratch = [profile_file, fitting_file]
+		remove_scratch(scratch)
+		level_start.run.store = ProfileStore.new(profile_file)
+		level_start.run.ship.fittings = FittingStore.new(fitting_file)
 	frames.on_end(func() -> void:
 		if opened.is_open():
 			opened.close()
 		remove_scratch(scratch))
-	if not hub.open_for(level_start.run):
-		return "the hub did not open"
-	return ROOM_CHECK.wait_for_arrival(main, hub)
+	return ""
