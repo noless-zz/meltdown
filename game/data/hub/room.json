@@ -35,8 +35,8 @@
 	"props": [
 		{"id": "cradle_pad", "shape": "box", "size_m": [2.4, 0.02, 3.0], "position_m": [0.0, -1.19, -3.3], "rotation_deg": [0.0, 35.0, 0.0], "material": "pad"},
 		{"id": "rack_left_far", "shape": "box", "size_m": [0.5, 2.2, 1.8], "position_m": [-3.2, -0.1, -3.6], "material": "rack", "skin": true},
-		{"id": "workbench_bench", "shape": "box", "size_m": [0.8, 0.06, 1.8], "position_m": [3.0, -0.3, -2.2], "material": "bench"},
-		{"id": "workbench_base", "shape": "box", "size_m": [0.7, 0.84, 1.6], "position_m": [3.0, -0.75, -2.2], "material": "rack"},
+		{"id": "workbench_bench", "shape": "box", "size_m": [0.8, 0.06, 1.7], "position_m": [3.0, -0.3, -2.25], "material": "bench"},
+		{"id": "workbench_base", "shape": "box", "size_m": [0.7, 0.84, 1.5], "position_m": [3.0, -0.75, -2.25], "material": "rack"},
 		{"id": "log_billboard", "shape": "box", "size_m": [0.04, 1.4, 1.8], "position_m": [-3.47, 0.3, -1.6], "material": "board"},
 		{"id": "hangar_door", "shape": "box", "size_m": [1.4, 2.2, 0.06], "position_m": [1.6, -0.1, 1.67], "material": "door"},
 		{"id": "tavern_doorway", "shape": "frame", "size_m": [1.2, 2.2, 0.3], "position_m": [-3.55, -0.1, 0.7], "rotation_deg": [0.0, 90.0, 0.0], "material": "beam"},
