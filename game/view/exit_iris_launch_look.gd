@@ -27,12 +27,14 @@ const SEGMENTS: int = 48
 ## How far an eye may stand from the head `start` was given, either eye of the
 ## pair and a little lean, in any direction: the rock is sized for it (#2786).
 const EYE_REACH_M: float = 0.1
+## How wide the rim round the opening is drawn on the wall.
+const RIM_WIDTH_M: float = 0.12
 
 
-## The look in `path`, colours as Colors; `FALLBACK` when it is missing or
-## rejected, with the reason pushed as a warning.
-static func load_file(path: String = DEFAULT_FILE) -> Dictionary:
-	var parsed: Dictionary = parse(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) \
+## The look in `path` for an exit ring of `ring` m, colours as Colors;
+## `FALLBACK` when it is missing or rejected, with the reason pushed as a warning.
+static func load_file(path: String = DEFAULT_FILE, ring: float = exit_ring_radius()) -> Dictionary:
+	var parsed: Dictionary = parse(FileAccess.get_file_as_string(path), ring) if FileAccess.file_exists(path) \
 		else {"error": "file not found"}
 	if parsed.has("error"):
 		push_warning("The launch iris uses its built-in look; %s: %s" % [path, parsed["error"]])
@@ -40,8 +42,15 @@ static func load_file(path: String = DEFAULT_FILE) -> Dictionary:
 	return parsed
 
 
-## The look in `text`, or a dictionary holding only `"error"`, which names the field.
-static func parse(text: String) -> Dictionary:
+## The exit ring's radius the game uses, which is the iris's opening. It lives in
+## the escape cues' file, not in this look's.
+static func exit_ring_radius() -> float:
+	return float(EscapeCueLook.shared()["exit_ring_radius_m"])
+
+
+## The look in `text` for an exit ring of `ring` m, or a dictionary holding only
+## `"error"`, which names the field.
+static func parse(text: String, ring: float = exit_ring_radius()) -> Dictionary:
 	var data: Variant = JSON.parse_string(text)
 	if not data is Dictionary:
 		return {"error": "top level must be a JSON object"}
@@ -62,21 +71,24 @@ static func parse(text: String) -> Dictionary:
 		if not raw is Array or (raw as Array).size() != 3:
 			return {"error": "\"%s\" must be [r, g, b]" % key}
 		values[key] = Color(float(raw[0]), float(raw[1]), float(raw[2]))
-	var problem: String = rock_problem(values)
+	var problem: String = wall_problem(values, ring)
 	return {"error": problem} if problem != "" else values
 
 
-## "" when the rock the look `values` needs behind the iris (the shared exit
-## ring's radius) stays within its wall, else why not (#2838). Each value can be
-## in range while together they push the rock out past the wall, where it would
-## float outside the hangar; such a file is refused rather than drawn with a gap.
-static func rock_problem(values: Dictionary) -> String:
-	var needed: float = rock_radius(float(EscapeCueLook.shared()["exit_ring_radius_m"]), values)
+## "" when the wall of the look `values` has room for an exit ring of `ring` m,
+## with its rim and the rock behind it (#2838, #2874), else why not. Each value
+## can be in range while together they push the rock out past the wall, where it
+## would float outside the hangar; such a file is refused rather than drawn with
+## a gap. The two radii live in two files, so the reason names both.
+static func wall_problem(values: Dictionary, ring: float = exit_ring_radius()) -> String:
+	var needed: float = maxf(ring + RIM_WIDTH_M, rock_radius(ring, values))
 	var wall_edge: float = float(values["wall_radius_m"])
 	if needed <= wall_edge:
 		return ""
-	return ("the rock behind the opening needs %.2f m, past the wall's %.2f m edge: raise \"wall_radius_m\" " \
-		+ "or \"distance_m\", or lower \"rock_depth_m\" or \"height_m\"") % [needed, wall_edge]
+	return ("\"wall_radius_m\" in %s is %.2f m, too small for \"exit_ring_radius_m\" %.2f m in %s: the rim and the rock " \
+		+ "behind the opening need %.2f m, past the wall's edge; raise \"wall_radius_m\" or \"distance_m\", or lower " \
+		+ "\"exit_ring_radius_m\", \"rock_depth_m\" or \"height_m\"") % [DEFAULT_FILE.get_file(), wall_edge, ring,
+		EscapeCueLook.DEFAULT_FILE.get_file(), needed]
 
 
 ## The rock disc's radius behind an opening of `opening` m in the look
@@ -96,7 +108,7 @@ static func rock_radius(opening: float, values: Dictionary) -> float:
 ## outer corners (#2838). The disc's corners stand at the wall's corner angles,
 ## so within that radius it sits inside the wall's polygon, and from any eye
 ## inside the wall it stays inside the wall's outline, however deep it lies. A
-## file is refused before this bites (`rock_problem`); it guards a look handed
-## in directly or an exit ring changed in its own file.
+## file is refused before this bites (`wall_problem`); it guards a look handed
+## in directly, or the built-in look under an exit ring too large for it as well.
 static func rock_size(opening: float, values: Dictionary) -> float:
 	return minf(rock_radius(opening, values), float(values["wall_radius_m"]))
