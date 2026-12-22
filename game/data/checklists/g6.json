@@ -271,7 +271,7 @@
 				{
 					"id": "exit_iris",
 					"do": "Fly back to the exit before the reactor dies, then again after it.",
-					"look_for": "The iris sits in the wall behind the launch point, never floating; shut before; after, it opens as you come within about 30 m and you escape inside the ring. Say if it opens too late at full speed."
+					"look_for": "The iris sits in the wall behind the launch point, never floating; shut before; after, it opens as you come within about 30 m and you escape inside the ring. Standing open at launch, no bright ring between its rim and the rock. Say if it opens too late at full speed."
 				},
 				{
 					"id": "music",
@@ -285,8 +285,8 @@
 				},
 				{
 					"id": "shaft_choice",
-					"do": "Look at the shaft choice after an escape, and say what each shaft costs and gains.",
-					"look_for": "Clear from its three lines alone (robots, alarm, rare components), amber for worse and green for better; the lines read at the panel's distance; pointing highlights a shaft at every preset."
+					"do": "After an escape, say what each offered shaft costs and gains.",
+					"look_for": "Clear from its three lines alone (robots, alarm, rare finds), amber worse, green better; every line reads from the seat, even an outer card's widest at its far end; pointing highlights a shaft at every preset."
 				},
 				{
 					"id": "shaft_cards",
@@ -329,7 +329,7 @@
 				{
 					"id": "fire_debris",
 					"do": "On preset 1, fly near fire and a cave-in.",
-					"look_for": "Untold, you can say which is rubble (a heap of rocks), a door (a framed panel with stripes) and fire (flames): outlined means it blocks you, glowing without a rim means you can fly through and it hurts.",
+					"look_for": "Untold, you can say which is rubble (a heap of rocks), a cave-in (a wall of fallen rock), a door (a framed panel with stripes) and fire (flames). Outlined blocks you; a glow without a rim you fly through and it hurts. No stop at a rock you cannot see.",
 					"action": {"comfort": 1}
 				},
 				{
@@ -380,8 +380,8 @@
 			"steps": [
 				{
 					"id": "skin_pack_switch",
-					"do": "Push a test pack with tools\\push_skin.ps1; in the dev menu, Display, Skin, switch to it; restart the game.",
-					"look_for": "The pack is listed and switches mine walls, cockpit, ship and base at once; the restart keeps it; no seams show."
+					"do": "Push a test pack with tools\\push_skin.ps1; in the dev menu, Display, Skin, switch to it, once in a mine; restart the game.",
+					"look_for": "Listed; switches mine walls, cockpit, ship and base at once; in a mine the view never stands still and the old look stays while the row says \"(loading)\"; the restart keeps it; no seams show."
 				},
 				{
 					"id": "skin_packs_built_in",

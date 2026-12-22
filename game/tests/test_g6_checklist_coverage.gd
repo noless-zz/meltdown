@@ -4,9 +4,10 @@ extends RefCounted
 ## #2214; DEV-6, DEV-7, ARC-4). `OPEN_CHECKS` is every headset check still open
 ## for G6, by source: an item of the Planner's "headset checks" comments on gate
 ## #1304 (3 to 10 Dec, the 1 Dec check for #1645, the 4 Dec evening shaping, and
-## those of 17 and 18 Dec that #2646 names), a check in #2712's tables, or an open
-## `playtest` parent whose parts have merged. Each maps to the step id that
-## covers it, or to "dropped: <reason>". The same table is in the pull request body.
+## those of 17 and 18 Dec that #2646 names), a check in #2712's tables or #2828's
+## list, or an open `playtest` parent whose parts have merged. Each maps to the
+## step id that covers it, or to "dropped: <reason>". The same table is in the
+## pull request body.
 
 const NameCheck := preload("res://tests/name_check.gd")
 const PATH: String = "res://data/checklists/g6.json"
@@ -123,6 +124,12 @@ const OPEN_CHECKS: Dictionary[String, String] = {
 	"#2712: #2771 the five packs in the build, each by name": "skin_packs_built_in",
 	"#2712: #2771 high_vis and calm at speed in a tunnel": "skin_packs_speed",
 	"#2712: #2758 / #734 foveation level 1, then 3 dynamic, a minute each, no flat colour": "foveation",
+	"#2828: #2820 every shaft card line reads from the seat, the widest one's far end too": "shaft_choice",
+	"#2828: #2815 a pack switched in a mine: no freeze, \"(loading)\", old look until on": "skin_pack_switch",
+	"#2828: #2825 no bright ring between the open launch iris's rim and the rock": "exit_iris",
+	"#2828: #2818 the ship never stops against a rock it cannot see": "fire_debris",
+	"#2828: #2823 a cave-in reads as a wall of fallen rock, not a door": "fire_debris",
+	"#2828: #2824 the dock's clamps and cradle": "base_arrival",
 }
 
 ## Steps kept from the 30 Nov list (#1541) under their ids, so marks already
