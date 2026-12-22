@@ -156,6 +156,7 @@ else
 fi
 
 # #2875: the two cases above are what the script's own help promises for -Name.
+# shellcheck disable=SC2016 # PowerShell expands $env:SCRIPT, not bash
 output="$(SCRIPT="$tools/make_skin.ps1" pwsh -NoProfile -NonInteractive -Command \
 	'(Get-Help $env:SCRIPT -Parameter Name).description.Text' 2>&1 | tr -s '[:space:]' ' ')" || true
 if grep -qF 'When left out, the name of the recipe with the same id' <<< "$output" \
