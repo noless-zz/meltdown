@@ -1,6 +1,7 @@
 {
 	"port": 8765,
 	"max_seconds": 600,
+	"grace_seconds": 120,
 	"send_text": "Send to phone",
 	"address_text": "On the phone open {address}",
 	"size_text": "{size}, stops in {left}",

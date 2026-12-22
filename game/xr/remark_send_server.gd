@@ -8,9 +8,12 @@ extends RefCounted
 ## from the phone he sends it on by WhatsApp or mail. No secret, no account and
 ## no outside service (DEV-10).
 ##
-## It answers only while started, for at most `max_seconds` by the caller's
-## clock, and a connection from outside the local network (`is_local`) is closed
-## unanswered. It is polled once a frame and never blocks: a request is read and
+## It takes connections only while started, for at most `max_seconds` by the
+## caller's clock, and a connection from outside the local network (`is_local`)
+## is closed unanswered. At the limit it stops listening, but a download already
+## under way is finished, for up to `grace_seconds` more (#2870): a slow phone
+## on Wi-Fi would otherwise be left with half a zip. `stop` still ends everything
+## at once. It is polled once a frame and never blocks: a request is read and
 ## the file written a slice at a time. It knows nothing of the simulation
 ## (ARC-3, MP-2).
 
@@ -36,12 +39,15 @@ var _tcp: TCPServer = null
 var _file_name: String = ""
 var _file: PackedByteArray = PackedByteArray()
 var _until: float = 0.0
+var _grace: float = 0.0
 var _clients: Array[Dictionary] = []
 
 
 ## Starts answering with the file at `path` on `wanted_port` (0: any free one)
-## until `max_seconds` after `now`. Returns "" or why it could not start.
-func start(path: String, now: float, wanted_port: int, max_seconds: float, bind: String = "*") -> String:
+## until `max_seconds` after `now`, finishing replies under way for up to
+## `grace_seconds` after that. Returns "" or why it could not start.
+func start(path: String, now: float, wanted_port: int, max_seconds: float, grace_seconds: float = 0.0,
+		bind: String = "*") -> String:
 	stop()
 	downloads = 0
 	refused = 0
@@ -56,16 +62,32 @@ func start(path: String, now: float, wanted_port: int, max_seconds: float, bind:
 		return "port %d is in use" % wanted_port
 	port = _tcp.get_local_port()
 	_until = now + max_seconds
+	_grace = maxf(grace_seconds, 0.0)
 	return ""
 
 
+## True while it takes connections or still finishes a download.
 func running() -> bool:
+	return _tcp != null or not _clients.is_empty()
+
+
+## True while it takes new connections: from the start to the time limit.
+func listening() -> bool:
 	return _tcp != null
 
 
-## Whole seconds left to answer, 0 once stopped.
+## Downloads handed over in part and not yet finished.
+func under_way() -> int:
+	var count: int = 0
+	for client: Dictionary in _clients:
+		if not (client["reply"] as PackedByteArray).is_empty():
+			count += 1
+	return count
+
+
+## Whole seconds left to take connections, 0 once it no longer listens.
 func seconds_left(now: float) -> int:
-	return maxi(ceili(_until - now), 0) if running() else 0
+	return maxi(ceili(_until - now), 0) if listening() else 0
 
 
 func file_size() -> int:
@@ -82,14 +104,17 @@ func stop() -> void:
 	_tcp = null
 
 
-## One frame: stops at the time limit, takes new connections and moves each on.
+## One frame: stops listening at the time limit and everything at the limit
+## plus the grace, takes new connections and moves each on.
 func poll(now: float) -> void:
 	if not running():
 		return
-	if now >= _until:
+	if now >= _until + _grace:
 		stop()
 		return
-	while _tcp.is_connection_available():
+	if now >= _until and _tcp != null:
+		_close_listener()
+	while _tcp != null and _tcp.is_connection_available():
 		var peer: StreamPeerTCP = _tcp.take_connection()
 		var host: String = peer.get_connected_host()
 		if not (bool(allowed.call(host)) if allowed.is_valid() else is_local(host)):
@@ -104,6 +129,20 @@ func poll(now: float) -> void:
 			kept.append(client)
 		else:
 			(client["peer"] as StreamPeerTCP).disconnect_from_host()
+	_clients = kept
+
+
+## At the limit: no new connection, and one still asking gets no answer; only
+## replies already being handed over go on.
+func _close_listener() -> void:
+	_tcp.stop()
+	_tcp = null
+	var kept: Array[Dictionary] = []
+	for client: Dictionary in _clients:
+		if (client["reply"] as PackedByteArray).is_empty():
+			(client["peer"] as StreamPeerTCP).disconnect_from_host()
+		else:
+			kept.append(client)
 	_clients = kept
 
 

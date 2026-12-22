@@ -7,7 +7,9 @@ extends RefCounted
 ## - `port`: where the headset answers. Not one a co-op game listens on
 ##   (`test_remark_send` holds this, as `xr/` may not read `net/`), so sending
 ##   never blocks a game and a game never blocks it.
-## - `max_seconds`: the longest the headset answers after "Send to phone".
+## - `max_seconds`: the longest the headset takes connections after "Send to phone".
+## - `grace_seconds`: how much longer a download already under way at that limit
+##   may take to finish (#2870), from 0 to `max_seconds`.
 ## - The texts the page shows: `{address}` is the address to open, `{size}` the
 ##   package's size, `{left}` the time left, `{reason}` why nothing was sent.
 ##
@@ -17,6 +19,7 @@ const DEFAULT_FILE: String = "res://xr/remark_send.json"
 const FALLBACK: Dictionary = {
 	"port": 8765,
 	"max_seconds": 600,
+	"grace_seconds": 120,
 	"send_text": "Send to phone",
 	"address_text": "On the phone open {address}",
 	"size_text": "{size}, stops in {left}",
@@ -34,6 +37,7 @@ const LONGEST_S: int = 600
 
 var port: int = FALLBACK["port"]
 var max_seconds: int = FALLBACK["max_seconds"]
+var grace_seconds: int = FALLBACK["grace_seconds"]
 var texts: Dictionary = FALLBACK.duplicate()
 ## Why the file was not used, or "".
 var error: String = ""
@@ -69,8 +73,13 @@ func _read(path: String) -> String:
 	var longest: int = _whole(data["max_seconds"])
 	if longest < 1 or longest > LONGEST_S:
 		return "%s.max_seconds: a whole number from 1 to %d" % [path, LONGEST_S]
+	# A grace past the limit itself would more than double the promised time.
+	var grace: int = _whole(data["grace_seconds"])
+	if grace < 0 or grace > longest:
+		return "%s.grace_seconds: a whole number from 0 to max_seconds (%d)" % [path, longest]
 	port = wanted_port
 	max_seconds = longest
+	grace_seconds = grace
 	for key: String in FALLBACK:
 		if key.ends_with("_text"):
 			texts[key] = data[key]
