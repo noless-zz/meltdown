@@ -16,9 +16,9 @@ extends RefCounted
 ## the tavern doorway (`HubLogBillboardReading`, the unit tests' measure). The
 ## smallest angle from each is kept as a measurement, and one frame from the
 ## seat looking at the board is saved as `<step id>_seat.png`; the board and its
-## title must not be one flat colour in it (`AcceptanceBoardShot`). Where no
-## picture can be taken (a headless display, or an XR session, where this step
-## has no left-eye mirror) that is said and does not fail the step.
+## title must not be one flat colour in it (`AcceptanceBoardShot`); in an XR
+## session it is the left-eye mirror's (#2791). Where no picture can be taken
+## (a headless display) that is said and does not fail the step.
 
 const CHECK: String = "log_billboard_reading"
 const BOARD_CHECK: GDScript = preload("res://acceptance/checks/log_billboard_check.gd")

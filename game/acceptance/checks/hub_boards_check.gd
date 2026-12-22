@@ -23,8 +23,8 @@ extends RefCounted
 ## eye at the station, looking at its screen settled forward, after a few drawn
 ## frames (#2687): taken in the frame that changed the screen, the words were
 ## missing. In each picture the screen and its title must not be one flat
-## colour (`AcceptanceBoardShot`); where no picture can be taken (a headless
-## display, or an XR session, where this step has no left-eye mirror) that is
+## colour (`AcceptanceBoardShot`); in an XR session they are the left-eye
+## mirror's (#2791). Where no picture can be taken (a headless display) that is
 ## said and does not fail the step.
 ## Telling at a glance what the crew give, how the last runs went and where a
 ## component comes from stays a headset check.
