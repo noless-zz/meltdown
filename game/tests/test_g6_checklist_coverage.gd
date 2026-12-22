@@ -4,8 +4,8 @@ extends RefCounted
 ## #2214; DEV-6, DEV-7, ARC-4). `OPEN_CHECKS` is every headset check still open
 ## for G6, by source: an item of the Planner's "headset checks" comments on gate
 ## #1304 (3 to 10 Dec, the 1 Dec check for #1645, the 4 Dec evening shaping, and
-## those of 17 and 18 Dec that #2646 names), a check in #2712's tables or #2828's
-## list, or an open `playtest` parent whose parts have merged. Each maps to the
+## those of 17 and 18 Dec that #2646 names), a check in #2712's tables, #2828's or
+## #2869's list, or an open `playtest` parent whose parts have merged. Each maps to the
 ## step id that covers it, or to "dropped: <reason>". The same table is in the
 ## pull request body.
 
@@ -130,6 +130,17 @@ const OPEN_CHECKS: Dictionary[String, String] = {
 	"#2828: #2818 the ship never stops against a rock it cannot see": "fire_debris",
 	"#2828: #2823 a cave-in reads as a wall of fallen rock, not a door": "fire_debris",
 	"#2828: #2824 the dock's clamps and cradle": "base_arrival",
+	"#2869: #2841 a remark at the base, seated and walking": "remark_at_base",
+	"#2869: #2841 a remark on the shaft choice": "remark_at_shaft",
+	"#2869: #2850 the Remarks page: list, picture, clip, two-press deletes": "remarks_page",
+	"#2869: #2854 Send to phone: address, download, Downloaded, Back stops it": "remarks_send",
+	"#2869: #2840 the Crew card's rank counts read from the station's place": "station_cards",
+	"#2869: #2859 nothing crosses a used screen's lower rows; pedestals hold the screens": "station_screens",
+	"#2869: #2877 the Workbench used from its left; its shorter bench reads as one": "station_screens",
+	"#2869: #2860 the headlight on a wall stays even while shooting beside point lights": "mine_walls",
+	"#2869: #2846 the shipped packs show their proper names": "skin_pack_switch",
+	"#2869: #2851 a frame step with a shipped pack on, its cost read in the device run": "device_run",
+	"#2869: #2865 the base pictures come from the headset too": "device_run",
 }
 
 ## Steps kept from the 30 Nov list (#1541) under their ids, so marks already
@@ -240,15 +251,19 @@ func test_the_steps_for_the_remark_and_the_render_scale_are_there() -> String:
 	return ""
 
 
-## The packs in the build are asked by name (#2712), so a pack added or renamed
-## later shows here as a step to update.
+## The packs in the build are asked by the name Display → Skin shows (#2712,
+## #2787), so a pack added or renamed later shows here as a step to update.
 func test_the_built_in_packs_are_asked_by_name() -> String:
 	var step: ChecklistStep = _g6().step("skin_packs_built_in")
 	if step == null:
 		return "g6.json has no skin_packs_built_in step"
 	for id: String in DirAccess.get_directories_at("res://data/skins"):
-		if id != "default" and not step.do_text.contains(id):
-			return "skin_packs_built_in does not name the pack %s" % id
+		if id == "default":
+			continue
+		var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/skins/%s/skin.json" % id))
+		var shown: String = str(manifest.get("name", "")) if manifest is Dictionary else ""
+		if shown == "" or not step.do_text.contains(shown):
+			return "skin_packs_built_in does not name the pack %s (\"%s\")" % [id, shown]
 	return ""
 
 
