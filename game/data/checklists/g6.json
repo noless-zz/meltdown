@@ -14,6 +14,24 @@
 					"remarks": ["unclear", "too quiet", "broken"]
 				},
 				{
+					"id": "remark_at_base",
+					"do": "At the base, hold both stick clicks, speak, let go: once in the seat, once walking (presets 2 to 4).",
+					"look_for": "A red dot shows low on the left each time; nothing opens, moves or is picked; dev menu, Remarks then lists both.",
+					"remarks": ["unclear", "looks wrong", "broken"]
+				},
+				{
+					"id": "remarks_send",
+					"do": "Dev menu, Remarks, Send to phone; on the phone, on the same Wi-Fi, open the address shown. Then press Back.",
+					"look_for": "The address reads and is easy to type; one zip downloads, its clips and pictures open; the page says Downloaded; after Back the address no longer answers.",
+					"remarks": ["unclear", "looks wrong", "broken"]
+				},
+				{
+					"id": "remarks_page",
+					"do": "With the remarks safe on the phone: dev menu, Remarks, choose one; delete it; back in the list, Delete all.",
+					"look_for": "Its picture shows beside the words and its clip plays, in your voice; Delete and Delete all each take two presses, and the list then shows what is left.",
+					"remarks": ["unclear", "too quiet", "broken"]
+				},
+				{
 					"id": "base_arrival",
 					"do": "Arrive at the base from a run, on preset 1 and on a walking preset (2 to 4).",
 					"look_for": "It reads as docking in the carrier's bay: clamps close on the ship, doors seal the port, then the room. No blip, no second fade, no stations scanned through; you stay where you arrived until you move."
@@ -42,8 +60,14 @@
 				{
 					"id": "station_cards",
 					"do": "Read Workbench, Fitting, Parts Locker, Crew and the Logbook billboard, then look at the miners.",
-					"look_for": "One layout on every station: a big picture, a short caption, the item's card always in one place; Crew as figures with role icons, Logbook as gauges. Miners' jobs told apart by uniform and badge.",
+					"look_for": "One layout everywhere: big picture, short caption, item card in one place; Crew as figures with role icons, its rank counts read from the station; Logbook as gauges. Miners' jobs told by uniform and badge.",
 					"remarks": ["unclear", "too small", "looks wrong", "broken"]
+				},
+				{
+					"id": "station_screens",
+					"do": "Take Crew, Workbench, Fitting Bay and Co-op into use; on presets 2 to 4, the Workbench also from a step to its left.",
+					"look_for": "No line, edge or bench end crosses a screen's lower rows, also as it comes forward; the pedestals look like they hold the screens; the bench still reads as one.",
+					"remarks": ["unclear", "looks wrong", "broken"]
 				},
 				{
 					"id": "crew_station_sign",
@@ -159,8 +183,8 @@
 			"steps": [
 				{
 					"id": "mine_walls",
-					"do": "Fly seed #31 through a tunnel and a room with the headlight on, then off.",
-					"look_for": "Worn rock and metal, not flat grey; the middle of a wall face reads as a surface before an edge comes into view; veins look like rock, not map lines; nothing shimmers at a distance.",
+					"do": "Fly seed #31 through a tunnel and a room with the headlight on, then off; with it on, shoot near lamps.",
+					"look_for": "Worn rock and metal, not flat grey; mid-wall reads as a surface before an edge shows; veins look like rock, not map lines; no shimmer far off; shooting never dims the headlight on a wall.",
 					"action": {"seed": 31}
 				},
 				{
@@ -289,6 +313,12 @@
 					"look_for": "Clear from its three lines alone (robots, alarm, rare finds), amber worse, green better; every line reads from the seat, even an outer card's widest at its far end; pointing highlights a shaft at every preset."
 				},
 				{
+					"id": "remark_at_shaft",
+					"do": "On the shaft choice after an escape, hold both stick clicks, speak, let go.",
+					"look_for": "A red dot shows low on the left; no shaft is picked and the pointed card stays; dev menu, Remarks lists it.",
+					"remarks": ["unclear", "looks wrong", "broken"]
+				},
+				{
 					"id": "shaft_cards",
 					"do": "At the shaft choice on preset 2, 3 or 4, point at each card in turn; another time, look on preset 1.",
 					"look_for": "The pointed card's picture moves and helps tell the shafts apart without drawing the eye from the lines; its name reads cleanly on one line. On preset 1 nothing moves."
@@ -381,17 +411,17 @@
 				{
 					"id": "skin_pack_switch",
 					"do": "Push a test pack with tools\\push_skin.ps1; in the dev menu, Display, Skin, switch to it, once in a mine; restart the game.",
-					"look_for": "Listed; switches mine walls, cockpit, ship and base at once; in a mine the view never stands still and the old look stays while the row says \"(loading)\"; the restart keeps it; no seams show."
+					"look_for": "Listed, built-in packs by proper names; switches mine walls, cockpit, ship and base at once; in a mine the view never freezes, the old look on while the row says \"(loading)\"; a restart keeps it; no seams."
 				},
 				{
 					"id": "skin_packs_built_in",
-					"do": "In the dev menu, Display, Skin, switch through the five packs in the build: winter_holiday, future, retro, high_vis and calm.",
+					"do": "In the dev menu, Display, Skin, switch through the five packs in the build: Winter holiday, Future, Retro, High vis and Calm.",
 					"look_for": "All five are listed; each has a look of its own on mine, cockpit, ship and base; hazards, pickups and robots stay easy to read."
 				},
 				{
 					"id": "skin_packs_speed",
-					"do": "Fly a tunnel at full speed with high_vis on, then with calm.",
-					"look_for": "Walls and openings read in time at speed; nothing flickers or shimmers past; say whether calm is easier on the eyes, and whether each is worth keeping."
+					"do": "Fly a tunnel at full speed with High vis on, then with Calm.",
+					"look_for": "Walls and openings read in time at speed; nothing flickers or shimmers past; say whether Calm is easier on the eyes, and whether each is worth keeping."
 				},
 				{
 					"id": "skin_base",
