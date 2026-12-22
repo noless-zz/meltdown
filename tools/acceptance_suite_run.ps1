@@ -14,15 +14,14 @@ function Invoke-HeadsetSuite {
 
 	try {
 		Invoke-Device @('shell', 'settings', 'put', 'global', 'stay_on_while_plugged_in', '7') | Out-Null
-		Invoke-Device @('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP') | Out-Null
-		# The proximity sensor would blank the display with nobody wearing the headset.
-		Invoke-Device @('shell', 'am', 'broadcast', '-a', 'com.oculus.vrpowermanager.prox_close') | Out-Null
+		Send-HeadsetWake
 		Start-Sleep -Seconds $WakeSeconds
 
-		# A locked or sleeping headset never lets the game run (#599): skip, do not hang.
-		$lock = Get-HeadsetLockReason
-		if ($lock) {
-			Stop-Run 'skipped' "Nothing ran: $lock. $lockAdvice"
+		# A locked or sleeping headset never lets the game run (#599): skip, do not hang,
+		# unless -UnlockWaitSeconds says the owner is there to unlock it (#2858).
+		$unlock = Wait-HeadsetUnlock -WaitSeconds $UnlockWaitSeconds -PollSeconds $PollSeconds -WakeSeconds $WakeSeconds
+		if ($unlock.Lock) {
+			Stop-Run 'skipped' "Nothing ran: $(Format-UnlockSkip $unlock). $lockAdvice"
 		}
 
 		# 5. Start the game with the acceptance extra, the log cleared and streamed

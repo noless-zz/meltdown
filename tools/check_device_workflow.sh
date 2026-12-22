@@ -7,7 +7,8 @@
 # tools/ parses. Also #1517:
 # the workflow sets no wait in seconds, since the scripts work theirs out from
 # the suites asked for (acceptance_wait.ps1), and both jobs on the PC share
-# one time limit, 300 minutes for the nightly run.
+# one time limit, 300 minutes for the nightly run. And no step waits for somebody to
+# unlock the headset, since the weekly run has nobody there (#2858).
 # Usage: tools/check_device_workflow.sh [workflow file]
 set -euo pipefail
 
@@ -15,6 +16,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 workflow="${1:-$root/.github/workflows/device-acceptance.yml}"
 
 python3 - "$workflow" <<'PY'
+import re
 import sys
 
 import yaml
@@ -65,6 +67,13 @@ for name, job in workflow.get("jobs", {}).items():
                 "job %s passes -TimeoutSeconds in step '%s'; the script works its wait out from the suites"
                 % (name, step.get("name", "?"))
             )
+        # Anything but a plain 0, a variable included, could make the run wait.
+        for value in re.findall(r"-unlockwaitseconds[\s:=]*(\S*)", str(step.get("run", "")).lower()):
+            if value != "0":
+                problems.append(
+                    "job %s passes -UnlockWaitSeconds %s in step '%s'; nobody is there to unlock the headset"
+                    % (name, value, step.get("name", "?"))
+                )
     runs_on = job.get("runs-on")
     if "self-hosted" in (runs_on if isinstance(runs_on, list) else [runs_on]):
         pc_limits[name] = str(job.get("timeout-minutes", ""))
