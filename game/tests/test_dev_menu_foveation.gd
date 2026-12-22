@@ -30,7 +30,7 @@ static func _line(menu: DevMenu) -> String:
 ## A wiring whose foveation switch runs on `runtime` (none for the flat build).
 static func _wiring(chosen: FoveationSwitch, runtime: RefCounted) -> DevMenuWiring:
 	if runtime != null:
-		chosen.begin(runtime)
+		chosen.begin(runtime, runtime)
 	var wiring: DevMenuWiring = DevMenuWiring.new(null, ThumbstickMapping.new(), null, null, null, chosen)
 	wiring.attach(null, null, null, Callable(), null, null)
 	return wiring
@@ -102,7 +102,7 @@ func test_choosing_applies_at_once_through_the_switch_with_a_menu_line() -> Stri
 		wiring.menu.free()
 		return "the interface holds level %s dynamic %s" % [
 			runtime.get("foveation_level"), runtime.get("foveation_dynamic")]
-	var expected: String = FoveationSwitch.format_line(2, true, FoveationSwitch.SOURCE_MENU)
+	var expected: String = FoveationSwitch.format_line(2, true, FoveationSwitch.SOURCE_MENU, "xr")
 	if chosen.lines.is_empty() or chosen.lines[-1] != expected:
 		wiring.menu.free()
 		return "the last line was %s, expected %s" % [chosen.lines, expected]
@@ -146,13 +146,13 @@ func test_nothing_is_saved_so_the_next_launch_starts_off_or_with_its_switch() ->
 		return "choosing wrote a file: %s -> %s" % [before, DirAccess.get_files_at("user://")]
 	var next_launch: FoveationSwitch = FoveationSwitch.parse(NONE, "", "")
 	var next_runtime: RefCounted = FakeRuntime.new(0, false)
-	next_launch.begin(next_runtime)
+	next_launch.begin(next_runtime, next_runtime)
 	if next_launch.is_switched() or next_runtime.writes.size() != 0 \
 			or not next_launch.lines[0].contains("\"source\":\"default\""):
 		return "the next launch applied %s and printed %s" % [next_runtime.writes, next_launch.lines]
 	var with_switch: FoveationSwitch = FoveationSwitch.parse(PackedStringArray(["--foveation=1"]), "", "")
 	var switch_runtime: RefCounted = FakeRuntime.new(0, false)
-	with_switch.begin(switch_runtime)
+	with_switch.begin(switch_runtime, switch_runtime)
 	return "" if switch_runtime.get("foveation_level") == 1 \
 		else "the launch switch gave level %s" % switch_runtime.get("foveation_level")
 
@@ -208,7 +208,8 @@ func test_changing_foveation_mid_flight_leaves_the_state_hash_unchanged() -> Str
 	plain.free()
 	var main: Node = _main()
 	var chosen: FoveationSwitch = main.get("foveation")
-	chosen.begin(FakeRuntime.new(0, false))
+	var runtime: RefCounted = FakeRuntime.new(0, false)
+	chosen.begin(runtime, runtime)
 	var dev_menu: DevMenuWiring = main.get("dev_menu")
 	var wired: bool = (dev_menu.entry_for(DevMenuSpec.KIND_FOVEATION) as DevMenuFoveation).switch == chosen
 	_fly(main, 30)

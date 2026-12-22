@@ -3,6 +3,13 @@
 	"by_name_only": true,
 	"steps": [
 		{
+			"id": "foveation_mode",
+			"checks": [
+				"xr_session",
+				"foveation_mode"
+			]
+		},
+		{
 			"id": "view_not_flat",
 			"checks": [
 				"view_not_flat"
