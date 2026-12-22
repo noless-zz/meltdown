@@ -3,9 +3,11 @@ extends RefCounted
 ## Stands in for `OpenXRInterface` in the foveation switch tests (#738): the
 ## members `FoveationSwitch` uses, with every write recorded. It can stand in
 ## for the headset's viewport as well (#2758), so one list holds the order.
-## Not a test file, so the runner does not load it.
+## With `mode_stuck` its mode never changes, as on a viewport that refuses it
+## (#2792). Not a test file, so the runner does not load it.
 
 var writes: Array[String] = []
+var mode_stuck: bool = false
 var foveation_level: int = 0:
 	set(value):
 		writes.append("level=%d" % value)
@@ -25,7 +27,8 @@ var render_target_size_multiplier: float = 1.0:
 var vrs_mode: int = Viewport.VRS_DISABLED:
 	set(value):
 		writes.append("vrs=%d" % value)
-		vrs_mode = value
+		if not mode_stuck:
+			vrs_mode = value
 
 
 func _init(p_level: int = 0, p_dynamic: bool = false) -> void:

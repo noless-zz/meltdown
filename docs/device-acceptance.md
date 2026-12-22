@@ -237,9 +237,9 @@ powershell -ExecutionPolicy Bypass -File tools\foveation_sweep.ps1
 ```
 
 Leave the headset on its charger, unlocked, as for an unattended run. The sweep runs the
-`foveation` suite (m1's test-tunnel steps `view_not_flat` and `frame_budget`, with the same
-checks and limits) once per setting, in order: off; levels 1, 2 and 3 with dynamic off; level 1
-with dynamic on. Each run is `tools/device_acceptance.ps1 -Suite foveation -Foveation <level>
+`foveation` suite (`foveation_mode`, then m1's test-tunnel steps `view_not_flat` and
+`frame_budget`, with the same checks and limits) once per setting, in order: off; levels 1, 2
+and 3 with dynamic off; level 1 with dynamic on. Each run is `tools/device_acceptance.ps1 -Suite foveation -Foveation <level>
 -FoveationDynamic on|off`, which passes the setting to the game as the intent extras
 `meltdown_foveation` and `meltdown_foveation_dynamic` (#738). Once a fixed level fails
 `view_not_flat`, the higher fixed levels are not tried and the sweep goes on to the dynamic
@@ -256,9 +256,12 @@ first run.
 
 Each `MELTDOWN_FOVEATION` line also says whether the viewport draws with the density map
 (`vrs`: `xr` while a level is on, else `off`) and whether subsampled images are on
-(`subsampled`, read back; always false at level 0). They are off in the project (#2758). The
-intent extra `meltdown_foveation_subsampled` with `on` turns them on for one launch; the sweep
-does not pass it. While a level is on, the render scale stays at 1.0.
+(`subsampled`, read back; always false at level 0). A level whose `vrs` cannot be set to `xr` is
+refused (#2792): the line then reads level 0 and says why in `refused`. The suite's first step,
+`foveation_mode`, fails on a refused level, and on any level above 0 in use without `xr`, naming
+both values; the sweep still goes on to the next setting. Subsampled images are off in the
+project (#2758). The intent extra `meltdown_foveation_subsampled` with `on` turns them on for one
+launch; the sweep does not pass it. While a level is on, the render scale stays at 1.0.
 
 The `foveation` suite is marked `by_name_only`, so `all` and `nightly` leave it out. The
 default setting is the owner's choice from the table, recorded in a decision record (#734).
