@@ -25,7 +25,8 @@ The folder holding the slot images.
 The pack's id, also its folder name: letters, digits, _ and - only.
 
 .PARAMETER Name
-The name shown in the dev menu; the id when left out.
+The name shown in the dev menu. When left out, the name of the recipe with the
+same id (tools\skin_recipes), or the id when there is no such recipe.
 
 .PARAMETER Source
 Where the images came from (written into each slot's "source").
