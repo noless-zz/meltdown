@@ -48,12 +48,22 @@ static var mirror: AcceptanceEyeMirror = null
 static var mirror_reason: String = ""
 ## Set once the main viewport's own sources were all blank in this step.
 static var main_blank: bool = false
+## Whether the step judges frame times: then no check may start the mirror (#2791).
+static var frame_timed: bool = false
 
 
 ## Starts the mirror for a step that reads the picture, on a drawn XR view.
 static func begin_step(step: AcceptanceStep) -> void:
 	end_step()
-	if not AcceptanceEyeMirror.wanted(step) or DisplayServer.get_name() == "headless":
+	frame_timed = AcceptanceEyeMirror.measures_frame_times(step)
+	if AcceptanceEyeMirror.wanted(step):
+		start_mirror()
+
+
+## Starts the step's mirror now, on a drawn XR view, or notes why there is none.
+## A check that photographs what it built asks for it late (`AcceptanceScreenshots.mirror_for_pictures`).
+static func start_mirror() -> void:
+	if DisplayServer.get_name() == "headless" or (mirror != null and is_instance_valid(mirror)):
 		return
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var started: Variant = AcceptanceEyeMirror.start(tree.root if tree != null else null, XRServer.primary_interface)
@@ -71,6 +81,7 @@ static func end_step() -> void:
 	mirror = null
 	mirror_reason = ""
 	main_blank = false
+	frame_timed = false
 
 
 ## For a check that poses the renderer's camera directly before `force_draw`:

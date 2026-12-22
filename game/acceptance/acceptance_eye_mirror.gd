@@ -15,7 +15,9 @@ extends SubViewport
 ## show in it. Its source name says so in every message that reads it.
 ##
 ## Cost stays inside the step: the runner starts it only for a step that lists
-## a picture-reading check (`wanted`) and frees it when the step ends. It is
+## a picture-reading check (`wanted`), or a check starts it when it opens the base
+## to photograph it (`AcceptanceDrawnBase`, #2791), and it is freed when the step
+## ends. A step that times frames never gets it (`FRAME_TIME_CHECKS`). It is
 ## drawn every frame while it lives, so a check that holds something in view
 ## for one drawn frame reads that frame. Its draw time is measured with
 ## Godot's viewport timers and handed out with each image (`cost`).
@@ -27,9 +29,16 @@ const SOURCE: String = "left-eye mirror camera (a second camera at the left eye,
 ## Half the Quest 3's eye width: enough for the samplers, a quarter of the pixels.
 const WIDTH_PX: int = 840
 ## The checks that read the eye image; a step listing one gets the mirror.
+## A check that photographs the base it opened (`AcceptanceDrawnBase`) is not
+## listed: it asks for the mirror itself once the base is open (#2791).
 const PICTURE_CHECKS: Array[String] = ["view_not_flat", "view_not_magnified", "guide_lights_drawn",
 	"guide_lights_brighter", "wall_centres", "wall_calm", "gate_lip", "hazards_look", "log_billboard",
 	"headlight_far_lights"]
+## The checks whose verdict is frame times (#2791): the mirror is a second draw
+## of the scene each frame, so a step listing one never gets it, whatever else
+## the step lists.
+const FRAME_TIME_CHECKS: Array[String] = ["frame_budget", "base_station_frames", "level_load", "coop_host",
+	"coop_soak"]
 ## Image meta keys for the cost of the picture handed out.
 const META_COST: String = "mirror_cost"
 
@@ -39,11 +48,21 @@ var drawn_frames: int = 0
 var _camera: Camera3D = null
 
 
-## Whether `step` lists a check that reads the eye image.
+## Whether `step` lists a check that reads the eye image, and none that times frames.
 static func wanted(step: AcceptanceStep) -> bool:
-	if step == null:
+	if step == null or measures_frame_times(step):
 		return false
 	for check: String in PICTURE_CHECKS:
+		if step.has_check(check):
+			return true
+	return false
+
+
+## Whether `step` lists a check whose verdict is frame times.
+static func measures_frame_times(step: AcceptanceStep) -> bool:
+	if step == null:
+		return false
+	for check: String in FRAME_TIME_CHECKS:
 		if step.has_check(check):
 			return true
 	return false

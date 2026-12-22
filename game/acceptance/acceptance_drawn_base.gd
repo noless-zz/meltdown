@@ -24,6 +24,12 @@ extends RefCounted
 ## needs no judging of its own: `judge` is its verdict (#2717).
 ## The base closes and the scratch files go as the step ends, timed out or not.
 ##
+## Opening asks for the left-eye mirror (`AcceptanceScreenshots.mirror_for_pictures`),
+## so in an XR session the pictures are the eye's and not the blank main viewport's
+## (#2791). It is drawn from then until the step ends, not while the replay flies,
+## and never in a step that times frames. A new check that uses this gets it
+## without being listed anywhere.
+##
 ## A check that photographs something else that changes between two pictures (the
 ## shaft panel, the end screens) starts with `begin`, which opens no base (#2728).
 
@@ -43,6 +49,9 @@ var measured: Dictionary = {}
 var unjudged: String = ""
 ## What a step that passes says, set by the check's steps.
 var summary: String = ""
+## Whether its pictures are taken through the left-eye mirror in an XR session:
+## false only in a step that times frames, where none is drawn (#2791).
+var mirrored: bool = false
 
 
 ## Opens the base on the flown run with scratch files and waits out the
@@ -60,6 +69,7 @@ static func open(check: String, p_runner: AcceptanceRunner, frames: AcceptanceFr
 static func begin(check: String, p_runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> AcceptanceDrawnBase:
 	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.new()
 	base.runner = p_runner
+	base.mirrored = p_runner.screenshots.mirror_for_pictures()
 	frames.results[check] = base
 	if not p_runner.flown():
 		base.problem = "no replay was flown"
