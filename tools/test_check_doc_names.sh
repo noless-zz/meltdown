@@ -2,9 +2,10 @@
 # Checks tools/check_doc_names.sh (#2240) on scratch files: a banned word fails
 # and is named with its line, also inside snake_case and CamelCase names, while
 # a longer word that starts with one ("Guided") passes. Then runs it over
-# docs/look-feel-benchmark.md and checks that file's shape: all eight
-# qualities, each with a target, requirement IDs or "needs a requirements
-# change", a gap line and a Quest 3 line, and at most eight first slices.
+# docs/skins.md (#2875) and docs/look-feel-benchmark.md, and checks the
+# benchmark's shape: all eight qualities, each with a target, requirement IDs
+# or "needs a requirements change", a gap line and a Quest 3 line, and at most
+# eight first slices.
 # Usage: tools/test_check_doc_names.sh
 set -euo pipefail
 
@@ -48,9 +49,11 @@ if "$script" >/dev/null 2>&1; then
 	fail "passed with no file given"
 fi
 
-if ! "$script" "$doc"; then
-	fail "docs/look-feel-benchmark.md has a banned word"
-fi
+for checked in docs/look-feel-benchmark.md docs/skins.md; do
+	if ! "$script" "$root/$checked"; then
+		fail "$checked has a banned word"
+	fi
+done
 
 # The shape of the benchmark (#2240, acceptance criterion 3).
 for quality in 1 2 3 4 5 6 7 8; do
