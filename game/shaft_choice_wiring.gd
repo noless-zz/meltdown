@@ -163,7 +163,7 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 		if kind != "" and run != null:
 			taken = RunLevelEnd.suspend(run) if kind == RunSuspend.ROW_KIND else run.choose(kind)
 	if not taken and run != null and run.chosen_elsewhere():
-		taken = true  # A co-op host chose for the team (#2391): this panel closes as on a confirm.
+		taken = true  # Another co-op player's pick was taken (#2391, #2700): this panel closes as on a confirm.
 	if not taken and panel != null:
 		panel.transform = head_point
 		if not paused:

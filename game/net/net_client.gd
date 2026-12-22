@@ -206,6 +206,15 @@ func speak(opus: PackedByteArray) -> bool:
 
 
 ## Closes the connection.
+## Sends this player's shaft pick to the host (#2700); false when it cannot.
+func send_shaft_pick(level_index: int, kind: String) -> bool:
+	var bytes: PackedByteArray = NetSessionMessages.encode_shaft_pick(level_index, kind)
+	if bytes.is_empty() or _host == null or disconnected:
+		return false
+	_send(bytes)
+	return true
+
+
 func stop() -> void:
 	if _connection == null:
 		return

@@ -16,11 +16,21 @@ extends RefCounted
 ## this pilot, who goes home, rather than flying a level the others do not.
 
 
-## Joiner: takes the host's next-level message into `flight`'s run once the
-## run waits for the choice. Call once per frame; it acts once.
+## Call once per frame for the flight flown now. On the host it takes the
+## first valid joiner pick (#2700); on a joiner it sends this player's pick to
+## the host, then takes the host's next-level message into `flight`'s run once
+## the run waits for the choice, acting once.
 static func follow(flight: CoopFlight) -> void:
 	var run: CoopRun = flight.coop_run
-	if flight.is_host() or run == null or flight.next_port >= 0 or flight.end_reason != "":
+	if run == null or flight.end_reason != "" or flight.coop == null:
+		return
+	if flight.is_host():
+		_take_joiner_picks(run, flight.coop.host)
+		return
+	if run.requested != run.requested_sent and flight.coop.client != null \
+			and flight.coop.client.send_shaft_pick(run.state.level_index, run.requested):
+		run.requested_sent = run.requested  # #2700: the host takes the first valid pick.
+	if flight.next_port >= 0:
 		return
 	if flight.coop == null or flight.coop.client == null or not run.awaits_choice():
 		return
@@ -38,6 +48,22 @@ static func follow(flight: CoopFlight) -> void:
 
 
 ## The flight of the run's next level, once its shaft is chosen (and, on a
+## Host: takes the first valid joiner pick once this host's choice is open
+## (decision record 0019); picks made earlier wait, stale ones are dropped.
+static func _take_joiner_picks(run: CoopRun, host: NetHost) -> void:
+	if host == null or host.shaft_picks.is_empty():
+		return
+	if run.chose != "":
+		host.shaft_picks.clear()
+		return
+	if not run.awaits_choice():
+		return
+	for pick: Dictionary in host.shaft_picks:
+		if run.take_pick(int(pick["ship"]), int(pick["level_index"]), str(pick["kind"])):
+			break
+	host.shaft_picks.clear()
+
+
 ## joiner, the host's game for it is known); null before or without a run.
 static func of(flight: CoopFlight) -> CoopFlight:
 	var run: CoopRun = flight.coop_run
