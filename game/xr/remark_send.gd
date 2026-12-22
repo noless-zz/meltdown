@@ -10,7 +10,8 @@ extends RefCounted
 ##
 ## With no local network address (no Wi-Fi) it says so and starts nothing, not
 ## even the package. It answers until `stop` (the page closing or Back) or the
-## rules' time limit by the caller's clock. It reads the remarks folder only and
+## rules' time limit by the caller's clock; a download under way at the limit is
+## finished within the rules' grace, while the page already says time is up. It reads the remarks folder only and
 ## knows nothing of the simulation (ARC-3, MP-2).
 
 var rules: RemarkSendRules
@@ -48,7 +49,7 @@ func start(store: RemarkStore, build: String, now: float) -> bool:
 		problem = rules.text("failed_text").replace("{reason}", package.reason)
 		host = ""
 		return false
-	var failure: String = server.start(path, now, rules.port, rules.max_seconds)
+	var failure: String = server.start(path, now, rules.port, rules.max_seconds, rules.grace_seconds)
 	if failure != "":
 		problem = rules.text("failed_text").replace("{reason}", failure)
 		host = ""
@@ -83,7 +84,7 @@ func lines(now: float) -> Array[String]:
 		return shown
 	if not started:
 		return shown
-	if sending():
+	if server.listening():
 		shown.append(rules.text("address_text").replace("{address}", address()))
 		shown.append(rules.text("size_text").replace("{size}", size_text(server.file_size()))
 				.replace("{left}", clock_text(server.seconds_left(now))))
