@@ -11,7 +11,8 @@ extends RefCounted
 ## as they do for a hosted game. Lobby mutes go to the voice inbox by ship.
 ##
 ## A co-op launch from the base flies a run together (#2391, RUN-1, MP-1):
-## every peer holds the same `CoopRun`, the host chooses each next shaft, and
+## every peer holds the same `CoopRun`, any player picks each next shaft and
+## the host takes the first pick (decision record 0019, #2700), and
 ## `next_flight` is the flight of the level it leads to. The host opens that
 ## level's game and hands its players on from the old one (`CoopHandoff`); a
 ## joiner follows the host's next-level message (`follow_host`).
@@ -29,7 +30,7 @@ const START_WAIT_MSEC: int = 20000
 ## game and the joiner reads that instead of its own timeout.
 const JOINER_EXTRA_WAIT_MSEC: int = 5000
 ## How long the host waits for every player to reach a run's next level: a
-## teammate may still be on the escape screen when the host chooses (#2391).
+## teammate may still be on the escape screen when the shaft is chosen (#2391).
 const NEXT_WAIT_MSEC: int = 120000
 
 ## The host's open lobby; null on a joiner.

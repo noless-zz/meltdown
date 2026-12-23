@@ -104,8 +104,8 @@
 			"steps": [
 				{
 					"id": "level_end",
-					"do": "Fly the co-op run's first level until one ship escapes, after picking up components and rescuing a miner. The host picks a shaft on the panel. Fly on until the run ends or every ship is lost.",
-					"look_for": "The level ends for everyone when one ship escapes. Every headset sees the same shafts, only the host's pick counts, and everyone flies the next level together, deeper each time and never the same level again. After the last level, or when every ship is lost, each headset returns to its own base, and each pilot's own run gains what the crew carried out and the miners the escaped ships carry."
+					"do": "Fly the co-op run's first level until one ship escapes, after picking up components and rescuing a miner. A joiner picks the first shaft on the panel, the host the next. Fly on until the run ends or every ship is lost.",
+					"look_for": "The level ends for everyone when one ship escapes. Every headset sees the same shafts, the first pick from any headset counts and closes every panel, and everyone flies the next level together, deeper each time and never the same level again. After the last level, or when every ship is lost, each headset returns to its own base, and each pilot's own run gains what the crew carried out and the miners the escaped ships carry."
 				},
 				{
 					"id": "host_lost",

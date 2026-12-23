@@ -81,6 +81,7 @@ As requirements section 8 says:
 4. **Each player flies their own fitted ship** from their own profile (record 0008 left this
    open). Crew and unlocks earned are saved to every participant's profile (COOP-5).
 5. **The host chooses the shaft;** the others see the same offer and the choice.
+   *Replaced by decision record 0019 (#2700): any player may pick, and the host takes the first valid pick.*
 6. **Versus and deathmatch (#2275) are not M5.** They need new MP requirements after G5.
 
 ## Why

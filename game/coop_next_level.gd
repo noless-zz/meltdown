@@ -4,8 +4,9 @@ extends RefCounted
 ## The step from one level of a co-op run to the next (#2391, RUN-1, MP-1,
 ## MP-2), split out of `CoopFlight` to keep it under 300 lines. Every peer's
 ## `CoopRun` is the same, so after an escape every peer offers the same shafts;
-## the host's confirm takes one, and the flight of the level it leads to is
-## built here on every peer from the run, never from a client's own pick.
+## the host takes the first valid pick from any player (decision record 0019,
+## #2700), and the flight of the level it leads to is built here on every peer
+## from the host's choice, never from a client's own panel.
 ##
 ## Host: the next flight hosts the chosen level and takes over the game of
 ## the level before (`CoopFlight.previous`), which hands the players on
@@ -16,11 +17,21 @@ extends RefCounted
 ## this pilot, who goes home, rather than flying a level the others do not.
 
 
-## Joiner: takes the host's next-level message into `flight`'s run once the
-## run waits for the choice. Call once per frame; it acts once.
+## Call once per frame for the flight flown now. On the host it takes the
+## first valid joiner pick (#2700); on a joiner it sends this player's pick to
+## the host, then takes the host's next-level message into `flight`'s run once
+## the run waits for the choice, acting once.
 static func follow(flight: CoopFlight) -> void:
 	var run: CoopRun = flight.coop_run
-	if flight.is_host() or run == null or flight.next_port >= 0 or flight.end_reason != "":
+	if run == null or flight.end_reason != "" or flight.coop == null:
+		return
+	if flight.is_host():
+		_take_joiner_picks(run, flight.coop.host)
+		return
+	if run.requested != run.requested_sent and flight.coop.client != null \
+			and flight.coop.client.send_shaft_pick(run.state.level_index, run.requested):
+		run.requested_sent = run.requested  # #2700: the host takes the first valid pick.
+	if flight.next_port >= 0:
 		return
 	if flight.coop == null or flight.coop.client == null or not run.awaits_choice():
 		return
@@ -35,6 +46,22 @@ static func follow(flight: CoopFlight) -> void:
 		flight.end_reason = "the run went out of step with the host: %s" % problem
 		return
 	flight.next_port = int(message["port"])
+
+
+## Host: takes the first valid joiner pick once this host's choice is open
+## (decision record 0019); picks made earlier wait, stale ones are dropped.
+static func _take_joiner_picks(run: CoopRun, host: NetHost) -> void:
+	if host == null or host.shaft_picks.is_empty():
+		return
+	if run.chose != "":
+		host.shaft_picks.clear()
+		return
+	if not run.awaits_choice():
+		return
+	for pick: Dictionary in host.shaft_picks:
+		if run.take_pick(int(pick["ship"]), int(pick["level_index"]), str(pick["kind"])):
+			break
+	host.shaft_picks.clear()
 
 
 ## The flight of the run's next level, once its shaft is chosen (and, on a
