@@ -85,6 +85,25 @@ func test_restoring_brings_back_every_hashed_part() -> String:
 	return ""
 
 
+func test_writing_to_a_copy_never_reaches_the_original() -> String:
+	var flight: Flight = _flight()
+	var sim: Sim = flight.sim
+	flight.fly(300)
+	var saved: int = sim.state_hash()
+	var changes: Dictionary[String, Callable] = _changes()
+	for name: String in changes:
+		var copy: Sim = Sim.new()
+		SimSnapshot.copy(sim, copy)
+		if copy.state_hash() != saved:
+			return "the copy's hash differs before anything was written"
+		changes[name].call(copy)
+		if copy.state_hash() == saved:
+			return "changing %s did not change the copy's hash, so the check is empty" % name
+		if sim.state_hash() != saved:
+			return "changing %s in the copy changed the original" % name
+	return ""
+
+
 ## One change to each part `SimHash` covers.
 func _changes() -> Dictionary[String, Callable]:
 	return {
