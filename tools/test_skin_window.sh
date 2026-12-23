@@ -35,8 +35,8 @@ check() {
 	if [ "$status" -eq 0 ]; then pass "$label"; else fail "$label"; fi
 }
 
-cp -r "$tools/../game/data/skin_prompts" "$work/prompts"
-cp -r "$tools/skin_recipes" "$work/recipes"
+cp -R "$tools/../game/data/skin_prompts" "$work/prompts"
+cp -R "$tools/skin_recipes" "$work/recipes"
 
 check "saving a prompt changes only the ## Prompt block, LF and CRLF, and read_prompt reads it back" <<'PY'
 import os, sys

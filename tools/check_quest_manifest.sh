@@ -45,7 +45,7 @@ if [ -z "$devices" ]; then
 	exit 1
 fi
 echo "com.oculus.supportedDevices = $devices"
-if ! echo "|$devices|" | grep -q '|quest3|'; then
+if ! grep -q '|quest3|' <<< "|$devices|"; then
 	echo "::error::com.oculus.supportedDevices does not list quest3" >&2
 	exit 1
 fi

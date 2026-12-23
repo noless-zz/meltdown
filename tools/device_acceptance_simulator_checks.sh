@@ -36,12 +36,12 @@ fi
 results="$work/results"
 mkdir -p "$results/simulator"
 run_headset "SERIAL1\tdevice\n" "$(write_log fail 'Meltdown: acceptance: exit 1')"
-cp -r "$out" "$results/headset"
+cp -R "$out" "$results/headset"
 cp "$sim_out/result.json" "$results/simulator/"
 passing="$work/passing"
 mkdir -p "$passing/simulator"
 run_headset "SERIAL1\tdevice\n" "$(write_log pass 'Meltdown: acceptance: exit 0')"
-cp -r "$out" "$passing/headset"
+cp -R "$out" "$passing/headset"
 cp "$sim_out/result.json" "$passing/simulator/"
 if ! "$tools/post_acceptance_checks.sh" "$results" "$passing"; then
 	failures=$((failures + 1))
