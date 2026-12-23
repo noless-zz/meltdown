@@ -11,6 +11,9 @@ extends RefCounted
 ## Where nothing is drawn (headless CI) the hook calls back every runner frame
 ## with the wall clock, so the session still runs and the network part is
 ## judged; the frame times are then not the headset's and the judge skips them.
+##
+## With `parts` (the `coop_host` step, #2703) each measured frame is also split
+## into what ran in it.
 
 ## Seconds of the session before measuring: connecting and the first ticks.
 var settle_seconds: float = 0.0
@@ -22,6 +25,8 @@ var frames: Array[float] = []
 var drawn: bool = false
 var done: bool = false
 var error: String = ""
+## Splits the measured frames, or null for a session that is not split.
+var parts: CoopHostParts = null
 ## Host ticks stepped while measuring, and the seconds that took.
 var measured_ticks: int = 0
 var measured_seconds: float = 0.0
@@ -49,12 +54,26 @@ static func start(hook: AcceptanceFrameHook, p_session: CoopBotHost, p_settle: f
 	return work
 
 
+## `start` for `game`, with the frames split into parts; `main` is the scene.
+static func start_split(hook: AcceptanceFrameHook, game: CoopHostGame, main: Node, p_settle: float,
+		p_measure: float) -> CoopHostFrames:
+	var work: CoopHostFrames = start(hook, game, p_settle, p_measure)
+	if work.error == "":
+		work.parts = CoopHostParts.new(game.hosted, hook.draws)
+		work.parts.begin(main)
+	return work
+
+
 func _frame(was_drawn: bool, at_usec: int) -> void:
 	drawn = drawn or was_drawn
 	if _start_usec < 0:
 		_start_usec = at_usec
 	var since: float = (at_usec - _start_usec) / 1000000.0
+	if parts != null and _measure_from_usec >= 0:
+		parts.add_frame((at_usec - _last_usec) / 1000000.0)
+	var begun: int = Time.get_ticks_usec()
 	session.frame((at_usec - _start_usec) / 1000)
+	ViewPartTimes.skip(Time.get_ticks_usec() - begun)  # The session is no view work.
 	if session.error != "":
 		error = session.error
 		_end()
@@ -81,5 +100,7 @@ func _frame(was_drawn: bool, at_usec: int) -> void:
 
 
 func _end() -> void:
+	if parts != null:
+		parts.end()
 	if session != null:
 		session.stop()

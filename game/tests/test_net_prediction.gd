@@ -107,10 +107,11 @@ func test_own_input_takes_effect_on_the_tick_it_is_sampled() -> String:
 
 
 func test_a_hit_from_another_ship_is_corrected_and_its_size_reported() -> String:
-	# Ships cannot hit each other, so another ship reaches this one through a
-	# robot: ship 1 fires in bursts at the drone that is shooting ship 0, and
-	# ship 0's client only learns of each burst a round trip late. Its guess of
-	# when the drone stops firing is wrong, and the replay corrects its hull.
+	# Another ship reaches this one through a robot here (a bump is in
+	# `test_ship_bump_network.gd`): ship 1 fires in bursts at the drone that is
+	# shooting ship 0, and ship 0's client only learns of each burst a round trip
+	# late. Its guess of when the drone stops firing is wrong, and the replay
+	# corrects its hull.
 	var soak: NetSoak = NetSoak.new(SIM_SEED, LINK_SEED, LATENCY_MSEC, LOSS, true, 0, true)
 	soak.players = 2
 	soak.drones = 1
