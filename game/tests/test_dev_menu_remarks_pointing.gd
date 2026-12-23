@@ -54,7 +54,9 @@ func _done(rig: Node) -> void:
 
 func test_each_pointed_row_is_highlighted_and_the_ray_ends_on_it() -> String:
 	var rig: Node3D = Node3D.new()
-	var menu: DevMenu = _open_on(rig, _made.call("_store"))
+	var store: RemarkStore = _made.call("_store")
+	store.delete_one(0)  # Two remarks and the four rows under them all fit on the page.
+	var menu: DevMenu = _open_on(rig, store)
 	var model: DevMenuRemarksModel = menu.remarks.model
 	var targets: AimTargets = AimTargets.new()
 	var rows: Array[int] = model.rows()

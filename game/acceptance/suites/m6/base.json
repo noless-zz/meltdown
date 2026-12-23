@@ -255,6 +255,12 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "remarks_send"]
+		},
+		{
+			"id": "remarks_share",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "remarks_share"]
 		}
 	]
 }

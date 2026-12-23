@@ -101,7 +101,8 @@ static func state(menu: DevMenu) -> Dictionary:
 		return {"open": true, "section": model.rows.section, "row": page.selected,
 			"text": page.row_text(page.row()), "pointed": menu.pointing.moves,
 			"page": 2 if page.sending or page.showing >= 0 else 1,
-			"remarks": page.count(), "armed": page.armed, "error": page.error}
+			"remarks": page.count(), "armed": page.armed, "error": page.error,
+			"shares": page.share.presses, "share_failed": page.share.failed}
 	return {"open": true, "section": model.rows.section, "row": model.selected,
 		"text": DevMenu.row_text(model, model.selected, true), "pointed": menu.pointing.moves}
 
@@ -145,13 +146,15 @@ func event(before: Dictionary, after: Dictionary, down: Array[String], result: S
 	return REFUSED  # Pressed, and nothing could change: no value here, or a value that cannot move.
 
 
-## The sound of a press that deleted remarks or went into or out of the Remarks
+## The sound of a press that handed the remarks over (#2904), deleted some or went into or out of the Remarks
 ## page or one of its remarks, or "" for any other. The delete comes first: the
 ## page also goes back to its list then, and that is no Back.
 static func _page_event(before: Dictionary, after: Dictionary, down: Array[String]) -> String:
 	var was: int = before.get("page", 0)
 	var now: int = after.get("page", 0)
 	if was > 0 and now > 0:
+		if after["shares"] != before["shares"]:
+			return REFUSED if after["share_failed"] else CONFIRM
 		var asked_twice: bool = down.has(DevMenuModel.CONFIRM) and bool(before["armed"]) and not bool(after["armed"])
 		if asked_twice and str(after["error"]) != "":
 			return REFUSED  # The files could not be deleted.

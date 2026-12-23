@@ -75,7 +75,7 @@ func test_the_list_is_newest_first_with_time_place_clip_and_the_count() -> Strin
 	if title != "Remarks (3)":
 		return "the title is '%s'" % title
 	var want: Array[String] = ["12-21 07:02:30 shaft clip", "12-21 07:01:30 base no clip",
-		"12-21 07:00:30 mine clip", "Send to phone", "Delete all", "Back"]
+		"12-21 07:00:30 mine clip", "Send by WhatsApp", "Send to phone", "Delete all", "Back"]
 	if rows != want:
 		return "the rows are %s" % [rows]
 	for line: String in rows:
@@ -141,10 +141,10 @@ func test_delete_asks_once_more_and_moving_away_disarms_it() -> String:
 func test_delete_all_asks_once_more_and_empties_the_list() -> String:
 	var store: RemarkStore = _store()
 	var model: DevMenuRemarksModel = _model(store)
-	for step: int in 4:
+	for step: int in 5:
 		_tap(model, DevMenuNames.DOWN)
 	if model.row() != DevMenuRemarksModel.ROW_DELETE_ALL:
-		return "four downs reached row %d" % model.row()
+		return "five downs reached row %d" % model.row()
 	_tap(model, DevMenuNames.CONFIRM)
 	var armed_count: int = store.records.size()
 	var result: String = _tap(model, DevMenuNames.CONFIRM)
@@ -180,7 +180,8 @@ func test_the_page_shows_the_picture_large_and_plays_the_clip() -> String:
 		or page.update({DevMenuNames.DOWN: true}) or page.update({}) \
 		or page.update({DevMenuNames.DOWN: true}) or page.update({}) \
 		or page.update({DevMenuNames.DOWN: true}) or page.update({}) \
-		or page.update({DevMenuNames.DOWN: true}) or page.update({})  # Past Send to phone (#2833).
+		or page.update({DevMenuNames.DOWN: true}) or page.update({}) \
+		or page.update({DevMenuNames.DOWN: true}) or page.update({})  # Past both ways to send (#2833, #2904).
 	var leaves: bool = page.update({DevMenuNames.CONFIRM: true})
 	var gone: bool = not page.visible
 	page.free()
@@ -210,7 +211,7 @@ func test_the_menu_entry_opens_the_page_in_place_of_the_rows_and_back_returns() 
 	var rows_hidden: bool = menu.texts().is_empty() and not menu.plate().visible
 	var page_lines: Array[String] = menu.remarks.texts()
 	menu.update({})
-	for step: int in 5:  # Three remarks, Send to phone, Delete all, to Back.
+	for step: int in 6:  # Three remarks, WhatsApp, Send to phone, Delete all, to Back.
 		menu.update({DevMenuNames.DOWN: true})
 		menu.update({})
 	var back: String = menu.update({DevMenuNames.CONFIRM: true})
