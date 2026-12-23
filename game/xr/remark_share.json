@@ -1,0 +1,12 @@
+{
+	"mime_type": "application/zip",
+	"apps": [
+		{"name": "WhatsApp", "package": "com.whatsapp"}
+	],
+	"sheet_name": "the share sheet",
+	"sheet_title_text": "Share remarks",
+	"opened_text": "Opened {app}",
+	"failed_text": "Not shared: {reason}",
+	"no_file_text": "Nothing to share: no file",
+	"not_android_text": "Sharing works on the headset only"
+}
