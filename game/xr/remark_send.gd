@@ -5,8 +5,14 @@ extends RefCounted
 ## every remark (`RemarkPackage`, #2832) and offers the zip on the home Wi-Fi
 ## (`RemarkSendServer`) at the headset's own local IPv4 address, which the page
 ## shows with the package's size, a countdown and "downloaded" once a whole
-## copy has gone out. A Quest has no WhatsApp or mail app and Godot no share
-## sheet without a plugin, so the phone downloads it and sends it on.
+## copy has gone out; the phone sends it on. WhatsApp runs on a Quest and can be
+## handed the package without a plugin (`RemarkShare`, #2902); this is the
+## second way, for when that fails.
+##
+## The headset answers only while the game runs, and taking it off probably stops
+## the game (not yet seen on a device). So the page asks to keep it on, and says
+## so on return when it slept (#2903). What happened is in the log as well
+## (`RemarkSendLog`).
 ##
 ## With no local network address (no Wi-Fi) it says so and starts nothing, not
 ## even the package. It answers until `stop` (the page closing or Back) or the
@@ -36,26 +42,31 @@ func _init(p_rules: RemarkSendRules = null, p_package: RemarkPackage = null) -> 
 ## Packs the remarks of `store`, named for `build`, and starts answering at
 ## `now`. Returns false with `problem` set when nothing could be offered.
 func start(store: RemarkStore, build: String, now: float) -> bool:
-	stop()
+	stop("sent again")
+	server.send_log.clear()
 	started = false
 	problem = ""
 	var listed: PackedStringArray = addresses.call() if addresses.is_valid() else IP.get_local_addresses()
 	host = pick_address(listed)
 	if host == "":
-		problem = rules.text("no_network_text")
-		return false
+		return _not_started(rules.text("no_network_text"), "no local network address")
 	var path: String = package.make(store, build)
 	if path == "":
-		problem = rules.text("failed_text").replace("{reason}", package.reason)
-		host = ""
-		return false
+		return _not_started(rules.text("failed_text").replace("{reason}", package.reason), package.reason)
+	server.gap_seconds = rules.gap_seconds
 	var failure: String = server.start(path, now, rules.port, rules.max_seconds, rules.grace_seconds)
 	if failure != "":
-		problem = rules.text("failed_text").replace("{reason}", failure)
-		host = ""
-		return false
+		return _not_started(rules.text("failed_text").replace("{reason}", failure), failure)
 	started = true
+	server.send_log.started(address(), server.file_size())
 	return true
+
+
+func _not_started(shown: String, reason: String) -> bool:
+	problem = shown
+	host = ""
+	server.send_log.not_started(reason)
+	return false
 
 
 ## One frame of the server.
@@ -63,8 +74,9 @@ func update(now: float) -> void:
 	server.poll(now)
 
 
-func stop() -> void:
-	server.stop()
+## Stops sending; `reason` is for the log.
+func stop(reason: String = RemarkSendServer.STOPPED) -> void:
+	server.stop(reason)
 
 
 func sending() -> bool:
@@ -76,7 +88,7 @@ func address() -> String:
 	return "http://%s:%d" % [host, server.port] if host != "" else ""
 
 
-## What the page shows under its title at `now`, at most three lines.
+## What the page shows under its title at `now`, at most five lines.
 func lines(now: float) -> Array[String]:
 	var shown: Array[String] = []
 	if problem != "":
@@ -90,7 +102,14 @@ func lines(now: float) -> Array[String]:
 				.replace("{left}", clock_text(server.seconds_left(now))))
 	else:
 		shown.append(rules.text("stopped_text"))
-	shown.append(rules.text("downloaded_text") if server.downloads > 0 else rules.text("waiting_text"))
+	if server.downloads > 0:
+		shown.append(rules.text("downloaded_text"))
+		return shown
+	shown.append(rules.text("broken_text" if server.send_log.count(RemarkSendLog.BROKEN) > 0 else "waiting_text"))
+	if server.send_log.count(RemarkSendLog.GAP) > 0:
+		shown.append(rules.text("asleep_text"))
+	if server.running():
+		shown.append(rules.text("keep_on_text"))
 	return shown
 
 
