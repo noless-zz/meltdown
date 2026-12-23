@@ -235,7 +235,7 @@ func test_the_page_sends_from_its_row_and_back_or_closing_stops_it() -> String:
 	page.send = _send()
 	page.clock = func() -> float: return 5.0
 	page.open()
-	for step: int in 2:  # Past the two remarks to Send to phone.
+	for step: int in 3:  # Past the two remarks and WhatsApp to Send to phone.
 		_tap(page, DevMenuNames.DOWN)
 	var row: String = page.model.row_text(page.model.row())
 	_tap(page, DevMenuNames.CONFIRM)

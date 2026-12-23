@@ -18,7 +18,8 @@ extends RefCounted
 ## section that returns to the top list (#1301). Each text is optional.
 ## The `remarks` entry (#2831) opens the Remarks page (`DevMenuRemarksPage`):
 ## `{count}` in its title is how many remarks are kept, `{reason}` in its notes
-## is the record's own note on a missing clip or picture.
+## is the record's own note on a missing clip or picture. The `remarks_share`
+## texts are its WhatsApp row before and after a press (#2904); `{app}` took them.
 
 const LABELS: Dictionary[String, String] = {
 	"update": "Update to {version}",
@@ -41,4 +42,9 @@ const TEXTS: Dictionary[String, String] = {
 	"remarks_confirm_text": "Press again to delete",
 	"remarks_no_clip_note_text": "No clip: {reason}",
 	"remarks_no_picture_note_text": "No picture: {reason}",
+	"remarks_share_text": "Send by WhatsApp",
+	"remarks_shared_text": "Handed to {app}",
+	"remarks_share_refused_text": "No app took the remarks",
+	"remarks_share_unpacked_text": "The remarks were not packed",
+	"remarks_share_off_text": "WhatsApp: headset only",
 }

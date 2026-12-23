@@ -84,7 +84,7 @@ func test_every_line_fits_the_page_at_its_fullest() -> String:
 	page.send = _helper._send()
 	page.clock = func() -> float: return now[0]
 	page.open()
-	for press: String in [DevMenuNames.DOWN, DevMenuNames.DOWN, DevMenuNames.CONFIRM]:
+	for press: String in [DevMenuNames.DOWN, DevMenuNames.DOWN, DevMenuNames.DOWN, DevMenuNames.CONFIRM]:
 		_helper._tap(page, press)
 	now[0] = 60.0
 	page.update({})  # The headset slept for a minute.

@@ -115,5 +115,10 @@
 	"remarks_delete_all_text": "Delete all",
 	"remarks_confirm_text": "Press again to delete",
 	"remarks_no_clip_note_text": "No clip: {reason}",
-	"remarks_no_picture_note_text": "No picture: {reason}"
+	"remarks_no_picture_note_text": "No picture: {reason}",
+	"remarks_share_text": "Send by WhatsApp",
+	"remarks_shared_text": "Handed to {app}",
+	"remarks_share_refused_text": "No app took the remarks",
+	"remarks_share_unpacked_text": "The remarks were not packed",
+	"remarks_share_off_text": "WhatsApp: headset only"
 }
