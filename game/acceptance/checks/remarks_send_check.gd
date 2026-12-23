@@ -169,13 +169,20 @@ static func _zip_problem(answer: PackedByteArray, package: String) -> String:
 	var handle: FileAccess = FileAccess.open(DOWNLOAD, FileAccess.WRITE)
 	handle.store_buffer(body)
 	handle.close()
+	var problem: String = package_problem(DOWNLOAD)
+	DirAccess.remove_absolute(DOWNLOAD)
+	return problem
+
+
+## What is wrong with the package at `path` against the step's remarks, or "":
+## it must hold their list byte for byte and every file the list names.
+static func package_problem(path: String) -> String:
 	var reader: ZIPReader = ZIPReader.new()
-	if reader.open(DOWNLOAD) != OK:
-		return "the download is not a zip"
+	if reader.open(path) != OK:
+		return "%s is not a zip" % path
 	var files: PackedStringArray = reader.get_files()
 	var list: PackedByteArray = reader.read_file(RemarkStore.LIST_FILE) if files.has(RemarkStore.LIST_FILE) else PackedByteArray()
 	reader.close()
-	DirAccess.remove_absolute(DOWNLOAD)
 	if list != FileAccess.get_file_as_bytes(PAGE_CHECK.FOLDER.path_join(RemarkStore.LIST_FILE)):
 		return "the zip's %s is not the list on the headset" % RemarkStore.LIST_FILE
 	var saved: RemarkStore = RemarkStore.new(PAGE_CHECK.FOLDER)

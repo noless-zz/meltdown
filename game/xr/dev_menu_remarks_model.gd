@@ -12,7 +12,10 @@ extends RefCounted
 ## the first press arms the row and shows `remarks_confirm_text`, the second
 ## deletes, and moving to another row disarms it, as Return to base does
 ## (#1246). Deleting goes through `RemarkStore.delete_one` / `delete_all`.
-## "Send to phone" (#2833) under the remarks returns `SEND`: the page offers the
+## The WhatsApp row (#2904) under the remarks returns `SHARE`: the page packs them
+## and hands them over, and the row and the lines under the title say how it went
+## (`DevMenuRemarksShare`) until another remark is made, opened or deleted.
+## "Send to phone" (#2833) under it returns `SEND`: the page offers the
 ## package on the Wi-Fi and shows its lines while `sending`, with Back only;
 ## Back returns `STOP` and the list.
 ##
@@ -29,14 +32,17 @@ const ROW_BACK: int = -1
 const ROW_DELETE_ALL: int = -2
 const ROW_DELETE: int = -3
 const ROW_SEND: int = -4
+const ROW_SHARE: int = -5
 ## What `press` returns: nothing to do, a remark to show and play, back to the
-## dev menu, or a delete was made; or start or stop sending to the phone.
+## dev menu, or a delete was made; start or stop sending to the
+## phone, or hand the remarks to WhatsApp.
 const NONE: String = ""
 const SHOW: String = "show"
 const LEAVE: String = "leave"
 const DELETED: String = "deleted"
 const SEND: String = "send"
 const STOP: String = "stop"
+const SHARE: String = "share"
 
 var spec: DevMenuSpec
 var store: RemarkStore = null
@@ -46,6 +52,8 @@ var showing: int = -1
 var sending: bool = false
 ## The words of the Send row and the title while sending (`RemarkSendRules`).
 var send_text: String = RemarkSendRules.FALLBACK["send_text"]
+## The WhatsApp row's words and what its last press did.
+var share: DevMenuRemarksShare
 ## The highlighted row's place in `rows()`.
 var selected: int = 0
 ## The list's row shown first on screen, so the highlight stays in view.
@@ -62,6 +70,7 @@ var _held: Dictionary = {}
 
 func _init(p_spec: DevMenuSpec) -> void:
 	spec = p_spec
+	share = DevMenuRemarksShare.new(spec)
 
 
 ## Shows the list of `p_store`, its newest remark highlighted. `held` is what is
@@ -74,6 +83,7 @@ func open(p_store: RemarkStore, held: Dictionary = {}) -> void:
 	first = 0
 	armed = false
 	error = ""
+	share.clear()
 	_held = held.duplicate()
 
 
@@ -90,6 +100,7 @@ func rows() -> Array[int]:
 	for index: int in count:
 		shown.append(count - 1 - index)
 	if count > 0:
+		shown.append(ROW_SHARE)
 		shown.append(ROW_SEND)
 		shown.append(ROW_DELETE_ALL)
 	shown.append(ROW_BACK)
@@ -144,6 +155,8 @@ func row_text(row_id: int) -> String:
 			return spec.back_text
 		ROW_SEND:
 			return send_text
+		ROW_SHARE:
+			return share.row_text()
 		ROW_DELETE, ROW_DELETE_ALL:
 			if armed and row() == row_id:
 				return spec.remarks_confirm_text
@@ -158,11 +171,12 @@ func remark_line(record: RemarkRecord) -> String:
 
 
 ## The lines under the title while one remark shows: where it was made, and why
-## there is no clip or picture when one is missing.
+## there is no clip or picture when one is missing. On the list, why the last
+## press on the WhatsApp row handed nothing over.
 func detail_lines() -> Array[String]:
-	var lines: Array[String] = []
 	if showing < 0:
-		return lines
+		return share.notes
+	var lines: Array[String] = []
 	var record: RemarkRecord = store.records[showing]
 	lines.append(record.place if record.level == "" else "%s, %s" % [record.place, record.level])
 	if record.clip == "":
@@ -188,6 +202,7 @@ func shown_record() -> RemarkRecord:
 ## One frame of named actions; returns `SHOW`, `LEAVE`, `DELETED` or `NONE`.
 func press(held: Dictionary) -> String:
 	var result: String = NONE
+	share.keep_for(count())
 	for action: String in DevMenuNames.ACTIONS:
 		var down: bool = bool(held.get(action, false))
 		var pressed: bool = down and not bool(_held.get(action, false))
@@ -228,14 +243,19 @@ func _confirm() -> String:
 			if armed:
 				return NONE
 			var at: int = showing
+			share.clear()
 			error = store.delete_one(showing) if chosen == ROW_DELETE else store.delete_all()
 			_to_list(at)
 			return DELETED
+		ROW_SHARE:
+			return SHARE
 		ROW_SEND:
+			share.clear()
 			sending = true
 			selected = 0
 			first = 0
 			return SEND
+	share.clear()
 	showing = chosen
 	selected = 0
 	first = 0
