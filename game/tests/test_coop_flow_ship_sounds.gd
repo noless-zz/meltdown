@@ -120,7 +120,8 @@ func _fly(host: HostedCoop, joiner: HostedCoop, engines: OtherEngines) -> String
 static func _seen(feed: ShipSoundFeed, client: NetClient, number: int, side: String, seen_frames: int) -> String:
 	if feed.others_now.is_empty():
 		return "the %s lost the other ship after %d frames" % [side, seen_frames] if seen_frames > 0 else ""
-	if feed.other_numbers != [number] as Array[int]:
+	var want: Array[int] = [number]
+	if feed.other_numbers != want:
 		return "the %s holds ships %s, not %d" % [side, feed.other_numbers, number]
 	if feed.others_now[0].position != client.sim.ships[number].position:
 		return "the %s draws ship %d %.2f m from its agreed position" % [side, number,
@@ -133,6 +134,7 @@ static func _seen_by_host(host: HostedCoop, seen_frames: int) -> String:
 	var current: Array[ShipState] = host.others.current()
 	if current.is_empty():
 		return "the host lost the joiner's ship after %d frames" % seen_frames if seen_frames > 0 else ""
-	if host.others.ships != [1] as Array[int] or current[0].position != host.client.sim.ships[1].position:
+	var want: Array[int] = [1]
+	if host.others.ships != want or current[0].position != host.client.sim.ships[1].position:
 		return "the host does not hold the joiner's ship 1 at its agreed position"
 	return ""

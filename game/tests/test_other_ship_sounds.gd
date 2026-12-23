@@ -49,7 +49,8 @@ func test_hosted_co_op_hears_other_ships_bodies_from_the_agreed_game() -> String
 	var agreed: SimEvent = SimEvent.new(WALL, 0, 4.0, Vector3.UP)
 	var frame: Array[SimEvent] = [guessed, own, robot]
 	var heard: Array[SimEvent] = ShipSoundFeed.events_of(frame, 1, [agreed] as Array[SimEvent], true)
-	if heard != [own, robot, agreed] as Array[SimEvent]:
+	var want: Array[SimEvent] = [own, robot, agreed]
+	if heard != want:
 		return "hosted co-op heard %d events, not own, robot and agreed" % heard.size()
 	if ShipSoundFeed.events_of(frame, 1, [] as Array[SimEvent], false) != frame:
 		return "a solo game's events were changed"
@@ -62,7 +63,8 @@ func test_the_agreed_game_keeps_only_other_ships_body_events() -> String:
 		SimEvent.new(SimEvent.Kind.ROBOT_HIT, 0), SimEvent.new(SimEvent.Kind.SHIP_HIT, 2)]
 	others.hear(events, 1)
 	var heard: Array[SimEvent] = others.take_heard()
-	if heard != [events[0], events[2], events[4]] as Array[SimEvent]:
+	var want: Array[SimEvent] = [events[0], events[2], events[4]]
+	if heard != want:
 		return "kept %d events, not ship 0's wall hit, ship 2's burst and ship 2's robot hit" % heard.size()
 	if not others.take_heard().is_empty():
 		return "the heard events were not taken"
