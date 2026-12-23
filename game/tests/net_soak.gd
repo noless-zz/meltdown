@@ -26,6 +26,10 @@ const DRONES: int = 3
 const FRAME_MSEC: int = 14
 ## Wall-clock limit for one frame's messages to cross the sockets.
 const DRAIN_LIMIT_MSEC: int = 3000
+## How long the host waits for a client without prediction (#2928): for ever.
+## Such a client answers each tick only once it has the last, so a tick always
+## waits a round trip, and two after a loss. No headset flies that way.
+const LOCKSTEP_QUIET_MSEC: int = 1 << 40
 
 ## Set before `start` to change the session: how many ships and drones, where
 ## the ships start (empty: 4 m apart), and scripted pilots by ship (empty:
@@ -65,6 +69,8 @@ func _init(sim_seed: int, link_seed: int, latency_msec: int, loss: float, resend
 func start(max_frames: int) -> String:
 	host = NetHost.new(_sim(), "soak")
 	host.link = links[0]
+	if not _predict:
+		host.quiet.quiet_msec = LOCKSTEP_QUIET_MSEC
 	if host.start() != OK:
 		error = "the host could not open a port on 127.0.0.1"
 		return error
@@ -103,13 +109,13 @@ func frame() -> bool:
 	var deadline: int = Time.get_ticks_msec() + DRAIN_LIMIT_MSEC
 	if _predict:
 		_sample()
-	_poll_all()
+	_poll_all(FRAME_MSEC if frames > 0 else 0)
 	while not _drained():
 		if Time.get_ticks_msec() > deadline:
 			error = "messages did not cross the sockets within %d ms at frame %d" % [DRAIN_LIMIT_MSEC, frames]
 			return false
 		OS.delay_usec(50)
-		_poll_all()
+		_poll_all(0)
 	for link: NetLink in links:
 		link.advance(FRAME_MSEC)
 	frames += 1
@@ -186,8 +192,10 @@ func _sample() -> void:
 			pass
 
 
-func _poll_all() -> void:
-	host.poll(1000 / NetMeter.TICKS_PER_SECOND)
+## `elapsed_msec` is link time, so how long the host waits for a player does
+## not depend on how often a frame had to poll (#2928).
+func _poll_all(elapsed_msec: int) -> void:
+	host.poll(elapsed_msec)
 	for client: NetClient in clients:
 		client.poll()
 

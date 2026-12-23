@@ -28,18 +28,22 @@ func put(tick: int, ship: int, input: ShipInput) -> void:
 		_ticks[tick][ship] = input
 
 
-## True when every ship has input for `tick`, leaving out ships for which
-## `waived` (a ship index to bool) returns true.
-func is_complete(tick: int, waived: Callable = Callable()) -> bool:
-	if not _ticks.has(tick):
-		return false
+## The ships without input for `tick`, in ship order.
+func missing(tick: int) -> Array[int]:
+	var ships: Array[int] = []
 	for ship: int in ship_count:
-		if _ticks[tick][ship] == null and not (waived.is_valid() and waived.call(ship)):
-			return false
-	return true
+		if not _ticks.has(tick) or _ticks[tick][ship] == null:
+			ships.append(ship)
+	return ships
 
 
-## Removes and returns the inputs for `tick`, an idle input in each empty slot.
+## True when every ship has input for `tick`.
+func is_complete(tick: int) -> bool:
+	return _ticks.has(tick) and not _ticks[tick].has(null)
+
+
+## Removes and returns the inputs for `tick`, an idle input in each empty slot;
+## empty when nothing came for it.
 func take(tick: int) -> Array[ShipInput]:
 	var inputs: Array[ShipInput] = []
 	for slot: Variant in _ticks.get(tick, []):

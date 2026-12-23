@@ -52,6 +52,8 @@ func test_predicting_clients_match_the_host_at_150_ms_and_2_percent_loss() -> St
 				SOAK_TICKS, soak.summary()]
 	if problem.is_empty():
 		problem = soak.check()
+	if problem.is_empty() and soak.host.quiet.filled > 0:
+		problem = "the host filled in %d inputs for players who only had a slow link" % soak.host.quiet.filled
 	if problem.is_empty():
 		print("  predicted soak: ", soak.summary())
 		for i: int in soak.clients.size():

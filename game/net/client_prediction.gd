@@ -92,6 +92,9 @@ func on_agreed(agreed: Sim, applied: Array[ShipInput]) -> void:
 	var before_position: Vector3 = before.position
 	var before_hull: float = before.hull
 	SimSnapshot.copy(agreed, predicted)
+	# The host flew on without this player (#2928): the ticks missed are gone,
+	# and the ship is flown again from the agreed one.
+	local_tick = maxi(local_tick, agreed.tick)
 	for tick: int in range(agreed.tick, local_tick):
 		_step(_own_inputs[tick])
 	if predicted.tick != before_tick:
