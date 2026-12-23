@@ -23,6 +23,7 @@ func _started() -> RemarkSend:
 	var send: RemarkSend = _helper._send()
 	send.rules.max_seconds = LIMIT_S
 	send.rules.grace_seconds = GRACE_S
+	send.rules.gap_seconds = LIMIT_S + GRACE_S  # The test clock jumps; that is no sleep here.
 	send.start(_helper._store(), SEND_TESTS.BUILD, 0.0)
 	return send
 
@@ -143,7 +144,7 @@ func test_a_reply_unfinished_at_the_limit_plus_the_grace_is_dropped_and_the_serv
 	_finish(send)
 	if not during or after:
 		return "running in the grace %s, after it %s" % [during, after]
-	if downloads != 0 or lines != ["Stopped: time is up", "Phone on the same Wi-Fi"]:
+	if downloads != 0 or lines != ["Stopped: time is up", "Download broke off part way"]:
 		return "%d downloads, the page shows %s" % [downloads, lines]
 	if _helper._body(answer).size() >= zip_size:
 		return "the dropped reply still handed over %d of %d bytes" % [_helper._body(answer).size(), zip_size]

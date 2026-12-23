@@ -89,7 +89,7 @@ func open(held: Dictionary = {}) -> void:
 func close() -> void:
 	visible = false
 	_show_remark(null)
-	send.stop()
+	send.stop("the page closed")
 
 
 ## The remarks the page shows: the scene's, or its own once loaded.
@@ -111,14 +111,14 @@ func update(held: Dictionary) -> bool:
 		return false
 	var now: RemarkStore = store()
 	if now != model.store:
-		send.stop()
+		send.stop("the remarks were swapped")
 		model.open(now, held)  # The scene's store was swapped: start over on its list.
 	var result: String = model.press(held)
 	match result:
 		DevMenuRemarksModel.SEND:
 			send.start(model.store, _build(), _now())
 		DevMenuRemarksModel.STOP:
-			send.stop()
+			send.stop("Back")
 		DevMenuRemarksModel.SHOW:
 			_show_remark(model.shown_record())
 		DevMenuRemarksModel.DELETED:

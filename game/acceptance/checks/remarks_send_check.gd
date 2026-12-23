@@ -13,7 +13,8 @@ extends RefCounted
 ## folder of the step's own. A client downloads `/` from the address the page
 ## shows, the headset's own local IPv4, while the scene runs its frames, and the
 ## zip must hold `remarks.json` byte for byte and every file it lists. Back must
-## stop the sending.
+## stop the sending. The step reports the counts of the sending's log lines
+## (#2903), which must have the start, the finished download and the stop.
 ##
 ## A machine with no local network address (no Wi-Fi) cannot be downloaded
 ## from: there the page must say so and start nothing, and the step reports that
@@ -98,8 +99,10 @@ static func _send(main: Node, page: DevMenuRemarksPage, measurements: Dictionary
 		return [AcceptanceReport.RESULT_FAIL, "the page has no Send to phone row: %s" % page.texts()]
 	PAGE_CHECK._press(main)
 	measurements["remarks_send_page"] = page.texts()
+	var sent: RemarkSendLog = page.send.server.send_log
 	var own: String = RemarkSend.pick_address(IP.get_local_addresses())
 	if own == "":
+		measurements["remarks_send_log"] = sent.counts.duplicate()
 		var no_wifi: String = page.send.rules.text("no_network_text")
 		if page.send.sending() or not page.texts().has(no_wifi) or DirAccess.dir_exists_absolute(PACKAGES):
 			return [AcceptanceReport.RESULT_FAIL, "with no local network the page shows %s and sending is %s" %
@@ -121,6 +124,10 @@ static func _send(main: Node, page: DevMenuRemarksPage, measurements: Dictionary
 		return [AcceptanceReport.RESULT_FAIL, problem]
 	if page.send.sending():
 		return [AcceptanceReport.RESULT_FAIL, "Back did not stop the sending"]
+	measurements["remarks_send_log"] = sent.counts.duplicate()
+	for kind: String in [RemarkSendLog.START, RemarkSendLog.FILE, RemarkSendLog.FINISHED, RemarkSendLog.STOP]:
+		if sent.count(kind) == 0:
+			return [AcceptanceReport.RESULT_FAIL, "the log has no '%s' line: %s" % [kind, sent.lines]]
 	return [AcceptanceReport.RESULT_PASS, "Send to phone offered %s; %d bytes downloaded from it hold remarks.json byte for byte and every file it lists; Back stopped it" %
 		[page.send.address(), answer.size()]]
 
