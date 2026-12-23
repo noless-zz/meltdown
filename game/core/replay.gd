@@ -54,7 +54,7 @@ extends ReplayBoxes
 ##     components {"pickup_reach":2.5}
 ##     rescue {"hold_seconds":2.0,"miners":[...],...}
 ##                              optional (version 18): `ReplayRulesLine`
-##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; pods (30) `ReplayPodsLine`; a reactor grant in `components` is 23, repairs 26, a drop spread 31
+##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; pods (30) `ReplayPodsLine`; a reactor grant in `components` is 23, repairs 26, a drop spread 31; friendly_fire (32) `ReplayFriendlyFireLine`
 ##     inputs                   end of header
 ##     0 0 -1000 0 250 0 1 0 1 0 0
 ##                              one line per tick: thrust x y z, turn x y z,
@@ -75,7 +75,7 @@ extends ReplayBoxes
 ## Blank lines and lines starting with `#` are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 31
+const FORMAT_VERSION: int = 32
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1
@@ -107,8 +107,7 @@ var robots: Array[RobotSpawn] = []
 var parts: Dictionary[String, WeaponDef] = {}
 ## How parts are picked up, pulled and dropped, or null for the defaults.
 var salvage_rules: SalvageRules = null
-## Look-aim cone and gimbal rate (CMB-6), or null for the defaults.
-var look_aim: LookAim = null
+var look_aim: LookAim = null  # Look-aim cone and gimbal rate (CMB-6); null is the defaults.
 ## A run level's rules (#1028): drops, rescue with `miners` in mm, alarm with risk, crew; null when off.
 var component_rules: ComponentPickup = null
 var rescue_rules: MinerRescue = null
@@ -118,6 +117,7 @@ var crew: CrewBonus = null
 var primary_rolls: PrimaryRolls = null  # Rolled primary drops (#1918); null rolls nothing.
 var pod_rules: EscapePodRules = null  # Co-op escape pods (#2392); null leaves none.
 var repair_point_mm: Vector3i = Vector3i.ZERO  # Where towed pods restore, with `pod_rules`.
+var friendly_fire: FriendlyFire = null  # Shots hit teammates (#2932); null is off.
 ## One entry per tick; each entry is an Array[ShipInput] with one input per ship.
 var frames: Array[Array] = []
 ## Set by `from_text` and `load_file` when the text could not be parsed.
