@@ -25,8 +25,10 @@ extends RefCounted
 ## scratch profile and fitting), the second presses A on the escape screen and
 ## waits out the dig until the shaft panel shows (`shaft_choice_look_check.gd`).
 ## Then the remark is made as above, and the list must have grown by one remark
-## whose place is `base` or `shaft` (`DevMenuWhere.place`). Base and panel close
-## as the step ends.
+## whose place is `base` or `shaft` (`DevMenuWhere.place`). While it records, the
+## drawn frame is saved as `<check>_recording.png` and must show the red dot
+## where it hangs (`AcceptanceRemarkDot`, #2901). Base and panel close as the
+## step ends.
 
 const CHECK: String = "remark"
 const CHECK_BASE: String = "remark_at_base"
@@ -46,6 +48,7 @@ const PLACED: Dictionary[String, String] = {CHECK_BASE: DevMenuPlaces.BASE, CHEC
 ## The step's remarks go here, beside the run's reports, so the owner's own
 ## remarks folder never holds a test remark; the scene's folder is put back after.
 const FOLDER: String = "user://acceptance/remarks"
+const SHOT_FOLDER: String = "m6"
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -63,7 +66,7 @@ static func _start(_step: AcceptanceStep, runner: AcceptanceRunner, frames: Acce
 static func _start_at_base(_step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
 	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK_BASE, runner, frames, PROFILE_FILE, FITTING_FILE)
 	if base.problem == "":
-		start_remark(runner, frames, _result_key(CHECK_BASE))
+		start_remark(runner, frames, _result_key(CHECK_BASE), CHECK_BASE)
 
 
 ## Opened as a step of `AcceptanceDrawnBase.run`, so the escape screen's and the dig's
@@ -71,7 +74,7 @@ static func _start_at_base(_step: AcceptanceStep, runner: AcceptanceRunner, fram
 static func _start_at_shaft(_step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
 	var opened: AcceptanceDrawnBase = AcceptanceDrawnBase.begin(CHECK_SHAFT, runner, frames)
 	opened.run(frames, [LOOK_CHECK.open_panel.bind(runner.main, frames), func() -> String:
-		start_remark(runner, frames, _result_key(CHECK_SHAFT))
+		start_remark(runner, frames, _result_key(CHECK_SHAFT), CHECK_SHAFT)
 		return ""] as Array[Callable])
 
 
@@ -81,8 +84,10 @@ static func _result_key(check: String) -> String:
 
 ## Makes one remark as if the control were held, into the acceptance folder;
 ## the record (or why there is none) goes in `frames.results[key]`, and the
-## list's length before it in `frames.results[key + "_before"]`.
-static func start_remark(runner: AcceptanceRunner, frames: AcceptanceFrameHook, key: String) -> void:
+## list's length before it in `frames.results[key + "_before"]`. With a
+## `dot_of`, the check's name, the recording dot is photographed too and what
+## was seen goes in `frames.results[key + "_dot"]`.
+static func start_remark(runner: AcceptanceRunner, frames: AcceptanceFrameHook, key: String, dot_of: String = "") -> void:
 	var remarks: RemarkWiring = runner.main.get("remarks") as RemarkWiring
 	if remarks == null or remarks.store == null:
 		frames.results[key] = "the scene has no remark wiring"
@@ -94,7 +99,21 @@ static func start_remark(runner: AcceptanceRunner, frames: AcceptanceFrameHook, 
 	frames.results[key + "_before"] = remarks.store.records.size()
 	frames.on_end(func() -> void: remarks.store = kept)
 	remarks.hold_for(HOLD_SECONDS)
+	if dot_of != "":
+		_shoot_dot(frames, key, dot_of, runner, remarks, AcceptanceRemarkDot.SETTLE_FRAMES)
 	_wait(frames, key, runner.main, remarks, before, Time.get_ticks_msec() + MAX_WAIT_MSEC)
+
+
+## Photographs the dot once `left` frames were drawn with it, while the remark records.
+static func _shoot_dot(frames: AcceptanceFrameHook, key: String, check: String, runner: AcceptanceRunner,
+		remarks: RemarkWiring, left: int) -> void:
+	frames.next_drawn_frame(func(_drawn: bool, _at: int) -> void:
+		var shows: bool = remarks.recording and remarks.mark != null and remarks.mark.is_visible_in_tree()
+		if shows and left <= 0:
+			frames.results[key + "_dot"] = AcceptanceRemarkDot.take(remarks.mark, runner.screenshots,
+				runner.screenshots.dir.path_join(SHOT_FOLDER).path_join("%s_recording.png" % check))
+		elif not frames.results.has(key):
+			_shoot_dot(frames, key, check, runner, remarks, left - 1 if shows else left))
 
 
 static func _wait(frames: AcceptanceFrameHook, key: String, main: Node, remarks: RemarkWiring, before: RemarkRecord,
@@ -137,7 +156,23 @@ static func _remark_placed(_step: AcceptanceStep, runner: AcceptanceRunner, meas
 		return [AcceptanceReport.RESULT_FAIL, "the list grew by %d remarks, not one" % grew]
 	if record.place != PLACED[check]:
 		return [AcceptanceReport.RESULT_FAIL, "the remark's place is '%s', not '%s'" % [record.place, PLACED[check]]]
-	return verdict
+	return _dot_verdict(hook.results.get(key + "_dot", {}), verdict, measurements)
+
+
+## `verdict` once the recording `dot` (`AcceptanceRemarkDot.take`) was seen too:
+## failed without it, and skipped, never passed, where no picture could be read.
+static func _dot_verdict(dot: Dictionary, verdict: Array, measurements: Dictionary) -> Array:
+	if dot.is_empty():
+		return [AcceptanceReport.RESULT_FAIL, "the recording dot never showed while a frame was drawn"]
+	measurements["screenshot_recording"] = dot[AcceptanceRemarkDot.SHOT]
+	if dot.has(AcceptanceRemarkDot.SHARE):
+		measurements["dot_red_share"] = dot[AcceptanceRemarkDot.SHARE]
+	if dot[AcceptanceRemarkDot.PROBLEM] != "":
+		return [AcceptanceReport.RESULT_FAIL, dot[AcceptanceRemarkDot.PROBLEM]]
+	if dot[AcceptanceRemarkDot.UNJUDGED] != "":
+		return [AcceptanceReport.RESULT_SKIPPED, "%s; the recording dot was not judged: %s" % [verdict[1],
+			AcceptanceEyeImage.skip_message(dot[AcceptanceRemarkDot.UNJUDGED])]]
+	return [verdict[0], "%s; the recording dot shows" % verdict[1]]
 
 
 ## [result, message] for the remark `start_remark` left under `key`.

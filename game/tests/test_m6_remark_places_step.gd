@@ -5,7 +5,9 @@ extends RefCounted
 ## the step's flown run, one remark is made through the scene's own wiring
 ## (`RemarkWiring.hold_for`), and the list grows by one remark with that place.
 ## Headless, the remark keeps no picture, so the check is skipped for it, and
-## the step still passes; the base and the shaft choice are closed after.
+## the step still passes; the base and the shaft choice are closed after. The
+## recording dot is looked for in a picture (#2901), so headless the check says
+## it was not judged.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
@@ -48,6 +50,8 @@ func test_the_runner_passes_each_step_with_one_remark_at_its_place() -> String:
 			var destroyed: DestroyedWiring = runner.main.get("destroyed")
 			if str(remark.get("place", "")) != STEPS[id]:
 				problem = "the remark measured is %s" % remark
+			elif not str(measured.get("screenshot_recording", "")).begins_with("skipped"):
+				problem = "headless the step claims a picture of the recording dot: %s" % measured
 			elif (runner.main.get("hub") as HubWiring).is_open() or destroyed.escape.choice.is_open():
 				problem = "the step left the base or the shaft choice open"
 		_done(runner)
