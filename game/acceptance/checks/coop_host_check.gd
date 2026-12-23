@@ -1,9 +1,8 @@
 extends RefCounted
 
-## The m5 hosting checks (#2311, PRF-9, MP-7, G5), the Duet team's file under
-## `acceptance/checks/`. Each hosts four players inside the running game
-## (`CoopBotHost`: the headset's own ship and three bot clients) while the
-## scene draws (`CoopHostFrames`), then judges two things:
+## The m5 hosting checks (#2311, PRF-9, MP-7, G5), a file of their own under
+## `acceptance/checks/`. Each hosts four players inside the running game while
+## the scene draws (`CoopHostFrames`), then judges two things:
 ##
 ## - the session: every bot client let in and flying, no desync, the host
 ##   stepping at least `min_ticks_per_second`, and upstream traffic under
@@ -12,12 +11,14 @@ extends RefCounted
 ##   with the same judge as `frame_budget` (`AcceptanceFrameBudgetCheck.judge`).
 ##
 ## `coop_host` hosts on a perfect local link for a few minutes (the nightly m5
-## step). `coop_soak` is gate G5's 30-minute soak at 150 ms and 2% loss
-## (`NetLink`, #2286), run by hand in the manual `m5_soak` suite. Their numbers
-## are in `coop_host.json` beside this file. Off the headset a session that
-## works reports "skipped", never "passed": frame times count only on the
-## Quest (decision record 0005), and the run there has no settling and is
-## shortened to `off_headset_seconds`.
+## step), with only the work a hosting headset has (`CoopHostGame`), and also
+## reports where each frame's time went (`CoopHostParts`, #2703). `coop_soak`
+## is gate G5's 30-minute soak at 150 ms and 2% loss (`NetLink`, #2286), with
+## four full clients whose hashes are compared (`CoopBotHost`), run by hand in
+## the manual `m5_soak` suite. Their numbers are in `coop_host.json` beside
+## this file. Off the headset a session that works reports "skipped", never
+## "passed": frame times count only on the Quest (decision record 0005), and
+## the run there has no settling and is shortened to `off_headset_seconds`.
 
 const CHECK_HOST: String = "coop_host"
 const CHECK_SOAK: String = "coop_soak"
@@ -72,8 +73,12 @@ static func _start(check: String, _step: AcceptanceStep, runner: AcceptanceRunne
 	var here: bool = on_headset(runner)
 	var settle: float = float(found["settle_seconds"]) if here else 0.0
 	var seconds: float = float(found["measure_seconds"]) if here else float(found["off_headset_seconds"])
-	var session: CoopBotHost = CoopBotHost.new(int(found["latency_msec"]), float(found["loss"]), int(found["link_seed"]))
-	frames.results[check] = CoopHostFrames.start(frames, session, settle, seconds)
+	var latency: int = int(found["latency_msec"])
+	var loss: float = float(found["loss"])
+	var link_seed: int = int(found["link_seed"])
+	frames.results[check] = CoopHostFrames.start_split(frames, CoopHostGame.new(latency, loss, link_seed),
+		runner.main if runner != null else null, settle, seconds) if check == CHECK_HOST \
+		else CoopHostFrames.start(frames, CoopBotHost.new(latency, loss, link_seed), settle, seconds)
 
 
 static func _judge_host(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
@@ -93,6 +98,9 @@ static func judge(check: String, step: AcceptanceStep, runner: AcceptanceRunner,
 	if work == null:
 		return [AcceptanceReport.RESULT_FAIL, "no session was hosted: the check's frame work did not run"]
 	var session: Array = judge_session(work, settings(check), measurements)
+	if work.parts != null and work.done:  # Also when the session failed: the parts may say why.
+		session[1] = "%s; %s" % [session[1], work.parts.report_hosting(work.measured_ticks,
+			limit_ms(runner, settings(check)), measurements)]
 	if session[0] == AcceptanceReport.RESULT_FAIL or not on_headset(runner):
 		var where: String = AcceptanceFrameBudgetCheck.not_measured_reason(runner.xr_available()) if runner != null else ""
 		return session if session[0] == AcceptanceReport.RESULT_FAIL \
@@ -121,7 +129,7 @@ static func judge_session(work: CoopHostFrames, found: Dictionary, measurements:
 	var client_kbps: float = 0.0
 	for bytes: int in work.client_bytes:
 		client_kbps = maxf(client_kbps, NetMeter.kbps(bytes, work.measured_ticks))
-	measurements["players"] = session.clients.size()
+	measurements["players"] = session.players()
 	measurements["host_tick"] = session.host.sim.tick
 	measurements["slowest_client_tick"] = session.slowest_tick()
 	measurements["ticks_per_second"] = snappedf(per_second, 0.01)
@@ -132,9 +140,9 @@ static func judge_session(work: CoopHostFrames, found: Dictionary, measurements:
 	measurements["lost_packets"] = session.lost_packets()
 	measurements["fewest_hash_checks"] = session.fewest_hash_checks()
 	var summary: String = "%d players, %.1f ticks/s over %.0f s, host %.1f kbps, client up to %.1f kbps" % [
-		session.clients.size(), per_second, work.measured_seconds, host_kbps, client_kbps]
+		session.players(), per_second, work.measured_seconds, host_kbps, client_kbps]
 	if not session.connected():
-		return [AcceptanceReport.RESULT_FAIL, "only %d of %d bot clients were let in" % [session.clients.size(),
+		return [AcceptanceReport.RESULT_FAIL, "only %d of %d bot clients were let in" % [session.players(),
 			CoopBotHost.PLAYERS]]
 	var desyncs: Array[String] = session.desyncs()
 	if not desyncs.is_empty():
@@ -149,6 +157,13 @@ static func judge_session(work: CoopHostFrames, found: Dictionary, measurements:
 		return [AcceptanceReport.RESULT_FAIL, "over MP-7 (%.0f kbps per client, %.0f for the host); %s" % [
 			CLIENT_LIMIT_KBPS, HOST_LIMIT_KBPS, summary]]
 	return [AcceptanceReport.RESULT_PASS, summary]
+
+
+## The longest a frame may take at the rate in use, for the CPU and GPU report.
+static func limit_ms(runner: AcceptanceRunner, found: Dictionary) -> float:
+	var rate: RefreshRate = runner.main.get("refresh_rate") as RefreshRate if runner.main != null else null
+	var hz: float = rate.in_use_hz if rate != null and rate.in_use_hz > 0.0 else AcceptanceFrameBudgetCheck.REQUIRED_HZ
+	return 1000.0 / hz + float(found["budget_slack_ms"])
 
 
 ## A step holding the frame-budget numbers of `found`, for `AcceptanceFrameBudgetCheck.judge`.
