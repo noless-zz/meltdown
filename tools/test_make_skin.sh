@@ -28,7 +28,7 @@ python3 "$fixtures/draw.py" "$work/images"
 # be a Git LFS pointer ("oid sha256:<hash>") instead of the PNG itself.
 same_as_committed() {
 	local expected="$1" made="$2" oid
-	if head -c 40 "$expected" | LC_ALL=C grep -aqF 'version https://git-lfs.github.com/spec/'; then
+	if LC_ALL=C grep -aqF 'version https://git-lfs.github.com/spec/' < <(head -c 40 "$expected"); then
 		oid="$(sed -n 's/^oid sha256:\([0-9a-f]*\)$/\1/p' "$expected")"
 		[ -n "$oid" ] && [ "$(sha256sum "$made" | cut -d' ' -f1)" = "$oid" ]
 	else
