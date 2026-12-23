@@ -16,6 +16,8 @@ extends RefCounted
 ## next, host to one client after a co-op level's shaft choice (#2391): type,
 ## level index the choice was made for (u8), the next game's port (u16), its
 ## level seed (s64), the shaft's kind (length u8, UTF-8).
+## shaft_pick, client to host (#2700, decision record 0019): type, level index the
+## pick is for (u8), the shaft's kind (length u8, UTF-8).
 
 const TYPE_WELCOME: int = 4
 const TYPE_REJOIN: int = 5
@@ -23,6 +25,7 @@ const TYPE_STATE: int = 6
 const TYPE_SHIP_LOST: int = 7
 const TYPE_HEAD: int = 8
 const TYPE_NEXT: int = 11
+const TYPE_SHAFT_PICK: int = 12
 
 const WELCOME_SIZE: int = 6
 const REJOIN_SIZE: int = 6
@@ -147,7 +150,27 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 				"away": bytes.decode_u8(12) & HEAD_AWAY != 0}
 		TYPE_NEXT:
 			return _decode_next(bytes)
+		TYPE_SHAFT_PICK:
+			return _decode_shaft_pick(bytes)
 	return {"error": "unknown message type %d" % type}
+
+
+## A joiner's pick of shaft `kind` for the choice after level `level_index`.
+## Empty when a field does not fit.
+static func encode_shaft_pick(level_index: int, kind: String) -> PackedByteArray:
+	var text: PackedByteArray = kind.to_utf8_buffer()
+	if level_index < 0 or level_index > 0xFF or text.is_empty() or text.size() > MAX_KIND_BYTES:
+		return PackedByteArray()
+	var bytes: PackedByteArray = PackedByteArray([TYPE_SHAFT_PICK, level_index, text.size()])
+	bytes.append_array(text)
+	return bytes
+
+
+static func _decode_shaft_pick(bytes: PackedByteArray) -> Dictionary:
+	if bytes.size() < 4 or bytes.size() != 3 + bytes.decode_u8(2) or bytes.decode_u8(2) == 0:
+		return {"error": "shaft_pick of %d bytes does not hold its shaft" % bytes.size()}
+	return {"type": TYPE_SHAFT_PICK, "level_index": bytes.decode_u8(1),
+		"kind": bytes.slice(3).get_string_from_utf8()}
 
 
 static func _decode_next(bytes: PackedByteArray) -> Dictionary:

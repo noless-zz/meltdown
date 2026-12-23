@@ -4,11 +4,13 @@ extends RunWiring
 ## The run a co-op team flies together (#2391, RUN-1, MP-1, MP-2). Every peer
 ## builds it from the launch's run seed with a profile kept in memory, so the
 ## plan has the same levels on every headset, and after each escape every peer
-## computes the same shaft offer. Only the host chooses (`CoopShaftChoice`,
-## decision record 0016 choice 5): the host's panel takes a shaft as a solo
-## run's does, a client's panel is refused, and a client takes the host's
-## choice from the next-level message instead (`take_host_choice`), which
-## closes its panel (`chosen_elsewhere`).
+## computes the same shaft offer. Any player picks (decision record 0019,
+## #2700): the host's panel takes a shaft as a solo run's does; a client's pick
+## is held in `requested` and sent to the host (`CoopNextLevel.follow`), which
+## takes the first valid pick it hears (`take_pick`). Every client takes the
+## choice from the next-level message (`take_host_choice`), which closes its
+## panel (`chosen_elsewhere`); a joiner's pick taken on the host closes the
+## host's panel the same way.
 ##
 ## What a pilot keeps from an escape is banked into their own profile by
 ## `CoopFlight.bank`; this run's own profile is thrown away with it. It sits
@@ -19,6 +21,12 @@ var is_host: bool = false
 var chose: String = ""
 ## The host-only choice over `state`; null when the run file was rejected.
 var shaft: CoopShaftChoice = null
+## Client: the shaft this player picked, waiting for the host; "" for none.
+var requested: String = ""
+## Client: the pick last sent to the host, so it goes once.
+var requested_sent: String = ""
+## Host: the ship whose pick was taken, 0 for the host's own; -1 before.
+var chosen_by: int = -1
 
 
 func _init(run_seed: int, p_is_host: bool) -> void:
@@ -36,16 +44,22 @@ func starts_at(level_seed: int) -> bool:
 
 
 func escape_for_choice(collected: Dictionary, rescued: int = 0) -> Array[String]:
-	chose = ""
+	_clear_choice()
 	return super(collected, rescued)
 
 
-## The host takes `kind` as a solo run would; a client's own pick changes
-## nothing, since the host chooses (MP-2).
+## The host takes `kind` as a solo run would. A client's pick is held for the
+## host and changes nothing here yet, so this returns false and the panel stays
+## open until the host's choice arrives (MP-2).
 func choose(kind: String) -> bool:
-	if not is_host or shaft == null or shaft.pick(kind).is_empty():
+	if not is_host:
+		if awaits_choice() and state.offer().has(kind):
+			requested = kind
+		return false
+	if shaft == null or shaft.pick(kind).is_empty():
 		return false
 	chose = kind
+	chosen_by = 0
 	print("%s %d: co-op shaft %s chosen into level %d (seed %d)" % [LOG_PREFIX, state.plan.run_seed, kind,
 		state.current_depth(), state.current_level_seed()])
 	return true
@@ -70,8 +84,36 @@ func take_host_choice(level_index: int, kind: String) -> String:
 	return problem
 
 
+## Host: takes a joiner's pick of `kind`, sent from `ship` for the choice after
+## level `level_index`, if this choice is open, not yet made and offers it.
+func take_pick(ship: int, level_index: int, kind: String) -> bool:
+	if not is_host or shaft == null or not awaits_choice() or level_index != state.level_index:
+		return false
+	if shaft.pick(kind).is_empty():
+		return false
+	chose = kind
+	chosen_by = ship
+	print("%s %d: ship %d's shaft %s taken into level %d (seed %d)" % [LOG_PREFIX, state.plan.run_seed,
+		ship, kind, state.current_depth(), state.current_level_seed()])
+	return true
+
+
+## The choice was made elsewhere, so this panel closes as on a confirm: on a
+## client by the host, on the host by a joiner's pick.
 func chosen_elsewhere() -> bool:
-	return not is_host and chose != ""
+	return chose != "" and (not is_host or chosen_by > 0)
+
+
+## Client: true while `kind` is this player's pick waiting for the host.
+func holds(kind: String) -> bool:
+	return not is_host and kind != "" and requested == kind
+
+
+func _clear_choice() -> void:
+	chose = ""
+	chosen_by = -1
+	requested = ""
+	requested_sent = ""
 
 
 ## Starts this run's level that a co-op game now flies (#2413): the escape and
@@ -81,4 +123,4 @@ func chosen_elsewhere() -> bool:
 ## end flew the same level again instead of going home or deeper.
 func begin_level() -> void:
 	escape_taken = false
-	chose = ""
+	_clear_choice()

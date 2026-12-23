@@ -74,6 +74,9 @@ var door: NetHostDoor = null
 var heads: NetHeads = NetHeads.new()
 ## Voice frames passed between players on their own channel (#2310).
 var voice: NetVoice = NetVoice.new()
+## Joiners' shaft picks not yet taken, oldest first, each {"ship", "level_index",
+## "kind"} (#2700); the co-op run takes the first valid one (`CoopNextLevel`).
+var shaft_picks: Array[Dictionary] = []
 
 var _connection: ENetConnection = null
 ## Inputs per tick from the clients, null until they arrive.
@@ -193,6 +196,8 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 		return
 	if message["type"] == NetSessionMessages.TYPE_HEAD:
 		_relay_head(peer, ship, message)
+	if message["type"] == NetSessionMessages.TYPE_SHAFT_PICK and ship >= 0:
+		shaft_picks.append({"ship": ship, "level_index": message["level_index"], "kind": message["kind"]})
 	if message["type"] != NetMessages.TYPE_INPUT:
 		return
 	var tick: int = message["tick"]
