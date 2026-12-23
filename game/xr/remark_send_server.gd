@@ -14,8 +14,10 @@ extends RefCounted
 ## under way is finished, for up to `grace_seconds` more (#2870): a slow phone
 ## on Wi-Fi would otherwise be left with half a zip. `stop` still ends everything
 ## at once. It is polled once a frame and never blocks: a request is read and
-## the file written a slice at a time. It knows nothing of the simulation
-## (ARC-3, MP-2).
+## the file written a slice at a time. Everything it does goes to `send_log` (#2903),
+## and so does a gap between two polls longer than `gap_seconds`: the game stood
+## still, as when the headset is taken off, and nobody was answered meanwhile.
+## It knows nothing of the simulation (ARC-3, MP-2).
 
 const NOT_FOUND_BODY: String = "not found"
 ## Bytes handed to one connection in one poll: tens of MB a second at 72 Hz.
@@ -24,6 +26,10 @@ const SLICE_BYTES: int = 262144
 const REQUEST_LIMIT_BYTES: int = 8192
 ## A connection that sends no whole request in this long is closed.
 const IDLE_SECONDS: float = 10.0
+## Reasons the server itself stops for, as the log has them.
+const TIME_UP: String = "time is up"
+const STOPPED: String = "stopped by the game"
+const NOT_POLLED: float = -INF
 
 ## The port answered on, once started.
 var port: int = 0
@@ -34,6 +40,9 @@ var refused: int = 0
 var not_found: int = 0
 ## Decides whether a peer's address may be answered; unset, `is_local`. A test sets it.
 var allowed: Callable = Callable()
+var send_log: RemarkSendLog = RemarkSendLog.new()
+## The longest time between two polls that still counts as the game running.
+var gap_seconds: float = INF
 
 var _tcp: TCPServer = null
 var _file_name: String = ""
@@ -41,6 +50,10 @@ var _file: PackedByteArray = PackedByteArray()
 var _until: float = 0.0
 var _grace: float = 0.0
 var _clients: Array[Dictionary] = []
+## The clock at the last poll since the start, or `NOT_POLLED`.
+var _polled: float = NOT_POLLED
+## True from the start until the stop is in the log.
+var _open: bool = false
 
 
 ## Starts answering with the file at `path` on `wanted_port` (0: any free one)
@@ -52,6 +65,8 @@ func start(path: String, now: float, wanted_port: int, max_seconds: float, grace
 	downloads = 0
 	refused = 0
 	not_found = 0
+	send_log.clear()
+	_polled = NOT_POLLED
 	if not FileAccess.file_exists(path):
 		return "no package at %s" % path
 	_file = FileAccess.get_file_as_bytes(path)
@@ -63,6 +78,7 @@ func start(path: String, now: float, wanted_port: int, max_seconds: float, grace
 	port = _tcp.get_local_port()
 	_until = now + max_seconds
 	_grace = maxf(grace_seconds, 0.0)
+	_open = true
 	return ""
 
 
@@ -94,14 +110,17 @@ func file_size() -> int:
 	return _file.size()
 
 
-## Stops answering and closes every connection.
-func stop() -> void:
+## Stops answering and closes every connection, for `reason`.
+func stop(reason: String = STOPPED) -> void:
 	for client: Dictionary in _clients:
-		(client["peer"] as StreamPeerTCP).disconnect_from_host()
+		_drop(client)
 	_clients.clear()
 	if _tcp != null:
 		_tcp.stop()
 	_tcp = null
+	if _open:
+		_open = false
+		send_log.stopped(reason)
 
 
 ## One frame: stops listening at the time limit and everything at the limit
@@ -109,8 +128,12 @@ func stop() -> void:
 func poll(now: float) -> void:
 	if not running():
 		return
+	# From the first poll, not the start: packing the remarks takes a while itself.
+	if now - _polled > gap_seconds and _polled != NOT_POLLED:
+		send_log.gap(now - _polled)
+	_polled = now
 	if now >= _until + _grace:
-		stop()
+		stop(TIME_UP)
 		return
 	if now >= _until and _tcp != null:
 		_close_listener()
@@ -119,17 +142,30 @@ func poll(now: float) -> void:
 		var host: String = peer.get_connected_host()
 		if not (bool(allowed.call(host)) if allowed.is_valid() else is_local(host)):
 			refused += 1
+			send_log.connection(RemarkSendLog.REFUSED)
 			peer.disconnect_from_host()
 			continue
 		_clients.append({"peer": peer, "request": PackedByteArray(), "reply": PackedByteArray(),
-				"at": 0, "file": false, "since": now})
+				"at": 0, "file": false, "since": now, "done": false})
 	var kept: Array[Dictionary] = []
 	for client: Dictionary in _clients:
 		if _step(client, now):
 			kept.append(client)
 		else:
-			(client["peer"] as StreamPeerTCP).disconnect_from_host()
+			_drop(client)
 	_clients = kept
+	if not running():
+		stop(TIME_UP)  # The last download under way at the limit has ended.
+
+
+## Closes `client`'s connection and logs how it ended, where that is not yet known.
+func _drop(client: Dictionary) -> void:
+	(client["peer"] as StreamPeerTCP).disconnect_from_host()
+	var reply: PackedByteArray = client["reply"]
+	if reply.is_empty():
+		send_log.connection(RemarkSendLog.NO_REQUEST)
+	elif bool(client["file"]) and not bool(client["done"]):
+		send_log.download(maxi(int(client["at"]) - (reply.size() - _file.size()), 0), _file.size())
 
 
 ## At the limit: no new connection, and one still asking gets no answer; only
@@ -140,7 +176,7 @@ func _close_listener() -> void:
 	var kept: Array[Dictionary] = []
 	for client: Dictionary in _clients:
 		if (client["reply"] as PackedByteArray).is_empty():
-			(client["peer"] as StreamPeerTCP).disconnect_from_host()
+			_drop(client)
 		else:
 			kept.append(client)
 	_clients = kept
@@ -165,6 +201,8 @@ func _step(client: Dictionary, now: float) -> bool:
 		return true
 	if bool(client["file"]):
 		downloads += 1
+		client["done"] = true
+		send_log.download(_file.size(), _file.size())
 	return false  # All handed over: closing lets the phone's browser finish the file.
 
 
@@ -186,6 +224,7 @@ func _read(client: Dictionary, peer: StreamPeerTCP, now: float) -> bool:
 	var asks_for_file: bool = is_file_request(text.get_slice("\r\n", 0))
 	client["file"] = asks_for_file
 	client["reply"] = _file_reply() if asks_for_file else _not_found_reply()
+	send_log.connection(RemarkSendLog.FILE if asks_for_file else RemarkSendLog.NOT_FOUND)
 	if not asks_for_file:
 		not_found += 1
 	return true

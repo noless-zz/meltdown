@@ -252,8 +252,8 @@ func test_the_page_sends_from_its_row_and_back_or_closing_stops_it() -> String:
 	_clear(ROOT)
 	if row != "Send to phone" or not sending:
 		return "the row '%s' started nothing" % row
-	if texts.size() != 5 or texts[0] != "Send to phone" or not texts[1].contains("http://192.168.1.23:") \
-			or not texts[2].contains("stops in 10:00") or texts[4] != "> Back":
+	if texts.size() != 6 or texts[0] != "Send to phone" or not texts[1].contains("http://192.168.1.23:") \
+			or not texts[2].contains("stops in 10:00") or texts[4] != "Keep the headset on until it says Downloaded" or texts[5] != "> Back":
 		return "while sending the page shows %s" % [texts]
 	if after_back or listed[0] != "Remarks (2)" or not again or after_close:
 		return "Back stopped %s (%s), again %s, closing stopped %s" % [not after_back, listed, again, not after_close]
@@ -261,7 +261,8 @@ func test_the_page_sends_from_its_row_and_back_or_closing_stops_it() -> String:
 
 
 func test_sending_touches_no_simulation_and_no_coop_code() -> String:
-	for path: String in ["res://xr/remark_send.gd", "res://xr/remark_send_server.gd", "res://xr/remark_send_rules.gd"]:
+	for path: String in ["res://xr/remark_send.gd", "res://xr/remark_send_server.gd", "res://xr/remark_send_rules.gd",
+			"res://xr/remark_send_log.gd"]:
 		var source: String = FileAccess.get_file_as_string(path)
 		for word: String in ["Sim.", "Simulation", "LocalSession", "ShipState", "session", "ENetMultiplayer",
 				"multiplayer", "ServerOptions", "LanListener", "OS.shell", "HTTPRequest"]:

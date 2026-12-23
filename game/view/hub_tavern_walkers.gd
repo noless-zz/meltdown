@@ -5,24 +5,20 @@ extends RefCounted
 ## there a while and walk on (#2789; CRW-2, CMF-8, PRF-1, ARC-4, DEV-7). How
 ## many, how fast and how long is the crowd file's `standing` block.
 ##
-## A walker goes to a place the standing plan has and nobody uses, in a group
-## that has someone in it, so he arrives turned into the talk and clear of all.
-## He leaves his own group at least two miners while there are larger ones. The
+## Who walks and where each goes next is `HubTavernWalkerChoices`' to say. The
 ## way is found on `HubTavernWalkFloor`; a hall too full to pass between its
 ## groups keeps its miners where they are.
 ##
-## It runs on ticks of its own clock, drawn in between, and every choice is
-## a hash of the miner's number and how many choices he has made: the same crew,
-## times and pilot give the same walk. A walker never steps nearer to another
-## than `apart_m` or to the pilot than `walk_pilot_clear_m`: he waits, then looks
-## for a way round, then for another group. One way is looked for in a tick at
-## most. Presentation only: the miners' places and looks are read, and
+## It runs on ticks of its own clock, drawn in between: the same crew, times and
+## pilot give the same walk. A walker never steps nearer to another than
+## `apart_m` or to the pilot than `walk_pilot_clear_m`: he waits, then looks for a
+## way round, then for another group. One way is looked for in a tick at most.
+## Presentation only: the miners' places and looks are read, and
 ## nothing is written but the crowd's transforms (ARC-3, MP-2).
 
 const TICK_S: float = 1.0 / 30.0
 ## A long frame moves nobody farther than this many ticks; the clock loses the rest.
 const MAX_TICKS: int = 8
-const SALT: String = "tavern_walker"
 ## Standing miners put on the walking floor in a tick.
 const STAND_PER_TICK: int = 64
 ## How long a walker stands for someone in his way before he looks for a way round.
@@ -43,6 +39,7 @@ var left: PackedByteArray = PackedByteArray()
 var _places: Array[Dictionary] = []
 var _standing: Dictionary = {}
 var _floor: HubTavernWalkFloor = null
+var _choices: HubTavernWalkerChoices = null
 var _motion: HubTavernMotionSpec = null
 var _shown: int = 0
 var _chosen: bool = false
@@ -50,10 +47,6 @@ var _tick: int = 0
 var _since: float = 0.0
 ## The next miner to put on the floor.
 var _to_stand: int = 0
-## The places a walker may go to.
-var _open: PackedInt32Array = PackedInt32Array()
-## Each group's miners who stay.
-var _hosts: Dictionary[int, int] = {}
 var _pilot: Vector2 = Vector2.INF
 ## Whether a way was looked for in this tick.
 var _looked: bool = false
@@ -64,6 +57,7 @@ func _init(places: Array[Dictionary], standing: Dictionary, walk_floor: HubTaver
 	_standing = standing
 	_floor = walk_floor
 	_motion = motion
+	_choices = HubTavernWalkerChoices.new(places, standing)
 	left.resize(places.size())
 
 
@@ -113,7 +107,8 @@ func share() -> float:
 
 func _step() -> void:
 	if not _chosen:
-		_choose()
+		_chosen = true
+		list = _choices.choose(_shown)
 		return
 	_tick += 1
 	_looked = false
@@ -131,44 +126,13 @@ func _step() -> void:
 		walker.step_on(_motion.stride * float(_places[walker.home]["scale"]), TICK_S / _motion.stride_ease)
 
 
-## Picks who walks, from the largest groups first, and the places open to them.
-func _choose() -> void:
-	_chosen = true
-	_hosts.clear()
-	_open.clear()
-	var keys: PackedInt64Array = PackedInt64Array()
-	for i: int in _shown:
-		if float(_places[i]["seat"]) == 0.0:
-			var group: int = _places[i]["group"]
-			_hosts[group] = _hosts.get(group, 0) + 1
-			keys.append((hash([SALT, i]) << 16) | i)
-	keys.sort()
-	var count: int = mini(int(_standing["walkers"]), int(float(keys.size()) / _standing["walker_one_in"]))
-	for needed: int in [3, 2, 1]:
-		for key: int in keys:
-			var i: int = key & 0xFFFF
-			if list.size() < count and left[i] == 0 and _hosts[int(_places[i]["group"])] >= needed:
-				_hosts[int(_places[i]["group"])] -= 1
-				left[i] = 1  # Marks him as taken, only until the choice is done.
-				var walker: HubTavernWalker = HubTavernWalker.new()
-				walker.home = i
-				walker.put(i, _places)
-				walker.due = int(_roll(walker, 0.0, _standing["stay"].y) / TICK_S)
-				list.append(walker)
-	left.fill(0)
-	for walker: HubTavernWalker in list:
-		_open.append(walker.home)
-	for i: int in range(_shown, _places.size()):
-		_open.append(i)
-
-
 func _stand_some() -> void:
 	if _to_stand == 0:
 		_floor.clear()
 	var upto: int = mini(_to_stand + STAND_PER_TICK, _shown)
 	for i: int in range(_to_stand, upto):
 		if float(_places[i]["seat"]) == 0.0 and not list.any(func(walker: HubTavernWalker) -> bool: return walker.home == i):
-			_floor.stand(_plan(i))
+			_floor.stand(_choices.plan(i))
 	_to_stand = upto
 
 
@@ -176,10 +140,10 @@ func _stand_some() -> void:
 func _set_off(walker: HubTavernWalker) -> void:
 	_looked = true
 	walker.tries += 1
-	var spot: int = _pick(walker)
+	var spot: int = _choices.pick(walker, list, _pilot)
 	var way: PackedVector2Array = PackedVector2Array()
 	if spot >= 0:
-		way = _floor.way(walker.at, _plan(spot), _in_the_way(walker))
+		way = _floor.way(walker.at, _choices.plan(spot), _in_the_way(walker))
 	if not way.is_empty():
 		walker.spot = spot
 		walker.walking = true
@@ -198,24 +162,7 @@ func _stay(walker: HubTavernWalker) -> void:
 	walker.walking = false
 	walker.way.clear()
 	walker.tries = 0
-	walker.due = _tick + int(_roll(walker, _standing["stay"].x, _standing["stay"].y) / TICK_S)
-
-
-## A place for `walker` in another group that has someone in it, or -1. One who
-## has lost his way takes the nearest of those he looks at, his last goal's group too.
-func _pick(walker: HubTavernWalker) -> int:
-	var best: int = -1
-	for attempt: int in 8 if not _open.is_empty() else 0:
-		var spot: int = _open[int(_roll(walker, 0.0, float(_open.size())))]
-		if _hosts.get(int(_places[spot]["group"]), 0) > 0 \
-				and (walker.walking or _places[spot]["group"] != _places[walker.spot]["group"]) \
-				and _plan(spot).distance_to(_pilot) > _standing["walk_pilot_clear_m"] \
-				and not list.any(func(other: HubTavernWalker) -> bool: return other.spot == spot):
-			if not walker.walking:
-				return spot
-			if best < 0 or _plan(spot).distance_to(walker.at) < _plan(best).distance_to(walker.at):
-				best = spot
-	return best
+	walker.due = _tick + int(_choices.roll(walker, _standing["stay"].x, _standing["stay"].y) / TICK_S)
 
 
 func _walk(walker: HubTavernWalker) -> void:
@@ -245,7 +192,7 @@ func _walk(walker: HubTavernWalker) -> void:
 		_looked = true
 		walker.waited = 0
 		walker.next = 0
-		walker.way = _floor.way(walker.at, _plan(walker.spot), _in_the_way(walker))
+		walker.way = _floor.way(walker.at, _choices.plan(walker.spot), _in_the_way(walker))
 		walker.due = _tick + 1  # With no way round he looks for another group.
 
 
@@ -254,7 +201,7 @@ func _look_ahead(walker: HubTavernWalker) -> void:
 	var past: Array[Vector3] = _in_the_way(walker)
 	for other: HubTavernWalker in list:
 		if other.walking and other != walker:
-			var taken: Vector2 = _plan(other.spot)
+			var taken: Vector2 = _choices.plan(other.spot)
 			past.append(Vector3(taken.x, taken.y, _floor.apart))  # He may stand there by then.
 	for ahead: int in AHEAD:
 		var index: int = mini(walker.next + ahead, walker.way.size() - 1)
@@ -293,14 +240,3 @@ func _in_the_way(walker: HubTavernWalker) -> Array[Vector3]:
 
 func _turned(from: float, to: float) -> float:
 	return rotate_toward(from, to, deg_to_rad(float(_standing["walk_turn_deg_s"])) * TICK_S)
-
-
-func _plan(place: int) -> Vector2:
-	var at: Vector3 = _places[place]["position"]
-	return Vector2(at.x, at.z)
-
-
-## The walker's next number from `low` up to, not including, `high`.
-func _roll(walker: HubTavernWalker, low: float, high: float) -> float:
-	walker.picks += 1
-	return lerpf(low, high, float(hash([SALT, walker.home, walker.picks]) & 0xFFFF) / 65536.0)

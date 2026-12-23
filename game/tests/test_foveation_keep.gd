@@ -16,7 +16,7 @@ var NONE: PackedStringArray = PackedStringArray()
 func _keep(level: int = 0, dynamic: bool = false) -> Array:
 	var runtime: RefCounted = FakeRuntime.new(level, dynamic)
 	var chosen: FoveationSwitch = FoveationSwitch.parse(NONE, "", "")
-	chosen.begin(runtime)
+	chosen.begin(runtime, runtime)
 	return [FoveationKeep.new(chosen, FoveationKeepSpec.built_in()), runtime]
 
 
@@ -180,7 +180,7 @@ func test_the_tones_are_low_rising_and_falling_and_sound_from_the_head() -> Stri
 func test_through_the_menu_a_change_reverts_and_a_held_a_keeps_it() -> String:
 	var runtime: RefCounted = FakeRuntime.new(0, false)
 	var chosen: FoveationSwitch = FoveationSwitch.parse(NONE, "", "")
-	chosen.begin(runtime)
+	chosen.begin(runtime, runtime)
 	var wiring: DevMenuWiring = DevMenuWiring.new(null, ThumbstickMapping.new(), null, null, null, chosen)
 	wiring.attach(null, null, null, Callable(), null, null)
 	var now: float = _open(wiring, 10.0)

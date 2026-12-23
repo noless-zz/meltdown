@@ -102,6 +102,29 @@ foreground and no step starts within `-ForegroundGraceSeconds` (60 s): that is a
 the system flags do not report, or a system dialog in front of the game. A skip is never a
 failure, so the scheduled run does not open a `playtest` issue for it.
 
+## Waiting for you to unlock the headset
+
+When you are there but the headset may have locked, `-UnlockWaitSeconds` makes the run wait for
+you instead of skipping (#2858):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\device_acceptance.ps1 -Suite m1 -UnlockWaitSeconds 600
+```
+
+- **A number of seconds** waits that long. **`0`, the default, does not wait**, so the weekly run
+  and every other unattended run still skip at once and never hang. **A negative value** (`-1`)
+  waits with no limit; Ctrl+C stops it.
+- When the headset is locked or asleep at the check before the game starts, the script rings the
+  console's bell, prints "Put the headset on and unlock it" and looks again every `-PollSeconds`
+  (5 s). Once it is unlocked it looks a second time, because the headset can lock again at once,
+  and then goes on. A headset that drops off adb while it sleeps counts as not unlocked yet.
+- If the time runs out, the run skips as above and the reason says how long it waited.
+- The wait covers only that check. A lock the system flags do not report still skips the run
+  after `-ForegroundGraceSeconds`.
+
+`tools\foveation_sweep.ps1` takes the same flag and hands it to every setting's run.
+`tools/check_device_workflow.sh` fails if the workflow passes anything but 0.
+
 ## What the report holds
 
 In the `device-acceptance-headset` artifact:
@@ -237,9 +260,9 @@ powershell -ExecutionPolicy Bypass -File tools\foveation_sweep.ps1
 ```
 
 Leave the headset on its charger, unlocked, as for an unattended run. The sweep runs the
-`foveation` suite (m1's test-tunnel steps `view_not_flat` and `frame_budget`, with the same
-checks and limits) once per setting, in order: off; levels 1, 2 and 3 with dynamic off; level 1
-with dynamic on. Each run is `tools/device_acceptance.ps1 -Suite foveation -Foveation <level>
+`foveation` suite (`foveation_mode`, then m1's test-tunnel steps `view_not_flat` and
+`frame_budget`, with the same checks and limits) once per setting, in order: off; levels 1, 2
+and 3 with dynamic off; level 1 with dynamic on. Each run is `tools/device_acceptance.ps1 -Suite foveation -Foveation <level>
 -FoveationDynamic on|off`, which passes the setting to the game as the intent extras
 `meltdown_foveation` and `meltdown_foveation_dynamic` (#738). Once a fixed level fails
 `view_not_flat`, the higher fixed levels are not tried and the sweep goes on to the dynamic
@@ -252,13 +275,17 @@ the setting, the level the game's `MELTDOWN_FOVEATION` lines read back, `view_no
 fail, frame p95 and dropped frames. A run that could not start (no headset, the headset locked)
 says so in its row. Each setting's reports, screenshots and device log are in its own folder
 next to the summary. `-Serial` picks the headset and `-Force` installs the build again on the
-first run.
+first run. The headset can lock between settings; with `-UnlockWaitSeconds 600` each setting
+waits up to 10 minutes for you to unlock it (see "Waiting for you to unlock the headset").
 
 Each `MELTDOWN_FOVEATION` line also says whether the viewport draws with the density map
 (`vrs`: `xr` while a level is on, else `off`) and whether subsampled images are on
-(`subsampled`, read back; always false at level 0). They are off in the project (#2758). The
-intent extra `meltdown_foveation_subsampled` with `on` turns them on for one launch; the sweep
-does not pass it. While a level is on, the render scale stays at 1.0.
+(`subsampled`, read back; always false at level 0). A level whose `vrs` cannot be set to `xr` is
+refused (#2792): the line then reads level 0 and says why in `refused`. The suite's first step,
+`foveation_mode`, fails on a refused level, and on any level above 0 in use without `xr`, naming
+both values; the sweep still goes on to the next setting. Subsampled images are off in the
+project (#2758). The intent extra `meltdown_foveation_subsampled` with `on` turns them on for one
+launch; the sweep does not pass it. While a level is on, the render scale stays at 1.0.
 
 The `foveation` suite is marked `by_name_only`, so `all` and `nightly` leave it out. The
 default setting is the owner's choice from the table, recorded in a decision record (#734).

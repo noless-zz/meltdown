@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks check_device_workflow.sh itself (#1517, #2754): it passes the workflow
 # as it is, and fails by name when the schedule goes back to every night, a
-# fixed wait in seconds comes back or the limit of a job on the owner's PC no
+# fixed wait in seconds comes back, a step waits for an unlock (#2858) or the limit of a job on the owner's PC no
 # longer gives the nightly run its 300 minutes.
 # Needs python3 with PyYAML and pwsh, as the check does.
 # Usage: tools/test_check_device_workflow.sh
@@ -64,6 +64,12 @@ expect_fail "the headset step passing -TimeoutSeconds again fails" \
 expect_fail "the simulator step passing -TimeoutSeconds again fails" \
 	's/(simulator_acceptance\.ps1 -Suite \$env:SUITE)/\1 -TimeoutSeconds $env:SUITE_TIMEOUT_SECONDS/' \
 	"job simulator passes -TimeoutSeconds"
+# shellcheck disable=SC2016
+for value in 600 -1 '$env:UNLOCK_WAIT'; do
+	expect_fail "the headset step waiting for an unlock ($value) fails" \
+		's/(device_acceptance\.ps1 -Suite \$env:SUITE)/\1 -UnlockWaitSeconds '"$value"'/' \
+		"job headset passes -UnlockWaitSeconds"
+done
 expect_fail "the schedule back to every night fails" \
 	"s/cron: '23 1 \\* \\* 6'/cron: '23 1 * * *'/" \
 	"the schedule must run once a week"

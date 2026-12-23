@@ -74,7 +74,9 @@ fixture_sha="$(printf '%s\n' "$fixture_text" | sha256sum | cut -d' ' -f1)"
 fast="@{ PollSeconds = 0; StartGraceSeconds = 0; TimeoutSeconds = 3; WakeSeconds = 0; ForegroundGraceSeconds = 0; ResolveRetrySeconds = 0; DeviceWaitSeconds = 5; ReconnectSeconds = 5; ReconnectPollSeconds = 0 }"
 
 # Runs foveation_sweep.ps1 with the logs in $logs (one per "<level>-<dynamic>")
-# and the headsets in $1. Sets $output, $status, $log (the adb calls) and $out.
+# and the headsets in $1; $LOCKED is the stub's lock states, $SWEEP_ARGS more
+# parameters of the sweep and $DEVICE more of -DeviceParameters. Sets $output,
+# $status, $log (the adb calls) and $out.
 run_sweep() {
 	local devices="$1"
 	local dir="$work/sweep$RANDOM$RANDOM"
@@ -90,12 +92,13 @@ run_sweep() {
 		STUB_ADB_DEVICES="$devices" \
 		STUB_GODOT_LOG_BY_FOVEATION="$logs" \
 		STUB_ADB_INSTALLED_SHA="$fixture_sha" \
+		STUB_ADB_LOCKED="${LOCKED:-}" \
 		ANDROID_SERIAL="" \
 		GITHUB_EVENT_NAME="" \
 		GITHUB_STEP_SUMMARY="$dir/summary.md" \
 		TMPDIR="$dir/tmp" \
 		pwsh -NoProfile -NonInteractive -Command \
-		"& '$tools/foveation_sweep.ps1' -OutDir '$out' -DeviceParameters $fast; exit \$LASTEXITCODE" 2>&1)" || status=$?
+		"& '$tools/foveation_sweep.ps1' -OutDir '$out' ${SWEEP_ARGS:-} -DeviceParameters (${fast%\}}${DEVICE:+; $DEVICE} }); exit \$LASTEXITCODE" 2>&1)" || status=$?
 	log="$(cat "$dir/adb.log")"
 }
 
@@ -174,6 +177,32 @@ else
 	output="$output"$'\n'"summary: $(cat "$out/summary.md" 2>/dev/null)"
 	fail "sweep: a run that could not start says so in its row"
 fi
+
+# The headset locks again before every setting (#2858). Without the flag each run skips
+# at once; with it, given to the sweep or through -DeviceParameters, each one asks,
+# waits and runs.
+logs="$work/logs_pass"
+relock="keyguard open open keyguard open open keyguard open open keyguard open open keyguard open open"
+LOCKED="keyguard" run_sweep "SERIAL1\tdevice\n"
+if [ "$status" -eq 0 ] && ! grep -q "am start" <<< "$log" && ! grep -q "Waiting" <<< "$output" \
+	&& [ "$(grep -c "could not start (skipped): Nothing ran: the headset is locked\." "$out/summary.md")" -eq 5 ]; then
+	pass "sweep, headset locked: no wait unless asked for"
+else
+	fail "sweep, headset locked: no wait unless asked for"
+fi
+for how in switch DeviceParameters; do
+	sweep_args="-UnlockWaitSeconds 60" device=""
+	if [ "$how" = "DeviceParameters" ]; then
+		sweep_args="" device="UnlockWaitSeconds = 60"
+	fi
+	LOCKED="$relock" SWEEP_ARGS="$sweep_args" DEVICE="$device" run_sweep "SERIAL1\tdevice\n"
+	if [ "$status" -eq 0 ] && [ "$(started_with)" = "$expected" ] \
+		&& [ "$(grep -c "Put the headset on and unlock it: the headset is locked. Waiting up to 60 s" <<< "$output")" -eq 5 ]; then
+		pass "sweep: -UnlockWaitSeconds given by $how reaches every setting's run"
+	else
+		fail "sweep: -UnlockWaitSeconds given by $how reaches every setting's run"
+	fi
+done
 
 # device_acceptance.ps1 on its own: without the switches no foveation extra
 # is passed; with them, exactly the two asked for.

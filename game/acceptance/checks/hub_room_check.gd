@@ -12,10 +12,10 @@ extends RefCounted
 ## must then be open in the home base room, with its five stations present and
 ## each in reach of the seat or of its place (#1772), at most 8 lights, and the camera drawing the room
 ## alone. Closing the hub must hide the room and give the camera back its view.
-## The pilot's ship must stand on the cradle. With the room open, two frames
-## are drawn and saved beside the replay screenshots, so a reviewer can see the
+## The pilot's ship must stand on the cradle. With the room open and drawn
+## since (`AcceptanceDrawnBase`, #2834), two pictures are taken and saved beside the replay screenshots, so a reviewer can see the
 ## lit hangar and ship (decision record 0005): `<step id>_room.png`, a wide
-## view from the seat, and `<step id>_room_ship.png`, the view turned towards
+## view from the pilot's eye where he arrived, and `<step id>_room_ship.png`, the view turned towards
 ## the ship on its cradle (#1397). The camera is put back as it was after each.
 ## Arriving fades the room in (#1396), so before any picture the check flies
 ## idle frames until that fade is clear (`wait_for_arrival`, #1425); the other
@@ -45,34 +45,31 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	_remove_scratch()
-	level_start.run.store = ProfileStore.new(PROFILE_FILE)
-	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
-	var verdict: Array = judge_open_room(main, hub, measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		var arrival: String = wait_for_arrival(main, hub)
-		if arrival != "":
-			verdict = [AcceptanceReport.RESULT_FAIL, arrival]
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		measurements["ship"] = hub.room.ship() != null
-		measurements["room_fade"] = room_fade(hub.launching)  # What covers the room as the picture is taken.
-		measurements["screenshot"] = _view(runner, hub.room, "%s_room" % step.id, false)
-		measurements["screenshot_ship"] = _view(runner, hub.room, "%s_room_ship" % step.id, true)
-		if hub.room.ship() == null:
-			verdict = [AcceptanceReport.RESULT_FAIL, "the cradle holds no ship"]
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin_lost(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
+	base.run(frames, [base.lose_run, base.arrive, _shoot.bind(base, step.id)] as Array[Callable])
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	var verdict: Array = AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+	if verdict[0] != AcceptanceReport.RESULT_PASS:
+		return verdict
+	var hub: HubWiring = AcceptanceDrawnBase.of(CHECK, runner).hub
 	hub.close()
-	if verdict[0] == AcceptanceReport.RESULT_PASS and hub.room.visible:
-		verdict = [AcceptanceReport.RESULT_FAIL, "closing the hub left the room showing"]
-	_remove_scratch()
-	return verdict
+	return verdict if not hub.room.visible else [AcceptanceReport.RESULT_FAIL, "closing the hub left the room showing"]
+
+
+static func _shoot(base: AcceptanceDrawnBase, step_id: String) -> String:
+	var room: HubRoom = base.hub.room
+	base.measured["ship"] = room.ship() != null
+	base.measured["room_fade"] = room_fade(base.hub.launching)  # What covers the room as the picture is taken.
+	base.measured["screenshot"] = _view(base.runner, room, "%s_room" % step_id, false)
+	base.measured["screenshot_ship"] = _view(base.runner, room, "%s_room_ship" % step_id, true)
+	return "" if room.ship() != null else "the cradle holds no ship"
 
 
 ## Loses the ship, presses restart and judges the room the hub opens in.
@@ -152,7 +149,7 @@ static func _frame(main: Node, buttons: Dictionary) -> void:
 	main.call("advance_frame", FRAME)
 
 
-## Saves the room as `shot_name`.png, seen wide from the seat or turned
+## Saves the room as `shot_name`.png, seen wide from the camera or turned
 ## towards the ship; returns the path, or why there is none.
 static func _view(runner: AcceptanceRunner, room: HubRoom, shot_name: String, towards_ship: bool) -> String:
 	if DisplayServer.get_name() == "headless":
@@ -160,14 +157,18 @@ static func _view(runner: AcceptanceRunner, room: HubRoom, shot_name: String, to
 	var camera: Camera3D = room.get_viewport().get_camera_3d() if room.is_inside_tree() else null
 	if camera == null:
 		return "skipped: no camera draws the room"
-	var saved_transform: Transform3D = camera.global_transform
+	# Posed on the rendering server: a node's own turn reaches it only as the frame ends (#2834).
+	var pose: Transform3D = camera.global_transform
 	var saved_fov: float = camera.fov
 	if towards_ship and room.ship() != null:
-		camera.look_at(room.ship().global_position)
+		pose = pose.looking_at(room.ship().global_position)
 	elif not towards_ship:
 		camera.fov = WIDE_FOV_DEG
+	RenderingServer.camera_set_transform(camera.get_camera_rid(), pose)
+	AcceptanceEyeImage.pose_mirror(camera, pose)
 	var shot: String = _screenshot(runner, shot_name)
-	camera.global_transform = saved_transform
+	RenderingServer.camera_set_transform(camera.get_camera_rid(), camera.global_transform)
+	AcceptanceEyeImage.pose_mirror(camera, camera.global_transform)
 	camera.fov = saved_fov
 	return shot
 
@@ -183,10 +184,3 @@ static func _screenshot(runner: AcceptanceRunner, shot_name: String) -> String:
 	var path: String = folder.path_join("%s.png" % shot_name)
 	var error: Error = (got as Image).save_png(path)
 	return path if error == OK else "skipped: cannot write %s: %s" % [path, error_string(error)]
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		for each: String in [path, SafeFileWrite.temp_path(path)]:
-			if FileAccess.file_exists(each):
-				DirAccess.remove_absolute(each)

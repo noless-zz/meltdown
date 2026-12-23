@@ -16,7 +16,9 @@ extends RefCounted
 ## (#2758): without it the engine draws a plain picture, while the headset is
 ## told that the density map was used. So the mode goes with the level on every
 ## path, set before it, and a step between Off and a level has the eye pictures
-## made anew (`FoveationSwapchain`). Off writes neither.
+## made anew (`FoveationSwapchain`). Off writes neither. A level whose mode
+## cannot be set (no viewport, or the mode did not take) is refused (#2792):
+## the level in use is then 0 and the log line says why in `refused`.
 ##
 ## `--foveation-subsampled=on|off` (`meltdown_foveation_subsampled`) is for a
 ## later test: subsampled images are off in the project since #2758.
@@ -69,6 +71,8 @@ var has_subsampled: bool = false
 ## Every warning and log line printed, so tests can read them.
 var warnings: PackedStringArray = PackedStringArray()
 var lines: PackedStringArray = PackedStringArray()
+## Why the last level asked for was refused, naming it, or "" (#2792).
+var refused: String = ""
 
 ## The OpenXR interface, or a test's stand-in; null until the session begins.
 var _runtime: Object = null
@@ -143,10 +147,8 @@ func begin(runtime: Object, viewport: Object = null) -> void:
 	_viewport = viewport
 	if has_subsampled:
 		runtime.set("foveation_with_subsampled_images", subsampled)
-	_set_vrs(level if has_level else int(runtime.get("foveation_level")))
-	if has_level:
-		runtime.set("foveation_level", level)
-	if has_dynamic:
+	_apply_level(level if has_level else int(runtime.get("foveation_level")), has_level)
+	if has_dynamic and refused == "":
 		runtime.set("foveation_dynamic", dynamic)
 	_since_check_s = 0.0
 	_log_in_use()
@@ -162,7 +164,7 @@ func end() -> void:
 ## The dev menu's choice (#871): applies `p_level` and `p_dynamic` to the
 ## interface at once and prints a line with `source` (`menu`, or `revert`
 ## from `FoveationKeep`). Without an interface (the flat build, tests) it only
-## remembers them; nothing is saved.
+## remembers them; nothing is saved. A refused level leaves foveation at Off.
 func choose(p_level: int, p_dynamic: bool, source: String = SOURCE_MENU) -> void:
 	level = clampi(p_level, 0, MAX_LEVEL)
 	has_level = true
@@ -173,10 +175,10 @@ func choose(p_level: int, p_dynamic: bool, source: String = SOURCE_MENU) -> void
 	if _runtime == null:
 		return
 	var was_on: bool = int(_runtime.get("foveation_level")) > 0
-	_set_vrs(level)
-	_runtime.set("foveation_level", level)
-	_runtime.set("foveation_dynamic", dynamic)
-	if was_on != (level > 0):
+	_apply_level(level, true)
+	if refused == "":
+		_runtime.set("foveation_dynamic", dynamic)
+	if was_on != (int(_runtime.get("foveation_level")) > 0):
 		swapchain.remake(_runtime, _frame_start())
 	_since_check_s = 0.0
 	_log_in_use()
@@ -211,9 +213,10 @@ func advance(delta_s: float) -> void:
 
 
 static func format_line(in_use_level: int, in_use_dynamic: bool, source: String,
-		vrs: String = "off", in_use_subsampled: bool = false) -> String:
-	return '%s{"level":%d,"dynamic":%s,"source":"%s","vrs":"%s","subsampled":%s}' % [
-		LOG_PREFIX, in_use_level, in_use_dynamic, source, vrs, in_use_subsampled]
+		vrs: String = "off", in_use_subsampled: bool = false, why_refused: String = "") -> String:
+	return '%s{"level":%d,"dynamic":%s,"source":"%s","vrs":"%s","subsampled":%s%s}' % [
+		LOG_PREFIX, in_use_level, in_use_dynamic, source, vrs, in_use_subsampled,
+		',"refused":"%s"' % why_refused if why_refused != "" else ""]
 
 
 static func _requested(user_args: PackedStringArray, prefix: String, intent: String) -> String:
@@ -222,6 +225,23 @@ static func _requested(user_args: PackedStringArray, prefix: String, intent: Str
 		if arg.begins_with(prefix):
 			asked = arg.substr(prefix.length()).strip_edges()
 	return asked if asked != "" else intent.strip_edges()
+
+
+## Sets the mode for `wanted`, then the level itself when `write` (not when it
+## is the project's own). Without the mode the runtime would be told of a density
+## map the picture was not drawn with, one flat colour (#2758), so it gets 0.
+func _apply_level(wanted: int, write: bool) -> void:
+	_set_vrs(wanted)
+	refused = ""
+	if wanted > 0 and not is_instance_valid(_viewport):
+		refused = "level %d: no headset viewport" % wanted
+	elif wanted > 0 and int(_viewport.get("vrs_mode")) != Viewport.VRS_XR:
+		refused = "level %d: the viewport's VRS mode stayed %s" % [wanted, vrs_name()]
+	if refused == "":
+		if write:
+			_runtime.set("foveation_level", wanted)
+	elif int(_runtime.get("foveation_level")) != 0:
+		_runtime.set("foveation_level", 0)
 
 
 ## Draws with the headset's density map while `for_level` is above 0. At 0 it
@@ -239,7 +259,8 @@ func _frame_start() -> Signal:
 	return node.get_tree().process_frame if node != null and node.is_inside_tree() else Signal()
 
 
-func _vrs_name() -> String:
+## The headset viewport's VRS mode as the log line names it; "off" without a viewport.
+func vrs_name() -> String:
 	var mode: int = int(_viewport.get("vrs_mode")) if is_instance_valid(_viewport) else Viewport.VRS_DISABLED
 	return str(VRS_NAMES.get(mode, mode))
 
@@ -256,7 +277,7 @@ func _is_on_or_off(what: String, text: String) -> bool:
 func _log_in_use() -> void:
 	_logged_level = int(_runtime.get("foveation_level"))
 	var line: String = format_line(_logged_level, bool(_runtime.get("foveation_dynamic")),
-		_source(), _vrs_name(), bool(_runtime.get("foveation_with_subsampled_images")))
+		_source(), vrs_name(), bool(_runtime.get("foveation_with_subsampled_images")), refused)
 	lines.append(line)
 	print(line)
 

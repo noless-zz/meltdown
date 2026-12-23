@@ -9,6 +9,9 @@ extends RefCounted
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const STEP_ID: String = "base_ship"
 const CHECK: GDScript = preload("res://acceptance/checks/base_ship_check.gd")
+const ROOM_CHECK: GDScript = preload("res://acceptance/checks/hub_room_check.gd")
+## Builds the scene on a run with scratch files, for a base opened without the runner.
+const ARRIVAL_TEST: GDScript = preload("res://tests/test_hub_room_arrival.gd")
 ## The idle replay, the destroyed screen's fade and the restart.
 const FRAME_LIMIT: int = 20000
 
@@ -46,11 +49,34 @@ func test_a_room_without_a_ship_fails() -> String:
 	var ship: ShipModel = room.ship()
 	room.remove_child(ship)
 	ship.free()
-	var runner: AcceptanceRunner = AcceptanceRunner.new()
-	var verdict: Array = CHECK.judge_styles(runner, STEP_ID, room, "", {})
-	runner.free()
+	var said: String = CHECK.flown_problem(room, "", {})
 	room.free()
-	return "" if verdict[0] == AcceptanceReport.RESULT_FAIL else "a room with no ship passed"
+	return "" if said.contains("no ship") else "a room with no ship gave \"%s\"" % said
+
+
+## The rig hands its cockpit to the cradle ship on every frame (#2834).
+func test_a_style_stays_on_the_ship_over_the_frames_drawn_before_its_picture() -> String:
+	var scene: RefCounted = ARRIVAL_TEST.new()
+	var main: Node = scene.call("_run_main")
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.new()
+	base.runner = AcceptanceRunner.new()
+	base.runner.main = main
+	base.hub = main.get("hub") as HubWiring
+	var problem: String = "" if base.hub.open_for((main.get("level_start") as LevelStart).run) else "the hub did not open"
+	for file: String in CHECK.cockpit_files():
+		if problem != "":
+			break
+		CHECK._wear(base, file)
+		for i: int in AcceptanceDrawnBase.SETTLE_FRAMES:
+			ROOM_CHECK._frame(main, {})
+		var worn: String = base.hub.room.ship().canopy_style()
+		if worn != HubRoomShip.style_of(file):
+			problem = "after the %s canopy was put on, a frame gave back the %s one" % [HubRoomShip.style_of(file), worn]
+	base.hub.close()
+	base.runner.free()
+	main.free()
+	scene.call("_clean")
+	return problem
 
 
 func _run() -> AcceptanceRunner:

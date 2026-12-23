@@ -12,7 +12,9 @@
 #   as in #210), `notfound` (the headset dropped off, as in #589) or `full`
 #   (fails with a reason: no space left).
 # - `wait-for-device` returns at once, or never when $STUB_ADB_WAIT is `hang`.
-# - $STUB_ADB_LOCKED: `asleep` or `keyguard` makes dumpsys say so.
+# - $STUB_ADB_LOCKED: `asleep` or `keyguard` makes dumpsys say so. A space-separated
+#   list gives one answer per lock check (each asks `dumpsys power` first; the last
+#   repeats), with `open` for an unlocked headset (#2858).
 # - $STUB_ADB_BACKGROUND=1: the game's activity is never the resumed one.
 # - `pidof` succeeds unless $STUB_ADB_DEAD is 1.
 # - `cmd package resolve-activity` follows $STUB_ADB_RESOLVE_SEQUENCE like
@@ -71,6 +73,16 @@ installed_sha() {
 			return
 		fi
 	done
+}
+
+# The lock state of check number $1, from $STUB_ADB_LOCKED (#2858).
+lock_state() {
+	local states index=$(($1 - 1))
+	read -r -a states <<< "${STUB_ADB_LOCKED:-open}"
+	if [ "$index" -ge "${#states[@]}" ]; then
+		index=$((${#states[@]} - 1))
+	fi
+	echo "${states[$index]}"
 }
 
 # The game log the headset holds now (see $STUB_GODOT_LOG_BY_FOVEATION).
@@ -235,14 +247,14 @@ case "${1:-}" in
 			dumpsys)
 				case "${3:-}" in
 					power)
-						if [ "${STUB_ADB_LOCKED:-}" = "asleep" ]; then
+						if [ "$(lock_state "$(count lock)")" = "asleep" ]; then
 							echo "  mWakefulness=Asleep"
 						else
 							echo "  mWakefulness=Awake"
 						fi
 						;;
 					window)
-						if [ "${STUB_ADB_LOCKED:-}" = "keyguard" ]; then
+						if [ "$(lock_state "$(cat "$state/stub-lock.count")")" = "keyguard" ]; then
 							echo "    isKeyguardShowing=true"
 						else
 							echo "    isKeyguardShowing=false"

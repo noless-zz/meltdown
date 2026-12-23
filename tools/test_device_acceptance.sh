@@ -162,6 +162,10 @@ source "$tools/device_acceptance_install_checks.sh"
 # shellcheck source=tools/device_acceptance_launch_checks.sh
 source "$tools/device_acceptance_launch_checks.sh"
 
+# Waiting for the owner to unlock the headset (#2858).
+# shellcheck source=tools/device_acceptance_unlock_checks.sh
+source "$tools/device_acceptance_unlock_checks.sh"
+
 # Adb drops, reports from the game's storage, the serial and unattended runs (#1436).
 # shellcheck source=tools/device_acceptance_drop_checks.sh
 source "$tools/device_acceptance_drop_checks.sh"

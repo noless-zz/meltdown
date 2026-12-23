@@ -30,6 +30,11 @@ The headset to use when more than one is listed; ANDROID_SERIAL when not given.
 .PARAMETER Force
 Install the newest build on the first run even when the headset already holds it.
 
+.PARAMETER UnlockWaitSeconds
+Handed to every setting's run (#2858): how long each waits for you to unlock the
+headset, which can lock again between settings. 0 (the default) does not wait, a
+negative value waits with no limit.
+
 .PARAMETER DeviceParameters
 More parameters for every device_acceptance.ps1 run, as given. The tests
 (tools/test_foveation_sweep.sh) use it to shorten the waits.
@@ -39,6 +44,7 @@ param(
 	[string]$OutDir = 'build/device-acceptance/foveation',
 	[string]$Serial = '',
 	[switch]$Force,
+	[int]$UnlockWaitSeconds = 0,
 	[hashtable]$DeviceParameters = @{}
 )
 
@@ -60,7 +66,7 @@ foreach ($row in (Get-FoveationSweepRows)) {
 		continue
 	}
 	$dir = Join-Path $OutDir $row.Slug
-	$params = @{ Suite = 'foveation'; OutDir = $dir; Foveation = $row.Level; FoveationDynamic = $row.Dynamic }
+	$params = @{ Suite = 'foveation'; OutDir = $dir; Foveation = $row.Level; FoveationDynamic = $row.Dynamic; UnlockWaitSeconds = $UnlockWaitSeconds }
 	if ($Serial) {
 		$params.Serial = $Serial
 	}
