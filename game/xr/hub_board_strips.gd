@@ -83,6 +83,24 @@ func part(spot: Node3D, item: Dictionary, drawing: Dictionary, tile: float) -> v
 	_text(spot, item["figure"], Vector2(GAP_M * 0.5, 0.0), HORIZONTAL_ALIGNMENT_LEFT, item["selected"])
 
 
+## A tile (#2702): its back, framed when selected, filled with the item's
+## `color` when it has one, and its `lines` of words centred one under another
+## (dark words on a light colour, light ones elsewhere).
+func tile(spot: Node3D, item: Dictionary, drawing: Dictionary, tile_width: float) -> void:
+	var size: Vector2 = Vector2(tile_width - GAP_M, float(item.get("height_m", drawing["tile_height_m"])) * BACK_FILL)
+	_back(spot, size, item["selected"])
+	if item.get("color") is Color:
+		spot.add_child(HubFlat.box(Vector3(0.0, 0.0, BAR_Z_M), Vector3(size.x - FRAME_M * 4.0, size.y - FRAME_M * 4.0,
+			HubIcon.THICK_M), item["color"], _layers, "Colour"))
+	var lines: Array = item.get("lines", [])
+	var step: float = _line_m()
+	for index: int in lines.size():
+		var y: float = step * (float(lines.size() - 1) * 0.5 - float(index))
+		var label: Label3D = _text(spot, str(lines[index]), Vector2(0.0, y), HORIZONTAL_ALIGNMENT_CENTER, item["selected"])
+		if item.get("color") is Color:
+			label.modulate = Color(0.05, 0.05, 0.08) if bool(item.get("dark_ink", true)) else Color(0.97, 0.97, 0.97)
+
+
 ## A track from `start` of `length`, filled to `fill` in `color` (the text's
 ## when unset), with a tick at `mark` (none below 0).
 func _draw_bar(spot: Node3D, start: float, y: float, length: float, thick: float, fill: float, mark: float,

@@ -16,8 +16,8 @@
 				},
 				{
 					"id": "letter_pad",
-					"do": "Choose Join with a room code, type a few letters, delete one, then go Back.",
-					"look_for": "Every key on the letter pad is easy to reach and hit with the pointer; the typed code shows as you type; Delete a letter and Back do what they say.",
+					"do": "Choose Join with a room code, tap a few colours, delete one, then go Back.",
+					"look_for": "Every colour on the pad is easy to tell apart, reach and pick, and its name shows on its row; the colours typed show as you type; Delete a colour and Back do what they say.",
 					"action": {"station": "coop"},
 					"remarks": ["too hard", "too small", "unclear", "broken"]
 				},
@@ -39,8 +39,8 @@
 				},
 				{
 					"id": "code_join",
-					"do": "Host at home; have a player on another network (a phone hotspot will do) choose Join with a room code and type the code your lobby shows.",
-					"look_for": "Your lobby shows a room code; the remote player gets into your lobby with it, appears in both lobbies, and later flies the same level as you."
+					"do": "Host at home; have a player on another network (a phone hotspot will do) choose Join with a room code and tap the colours your lobby shows.",
+					"look_for": "Your lobby shows a room code as colours, with a tile for each of the four slots; the remote player gets into your lobby with it, appears in both lobbies, and later flies the same level as you."
 				}
 			]
 		},

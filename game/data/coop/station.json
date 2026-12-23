@@ -20,11 +20,11 @@
 	"typed": "Code {typed}",
 	"join": "Join",
 	"back": "Back",
-	"wrong_length": "A room code has {length} letters",
+	"wrong_length": "A room code has {length} colours",
 	"room_code_local": "Players on this network can join",
 	"joining": "Joining {game}",
 	"key": "{key}",
-	"delete": "Delete a letter",
+	"delete": "Delete a colour",
 	"mute": "Mute {name}",
 	"unmute": "Unmute {name}",
 	"you": "You",
@@ -32,5 +32,14 @@
 	"join_failed": "Could not join {game}: {reason}",
 	"ended_early": "The co-op level ended early: {reason}. Nothing from it was banked.",
 	"rejoin": "Rejoin the game  {minutes}:{seconds} left",
-	"code_needs_server": "Joining by room code needs the room-code server; join a game on this network instead"
+	"code_needs_server": "Joining by room code needs the room-code server; join a game on this network instead",
+	"typed_blank": "_",
+	"slot_free": "Free",
+	"tiles": {
+		"swatch_height_m": 0.036,
+		"slot_height_m": 0.05,
+		"gap_m": 0.004,
+		"bottom_m": -0.1,
+		"key_columns": 8
+	}
 }

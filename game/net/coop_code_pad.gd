@@ -1,59 +1,76 @@
 class_name CoopCodePad
 extends RefCounted
 
-## The letter pad of the base's Co-op station (#2297, MP-4): the player points
-## at keys to type a room code. Only the room code alphabet's letters are keys
-## (`RoomCodes.ALPHABET`, which leaves out letters that read alike), plus
-## delete. A letter past the code's length is refused, so a code of the wrong
-## length can never be sent; `code` is "" until the code is whole.
+## The colour pad of the base's Co-op station (#2297, #2702, MP-4): the player
+## points at colour keys to type a room code as colours (`RoomColours`), one
+## key for each of the 16 colours plus delete. A colour already typed is
+## refused, since colours never repeat in a code, and so is one past the code's
+## length, so a code of the wrong length can never be sent; `code` is the
+## letter code the room server knows, "" until the colours are whole.
 ##
 ## Presentation only: it holds what was typed and writes no simulation state
-## (MP-2, ARC-3). The station's view lays `key_rows` out and calls `press` with
-## the pointed key.
+## (MP-2, ARC-3). The station's rows and tiles show the keys and call `press`
+## with the pointed key.
 
 const DELETE: String = "delete"
-const KEYS_PER_ROW: int = 6
+## A colour key is this and the colour's index.
+const COLOUR: String = "c"
 
-## What was typed so far, upper-case letters of the alphabet only.
-var typed: String = ""
+## The colours typed so far, as indices into `RoomColours.colours`.
+var typed: Array[int] = []
 
 
-## Every key: the alphabet's letters, then delete.
+## Every key: the colours in the file's order, then delete.
 static func keys() -> Array[String]:
 	var all: Array[String] = []
-	for letter: String in RoomCodes.ALPHABET:
-		all.append(letter)
+	for index: int in RoomColours.COUNT:
+		all.append(COLOUR + str(index))
 	all.append(DELETE)
 	return all
 
 
-## The keys in rows of `KEYS_PER_ROW`, as the pad draws them.
-static func key_rows() -> Array[Array]:
-	var rows: Array[Array] = []
-	var all: Array[String] = keys()
-	for start: int in range(0, all.size(), KEYS_PER_ROW):
-		rows.append(all.slice(start, start + KEYS_PER_ROW))
-	return rows
+## The keys that type letter code `code` as colours, for checks and tests;
+## empty for a code that is not one.
+static func keys_for(code: String) -> Array[String]:
+	var out: Array[String] = []
+	for index: int in RoomColours.of_code(code):
+		out.append(COLOUR + str(index))
+	return out
+
+
+## The colour index of colour key `key`, or -1.
+static func colour_of(key: String) -> int:
+	if not key.begins_with(COLOUR) or not key.substr(COLOUR.length()).is_valid_int():
+		return -1
+	var index: int = int(key.substr(COLOUR.length()))
+	return index if index >= 0 and index < RoomColours.COUNT else -1
+
+
+## Whether `key` would change what was typed.
+func takes(key: String) -> bool:
+	if key == DELETE:
+		return not typed.is_empty()
+	var index: int = colour_of(key)
+	return index >= 0 and not typed.has(index) and typed.size() < RoomColours.LENGTH
 
 
 ## Presses `key`. Returns whether what was typed changed: a key that is not on
-## the pad, a letter past the code's length or delete on nothing changes nothing.
+## the pad, a colour already typed, one past the code's length or delete on
+## nothing changes nothing.
 func press(key: String) -> bool:
-	if key == DELETE:
-		if typed.is_empty():
-			return false
-		typed = typed.left(typed.length() - 1)
-		return true
-	if key.length() != 1 or not RoomCodes.ALPHABET.contains(key) or typed.length() >= RoomCodes.LENGTH:
+	if not takes(key):
 		return false
-	typed += key
+	if key == DELETE:
+		typed.pop_back()
+	else:
+		typed.append(colour_of(key))
 	return true
 
 
 func clear() -> void:
-	typed = ""
+	typed.clear()
 
 
-## The whole code to join with, or "" while it is not `RoomCodes.LENGTH` letters.
+## The letter code to join with, or "" while the colours are not a whole code.
 func code() -> String:
-	return RoomCodes.normalise(typed)
+	return RoomColours.code_of(typed)

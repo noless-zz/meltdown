@@ -107,6 +107,12 @@ func rows() -> Array[Dictionary]:
 		join_problem, ended, left)
 
 
+## The tiles under the rows (#2702, `CoopStationTiles`): the lobby's slots and
+## room code, or the pad's colours; `selected` is the selected row's action.
+func drawing(selected: String = "") -> Dictionary:
+	return rows_maker.drawing(_screen, pad, lobby, hosting, room_code, selected)
+
+
 ## Acts on a row's `action`; why it could not, or "".
 func press(action: String) -> String:
 	ended = ""

@@ -19,6 +19,7 @@ const M5_ISSUES: Array[int] = [2286, 2287, 2288, 2289, 2290, 2291, 2292, 2293, 2
 const M5_CHECKS: Dictionary[String, String] = {
 	"#2297 / #2381: the station reads at a glance": "station_reads",
 	"#2297 / #2381: the letter pad is easy to hit, its rows easy to reach": "letter_pad",
+	"#2702: the room code is colours on the pad and in the lobby, with a tile for each slot": "code_join",
 	"#2296 / #2327: lobby with players, ready marks and one launch": "lobby_ready",
 	"#2382: two headsets on one Wi-Fi: one hosts, the other lists it, joins, marks ready": "local_join",
 	"#2293 / #2322: the Quest hears hosts on the local network (multicast lock open question)":

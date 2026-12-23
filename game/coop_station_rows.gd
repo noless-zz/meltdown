@@ -3,7 +3,8 @@ extends RefCounted
 
 ## The rows the base's Co-op station shows (#2297, MP-4, MP-5, CRW-2): the
 ## first screen (host, join with a code, the games heard on this network), the
-## letter pad's screen and the lobby (the room code for the host, each player
+## colour pad's screen (#2702: a room code is typed and shown as colours,
+## `RoomColours`, each row naming its colour) and the lobby (the room code for the host, each player
 ## with their ready mark, the ready toggle, launch for the host, leave). Rows
 ## are worked out afresh from the lobby, the network list and the pad on every
 ## call, so a change in any of them shows on the next frame.
@@ -32,12 +33,14 @@ const BACK: String = "back"
 const READY: String = "ready"
 const LAUNCH: String = "launch"
 const LEAVE: String = "leave"
-## A letter pad key's row carries the key after KEY; a player's mute toggle
+## A colour pad key's row carries the key after KEY; a player's mute toggle
 ## their lobby id after MUTE.
 const KEY: String = "key:"
 const MUTE: String = "mute:"
 
 var labels: Dictionary = {}
+## The room code's colours and their names (#2702).
+var colours: RoomColours = RoomColours.load_file()
 ## Why the labels could not be read; empty when they were.
 var error: String = ""
 
@@ -75,9 +78,10 @@ func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, 
 		LOBBY:
 			return _lobby(lobby if lobby != null else CoopLobby.new(), hosting, room_code, muted, no_server)
 		JOINING:
-			var asked: Dictionary = _row("joining", "", false, {"game": joining})
+			var game: String = joining if joining.contains(":") else colours.names_of(RoomColours.of_code(joining))
+			var asked: Dictionary = _row("joining", "", false, {"game": game})
 			if join_problem != "":
-				asked = _row("join_failed", "", false, {"game": joining, "reason": join_problem})
+				asked = _row("join_failed", "", false, {"game": game, "reason": join_problem})
 			return [asked, _row("back", LEAVE)]
 	return []
 
@@ -99,17 +103,20 @@ func _menu(lan: Array[Dictionary]) -> Array[Dictionary]:
 
 
 func _typing(pad: CoopCodePad) -> Array[Dictionary]:
-	var shown: String = pad.typed + "_".repeat(maxi(0, RoomCodes.LENGTH - pad.typed.length()))
+	var shown: Array[String] = []
+	for place: int in RoomColours.LENGTH:
+		shown.append(colours.names_of([pad.typed[place]] as Array[int]) if place < pad.typed.size() \
+			else _text("typed_blank", {}))
 	var join: Dictionary = _row("join", JOIN_CODE, pad.code() != "")
 	if pad.code() == "":
-		join["detail"] = _text("wrong_length", {"length": RoomCodes.LENGTH})
-	var out: Array[Dictionary] = [_row("typed", "", false, {"typed": " ".join(shown.split(""))}), join,
-		_row("back", BACK)]
+		join["detail"] = _text("wrong_length", {"length": RoomColours.LENGTH})
+	var out: Array[Dictionary] = [_row("typed", "", false, {"typed": ", ".join(shown)}), join, _row("back", BACK)]
 	# One row per key, after Join and Back so those stay in reach; a key that
-	# can take nothing more is off, so the selection skips it.
+	# can take nothing more (a colour already typed, or a whole code) is off,
+	# so the selection skips it.
 	for key: String in CoopCodePad.keys():
-		var takes: bool = pad.typed.length() < RoomCodes.LENGTH if key != CoopCodePad.DELETE else not pad.typed.is_empty()
-		out.append(_row("delete" if key == CoopCodePad.DELETE else "key", KEY + key, takes, {"key": key}))
+		var colour_name: String = colours.names_of([CoopCodePad.colour_of(key)] as Array[int]) if key != CoopCodePad.DELETE else ""
+		out.append(_row("delete" if key == CoopCodePad.DELETE else "key", KEY + key, pad.takes(key), {"key": colour_name}))
 	return out
 
 
@@ -119,7 +126,8 @@ func _lobby(lobby: CoopLobby, hosting: bool, room_code: String, muted: Dictionar
 	if hosting and no_server:
 		out.append(_row("room_code_local", "", false))
 	elif hosting:
-		out.append(_row("room_code", "", false, {"code": room_code}) if room_code != "" \
+		out.append(_row("room_code", "", false, {"code": colours.names_of(RoomColours.of_code(room_code))}) \
+			if room_code != "" \
 			else _row("room_code_waiting", "", false))
 	for player: CoopLobbyPlayer in lobby.players:
 		out.append(_row("player_you" if player.id == lobby.my_id else "player", "", false, {"name": player.name,
@@ -137,6 +145,13 @@ func _lobby(lobby: CoopLobby, hosting: bool, room_code: String, muted: Dictionar
 		out.append(launch)
 	out.append(_row("leave", LEAVE))
 	return out
+
+
+## The tiles under `screen`'s rows (`CoopStationTiles`); `selected` is the
+## selected row's action.
+func drawing(screen: String, pad: CoopCodePad, lobby: CoopLobby, hosting: bool, room_code: String,
+		selected: String) -> Dictionary:
+	return CoopStationTiles.drawing(screen, labels, colours, pad, lobby, hosting, room_code, selected)
 
 
 func _row(key: String, action: String, enabled: bool = true, values: Dictionary = {}) -> Dictionary:

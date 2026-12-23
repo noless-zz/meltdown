@@ -56,8 +56,9 @@ func test_the_host_shows_a_room_code_and_a_joiner_types_it_into_the_lobby() -> S
 	if problem == "" and rig.service.relay.seated() != 1:
 		problem = "the server seats %d joiners" % rig.service.relay.seated()
 	if problem == "":
+		var colours: String = rig.host.rows_maker.colours.names_of(RoomColours.of_code(rig.host.room_code))
 		var shown: bool = rig.host.rows().any(func(row: Dictionary) -> bool:
-			return String(row["text"]).contains(rig.host.room_code))
+			return String(row["text"]).contains(colours))  # Shown as its colours (#2702).
 		if not shown:
 			problem = "the host's lobby does not show its code: %s" % [rig.host.rows()]
 	rig.stop()
@@ -67,7 +68,7 @@ func test_the_host_shows_a_room_code_and_a_joiner_types_it_into_the_lobby() -> S
 func test_a_wrong_code_shows_why_on_the_joining_screen() -> String:
 	var rig: Rig = _rig()
 	var problem: String = ""
-	for key: String in "ACDEF".split(""):
+	for key: String in CoopCodePad.keys_for("ACDEF"):  # Typed as its colours (#2702).
 		rig.joiner.press(CoopStationRows.KEY + key)
 	rig.joiner.press(CoopStationRows.JOIN_CODE)
 	if not rig.until(func() -> bool: return rig.joiner.join_problem != ""):
@@ -124,7 +125,7 @@ func _into_lobby(rig: Rig) -> String:
 	if not rig.until(func() -> bool: return rig.host.room_code != ""):
 		return "the host got no room code: %s" % (rig.host.relay.problem() if rig.host.relay != null else "")
 	rig.joiner.press(CoopStationRows.TYPE_CODE)
-	for key: String in rig.host.room_code.split(""):
+	for key: String in CoopCodePad.keys_for(rig.host.room_code):  # The joiner taps the host's colours (#2702).
 		rig.joiner.press(CoopStationRows.KEY + key)
 	var why: String = rig.joiner.press(CoopStationRows.JOIN_CODE)
 	if why != "":

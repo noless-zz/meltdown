@@ -27,6 +27,9 @@ const BAR: String = "bar"
 const PAIR: String = "pair"
 ## A Parts Locker component: its icon and count (#1413).
 const PART: String = "part"
+## A tile of words, a colour or both: the Co-op station's player slots and
+## room code colours (#2702).
+const TILE: String = "tile"
 ## The strips' depths, gaps and sizes, kept here by name for callers (#2192);
 ## `HubBoardStrips` draws with them.
 const BACK_Z_M: float = HubBoardStrips.BACK_Z_M
@@ -80,7 +83,7 @@ func show_drawing(drawing: Dictionary, _shown: Array[Dictionary], _first: int, f
 		var at: Vector2 = item["at"]
 		if str(item["type"]) == PART:
 			tile_size_m = Vector2(width / float(item["columns"]), float(drawing["tile_height_m"]))
-		if str(item["type"]) == PART:
+		if str(item["type"]) == PART or str(item["type"]) == TILE:
 			at.x = -width * 0.5 + width / float(item["columns"]) * (float(item["column"]) + 0.5)
 		var content: Dictionary = item.duplicate()
 		content.erase("at")  # A kept item is placed again; everything else it was built from.
@@ -110,6 +113,8 @@ func _make_item(item: Dictionary, drawing: Dictionary, width: float) -> Node3D:
 			_strips.pair(spot, item, drawing, width)
 		PART:
 			_strips.part(spot, item, drawing, width / float(item["columns"]))
+		TILE:
+			_strips.tile(spot, item, drawing, width / float(item["columns"]))
 	return spot
 
 
