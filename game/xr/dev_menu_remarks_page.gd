@@ -12,7 +12,8 @@ extends DevMenuText
 ## through a plain `AudioStreamPlayer`, not placed in space. The remarks are the
 ## scene's own `RemarkStore` (`store_of`), so a remark made while the page is
 ## open shows on it, and one deleted here is never written back by the next
-## remark. "Send to phone" offers every remark as one zip on the home Wi-Fi
+## remark. The WhatsApp row packs every remark and hands the zip to another app
+## (`DevMenuRemarksShare`, #2904). "Send to phone" offers every remark as one zip on the home Wi-Fi
 ## (`RemarkSend`, #2833) while the page shows it: Back, or the page closing,
 ## stops it. The row the aiming hand points at is highlighted by the menu's own
 ## pointing (`DevMenuPointing`, #2871). View only: nothing here touches the simulation (ARC-3, MP-2).
@@ -117,6 +118,8 @@ func update(held: Dictionary) -> bool:
 	match result:
 		DevMenuRemarksModel.SEND:
 			send.start(model.store, _build(), _now())
+		DevMenuRemarksModel.SHARE:
+			model.share.press(model.store, _build(), send.package)
 		DevMenuRemarksModel.STOP:
 			send.stop("Back")
 		DevMenuRemarksModel.SHOW:
@@ -177,7 +180,10 @@ func refresh() -> void:
 	for row_id: int in rows:
 		var chosen: bool = row_id == model.row()
 		words.append(("> %s" if chosen else "%s") % model.row_text(row_id))
-	var top: float = (words.size() - 1) * LINE_PITCH * 0.5
+	# Lines that come under the list's title push the title up, not the rows down: a
+	# still hand would then point at another row than the one it just pressed (#2904).
+	var lift: float = (_head - 1) * LINE_PITCH * 0.5 if model.showing < 0 and not model.sending else 0.0
+	var top: float = (words.size() - 1) * LINE_PITCH * 0.5 + lift
 	var right: float = TEXT_X_M
 	for index: int in _lines.size():
 		var line: Label3D = _lines[index]
@@ -200,7 +206,7 @@ func refresh() -> void:
 	var pad: float = DevMenuLook.PAD_M
 	var left: float = TEXT_X_M - pad
 	_plate.scale = Vector3(right + pad - left, half_h * 2.0 + pad * 2.0, 1.0)
-	_plate.position = Vector3((left + right + pad) * 0.5, 0.0, DevMenuLook.PLATE_Z_M)
+	_plate.position = Vector3((left + right + pad) * 0.5, lift, DevMenuLook.PLATE_Z_M)
 
 
 ## Shows `record`'s picture beside the words and plays its clip once; null

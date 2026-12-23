@@ -15,6 +15,7 @@ const RIGHT: String = DevMenuModel.RIGHT
 const A: String = DevMenuModel.CONFIRM
 ## The clock's step from one press to the next, longer than every sound's gap.
 const GAP: float = 1.0
+const PACKAGES: String = "user://test_menu_sounds_remarks_packages"
 
 var _made: RefCounted = Remarks.new()
 var _rig: Node3D
@@ -92,7 +93,7 @@ func test_opening_the_page_and_leaving_it_play_one_sound_each() -> String:
 	if problem == "" and not _wiring.menu.remarks.visible:
 		problem = "the page did not open"
 	if problem == "":
-		problem = _walk([[DOWN, "point"], [DOWN, "point"], [DOWN, "point"], [DOWN, "point"], [DOWN, "point"], [A, "back"]])
+		problem = _walk([[DOWN, "point"], [DOWN, "point"], [DOWN, "point"], [DOWN, "point"], [DOWN, "point"], [DOWN, "point"], [A, "back"]])
 	if problem == "" and (_wiring.menu.remarks.visible or not _wiring.is_open()):
 		problem = "Back did not return to the menu"
 	if problem == "" and not _rest().is_empty():
@@ -122,9 +123,9 @@ func test_a_delete_asks_and_deletes_with_confirm() -> String:
 	var problem: String = _walk([[A, "confirm"], [A, "confirm"], [A, "confirm"]])
 	if problem == "" and _store.records.size() != 2:
 		problem = "%d remarks after deleting one of three" % _store.records.size()
-	# Down past the two left and Send to phone, onto Delete all.
+	# Down past the two left and both ways to send, onto Delete all.
 	if problem == "":
-		problem = _walk([[DOWN, "point"], [DOWN, "point"], [DOWN, "point"], [A, "confirm"], [A, "confirm"]])
+		problem = _walk([[DOWN, "point"], [DOWN, "point"], [DOWN, "point"], [DOWN, "point"], [A, "confirm"], [A, "confirm"]])
 	if problem == "" and not _store.records.is_empty():
 		problem = "%d remarks after Delete all" % _store.records.size()
 	_close()
@@ -170,6 +171,21 @@ func test_sending_starts_with_confirm_and_stops_with_back() -> String:
 		problem = _walk([[DOWN, "refused"], [A, "back"]])
 	_wiring.menu.remarks.send.stop()
 	_close()
+	return problem
+
+
+func test_handing_over_sounds_as_confirm_each_time_and_a_refusal_as_refused() -> String:
+	_open_page()
+	var android: AcceptanceShareStandIn = AcceptanceShareStandIn.new()
+	_model().share.share.android = android
+	_wiring.menu.remarks.send.package = RemarkPackage.new(PACKAGES)
+	_model().selected = _model().rows().find(DevMenuRemarksModel.ROW_SHARE)
+	var problem: String = _walk([[A, "confirm"], [A, "confirm"]])
+	android.takes = false
+	if problem == "":
+		problem = _walk([[A, "refused"], [A, "refused"], [DOWN, "point"]])
+	_close()
+	_made.call("_clear", PACKAGES)
 	return problem
 
 
