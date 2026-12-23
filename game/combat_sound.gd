@@ -17,6 +17,10 @@ var room_reverb: RoomReverb = null
 var robot_voices: RobotVoices = null
 ## The adaptive music (#1303), beside the cues once `attach` has run.
 var music: MusicWiring = MusicWiring.new()
+## Every ship and the events to hear, taken once a frame (#2742).
+var ships: ShipSoundFeed = ShipSoundFeed.new()
+## True from `update_music` taking this frame's `ships` until `feed` hears them.
+var _ships_taken: bool = false
 var _sound_sim: Sim = null
 ## The tick last heard, so a frame with no new tick does nothing (#2411).
 var _heard_tick: int = -1
@@ -38,13 +42,26 @@ func attach(world: Node3D) -> void:
 	music.attach(world)
 
 
-## Plays the cues of the session's last advance (#1290). A new simulation is a
+## Takes this frame's ships and events (#2742), then moves the music, the
+## engines and the room tones on (#1303). Call it once a frame, before `feed`.
+func update_music(session: LocalSession, hub_open: bool, seconds: float) -> void:
+	if session != null:
+		ships.take(session)
+		_ships_taken = true
+	music.update(session, hub_open, seconds, ships)
+
+
+## Plays the cues of the session's last advance (#1290), each at the ship it
+## happened to (#2742, `ShipSoundFeed`). A new simulation is a
 ## new level, so the old one's bolts are forgotten rather than heard ending,
 ## and its first room's reverb is heard at once (#1291). The robots' voices
 ## follow the robots after the advance (#1363), and stop with the old level.
 func feed(session: LocalSession) -> void:
 	if sound_cues == null:
 		return
+	if not _ships_taken:
+		ships.take(session)  # Fed without `update_music` (a test, a check): take them here.
+	_ships_taken = false
 	if session.sim != _sound_sim:
 		sound_cues.reset()
 		room_reverb.reset()
@@ -58,6 +75,5 @@ func feed(session: LocalSession) -> void:
 	_heard_tick = session.sim.tick
 	fed += 1
 	room_reverb.follow(session.sim.walls, session.current_ship().position, session.sim.tick)
-	sound_cues.feed(session.frame_events(), session.current_projectiles(),
-		[session.current_ship()] as Array[ShipState])
+	sound_cues.feed(ships.cue_events(), session.current_projectiles(), ships.fleet)
 	robot_voices.follow(session.current_robots(), session.current_ship().position, session.sim.walls)

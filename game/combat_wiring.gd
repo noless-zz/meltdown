@@ -109,7 +109,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 		hub_open: bool = false, run: RunWiring = null) -> void:
 	ViewPartTimes.begin()
 	show_hit_flash(delta)
-	sound.music.update(session, hub_open, delta)
+	sound.update_music(session, hub_open, delta)
 	ViewPartTimes.lap(&"hit_flash_and_music")
 	if slot_popup != null:
 		slot_popup.show_open(slot_popup_input.is_open, camera, slot_popup_input.for_secondary)
