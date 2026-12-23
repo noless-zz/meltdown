@@ -31,6 +31,9 @@ var aim_assist: AimAssist = AimAssist.new()
 ## The table dropped primary weapons roll from (#1918), or null: nothing rolls.
 ## Not hashed: what it rolls shows in each part's own state (`SalvageItem.roll`).
 var primary_rolls: PrimaryRolls = null
+## Whether players' shots hit each other's ships and how hard (#2932), or null:
+## off. Not hashed: what it does shows in each ship's shield and hull.
+var friendly_fire: FriendlyFire = null
 ## Part id to the weapon that part is (SLV-1, ARC-4). Read through `part` and
 ## `part_ids`; part of the sim's hash while non-empty.
 var _parts: Dictionary[String, WeaponDef] = {}
@@ -108,6 +111,17 @@ func set_primary_rolls(table: PrimaryRolls, locked: bool) -> String:
 	if table != null and table.error != "":
 		return "the rolls table is not resolved"
 	primary_rolls = table
+	return ""
+
+
+## Switches friendly fire on with `rule`, or off with null. Returns "" or the
+## problem, changing nothing.
+func set_friendly_fire(rule: FriendlyFire, locked: bool) -> String:
+	if locked:
+		return "friendly fire is set before the first tick"
+	if rule != null and rule.error != "":
+		return "friendly fire is not resolved"
+	friendly_fire = rule
 	return ""
 
 
