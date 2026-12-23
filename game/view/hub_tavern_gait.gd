@@ -8,8 +8,9 @@ extends RefCounted
 ## whatever his speed a foot on the floor goes back under him exactly as fast as
 ## he goes on over it, and stays where it was put down. At phase 0 the left foot
 ## (-x) is on the floor right under him and the right one passes it in the air, so
-## that is where he starts and where he ends. `foot`, `dip` and `knee` are the same
-## formulas as `hub_tavern_figure.gdshader`'s, kept here for the tests.
+## that is where he starts and where he ends. `leg`, `foot`, `dip` and `knee` are the
+## same formulas as `hub_tavern_figure.gdshader`'s, kept here for the tests;
+## `test_hub_tavern_gait_shader.gd` fails when the two differ (#2836).
 ##
 ## `code` puts phase and pace (0 stands, 1 strides in full) in one number below
 ## `CODES`, 0 for standing; `HubTavernBadges.pack` carries it below a seat

@@ -226,6 +226,12 @@
 			"checks": ["no_script_errors", "door_first_mine"]
 		},
 		{
+			"id": "tavern_stride",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "tavern_stride"]
+		},
+		{
 			"id": "remark_at_base",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

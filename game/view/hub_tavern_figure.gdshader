@@ -86,6 +86,20 @@ varying vec3 view_x;
 varying vec3 view_y;
 varying vec3 view_z;
 
+// The gait. `test_hub_tavern_gait_shader.gd` reads these four functions out of this
+// file and holds them against `HubTavernGait`'s, so each keeps to one plain
+// statement a line and to the operations the test knows (#2836).
+// `HubTavernGait.leg`.
+float gait_leg(float phase, float side) {
+	return fract(phase + (side < 0.0 ? 0.0 : 0.5));
+}
+
+// `HubTavernGait.dip`.
+float gait_dip(float phase, float pace) {
+	float apart = sin(TAU * phase);
+	return step_dip_m * apart * apart * pace;
+}
+
 // `HubTavernGait.foot`: (metres ahead of the hip, metres above the floor).
 vec2 gait_foot(float leg, float pace) {
 	float down = stride_down * 0.5;
@@ -138,9 +152,8 @@ void vertex() {
 		if (part > 2.5) {
 			VERTEX = vec3(0.0);
 		} else if (pace > 0.0) {
-			float leg = fract(phase + (VERTEX.x < 0.0 ? 0.0 : 0.5));
-			float apart = sin(TAU * phase);
-			float hip_line = hip_m - step_dip_m * apart * apart * pace;
+			float leg = gait_leg(phase, VERTEX.x);
+			float hip_line = hip_m - gait_dip(phase, pace);
 			if (part < 0.5) {
 				if (abs(VERTEX.x) > arm_from_m) {
 					float swing = arm_swing * sin(TAU * leg) * pace;
