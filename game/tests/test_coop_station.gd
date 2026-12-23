@@ -66,15 +66,13 @@ func test_the_pad_builds_a_colour_code_with_delete_and_refuses_the_wrong_length(
 	if join["enabled"] or join.get("detail") != "A room code has 6 colours":
 		return "a 3-colour code could be joined: %s" % join
 	pad.press(CoopCodePad.DELETE)
-	for key: String in CoopCodePad.keys_for("ACEFG").slice(2):
-		pad.press(key)
-	var rows: Array[Dictionary] = station.rows(CoopStationRows.TYPING, [], pad)
-	if pad.code() != "" and pad.code() != "ACEFG":
-		return "the code is '%s'" % pad.code()
+	var two: Array[int] = [0, 2]
+	if pad.typed != two:
+		return "delete left %s" % [pad.typed]
 	pad.clear()
 	for key: String in CoopCodePad.keys_for("ACEFG"):
 		pad.press(key)
-	rows = station.rows(CoopStationRows.TYPING, [], pad)
+	var rows: Array[Dictionary] = station.rows(CoopStationRows.TYPING, [], pad)
 	var names: String = station.colours.names_of(RoomColours.of_code("ACEFG"))
 	if rows[0]["text"] != "Code " + names or not _row(rows, CoopStationRows.JOIN_CODE)["enabled"]:
 		return "a whole code shows %s" % [_texts(rows)]
