@@ -8,8 +8,10 @@ extends RefCounted
 ## screens, the carrier's dig and the shaft choice) holding the chord starts a
 ## remark, letting go keeps it with that place, and what reads the controls
 ## after the remark wiring sees neither click. A single click is still handed
-## on as before.
+## on as before. In each place the red dot shows while the remark records, on a
+## layer the head camera draws and over every screen there, and only then (#2901).
 
+const MARK_CHECKS: GDScript = preload("res://tests/remark_mark_checks.gd")
 const FRAME: float = 1.0 / 72.0
 const FOLDER: String = "user://test_remark_everywhere"
 const PROFILE_PATH: String = "user://t2830_profile.json"
@@ -107,11 +109,16 @@ func _spy(main: Node) -> ControlsSpy:
 func _remark(main: Node, place: String, spy: ControlsSpy = null) -> String:
 	var remarks: RemarkWiring = main.get("remarks")
 	var before: int = remarks.store.records.size()
+	if remarks.mark == null or remarks.mark.visible:
+		return "%s: the recording dot shows before a remark records" % place
 	_frames(main, CHORD, 72)
 	var recorded: bool = remarks.recording
+	var unseen: String = MARK_CHECKS.shown_problem(main, remarks.mark)
 	_frames(main, {}, 6)
 	if not recorded:
 		return "%s: holding both clicks did not record" % place
+	if unseen != "" or remarks.mark.visible:
+		return "%s: %s" % [place, unseen if unseen != "" else "the recording dot stayed after the remark"]
 	if remarks.store.records.size() != before + 1:
 		return "%s: %d remarks kept, not one (%s)" % [place, remarks.store.records.size() - before, remarks.error]
 	if remarks.last.place != place:
