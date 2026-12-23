@@ -88,11 +88,20 @@ static func parse(text: String) -> MenuSoundTable:
 
 ## What the menu looks like for `event`: open or not, the list shown, the
 ## highlighted row, that row's words and how often pointing has moved the
-## highlight. `menu` is a `DevMenu`, or null.
+## highlight. While the Remarks page stands in the rows' place (#2831) the row
+## and its words are the page's: the menu's own stand still under it (#2905).
+## `page` is how deep the pilot is in it: 0 on the menu, 1 on the page's list,
+## 2 on one remark or sending. `menu` is a `DevMenu`, or null.
 static func state(menu: DevMenu) -> Dictionary:
 	if menu == null or not menu.visible:
 		return {"open": false}
 	var model: DevMenuModel = menu.model
+	if menu.remarks.visible:
+		var page: DevMenuRemarksModel = menu.remarks.model
+		return {"open": true, "section": model.rows.section, "row": page.selected,
+			"text": page.row_text(page.row()), "pointed": menu.pointing.moves,
+			"page": 2 if page.sending or page.showing >= 0 else 1,
+			"remarks": page.count(), "armed": page.armed, "error": page.error}
 	return {"open": true, "section": model.rows.section, "row": model.selected,
 		"text": DevMenu.row_text(model, model.selected, true), "pointed": menu.pointing.moves}
 
@@ -124,6 +133,9 @@ func event(before: Dictionary, after: Dictionary, down: Array[String], result: S
 		return POINT if after.get("pointed", 0) != before.get("pointed", 0) else ""
 	if result != "":
 		return confirmed_sound(result)
+	var page_sound: String = _page_event(before, after, down)
+	if page_sound != "":
+		return page_sound
 	if before["section"] != after["section"]:
 		return BACK if after["section"] == DevMenuRows.TOP else CONFIRM  # A Back row, or into a section.
 	if before["row"] != after["row"]:
@@ -131,6 +143,23 @@ func event(before: Dictionary, after: Dictionary, down: Array[String], result: S
 	if before["text"] != after["text"]:
 		return CONFIRM if down.has(DevMenuModel.CONFIRM) else CHANGE  # Confirm arms Return to base.
 	return REFUSED  # Pressed, and nothing could change: no value here, or a value that cannot move.
+
+
+## The sound of a press that deleted remarks or went into or out of the Remarks
+## page or one of its remarks, or "" for any other. The delete comes first: the
+## page also goes back to its list then, and that is no Back.
+static func _page_event(before: Dictionary, after: Dictionary, down: Array[String]) -> String:
+	var was: int = before.get("page", 0)
+	var now: int = after.get("page", 0)
+	if was > 0 and now > 0:
+		var asked_twice: bool = down.has(DevMenuModel.CONFIRM) and bool(before["armed"]) and not bool(after["armed"])
+		if asked_twice and str(after["error"]) != "":
+			return REFUSED  # The files could not be deleted.
+		if int(after["remarks"]) < int(before["remarks"]):
+			return CONFIRM
+	if now == was:
+		return ""
+	return CONFIRM if now > was else BACK
 
 
 ## The sound a confirm returning `result` plays.
