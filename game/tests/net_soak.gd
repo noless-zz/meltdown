@@ -28,11 +28,12 @@ const FRAME_MSEC: int = 14
 const DRAIN_LIMIT_MSEC: int = 3000
 
 ## Set before `start` to change the session: how many ships and drones, where
-## the ships start (empty: 4 m apart), and scripted pilots by ship (empty:
-## each client's `BotPilot`).
+## the ships start (empty: 4 m apart) and face (empty: all along -z), and
+## scripted pilots by ship (empty: each client's `BotPilot`).
 var players: int = PLAYERS
 var drones: int = DRONES
 var positions: Array[Vector3] = []
+var facings: Array[Basis] = []
 var pilots: Array[ShipInputSource] = []
 var host: NetHost = null
 var clients: Array[NetClient] = []
@@ -168,7 +169,7 @@ func _sim() -> Sim:
 	for ship: int in players:
 		var position: Vector3 = positions[ship] if ship < positions.size() \
 				else Vector3(-6.0 + 4.0 * ship, 0.0, 0.0)
-		sim.set_start_pose(ship, position, Basis.IDENTITY)
+		sim.set_start_pose(ship, position, facings[ship] if ship < facings.size() else Basis.IDENTITY)
 	return sim
 
 

@@ -8,12 +8,19 @@ extends RefCounted
 
 
 ## Pushes ship `index` of `sim` out of solid debris, an intact reactor and the
-## lips, then
-## keeps it inside the walls, and reports each hit as a WALL_IMPACT event in
-## `events`. Debris and reactor go first so the walls have the last word: a push
-## out of them never leaves the level, and a ship pressed into a wall is pushed
-## out again next tick.
+## lips, keeps it inside the walls, reports each hit as a WALL_IMPACT event in
+## `events`, and lets burning debris burn it where it ends up.
 static func apply(sim: Sim, index: int, events: Array[SimEvent]) -> void:
+	contain(sim, index, events)
+	if sim.debris != null:
+		MeltdownFire.burn(sim.debris, sim.ships[index])
+
+
+## `apply` without the fire, for a ship moved a second time in one tick
+## (`ShipBump`), which must not burn twice. Debris and reactor go first so the
+## walls have the last word: a push out of them never leaves the level, and a
+## ship pressed into a wall is pushed out again next tick.
+static func contain(sim: Sim, index: int, events: Array[SimEvent]) -> void:
 	var ship: ShipState = sim.ships[index]
 	if sim.debris != null:
 		_report(sim.debris.contain_impact(ship), index, events)
@@ -22,8 +29,6 @@ static func apply(sim: Sim, index: int, events: Array[SimEvent]) -> void:
 	_report(sim.lips.contain_impact(ship), index, events)
 	if sim.walls != null:
 		_report(sim.walls.contain_impact(ship), index, events)
-	if sim.debris != null:
-		MeltdownFire.burn(sim.debris, ship)
 
 
 ## Pushes `ship` out of `reactor`'s sphere as out of a solid debris sphere

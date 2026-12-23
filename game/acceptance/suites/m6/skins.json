@@ -6,7 +6,7 @@
 			"skin": "winter_holiday",
 			"replay": "res://acceptance/replays/stress_scene.replay",
 			"checks": ["final_hash", "stress_scene", "frame_budget", "skin_frames", "no_script_errors"],
-			"expected_hash": 4143297517,
+			"expected_hash": 3894371218,
 			"settle_seconds": 2.0,
 			"measure_seconds": 40.0,
 			"max_over_budget_share": 0.01,

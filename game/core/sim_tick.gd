@@ -40,6 +40,7 @@ static func run(sim: Sim, inputs: Array[ShipInput], reset: ShipReset) -> void:
 		if inputs[i].reset_to_start and reset.apply(sim.ships[i], i, sim.reactor):
 			from[i] = sim.ships[i].position
 		_fly(sim, i, inputs[i], slot_drops)
+	ShipBump.apply(sim, from, sim.last_events)
 	var shots: int = sim.projectiles.size() - shots_before
 	sim.last_events.append_array(hit_events)
 	SalvagePickup.collect(sim, from)
