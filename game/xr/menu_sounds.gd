@@ -10,7 +10,8 @@ extends Node3D
 ## It hangs under the `DevMenu` panel, so a sound comes from where the menu
 ## floats, on the existing `Effects` bus; the bus layout is not changed. The
 ## menu opens in the mine, at the base, at the shaft choice and on the end
-## screens, and so do its sounds. In solo play the open menu pauses the
+## screens, and so do its sounds; the Remarks page in its place sounds the same
+## way (#2905). In solo play the open menu pauses the
 ## session (`DevMenuPause`); this node is processed always and keeps its clock
 ## from the wiring's steady time, so sounds still play while paused.
 ##
