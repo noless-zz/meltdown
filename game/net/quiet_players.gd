@@ -14,7 +14,9 @@ extends RefCounted
 const FILE: String = "res://data/coop/quiet.json"
 const KEY: String = "quiet_msec"
 ## Used when the file is rejected, so a bad file never stops a game.
-const DEFAULT_MSEC: int = 500
+## An input lost twice at 150 ms takes about 600 ms, and must not count as quiet
+## (MP-6); a joiner gives its host up after 1500 ms (`CoopHostWatch`).
+const DEFAULT_MSEC: int = 750
 const LIMIT_MSEC: int = 10000
 
 ## How long one tick waits for a player before the game goes on without them.
