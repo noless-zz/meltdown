@@ -46,7 +46,8 @@ static func _header() -> Replay:
 	var fragile: ShipTuning = ShipTuning.parse_json(FileAccess.get_file_as_string(ServerMain.SHIP_FILE))
 	fragile.max_hull = 1.0
 	fragile.max_shield = 0.0
-	fragile.wall_damage_min_speed = 0.5
+	# The tower flies home over the repair point and nudges the restored ship
+	# (#2743), so the usual 4 m/s still counts as a light touch.
 	header.ship_tunings[1] = fragile
 	return header
 
