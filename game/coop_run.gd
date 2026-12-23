@@ -104,6 +104,11 @@ func chosen_elsewhere() -> bool:
 	return chose != "" and (not is_host or chosen_by > 0)
 
 
+## Client: true while `kind` is this player's pick waiting for the host.
+func holds(kind: String) -> bool:
+	return not is_host and kind != "" and requested == kind
+
+
 func _clear_choice() -> void:
 	chose = ""
 	chosen_by = -1

@@ -71,6 +71,46 @@ func test_the_host_closing_its_own_panel_is_not_chosen_elsewhere() -> String:
 	return ""
 
 
+## A joiner's confirm through the panel's wiring is held for the host: it plays
+## the select sound, not the refusal, and the panel stays open. A confirm the
+## run neither takes nor holds still sounds refused.
+func test_a_joiners_held_pick_sounds_selected_and_keeps_the_panel_open() -> String:
+	var joiner: CoopRun = CoopRun.new(RUN_SEED, false)
+	var wiring: ShaftChoiceWiring = ShaftChoiceWiring.new()
+	if not wiring.open(joiner, {}) or wiring.model.kinds.size() < 2:
+		return "the joiner's panel did not open on two shafts"
+	var kind: String = wiring.model.kinds[1]
+	var heard: Array[String] = _confirm(wiring, joiner, 1)
+	var result: String = ""
+	if not wiring.is_open() or joiner.requested != kind:
+		result = "held pick: panel open %s, requested '%s'" % [wiring.is_open(), joiner.requested]
+	elif not heard.has(ShaftSoundTable.SELECT) or heard.has(ShaftSoundTable.REFUSED):
+		result = "a held pick sounded %s" % [heard]
+	else:
+		joiner.requested = ""
+		joiner.escape_taken = false  # No choice open now, so the confirm is neither taken nor held.
+		heard = _confirm(wiring, joiner, 0)
+		if not heard.has(ShaftSoundTable.REFUSED) or joiner.requested != "":
+			result = "a refused pick sounded %s (requested '%s')" % [heard, joiner.requested]
+	wiring.sounds.free()
+	return result
+
+
+## Presses confirm on row `row` (a release frame, then the press) and returns
+## the sounds that frame asked for.
+static func _confirm(wiring: ShaftChoiceWiring, run: CoopRun, row: int) -> Array[String]:
+	if wiring.sounds == null:
+		wiring.sounds = ShaftChoiceSounds.new()
+		wiring.sounds.enabled = false
+	wiring.model.highlight = row
+	wiring.set("_actions", {DevMenuModel.CONFIRM: false})
+	wiring.update(run, false, Transform3D.IDENTITY, false, 0.016)
+	wiring.sounds.opened()
+	wiring.set("_actions", {DevMenuModel.CONFIRM: true})
+	wiring.update(run, false, Transform3D.IDENTITY, false, 0.3)
+	return wiring.sounds.requested.duplicate()
+
+
 ## Flow: both reach the shaft choice, the joiner picks the second shaft, the
 ## host takes it as its next-level message goes out, and both fly level 2 on
 ## the joiner's shaft with matching seeds.

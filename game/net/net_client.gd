@@ -205,7 +205,6 @@ func speak(opus: PackedByteArray) -> bool:
 	return voice.speak(_host, meter, opus)
 
 
-## Closes the connection.
 ## Sends this player's shaft pick to the host (#2700); false when it cannot.
 func send_shaft_pick(level_index: int, kind: String) -> bool:
 	var bytes: PackedByteArray = NetSessionMessages.encode_shaft_pick(level_index, kind)
@@ -215,6 +214,7 @@ func send_shaft_pick(level_index: int, kind: String) -> bool:
 	return true
 
 
+## Closes the connection.
 func stop() -> void:
 	if _connection == null:
 		return
