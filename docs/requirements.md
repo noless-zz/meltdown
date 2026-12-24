@@ -68,6 +68,7 @@ can be split with suspend (RUN-8). A run ends in escape or loss of the ship.
 | CRW-2 | The hub is a small base, a main room with at most a side room or two off it (such as a tavern for the crew), where the player views crew, unlocks and statistics, crafts and fits upgrades (CRF-3, CRF-4) and launches runs. The base is inside the carrier, a digging ship that bores down the mine from level to level. | S |
 | CRW-3 | Permanent progression widens options and never trivialises early levels. | S |
 | CRW-4 | A rescued miner has a rank, set by the depth of the level they were rescued at: deeper is higher. A higher rank adds more of the role's benefit (CRW-1), under the same cap per benefit for the whole crew (CRW-3). Ranks, depths and amounts are data. Crew saved before ranks existed are given a spread of ranks and roles once, from a seed, and every miner is kept. | S |
+| CRW-5 | A rescued miner has a short story of two or three sentences, shown when the player points at or walks up to them at the base. The stories are written ahead of time, kept as data files and given out from the profile's seed, so a miner always has the same one. They change nothing in play. | S |
 | GEN-1 | Levels are assembled from hand-authored room and tunnel modules joined at standard connectors, from one seed. | M |
 | GEN-2 | The same seed always produces the same level on every device. | M |
 | GEN-3 | Every generated level passes automatic checks: connected, tunnels wide enough, reactor and exit reachable, escape possible in time. | M |
