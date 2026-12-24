@@ -31,6 +31,7 @@ const M5_CHECKS: Dictionary[String, String] = {
 	"#2385: the G5 two-headset session is the real check of flying from the base": "launch_together",
 	"#2306 / #2343: other ships move smoothly at 150 ms, heads turn the right way": "other_ships",
 	"#2305 / #2341: head directions reach the others (seen once #2306 draws them)": "other_ships",
+	"#2742 / #2922: other ships' engines and wall hits sound from their ships, fading with distance": "other_ships",
 	"#2291 / #2337: the feel of prediction in the headset": "own_ship_feel",
 	"#2307 / #2335: each player keeps their own preset, judged in the G5 session": "own_comfort",
 	"#2361: both grips talk, the microphone is asked for once, the ship does not roll or lift": "voice_mic",

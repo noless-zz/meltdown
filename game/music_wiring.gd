@@ -17,6 +17,8 @@ extends RefCounted
 ## the base; keeping it here leaves `CombatWiring` at its size. The room
 ## tones (#1399, AUD-1) follow the same moods: the space the ship is in while
 ## flying, the meltdown rumble once the reactor is gone, the hangar at the base.
+## The other co-op ships' engines (#2742, `OtherEngines`) follow the same
+## moods, each from its own ship.
 
 ## The music, under the world node once `attach` has run, null before.
 var player: MusicPlayer = null
@@ -24,6 +26,8 @@ var player: MusicPlayer = null
 var engine: EngineSound = null
 ## The room tones, beside the music once `attach` has run, null before.
 var room_tones: RoomTones = null
+## The other ships' engines (#2742), beside the music once `attach` has run.
+var other_engines: OtherEngines = null
 var _engine_sim: Sim = null
 
 
@@ -37,21 +41,28 @@ func attach(world: Node) -> void:
 	world.add_child(engine)
 	room_tones = RoomTones.new()
 	world.add_child(room_tones)
+	other_engines = OtherEngines.new()
+	world.add_child(other_engines)
 
 
 ## Moves the music, the engine and the room tones `seconds` on for `session`;
 ## `hub_open` says the home base is up. A new level starts the engine and the
-## tones from silence. Returns
+## tones from silence. `ships`, this frame's (#2742), moves the other ships'
+## engines; without it they stay as they were. Returns
 ## the music layers sounding, empty before `attach`.
-func update(session: LocalSession, hub_open: bool, seconds: float) -> Array[String]:
+func update(session: LocalSession, hub_open: bool, seconds: float,
+		ships: ShipSoundFeed = null) -> Array[String]:
 	if player == null or session == null:
 		return []
 	var now: MusicMix.Mood = mood(session, hub_open)
 	if session.sim != _engine_sim:
 		engine.reset()
 		room_tones.reset()
+		other_engines.reset()
 		_engine_sim = session.sim
 	follow_engine(engine, session, now, seconds)
+	if ships != null:
+		follow_others(other_engines, ships, session.interpolation_fraction, now, seconds)
 	room_tones.follow(now, session.sim.walls, session.current_ship().position,
 		SessionSnapshots.reactor(session.sim.reactor), seconds)
 	return player.follow(now, alarm_level(session), seconds)
@@ -67,7 +78,19 @@ static func follow_engine(engine_sound: EngineSound, session: LocalSession, now:
 	var flying: bool = now == MusicMix.Mood.RUN or now == MusicMix.Mood.MELTDOWN
 	var pose: Transform3D = ComfortWiring.interpolated_pose(session.previous_ship(),
 		session.current_ship(), session.interpolation_fraction)
+	engine_sound.ship = session.own_ship  # A joiner's own ship is not 0 (#2742).
 	engine_sound.follow(session.previous_ship(), session.current_ship(), pose, session.frame_events(),
+		flying, seconds)
+
+
+## Moves `engines` `seconds` on with the other ships in `ships` in `now`'s
+## mood, heard as the pilot's own engine is (#2742).
+static func follow_others(engines: OtherEngines, ships: ShipSoundFeed, fraction: float, now: MusicMix.Mood,
+		seconds: float) -> void:
+	if engines == null:
+		return
+	var flying: bool = now == MusicMix.Mood.RUN or now == MusicMix.Mood.MELTDOWN
+	engines.follow(ships.others_before, ships.others_now, ships.other_numbers, fraction, ships.events,
 		flying, seconds)
 
 

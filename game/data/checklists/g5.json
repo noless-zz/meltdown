@@ -54,8 +54,8 @@
 				},
 				{
 					"id": "other_ships",
-					"do": "Fly near your teammates, in front of them and beside them, while they turn their heads.",
-					"look_for": "Their ships move smoothly, with no jumps, even with the remote player far away; their headlights and held maps show; through each canopy the pilot's head turns the way that player is looking.",
+					"do": "Fly near your teammates, in front of them and beside them, while they turn their heads, then fly away from them.",
+					"look_for": "Their ships move smoothly, with no jumps, even with the remote player far away; their headlights and held maps show; through each canopy the pilot's head turns the way that player is looking. Their engines and wall hits sound from their ships and fade as you fly away.",
 					"remarks": ["jerky", "looks wrong", "unclear", "broken"]
 				},
 				{

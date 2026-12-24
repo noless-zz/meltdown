@@ -12,12 +12,19 @@ extends Node3D
 ## the levels heard. The players use the effects bus, so the room reverb
 ## (#1291) is on the engine too.
 ##
+## Another co-op pilot's engine is the same node heard from afar (#2742,
+## `OtherEngines`, `hear_from_afar`): it sits at that ship and fades with
+## distance. `ship` is the sim's number of the ship whose afterburner it
+## bursts on: the pilot's own (`LocalSession.own_ship`, a joiner's is not 0) or
+## the other ship's.
+##
 ## Pure view: it is handed session copies and writes nothing back (ARC-1,
 ## MP-2). Without an audio device it follows the mix but plays nothing.
 
 const BUS: StringName = RoomReverb.BUS
-## The local ship, the one whose engine is heard.
-const LOCAL_SHIP: int = 0
+
+## The sim's number of the ship this engine belongs to.
+var ship: int = 0
 
 ## Plays when true; when false the mix is still followed, for tests and checks.
 var enabled: bool = SoundCues.audio_available()
@@ -55,11 +62,21 @@ func follow(before: ShipState, after: ShipState, pose: Transform3D, events: Arra
 	transform = pose
 	_set_loop(_idle, mix.sounding(), mix.idle_db(), table.idle_pitch)
 	_set_loop(_thrust, mix.thrust_sounding(), mix.thrust_db(), mix.thrust_pitch())
-	if on and _boosted(events):
+	if on and _boosted(events, ship):
 		bursts += 1
 		_burst.volume_db = table.burst_db
 		if enabled and _burst.stream != null and _burst.is_inside_tree():
 			_burst.play()
+
+
+## Makes this another ship's engine (#2742): its players fade with distance,
+## as loud as the pilot's own at the table's `others_unit_size_m` and cut off
+## past `others_max_distance_m`.
+func hear_from_afar() -> void:
+	for player: AudioStreamPlayer3D in [_idle, _thrust, _burst]:
+		player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		player.unit_size = table.others_unit_size_m
+		player.max_distance = table.others_max_distance_m
 
 
 ## Silences the engine at once, for a new level; it fades back in as it flies.
@@ -95,9 +112,9 @@ func _set_loop(loop: AudioStreamPlayer3D, heard: bool, volume_db: float, pitch: 
 		loop.play()
 
 
-static func _boosted(events: Array[SimEvent]) -> bool:
+static func _boosted(events: Array[SimEvent], whose: int) -> bool:
 	for event: SimEvent in events:
-		if event.ship == LOCAL_SHIP and event.kind == SimEvent.Kind.AFTERBURNER_STARTED:
+		if event.ship == whose and event.kind == SimEvent.Kind.AFTERBURNER_STARTED:
 			return true
 	return false
 

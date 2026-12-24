@@ -18,5 +18,9 @@
 	"burst": {
 		"sound": "res://data/audio/engine_burst.wav",
 		"volume_db": -16.0
+	},
+	"others": {
+		"unit_size_m": 4.0,
+		"max_distance_m": 60.0
 	}
 }

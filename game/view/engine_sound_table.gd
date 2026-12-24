@@ -12,11 +12,15 @@ extends RefCounted
 ##       "idle": {"sound": "res://...", "volume_db": -24.0, "pitch": 1.0},
 ##       "thrust": {"sound": "res://...", "volume_min_db": -36.0, "volume_max_db": -18.0,
 ##                  "pitch_min": 0.8, "pitch_max": 1.3},
-##       "burst": {"sound": "res://...", "volume_db": -16.0}
+##       "burst": {"sound": "res://...", "volume_db": -16.0},
+##       "others": {"unit_size_m": 4.0, "max_distance_m": 60.0}
 ##     }
 ##
-## Every key is required; a rejected file names the field in `error`, and the
-## engine then stays silent rather than play guessed levels.
+## Every key is required but `others`; a rejected file names the field in
+## `error`, and the engine then stays silent rather than play guessed levels.
+## `others` is how another pilot's engine fades with distance in co-op (#2742,
+## `OtherEngines`): at `unit_size_m` it is as loud as the pilot's own, and past
+## `max_distance_m` it is cut off; without it the defaults below hold.
 
 const DEFAULT_FILE: String = "res://data/audio/engine.json"
 
@@ -34,6 +38,10 @@ var thrust_pitch_min: float = 0.8
 var thrust_pitch_max: float = 1.3
 var burst_sound: String = ""
 var burst_db: float = -16.0
+## Another ship's engine is as loud as the pilot's own this close, metres (#2742).
+var others_unit_size_m: float = 4.0
+## Another ship's engine is cut off past this distance, metres.
+var others_max_distance_m: float = 60.0
 ## Why the file was rejected, naming the field; empty when it was read.
 var error: String = ""
 
@@ -95,6 +103,15 @@ static func parse(text: String) -> EngineSoundTable:
 	table.thrust_pitch_max = float(thrust["pitch_max"])
 	table.burst_sound = burst["sound"]
 	table.burst_db = float(burst["volume_db"])
+	if root.has("others"):
+		var others: Variant = root["others"]
+		if not others is Dictionary or not _is_number((others as Dictionary).get("unit_size_m")) \
+				or not _is_number((others as Dictionary).get("max_distance_m")) \
+				or float(others["unit_size_m"]) <= 0.0 \
+				or float(others["max_distance_m"]) <= float(others["unit_size_m"]):
+			return table._reject("others needs 0 < unit_size_m < max_distance_m")
+		table.others_unit_size_m = float(others["unit_size_m"])
+		table.others_max_distance_m = float(others["max_distance_m"])
 	return table
 
 
