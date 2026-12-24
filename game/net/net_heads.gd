@@ -87,6 +87,14 @@ func relay(ship: int, message: Dictionary) -> PackedByteArray:
 			message["map_held"], message["away"])
 
 
+## Expects heads from each of `ship_count` ships from the first tick on (#2957),
+## so a player who is missing from a run's next level is shown as gone there too.
+func expect_all(ship_count: int) -> void:
+	for ship: int in ship_count:
+		if not _sequences.has(ship):
+			_sequences[ship] = -1
+
+
 ## The newest direction for `ship`, or straight ahead if none came yet.
 func direction(ship: int) -> Vector3:
 	return directions.get(ship, Vector3.FORWARD)
@@ -94,7 +102,7 @@ func direction(ship: int) -> Vector3:
 
 ## Whether `ship`'s heads stopped coming by `tick` (#2393, MP-8): its player
 ## dropped out and has not rejoined. False for a ship that never sent one, so a
-## player without a head source is never shown as gone.
+## player without a head source is never shown as gone, unless `expect_all`.
 func silent(ship: int, tick: int) -> bool:
 	return _sequences.has(ship) and tick - _sequences[ship] > SILENT_TICKS
 

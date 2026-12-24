@@ -11,8 +11,13 @@ extends RefCounted
 ## After the start only a player taking back a dropped ship gets in: a hello,
 ## then a rejoin with that token. The host then gets the welcome again and the
 ## agreed state, and flies in lockstep from that tick (#2303, MP-8).
+##
+## In a run's next level (`keep_seats`, #2957) the ships are already given: each
+## player takes the one they flew with the same rejoin, and one who comes before
+## the start needs no state. The host may start without those who did not come.
 
-## True once every ship has a client; ticks run only from then on.
+## True once every ship has a client, or `start_without_missing` was called;
+## ticks run only from then on.
 var started: bool = false
 ## Why each refused client was refused, in order.
 var refusals: Array[String] = []
@@ -23,6 +28,8 @@ var left: int = 0
 var rejoins: int = 0
 ## Clients in ship order; null while a ship's player is away.
 var clients: Array[ENetPacketPeer] = []
+## True when every ship belongs to a player of the level before (#2957).
+var seats_kept: bool = false
 
 var _sim: Sim
 var _slots: NetSlots
@@ -43,6 +50,32 @@ func _init(game_sim: Sim, slots: NetSlots, build: String, send: Callable) -> voi
 	_slots = slots
 	_build = build
 	_send = send
+
+
+## Gives every ship to the player who flew it in the level before, whose slots
+## were `before`: each counts as dropped until they take it with the token they
+## hold. Call before any client connects.
+func keep_seats(before: NetSlots) -> void:
+	seats_kept = true
+	_slots.keep_tokens(before)
+	for ship: int in _sim.ships.size():
+		clients.append(null)
+		_slots.drop(ship, _sim.tick)
+		left += 1
+
+
+## Ships whose player is not here, in ship order.
+func away_ships() -> Array[int]:
+	var away: Array[int] = []
+	for ship: int in clients.size():
+		if clients[ship] == null:
+			away.append(ship)
+	return away
+
+
+## Starts with the players who are here; the other ships stay dropped.
+func start_without_missing() -> void:
+	started = seats_kept
 
 
 ## The ship `peer` flies, or -1 for a peer that is not flying one.
@@ -67,8 +100,8 @@ func admit(peer: ENetPacketPeer, message: Dictionary) -> bool:
 
 
 ## Forgets `peer` after ENet reports it gone. Returns the ship it flew, or -1.
-## Before the start the ship stays its own, and the game cannot start; after
-## it the ship waits for its player (#2303).
+## Before the start of a run's first level the ship stays its own, and the game
+## cannot start; otherwise the ship waits for its player (#2303, #2957).
 func disconnected(peer: ENetPacketPeer) -> int:
 	_refused.erase(peer)
 	_rejoining.erase(peer)
@@ -76,7 +109,7 @@ func disconnected(peer: ENetPacketPeer) -> int:
 		return -1
 	left += 1
 	var ship: int = _ships[peer]
-	if started:
+	if started or seats_kept:
 		_ships.erase(peer)
 		clients[ship] = null
 		_slots.drop(ship, _sim.tick)
@@ -101,7 +134,7 @@ func _greet(peer: ENetPacketPeer, message: Dictionary) -> void:
 	if reason != 0:
 		_refuse(peer, reason)
 		return
-	if started:
+	if started or seats_kept:
 		_rejoining[peer] = true
 		return
 	var ship: int = clients.size()
@@ -127,8 +160,11 @@ func _rejoin(peer: ENetPacketPeer, message: Dictionary) -> void:
 	left -= 1
 	_ships[peer] = ship
 	clients[ship] = peer
-	rejoins += 1
 	_send.call(peer, NetSessionMessages.encode_welcome(ship, _slots.token(ship)))
+	if not started:
+		started = not clients.has(null)
+		return
+	rejoins += 1
 	_send.call(peer, NetSessionMessages.encode_state(_sim.tick, SimWire.encode(_sim)))
 
 

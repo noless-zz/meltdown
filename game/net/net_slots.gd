@@ -30,6 +30,12 @@ func _init(ship_count: int) -> void:
 		_tokens.append(crypto.generate_random_bytes(4).decode_u32(0))
 
 
+## Keeps the tokens of the level before in the next one (#2957), so each player
+## proves with the token they hold which ship they flew.
+func keep_tokens(before: NetSlots) -> void:
+	_tokens = before._tokens.duplicate()
+
+
 func token(ship: int) -> int:
 	return _tokens[ship]
 
@@ -55,6 +61,20 @@ func expire(tick: int) -> Array[int]:
 			lost.append(ship)
 			expired.append(ship)
 	return expired
+
+
+## Ships without a player still flying in `sim` when no player who is there is:
+## they would hold up the level's end for a team that is done (#2957, COOP-4).
+## Empty while anyone who is there still flies.
+func holding_up(sim: Sim) -> Array[int]:
+	var idle: Array[int] = []
+	for ship: int in sim.ships.size():
+		if sim.ships[ship].is_destroyed() or sim.ships[ship].escaped:
+			continue
+		if not is_empty(ship):
+			return []
+		idle.append(ship)
+	return idle
 
 
 ## "" if the player of `ship` may take it back with `given`; otherwise why not.
