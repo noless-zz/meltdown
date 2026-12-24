@@ -197,7 +197,7 @@ func test_the_wait_is_data_and_a_bad_file_keeps_the_default() -> String:
 	if shipped < 1 or shipped != QuietPlayers.new().quiet_msec:
 		return "the shipped file gives %d, the game uses %d" % [shipped, QuietPlayers.new().quiet_msec]
 	# The others must hear from the host well before they give it up.
-	if shipped >= CoopHostWatch.SILENCE_MSEC:
+	if shipped >= HostSilence.new().lost_msec:
 		return "a wait of %d ms makes the others lose the host" % shipped
 	if QuietPlayers.parse('{"quiet_msec": 750}') != 750:
 		return "750 was not read"
