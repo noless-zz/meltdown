@@ -5,6 +5,7 @@ extends SceneTree
 ##   godot --headless --path game -s res://tests/net_soak_30min.gd
 ##   godot --headless --path game -s res://tests/net_soak_30min.gd -- --minutes=5 --link-seed=9
 ##   godot --headless --path game -s res://tests/net_soak_30min.gd -- --minutes=10 --level-seed=20
+##   godot --headless --path game -s res://tests/net_soak_30min.gd -- --lost-ship --level-seed=20 --levels=5
 ##
 ## Four clients and a host fly 30 minutes of play (108,000 ticks) through links
 ## with 150 ms one-way latency and 2% loss, every client checking the host's
@@ -17,9 +18,14 @@ extends SceneTree
 ## and so on until the minutes are flown, since a level is over in one or two.
 ## It prints what happened in each level, and a soak in which no level reached
 ## its meltdown fails.
+##
+## With `--lost-ship` it flies the lost-ship story (`net_soak_lost_flight.gd`,
+## #2962) on each of `--levels` seeds instead, with the reactor alive and then
+## with it destroyed. It flies them all and fails if any of them did.
 
 const NetSoak := preload("res://tests/net_soak.gd")
 const NetSoakLevel := preload("res://tests/net_soak_level.gd")
+const LostFlight := preload("res://tests/net_soak_lost_flight.gd")
 const SIM_SEED: int = 2286
 const LATENCY_MSEC: int = 150
 const LOSS: float = 0.02
@@ -35,6 +41,9 @@ func _init() -> void:
 	var minutes: int = int(_arg("--minutes=", "30"))
 	var link_seed: int = int(_arg("--link-seed=", "7"))
 	var level_seed: String = _arg("--level-seed=", "")
+	if OS.get_cmdline_user_args().has("--lost-ship"):
+		quit(_fly_lost_ships(int(level_seed), int(_arg("--levels=", "5")), link_seed))
+		return
 	if not level_seed.is_empty():
 		_finish(_fly_levels(int(level_seed), minutes, link_seed), minutes)
 		return
@@ -96,6 +105,20 @@ func _fly_levels(first_seed: int, minutes: int, link_seed: int) -> String:
 		level_seed += 1
 	print("  %d levels flown, %d with a drop, a robot hit and a meltdown" % [level_seed - first_seed, melted])
 	return "" if melted > 0 else "no level reached its meltdown"
+
+
+## Tells the lost-ship story twice on each level. Returns the exit code.
+func _fly_lost_ships(first_seed: int, levels: int, link_seed: int) -> int:
+	var failed: int = 0
+	for level_seed: int in range(first_seed, first_seed + levels):
+		for after_reactor: bool in [false, true]:
+			var flight: LostFlight = LostFlight.new(level_seed, after_reactor, link_seed)
+			var problem: String = flight.fly()
+			failed += 0 if problem.is_empty() else 1
+			print("  %s: %s" % ["passed" if problem.is_empty() else "FAILED, %s" % problem, flight.summary()])
+	print("Lost ships: %d flights on seeds %d to %d, link seed %d, %d failed." % [
+			2 * levels, first_seed, first_seed + levels - 1, link_seed, failed])
+	return 0 if failed == 0 else 1
 
 
 func _arg(prefix: String, fallback: String) -> String:
