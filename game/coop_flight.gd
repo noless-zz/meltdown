@@ -205,22 +205,26 @@ func ended_early(now_msec: int) -> bool:
 		if _watch == null:
 			_watch = CoopHostWatch.new()
 			_watch.start(coop.client, now_msec)
-		elif _watch.observe(coop.client, now_msec, _host_silence_msec()):
+		elif _watch.observe(coop.client, now_msec, _level_ended()):
 			end_reason = _watch.reason
 	return end_reason != ""
 
 
-## How long the host may be quiet: a frozen host is caught fast in flight, but
-## once the agreed level has ended the host may be choosing the shaft and
-## loading the next level (#2699), whether or not this pilot has pressed on
-## from the escape screen yet.
-func _host_silence_msec() -> int:
+## What a joiner reads while the host is quiet in flight (#2930), or "": the
+## host itself, a game that has not started and one that has ended wait for no one.
+func waiting_words() -> String:
+	if _watch == null or end_reason != "" or coop == null or not coop.client.next_level.is_empty():
+		return ""
+	return _watch.silence.sign_text if _watch.sign_due() else ""
+
+
+## Whether the agreed level has ended: from then on the host may be choosing
+## the shaft and loading the next level, and be quiet for long (#2699), whether
+## or not this pilot has pressed on from the escape screen yet.
+func _level_ended() -> bool:
 	var agreed: Sim = agreed_sim()
-	if agreed != null and agreed.outcome() != ExitRule.Outcome.RUNNING:
-		return CoopHostWatch.MOVE_ON_SILENCE_MSEC
-	if coop_run != null and coop_run.escape_taken:
-		return CoopHostWatch.MOVE_ON_SILENCE_MSEC
-	return CoopHostWatch.SILENCE_MSEC
+	return (agreed != null and agreed.outcome() != ExitRule.Outcome.RUNNING) \
+		or (coop_run != null and coop_run.escape_taken)
 
 
 ## The sim every headset agrees on, or null before `fly` started the game.

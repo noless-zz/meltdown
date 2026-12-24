@@ -12,17 +12,24 @@ extends RefCounted
 ## Each frame it also sends where this player looks (#2305), read from the
 ## camera in the ship's frame, since the away flag rides with the head. It
 ## reads view nodes and writes no simulation state (MP-2, ARC-3).
+##
+## It also keeps the other thing a co-op pilot may have to be told: that
+## nothing comes from the host just now (`HostWaitSign`, #2930).
 
 var overlay: AwayOverlay = null
+var wait_sign: HostWaitSign = null
 var _camera: Node3D = null
 
 
-## Puts the overlay under the rig's camera, hidden.
+## Puts the overlay under the rig's camera and the sign under the rig, both hidden.
 func attach(rig: Node3D) -> void:
 	_camera = rig.get_node_or_null("Camera") as Node3D if rig != null else null
 	overlay = AwayOverlay.new()
 	if _camera != null:
 		_camera.add_child(overlay)
+	wait_sign = HostWaitSign.new()
+	if rig != null:
+		rig.add_child(wait_sign)
 
 
 ## Focus was lost. Returns true when `session` flies a co-op game, which
@@ -42,9 +49,12 @@ func regain_focus(session: LocalSession) -> void:
 		away.regain_focus()
 
 
-## Once a frame: the overlay as the game's away state says, and this
-## player's look and away flag on the head messages.
-func update(session: LocalSession) -> void:
+## Once a frame: the overlay as the game's away state says, this player's look
+## and away flag on the head messages, and the sign at `cockpit`, the eye point
+## in the rig's space, while `flight`, the co-op level flown, waits for its host.
+func update(session: LocalSession, flight: CoopFlight = null, cockpit: Transform3D = Transform3D.IDENTITY) -> void:
+	if wait_sign != null:
+		wait_sign.show_words(flight.waiting_words() if flight != null else "", cockpit)
 	var away: HeadsetAway = _away_of(session)
 	if overlay != null:
 		overlay.show_away(away != null and away.shows_overlay())

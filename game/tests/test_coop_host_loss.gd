@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Host loss in co-op (#2304, MP-8): every client pauses within two seconds and
+## Host loss in co-op (#2304, MP-8): every client pauses within the limit and
 ## says why, saves what was banked so far to its own profile and goes back to
 ## the base, and a host that comes back afterwards gets nothing saved twice.
 ## The host and clients play over real ENet sockets on 127.0.0.1; every wait
@@ -10,14 +10,15 @@ const SHIP: String = "res://data/ships/default_ship.json"
 const SEED: int = 2304
 const RUN_SEED: int = 4032
 const TIME_LIMIT_MSEC: int = 10000
-const PAUSE_LIMIT_MSEC: int = 2000
+## A little over the silence that `data/coop/host_silence.json` allows (#2930).
+const PAUSE_LIMIT_MSEC: int = 6500
 const STEP_MSEC: int = 16
 ## Lobby ids: the host is 1, the two clients 2 and 3.
 const IDS: Array[int] = [2, 3]
 const PATHS: Array[String] = ["user://test_coop_host_loss_2.json", "user://test_coop_host_loss_3.json"]
 
 
-func test_every_client_pauses_within_two_seconds_when_the_host_freezes() -> String:
+func test_every_client_pauses_within_the_limit_when_the_host_freezes() -> String:
 	var game: Dictionary = _play()
 	if game.has("error"):
 		return game["error"]

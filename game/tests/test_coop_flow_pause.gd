@@ -8,9 +8,11 @@ extends RefCounted
 
 const RUN_SEED: int = 2699
 const FRAME_MSEC: int = 16
-## Frames the menu stays open: about four seconds, well past the host
-## watch's SILENCE_MSEC.
-const MENU_FRAMES: int = 240
+## Frames the menu stays open: nearly seven seconds, past the silence after
+## which a joiner gives its host up (`HostSilence`, #2930).
+const MENU_FRAMES: int = 420
+## Frames of 100 simulated ms the host is quiet for: seven seconds, past it too.
+const QUIET_FRAMES: int = 70
 ## Frames flown after the menu closes, so the agreed game catches up and
 ## more state hashes are compared.
 const AFTER_FRAMES: int = 120
@@ -119,7 +121,7 @@ func _frames(pair: AcceptanceCoopRunPair, clock: Array[int], count: int) -> Stri
 	return ""
 
 
-## The host stops answering for five simulated seconds, as a headset building
+## The host stops answering for seven simulated seconds, as a headset building
 ## the next level does. After the agreed level has ended (`when` is
 ## LEVEL_ENDED or ESCAPE_PRESSED) that is a move on, not a lost host; in
 ## flight it is still a frozen host.
@@ -142,12 +144,12 @@ func _quiet_host(pair: AcceptanceCoopRunPair, when: int) -> String:
 		# The agreed game says every ship is out; this pilot has not pressed on.
 		for ship: ShipState in pair.bot.coop.client.sim.ships:
 			ship.escaped = true
-	var ended: bool = _quiet(pair, clock, 50)
+	var ended: bool = _quiet(pair, clock, QUIET_FRAMES)
 	if when != IN_FLIGHT and ended:
 		return "the joiner took a host that went quiet after the level's end for lost: %s" % \
 			pair.bot.end_reason
 	if when == IN_FLIGHT and not ended:
-		return "a host quiet for five seconds in flight was not taken for lost"
+		return "a host quiet for seven seconds in flight was not taken for lost"
 	return ""
 
 
@@ -162,7 +164,7 @@ func _quiet(pair: AcceptanceCoopRunPair, clock: Array[int], frames: int) -> bool
 	return false
 
 
-## Both press on from the escape screen, the host goes quiet five simulated
+## Both press on from the escape screen, the host goes quiet seven simulated
 ## seconds as it would while it chooses and loads, then chooses; both fly
 ## level 2 and their state hashes are compared there with none differing.
 func _load_and_fly_on(pair: AcceptanceCoopRunPair) -> String:
@@ -172,7 +174,7 @@ func _load_and_fly_on(pair: AcceptanceCoopRunPair) -> String:
 	var offered: Array[String] = pair.host.coop_run.escape_for_choice({})
 	if offered.is_empty() or pair.bot.coop_run.escape_for_choice({}) != offered:
 		return "host and joiner were not offered the same shafts"
-	if _quiet(pair, clock, 50):
+	if _quiet(pair, clock, QUIET_FRAMES):
 		return "the joiner lost the host while it chose and loaded: %s" % pair.bot.end_reason
 	if not pair.host.coop_run.choose(offered[0]):
 		return "the host's pick was refused"

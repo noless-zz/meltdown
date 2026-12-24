@@ -6,23 +6,25 @@ extends RefCounted
 ## keeps what had been banked so far.
 ##
 ## The host is lost when its connection drops or when nothing at all has
-## arrived from it for `SILENCE_MSEC`. A playing host sends every tick, so a
-## silence that long means a crashed or frozen host whose connection has not
-## timed out yet (ENet takes many seconds to notice). That keeps the pause
-## inside the two seconds MP-8's issue asks for.
+## arrived from it for `silence.lost_msec`. A playing host sends every tick, so
+## a silence that long means a crashed or frozen host whose connection has not
+## timed out yet (ENet takes seconds to notice). A shorter one may be a Wi-Fi
+## gap, which costs nothing but a wait (#2930): `sign_due` says when to tell
+## the pilot what they are waiting for.
 ##
 ## The host sends the run's results, cumulative, after each escape; the watch
 ## keeps the newest. `end` hands a player's escapes out exactly once, so a host
 ## that comes back after the client has ended cannot get anything saved twice.
 ## Time is passed in, never read here (ARC-1).
 
-const SILENCE_MSEC: int = 1500
 ## The silence allowed once the level has ended for this client (#2699): the
 ## host may sit on the shaft choice and then build the next level, and both
 ## can go quiet for seconds on a headset. A dropped connection still ends the
 ## run at once; this only stops a long load reading as a frozen host.
 const MOVE_ON_SILENCE_MSEC: int = 120000
 
+## How long the host may be quiet in flight, and what the pilot is told (#2930).
+var silence: HostSilence = HostSilence.new()
 ## True once the host is lost; it never goes back to false.
 var lost: bool = false
 ## Why the host was lost, for the pause screen; empty until then.
@@ -35,6 +37,10 @@ var results: CoopResults = null
 var _watching: bool = false
 var _last_heard_msec: int = 0
 var _messages_seen: int = 0
+## How long the host had been quiet at the latest `observe`, and whether the
+## level had ended by then.
+var _quiet_msec: int = 0
+var _level_ended: bool = false
 
 
 ## Starts the watch at `now_msec`, when the run begins.
@@ -45,19 +51,28 @@ func start(client: NetClient, now_msec: int) -> void:
 
 
 ## Call after each `client.poll()`. Returns true on the poll the host is lost.
-## `silence_msec` is how long the host may be quiet: SILENCE_MSEC in flight,
-## MOVE_ON_SILENCE_MSEC once the level has ended.
-func observe(client: NetClient, now_msec: int, silence_msec: int = SILENCE_MSEC) -> bool:
+## The host may be quiet for `silence.lost_msec` in flight, and for
+## MOVE_ON_SILENCE_MSEC once the level has ended (`level_ended`).
+func observe(client: NetClient, now_msec: int, level_ended: bool = false) -> bool:
 	if not _watching or lost or ended:
 		return false
 	if client.meter.messages_received != _messages_seen:
 		_messages_seen = client.meter.messages_received
 		_last_heard_msec = now_msec
+	_quiet_msec = now_msec - _last_heard_msec
+	_level_ended = level_ended
 	if client.disconnected:
 		_lose("the host left the game" if client.refusal.is_empty() else client.refusal)
-	elif now_msec - _last_heard_msec >= silence_msec:
+	elif _quiet_msec >= (MOVE_ON_SILENCE_MSEC if level_ended else silence.lost_msec):
 		_lose("the host stopped answering")
 	return lost
+
+
+## Whether the pilot should read that the host is being waited for: quiet for a
+## while in flight, and not lost. Once the level has ended a quiet host is
+## choosing or loading, and the screens there say so.
+func sign_due() -> bool:
+	return _watching and not lost and not ended and not _level_ended and _quiet_msec >= silence.sign_msec
 
 
 ## Takes a RESULTS message from the host. Returns "" or why it was not taken:
