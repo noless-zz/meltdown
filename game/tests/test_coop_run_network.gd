@@ -47,7 +47,7 @@ func test_a_joiner_whose_host_moves_on_is_not_told_the_host_was_lost() -> String
 			problem = "the host did not move on"
 	if problem == "" and not _until(flights, func() -> bool: return not first_joiner.coop.client.next_level.is_empty()):
 		problem = "the next-level message never reached the joiner"
-	if problem == "" and first_joiner.ended_early(watched_from + CoopHostWatch.SILENCE_MSEC * 4):
+	if problem == "" and first_joiner.ended_early(watched_from + HostSilence.new().lost_msec * 4):
 		problem = "the joiner took its host's move for a loss: %s" % first_joiner.end_reason
 	for flight: CoopFlight in flights:
 		if flight != null:

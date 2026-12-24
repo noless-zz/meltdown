@@ -15,7 +15,7 @@ const FILE: String = "res://data/coop/quiet.json"
 const KEY: String = "quiet_msec"
 ## Used when the file is rejected, so a bad file never stops a game.
 ## An input lost twice at 150 ms takes about 600 ms, and must not count as quiet
-## (MP-6); a joiner gives its host up after 1500 ms (`CoopHostWatch`).
+## (MP-6); a joiner hears nothing meanwhile and must not give its host up (`HostSilence`).
 const DEFAULT_MSEC: int = 750
 const LIMIT_MSEC: int = 10000
 

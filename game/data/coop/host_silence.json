@@ -1,0 +1,5 @@
+{
+	"sign_msec": 500,
+	"lost_msec": 6000,
+	"sign_text": "Waiting for the host"
+}
