@@ -1,0 +1,62 @@
+class_name NetClientInbox
+extends RefCounted
+
+## What a `NetClient` does with each message from the host: the answer to its
+## hello, the inputs to step with, hashes, heads, and the agreed state after a
+## rejoin (MP-2, MP-8, MP-11). It keeps nothing itself; what a message changes
+## is the client's, so the two hold no reference to each other.
+
+
+## Handles one packet, already past `NetClient.link`.
+static func receive(client: NetClient, bytes: PackedByteArray) -> void:
+	var message: Dictionary = NetMessages.decode(bytes)
+	if message.has("error"):
+		if not client.accepted and client.refusal.is_empty():
+			client.refusal = "host refused: %s" % message["error"]
+		else:
+			client.error = "bad packet from host: %s" % message["error"]
+		return
+	match int(message["type"]):
+		NetMessages.TYPE_HELLO:
+			client.host_build = message["build"]
+			if message["protocol"] != client.protocol:
+				client.refusal = "host refused: protocol version mismatch: host %d (build %s), this client %d" \
+						% [message["protocol"], client.host_build, client.protocol]
+			else:
+				client.accepted = true
+		NetMessages.TYPE_TICK:
+			var problem: String = client.lockstep.store_tick(message)
+			if not problem.is_empty():
+				client.error = problem
+		NetSessionMessages.TYPE_WELCOME:
+			client.own_ship = message["ship"]
+			client.rejoin_token = message["token"]
+			if client.prediction != null and not client.awaiting_state:
+				client.prediction.own_ship = client.own_ship
+		NetSessionMessages.TYPE_STATE:
+			_take_state(client, message["tick"], message["state"])
+		NetSessionMessages.TYPE_SHIP_LOST:
+			client.lockstep.lose(message["tick"], message["ship"])
+		NetMessages.TYPE_STATE_HASH:
+			client.lockstep.hashes.host(message["tick"], message["hash"])
+		NetSessionMessages.TYPE_NEXT:
+			client.next_level = message  # The co-op run's next level (#2391); `CoopFlight` follows it.
+		NetSessionMessages.TYPE_HEAD:
+			client.heads.take(message["ship"], message["sequence"], message["direction"], message["map_held"],
+				message["away"])
+
+
+## The agreed state after a rejoin: everything before it is the host's.
+static func _take_state(client: NetClient, tick: int, state: PackedByteArray) -> void:
+	if client.rejoin_ship < 0 or client.rejoined_at >= 0:
+		client.error = "host sent a state this client did not ask for"
+		return
+	var problem: String = client.lockstep.take_state(tick, state)
+	if not problem.is_empty():
+		client.error = problem
+		return
+	client.awaiting_state = false
+	client.rejoined_at = tick
+	client.outbox.next_tick = tick
+	if client.prediction != null:
+		client.prediction.restart(client.sim, client.own_ship)

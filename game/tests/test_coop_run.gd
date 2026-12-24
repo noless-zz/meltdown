@@ -2,8 +2,10 @@ extends RefCounted
 
 ## A co-op run's shaft choice between levels (#2391, RUN-1, MP-1, MP-2): every
 ## peer builds the same `CoopRun` from the run seed, so after an escape every
-## peer offers the same shafts; only the host's pick is taken, a client takes
-## the host's from the next-level message, and its panel then closes.
+## peer offers the same shafts. Any player may pick, and the host takes the first
+## valid pick it hears (decision record 0019). A client's own `choose` changes
+## nothing: it takes the choice from the host's next-level message, and its panel
+## then closes.
 
 const RUN_SEED: int = 2391
 
