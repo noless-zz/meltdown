@@ -40,12 +40,13 @@ extends RefCounted
 ## Protocol 15 changed no packet: ships bounce off each other from it on
 ## (#2743), and a build without that would drift apart from one with it.
 ## Protocol 16 changed no layout: in a run's next level a player takes their ship
-## with a rejoin (#2957), which an older host would leave unanswered.
+## with a rejoin (#2957), which an older host would leave unanswered. Protocol 17
+## added the ship whose pick was taken to the next-level message (#2921).
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 16
+const PROTOCOL_VERSION: int = 17
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2

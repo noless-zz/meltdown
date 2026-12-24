@@ -37,6 +37,13 @@ var highlight: int = 0
 ## The level that comes next, the run's level count and its depth
 ## (`ShaftPanelProgress.place_of`, #2371); zero shows no marks.
 var place: Vector3i = Vector3i.ZERO
+## What a co-op team's panel says of a pick (#2921, `ShaftPanelPicks`) and the
+## index of the shaft it is about; "" and -1 for nothing.
+var note: String = ""
+var noted: int = -1
+## True once a pick was taken and only its name still shows: nothing can be
+## chosen any more, so the panel shows no prompt.
+var settled: bool = false
 
 var _pointed: String = ""
 
@@ -105,6 +112,12 @@ func point(kind: String) -> void:
 	if kind != _pointed and kinds.has(kind):
 		highlight = kinds.find(kind)
 	_pointed = kind
+
+
+## Puts `text` on the shaft `kind`; "" for either, or a kind not shown, clears it.
+func put_note(kind: String, text: String) -> void:
+	noted = kinds.find(kind) if text != "" else -1
+	note = text if noted >= 0 else ""
 
 
 ## The highlighted kind, or "" with nothing offered.

@@ -27,6 +27,10 @@ extends Node3D
 ## its place with the prompt on the title's line; it moves down with the
 ## prompt, so a "Suspend run" row never runs into it, and it stays clear of the
 ## dig scene's own marks and readout above the title.
+##
+## In a co-op team a `ShaftPanelPicks` strip on top of a card says that this
+## pilot's pick waits for the host, or who picked the shaft that was taken
+## (#2921): the model's `note`. A text row carries the words after its label.
 
 const NODE_NAME: String = "ShaftPanel"
 ## Gap between the cards' plates and the key line under them, metres.
@@ -42,6 +46,8 @@ var _details: Array[Label3D] = []
 var _cards: Array[ShaftPanelCard] = []
 ## Null for a look without a `progress` block.
 var _progress: ShaftPanelProgress = null
+## Null without the shapes file, whose cards it stands on.
+var _picks: ShaftPanelPicks = null
 ## Where each shown entry can be pointed at, by kind, in the panel's space.
 var _points: Dictionary[String, Vector3] = {}
 
@@ -59,6 +65,9 @@ func _init(look: Dictionary = ShaftPanelLook.FALLBACK, shapes: ShaftPanelShapes 
 	if look.get("progress") is Dictionary and not (look["progress"] as Dictionary).has("error"):
 		_progress = ShaftPanelProgress.new(look["progress"])
 		add_child(_progress)
+	if _shapes != null:
+		_picks = ShaftPanelPicks.new(look["picks"], _shapes.plate_size_m.x, look["pixel_size"])
+		add_child(_picks)
 	visible = false
 
 
@@ -73,6 +82,8 @@ func show_model(model: ShaftPanelModel, xr_running: bool) -> void:
 	var as_cards: bool = _shapes != null and model.shown_as_things() > 0
 	var first_row: int = model.shaft_count if as_cards else 0
 	var below: float = _show_cards(model) if as_cards else 0.0
+	if _picks != null:
+		_picks.show_note(model.note if as_cards else "", _card_top(model.noted))
 	_key.visible = as_cards
 	for card: int in range(first_row, _cards.size()):
 		_cards[card].visible = false
@@ -91,12 +102,15 @@ func show_model(model: ShaftPanelModel, xr_running: bool) -> void:
 		var lit: bool = i == model.highlight
 		var color: Color = _look["highlight_color"] if lit else _look["text_color"]
 		var row: int = i - first_row
-		_put_line(_labels[i], (_look["mark_text"] if lit else "") + model.labels[i], row_top + step * (row + 1), color)
+		var after: String = " - " + model.note if i == model.noted else ""
+		_put_line(_labels[i], (_look["mark_text"] if lit else "") + model.labels[i] + after, row_top + step * (row + 1), color)
 		_put_line(_details[i], model.details[i], row_top + step * (row + 1.45), color)
 		_points[model.kinds[i]] = _labels[i].position
 	# The rig it hangs under holds the hand mode: A, or X left-handed (#1573).
 	var prompt: String = ConfirmPrompt.fill_for_rig(_look["prompt_xr"], get_parent()) if xr_running \
 		else _look["prompt_flat"]
+	if model.settled:
+		prompt = ""
 	_put_line(_prompt, prompt,
 		row_top + step * (model.kinds.size() - first_row + 1.2), _look["title_color"])
 	if _progress != null:
@@ -121,6 +135,16 @@ func entry_points() -> Dictionary[String, Vector3]:
 ## The run's level marks, or null for a look without them.
 func progress() -> ShaftPanelProgress:
 	return _progress
+
+
+## What the panel says of a co-op pick, or "", for tests and checks.
+func pick_text() -> String:
+	return _picks.text() if _picks != null and visible else ""
+
+
+## The co-op pick's strip, or null without the shapes file, for tests.
+func picks() -> ShaftPanelPicks:
+	return _picks
 
 
 ## The shown cards, left to right, for tests.
@@ -180,6 +204,13 @@ func _show_cards(model: ShaftPanelModel) -> float:
 	_key.position = _look["title_position_m"] + Vector3(0.0, -plate_bottom - KEY_GAP_M - key_h * 0.5, 0.0)
 	# The text rows step down one `entry_step_m` before their first line.
 	return plate_bottom + KEY_GAP_M + key_h + _shapes.lengths["suspend_gap_m"] - entry_step
+
+
+## The middle of card `index`'s top edge, in the panel's space.
+func _card_top(index: int) -> Vector3:
+	if index < 0 or index >= _cards.size():
+		return Vector3.ZERO
+	return _cards[index].position + Vector3(0.0, _shapes.plate_size_m.y * 0.5 - _shapes.lengths["plate_drop_m"], 0.0)
 
 
 ## Label3D rebuilds its glyphs on every text assignment; most frames change nothing.

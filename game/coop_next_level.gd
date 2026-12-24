@@ -28,6 +28,8 @@ static func follow(flight: CoopFlight) -> void:
 	if flight.is_host():
 		_take_joiner_picks(run, flight.coop.host)
 		return
+	if flight.coop.client != null:
+		run.own_ship = flight.coop.client.own_ship
 	if run.requested != run.requested_sent and flight.coop.client != null \
 			and flight.coop.client.send_shaft_pick(run.state.level_index, run.requested):
 		run.requested_sent = run.requested  # #2700: the host takes the first valid pick.
@@ -38,7 +40,8 @@ static func follow(flight: CoopFlight) -> void:
 	var message: Dictionary = flight.coop.client.next_level
 	if message.is_empty():
 		return
-	var problem: String = run.take_host_choice(int(message["level_index"]), str(message["kind"]))
+	var problem: String = run.take_host_choice(int(message["level_index"]), str(message["kind"]),
+		int(message["picker"]))
 	if problem == "" and int(message["level_seed"]) != run.state.current_level_seed():
 		problem = "the host flies seed %d next, this run seed %d" % [message["level_seed"],
 			run.state.current_level_seed()]

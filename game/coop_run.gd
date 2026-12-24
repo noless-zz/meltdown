@@ -25,13 +25,17 @@ var shaft: CoopShaftChoice = null
 var requested: String = ""
 ## Client: the pick last sent to the host, so it goes once.
 var requested_sent: String = ""
-## Host: the ship whose pick was taken, 0 for the host's own; -1 before.
+## The ship whose pick was taken, 0 for the host's own; -1 before. A client
+## reads it from the next-level message (#2921).
 var chosen_by: int = -1
+## The ship this pilot flies: 0 on the host, -1 on a client until its game says.
+var own_ship: int = -1
 
 
 func _init(run_seed: int, p_is_host: bool) -> void:
 	super(run_seed)
 	is_host = p_is_host
+	own_ship = 0 if is_host else -1
 	if state != null:
 		shaft = CoopShaftChoice.new(state, is_host)
 
@@ -71,16 +75,17 @@ func awaits_choice() -> bool:
 	return active() and escape_taken and chose == "" and state.needs_choice()
 
 
-## Client: takes the host's shaft `kind` into level `level_index`. Returns ""
-## or why not, changing nothing then (`CoopShaftChoice.apply`).
-func take_host_choice(level_index: int, kind: String) -> String:
+## Client: takes the shaft `kind`, `picker`'s pick, into level `level_index` as
+## the host did. Returns "" or why not, changing nothing then (`CoopShaftChoice.apply`).
+func take_host_choice(level_index: int, kind: String, picker: int) -> String:
 	if shaft == null:
 		return "the co-op run has no shaft choice"
 	var problem: String = shaft.apply(CoopLobbyMessages.encode_shaft(level_index, kind))
 	if problem == "":
 		chose = kind
-		print("%s %d: the host chose shaft %s into level %d (seed %d)" % [LOG_PREFIX, state.plan.run_seed,
-			kind, state.current_depth(), state.current_level_seed()])
+		chosen_by = picker
+		print("%s %d: the host took ship %d's shaft %s into level %d (seed %d)" % [LOG_PREFIX, state.plan.run_seed,
+			picker, kind, state.current_depth(), state.current_level_seed()])
 	return problem
 
 

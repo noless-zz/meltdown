@@ -11,7 +11,7 @@ extends RefCounted
 ##      "title_position_m": [x, y, z], "entry_step_m": 0.05..0.3,
 ##      "title_font_size": 16..256, "label_font_size": 16..256,
 ##      "detail_font_size": 16..256, "pixel_size": 0.0001..0.002,
-##      "progress": {...}}
+##      "progress": {...}, "picks": {...}}
 ##
 ## A shaft's risk and reward read as `lines` words them (#2566,
 ## `ShaftPanelLines`): what it changes on the next level, robots, alarm and
@@ -21,7 +21,8 @@ extends RefCounted
 ## The title sits at `title_position_m` (from the eye point, forward as -z);
 ## each shaft and then the prompt sit `entry_step_m` lower than the line above.
 ## `progress` places and words the run's level marks over the title (#2371,
-## `ShaftPanelProgress.parse`).
+## `ShaftPanelProgress.parse`), and `picks` words who picked in a co-op team
+## (#2921, `ShaftPanelPicks.parse`).
 
 const DEFAULT_FILE: String = "res://xr/shaft_panel.json"
 const TEXT_KEYS: Array[String] = ["title_text", "prompt_xr", "prompt_flat", "mark_text"]
@@ -69,6 +70,7 @@ const FALLBACK: Dictionary = {
 		"rail_color": Color(0.2, 0.24, 0.3),
 		"text_color": Color(0.6, 0.7, 0.8),
 	},
+	"picks": ShaftPanelPicks.FALLBACK,
 }
 
 
@@ -140,6 +142,10 @@ static func parse(text: String) -> Dictionary:
 	if progress.has("error"):
 		return progress
 	look["progress"] = progress
+	var picks: Dictionary = ShaftPanelPicks.parse(data["picks"])
+	if picks.has("error"):
+		return picks
+	look["picks"] = picks
 	return look
 
 

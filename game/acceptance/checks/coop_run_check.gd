@@ -12,8 +12,10 @@ extends RefCounted
 ## escape it: the scene's own shaft panel opens on the host's run, plays its
 ## dig and must list the offer the bot was given; one screenshot is saved of
 ## the shared offer. The bot's pick must be refused. A pressed through the
-## panel takes the highlighted shaft for the team, then both fly level 2 with
-## the run's level seed and the bot on the ship it flew before. Screenshots
+## panel takes the highlighted shaft for the team and the panel says that the
+## host's pilot picked it (#2921), over the start of level 2 and no longer than
+## its time; both fly level 2 with the run's level seed and the bot on the ship
+## it flew before. Screenshots
 ## are skipped on a headless display; how the shared panel reads to the
 ## joiner stays a headset check (G5).
 
@@ -70,9 +72,15 @@ static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, choice: S
 	for i: int in HOLD_FRAMES:
 		_frame(choice, team, head, false, pair)
 	var taken: bool = _frame(choice, team, head, true, pair)
-	if not taken or choice.is_open() or team.chose == "":
+	if not taken or choice.choosing() or team.chose == "":
 		return [AcceptanceReport.RESULT_FAIL, "A on the panel did not take a shaft for the team"]
 	measurements["chosen"] = team.chose
+	var picks: Dictionary = choice.look["picks"]
+	var said: String = choice.panel.pick_text()
+	measurements["picked_text"] = said
+	if said == "" or said != ShaftPanelPicks.taken_text(picks, 0, 0) or choice.model.selected() != team.chose:
+		return [AcceptanceReport.RESULT_FAIL, "the panel says \"%s\" on %s after the host's own pick of %s" % [said,
+			choice.model.selected(), team.chose]]
 	var problem: String = pair.move_on()
 	if problem != "":
 		return [AcceptanceReport.RESULT_FAIL, problem]
@@ -83,8 +91,14 @@ static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, choice: S
 			pair.host.level_seed, pair.bot.level_seed, seed]]
 	if pair.bot.coop.client.own_ship != 1:
 		return [AcceptanceReport.RESULT_FAIL, "the bot flies ship %d on level 2" % pair.bot.coop.client.own_ship]
+	if not choice.naming():
+		return [AcceptanceReport.RESULT_FAIL, "the panel closed before its time, on level 2's start"]
+	for i: int in ceili(float(picks["taken_seconds"]) / ShipState.TICK_DT) + 1:
+		_frame(choice, pair.host.coop_run, head, false, pair)
+	if choice.is_open():
+		return [AcceptanceReport.RESULT_FAIL, "the panel still says who picked after %s s" % picks["taken_seconds"]]
 	return [AcceptanceReport.RESULT_PASS, "both chose from %s, the host took %s, and both fly level 2 at seed %d" % [
-		offered, team.chose, seed]]
+		offered, measurements["chosen"], seed]]
 
 
 ## One frame of the open panel with A `pressed` or not; true when it took a shaft.
