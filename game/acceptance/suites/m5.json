@@ -21,6 +21,13 @@
 			"screenshot_at_ticks": [130, 340]
 		},
 		{
+			"id": "coop_bump",
+			"replay": "res://acceptance/replays/m5_bump.replay",
+			"coop_host": true,
+			"checks": ["coop_bump", "no_script_errors"],
+			"screenshot_at_ticks": [50, 75]
+		},
+		{
 			"id": "coop_away",
 			"replay": "res://acceptance/replays/m5_hosting.replay",
 			"coop_host": true,

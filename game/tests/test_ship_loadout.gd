@@ -7,7 +7,7 @@ const DEFAULT_SHIP: String = "res://data/ships/default_ship.json"
 const WEAPON_DIR: String = "res://data/weapons/"
 ## `_unarmed_replay()`'s final hash on `main` before loadouts existed (#223),
 ## so a replay without weapon lines must keep it.
-const HASH_BEFORE_LOADOUTS: int = 1806171824
+const HASH_BEFORE_LOADOUTS: int = 766405238
 
 
 static func _ship_text() -> String:
@@ -31,11 +31,13 @@ static func _default_loadout() -> ShipLoadout:
 
 ## Two ships in a box, both pulling the trigger now and then, recorded with
 ## the shipped tuning and no weapons. Recorded on `main` before #223 as
-## `HASH_BEFORE_LOADOUTS`.
+## `HASH_BEFORE_LOADOUTS`, and again on `main` before #2743 with ship 1 moved
+## clear of ship 0, which would bump it.
 static func _unarmed_replay() -> Replay:
 	var replay: Replay = Replay.new(223, 2)
 	replay.set_box(Vector3i(-50000, -50000, -400000), Vector3i(50000, 50000, 50000))
 	replay.tuning = ShipTuning.parse_json(_ship_text())
+	replay.set_start_pose(1, Vector3(5.0, 0.0, 0.0), Vector3.FORWARD)
 	for i: int in 120:
 		var inputs: Array[ShipInput] = [
 			ShipInput.new(Vector3i(0, 0, -1000), Vector3i(0, 120, 0), false, false, true),

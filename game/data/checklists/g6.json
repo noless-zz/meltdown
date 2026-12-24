@@ -20,10 +20,22 @@
 					"remarks": ["unclear", "looks wrong", "broken"]
 				},
 				{
-					"id": "remarks_send",
-					"do": "Dev menu, Remarks, Send to phone; on the phone, on the same Wi-Fi, open the address shown. Then press Back.",
-					"look_for": "The address reads and is easy to type; one zip downloads, its clips and pictures open; the page says Downloaded; after Back the address no longer answers.",
+					"id": "remarks_whatsapp",
+					"do": "Dev menu, Remarks, Send by WhatsApp; send it to yourself and open the zip on the phone. Then go back to the game.",
+					"look_for": "WhatsApp opens and takes the zip; on the phone a clip plays and a picture opens; the page is as you left it, its row now Handed to WhatsApp. If it fails, note what the page or WhatsApp said.",
 					"remarks": ["unclear", "looks wrong", "broken"]
+				},
+				{
+					"id": "remarks_send",
+					"do": "Keep the headset on: dev menu, Remarks, Send to phone; open the address on the phone, same Wi-Fi; Back. Send again, headset off 10 s.",
+					"look_for": "The address is easy to type; one zip downloads, its clips and pictures open; the page says Downloaded; after Back the address is dead. The second time it says the headset was asleep.",
+					"remarks": ["unclear", "looks wrong", "broken"]
+				},
+				{
+					"id": "remarks_point",
+					"do": "In Remarks, with three or more: point at rows, scroll with the stick; open one, press Delete once, then point at Back and press.",
+					"look_for": "The pointed row lights up, the ray ends on it; the stick reaches rows below the sixth; nothing is deleted. Moving, opening and going back never play the low refusal sound.",
+					"remarks": ["unclear", "sounds wrong", "broken"]
 				},
 				{
 					"id": "remarks_page",
@@ -314,8 +326,8 @@
 				},
 				{
 					"id": "remark_at_shaft",
-					"do": "On the shaft choice after an escape, hold both stick clicks, speak, let go.",
-					"look_for": "A red dot shows low on the left; no shaft is picked and the pointed card stays; dev menu, Remarks lists it.",
+					"do": "On the shaft choice after an escape, hold both stick clicks, speak, let go; the same on the screen that ends a run.",
+					"look_for": "A red dot shows low on the left both times; no shaft is picked and the pointed card stays; dev menu, Remarks lists both.",
 					"remarks": ["unclear", "looks wrong", "broken"]
 				},
 				{
@@ -473,6 +485,11 @@
 		{
 			"title": "Verdict",
 			"steps": [
+				{
+					"id": "device_run_unlock",
+					"do": "Lock the headset, then start the device run of the next step from the PC with -UnlockWaitSeconds 600.",
+					"look_for": "The PC rings and asks you to put the headset on and unlock it; once you have, the run goes on by itself."
+				},
 				{
 					"id": "device_run",
 					"do": "From the PC, run the device suites m1 to m6 in one go, unrecorded.",
