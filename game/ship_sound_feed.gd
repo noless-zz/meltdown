@@ -57,6 +57,24 @@ func take(session: LocalSession) -> void:
 	events = events_of(_frame, _own_ship, heard, _hosted)
 
 
+## The prediction's SHIP_HITs of other ships this frame: not heard (the
+## agreed game's are), but each still takes the robot bolt that ended on that
+## ship, so the bolt does not also knock (`SoundCueEvents.feed`'s claims).
+func cue_claims() -> Array[SimEvent]:
+	return claims_of(_frame, _own_ship, _hosted)
+
+
+## `frame`'s SHIP_HITs of ships other than `own_ship` in hosted co-op (`hosted`).
+static func claims_of(frame: Array[SimEvent], own_ship: int, hosted: bool) -> Array[SimEvent]:
+	var claims: Array[SimEvent] = []
+	if not hosted:
+		return claims
+	for event: SimEvent in frame:
+		if event.ship != own_ship and event.kind == SimEvent.Kind.SHIP_HIT:
+			claims.append(event)
+	return claims
+
+
 ## The events for the cues: this frame's, with every agreed body event not yet
 ## heard; the backlog starts empty again.
 func cue_events() -> Array[SimEvent]:

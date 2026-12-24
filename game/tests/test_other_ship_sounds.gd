@@ -141,3 +141,29 @@ func test_the_engine_file_says_how_other_engines_fade() -> String:
 	if EngineSoundTable.parse(JSON.stringify(data)).error != "":
 		return "an engine file without others was refused"
 	return ""
+
+
+## A robot's shot that hits a teammate (ship 0) on a joiner's headset (ship 1)
+## sounds once, as SHIP_HIT at ship 0 from the agreed game: the prediction's
+## own hit is not heard but still takes the bolt, so the bolt does not knock.
+func test_a_teammates_robot_hit_sounds_once_at_the_teammate() -> String:
+	var host: ShipState = ShipState.new()
+	host.position = Vector3(5, 0, 0)
+	var joiner: ShipState = ShipState.new()
+	var fleet: Array[ShipState] = [host, joiner]
+	var cues: SoundCueEvents = SoundCueEvents.new()
+	cues.feed([] as Array[SimEvent], [Projectile.new(Vector3(5, 0, -1), Vector3(0, 0, 30), -1, 20, 1.0)] as Array[Projectile],
+		fleet)
+	var predicted: SimEvent = SimEvent.new(SimEvent.Kind.SHIP_HIT, 0, 5.0, Vector3.BACK)
+	var agreed: SimEvent = SimEvent.new(SimEvent.Kind.SHIP_HIT, 0, 5.0, Vector3.BACK)
+	var frame: Array[SimEvent] = [predicted]
+	var heard: Array[SimEvent] = ShipSoundFeed.events_of(frame, 1, [agreed] as Array[SimEvent], true)
+	var hits: Array[SoundCueHit] = cues.feed(heard, [] as Array[Projectile], fleet, ShipSoundFeed.claims_of(frame, 1, true))
+	var names: Array[String] = []
+	for hit: SoundCueHit in hits:
+		names.append(hit.cue)
+	var want: Array[String] = ["SHIP_HIT"]
+	if names != want:
+		return "the teammate's hit gave %s; the bolt that hit must not also knock" % [names]
+	var at: Vector3 = host.position - Vector3.BACK * SoundCueEvents.SHOT_FROM_M
+	return "" if hits[0].position.is_equal_approx(at) else "the hit sounds at %s, not at ship 0 (%s)" % [hits[0].position, at]

@@ -24,6 +24,9 @@ var voices: SoundVoices = null
 var cue_events: SoundCueEvents = SoundCueEvents.new()
 ## The cues started by the last `feed`, in order, for tests and the log.
 var last_played: Array[String] = []
+## Every cue the last `feed` found due, with where, played or not (#2742), for
+## tests and checks; filled without an audio device too.
+var last_hits: Array[SoundCueHit] = []
 
 var _players: Array[AudioStreamPlayer3D] = []
 ## The voice number each player sounds, -1 when free.
@@ -49,9 +52,12 @@ static func audio_available() -> bool:
 
 
 ## Takes in one advance: its `events`, the bolts after it and the ships after
-## it (session copies), and plays the cues due. Returns the cues started.
-func feed(events: Array[SimEvent], projectiles: Array[Projectile], ships: Array[ShipState]) -> Array[String]:
-	var hits: Array[SoundCueHit] = cue_events.feed(events, projectiles, ships)
+## it (session copies), and plays the cues due; `claims` as `SoundCueEvents.feed`
+## takes them. Returns the cues started.
+func feed(events: Array[SimEvent], projectiles: Array[Projectile], ships: Array[ShipState],
+		claims: Array[SimEvent] = []) -> Array[String]:
+	var hits: Array[SoundCueHit] = cue_events.feed(events, projectiles, ships, claims)
+	last_hits = hits
 	last_played = []
 	if not enabled:
 		return last_played

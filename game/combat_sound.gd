@@ -75,5 +75,5 @@ func feed(session: LocalSession) -> void:
 	_heard_tick = session.sim.tick
 	fed += 1
 	room_reverb.follow(session.sim.walls, session.current_ship().position, session.sim.tick)
-	sound_cues.feed(ships.cue_events(), session.current_projectiles(), ships.fleet)
+	sound_cues.feed(ships.cue_events(), session.current_projectiles(), ships.fleet, ships.cue_claims())
 	robot_voices.follow(session.current_robots(), session.current_ship().position, session.sim.walls)

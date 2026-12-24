@@ -47,8 +47,11 @@ func reset() -> void:
 ## `projectiles` the bolts after it and `ships` the ships after it (an index
 ## missing from it places that ship's cues at the origin). Shots come first,
 ## then the events in their order, then the bolts that struck walls.
+## `claims` are SHIP_HITs heard elsewhere (#2742: a teammate's hit, heard from
+## the agreed game): each takes the robot bolt it ended without a sound, so
+## that bolt does not knock as if it struck a wall.
 func feed(events: Array[SimEvent], projectiles: Array[Projectile],
-		ships: Array[ShipState]) -> Array[SoundCueHit]:
+		ships: Array[ShipState], claims: Array[SimEvent] = []) -> Array[SoundCueHit]:
 	var hits: Array[SoundCueHit] = []
 	var current: Dictionary[Projectile, Array] = {}
 	for projectile: Projectile in projectiles:
@@ -66,6 +69,9 @@ func feed(events: Array[SimEvent], projectiles: Array[Projectile],
 			ended.append([int(record[0]), (record[1] as Vector3) + velocity * ShipState.TICK_DT * 0.5,
 				velocity.normalized(), record[4]])
 	_seen = current
+	for claim: SimEvent in claims:
+		if claim.kind == SimEvent.Kind.SHIP_HIT:
+			_take_end(ended, false, -1, claim.vector)
 	var robot_hit_at: Dictionary[int, Vector3] = {}
 	for event: SimEvent in events:
 		var at: Vector3 = _place(event, ships, ended, robot_hit_at)
