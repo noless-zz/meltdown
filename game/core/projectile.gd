@@ -37,7 +37,7 @@ var blast_radius: float = 0.0
 ## shot. Joins the hash only when set, as above.
 var light_ticks: int = 0
 ## A ship shot's size (#1918, `WeaponDef.shot_radius`): metres further out it
-## meets a robot or the reactor. Joins the hash only when set, as above.
+## meets a robot, the reactor or a teammate. Joins the hash only when set, as above.
 var shot_radius: float = 0.0
 
 
@@ -63,7 +63,7 @@ static func robot_owner(robot_index: int) -> int:
 
 
 ## True for a shot a robot fired: it can hit ships and never robots. Ship shots
-## hit robots and never ships, their own included.
+## hit robots, and other ships only with friendly fire on (`FriendlyFire`).
 func is_robot_owned() -> bool:
 	return owner_index < 0
 

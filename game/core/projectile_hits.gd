@@ -5,16 +5,18 @@ extends RefCounted
 ## `Sim` so the tick there stays short; `Sim.step` calls `advance` once per
 ## tick, before the ships move, and `fire` for each ship after it moves.
 
-## What `_hit_robot` returns for a shot that hit nothing, and for one that hit
-## the reactor; otherwise it returns the robot's index.
+## What `_hit_target` returns for a shot that hit nothing, and for one that hit
+## the reactor; for a robot it returns its index, for a ship `ship_target`.
 const MISSED: int = -2
 const REACTOR: int = -1
+## `ship_target` of ship 0; further ships count down from it.
+const FIRST_SHIP: int = -3
 
 
 ## Moves every projectile in `sim.projectiles` one tick and removes those that
-## hit a robot or the reactor (ship shots) or a ship or the reactor (robot
-## shots, which do it no harm), that meet solid debris, a lip or a wall, or whose
-## lifetime is over. A shot ends where its segment first meets solid debris or
+## hit a robot, the reactor or, with friendly fire on, another ship (ship shots),
+## or a ship or the reactor (robot shots, which do it no harm), that meet solid
+## debris, a lip or a wall, or whose lifetime is over. A shot ends where its segment first meets solid debris or
 ## leaves open space (`LineOfSight`: from one box into another only through
 ## the volume they share, #615), and the hit test runs only on the part before
 ## that point, so nothing behind a wall is hit; a shot on its last tick still
@@ -54,7 +56,7 @@ static func advance(sim: Sim, hit_events: Array[SimEvent], killers: Dictionary) 
 		if projectile.is_robot_owned():
 			hit = _hit_ship(sim, projectile, from, hit_events)
 		else:
-			var struck: int = _hit_robot(sim, projectile, from, hit_events, killers)
+			var struck: int = _hit_target(sim, projectile, from, hit_events, killers)
 			hit = struck != MISSED
 			# A blast shot bursts where it hit or stopped (#1553); one that
 			# simply runs out of lifetime fizzles.
@@ -98,14 +100,20 @@ static func fire(sim: Sim, index: int, held: bool) -> void:
 		sim.projectiles.append(shot)
 
 
-## Applies `projectile`'s damage to the first live robot or intact reactor its
-## segment from `from` to its current position passes within reach of, and
-## records the events. Returns the robot's index, `REACTOR` or `MISSED`, so
-## the caller removes a shot that hit: one shot never hits two targets. A
-## blast shot (#1553) that hit is moved to where it struck, for its blast. Robots are tested in index order, then the
-## reactor, and only a strictly nearer entry replaces the best, so ties go to
-## the lower index and robots win ties with the reactor.
-static func _hit_robot(sim: Sim, projectile: Projectile, from: Vector3,
+## The number `_hit_target` gives ship `index`, below every other target's.
+static func ship_target(index: int) -> int:
+	return FIRST_SHIP - index
+
+
+## Applies a ship's shot's damage to the first live robot, intact reactor or,
+## with friendly fire on (#2932), other live ship its segment from `from` to its
+## current position passes within reach of, and records the events. Returns the
+## robot's index, `REACTOR`, a `ship_target` or `MISSED`, so the caller removes
+## a shot that hit: one shot never hits two targets. A blast shot (#1553) that
+## hit is moved to where it struck, for its blast. Robots are tested in index
+## order, then the reactor, then ships in index order, and only a strictly nearer
+## entry replaces the best, so an exact tie goes to the one tested first.
+static func _hit_target(sim: Sim, projectile: Projectile, from: Vector3,
 		hit_events: Array[SimEvent], killers: Dictionary) -> int:
 	var best: int = -1
 	var best_t: float = INF
@@ -116,18 +124,25 @@ static func _hit_robot(sim: Sim, projectile: Projectile, from: Vector3,
 		if t >= 0.0 and t < best_t:
 			best = r
 			best_t = t
-	if sim.reactor != null:
-		var reactor_t: float = sim.reactor.segment_entry(from, projectile.position, projectile.shot_radius)
-		if reactor_t >= 0.0 and reactor_t < best_t:
-			if sim.reactor.apply_damage(projectile.damage):
-				if sim.reactor.scales_with_path:
-					sim.reactor.meltdown_ticks_left = sim.reactor.meltdown_ticks_for_path(
-						EscapePath.longest_for_ships(sim))
-				hit_events.append(SimEvent.new(SimEvent.Kind.REACTOR_DESTROYED,
-					projectile.owner_index, 0.0, sim.reactor.position()))
-				ReactorGrant.give(sim, projectile.owner_index, hit_events)
-			_move_to_hit(projectile, from, reactor_t)
-			return REACTOR
+	var reactor_t: float = -1.0 if sim.reactor == null \
+		else sim.reactor.segment_entry(from, projectile.position, projectile.shot_radius)
+	var reactor_first: bool = reactor_t >= 0.0 and reactor_t < best_t
+	if reactor_first:
+		best_t = reactor_t
+	if sim.rules.friendly_fire != null:
+		var ship: int = _hit_teammate(sim, projectile, from, best_t, hit_events)
+		if ship >= 0:
+			return ship_target(ship)
+	if reactor_first:
+		if sim.reactor.apply_damage(projectile.damage):
+			if sim.reactor.scales_with_path:
+				sim.reactor.meltdown_ticks_left = sim.reactor.meltdown_ticks_for_path(
+					EscapePath.longest_for_ships(sim))
+			hit_events.append(SimEvent.new(SimEvent.Kind.REACTOR_DESTROYED,
+				projectile.owner_index, 0.0, sim.reactor.position()))
+			ReactorGrant.give(sim, projectile.owner_index, hit_events)
+		_move_to_hit(projectile, from, reactor_t)
+		return REACTOR
 	if best < 0:
 		return MISSED
 	_move_to_hit(projectile, from, best_t)
@@ -142,6 +157,28 @@ static func _hit_robot(sim: Sim, projectile: Projectile, from: Vector3,
 	return best
 
 
+## Hits the nearest other ship that `projectile` meets before fraction `before`
+## of its segment from `from`, by the friendly fire rule. Returns its index, or
+## -1 when there is none.
+static func _hit_teammate(sim: Sim, projectile: Projectile, from: Vector3, before: float,
+		hit_events: Array[SimEvent]) -> int:
+	var best: int = -1
+	var best_t: float = before
+	for i: int in sim.ships.size():
+		if not FriendlyFire.can_hit(sim, projectile.owner_index, i):
+			continue
+		var ship: ShipState = sim.ships[i]
+		var t: float = Projectile.segment_entry(from, projectile.position, ship.position,
+			ship.radius + projectile.shot_radius)
+		if t >= 0.0 and t < best_t:
+			best = i
+			best_t = t
+	if best >= 0:
+		_move_to_hit(projectile, from, best_t)
+		sim.rules.friendly_fire.hurt(sim, projectile, best, projectile.velocity.normalized(), hit_events)
+	return best
+
+
 ## Moves a blast shot to fraction `t` of its segment from `from`, where it
 ## struck. Other shots are left alone: the shot is removed either way, and
 ## nothing else reads where a removed shot ended.
@@ -150,7 +187,7 @@ static func _move_to_hit(projectile: Projectile, from: Vector3, t: float) -> voi
 		projectile.position = from.lerp(projectile.position, t)
 
 
-## As `_hit_robot`, for a robot's shot against the live ships (hull above
+## As `_hit_target`, for a robot's shot against the live ships (hull above
 ## zero, not escaped: an escaped ship has left the level), within each ship's
 ## `radius`: the damage goes through `ShipState.apply_damage`, shield first,
 ## and a SHIP_HIT event names the ship. An intact reactor nearer than every

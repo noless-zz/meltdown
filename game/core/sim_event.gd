@@ -29,9 +29,11 @@ enum Kind {
 	## of the tick. Follows the ROBOT_HIT of the killing shot, and `ship` is
 	## the ship that fired it.
 	ROBOT_DESTROYED,
-	## A robot's projectile hit a ship. `ship` is the ship hit, `magnitude` the
+	## A robot's projectile, or with friendly fire on another player's shot or
+	## its blast (`FriendlyFire`), hit a ship. `ship` is the ship hit, `magnitude` the
 	## damage dealt (before the shield absorbs any) and `vector` the
-	## projectile's unit direction of flight. Reported with the robot events,
+	## projectile's unit direction of flight (for a blast, away from where it
+	## burst). Reported with the robot events,
 	## after every ship event of the tick, in projectile order.
 	SHIP_HIT,
 	## A destroyed robot left a part floating (SLV-1). `ship` is the ship whose

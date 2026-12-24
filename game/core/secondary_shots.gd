@@ -56,12 +56,13 @@ static func target_of(sim: Sim, from: Vector3, heading: Vector3, cone_degrees: f
 	return best
 
 
-## Deals `projectile`'s damage to every live robot other than robot `skip`
-## (the one it hit, or -1) whose sphere comes within its blast radius of
+## Deals `projectile`'s damage to every live robot other than the target `skip`
+## it hit (as `ProjectileHits` numbers targets) whose sphere comes within its blast radius of
 ## `point`, where it burst, with a clear line from there to the robot's centre:
 ## the blast does not reach through walls. Robots in index order; their hits
-## and kills go to `hit_events` and `killers` as a direct hit's do. Ships and
-## the reactor take nothing from a blast.
+## and kills go to `hit_events` and `killers` as a direct hit's do. The
+## reactor takes nothing from a blast. Ships do only with friendly fire on, by
+## the same rule and after the robots, in index order; never the ship that fired.
 static func blast(sim: Sim, projectile: Projectile, point: Vector3, skip: int,
 		hit_events: Array[SimEvent], killers: Dictionary) -> void:
 	var back: Vector3 = projectile.velocity.normalized() * BLAST_BACKOFF_M
@@ -81,3 +82,15 @@ static func blast(sim: Sim, projectile: Projectile, point: Vector3, skip: int,
 		if not robot.is_alive():
 			hit_events.append(SimEvent.new(SimEvent.Kind.ROBOT_DESTROYED, projectile.owner_index))
 			killers[r] = projectile.owner_index
+	var rule: FriendlyFire = sim.rules.friendly_fire
+	if rule == null:
+		return
+	for i: int in sim.ships.size():
+		if skip == ProjectileHits.ship_target(i) or not FriendlyFire.can_hit(sim, projectile.owner_index, i):
+			continue
+		var ship: ShipState = sim.ships[i]
+		if centre.distance_to(ship.position) - ship.radius > projectile.blast_radius:
+			continue
+		if not LineOfSight.clear(sim.walls, centre, ship.position):
+			continue
+		rule.hurt(sim, projectile, i, (ship.position - centre).normalized(), hit_events)
