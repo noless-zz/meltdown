@@ -24,6 +24,10 @@ const FORWARD_Q: Vector3i = Vector3i(0, 0, -1000)
 ## The two start points, far enough apart that a cue at one is not near the other.
 const STARTS: Array[Vector3] = [Vector3(-4, 0, 0), Vector3(4, 0, 0)]
 const MOST_FRAMES: int = 1500
+const DRONE: String = "res://data/robots/drone.json"
+const ROBOT_WEAPON_DIR: String = "res://data/robot_weapons/"
+## In front of the host (-4, 0, 0), nearer it than the joiner, so it shoots the host.
+const DRONE_AT_MM: Vector3i = Vector3i(-4000, 0, -8000)
 const CONNECT_TRIES: int = 3000
 ## A wall hit cue sits `SoundCueEvents.WALL_OFFSET_M` into the wall; this is the slack beyond it.
 const SLACK_M: float = 1.0
@@ -59,8 +63,14 @@ class Headset:
 		world.free()
 
 
-static func _header() -> Replay:
+## The level: the box, the two start points, the fitted guns and, with
+## `drone`, a drone 8 m in front of the host, facing it.
+static func _header(drone: bool = false) -> Replay:
 	var header: Replay = Replay.new(SEED, 2)
+	if drone:
+		var def: RobotDef = RobotDef.parse_json(FileAccess.get_file_as_string(DRONE))
+		var weapon: WeaponDef = WeaponDef.parse_json(FileAccess.get_file_as_string(ROBOT_WEAPON_DIR + def.weapon + ".json"))
+		header.robots.append(RobotSpawn.new(def, DRONE_AT_MM, Vector3i(0, 0, 1000), weapon))
 	header.set_box(ROOM_MIN_MM, ROOM_MAX_MM)
 	for ship: int in STARTS.size():
 		header.set_start_pose(ship, STARTS[ship], Vector3(0, 0, -1))
@@ -89,22 +99,62 @@ func test_each_headset_sees_the_other_ship_and_hears_it_there() -> String:
 	return problem
 
 
-func _fly(sides: Array[Headset]) -> String:
-	var host: HostedCoop = sides[0].coop
-	var joiner: HostedCoop = sides[1].coop
-	for tries: int in CONNECT_TRIES:
-		host.tick()
-		joiner.tick()
-		if joiner.client.own_ship >= 0 and not host.waiting() and not joiner.waiting():
-			break
-		OS.delay_msec(1)
-	if joiner.client.own_ship < 0 or host.waiting() or joiner.waiting():
-		return "the game never started: %s %s" % [host.problems(), joiner.problems()]
+## #2922 review: the drone shoots the host while both ships hold still. On
+## the joiner's headset each frame the prediction hits ship 0 (the host), the
+## bolt that hit is taken silently, so nothing knocks as a BOLT_IMPACT at the
+## host; the agreed hit, a round trip later, sounds once as SHIP_HIT there.
+## Fails if `CombatSound.feed` stops passing `ShipSoundFeed.cue_claims` on, or
+## `SoundCueEvents.feed` ignores them.
+func test_a_robots_hit_on_the_host_sounds_once_on_the_joiners_headset() -> String:
+	var host: HostedCoop = HostedCoop.new()
+	var joiner: HostedCoop = HostedCoop.new()
+	var problem: String = host.open(_header(true), ShipInputSource.new(), "127.0.0.1")
+	if problem == "":
+		problem = joiner.join(_header(true), ShipInputSource.new(), "127.0.0.1", host.port())
+	var sides: Array[Headset] = [Headset.new("host", host), Headset.new("joiner", joiner)]
+	if problem == "":
+		problem = _start(sides)
+	if problem == "":
+		problem = _robot_hits(sides)
 	for side: Headset in sides:
-		side.session = LocalSession.new()
-		side.session.fly_hosted(side.coop)
-	if sides[1].session.own_ship != 1:
-		return "the joiner flies ship %d, the test needs ship 1" % sides[1].session.own_ship
+		side.stop()
+	joiner.stop()
+	host.stop()
+	return problem
+
+
+## Flies both headsets until the joiner has heard the host hit; why the hit
+## was heard wrong or never, or "".
+static func _robot_hits(sides: Array[Headset]) -> String:
+	var ear: Headset = sides[1]
+	var predicted: int = 0
+	var heard: int = 0
+	for frame: int in MOST_FRAMES:
+		for side: Headset in sides:
+			side.session.advance(ShipState.TICK_DT)
+			side.sound.update_music(side.session, false, ShipState.TICK_DT)
+			side.sound.feed(side.session)
+		var hit_now: bool = ear.session.frame_events().any(
+			func(event: SimEvent) -> bool: return event.kind == SimEvent.Kind.SHIP_HIT and event.ship == 0)
+		var at: Vector3 = ear.sound.ships.fleet[0].position
+		for hit: SoundCueHit in ear.sound.sound_cues.last_hits:
+			var near: float = hit.position.distance_to(at)
+			if hit.cue == "BOLT_IMPACT" and hit_now and near <= SoundCueEvents.SHOT_FROM_M + SLACK_M:
+				return "the bolt that hit the host knocked %.1f m from it as well as the hit" % near
+			if hit.cue == "SHIP_HIT" and near <= SoundCueEvents.SHOT_FROM_M + SLACK_M:
+				heard += 1
+		predicted += 1 if hit_now else 0
+		if predicted > 0 and heard > 0:
+			return ""
+		OS.delay_msec(1)
+	return "after %d frames the joiner's prediction hit the host %d times and %d SHIP_HIT cues sounded there" % [
+		MOST_FRAMES, predicted, heard]
+
+
+func _fly(sides: Array[Headset]) -> String:
+	var problem: String = _start(sides)
+	if problem != "":
+		return problem
 	for frame: int in MOST_FRAMES:
 		for side: Headset in sides:
 			side.session.advance(ShipState.TICK_DT)
@@ -120,6 +170,26 @@ func _fly(sides: Array[Headset]) -> String:
 		if not _done(side):
 			return "the %s heard %d wall hits and %d shots of the other ship, engine pushing %s, after %d frames seen" % [
 				side.label, side.other_walls, side.other_shots, side.engine_pushed, side.seen_frames]
+	return ""
+
+
+## Connects the two headsets and gives each its session; why not, or "".
+static func _start(sides: Array[Headset]) -> String:
+	var host: HostedCoop = sides[0].coop
+	var joiner: HostedCoop = sides[1].coop
+	for tries: int in CONNECT_TRIES:
+		host.tick()
+		joiner.tick()
+		if joiner.client.own_ship >= 0 and not host.waiting() and not joiner.waiting():
+			break
+		OS.delay_msec(1)
+	if joiner.client.own_ship < 0 or host.waiting() or joiner.waiting():
+		return "the game never started: %s %s" % [host.problems(), joiner.problems()]
+	for side: Headset in sides:
+		side.session = LocalSession.new()
+		side.session.fly_hosted(side.coop)
+	if sides[1].session.own_ship != 1:
+		return "the joiner flies ship %d, the test needs ship 1" % sides[1].session.own_ship
 	return ""
 
 

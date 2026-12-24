@@ -154,16 +154,22 @@ func test_a_teammates_robot_hit_sounds_once_at_the_teammate() -> String:
 	var cues: SoundCueEvents = SoundCueEvents.new()
 	cues.feed([] as Array[SimEvent], [Projectile.new(Vector3(5, 0, -1), Vector3(0, 0, 30), -1, 20, 1.0)] as Array[Projectile],
 		fleet)
+	# The prediction hits ship 0 first; the agreed hit comes a round trip later.
 	var predicted: SimEvent = SimEvent.new(SimEvent.Kind.SHIP_HIT, 0, 5.0, Vector3.BACK)
-	var agreed: SimEvent = SimEvent.new(SimEvent.Kind.SHIP_HIT, 0, 5.0, Vector3.BACK)
 	var frame: Array[SimEvent] = [predicted]
-	var heard: Array[SimEvent] = ShipSoundFeed.events_of(frame, 1, [agreed] as Array[SimEvent], true)
-	var hits: Array[SoundCueHit] = cues.feed(heard, [] as Array[Projectile], fleet, ShipSoundFeed.claims_of(frame, 1, true))
+	var early: Array[SoundCueHit] = cues.feed(ShipSoundFeed.events_of(frame, 1, [] as Array[SimEvent], true),
+		[] as Array[Projectile], fleet, ShipSoundFeed.claims_of(frame, 1, true))
+	if not early.is_empty():
+		return "the predicted hit on the teammate sounded %s; the bolt that hit must not knock" % [early[0].cue]
+	var agreed: SimEvent = SimEvent.new(SimEvent.Kind.SHIP_HIT, 0, 5.0, Vector3.BACK)
+	var none: Array[SimEvent] = []
+	var hits: Array[SoundCueHit] = cues.feed(ShipSoundFeed.events_of(none, 1, [agreed] as Array[SimEvent], true),
+		[] as Array[Projectile], fleet, ShipSoundFeed.claims_of(none, 1, true))
 	var names: Array[String] = []
 	for hit: SoundCueHit in hits:
 		names.append(hit.cue)
 	var want: Array[String] = ["SHIP_HIT"]
 	if names != want:
-		return "the teammate's hit gave %s; the bolt that hit must not also knock" % [names]
+		return "the agreed hit on the teammate gave %s" % [names]
 	var at: Vector3 = host.position - Vector3.BACK * SoundCueEvents.SHOT_FROM_M
 	return "" if hits[0].position.is_equal_approx(at) else "the hit sounds at %s, not at ship 0 (%s)" % [hits[0].position, at]
