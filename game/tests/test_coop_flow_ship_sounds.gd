@@ -34,12 +34,12 @@ const SHOT_NEAR_M: float = 3.0
 ## Full thrust ahead, firing the primary guns, every tick.
 class Ram extends ShipInputSource:
 	func next_input(_tick: int) -> ShipInput:
-		return ShipInput.new(FORWARD_Q, Vector3i.ZERO, false, false, true)
+		return ShipInput.new(Vector3i(0, 0, -1000), Vector3i.ZERO, false, false, true)
 
 
 ## One headset: its session, its sound as the scene runs it, and what it heard
 ## of the other ship.
-class Side:
+class Headset:
 	var label: String = ""
 	var coop: HostedCoop = null
 	var session: LocalSession = null
@@ -79,17 +79,17 @@ func test_each_headset_sees_the_other_ship_and_hears_it_there() -> String:
 	var problem: String = host.open(_header(), Ram.new(), "127.0.0.1")
 	if problem == "":
 		problem = joiner.join(_header(), Ram.new(), "127.0.0.1", host.port())
-	var sides: Array[Side] = [Side.new("host", host), Side.new("joiner", joiner)]
+	var sides: Array[Headset] = [Headset.new("host", host), Headset.new("joiner", joiner)]
 	if problem == "":
 		problem = _fly(sides)
-	for side: Side in sides:
+	for side: Headset in sides:
 		side.stop()
 	joiner.stop()
 	host.stop()
 	return problem
 
 
-func _fly(sides: Array[Side]) -> String:
+func _fly(sides: Array[Headset]) -> String:
 	var host: HostedCoop = sides[0].coop
 	var joiner: HostedCoop = sides[1].coop
 	for tries: int in CONNECT_TRIES:
@@ -100,13 +100,13 @@ func _fly(sides: Array[Side]) -> String:
 		OS.delay_msec(1)
 	if joiner.client.own_ship < 0 or host.waiting() or joiner.waiting():
 		return "the game never started: %s %s" % [host.problems(), joiner.problems()]
-	for side: Side in sides:
+	for side: Headset in sides:
 		side.session = LocalSession.new()
 		side.session.fly_hosted(side.coop)
 	if sides[1].session.own_ship != 1:
 		return "the joiner flies ship %d, the test needs ship 1" % sides[1].session.own_ship
 	for frame: int in MOST_FRAMES:
-		for side: Side in sides:
+		for side: Headset in sides:
 			side.session.advance(ShipState.TICK_DT)
 			side.sound.update_music(side.session, false, ShipState.TICK_DT)
 			side.sound.feed(side.session)
@@ -114,21 +114,21 @@ func _fly(sides: Array[Side]) -> String:
 			if problem != "":
 				return problem
 		OS.delay_msec(1)
-		if sides.all(func(side: Side) -> bool: return _done(side)):
+		if sides.all(func(side: Headset) -> bool: return _done(side)):
 			return ""
-	for side: Side in sides:
+	for side: Headset in sides:
 		if not _done(side):
 			return "the %s heard %d wall hits and %d shots of the other ship, engine pushing %s, after %d frames seen" % [
 				side.label, side.other_walls, side.other_shots, side.engine_pushed, side.seen_frames]
 	return ""
 
 
-static func _done(side: Side) -> bool:
+static func _done(side: Headset) -> bool:
 	return side.other_walls > 0 and side.other_shots > 0 and side.engine_pushed and side.seen_frames >= 120
 
 
 ## What `side`'s frame showed and played of the other ship; why it was wrong, or "".
-static func _hear(side: Side) -> String:
+static func _hear(side: Headset) -> String:
 	var own: int = side.session.own_ship
 	var other: int = 1 - own
 	var current: Array[ShipState] = side.session.current_others()
