@@ -139,7 +139,7 @@ func _routed_input(ship: ShipState, target: RobotState) -> ShipInput:
 	var offset: Vector3 = waypoint - ship.position
 	var distance: float = offset.length()
 	var wanted: Vector3 = Vector3.ZERO
-	var stalled: bool = _stall.update(ship.position)
+	var stalled: bool = _stall.update(ship.position) or _escape.presses_on()
 	var waiting: bool = _fallback.waits(ship, target != null, in_sight, threatened, flanking, stalled)
 	if not waiting and distance > 0.0:
 		var speed: float = clampf((distance - hold) * CLOSING_GAIN, min_speed, ROUTE_SPEED)
