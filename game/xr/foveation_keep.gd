@@ -14,7 +14,8 @@ extends RefCounted
 ## ends, the menu closes or focus is lost before the confirm, the setting from
 ## before the change comes back through the same `choose` path, with a
 ## `revert` log line. A second change while waiting keeps that earlier setting
-## as the one to return to, and restarts the timer.
+## as the one to return to, and restarts the timer. A refused level (#2907) was
+## never drawn, so there is nothing to keep: no wait, no cue, and Off stays.
 ##
 ## Each step sends a cue name (`FoveationKeepSpec.CUE_*`) to `cue_hook`, which
 ## `FoveationKeepCue` turns into a tone at the head and a pulse on both hands.
@@ -67,8 +68,8 @@ func choose(level: int, dynamic: bool) -> void:
 	if not _waiting:
 		_previous = switch.in_use()
 	switch.choose(setting.x, dynamic)
-	if setting == _previous:
-		_waiting = false  # Back where it was: nothing left to keep.
+	if switch.refused != "" or setting == _previous:
+		_waiting = false  # Never drawn, or back where it was: nothing to keep.
 		return
 	_chosen = setting
 	_waiting = true

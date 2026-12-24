@@ -208,6 +208,11 @@ func plate() -> MeshInstance3D:
 ## with its download's `progress` drawn on the entry (#1652).
 func set_update(version: String, busy: bool, progress: UpdateProgress = null) -> void:
 	model.set_update(version, busy, progress)
+	redraw()
+
+
+## Draws the rows again after a value changed outside `update`; nothing while closed.
+func redraw() -> void:
 	if visible:
 		_refresh()
 
