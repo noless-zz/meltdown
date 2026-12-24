@@ -22,6 +22,8 @@ var keep: FoveationKeep = null
 ## Its tone and pulse, under the rig's camera once `attach` has run.
 var cue: FoveationKeepCue = null
 var _reverts_shown: int = 0
+## Set by a refused choice until the row shows what is in use instead (#2907).
+var _refused: bool = false
 
 
 func _init(p_switch: FoveationSwitch) -> void:
@@ -58,9 +60,10 @@ func cancel() -> void:
 		keep.cancel()
 
 
-## After a revert, the open menu shows the setting back in use.
+## After a revert or a refused choice, the open menu shows the setting in use.
 func follow(model: DevMenuModel) -> void:
-	if keep != null and keep.reverts != _reverts_shown:
+	if keep != null and (_refused or keep.reverts != _reverts_shown):
+		_refused = false
 		_reverts_shown = keep.reverts
 		model.foveation = switch.in_use()
 
@@ -79,3 +82,4 @@ func choose(result: String) -> void:
 	if level < 0 or not ["on", "off"].has(parts[1]):
 		return
 	keep.choose(level, parts[1] == "on")
+	_refused = switch.refused != ""
