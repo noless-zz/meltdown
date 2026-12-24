@@ -169,10 +169,9 @@ func reset_ship_snapshots() -> void:
 	_take_ship_snapshots(sim)
 
 
-## The `SimEvent`s of every tick run by the latest `advance`, in order; empty
-## when it ran none. `Sim.last_events` holds only the last tick, so a frame
-## that runs two ticks would otherwise lose the first tick's wall impact. A
-## copy of the list: changing it leaves the session as it was.
+## A copy of the `SimEvent`s of every tick run by the latest `advance`, in order; empty when it
+## ran none. `Sim.last_events` holds only the last tick, so a frame that runs two would lose the
+## first one's wall impact. In co-op the own ship's late ones come too (`LateEvents`, #2961).
 func frame_events() -> Array[SimEvent]:
 	return _frame_events.duplicate()
 
@@ -204,6 +203,7 @@ func fly_hosted(coop: HostedCoop) -> void:
 	rolls_back = true  # The prediction's replays make new projectile objects every tick.
 	own_ship = maxi(coop.client.own_ship, 0)
 	own_shift = OwnShipShift.new(coop.client.prediction)
+	late_events = LateEvents.follow(coop.client)
 	_take_start_snapshots(sim)
 
 
@@ -246,7 +246,7 @@ func _run_hosted_tick() -> void:
 	_accumulator -= ShipState.TICK_DT
 	if hosted.tick():
 		own_ship = maxi(hosted.client.own_ship, 0)
-		_frame_events.append_array(sim.last_events)
+		_frame_events.append_array(late_events.shown_with(sim.last_events, own_ship, sim.tick))
 		_take_tick_snapshots(sim)
 
 

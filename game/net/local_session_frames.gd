@@ -24,6 +24,8 @@ const KEPT_TICKS: int = 8
 var own_ship: int = 0
 ## Draws the own ship over a co-op correction (#2959); null in solo play.
 var own_shift: OwnShipShift = null
+## Hands over what only the host's answer holds of the own ship (#2961); null in solo play.
+var late_events: LateEvents = null
 var _previous_ship: ShipState
 var _current_ship: ShipState
 ## Copies of `sim.projectiles` after the latest tick, oldest first.
