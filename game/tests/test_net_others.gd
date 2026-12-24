@@ -176,6 +176,34 @@ func test_a_teammate_is_never_shown_lost_on_a_guess() -> String:
 	return "" if others.current()[0].is_destroyed() else "an agreed loss is not shown"
 
 
+## A teammate faces the way the guess has them, not the way the agreed game had them
+## a round trip ago; a turn the host's answer makes is glided over and then done.
+func test_a_teammate_is_drawn_turned_as_the_guess_has_them() -> String:
+	var client: NetClient = NetClient.new(_sim())
+	var guess: Sim = client.enable_prediction().predicted
+	client.own_ship = 1
+	var others: NetOthers = NetOthers.new()
+	others.take(client.sim, 1, client.heads)
+	others.before_tick(client)
+	guess.ships[2].orientation = Basis(Vector3.UP, 0.5)
+	others.after_tick(client)
+	if others.current()[1].orientation != guess.ships[2].orientation:
+		return "ship 2 is drawn turned %s, guessed %s, agreed %s" % [others.current()[1].orientation,
+				guess.ships[2].orientation, client.sim.ships[2].orientation]
+	guess.ships[2].orientation = Basis(Vector3.UP, 1.0)
+	others.before_tick(client)
+	others.after_tick(client)
+	if others.current()[1].orientation.is_equal_approx(guess.ships[2].orientation):
+		return "a correction turned ship 2 in one tick"
+	for tick: int in ceili(OtherShipGlide.DEFAULTS["take_seconds"] / ShipState.TICK_DT):
+		others.before_tick(client)
+		others.after_tick(client)
+	if others.current()[1].orientation != guess.ships[2].orientation:
+		return "with nothing left to glide ship 2 is drawn turned %s, guessed %s" % [
+				others.current()[1].orientation, guess.ships[2].orientation]
+	return ""
+
+
 ## Polls everything until bot 0 has flown its local ticks; bot 0's
 ## `others` draws the others with each.
 func _run(host: NetHost, clients: Array[NetClient], others: NetOthers) -> bool:

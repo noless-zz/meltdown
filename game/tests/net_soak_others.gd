@@ -21,7 +21,7 @@ class WatchingClient:
 	var session: LocalSession = LocalSession.new()
 	## Per tick flown, of the teammate: how far a correction had moved it just before,
 	## how far it was drawn beyond its own motion, how far from the guess, and how
-	## far it turned beyond its own turning, in degrees.
+	## far it was turned beyond its own turning, in degrees.
 	var corrected: PackedFloat32Array = []
 	var beyond: PackedFloat32Array = []
 	var off: PackedFloat32Array = []
@@ -33,6 +33,9 @@ class WatchingClient:
 	## Ticks that took the ship to its place at once, or across rock to the open space
 	## nearest to its glide, and so may move it further than a glide does.
 	var jumps: Dictionary[int, bool] = {}
+	## Ticks that took the ship to its place and its facing at once, or had nothing
+	## left to take, and so may turn it further than a glide does.
+	var settled: Dictionary[int, bool] = {}
 	## The first tick on which a ship shown lost, or its hull, was not the agreed game's; or -1.
 	var guessed_lost_at: int = -1
 	var _before: Transform3D
@@ -65,8 +68,12 @@ class WatchingClient:
 			drawn.append(now.origin)
 			if now.origin == guess.origin or not LineOfSight.clear(_room(), last.origin, now.origin):
 				jumps[beyond.size() - 1] = true
-			var own_turn: Basis = guess.basis * _before.basis.inverse()
-			turned.append(rad_to_deg(_angle(now.basis * last.basis.inverse(), own_turn)))
+			if now.origin == guess.origin and now.basis == guess.basis:
+				settled[turned.size()] = true
+			# By how much the turn off the guess changed. Comparing the turns made in the
+			# tick instead would count the ship's own turning once more while it is off.
+			turned.append(rad_to_deg(_angle(now.basis * guess.basis.inverse(),
+					last.basis * _before.basis.inverse())))
 			_watch_bump(now.origin, guess.origin)
 			_watch_lost()
 		_after = guess

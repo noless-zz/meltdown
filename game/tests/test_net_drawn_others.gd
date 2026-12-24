@@ -64,11 +64,14 @@ static func _judge(seen: NetSoakOthers.WatchingClient) -> String:
 		return "tick %d shows a hull or an escape the agreed game does not hold" % seen.guessed_lost_at
 	var walls: BoxUnion = seen.sim().walls
 	var most: float = OtherShipGlide.DEFAULTS["near_step_m"]
+	var most_deg: float = OtherShipGlide.DEFAULTS["max_turn_deg"]
 	var gliding: int = 0
 	for tick: int in seen.beyond.size():
 		if not walls.holds(seen.drawn[tick], WALL_MARGIN_M):
 			return "tick %d draws the ship at %s, in or at a wall" % [tick, seen.drawn[tick]]
 		if seen.beyond[tick] > most + 0.002 and not seen.jumps.has(tick):
 			return "tick %d moved the drawn ship %.3f m beyond its own motion" % [tick, seen.beyond[tick]]
+		if seen.turned[tick] > most_deg + 0.05 and not seen.settled.has(tick):
+			return "tick %d turned the drawn ship %.2f degrees beyond its own turning" % [tick, seen.turned[tick]]
 		gliding += 1 if seen.off[tick] > 0.05 else 0
 	return "" if gliding >= 30 else "only %d ticks showed a correction being taken" % gliding
