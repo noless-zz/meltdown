@@ -36,6 +36,8 @@ var corrections: int = 0
 ## and as the host agreed it for that tick, in metres.
 var largest_error_m: float = 0.0
 
+## How far corrections moved the own ship since `take_moved` was last called.
+var _moved: Vector3 = Vector3.ZERO
 ## Own inputs not yet agreed, by tick.
 var _own_inputs: Dictionary[int, ShipInput] = {}
 ## Each ship's input as the host last applied it: the guess for other ships.
@@ -57,6 +59,7 @@ func restart(agreed: Sim, ship: int) -> void:
 	local_tick = agreed.tick
 	_own_inputs.clear()
 	_first.clear()
+	_moved = Vector3.ZERO
 	_guess.clear()
 	for i: int in agreed.ships.size():
 		_guess.append(ShipInput.new())
@@ -65,6 +68,14 @@ func restart(agreed: Sim, ship: int) -> void:
 ## Whether another tick may be sampled with the agreed sim at `agreed_tick`.
 func can_sample(agreed_tick: int) -> bool:
 	return own_ship >= 0 and local_tick < agreed_tick + MAX_AHEAD
+
+
+## How far corrections moved the own ship since the last call, metres; for what
+## is drawn only (`OwnShipShift`, #2959).
+func take_moved() -> Vector3:
+	var moved: Vector3 = _moved
+	_moved = Vector3.ZERO
+	return moved
 
 
 ## Flies `input`, sampled for `local_tick`, at once.
@@ -97,9 +108,10 @@ func on_agreed(agreed: Sim, applied: Array[ShipInput]) -> void:
 	local_tick = maxi(local_tick, agreed.tick)
 	for tick: int in range(agreed.tick, local_tick):
 		_step(_own_inputs[tick])
+	var after: ShipState = predicted.ships[own_ship]
+	_moved += after.position - before_position
 	if predicted.tick != before_tick:
 		return
-	var after: ShipState = predicted.ships[own_ship]
 	var jump: float = before_position.distance_to(after.position)
 	var hull_change: float = absf(before_hull - after.hull)
 	if jump > 0.0 or hull_change > 0.0:
