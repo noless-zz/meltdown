@@ -27,6 +27,9 @@ var bot_input: ShipInputSource = ShipInputSource.new()
 ## Each side's session on the current level, as the scene holds it.
 var host_session: LocalSession = null
 var bot_session: LocalSession = null
+## Called in `move_on` each time the bot has looked for the host's choice, where
+## the scene updates the bot's shaft panel (`LevelChange.due`), when set (#2921).
+var on_bot_followed: Callable = Callable()
 ## The level before the current one's flights, stopped by `move_on`.
 var _old: Array[CoopFlight] = []
 
@@ -88,6 +91,8 @@ func move_on() -> String:
 	var flown: bool = _until(func() -> bool:
 		if bot == first_bot:
 			CoopNextLevel.follow(first_bot)
+			if on_bot_followed.is_valid():
+				on_bot_followed.call()
 			if first_bot.end_reason != "":
 				problem = first_bot.end_reason
 				return true

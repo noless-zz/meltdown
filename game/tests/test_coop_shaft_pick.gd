@@ -50,9 +50,11 @@ func test_a_joiners_pick_is_held_and_the_host_takes_it() -> String:
 		return "the host's panel would not close on the joiner's pick"
 	if host.choose(offered[0]) or host.take_pick(2, level_index, offered[0]) or host.chose != kind:
 		return "a later pick replaced the first one"
-	if joiner.take_host_choice(level_index, kind) != "" or joiner.state.current_level_seed() \
+	if joiner.take_host_choice(level_index, kind, 1) != "" or joiner.state.current_level_seed() \
 			!= host.state.current_level_seed():
 		return "the joiner did not follow the host to the picked shaft"
+	if joiner.chosen_by != 1:
+		return "the joiner keeps ship %d as the picker" % joiner.chosen_by
 	return ""
 
 

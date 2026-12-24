@@ -149,7 +149,7 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 			relay.game_port = coop.port()  # Joiners move on to the game through their seats.
 		if previous != null:
 			coop.handoff = CoopHandoff.new(previous, NetSessionMessages.encode_next(level_index, coop_run.chose,
-				level_seed, coop.port()))
+				level_seed, coop.port(), coop_run.chosen_by))
 			previous = null
 		elif lobby_host.launch(run_seed, level_seed, coop.port()) == null:
 			why = lobby_host.lobby.refusal
