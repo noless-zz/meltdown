@@ -160,9 +160,9 @@ func _fly(sides: Array[Headset]) -> String:
 			side.session.advance(ShipState.TICK_DT)
 			side.sound.update_music(side.session, false, ShipState.TICK_DT)
 			side.sound.feed(side.session)
-			var problem: String = _hear(side)
-			if problem != "":
-				return problem
+			var wrong: String = _hear(side)
+			if wrong != "":
+				return wrong
 		OS.delay_msec(1)
 		if sides.all(func(side: Headset) -> bool: return _done(side)):
 			return ""
