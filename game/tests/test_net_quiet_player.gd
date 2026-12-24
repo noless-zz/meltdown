@@ -61,8 +61,7 @@ class Session:
 	func _deliver() -> void:
 		var deadline: int = Time.get_ticks_msec() + DRAIN_LIMIT_MSEC
 		OS.delay_usec(STEP_USEC)
-		# Clients without prediction answer every tick at once and never settle.
-		while gaps.is_empty() and clients[0].prediction != null and not _delivered() and Time.get_ticks_msec() < deadline:
+		while gaps.is_empty() and not _delivered() and Time.get_ticks_msec() < deadline:
 			host.poll(0)
 			for client: NetClient in clients:
 				client.poll()
@@ -75,6 +74,14 @@ class Session:
 			to_clients += client.meter.messages_received
 			from_clients += client.meter.messages_sent
 		return host.meter.messages_sent == to_clients and host.meter.messages_received == from_clients
+
+	## A link that hands packets on one step after they came. Clients without
+	## prediction answer every tick at once, so without it a step would never
+	## settle, and how far it got would depend on how fast the sockets are.
+	func link_by_step() -> NetLink:
+		var link: NetLink = NetLink.new(SEED + links.size(), STEP_MSEC)
+		links.append(link)
+		return link
 
 	## Holds every packet back by `latency_msec` and loses `loss` of them.
 	func condition(latency_msec: int, loss: float) -> void:
@@ -126,10 +133,14 @@ func _start(players: int, predict: bool = true) -> Session:
 	session.host = NetHost.new(_sim(players), "quiet")
 	if session.host.start() != OK:
 		return session
+	if not predict:
+		session.host.link = session.link_by_step()
 	for ship: int in players:
 		var client: NetClient = NetClient.new(_sim(players), ThrustingPilot.new(), "quiet")
 		if predict:
 			client.enable_prediction()
+		else:
+			client.link = session.link_by_step()
 		client.connect_to(session.host.port)
 		session.clients.append(client)
 		session.run_until(func() -> bool: return client.own_ship == ship)
