@@ -85,6 +85,8 @@ static func of(flight: CoopFlight) -> CoopFlight:
 		# A code-joined game's seat stays at the same local port; the relay moves it on.
 		launch.game_port = flight.launched.game_port if flight.relay != null else flight.next_port
 		next = CoopFlight.joining(launch, flight.address, flight.muted_ships)
+		next.kept_ship = flight.coop.client.own_ship  # The same ship again (#2957).
+		next.kept_token = flight.coop.client.rejoin_token
 	next.muted_ships = flight.muted_ships.duplicate()
 	next.coop_run = run
 	next.level_index = run.state.level_index

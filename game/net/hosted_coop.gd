@@ -35,6 +35,9 @@ var relay: CoopRelay = null
 ## (#2393, MP-8): the client asks the host for its ship and state (`NetClient.rejoin_as`).
 var rejoin_ship: int = -1
 var rejoin_token: int = 0
+## True when that ship was flown in the run's level before and is taken in the
+## next one's new game (`CoopHandoff`, #2957).
+var next_level: bool = false
 ## This player's headset off or on (#2394, PLT-7): it sits between the player's
 ## input and the client, so while away the ship gets neutral input, the shared
 ## game goes on, and the head message tells the others.
@@ -88,9 +91,11 @@ func start(header: Replay, own_source: ShipInputSource, bot_sources: Array[ShipI
 ## listens on `listen_port` of `listen_address` (0 for any free port, "*" for
 ## every interface), and this player's client flies ship 0. Waits only for
 ## this player's welcome: the others join while the game is flown, and the
-## agreed sim starts once all have (`waiting`). Returns "" or why not.
+## agreed sim starts once all have (`waiting`). With `before`, the game of the
+## run's level before, each player keeps the ship they flew there (#2957).
+## Returns "" or why not.
 func open(header: Replay, own_source: ShipInputSource, listen_address: String = "*",
-		listen_port: int = 0) -> String:
+		listen_port: int = 0, before: HostedCoop = null) -> String:
 	if header == null or not header.frames.is_empty():
 		return "hosting needs a header with no ticks"
 	var host_sim: Sim = header.run()
@@ -99,7 +104,18 @@ func open(header: Replay, own_source: ShipInputSource, listen_address: String = 
 	host = NetHost.new(host_sim, "hosting")
 	if host.start(listen_port, listen_address) != OK:
 		return "the host could not open a port: %s" % host.error
+	if before != null:
+		host.door.keep_seats(before.host.slots)
+		take_ship(0, host.slots.token(0))
 	return _connect_own(header, own_source, "127.0.0.1", host.port)
+
+
+## Before `open` or `join` in a run's next level: this player's client takes
+## `ship`, flown in the level before, with its `token` (#2957).
+func take_ship(ship: int, token: int) -> void:
+	rejoin_ship = ship
+	rejoin_token = token
+	next_level = true
 
 
 ## Joins the game hosted at `address`:`port` with `header`, the run's header
@@ -218,7 +234,7 @@ func _poll(elapsed_msec: int = 0) -> void:
 		if host != null and host.started:
 			lobby.stop()  # Everyone is in the game: the lobby has nothing more to say.
 			lobby = null
-	if handoff != null and handoff.poll(host.client_count() if host != null else 0):
+	if handoff != null and handoff.poll(host, elapsed_msec):
 		handoff = null
 	for bot: NetBot in bots:
 		bot.poll()
@@ -256,7 +272,9 @@ func _new_client(own_sim: Sim, own_source: ShipInputSource) -> void:
 	client.heads.away_source = func() -> bool: return away.away
 	client.enable_prediction()
 	if rejoin_ship >= 0:
-		client.rejoin_as(rejoin_ship, rejoin_token)
+		client.rejoin_as(rejoin_ship, rejoin_token, not next_level)
+	if next_level:
+		client.heads.expect_all(own_sim.ships.size())
 	others.follow(client)
 
 

@@ -45,7 +45,7 @@ var sim: Sim
 ## The UDP port the host listens on, set by `start`. Port 0 asks the system
 ## for a free one, which is how tests avoid colliding with each other.
 var port: int = 0
-## True once every ship has a client; ticks run only from then on.
+## True once the game may tick (`NetHostDoor.started`).
 var started: bool:
 	get:
 		return door.started
@@ -219,13 +219,13 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 	_pending.put(tick, ship, message["input"])
 
 
-## Before the start a lost client means the game cannot start; after it, the
-## ship waits for its player and takes no input (#2303).
+## Before the first level's start a lost client means the game cannot start;
+## otherwise the ship waits for its player and takes no input (#2303, #2957).
 func _drop(peer: ENetPacketPeer) -> void:
 	var ship: int = door.disconnected(peer)
 	if ship < 0:
 		return
-	if not started:
+	if not started and not door.seats_kept:
 		error = "client for ship %d disconnected before the start" % ship
 		return
 	# Inputs it sent ahead are not used: from the drop on it takes none.
@@ -237,7 +237,9 @@ func _step_ready_ticks() -> int:
 	var stepped: int = 0
 	# With every player away or quiet the game waits rather than racing ahead.
 	while started and _is_flown():
-		for ship: int in slots.expire(sim.tick):
+		# A missing player's ship is lost when its hold runs out, or once it is all
+		# that keeps the level from ending (#2957).
+		for ship: int in slots.expire(sim.tick) + slots.holding_up(sim):
 			_send_all(NetSessionMessages.encode_ship_lost(sim.tick, ship))
 			NetSlots.lose_ship(sim, ship)
 		var missing: Array[int] = _missing_players()
