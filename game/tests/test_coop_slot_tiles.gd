@@ -79,6 +79,47 @@ func test_over_the_network_the_joiner_sees_the_host_and_its_own_good_link() -> S
 	return problem
 
 
+func test_a_link_that_changes_is_drawn_again_on_both_ends() -> String:
+	var coop: CoopStation = CoopStation.new(_fitted)
+	coop.beacon_address = "127.0.0.1"
+	coop.beacon_port = 9
+	coop.press(CoopStationRows.HOST)
+	var guest: CoopLobbyGuest = CoopLobbyGuest.new()
+	guest.start("127.0.0.1", coop.lobby_host.port, "Tal", _ship(["needle_gun"]))
+	var problem: String = "the joiner never got in"
+	for tries: int in TRIES:
+		coop.poll(0.016)
+		guest.poll()
+		if guest.lobby.players.size() == 2 and coop.lobby.players.size() == 2:
+			problem = ""
+			break
+		OS.delay_msec(2)
+	if problem == "":
+		problem = _relinked(coop, guest)
+	guest.stop()
+	coop.stop()
+	return problem
+
+
+## Sets the joiner's link to slow on both ends, as a slow spell would leave
+## it, and lets the host rate it again (good, over 127.0.0.1): both ends must
+## report the change, so the screen is drawn again; or why not.
+static func _relinked(coop: CoopStation, guest: CoopLobbyGuest) -> String:
+	var joiner: int = coop.lobby.players[1].id
+	coop.lobby.set_link(joiner, CoopLobbyPlayer.LINK_SLOW)
+	guest.lobby.find(joiner).link = CoopLobbyPlayer.LINK_SLOW
+	coop.changed = false
+	var guest_saw: bool = false
+	for tries: int in TRIES:
+		coop.poll(0.016)
+		guest_saw = guest.poll() or guest_saw
+		if coop.changed and guest_saw and guest.lobby.find(joiner).link == CoopLobbyPlayer.LINK_GOOD:
+			return ""
+		OS.delay_msec(2)
+	return "after the link went back to good: the host's station changed %s, the guest saw a change %s, its link %d" % [
+		coop.changed, guest_saw, guest.lobby.find(joiner).link]
+
+
 func test_the_screen_shows_the_hosts_code_by_symbols_and_four_full_slots() -> String:
 	var hub: HubText = _hub()
 	var coop: CoopStation = CoopStation.new(_fitted)

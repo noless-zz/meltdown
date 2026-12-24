@@ -41,11 +41,11 @@ func is_in() -> bool:
 
 
 ## Handles every waiting network event. Returns true when anything shown
-## changed: the players, the launch or `problem`.
+## changed: the players (links and guns too), the launch or `problem`.
 func poll() -> bool:
 	if _connection == null:
 		return false
-	var before: String = "%s|%s|%d|%s" % [lobby.describe(), problem, lobby.my_id, lobby.launched != null]
+	var before: String = "%s|%s|%d|%s" % [lobby.shown(), problem, lobby.my_id, lobby.launched != null]
 	while _connection != null:
 		var event: Array = _connection.service(0)
 		var type: int = event[0]
@@ -66,7 +66,7 @@ func poll() -> bool:
 			_end("the host closed the game" if _connected else "the game could not be reached")
 	if _connection != null:
 		_connection.flush()
-	return "%s|%s|%d|%s" % [lobby.describe(), problem, lobby.my_id, lobby.launched != null] != before
+	return "%s|%s|%d|%s" % [lobby.shown(), problem, lobby.my_id, lobby.launched != null] != before
 
 
 ## Asks the host to mark this player ready or not; the lobby shows it once the host answers.

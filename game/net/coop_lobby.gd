@@ -146,6 +146,15 @@ func describe() -> String:
 	return "\n".join(lines)
 
 
+## `describe` with what the slot tiles add, each player's link and guns
+## (#2702), so a poll sees a change the screen must draw.
+func shown() -> String:
+	var lines: PackedStringArray = PackedStringArray([describe()])
+	for player: CoopLobbyPlayer in players:
+		lines.append("%d %d %s" % [player.id, player.link, player.guns])
+	return "\n".join(lines)
+
+
 func _join_problem(name: String, ship: String, read: Replay) -> String:
 	if launched != null:
 		return "the run has already started"
