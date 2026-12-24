@@ -65,6 +65,13 @@ func poll(now: float) -> void:
 		error = "the announcement could not be sent"
 
 
+## Also sends every announcement to `address`, on the same port; a test's
+## second listener.
+func also_to(address: String) -> void:
+	if _peer != null and not _targets.has(address):
+		_targets.append(address)
+
+
 ## The addresses this beacon sends to, the one asked for first.
 func targets() -> Array[String]:
 	return _targets.duplicate()

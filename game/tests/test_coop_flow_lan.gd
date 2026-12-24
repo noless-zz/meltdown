@@ -171,3 +171,38 @@ func test_a_broadcast_also_goes_to_each_private_subnet() -> String:
 	beacon.stop()
 	var only: Array[String] = [LOOPBACK]
 	return "" if targets == only else "an announcement to one address went to %s" % [targets]
+
+
+func test_a_beacon_on_broadcast_also_sends_to_each_local_subnet() -> String:
+	var beacon: LanBeacon = LanBeacon.new()
+	if beacon.start(LanAnnouncement.encode("Host", 24751, 1, 2)) != OK:
+		return "the beacon could not start on the broadcast address: %s" % beacon.error
+	var targets: Array[String] = beacon.targets()
+	beacon.stop()
+	var want: Array[String] = [LanBeacon.BROADCAST]
+	want.append_array(LanBeacon.subnet_broadcasts(IP.get_local_addresses()))
+	return "" if targets == want else "a broadcast beacon sends to %s, not %s" % [targets, want]
+
+
+func test_every_target_hears_each_announcement() -> String:
+	var first: LanListener = LanListener.new()
+	if first.start(0, LOOPBACK) != OK:
+		return first.error
+	var second: LanListener = LanListener.new()
+	if second.start(first.port(), "127.0.0.2") != OK:
+		first.stop()
+		return "a second loopback listener could not bind: %s" % second.error
+	var beacon: LanBeacon = _beacon("Both", 24751, first.port())
+	beacon.also_to("127.0.0.2")
+	var heard: bool = false
+	var start: float = _seconds()
+	while _seconds() - start < HEARD_WITHIN and not heard:
+		beacon.poll(_seconds())
+		first.poll(_seconds())
+		second.poll(_seconds())
+		heard = first.hosts().size() == 1 and second.hosts().size() == 1
+		OS.delay_msec(5)
+	beacon.stop()
+	first.stop()
+	second.stop()
+	return "" if heard else "one announcement did not reach both targets"

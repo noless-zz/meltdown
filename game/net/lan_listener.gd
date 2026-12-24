@@ -9,8 +9,8 @@ extends RefCounted
 ## time in seconds, and holds no nodes (ARC-1).
 ##
 ## Three ways a list went wrong in play (#2701): announcements that queued in
-## the socket while nobody polled (the hub closed for a flight, or another
-## screen up) were read later as fresh, so a host long gone came back for
+## the socket while nobody polled (another of the station's screens up: the
+## lobby, the pad, joining) were read later as fresh, so a host long gone came back for
 ## three seconds; a host that restarted its lobby, on a new port, was listed
 ## twice until the old entry timed out; and a port refused once was never
 ## tried again. Now a poll after more than `TIMEOUT` of not polling drops what
