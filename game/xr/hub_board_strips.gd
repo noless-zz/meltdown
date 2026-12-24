@@ -83,6 +83,37 @@ func part(spot: Node3D, item: Dictionary, drawing: Dictionary, tile: float) -> v
 	_text(spot, item["figure"], Vector2(GAP_M * 0.5, 0.0), HORIZONTAL_ALIGNMENT_LEFT, item["selected"])
 
 
+## A tile (#2702): its back, framed when selected, filled with the item's
+## `color` when it has one, and its `lines` of words centred one under another
+## (dark words on a light colour, light ones elsewhere), at the item's
+## `font_size` (the rows' when unset), smaller only when a line would run off.
+func tile(spot: Node3D, item: Dictionary, drawing: Dictionary, tile_width: float) -> void:
+	var size: Vector2 = Vector2(tile_width - GAP_M, float(item.get("height_m", drawing["tile_height_m"])) * BACK_FILL)
+	_back(spot, size, item["selected"])
+	if item.get("color") is Color:
+		spot.add_child(HubFlat.box(Vector3(0.0, 0.0, BAR_Z_M), Vector3(size.x - FRAME_M * 4.0, size.y - FRAME_M * 4.0,
+			HubIcon.THICK_M), item["color"], _layers, "Colour"))
+	var lines: Array = item.get("lines", [])
+	var font: int = tile_font(lines, int(item.get("font_size", _screen["row_font_size"])), size.x - GAP_M * 2.0)
+	var step: float = _line_m(font)
+	for index: int in lines.size():
+		var y: float = step * (float(lines.size() - 1) * 0.5 - float(index))
+		var label: Label3D = _text(spot, str(lines[index]), Vector2(0.0, y), HORIZONTAL_ALIGNMENT_CENTER, item["selected"],
+			font)
+		if item.get("color") is Color:
+			label.modulate = Color(0.05, 0.05, 0.08) if bool(item.get("dark_ink", true)) else Color(0.97, 0.97, 0.97)
+
+
+## The font size at most `font` at which every one of `lines` fits `width_m`.
+func tile_font(lines: Array, font: int, width_m: float) -> int:
+	var fitted: int = font
+	for line: Variant in lines:
+		var across: float = HubCardWords.width(str(line), _screen, font)
+		if across > width_m:
+			fitted = mini(fitted, int(floor(float(font) * width_m / across)))
+	return maxi(fitted, 1)
+
+
 ## A track from `start` of `length`, filled to `fill` in `color` (the text's
 ## when unset), with a tick at `mark` (none below 0).
 func _draw_bar(spot: Node3D, start: float, y: float, length: float, thick: float, fill: float, mark: float,
@@ -122,11 +153,12 @@ func _put_icon(spot: Node3D, icon: Dictionary, size: float, at: Vector2) -> void
 	spot.add_child(drawn)
 
 
-func _text(spot: Node3D, text: String, at: Vector2, align: HorizontalAlignment, selected: bool) -> Label3D:
+func _text(spot: Node3D, text: String, at: Vector2, align: HorizontalAlignment, selected: bool,
+		font: int = -1) -> Label3D:
 	var label: Label3D = Label3D.new()
 	label.name = "Text%d" % spot.get_child_count()
 	label.pixel_size = float(_screen["pixel_size"])
-	label.font_size = int(_screen["row_font_size"])
+	label.font_size = int(_screen["row_font_size"]) if font < 0 else font
 	label.outline_size = 0
 	label.shaded = false
 	label.double_sided = false
@@ -141,5 +173,5 @@ func _text(spot: Node3D, text: String, at: Vector2, align: HorizontalAlignment, 
 	return label
 
 
-func _line_m() -> float:
-	return ThemeDB.fallback_font.get_height(int(_screen["row_font_size"])) * float(_screen["pixel_size"])
+func _line_m(font: int = -1) -> float:
+	return ThemeDB.fallback_font.get_height(int(_screen["row_font_size"]) if font < 0 else font) * float(_screen["pixel_size"])

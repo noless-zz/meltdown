@@ -1,0 +1,133 @@
+class_name CoopStationTiles
+extends RefCounted
+
+## The Co-op station's tiles under its rows (#2702, MP-4, CRW-2): in the lobby
+## a tile for each of the four player slots (who is in it, the guns their ship
+## carries, ready or not and how well they are connected, or free; slot 1 is
+## the host's), and the host's room code as its colours; on the pad the
+## colours typed so far and the sixteen colour keys, the selected one framed.
+## Every colour tile carries its colour's symbol, so a colour-blind player
+## reads the code off the tiles. Drawn by the base's board view
+## (`HubBoardView`, "tile" items) below the rows, which keep above
+## `text_floor_m`.
+##
+## The layout is data (`data/coop/station.json`'s "tiles", ARC-4). It sits
+## beside `main.gd` with `CoopStationRows` and writes nothing: not the lobby,
+## not the simulation (MP-2, ARC-3).
+
+const TILE: String = "tile"
+const WEAPON_DIR: String = "res://data/weapons/"
+
+## Weapon id to its name, read once from the weapon files.
+static var _gun_names: Dictionary[String, String] = {}
+
+
+## The board drawing for `screen`, or {} for a screen with no tiles.
+## `selected` is the selected row's action.
+static func drawing(screen: String, labels: Dictionary, colours: RoomColours, pad: CoopCodePad, lobby: CoopLobby,
+		hosting: bool, room_code: String, selected: String) -> Dictionary:
+	if colours.error != "" or not labels.get("tiles") is Dictionary:
+		return {}
+	var layout: Dictionary = labels["tiles"]
+	var swatch: float = float(layout["swatch_height_m"])
+	var font: int = int(layout["swatch_font_size"])
+	var lines: Array[Dictionary] = []
+	match screen:
+		CoopStationRows.LOBBY:
+			if hosting and room_code != "":
+				lines.append({"height": swatch,
+					"items": _swatches("code", RoomColours.of_code(room_code), colours, RoomColours.LENGTH, "", font)})
+			lines.append({"height": float(layout["slot_height_m"]),
+				"items": _slots(labels, lobby if lobby != null else CoopLobby.new(), int(layout["slot_font_size"]))})
+		CoopStationRows.TYPING:
+			var typed: Array[int] = pad.typed if pad != null else [] as Array[int]
+			lines.append({"height": swatch, "items": _swatches("typed", typed, colours, RoomColours.LENGTH, "", font)})
+			var keys: Array[int] = []
+			for index: int in RoomColours.COUNT:
+				keys.append(index)
+			var columns: int = int(layout.get("key_columns", 8))
+			for start: int in range(0, keys.size(), columns):
+				lines.append({"height": swatch,
+					"items": _swatches("key", keys.slice(start, start + columns), colours, columns, selected, font, start)})
+		_:
+			return {}
+	return _laid(lines, layout)
+
+
+## Stacks `lines` ({"height", "items"}) upward from the layout's bottom, the
+## last line lowest, gives each tile its line's height and says where the rows
+## stop.
+static func _laid(lines: Array[Dictionary], layout: Dictionary) -> Dictionary:
+	var gap: float = float(layout["gap_m"])
+	var edge: float = float(layout["bottom_m"])
+	var items: Array[Dictionary] = []
+	for index: int in range(lines.size() - 1, -1, -1):
+		var height: float = float(lines[index]["height"])
+		for item: Dictionary in lines[index]["items"]:
+			item["at"] = Vector2(0.0, edge + height * 0.5)
+			item["height_m"] = height
+			items.append(item)
+		edge += height + gap
+	return {"kind": "board", "text_floor_m": edge - gap * 0.5, "tile_height_m": float(layout["swatch_height_m"]),
+		"items": items}
+
+
+## One tile per colour of `picked` in `columns` columns, each with its
+## colour's symbol, blank tiles after them; a key tile is framed when
+## `selected` is its row's action. Ids count on from `first`, so a second
+## line of keys does not reuse the first line's.
+static func _swatches(prefix: String, picked: Array[int], colours: RoomColours, columns: int,
+		selected: String, font: int, first: int = 0) -> Array:
+	var out: Array = []
+	for column: int in columns:
+		var index: int = picked[column] if column < picked.size() else -1
+		var id: String = "%s:%d" % [prefix, first + column]
+		var tile: Dictionary = {"type": TILE, "id": id, "column": column, "columns": columns, "lines": [] as Array[String],
+			"selected": false, "color": null, "dark_ink": true, "font_size": font}
+		if index >= 0:
+			tile["lines"] = [str(colours.colours[index]["symbol"])] as Array[String]
+			tile["color"] = colours.colours[index]["color"]
+			tile["dark_ink"] = colours.colours[index]["dark_ink"]
+			tile["selected"] = prefix == "key" and selected == CoopStationRows.KEY + CoopCodePad.COLOUR + str(index)
+		out.append(tile)
+	return out
+
+
+## The four slot tiles: each player in the lobby's order (its ship order, the
+## host first), then the free slots. A player's tile has four lines: who, the
+## guns, ready or not, the link.
+static func _slots(labels: Dictionary, lobby: CoopLobby, font: int) -> Array:
+	var out: Array = []
+	for slot: int in CoopLobby.MAX_PLAYERS:
+		var lines: Array[String] = [_word(labels, "slot_free", {})]
+		if slot < lobby.players.size():
+			var player: CoopLobbyPlayer = lobby.players[slot]
+			lines = [_word(labels, "you", {}) if player.id == lobby.my_id else player.name, _guns(labels, player.guns),
+				_word(labels, "ready" if player.ready else "not_ready", {}), _word(labels, LINK_WORDS[clampi(player.link, 0, LINK_WORDS.size() - 1)], {})]
+		out.append({"type": TILE, "id": "slot:%d" % slot, "column": slot, "columns": CoopLobby.MAX_PLAYERS,
+			"lines": lines, "selected": false, "color": null, "dark_ink": true, "font_size": font})
+	return out
+
+
+## The name of the first weapon id in `guns` (`CoopLobbyPlayer.guns`) and how
+## many others there are ("Needle Gun +1", so it fits a quarter of the face),
+## or the word for none; an id with no weapon file is shown as it is.
+static func _guns(labels: Dictionary, guns: String) -> String:
+	var names: PackedStringArray = PackedStringArray()
+	for id: String in guns.split(",", false):
+		if not _gun_names.has(id):
+			var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(WEAPON_DIR + id + ".json")) \
+				if id.is_valid_filename() and FileAccess.file_exists(WEAPON_DIR + id + ".json") else null
+			_gun_names[id] = str(data.get("name", id)) if data is Dictionary else id
+		names.append(_gun_names[id])
+	if names.is_empty():
+		return _word(labels, "slot_no_guns", {})
+	return names[0] if names.size() == 1 else "%s +%d" % [names[0], names.size() - 1]
+
+
+## Each `CoopLobbyPlayer` link's word in the labels.
+const LINK_WORDS: Array[String] = ["link_host", "link_good", "link_slow"]
+
+
+static func _word(labels: Dictionary, key: String, values: Dictionary) -> String:
+	return String(labels.get(key, key)).format(values)

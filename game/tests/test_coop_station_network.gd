@@ -59,7 +59,7 @@ func test_a_station_joins_another_from_the_network_list() -> String:
 func test_joining_by_code_with_no_server_says_so() -> String:
 	var station: CoopStation = CoopStation.new(_ship)
 	station.press(CoopStationRows.TYPE_CODE)
-	for key: String in ["A", "C", "D", "E", "F"]:
+	for key: String in CoopCodePad.keys_for("ACDEF"):  # Typed as its colours (#2702).
 		station.press(CoopStationRows.KEY + key)
 	var reason: String = station.press(CoopStationRows.JOIN_CODE)
 	if not reason.contains("room-code server") or station.screen() != CoopStationRows.TYPING:

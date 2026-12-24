@@ -52,6 +52,17 @@ static func rows(text: HubTextState) -> Array[Dictionary]:
 	return out
 
 
+## The station in use's drawing under its rows (the Co-op station's tiles,
+## #2702), from its object's `drawing` with the selected row's action; {}
+## when it draws none.
+static func drawing(text: HubTextState, selected: String) -> Dictionary:
+	var from: Object = provider(text)
+	if from == null or not from.has_method("drawing"):
+		return {}
+	var drawn: Variant = from.call("drawing", selected)
+	return drawn if drawn is Dictionary else {}
+
+
 ## Presses `action` (an outside row's) on its station's object; the object's
 ## reason, or "". When the object changed screens the selection goes to the
 ## new screen's first row.

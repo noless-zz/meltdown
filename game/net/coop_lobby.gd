@@ -24,15 +24,38 @@ var refusal: String = ""
 var _next_id: int = 1
 
 
-## Host: adds a player; returns their id, or 0 with `refusal` set.
+## Host: adds a player; returns their id, or 0 with `refusal` set. The
+## first player is the host's own (`CoopLobbyPlayer.LINK_HOST`).
 func join(name: String, ship: String) -> int:
-	refusal = _join_problem(name.strip_edges(), ship)
+	var read: Replay = Replay.new(0, 1)
+	refusal = _join_problem(name.strip_edges(), ship, read)
 	if refusal != "":
 		return 0
 	var player: CoopLobbyPlayer = CoopLobbyPlayer.new(_next_id, name.strip_edges(), false, ship)
+	player.guns = guns_of(read.ship_loadouts.get(0))
+	player.link = CoopLobbyPlayer.LINK_HOST if players.is_empty() else CoopLobbyPlayer.LINK_GOOD
 	_next_id += 1
 	players.append(player)
 	return player.id
+
+
+## The primary weapon ids of `loadout`, each once, in slot order, joined by ",".
+static func guns_of(loadout: ShipLoadout) -> String:
+	var ids: PackedStringArray = PackedStringArray()
+	if loadout != null:
+		for id: String in loadout.primary_ids:
+			if id != "" and not ids.has(id):
+				ids.append(id)
+	return ",".join(ids)
+
+
+## Host: sets player `id`'s link; true when it changed.
+func set_link(id: int, link: int) -> bool:
+	var player: CoopLobbyPlayer = find(id)
+	if player == null or player.link == link:
+		return false
+	player.link = link
+	return true
 
 
 ## Host: removes player `id`; false if there is none or the run has started.
@@ -123,7 +146,16 @@ func describe() -> String:
 	return "\n".join(lines)
 
 
-func _join_problem(name: String, ship: String) -> String:
+## `describe` with what the slot tiles add, each player's link and guns
+## (#2702), so a poll sees a change the screen must draw.
+func shown() -> String:
+	var lines: PackedStringArray = PackedStringArray([describe()])
+	for player: CoopLobbyPlayer in players:
+		lines.append("%d %d %s" % [player.id, player.link, player.guns])
+	return "\n".join(lines)
+
+
+func _join_problem(name: String, ship: String, read: Replay) -> String:
 	if launched != null:
 		return "the run has already started"
 	if players.size() >= MAX_PLAYERS:
@@ -137,5 +169,5 @@ func _join_problem(name: String, ship: String) -> String:
 			return "%s is already in the lobby" % name
 	if ship.to_utf8_buffer().size() > CoopLobbyMessages.MAX_SHIP_BYTES:
 		return "the fitted ship is too large to send"
-	var reason: String = ReplayShipLines.read_ship(Replay.new(0, 1), 0, ship)
+	var reason: String = ReplayShipLines.read_ship(read, 0, ship)
 	return "" if reason == "" else "the fitted ship was refused: %s" % reason

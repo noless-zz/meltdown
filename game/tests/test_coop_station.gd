@@ -23,7 +23,8 @@ func test_the_lobby_rows_follow_the_lobby() -> String:
 	var tal: int = lobby.join("Tal", _ship())
 	lobby.set_ready(lobby.my_id, true)
 	rows = station.rows(CoopStationRows.LOBBY, [], null, lobby, true, "ACDEF")
-	if _texts(rows) != ["Room code ACDEF", "Noa (you)  ready", "Tal  not ready", "Mute Tal", "Not ready yet", "Launch", "Leave"]:
+	var code: String = "Room code " + station.colours.names_of(RoomColours.of_code("ACDEF"))  # As colours (#2702).
+	if _texts(rows) != [code, "Noa (you)  ready", "Tal  not ready", "Mute Tal", "Not ready yet", "Launch", "Leave"]:
 		return "rows after Tal joined %s" % [_texts(rows)]
 	lobby.set_ready(tal, true)
 	rows = station.rows(CoopStationRows.LOBBY, [], null, lobby, true, "ACDEF")
@@ -53,33 +54,32 @@ func test_the_first_screen_lists_the_games_heard() -> String:
 	return "" if not rows[2]["enabled"] else "the title row can be pressed"
 
 
-func test_the_pad_builds_a_code_with_delete_and_refuses_the_wrong_length() -> String:
+func test_the_pad_builds_a_colour_code_with_delete_and_refuses_the_wrong_length() -> String:
 	var pad: CoopCodePad = CoopCodePad.new()
 	var station: CoopStationRows = CoopStationRows.new()
-	for key: String in ["A", "C", "B", "D"]:  # B is not on the pad: it reads like 8.
+	for key: String in ["c0", "c2", "c2", "c99", "A", "c5"]:  # A repeat, a colour past 16 and a letter are refused.
 		pad.press(key)
-	if pad.typed != "ACD" or pad.code() != "":
+	var want: Array[int] = [0, 2, 5]
+	if pad.typed != want or pad.code() != "":
 		return "typed %s, code '%s'" % [pad.typed, pad.code()]
 	var join: Dictionary = _row(station.rows(CoopStationRows.TYPING, [], pad), CoopStationRows.JOIN_CODE)
-	if join["enabled"] or join.get("detail") != "A room code has 5 letters":
-		return "a 3-letter code could be joined: %s" % join
+	if join["enabled"] or join.get("detail") != "A room code has 6 colours":
+		return "a 3-colour code could be joined: %s" % join
 	pad.press(CoopCodePad.DELETE)
-	for key: String in ["E", "F", "G", "H"]:
+	var two: Array[int] = [0, 2]
+	if pad.typed != two:
+		return "delete left %s" % [pad.typed]
+	pad.clear()
+	for key: String in CoopCodePad.keys_for("ACEFG"):
 		pad.press(key)
-	if pad.typed != "ACEFG" or pad.press("K"):
-		return "typed %s; a sixth letter was taken" % pad.typed
 	var rows: Array[Dictionary] = station.rows(CoopStationRows.TYPING, [], pad)
-	if rows[0]["text"] != "Code A C E F G" or not _row(rows, CoopStationRows.JOIN_CODE)["enabled"]:
+	var names: String = station.colours.names_of(RoomColours.of_code("ACEFG"))
+	if rows[0]["text"] != "Code " + names or not _row(rows, CoopStationRows.JOIN_CODE)["enabled"]:
 		return "a whole code shows %s" % [_texts(rows)]
-	if pad.code() != "ACEFG":
-		return "the code is '%s'" % pad.code()
-	var keys: Array = []
-	for row: Array in CoopCodePad.key_rows():
-		if row.size() > CoopCodePad.KEYS_PER_ROW:
-			return "a key row holds %d keys" % row.size()
-		keys.append_array(row)
-	if keys.size() != RoomCodes.ALPHABET.length() + 1 or not keys.has(CoopCodePad.DELETE):
-		return "the pad lays out %s" % [keys]
+	if pad.code() != "ACEFG" or pad.press("c1"):
+		return "the code is '%s'; a seventh colour was taken" % pad.code()
+	if CoopCodePad.keys().size() != RoomColours.COUNT + 1 or not CoopCodePad.keys().has(CoopCodePad.DELETE):
+		return "the pad has %s" % [CoopCodePad.keys()]
 	var emptied: CoopCodePad = CoopCodePad.new()
 	return "" if not emptied.press(CoopCodePad.DELETE) else "delete on nothing changed something"
 

@@ -68,11 +68,13 @@ func is_open() -> bool:
 ## Handles every waiting network event and announces the lobby when due.
 ## After the launch, sends it on: to every joiner at once when `in_game` is
 ## -1, otherwise to each joiner whose players before them, `in_game` of them,
-## are in the game. Returns true when the players changed.
+## are in the game. Returns true when anything the tiles show changed: the
+## players, their ready marks, links or guns.
 func poll(now: float, in_game: int = -1) -> bool:
 	if _connection == null:
 		return false
 	var before: String = lobby.describe()
+	var shown_before: String = lobby.shown()
 	while true:
 		var event: Array = _connection.service(0)
 		var type: int = event[0]
@@ -88,12 +90,27 @@ func poll(now: float, in_game: int = -1) -> bool:
 			_left(peer)
 	var changed: bool = lobby.describe() != before
 	if changed:
-		_send_state()
 		beacon.update(_announcement())
+	if _relink() or changed:
+		_send_state()
 	if lobby.launched != null:
 		_send_launches(in_game)
 	beacon.poll(now)
 	_connection.flush()
+	return lobby.shown() != shown_before  # A new link counts too, though the beacon needs no new word.
+
+
+## Rates each joiner's link from ENet's round trip (#2702); true when any
+## changed. ENet's smoothed round trip starts at 500 ms and comes down slowly,
+## so the latest one counts as well, or every joiner would join slow.
+func _relink() -> bool:
+	var changed: bool = false
+	for peer: ENetPacketPeer in _ids:
+		var player: CoopLobbyPlayer = lobby.find(_ids[peer])
+		if player != null and peer.is_active():
+			var rtt: float = minf(peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME),
+				peer.get_statistic(ENetPacketPeer.PEER_LAST_ROUND_TRIP_TIME))
+			changed = lobby.set_link(player.id, CoopLobbyPlayer.link_for(rtt, player.link)) or changed
 	return changed
 
 

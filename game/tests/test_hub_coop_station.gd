@@ -25,12 +25,13 @@ func test_the_station_shows_the_co_op_rows_and_its_screens() -> String:
 	hub.press()
 	if coop.screen() != CoopStationRows.TYPING or hub.selected()["do"] != CoopStationRows.BACK:
 		return "the pad opened on %s, %s" % [coop.screen(), hub.selected()]
-	hub.move(1)  # The first key, A.
+	hub.move(1)  # The first key, the first colour.
 	hub.press()
-	hub.press()
-	if coop.pad.typed != "AA" or hub.selected()["do"] != CoopStationRows.KEY + "A":
-		return "typed %s, then on %s" % [coop.pad.typed, hub.selected()]
-	if not hub.lines()[1].begins_with("Code A A"):
+	var first: String = coop.rows_maker.colours.names_of([0] as Array[int])
+	var want: Array[int] = [0]
+	if coop.pad.typed != want:
+		return "typed %s on %s" % [coop.pad.typed, hub.selected()]
+	if not hub.lines()[1].begins_with("Code %s, _" % first):
 		return "the pad shows %s" % hub.lines()[1]
 	hub.move(-1)
 	hub.press()

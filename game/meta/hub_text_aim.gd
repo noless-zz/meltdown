@@ -46,6 +46,9 @@ static func point_item(text: HubText, id: String) -> String:
 static func drawing(text: HubText) -> Dictionary:
 	var model: HubModel = text.model
 	var at: int = text.selected_line() - 1
+	if HubOutside.is_outside(text.station):  # Its own tiles (#2702), from its object.
+		var selected: Dictionary = text.rows()[at].get("action", {}) if at >= 0 and at < text.rows().size() else {}
+		return HubOutside.drawing(text, str(selected.get("do", "")))
 	if text.shows_locker():
 		return HubLocker.drawing(model, text.rows(), at)
 	if text.shows_tree():
