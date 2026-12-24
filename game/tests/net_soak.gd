@@ -11,12 +11,16 @@ extends RefCounted
 ## the predicted sim, and it samples one input per 60 Hz tick of link time
 ## from the moment it is welcomed, as a headset would.
 ##
+## With `level` set the session flies that generated level instead of open
+## space (#2935).
+##
 ## Time is the links' clock. A frame polls every end, then keeps polling until
 ## every message sent has been received (the meters' counts agree), and only
 ## then moves every link's clock on by `FRAME_MSEC`. So when a packet arrives
 ## never depends on how fast the machine or its sockets are, and the same
 ## seeds give the same session: a failing soak replays.
 
+const NetSoakLevel := preload("res://tests/net_soak_level.gd")
 const SHIP: String = "res://data/ships/default_ship.json"
 const DRONE: String = "res://data/robots/drone.json"
 const WEAPONS: String = "res://data/weapons/"
@@ -39,6 +43,8 @@ var drones: int = DRONES
 var positions: Array[Vector3] = []
 var facings: Array[Basis] = []
 var pilots: Array[ShipInputSource] = []
+## The generated level to fly, built for `players` ships; null for open space.
+var level: NetSoakLevel = null
 var host: NetHost = null
 var clients: Array[NetClient] = []
 ## The host's link first, then each client's.
@@ -68,6 +74,9 @@ func _init(sim_seed: int, link_seed: int, latency_msec: int, loss: float, resend
 ## Opens the host and connects the clients one at a time, so client i always
 ## flies ship i. Returns "" or what went wrong.
 func start(max_frames: int) -> String:
+	if level != null and not level.error.is_empty():
+		error = level.error
+		return error
 	host = NetHost.new(_sim(), "soak")
 	host.link = links[0]
 	if not _predict:
@@ -78,11 +87,13 @@ func start(max_frames: int) -> String:
 	links.resize(players + 1)
 	for i: int in players:
 		var sim: Sim = _sim()
-		var client: NetClient = NetClient.new(sim, BotPilot.new(sim, i), "soak")
+		var client: NetClient = NetClient.new(sim, _pilot(sim, i), "soak")
 		if _predict:
-			client.set_input_source(BotPilot.new(client.enable_prediction().predicted, i))
+			client.set_input_source(_pilot(client.enable_prediction().predicted, i))
 		if not pilots.is_empty():
 			client.set_input_source(pilots[i])
+		if level != null and i == 0:
+			client.agreed_tick = level.watch
 		_welcomed_at.append(-1)
 		client.link = links[i + 1]
 		if client.connect_to(host.port) != OK:
@@ -164,7 +175,13 @@ func stop() -> void:
 		host.stop()
 
 
+func _pilot(sim: Sim, ship: int) -> BotPilot:
+	return level.pilot(sim, ship) if level != null else BotPilot.new(sim, ship)
+
+
 func _sim() -> Sim:
+	if level != null:
+		return level.new_sim()
 	var sim: Sim = Sim.new(_seed, players)
 	sim.equip(LocalSession.load_tuning(SHIP).loadout)
 	var def: RobotDef = RobotDef.parse_json(FileAccess.get_file_as_string(DRONE))
