@@ -23,6 +23,9 @@ extends RefCounted
 ## fully dark (`CONFIRMED`); `main.gd` builds the level on the next frame,
 ## behind that dark frame, and the end screen's fade-in starts on the frame
 ## after the build, exactly as it did after a build on the confirm frame.
+## A co-op team's panel is the exception (#2921): it stays up over that dark
+## and the build, standing still, to say who picked, and the fade-in starts when
+## it closes.
 
 ## No restart this frame.
 const NONE: int = 0

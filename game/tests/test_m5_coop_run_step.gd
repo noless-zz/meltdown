@@ -3,7 +3,7 @@ extends RefCounted
 ## The m5 `coop_run` step (#2391, RUN-1, MP-1, decision record 0005): it is
 ## in the m5 suite, the runner flies it headless and it passes with a host
 ## and a bot joiner reaching one shaft offer, the host's choice taken, both
-## flying level 2 on one seed, the screenshot skipped and the panel closed.
+## flying level 2 on one seed, the panel naming the host's pilot, the screenshot skipped and the panel closed.
 
 const TreeStep: GDScript = preload("res://tests/test_m6_workbench_tree_step.gd")
 const Check: GDScript = preload("res://acceptance/checks/coop_run_check.gd")
@@ -52,6 +52,8 @@ func test_the_runner_passes_the_step_with_one_offer_and_one_seed() -> String:
 			problem = "the offers were %s" % measured
 		elif str(measured.get("chosen", "")) == "":
 			problem = "no shaft was chosen: %s" % measured
+		elif str(measured.get("picked_text", "")) != "You picked this":
+			problem = "the host's panel did not say who picked: %s" % measured
 		elif destroyed.escape.choice.is_open():
 			problem = "the step left the shaft panel open"
 	for path: String in runner.report_paths:
