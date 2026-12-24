@@ -209,6 +209,8 @@ func apply(result: String) -> void:
 			if entry.closes:
 				menu.close()
 			entry.choose(result)
+			entry.follow(menu.model)  # A refused choice is not drawn even for one frame (#2907).
+			menu.redraw()
 			return
 	menu.close()
 
