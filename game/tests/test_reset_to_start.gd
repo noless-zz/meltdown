@@ -75,9 +75,12 @@ func test_reset_happens_before_thrust() -> String:
 
 func test_reset_leaves_other_ships_alone() -> String:
 	var sim: Sim = Sim.new(1, 2)
+	var beside: Vector3 = Vector3(5.0, 0.0, 0.0)  # Clear of ship 0, which would bump it (#2743).
+	sim.set_start_pose(1, beside, Basis.IDENTITY)
 	_fly(sim, [_away(), _away()], AWAY_TICKS)
 	sim.step([_reset(), _away()])
 	var reference: ShipState = ShipState.new()
+	reference.position = beside
 	for i: int in AWAY_TICKS + 1:
 		reference.step(_away().thrust(), _away().turn(), true)
 	if sim.ships[1].state_hash() != reference.state_hash():

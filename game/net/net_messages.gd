@@ -37,10 +37,15 @@ extends RefCounted
 ## relay one tick message (#2350). Protocol 12 added voice on a second ENet
 ## channel (`NetVoice`, #2310). Protocol 13 added the next co-op level after
 ## a shaft choice (#2391). Protocol 14 added a joiner's shaft pick (#2700).
+## Protocol 15 changed no packet: ships bounce off each other from it on
+## (#2743), and a build without that would drift apart from one with it.
+## Protocol 16 changed no layout: in a run's next level a player takes their ship
+## with a rejoin (#2957), which an older host would leave unanswered.
 
-## Raised whenever any packet layout changes, so mismatched builds refuse each
-## other at hello instead of misreading inputs (MP-11).
-const PROTOCOL_VERSION: int = 14
+## Raised whenever any packet layout or a shared rule of the simulation changes,
+## so mismatched builds refuse each other at hello instead of misreading inputs
+## or drifting apart (MP-11).
+const PROTOCOL_VERSION: int = 16
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2

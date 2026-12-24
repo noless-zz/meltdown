@@ -28,8 +28,10 @@ dump="$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
 echo "$dump"
 
 # aapt2 prints each attribute on its own line; the value of a meta-data
-# element follows its name within the same element.
-devices="$(echo "$dump" | awk '
+# element follows its name within the same element. Both awk programs stop at
+# the match, so they read a here-string: a pipe would break on a long manifest
+# and end the script with exit 141 and no message (#2936).
+devices="$(awk '
 	/E: meta-data/ { in_meta = 1; name = ""; next }
 	/E: / { in_meta = 0 }
 	in_meta && /android:name\(/ && /"com\.oculus\.supportedDevices"/ { name = "devices"; next }
@@ -38,7 +40,7 @@ devices="$(echo "$dump" | awk '
 		print substr($0, RSTART + 2, RLENGTH - 3)
 		exit
 	}
-')"
+' <<< "$dump")"
 
 if [ -z "$devices" ]; then
 	echo "::error::The APK manifest has no com.oculus.supportedDevices entry" >&2
@@ -51,11 +53,11 @@ if ! grep -q '|quest3|' <<< "|$devices|"; then
 fi
 echo "Manifest declares Quest 3 support"
 
-record_audio="$(echo "$dump" | awk '
+record_audio="$(awk '
 	/E: uses-permission/ { in_use = 1; next }
 	/E: / { in_use = 0 }
 	in_use && /android:name\(/ && /"android\.permission\.RECORD_AUDIO"/ { print "yes"; exit }
-')"
+' <<< "$dump")"
 if [ "$record_audio" != "yes" ]; then
 	echo "::error::The APK manifest does not use android.permission.RECORD_AUDIO" >&2
 	exit 1

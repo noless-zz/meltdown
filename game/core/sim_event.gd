@@ -17,7 +17,7 @@ enum Kind {
 	## The energy pool ran dry and locked the afterburner this tick. The boost
 	## still ran on this tick, so AFTERBURNER_STOPPED follows on the next.
 	ENERGY_DEPLETED,
-	## The ship hit a wall, or solid debris (RUN-4) as one. `magnitude` is the impact speed into the wall in
+	## The ship hit a wall, or solid debris (RUN-4) or another ship (`ShipBump`) as one. `magnitude` is the impact speed into the wall in
 	## metres per second; `vector` is the unit wall normal, pointing back into
 	## the open space. A corner hit is one event whose normal is the average.
 	WALL_IMPACT,
@@ -29,9 +29,11 @@ enum Kind {
 	## of the tick. Follows the ROBOT_HIT of the killing shot, and `ship` is
 	## the ship that fired it.
 	ROBOT_DESTROYED,
-	## A robot's projectile hit a ship. `ship` is the ship hit, `magnitude` the
+	## A robot's projectile, or with friendly fire on another player's shot or
+	## its blast (`FriendlyFire`), hit a ship. `ship` is the ship hit, `magnitude` the
 	## damage dealt (before the shield absorbs any) and `vector` the
-	## projectile's unit direction of flight. Reported with the robot events,
+	## projectile's unit direction of flight (for a blast, away from where it
+	## burst). Reported with the robot events,
 	## after every ship event of the tick, in projectile order.
 	SHIP_HIT,
 	## A destroyed robot left a part floating (SLV-1). `ship` is the ship whose

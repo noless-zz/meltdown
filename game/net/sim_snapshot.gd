@@ -12,9 +12,9 @@ extends RefCounted
 ## without a change here; `test_sim_snapshot.gd` checks that restoring brings
 ## back every part of `SimHash`.
 ##
-## Some objects are read-only for the whole run and are shared, not copied:
-## the run's rules and walls (`Sim.rules`), robot and weapon definitions, and
-## the profiler hook. Their classes are listed in `_SHARED`.
+## Some objects are read-only for the whole run and are shared, not copied,
+## such as the run's rules and the robot and weapon definitions. `SimCopyPlan`
+## lists their classes and sorts each script's fields once (#2934).
 ##
 ## No nodes, clock or randomness (ARC-1): this lives in `net/` and only reads
 ## and writes `RefCounted` data.
@@ -27,7 +27,7 @@ const _DERIVED: Array[String] = ["walls", "bounds", "lips", "salvage_rules", "lo
 ## The tick the snapshot was taken at.
 var tick: int = -1
 ## Each kept property of the sim, by name, as copied.
-var _values: Dictionary[String, Variant] = {}
+var _values: Dictionary[StringName, Variant] = {}
 
 
 ## The state of `sim` now.
@@ -35,7 +35,10 @@ static func take(sim: Sim) -> SimSnapshot:
 	var snapshot: SimSnapshot = SimSnapshot.new()
 	snapshot.tick = sim.tick
 	var copied: Dictionary = {sim: sim}
-	for property: String in _properties(sim):
+	var plan: SimCopyPlan = SimCopyPlan.of(sim)
+	for property: StringName in plan.plain:
+		snapshot._values[property] = sim.get(property)
+	for property: StringName in plan.flat + plan.deep:
 		snapshot._values[property] = _copy(sim.get(property), copied)
 	return snapshot
 
@@ -44,27 +47,23 @@ static func take(sim: Sim) -> SimSnapshot:
 ## restored more than once.
 func restore(sim: Sim) -> void:
 	var copied: Dictionary = {sim: sim}
-	for property: String in _values:
+	for property: StringName in _values:
 		sim.set(property, _copy(_values[property], copied))
 
 
 ## Makes `into` a copy of `from` as it stands now, in one pass: what client
 ## prediction does every time the host's inputs move the agreed sim on (#2291).
 static func copy(from: Sim, into: Sim) -> void:
-	var copied: Dictionary = {from: into}
-	for property: String in _properties(from):
+	_copy_fields(from, into, SimCopyPlan.of(from), {from: into})
+
+
+static func _copy_fields(from: Object, into: Object, plan: SimCopyPlan, copied: Dictionary) -> void:
+	for property: StringName in plan.plain:
+		into.set(property, from.get(property))
+	for property: StringName in plan.flat:
+		into.set(property, from.get(property).duplicate(false))
+	for property: StringName in plan.deep:
 		into.set(property, _copy(from.get(property), copied))
-
-
-static func _properties(sim: Sim) -> Array[String]:
-	var names: Array[String] = []
-	for entry: Dictionary in sim.get_property_list():
-		if int(entry["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE == 0:
-			continue
-		var property: String = entry["name"]
-		if not _DERIVED.has(property):
-			names.append(property)
-	return names
 
 
 ## A deep copy of `value`. `copied` maps each object already copied to its
@@ -95,20 +94,16 @@ static func _copy(value: Variant, copied: Dictionary) -> Variant:
 static func _copy_object(source: Object, copied: Dictionary) -> Object:
 	if source == null:
 		return null
-	if copied.has(source):
-		return copied[source]
-	if _is_shared(source):
+	var known: Object = copied.get(source)
+	if known != null:
+		return known
+	var plan: SimCopyPlan = SimCopyPlan.of(source)
+	if plan == null or plan.shared:
 		return source
 	var copy: Object = _new_like(source)
 	copied[source] = copy
-	for property: String in SessionSnapshots.script_variables(source):
-		copy.set(property, _copy(source.get(property), copied))
+	_copy_fields(source, copy, plan, copied)
 	return copy
-
-
-static func _is_shared(source: Object) -> bool:
-	return source is SimRules or source is RobotDef or source is WeaponDef \
-			or source is SimPhaseMarks or source.get_script() == null
 
 
 ## A new object of `source`'s class. `RobotState` is the one state class whose

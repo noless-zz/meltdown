@@ -1,9 +1,10 @@
 class_name CoopBotHost
 extends RefCounted
 
-## A four-player co-op session hosted inside the running game for the m5
-## acceptance steps (#2311, PRF-9, G5): one `NetHost` and four `NetClient`s on
-## 127.0.0.1, each client flown by `BotPilot`. Client 0 stands for the
+## A four-player co-op session hosted inside the running game for the m5 soak
+## (#2311, PRF-9, G5), and the base of the `coop_host` step's session, which
+## holds no other player's simulation (`CoopHostGame`, #2703): one `NetHost`
+## and four `NetClient`s on 127.0.0.1, each client flown by `BotPilot`. Client 0 stands for the
 ## headset's own ship, clients 1 to 3 are the three bot players, so the host
 ## simulates and relays for four players while the scene draws.
 ##
@@ -59,6 +60,11 @@ func start() -> String:
 ## True once every client was accepted.
 func connected() -> bool:
 	return clients.size() == PLAYERS and clients.all(func(client: NetClient) -> bool: return client.accepted)
+
+
+## Players let in.
+func players() -> int:
+	return clients.size()
 
 
 ## One frame, `now_msec` of wall time after the start. Clients connect one at a

@@ -27,20 +27,19 @@ func test_a_tick_is_complete_once_every_ship_has_input_and_the_first_wins() -> S
 	return ""
 
 
-func test_waived_ships_fly_idle_and_a_cleared_ship_loses_its_inputs() -> String:
+func test_missing_ships_are_named_fly_idle_and_a_cleared_ship_loses_its_inputs() -> String:
 	var table: NetInputTable = NetInputTable.new(3)
 	table.put(1, 0, _input(1.0))
 	table.put(2, 0, _input(1.0))
 	table.put(2, 1, _input(1.0))
 	table.put(2, 2, _input(1.0))
-	var away: Callable = func(ship: int) -> bool: return ship != 0
-	if not table.is_complete(1, away):
-		return "waived ships still held the tick"
+	if table.missing(1) != [1, 2] or table.missing(7) != [0, 1, 2] or not table.missing(2).is_empty():
+		return "missing: %s at 1, %s at 7, %s at 2" % [table.missing(1), table.missing(7), table.missing(2)]
 	var inputs: Array[ShipInput] = table.take(1)
 	if inputs[1] == null or inputs[1].thrust_q != Vector3i.ZERO:
 		return "an empty slot was not an idle input"
 	table.clear_ship(2)
-	if table.is_complete(2):
+	if table.is_complete(2) or table.missing(2) != [2]:
 		return "a cleared ship's input was kept"
 	return ""
 
