@@ -4,15 +4,16 @@ extends RefCounted
 ## A four-player co-op session hosted inside the running game for the m5 soak
 ## (#2311, PRF-9, G5), and the base of the `coop_host` step's session, which
 ## holds no other player's simulation (`CoopHostGame`, #2703): one `NetHost`
-## and four `NetClient`s on 127.0.0.1, each client flown by `BotPilot`. Client 0 stands for the
-## headset's own ship, clients 1 to 3 are the three bot players, so the host
-## simulates and relays for four players while the scene draws.
+## and four `NetClient`s on 127.0.0.1, each flying its own ship ahead (#2291)
+## with a `BotPilot` that reads its predicted sim, as every headset does (#2960).
+## Client 0 stands for the headset's own ship, clients 1 to 3 are the three bot
+## players, so the host simulates and relays for four players while the scene draws.
 ##
 ## It is driven by the frames the check gets (`frame`), with the wall time
-## since the start: the host is polled only while its tick is behind 60 per
-## second, so the session runs at the game's rate and not as fast as the frames
-## come. With `latency_msec` and `loss` (the G5 soak) every end gets a
-## `NetLink` (#2286) whose clock moves with the wall time.
+## since the start: every 60 Hz tick of it polls the ends once and has each
+## client send one input, as `HostedCoop.tick` does, so the host steps at the
+## game's rate whatever the round trip is. With `latency_msec` and `loss` (the
+## G5 soak) every end gets a `NetLink` (#2286) whose clock moves with those ticks.
 ##
 ## Nothing here writes the scene's own session (MP-2): this session is separate.
 
@@ -30,12 +31,13 @@ var clients: Array[NetClient] = []
 var links: Array[NetLink] = []
 ## Why the session could not go on; empty while it runs.
 var error: String = ""
-## Ticks the host had stepped when the session was started for measuring.
-var start_tick: int = 0
+## Inputs not sampled because a client was `ClientPrediction.MAX_AHEAD` ticks
+## ahead of the agreed sim, over all clients.
+var stalls: int = 0
 
-var _last_msec: int = 0
-## Frame time not yet handed to the host because it skipped polling.
-var _unpolled_msec: int = 0
+## Ticks the wall time has asked for so far, flown or dropped, and those flown.
+var _ticks_asked: int = 0
+var _ticks_run: int = 0
 
 
 ## `latency_msec` and `loss` of 0 give a plain local link.
@@ -67,30 +69,19 @@ func players() -> int:
 	return clients.size()
 
 
-## One frame, `now_msec` of wall time after the start. Clients connect one at a
-## time, so client i always flies ship i.
+## One frame, `now_msec` of wall time after the start: runs the ticks due by
+## then. As in the game (`LocalSession.advance`) a frame runs only so many and
+## drops the rest, so a machine too slow for the session shows as too few ticks
+## a second and not as ever longer frames.
 func frame(now_msec: int) -> void:
 	if error != "" or host == null:
 		return
-	var step_msec: int = maxi(0, now_msec - _last_msec)
-	_last_msec = now_msec
-	for link: NetLink in links:
-		link.advance(step_msec)
-	_unpolled_msec += step_msec
-	if host.sim.tick < start_tick + now_msec * 60 / 1000 or not connected():
-		# The host's voice budget runs on this time (#2310), so a frame it
-		# skips still counts on the next poll.
-		host.poll(_unpolled_msec)
-		_unpolled_msec = 0
-	for client: NetClient in clients:
-		client.poll()
-	if not connected():
-		if clients[-1].accepted:
-			error = _connect_next()
-		elif not clients[-1].refusal.is_empty() or clients[-1].disconnected:
-			error = "bot client %d was not let in: %s%s" % [clients.size() - 1, clients[-1].refusal, clients[-1].error]
-	if host.error != "":
-		error = "the host reported: %s" % host.error
+	var due: int = now_msec * 60 / 1000 - _ticks_asked
+	_ticks_asked += due
+	for tick: int in mini(due, LocalSession.MAX_TICKS_PER_ADVANCE):
+		_tick()
+		if error != "":
+			return
 
 
 ## The lowest tick any client has flown to.
@@ -138,10 +129,34 @@ func stop() -> void:
 		host.stop()
 
 
+## One 60 Hz tick. Clients connect one at a time, so client i always flies ship
+## i, and none flies before all are in: the first would only run into
+## `ClientPrediction.MAX_AHEAD` and keep that lead for the whole session.
+func _tick() -> void:
+	# Whole milliseconds that add up to a second every 60 ticks.
+	var msec: int = (_ticks_run + 1) * 1000 / 60 - _ticks_run * 1000 / 60
+	_ticks_run += 1
+	for link: NetLink in links:
+		link.advance(msec)
+	host.poll(msec)
+	for client: NetClient in clients:
+		client.poll()
+	if connected():
+		for client: NetClient in clients:
+			if not client.tick_local():
+				stalls += 1
+	elif clients[-1].accepted:
+		error = _connect_next()
+	elif not clients[-1].refusal.is_empty() or clients[-1].disconnected:
+		error = "bot client %d was not let in: %s%s" % [clients.size() - 1, clients[-1].refusal, clients[-1].error]
+	if host.error != "":
+		error = "the host reported: %s" % host.error
+
+
 func _connect_next() -> String:
 	var i: int = clients.size()
-	var sim: Sim = _sim()
-	var client: NetClient = NetClient.new(sim, BotPilot.new(sim, i), BUILD)
+	var client: NetClient = NetClient.new(_sim(), null, BUILD)
+	client.set_input_source(BotPilot.new(client.enable_prediction().predicted, i))
 	if not links.is_empty():
 		client.link = links[i + 1]
 	if client.connect_to(host.port) != OK:

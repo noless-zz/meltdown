@@ -116,6 +116,19 @@ func test_the_soak_keeps_its_full_clients_and_is_not_split() -> String:
 	return "" if not (work.session is CoopHostGame) and work.parts == null else "the soak flies the coop_host session"
 
 
+## Three of the soak's four full clients run on other headsets in a real game,
+## so its slow frames are reported and only `coop_host`'s fail (#2960, PRF-9).
+func test_slow_frames_fail_the_hosting_step_and_not_the_soak() -> String:
+	var session: Array = [AcceptanceReport.RESULT_PASS, "4 players"]
+	var slow: Array = [AcceptanceReport.RESULT_FAIL, "p99 20 ms"]
+	var hosting: Array = Check.with_frames(Check.CHECK_HOST, session, slow)
+	var soak: Array = Check.with_frames(Check.CHECK_SOAK, session, slow)
+	if hosting[0] != AcceptanceReport.RESULT_FAIL:
+		return "coop_host gave %s" % [hosting]
+	return "" if soak[0] == AcceptanceReport.RESULT_PASS and String(soak[1]).contains("p99 20 ms") \
+		else "the soak gave %s" % [soak]
+
+
 ## The step measures a fight, not an empty mine: everyone lives and shots fly.
 func test_ships_and_robots_stay_alive_while_measured() -> String:
 	var game: CoopHostGame = CoopHostGame.new()
