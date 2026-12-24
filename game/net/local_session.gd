@@ -203,6 +203,7 @@ func fly_hosted(coop: HostedCoop) -> void:
 	sim = coop.sim()
 	rolls_back = true  # The prediction's replays make new projectile objects every tick.
 	own_ship = maxi(coop.client.own_ship, 0)
+	own_shift = OwnShipShift.new(coop.client.prediction)
 	_take_start_snapshots(sim)
 
 

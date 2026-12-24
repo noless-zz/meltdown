@@ -1,0 +1,6 @@
+{
+	"take_seconds": 0.4,
+	"max_step_m": 0.15,
+	"at_once_m": 8.0,
+	"wall_margin_m": 0.5
+}
