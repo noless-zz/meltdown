@@ -8,7 +8,8 @@ extends RefCounted
 ##   JOIN (client)   name length u8, name UTF-8, ship length u32, ship text
 ##   READY (client)  ready u8
 ##   STATE (host)    your id u8 (0 on the host), count u8, then per player:
-##                   id u8, ready u8, name length u8, name UTF-8
+##                   id u8, ready u8, link u8, name length u8, name UTF-8,
+##                   guns length u8, guns UTF-8 (#2702)
 ##   REFUSED (host)  length u16, reason UTF-8
 ##   LAUNCH (host)   run seed s64, level seed s64, count u8, then per ship:
 ##                   ship length u32, ship text
@@ -19,7 +20,9 @@ extends RefCounted
 ##
 ## `decode` returns {"error": ...} for anything malformed, never crashes.
 
-const VERSION: int = 2  # 2: the launch carries the game's port (#2297 part 4).
+## 2: the launch carries the game's port (#2297 part 4). 3: each player's
+## link and guns for the slot tiles (#2702).
+const VERSION: int = 3
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -30,6 +33,8 @@ const RESULTS: int = 7
 const MAX_NAME_BYTES: int = 24
 ## A fitted ship's text is a few kilobytes; this keeps a bad length harmless.
 const MAX_SHIP_BYTES: int = 65536
+## Two weapon ids and a comma.
+const MAX_GUNS_BYTES: int = 64
 
 
 static func encode_join(name: String, ship: String) -> PackedByteArray:
@@ -52,7 +57,9 @@ static func encode_state(players: Array[CoopLobbyPlayer], your_id: int) -> Packe
 	for player: CoopLobbyPlayer in players:
 		bytes.append(player.id)
 		bytes.append(1 if player.ready else 0)
+		bytes.append(player.link)
 		_put_text(bytes, player.name, 1)
+		_put_text(bytes, player.guns.left(MAX_GUNS_BYTES), 1)
 	return bytes
 
 
@@ -104,7 +111,13 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			for _player: int in _byte(reader):
 				var id: int = _byte(reader)
 				var ready: bool = _byte(reader) == 1
-				players.append(CoopLobbyPlayer.new(id, _text(reader, 1, MAX_NAME_BYTES), ready))
+				var link: int = _byte(reader)
+				if link > CoopLobbyPlayer.LINK_SLOW and reader["error"] == "":
+					reader["error"] = "a player's link of %d is none" % link
+				var player: CoopLobbyPlayer = CoopLobbyPlayer.new(id, _text(reader, 1, MAX_NAME_BYTES), ready)
+				player.link = link
+				player.guns = _text(reader, 1, MAX_GUNS_BYTES)
+				players.append(player)
 			message["players"] = players
 		REFUSED:
 			message["reason"] = _text(reader, 2, 65535)

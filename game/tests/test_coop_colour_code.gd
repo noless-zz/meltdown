@@ -48,6 +48,15 @@ func test_the_palette_is_sixteen_named_colours() -> String:
 		return "the shipped palette: %s" % shipped.error
 	var text: String = FileAccess.get_file_as_string(RoomColours.FILE)
 	var data: Dictionary = JSON.parse_string(text)
+	var symbols: Dictionary = {}
+	for colour: Dictionary in shipped.colours:
+		symbols[str(colour["symbol"])] = true
+	if symbols.size() != RoomColours.COUNT:
+		return "the 16 colours have %d different symbols" % symbols.size()
+	var twin: Dictionary = data.duplicate(true)
+	twin["colours"][1]["symbol"] = twin["colours"][0]["symbol"]
+	if RoomColours.parse(JSON.stringify(twin)).error == "":
+		return "a palette with two colours of one symbol was read"
 	(data["colours"] as Array).pop_back()
 	if RoomColours.parse(JSON.stringify(data)).error == "":
 		return "a palette of 15 colours was read"
@@ -66,12 +75,14 @@ func test_the_lobby_shows_four_slot_tiles_and_the_code_as_colours() -> String:
 	if slots.size() != CoopLobby.MAX_PLAYERS or code.size() != RoomColours.LENGTH:
 		return "%d slot tiles and %d code tiles" % [slots.size(), code.size()]
 	var lines: Array = slots.map(func(tile: Dictionary) -> Array: return tile["lines"])
-	if lines != [["You", "ready"], ["Tal", "not ready"], ["Free"], ["Free"]]:
+	if lines != [["You", "Pulse Cannon", "ready", "Host"], ["Tal", "Pulse Cannon", "not ready", "Good link"], ["Free"],
+			["Free"]]:
 		return "the slots read %s" % [lines]
 	var picked: Array[int] = RoomColours.of_code("ACDEF")
 	for column: int in code.size():
-		if code[column]["color"] != station.colours.colours[picked[column]]["color"]:
-			return "code tile %d is not the code's colour" % column
+		var colour: Dictionary = station.colours.colours[picked[column]]
+		if code[column]["color"] != colour["color"] or code[column]["lines"] != [colour["symbol"]]:
+			return "code tile %d is not the code's colour with its symbol" % column
 	return _fits(drawn)
 
 
@@ -84,8 +95,9 @@ func test_the_pad_shows_what_was_typed_and_frames_the_selected_key() -> String:
 	var keys: Array[Dictionary] = _items(drawn, "key:")
 	if typed.size() != RoomColours.LENGTH or keys.size() != RoomColours.COUNT:
 		return "%d typed tiles and %d keys" % [typed.size(), keys.size()]
-	if typed[0]["color"] != station.colours.colours[7]["color"] or typed[1]["color"] != null:
-		return "the typed tiles do not show the one colour typed"
+	if typed[0]["color"] != station.colours.colours[7]["color"] or typed[1]["color"] != null \
+			or typed[0]["lines"] != [station.colours.colours[7]["symbol"]] or not typed[1]["lines"].is_empty():
+		return "the typed tiles do not show the one colour typed, with its symbol"
 	var framed: Array = keys.filter(func(tile: Dictionary) -> bool: return tile["selected"])
 	if framed.size() != 1 or framed[0]["color"] != station.colours.colours[3]["color"]:
 		return "%d keys framed, not the selected one" % framed.size()
@@ -102,7 +114,8 @@ func test_the_board_draws_the_tiles() -> String:
 	var result: String = ""
 	if view.items.size() != CoopLobby.MAX_PLAYERS + RoomColours.LENGTH:
 		result = "the board drew %d items" % view.items.size()
-	elif view.item_texts("slot:0") != ["You", "not ready"] or view.item_texts("slot:3") != ["Free"]:
+	elif view.item_texts("slot:0") != ["You", "Pulse Cannon", "not ready", "Host"] \
+			or view.item_texts("slot:3") != ["Free"]:
 		result = "the slot tiles read %s and %s" % [view.item_texts("slot:0"), view.item_texts("slot:3")]
 	elif view.items["code:0"].find_child("Colour", true, false) == null:
 		result = "a code tile has no colour"

@@ -16,8 +16,8 @@
 				},
 				{
 					"id": "letter_pad",
-					"do": "Choose Join with a room code, tap a few colours, delete one, then go Back.",
-					"look_for": "Every colour on the pad is easy to tell apart, reach and pick, and its name shows on its row; the colours typed show as you type; Delete a colour and Back do what they say.",
+					"do": "Choose Join with a room code; move the stick to a colour (its tile gets a frame) and press it, type a few that way, delete one, then go Back.",
+					"look_for": "Every colour on the pad is easy to tell apart and reach with the stick, and its three-letter symbol shows on its tile; the colours typed show as you type, with their symbols; Delete a colour and Back do what they say.",
 					"action": {"station": "coop"},
 					"remarks": ["too hard", "too small", "unclear", "broken"]
 				},
@@ -39,8 +39,8 @@
 				},
 				{
 					"id": "code_join",
-					"do": "Host at home; have a player on another network (a phone hotspot will do) choose Join with a room code and tap the colours your lobby shows.",
-					"look_for": "Your lobby shows a room code as colours, with a tile for each of the four slots; the remote player gets into your lobby with it, appears in both lobbies, and later flies the same level as you."
+					"do": "Host at home; have a player on another network (a phone hotspot will do) choose Join with a room code and pick, with the stick, the colours your lobby shows.",
+					"look_for": "Your lobby shows a room code as colours with their symbols, and a tile for each of the four slots with each player's guns, ready mark and link; the remote player gets into your lobby with it, appears in both lobbies, and later flies the same level as you."
 				}
 			]
 		},

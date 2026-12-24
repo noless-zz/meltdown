@@ -3,9 +3,10 @@ extends RefCounted
 
 ## A room code shown and typed as colours (#2702, MP-4): a sequence of
 ## `LENGTH` different colours out of the 16 in `data/coop/room_colours.json`
-## (ARC-4), each with its name, so a colour-blind player reads the name and
-## anyone can read it out ("red, teal, navy..."). Colours never repeat in one
-## code, so each is one tap on the pad.
+## (ARC-4), each with its name and a short symbol of three letters drawn on
+## its tile, so a colour-blind player reads the symbol and anyone can read it
+## out ("red, teal, navy..."). Colours never repeat in one code, so each is
+## one press on the pad.
 ##
 ## It is only how a code looks: the room server, the relay and the network
 ## still use the five-letter `RoomCodes`, so nothing on the wire changes and
@@ -19,7 +20,7 @@ const FILE: String = "res://data/coop/room_colours.json"
 const COUNT: int = 16
 const LENGTH: int = 6
 
-## {"name": String, "color": Color, "dark_ink": bool} per colour, in the file's order.
+## {"name": String, "symbol": String, "color": Color, "dark_ink": bool} per colour, in the file's order.
 var colours: Array[Dictionary] = []
 ## Why the file was refused; empty when read.
 var error: String = ""
@@ -36,17 +37,21 @@ static func parse(text: String) -> RoomColours:
 		read.error = "room colours: not an object with a colours list"
 		return read
 	var names: Dictionary = {}
+	var symbols: Dictionary = {}
 	for entry: Variant in data["colours"]:
 		if not entry is Dictionary or not (entry as Dictionary).get("name") is String \
+				or not (entry as Dictionary).get("symbol") is String \
 				or not (entry as Dictionary).get("rgb") is Array or (entry["rgb"] as Array).size() != 3:
-			read.error = "room colours: each colour needs a name and an rgb of three numbers"
+			read.error = "room colours: each colour needs a name, a symbol and an rgb of three numbers"
 			return read
 		var rgb: Array = entry["rgb"]
-		read.colours.append({"name": str(entry["name"]), "color": Color(float(rgb[0]), float(rgb[1]), float(rgb[2])),
-			"dark_ink": str(entry.get("ink", "dark")) == "dark"})
+		read.colours.append({"name": str(entry["name"]), "symbol": str(entry["symbol"]),
+			"color": Color(float(rgb[0]), float(rgb[1]), float(rgb[2])), "dark_ink": str(entry.get("ink", "dark")) == "dark"})
 		names[str(entry["name"])] = true
-	if read.colours.size() != COUNT or names.size() != COUNT:
-		read.error = "room colours: %d different names, need %d" % [names.size(), COUNT]
+		symbols[str(entry["symbol"]).strip_edges()] = true
+	if read.colours.size() != COUNT or names.size() != COUNT or symbols.size() != COUNT or symbols.has(""):
+		read.error = "room colours: %d different names and %d different symbols, need %d of each" % [
+			names.size(), symbols.size(), COUNT]
 		read.colours.clear()
 	return read
 
