@@ -41,7 +41,7 @@ class Courier:
 		return _escape_input(ship, null, false)
 
 	func hunt_reactor(ship: ShipState) -> ShipInput:
-		return _reactor_input(ship)
+		return _reactor_input(ship, null, false)
 
 
 ## Whether the story waits for the reactor to be destroyed first.
