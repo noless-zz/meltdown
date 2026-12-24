@@ -23,8 +23,6 @@ var hosted: CoopTimedHosting = null
 var _latency_msec: int = 0
 var _loss: float = 0.0
 var _link_seed: int = 0
-## Local ticks the wall time has asked for so far, flown or dropped.
-var _ticks_asked: int = 0
 
 
 ## `latency_msec` and `loss` of 0 give a plain local link.
