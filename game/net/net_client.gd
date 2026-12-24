@@ -17,7 +17,8 @@ extends RefCounted
 ##
 ## A state hash that differs from the host's is recorded in `desyncs` with the
 ## tick. Like `NetHost`, it uses ENet directly, holds no nodes and runs only
-## when `poll` is called (MP-3, ARC-1).
+## when `poll` is called (MP-3, ARC-1). `NetClientInbox` handles each message
+## from the host and `NetClientOutbox` sends the client's own.
 
 ## Ticks of input the client may send ahead of its own sim. Small, so a client
 ## is never more than a few ticks of input ahead of what it has seen applied.
@@ -74,29 +75,31 @@ var agreed_tick: Callable = Callable()
 ## The host's last next-level message after a co-op shaft choice (#2391), as
 ## `NetSessionMessages.decode` gives it; empty until one comes.
 var next_level: Dictionary = {}
+## Sends to the host; it shares `meter` and `heads`, so neither is replaced.
+var outbox: NetClientOutbox = NetClientOutbox.new(meter, heads)
+## For `NetClientInbox`: the protocol this client speaks, the ship `rejoin_as`
+## asked for (or -1), and whether nothing is sent or stepped until the host's
+## state arrives.
+var protocol: int = NetMessages.PROTOCOL_VERSION
+var rejoin_ship: int = -1
+var awaiting_state: bool = false
 
 var _input_source: ShipInputSource
 var _build: String = ""
-var _protocol: int = NetMessages.PROTOCOL_VERSION
 var _connection: ENetConnection = null
 var _host: ENetPacketPeer = null
-## The next tick this client will send input for.
-var _next_send_tick: int = 0
-## Set by `rejoin_as`: nothing is sent or stepped until the state arrives.
-var _rejoin_ship: int = -1
-var _awaiting_state: bool = false
 
 
 ## `client_sim` must be built exactly as the host's (seed, ship count, loadout,
-## robots), or the first hash check reports a desync. `protocol` exists so a
-## test can play an older or newer build.
+## robots), or the first hash check reports a desync. `client_protocol` exists so
+## a test can play an older or newer build.
 func _init(client_sim: Sim, input_source: ShipInputSource = null, build: String = "",
-		protocol: int = NetMessages.PROTOCOL_VERSION) -> void:
+		client_protocol: int = NetMessages.PROTOCOL_VERSION) -> void:
 	lockstep = NetLockstep.new(client_sim)
 	lockstep.after_step = _on_agreed_step
 	_input_source = input_source if input_source != null else ShipInputSource.new()
 	_build = build
-	_protocol = protocol
+	protocol = client_protocol
 
 
 ## Flies this client's ship ahead of the agreed sim from now on; call before
@@ -111,9 +114,9 @@ func enable_prediction() -> ClientPrediction:
 ## before `connect_to`. Not `running`: a run's next level (#2957), which sends a
 ## state only to a player who comes after its start.
 func rejoin_as(ship: int, token: int, running: bool = true) -> void:
-	_rejoin_ship = ship
+	rejoin_ship = ship
 	rejoin_token = token
-	_awaiting_state = running
+	awaiting_state = running
 
 
 ## Replaces the input source, for one that reads `prediction.predicted`.
@@ -126,16 +129,14 @@ func set_input_source(source: ShipInputSource) -> void:
 ## when it cannot yet (no welcome, or `ClientPrediction.MAX_AHEAD` ticks ahead
 ## of the agreed sim).
 func tick_local() -> bool:
-	if prediction == null or not accepted or disconnected or _awaiting_state \
+	if prediction == null or not accepted or disconnected or awaiting_state \
 			or not prediction.can_sample(sim.tick):
 		return false
 	var input: ShipInput = _input_source.next_input(prediction.local_tick)
-	var bytes: PackedByteArray = NetMessages.encode_input(prediction.local_tick, 0, input)
-	if bytes.is_empty():
-		error = "input for tick %d does not fit a packet" % prediction.local_tick
+	var problem: String = outbox.send_input(prediction.local_tick, input)
+	if not problem.is_empty():
+		error = problem
 		return false
-	_send(bytes)
-	_send_head(prediction.local_tick)
 	prediction.apply_own(input)
 	return true
 
@@ -146,6 +147,7 @@ func connect_to(host_port: int, address: String = "127.0.0.1") -> Error:
 	var result: Error = _connection.create_host(1, NetVoice.CHANNELS)
 	if result == OK:
 		_host = _connection.connect_to_host(address, host_port, NetVoice.CHANNELS)
+		outbox.host = _host
 		if _host == null:
 			result = ERR_CANT_CONNECT
 	if result != OK:
@@ -169,9 +171,9 @@ func poll() -> int:
 			error = "the client socket failed"
 			break
 		if type == ENetConnection.EVENT_CONNECT:
-			_send(NetMessages.encode_hello(_build, _protocol))
-			if _rejoin_ship >= 0:
-				_send(NetSessionMessages.encode_rejoin(_rejoin_ship, rejoin_token))
+			outbox.send(NetMessages.encode_hello(_build, protocol))
+			if rejoin_ship >= 0:
+				outbox.send(NetSessionMessages.encode_rejoin(rejoin_ship, rejoin_token))
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			_on_disconnect(event[2])
 			break
@@ -211,7 +213,7 @@ func send_shaft_pick(level_index: int, kind: String) -> bool:
 	var bytes: PackedByteArray = NetSessionMessages.encode_shaft_pick(level_index, kind)
 	if bytes.is_empty() or _host == null or disconnected:
 		return false
-	_send(bytes)
+	outbox.send(bytes)
 	return true
 
 
@@ -228,41 +230,7 @@ func stop() -> void:
 
 
 func _receive(bytes: PackedByteArray) -> void:
-	var message: Dictionary = NetMessages.decode(bytes)
-	if message.has("error"):
-		if not accepted and refusal.is_empty():
-			refusal = "host refused: %s" % message["error"]
-		else:
-			error = "bad packet from host: %s" % message["error"]
-		return
-	match int(message["type"]):
-		NetMessages.TYPE_HELLO:
-			host_build = message["build"]
-			if message["protocol"] != _protocol:
-				refusal = "host refused: protocol version mismatch: host %d (build %s), this client %d" \
-						% [message["protocol"], host_build, _protocol]
-			else:
-				accepted = true
-		NetMessages.TYPE_TICK:
-			var problem: String = lockstep.store_tick(message)
-			if not problem.is_empty():
-				error = problem
-		NetSessionMessages.TYPE_WELCOME:
-			own_ship = message["ship"]
-			rejoin_token = message["token"]
-			if prediction != null and not _awaiting_state:
-				prediction.own_ship = own_ship
-		NetSessionMessages.TYPE_STATE:
-			_take_state(message["tick"], message["state"])
-		NetSessionMessages.TYPE_SHIP_LOST:
-			lockstep.lose(message["tick"], message["ship"])
-		NetMessages.TYPE_STATE_HASH:
-			lockstep.hashes.host(message["tick"], message["hash"])
-		NetSessionMessages.TYPE_NEXT:
-			next_level = message  # The co-op run's next level (#2391); `CoopFlight` follows it.
-		NetSessionMessages.TYPE_HEAD:
-			heads.take(message["ship"], message["sequence"], message["direction"], message["map_held"],
-				message["away"])
+	NetClientInbox.receive(self, bytes)
 
 
 func _on_agreed_step() -> void:
@@ -270,46 +238,12 @@ func _on_agreed_step() -> void:
 		agreed_tick.call(self)
 
 
-## The agreed state after a rejoin: everything before it is the host's.
-func _take_state(tick: int, state: PackedByteArray) -> void:
-	if _rejoin_ship < 0 or rejoined_at >= 0:
-		error = "host sent a state this client did not ask for"
+func _send_inputs() -> void:
+	if not accepted or disconnected or prediction != null or awaiting_state:
 		return
-	var problem: String = lockstep.take_state(tick, state)
+	var problem: String = outbox.send_ahead(_input_source, sim.tick + INPUT_LEAD)
 	if not problem.is_empty():
 		error = problem
-		return
-	_awaiting_state = false
-	rejoined_at = tick
-	_next_send_tick = tick
-	if prediction != null:
-		prediction.restart(sim, own_ship)
-
-
-func _send_inputs() -> void:
-	if not accepted or disconnected or prediction != null or _awaiting_state:
-		return
-	while _next_send_tick < sim.tick + INPUT_LEAD:
-		var input: ShipInput = _input_source.next_input(_next_send_tick)
-		# The host fills in the ship from the connection, so 0 is sent here.
-		var bytes: PackedByteArray = NetMessages.encode_input(_next_send_tick, 0, input)
-		if bytes.is_empty():
-			error = "input for tick %d does not fit a packet" % _next_send_tick
-			return
-		_send(bytes)
-		_send_head(_next_send_tick)
-		_next_send_tick += 1
-
-
-func _send(bytes: PackedByteArray, flags: int = ENetPacketPeer.FLAG_RELIABLE) -> void:
-	meter.sent(_host, bytes.size())
-	_host.send(NetHost.CHANNEL, bytes, flags)
-
-
-func _send_head(tick: int) -> void:
-	var head: PackedByteArray = heads.outgoing(tick)
-	if not head.is_empty():
-		_send(head, ENetPacketPeer.FLAG_UNSEQUENCED)
 
 
 func _on_disconnect(reason: int) -> void:
