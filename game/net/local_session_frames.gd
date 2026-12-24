@@ -22,6 +22,8 @@ const KEPT_TICKS: int = 8
 ## The ship this player flies: 0 alone or hosting; a joiner's place in a
 ## co-op game once the host welcomes it (#2297 part 4).
 var own_ship: int = 0
+## Draws the own ship over a co-op correction (#2959); null in solo play.
+var own_shift: OwnShipShift = null
 var _previous_ship: ShipState
 var _current_ship: ShipState
 ## Copies of `sim.projectiles` after the latest tick, oldest first.
@@ -52,7 +54,9 @@ func previous_ship() -> ShipState:
 	return _previous_ship
 
 
-## Ship state after the latest tick. A copy, like `previous_ship()`.
+## Ship state after the latest tick. A copy, like `previous_ship()`. In co-op its
+## position is where the ship is drawn, which runs to the simulated one after a
+## correction (`own_shift`, #2959).
 func current_ship() -> ShipState:
 	return _current_ship
 
@@ -90,6 +94,8 @@ func current_salvage() -> Array[SalvageItem]:
 
 ## Takes the ship's two snapshots afresh from `from`, as separate copies.
 func _take_ship_snapshots(from: Sim) -> void:
+	if own_shift != null:
+		own_shift.drop()
 	_current_ship = SessionSnapshots.ship(from.ships[mini(own_ship, from.ships.size() - 1)])
 	_previous_ship = SessionSnapshots.ship(from.ships[mini(own_ship, from.ships.size() - 1)])
 
@@ -113,6 +119,8 @@ func _take_start_snapshots(from: Sim) -> void:
 func _take_tick_snapshots(from: Sim) -> void:
 	_previous_ship = _current_ship
 	_current_ship = SessionSnapshots.ship(from.ships[mini(own_ship, from.ships.size() - 1)])
+	if own_shift != null:
+		own_shift.draw(_current_ship, from.walls)
 	_snapshot_projectiles(from)
 	_previous_robots = _current_robots
 	_previous_salvage = _current_salvage

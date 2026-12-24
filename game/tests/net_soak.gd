@@ -261,8 +261,13 @@ func _sample() -> void:
 			_welcomed_at[i] = now
 			_first_tick[i] = client.prediction.local_tick
 		var due: int = _first_tick[i] + (now - _welcomed_at[i]) * 60 / 1000 + 1
-		while client.prediction.local_tick < due and client.tick_local():
+		while client.prediction.local_tick < due and _fly_tick(i):
 			pass
+
+
+## One sampled tick of client `i`; `net_soak_drawn.gd` flies it through a session.
+func _fly_tick(i: int) -> bool:
+	return clients[i].tick_local()
 
 
 ## `elapsed_msec` is link time, so how long the host waits for a player does
