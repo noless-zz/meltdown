@@ -16,9 +16,10 @@ extends RefCounted
 ## the hold runs out the ship is lost: every client is told the tick, and host
 ## and clients take the ship's hull to zero before stepping it.
 ##
-## Tick `t` is stepped only once every client's input for `t` has arrived:
-## guessing a missing input would fork the clients from the host. After the
-## step every client is sent one tick message with each ship's applied input
+## Tick `t` is stepped once every client's input for `t` has arrived. A client
+## that keeps it waiting too long is `quiet`: its ship then takes neutral input
+## until it answers, so one bad connection does not stop the others (#2928).
+## The clients never guess: after the step every client is sent one tick message with each ship's applied input
 ## for `t` (#2350), and, whenever
 ## the tick count reaches a multiple of `HASH_INTERVAL`, the host's state hash.
 ##
@@ -64,6 +65,8 @@ var meter: NetMeter = NetMeter.new()
 var link: NetLink = null
 ## Tokens, dropped and lost ships (#2303).
 var slots: NetSlots = null
+## Players the game goes on without until they answer (#2928).
+var quiet: QuietPlayers = QuietPlayers.new()
 ## Players who dropped and came back.
 var rejoins: int:
 	get:
@@ -110,9 +113,10 @@ func start(listen_port: int = 0, address: String = "127.0.0.1") -> Error:
 
 
 ## Handles every waiting network event and steps every tick whose inputs are
-## complete. `elapsed_msec` is the real time since the last call, which only
-## the voice budget counts. It has no default: a host polled without time
-## never refills its talkers' credit and goes silent after the burst (#2310).
+## complete. `elapsed_msec` is the real time since the last call, which the
+## voice budget and the wait for a quiet player count. It has no default: a host
+## polled without time never refills its talkers' credit and goes silent after
+## the burst (#2310), and waits for a quiet player for ever (#2928).
 ## Returns the number of ticks stepped.
 func poll(elapsed_msec: int) -> int:
 	if _connection == null:
@@ -143,6 +147,8 @@ func poll(elapsed_msec: int) -> int:
 	if link != null:
 		for packet: Dictionary in link.take_due():
 			_receive(packet["peer"], packet["bytes"])
+	if started:
+		quiet.pass_time(elapsed_msec)
 	var stepped: int = _step_ready_ticks()
 	meter.flush()
 	_connection.flush()
@@ -201,7 +207,11 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 	if message["type"] != NetMessages.TYPE_INPUT:
 		return
 	var tick: int = message["tick"]
-	if tick < sim.tick or tick >= sim.tick + MAX_INPUT_LEAD:
+	quiet.clear(ship)
+	# The game went on without this player: the tick was flown with neutral input.
+	if tick < sim.tick:
+		return
+	if tick >= sim.tick + MAX_INPUT_LEAD:
 		error = "ship %d sent input for tick %d while the host is at %d" % [ship, tick, sim.tick]
 		return
 	# The connection decides the ship, not the packet: a client cannot fly
@@ -220,27 +230,45 @@ func _drop(peer: ENetPacketPeer) -> void:
 		return
 	# Inputs it sent ahead are not used: from the drop on it takes none.
 	_pending.clear_ship(ship)
+	quiet.clear(ship)
 
 
 func _step_ready_ticks() -> int:
 	var stepped: int = 0
-	# With every player away the game waits rather than racing ahead.
-	while started and client_count() > 0:
+	# With every player away or quiet the game waits rather than racing ahead.
+	while started and _is_flown():
 		for ship: int in slots.expire(sim.tick):
 			_send_all(NetSessionMessages.encode_ship_lost(sim.tick, ship))
 			NetSlots.lose_ship(sim, ship)
-		if not _pending.is_complete(sim.tick, slots.is_empty):
+		var missing: Array[int] = _missing_players()
+		if not missing.all(quiet.is_quiet):
+			if quiet.give_up_on(missing):
+				continue
 			break
 		var applied: int = sim.tick
-		# A ship without its player flies idle: its slot is empty.
+		# A ship without its player, or with a quiet one, flies idle: its slot is empty.
 		var inputs: Array[ShipInput] = _pending.take(applied)
 		sim.step(inputs)
 		stepped += 1
+		quiet.stepped(missing)
 		# One message per tick to each player, every ship's input in it (#2350).
 		_send_all(NetMessages.encode_tick(applied, inputs))
 		if sim.tick % HASH_INTERVAL == 0:
 			_send_all(NetMessages.encode_state_hash(sim.tick, sim.state_hash()))
 	return stepped
+
+
+## True while some player is here and answering, who sets the game's pace.
+func _is_flown() -> bool:
+	for ship: int in door.clients.size():
+		if door.clients[ship] != null and not quiet.is_quiet(ship):
+			return true
+	return false
+
+
+## Ships with a player here whose input for the due tick has not come.
+func _missing_players() -> Array[int]:
+	return _pending.missing(sim.tick).filter(func(ship: int) -> bool: return door.clients[ship] != null)
 
 
 func _send_all(bytes: PackedByteArray) -> void:

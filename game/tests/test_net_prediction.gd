@@ -7,6 +7,10 @@ extends RefCounted
 const NetSoak := preload("res://tests/net_soak.gd")
 const SIM_SEED: int = 2291
 const LINK_SEED: int = 11
+## Links that lose the same input twice in a row within `SLOW_LINK_TICKS`, so a
+## host that waited only 500 ms would fly a tick without it (#2928).
+const TWICE_LOST_SEEDS: Array[int] = [13, 14]
+const SLOW_LINK_TICKS: int = 1200
 const LATENCY_MSEC: int = 150
 const LOSS: float = 0.02
 const SOAK_TICKS: int = 2400
@@ -52,6 +56,8 @@ func test_predicting_clients_match_the_host_at_150_ms_and_2_percent_loss() -> St
 				SOAK_TICKS, soak.summary()]
 	if problem.is_empty():
 		problem = soak.check()
+	if problem.is_empty() and soak.host.quiet.filled > 0:
+		problem = "the host filled in %d inputs for players who only had a slow link" % soak.host.quiet.filled
 	if problem.is_empty():
 		print("  predicted soak: ", soak.summary())
 		for i: int in soak.clients.size():
@@ -61,6 +67,23 @@ func test_predicting_clients_match_the_host_at_150_ms_and_2_percent_loss() -> St
 					prediction.largest_hull_correction])
 	soak.stop()
 	return problem
+
+
+func test_an_input_lost_twice_is_waited_for_not_filled_in() -> String:
+	for link_seed: int in TWICE_LOST_SEEDS:
+		var soak: NetSoak = NetSoak.new(SIM_SEED, link_seed, LATENCY_MSEC, LOSS, true, 0, true)
+		var problem: String = soak.start(MAX_FRAMES)
+		if problem.is_empty() and not soak.run_until(func() -> bool:
+				return _slowest_agreed(soak) >= SLOW_LINK_TICKS, MAX_FRAMES):
+			problem = "%d ticks did not finish: %s" % [SLOW_LINK_TICKS, soak.summary()]
+		if problem.is_empty():
+			problem = soak.check()
+		if problem.is_empty() and soak.host.quiet.filled > 0:
+			problem = "the host filled in %d inputs for players who only had a slow link" % soak.host.quiet.filled
+		soak.stop()
+		if not problem.is_empty():
+			return "link seed %d: %s" % [link_seed, problem]
+	return ""
 
 
 func test_an_untouched_ship_is_predicted_within_a_centimetre() -> String:
