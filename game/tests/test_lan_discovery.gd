@@ -71,7 +71,8 @@ func test_a_flood_of_made_up_hosts_is_capped() -> String:
 	var listener: LanListener = LanListener.new()
 	for index: int in 200:
 		var address: String = "192.168.1.%d" % (index % 50 + 1)
-		listener.hear(LanAnnouncement.encode("Fake", 30000 + index, 1, 2), address, 0.0)
+		# Each its own name: one name heard on a new port is a restarted host (#2701).
+		listener.hear(LanAnnouncement.encode("Fake %d" % index, 30000 + index, 1, 2), address, 0.0)
 	var listed: Array[Dictionary] = listener.hosts()
 	if listed.size() != LanListener.MAX_HOSTS:
 		return "%d hosts listed after a flood, not %d" % [listed.size(), LanListener.MAX_HOSTS]
@@ -82,13 +83,13 @@ func test_a_flood_of_made_up_hosts_is_capped() -> String:
 		if per_address[address] > LanListener.MAX_PER_ADDRESS:
 			return "%s holds %d hosts" % [address, per_address[address]]
 	# A listed host keeps being heard, and a new one gets in once the flood stops.
-	listener.hear(LanAnnouncement.encode("Fake", listed[0]["port"], 1, 2), listed[0]["address"], 1.0)
+	listener.hear(LanAnnouncement.encode(listed[0]["name"], listed[0]["port"], 1, 2), listed[0]["address"], 1.0)
 	listener.hear(LanAnnouncement.encode("Real", 24750, 1, 2), "192.168.1.200", 1.0)
 	if listener.hosts().any(func(heard: Dictionary) -> bool: return heard["name"] == "Real"):
 		return "a host got past the cap while it was full"
 	listener.hear(LanAnnouncement.encode("Real", 24750, 1, 2), "192.168.1.200", 1.0 + LanListener.TIMEOUT)
 	var names: Array = listener.hosts().map(func(heard: Dictionary) -> String: return heard["name"])
-	if not names.has("Real") or not names.has("Fake"):
+	if not names.has("Real") or not names.has(listed[0]["name"]):
 		return "after the flood timed out the list was %s" % [names]
 	return ""
 
@@ -100,7 +101,7 @@ func test_one_address_cannot_fill_the_list_over_the_network() -> String:
 	var sender: PacketPeerUDP = PacketPeerUDP.new()
 	sender.set_dest_address(LOOPBACK, listener.port())
 	for index: int in 50:
-		sender.put_packet(LanAnnouncement.encode("Fake", 30000 + index, 1, 2))
+		sender.put_packet(LanAnnouncement.encode("Fake %d" % index, 30000 + index, 1, 2))
 	var start: float = _seconds()
 	while _seconds() - start < HEARD_WITHIN and listener.hosts().size() + listener.ignored < 50:
 		listener.poll(_seconds())

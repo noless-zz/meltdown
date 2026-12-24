@@ -28,6 +28,7 @@ extends RefCounted
 var rows_maker: CoopStationRows = CoopStationRows.new()
 var pad: CoopCodePad = CoopCodePad.new()
 var lan: LanListener = null
+var lan_watch: CoopStationLan = CoopStationLan.new()
 var lobby: CoopLobby = null
 ## Whether this player hosts `lobby`.
 var hosting: bool = false
@@ -173,13 +174,7 @@ func poll(seconds: float) -> void:
 		_follow_guest()
 	if guest != null and guest.lobby.launched != null:
 		_follow_guest()  # The launch can come with no other change.
-	if lan == null or _screen != CoopStationRows.MENU:
-		return
-	if lan.port() == 0 and lan.error == "":
-		lan.start()  # Bound on first use only; a refused port leaves `error` and an empty list.
-	var before: int = lan.hosts().hash()
-	lan.poll(_seconds)
-	if lan.hosts().hash() != before:
+	if lan_watch.poll(lan, _screen == CoopStationRows.MENU, _seconds):  # #2701.
 		changed = true
 
 
