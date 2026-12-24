@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The other players' ships as one player's co-op view gets them (#2306,
 ## MP-10, MP-2): `NetOthers` copies every ship but the player's own after each
-## local tick, with each pilot's head and held map, and `OtherShipsView` draws
+## local tick, where the predicted sim has it (#2964), with each pilot's head and held map, and `OtherShipsView` draws
 ## them blended between the last two ticks. The networked test runs a host and
 ## three predicting bot clients over real ENet sockets on 127.0.0.1, bounded by
 ## `TIME_LIMIT_MSEC`, and draws client 0's view of the other two.
@@ -81,8 +81,9 @@ func test_a_bot_client_draws_the_two_other_ships_smoothly() -> String:
 		clients.append(client)
 	var others: NetOthers = NetOthers.new()
 	others.follow(clients[0])
+	others.take(clients[0].sim, 0, clients[0].heads)
 	var problem: String = ""
-	if not _run(host, clients):
+	if not _run(host, clients, others):
 		problem = "%d local ticks did not finish in time (host at %d)" % [TICKS, host.sim.tick]
 	for i: int in PLAYERS:
 		if problem.is_empty() and not clients[i].error.is_empty():
@@ -90,7 +91,7 @@ func test_a_bot_client_draws_the_two_other_ships_smoothly() -> String:
 		if problem.is_empty() and not clients[i].desyncs.is_empty():
 			problem = "bot %d desynced: %s" % [i, clients[i].desyncs]
 	if problem.is_empty():
-		problem = _check_agreed(others, clients[0])
+		problem = _check_guessed(others, clients[0])
 	if problem.is_empty():
 		problem = _check_drawn(others, looks)
 	for client: NetClient in clients:
@@ -135,24 +136,49 @@ func _check_drawn(others: NetOthers, looks: Array[Vector3]) -> String:
 	return problem
 
 
-## The copies are the agreed sim's ships after its latest tick, not the
-## predicted sim's guesses (MP-2, decision 0016).
-func _check_agreed(others: NetOthers, client: NetClient) -> String:
+## The copies are near the predicted sim's ships, where the own ship meets them,
+## and not a round trip behind; what is left between them is a correction still
+## being taken (#2964, decision record 0021).
+func _check_guessed(others: NetOthers, client: NetClient) -> String:
 	var current: Array[ShipState] = others.current()
 	for index: int in others.ships.size():
-		var agreed: ShipState = client.sim.ships[others.ships[index]]
-		if current[index].position != agreed.position or current[index].orientation != agreed.orientation:
-			return "ship %d drawn at %s, the agreed sim has it at %s" % [others.ships[index],
-					current[index].position, agreed.position]
-	if client.prediction.local_tick <= client.sim.tick:
-		return "the prediction (tick %d) was not ahead of the agreed sim (tick %d)" \
-				% [client.prediction.local_tick, client.sim.tick]
+		var guess: ShipState = client.prediction.predicted.ships[others.ships[index]]
+		if current[index].position.distance_to(guess.position) > OtherShipGlide.DEFAULTS["at_once_m"]:
+			return "ship %d drawn at %s, the predicted sim has it at %s" % [others.ships[index],
+					current[index].position, guess.position]
+		if current[index].velocity != guess.velocity:
+			return "ship %d drawn at %s m/s, the predicted sim has %s" % [others.ships[index],
+					current[index].velocity, guess.velocity]
 	return ""
 
 
-## Polls everything until bot 0 has flown its local ticks; bot 0's `NetOthers`
-## copies the others as its agreed sim steps.
-func _run(host: NetHost, clients: Array[NetClient]) -> bool:
+## A guess that a teammate is lost, or hurt, is not shown before the agreed game
+## has it; where the ship is comes from the guess.
+func test_a_teammate_is_never_shown_lost_on_a_guess() -> String:
+	var client: NetClient = NetClient.new(_sim())
+	var guess: Sim = client.enable_prediction().predicted
+	client.own_ship = 1
+	var others: NetOthers = NetOthers.new()
+	others.take(client.sim, 1, client.heads)
+	others.before_tick(client)
+	guess.ships[0].hull = 0.0
+	guess.ships[2].escaped = true
+	guess.ships[2].position += Vector3(0.2, 0.0, 0.0)
+	others.after_tick(client)
+	var shown: Array[ShipState] = others.current()
+	if shown[0].is_destroyed() or shown[1].escaped:
+		return "a teammate is shown lost on a guess"
+	if shown[1].position != guess.ships[2].position:
+		return "ship 2 is drawn at %s, guessed at %s" % [shown[1].position, guess.ships[2].position]
+	client.sim.ships[0].hull = 0.0
+	others.before_tick(client)
+	others.after_tick(client)
+	return "" if others.current()[0].is_destroyed() else "an agreed loss is not shown"
+
+
+## Polls everything until bot 0 has flown its local ticks; bot 0's
+## `others` draws the others with each.
+func _run(host: NetHost, clients: Array[NetClient], others: NetOthers) -> bool:
 	var deadline: int = Time.get_ticks_msec() + TIME_LIMIT_MSEC
 	while clients[0].prediction.local_tick < TICKS:
 		if Time.get_ticks_msec() > deadline:
@@ -160,8 +186,17 @@ func _run(host: NetHost, clients: Array[NetClient]) -> bool:
 		var progress: int = host.poll(1000 / NetMeter.TICKS_PER_SECOND)
 		for i: int in clients.size():
 			progress += clients[i].poll()
-			while clients[i].tick_local():
+			while _fly(clients[i], others if i == 0 else null):
 				progress += 1
 		if progress == 0:
 			OS.delay_usec(100)
 	return true
+
+
+static func _fly(client: NetClient, others: NetOthers) -> bool:
+	if others != null:
+		others.before_tick(client)
+	var flown: bool = client.tick_local()
+	if flown and others != null:
+		others.after_tick(client)
+	return flown

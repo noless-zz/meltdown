@@ -204,10 +204,11 @@ static func _hear(side: Headset) -> String:
 	var current: Array[ShipState] = side.session.current_others()
 	if current.is_empty():
 		return "the %s lost the other ship after %d frames" % [side.label, side.seen_frames] if side.seen_frames > 0 else ""
-	var agreed: ShipState = side.coop.client.sim.ships[other]
+	var guess: ShipState = side.session.sim.ships[other]
 	var want: Array[int] = [other]
-	if side.session.hosted.others.ships != want or current[0].position != agreed.position:
-		return "the %s does not hold ship %d at its agreed position" % [side.label, other]
+	if side.session.hosted.others.ships != want \
+			or current[0].position.distance_to(guess.position) > OtherShipGlide.DEFAULTS["at_once_m"]:
+		return "the %s does not hold ship %d near where the game guesses it" % [side.label, other]
 	side.seen_frames += 1
 	if side.sound.music.engine.ship != own:
 		return "the %s's own engine belongs to ship %d" % [side.label, side.sound.music.engine.ship]

@@ -2,13 +2,17 @@ class_name NetOthers
 extends RefCounted
 
 ## The other players' ships as one player's co-op view draws them (#2306,
-## MP-10, MP-2). After each agreed tick it copies every ship but the player's
-## own from the agreed sim (`NetClient.sim`), never the predicted one, whose
-## other ships are guesses that jump on every rollback (decision 0016), with
-## each pilot's newest head direction and held map from `NetHeads`, all in ship
-## order. The others are drawn a round trip late but never wrong. The view gets
-## the copies before the latest tick and after it and blends between them, as
-## it does the robots; nothing it holds is the simulation's own.
+## MP-10, MP-2), with each pilot's newest head direction and held map from
+## `NetHeads`, all in ship order.
+##
+## Where a ship is, how it is turned and how fast it goes come from the predicted
+## sim, the one the own ship flies in, so a teammate is drawn where the own ship
+## bumps into them (#2964, decision record 0021); `OtherShipGlide` smooths what the
+## host's answers move. All else of a ship (its hull, whether it is destroyed or
+## escaped) comes from the agreed sim (`NetClient.sim`), so no teammate is shown
+## lost on a guess. The view gets the copies before the latest tick and after it
+## and blends between them, as it does the robots; nothing it holds is the
+## simulation's own.
 ##
 ## It also keeps what the other ships' own bodies did on each agreed tick
 ## (#2742, `BODY_KINDS`: wall hits, robot shots taken, the afterburner), for
@@ -22,7 +26,7 @@ const BODY_KINDS: Array[SimEvent.Kind] = [SimEvent.Kind.WALL_IMPACT, SimEvent.Ki
 ## Most heard events kept when no view takes them (a server, a test).
 const HEARD_LIMIT: int = 64
 
-## Copies the others from `client`'s agreed sim after every tick it steps.
+## Hears the others in `client`'s agreed sim after every tick it steps.
 func follow(client: NetClient) -> void:
 	client.agreed_tick = _on_agreed
 
@@ -36,12 +40,19 @@ var _heads: Array[Vector3] = []
 var _maps: Array[bool] = []
 var _dropped: Array[bool] = []
 var _away: Array[bool] = []
+## How each ship is drawn, in the order of `ships`; empty before the first tick
+## flown ahead, and the level its places are kept in with the walls that is of.
+var _glides: Array[OtherShipGlide] = []
+var _numbers: Dictionary[String, float] = OtherShipGlide.load_numbers()
+var _room: BoxUnion = null
+var _room_of: BoxUnion = null
 ## The other ships' body events of agreed ticks not yet taken, oldest first.
 var _heard: Array[SimEvent] = []
 
 
-## Copies the other ships of `sim` after a tick; the last copies become the
-## previous ones. A ship that was not there before is copied into both.
+## Copies the other ships of `sim` as they are; the last copies become the
+## previous ones. For a game in which no tick has been flown ahead yet. A ship
+## that was not there before is copied into both.
 func take(sim: Sim, own_ship: int, heads: NetHeads) -> void:
 	var others: Array[int] = []
 	var copies: Array[ShipState] = []
@@ -52,6 +63,44 @@ func take(sim: Sim, own_ship: int, heads: NetHeads) -> void:
 	_previous = copies.duplicate() if others != ships else _current
 	ships = others
 	_current = copies
+	_glides.clear()
+	_read_heads(sim, heads)
+
+
+## Before `client` flies a tick ahead: what moved the ships since the last one was
+## the host's answer, not flight. Again before the same tick changes nothing.
+func before_tick(client: NetClient) -> void:
+	var guess: Sim = client.prediction.predicted
+	for index: int in _glides.size():
+		_glides[index].correct(guess.ships[ships[index]])
+	if _glides.is_empty():
+		for ship: int in ships:
+			_glides.append(OtherShipGlide.new(_numbers))
+			_glides[-1].place(guess.ships[ship])
+
+
+## After that tick was flown: draws the others where it left them.
+func after_tick(client: NetClient) -> void:
+	var guess: Sim = client.prediction.predicted
+	if guess.walls != _room_of:
+		_room_of = guess.walls
+		_room = OtherShipGlide.room_in(guess.walls, _numbers["wall_margin_m"])
+	_previous = _current
+	_current = []
+	for index: int in ships.size():
+		var ship: ShipState = guess.ships[ships[index]]
+		var glide: OtherShipGlide = _glides[index]
+		glide.advance(ship, _room, guess.ships[client.own_ship].position)
+		var copy: ShipState = SessionSnapshots.ship(client.sim.ships[ships[index]])
+		copy.position = glide.position
+		copy.orientation = glide.orientation
+		copy.velocity = ship.velocity
+		_current.append(copy)
+		_previous[index].velocity = glide.velocity_before
+	_read_heads(client.sim, client.heads)
+
+
+func _read_heads(sim: Sim, heads: NetHeads) -> void:
 	_heads.clear()
 	_maps.clear()
 	_dropped.clear()
@@ -90,7 +139,6 @@ func dropped() -> Array[bool]:
 
 
 func _on_agreed(client: NetClient) -> void:
-	take(client.sim, client.own_ship, client.heads)
 	hear(client.sim.last_events, client.own_ship)
 
 

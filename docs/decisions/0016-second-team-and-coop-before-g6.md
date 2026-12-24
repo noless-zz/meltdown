@@ -75,6 +75,8 @@ As requirements section 8 says:
 2. **Prediction (MP-2, MP-6).** The host stays the only authority. Each client predicts
    its own ship ahead with its own inputs and, when the host's inputs for a tick arrive,
    rolls back to the last agreed state and replays. Other ships are shown from agreed state.
+   *The last sentence is replaced by decision record 0021 (#2964): other ships are drawn where the
+   prediction guesses them, smoothed.*
 3. **Voice (MP-9).** First a spike picks a codec library that builds for Quest and Linux
    and has a free licence, recorded in `docs/licences.md` before it is added. If none works,
    the spike says so and asks the owner.
