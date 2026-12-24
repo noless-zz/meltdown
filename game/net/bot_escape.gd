@@ -48,6 +48,8 @@ var _sim: Sim = null
 var _ship_index: int = 0
 var _walls: BoxUnion = null
 var _route: LevelRoute = null
+## Times the hunt for robots before the reactor (#2958).
+var _hunt: BotHunt = null
 ## Solid debris entries the route was last planned around.
 var _solid_seen: int = 0
 ## Whether the route weighs the meltdown's fire yet.
@@ -59,23 +61,31 @@ func _init(sim: Sim, ship_index: int, walls: BoxUnion, route: LevelRoute) -> voi
 	_ship_index = ship_index
 	_walls = walls
 	_route = route
+	_hunt = BotHunt.new(sim)
 
 
 ## Whether the escape steps fly the ship now instead of the fight: the level
-## has a reactor, and it is destroyed or no live robot is in reach. A robot is
-## in reach when a shot gets to it or the route joins the ship to it, so a
-## robot the bot can still hunt is hunted first.
+## has a reactor, and it is destroyed, no live robot is in reach or the hunt for
+## them is given up (`BotHunt`). A robot is in reach when a shot gets to it or
+## the route joins the ship to it, so a robot the bot can still hunt is hunted
+## first.
 func takes_over(pilot: BotPilot, ship: ShipState) -> bool:
 	var reactor: ReactorState = _sim.reactor
 	if reactor == null:
 		return false
-	if reactor.destroyed:
+	if reactor.destroyed or _hunt.given_up():
 		return true
 	for robot: RobotState in _sim.robots:
 		if robot.is_alive() and (pilot.shot_reaches(ship, robot.position) \
 				or not _route.chain(ship.position, robot.position, ship.radius).is_empty()):
 			return false
 	return true
+
+
+## Whether the pilot presses on past whatever holds it, as when stalled: only on
+## the way to a reactor, the one thing the hunt is timed for.
+func presses_on() -> bool:
+	return _sim.reactor != null and _hunt.pressing()
 
 
 ## The input for this tick once `takes_over` is true. `target` is the robot
@@ -87,12 +97,14 @@ func next_input(ship: ShipState, target: RobotState, in_sight: bool) -> ShipInpu
 		_plan_around_debris(ship)
 		_weigh_fire()
 		return _escape_input(ship, target, in_sight)
-	return _reactor_input(ship)
+	return _reactor_input(ship, target, in_sight)
 
 
 ## Routes towards the reactor, holds the engagement distance once a shot gets
-## to it and fires only then, with the nose on its centre.
-func _reactor_input(ship: ShipState) -> ShipInput:
+## to it and fires on it then, with the nose on its centre. On the way there a
+## robot in sight gets the nose and a shot, as on the way out: only a hunt given
+## up leaves one alive that can be seen.
+func _reactor_input(ship: ShipState, target: RobotState, in_sight: bool) -> ShipInput:
 	var centre: Vector3 = _sim.reactor.position()
 	var reaches: bool = reactor_shot_reaches(ship)
 	var waypoint: Vector3 = _route.next_waypoint(ship.position, centre, ship.radius)
@@ -107,10 +119,14 @@ func _reactor_input(ship: ShipState) -> ShipInput:
 		wanted = offset / distance * speed
 	var push: Vector3 = ((wanted - ship.velocity) * BotPilot.THRUST_GAIN).limit_length(1.0)
 	var basis_inverse: Basis = ship.orientation.transposed()
-	var look: Vector3 = centre - ship.position if reaches else offset
+	var look: Vector3 = offset
+	if reaches:
+		look = centre - ship.position
+	elif in_sight:
+		look = BotPilot.lead_point(ship, target) - ship.position
 	var input: ShipInput = ShipInput.from_floats(basis_inverse * push,
 		BotPilot.turn_towards(basis_inverse * look))
-	input.fire_primary = reaches and BotPilot.should_fire(ship, look)
+	input.fire_primary = (reaches or in_sight) and BotPilot.should_fire(ship, look)
 	return input
 
 
