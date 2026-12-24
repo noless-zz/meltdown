@@ -85,6 +85,7 @@ func test_a_normal_talker_gets_through_in_the_lobby_and_while_lockstep_waits() -
 	if session.is_empty():
 		return "the three-player session did not start"
 	host = session[0]
+	host.quiet.quiet_msec = 60000  # Longer than the stall, so the host does wait (#2928).
 	clients.assign(session[1])
 	var held: NetClient = _rig._flying(clients, 2)
 	var talking: Array[NetClient] = clients.filter(func(client: NetClient) -> bool: return client != held)

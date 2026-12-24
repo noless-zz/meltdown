@@ -16,6 +16,8 @@ func test_sim_owns_one_ship_state_per_ship() -> String:
 
 func test_step_advances_each_ship_by_its_own_input() -> String:
 	var sim: Sim = Sim.new(7, 2)
+	var beside: Vector3 = Vector3(5.0, 0.0, 0.0)  # Clear of ship 0, which would bump it (#2743).
+	sim.set_start_pose(1, beside, Basis.IDENTITY)
 	var idle: ShipInput = ShipInput.new()
 	for i: int in 60:
 		if not sim.step([_forward(), idle]):
@@ -24,7 +26,7 @@ func test_step_advances_each_ship_by_its_own_input() -> String:
 		return "expected tick 60, got %d" % sim.tick
 	if sim.ships[0].position.z >= 0.0:
 		return "ship 0 did not move forward"
-	if sim.ships[1].position != Vector3.ZERO:
+	if sim.ships[1].position != beside:
 		return "ship 1 moved without input"
 	return ""
 

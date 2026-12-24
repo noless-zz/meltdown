@@ -49,13 +49,9 @@ manifest_with() {
 	echo "          A: $ns:name(0x01010003)=\"com.godot.game.GodotApp\" (Raw: \"com.godot.game.GodotApp\")"
 }
 
-check() {
-	local name="$1" devices="$2" want="$3"
-	if [ "$#" -ge 4 ]; then
-		manifest_with "$devices" "$4" > "$scratch/manifest.txt"
-	else
-		manifest_with "$devices" > "$scratch/manifest.txt"
-	fi
+# check_manifest <name> <pass or fail> [text the log must have]: runs the script on $scratch/manifest.txt
+check_manifest() {
+	local name="$1" want="$2" message="${3-}" got
 	if STUB_MANIFEST="$scratch/manifest.txt" AAPT2="$scratch/aapt2" "$script" "$scratch/app.apk" \
 		> "$scratch/out.log" 2>&1; then
 		got=pass
@@ -64,12 +60,47 @@ check() {
 	fi
 	if [ "$got" != "$want" ]; then
 		fail "$name: expected $want, got $got"
-		cat "$scratch/out.log" >&2
+		tail -n 40 "$scratch/out.log" >&2
 	elif ! grep -q 'E: manifest' "$scratch/out.log"; then
 		fail "$name: the manifest was not printed to the log"
+	elif [ -n "$message" ] && ! grep -qF "$message" "$scratch/out.log"; then
+		fail "$name: the log does not say \"$message\""
 	else
 		echo "ok   $name"
 	fi
+}
+
+check() {
+	local name="$1" devices="$2" want="$3"
+	if [ "$#" -ge 4 ]; then
+		manifest_with "$devices" "$4" > "$scratch/manifest.txt"
+	else
+		manifest_with "$devices" > "$scratch/manifest.txt"
+	fi
+	check_manifest "$name" "$want"
+}
+
+# check_long <name> <supportedDevices value> <pass or fail> <text the log must have>
+# The same manifest followed by enough activities to pass 350 KB. What the script
+# looks for comes first, so a reader that stops there leaves far more unread than
+# a pipe holds (#2936).
+check_long() {
+	local name="$1" devices="$2" want="$3" message="$4" size
+	{
+		manifest_with "$devices"
+		awk -v ns="$ns" 'BEGIN {
+			for (i = 1; i <= 3000; i++) {
+				printf "        E: activity (line=%d)\n", 40 + i
+				printf "          A: %s:name(0x01010003)=\"com.example.Filler%d\" (Raw: \"com.example.Filler%d\")\n", ns, i, i
+			}
+		}'
+	} > "$scratch/manifest.txt"
+	size="$(wc -c < "$scratch/manifest.txt")"
+	if [ "$size" -le 358400 ]; then
+		fail "$name: the manifest is only $size bytes, wanted over 350 KB"
+		return
+	fi
+	check_manifest "$name" "$want" "$message"
 }
 
 check "Quest 2, Pro, 3 and 3S pass" "quest2|quest3|quest3s|questpro" pass
@@ -78,6 +109,10 @@ check "no supportedDevices entry fails" "" fail
 check "only quest3s fails" "quest2|quest3s" fail
 check "no RECORD_AUDIO fails (#1541)" "quest3" fail ""
 check "another permission is not RECORD_AUDIO" "quest3" fail "android.permission.RECORD_VIDEO"
+check_long "a manifest over 350 KB passes (#2936)" "quest2|quest3" pass \
+	"Manifest uses RECORD_AUDIO for the checklist's spoken notes"
+check_long "a manifest over 350 KB without quest3 fails with its message (#2936)" "quest2|quest3s" fail \
+	"::error::com.oculus.supportedDevices does not list quest3"
 
 if "$script" "$scratch/none.apk" > /dev/null 2>&1; then
 	fail "missing APK: the script succeeded"

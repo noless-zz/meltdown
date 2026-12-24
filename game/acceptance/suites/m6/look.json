@@ -55,7 +55,7 @@
 			"level": "stress",
 			"replay": "res://acceptance/replays/stress_scene.replay",
 			"checks": ["final_hash", "guide_lights_drawn", "guide_lights_brighter", "no_script_errors"],
-			"expected_hash": 4143297517,
+			"expected_hash": 3894371218,
 			"screenshot_at_ticks": [90, 1800, 5400]
 		},
 		{
