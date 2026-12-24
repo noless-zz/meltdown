@@ -14,8 +14,10 @@ extends RefCounted
 ## step), with only the work a hosting headset has (`CoopHostGame`), and also
 ## reports where each frame's time went (`CoopHostParts`, #2703). `coop_soak`
 ## is gate G5's 30-minute soak at 150 ms and 2% loss (`NetLink`, #2286), with
-## four full clients whose hashes are compared (`CoopBotHost`), run by hand in
-## the manual `m5_soak` suite. Their numbers are in `coop_host.json` beside
+## four full, predicting clients whose hashes are compared (`CoopBotHost`), run
+## by hand in the manual `m5_soak` suite. Three of those clients' work is done
+## on other headsets in a real game, so the soak reports its frame times but
+## does not fail on them (#2960): PRF-9 is `coop_host`'s to judge. Their numbers are in `coop_host.json` beside
 ## this file. Off the headset a session that works reports "skipped", never
 ## "passed": frame times count only on the Quest (decision record 0005), and
 ## the run there has no settling and is shortened to `off_headset_seconds`.
@@ -111,8 +113,15 @@ static func judge(check: String, step: AcceptanceStep, runner: AcceptanceRunner,
 		return [AcceptanceReport.RESULT_FAIL, "the scene has no refresh rate"]
 	var drawn: Array = AcceptanceFrameBudgetCheck.judge(work.frames, rate.in_use_hz, budget_step(settings(check)),
 		measurements)
-	var failed: bool = drawn[0] == AcceptanceReport.RESULT_FAIL
-	return [AcceptanceReport.RESULT_FAIL if failed else drawn[0], "%s; %s" % [session[1], drawn[1]]]
+	return with_frames(check, session, drawn)
+
+
+## [result, message] of `check` on the headset, from a `session` that passed and
+## the verdict on its `drawn` frames. The soak's frames are only reported.
+static func with_frames(check: String, session: Array, drawn: Array) -> Array:
+	if check == CHECK_SOAK:
+		return [session[0], "%s; frame times not judged here, PRF-9 is %s's: %s" % [session[1], CHECK_HOST, drawn[1]]]
+	return [drawn[0], "%s; %s" % [session[1], drawn[1]]]
 
 
 ## [result, message] for the hosted session alone, adding its numbers to `measurements`.
