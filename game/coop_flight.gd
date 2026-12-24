@@ -29,8 +29,8 @@ const START_WAIT_MSEC: int = 20000
 ## A joiner waits this much longer, so a host that gave up has closed the
 ## game and the joiner reads that instead of its own timeout.
 const JOINER_EXTRA_WAIT_MSEC: int = 5000
-## How long the host waits for every player to reach a run's next level: a
-## teammate may still be on the escape screen when the shaft is chosen (#2391).
+## How long a joiner waits, before that extra, for a run's next level to start.
+## The host starts it far sooner, with whoever is there (`CoopHandoff`, #2957).
 const NEXT_WAIT_MSEC: int = 120000
 
 ## The host's open lobby; null on a joiner.
@@ -68,6 +68,10 @@ var _watch: CoopHostWatch = null
 var chosen_next: CoopFlight = null
 ## Joiner: the port the host's next-level message named; -1 before.
 var next_port: int = -1
+## Joiner: the ship flown in the run's level before and its token, which take the
+## same ship in this one (#2957); -1 on a first level.
+var kept_ship: int = -1
+var kept_token: int = 0
 ## When `ended_early` first saw the game waiting for its players; -1 before.
 var _wait_from_msec: int = -1
 
@@ -134,7 +138,9 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 	if rejoin != null:
 		coop.rejoin_ship = rejoin.ship
 		coop.rejoin_token = rejoin.token
-	var why: String = coop.open(header, input) if is_host() else \
+	elif kept_ship >= 0:
+		coop.take_ship(kept_ship, kept_token)
+	var why: String = coop.open(header, input, "*", 0, previous) if is_host() else \
 		coop.join(header, input, address, launched.game_port)
 	if why == "" and is_host():
 		if relay != null:
@@ -143,7 +149,7 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 			relay.game_port = coop.port()  # Joiners move on to the game through their seats.
 		if previous != null:
 			coop.handoff = CoopHandoff.new(previous, NetSessionMessages.encode_next(level_index, coop_run.chose,
-				level_seed, coop.port()), ships.size())
+				level_seed, coop.port()))
 			previous = null
 		elif lobby_host.launch(run_seed, level_seed, coop.port()) == null:
 			why = lobby_host.lobby.refusal
@@ -180,7 +186,8 @@ func bank(profile: Profile, roles: CrewRoles, sim: Sim) -> String:
 
 ## True from the frame the level ends early for this pilot, with the reason
 ## in `end_reason`. Before the game starts: on the host, a launched player
-## left or never reached the game within `START_WAIT_MSEC`; on a joiner, it
+## left or never reached the first level within `START_WAIT_MSEC` (a next level
+## starts without them, `CoopHandoff`); on a joiner, it
 ## was refused, or the host closed the game or never started it. Once the
 ## game is under way, only a joiner's host can be lost (MP-8): its connection
 ## dropped or it went silent (`CoopHostWatch`). There is no host migration,
@@ -248,7 +255,7 @@ func _start_problem(waited_msec: int) -> String:
 			return "%s left before the level started" % gone
 		if coop.host != null and coop.host.error != "":
 			return "a player left before the level started"
-		if waited_msec >= wait_msec:
+		if level_index == 0 and waited_msec >= wait_msec:
 			return "%s did not reach the game" % _first_missing()
 		return ""
 	var why: String = coop.join_problem()

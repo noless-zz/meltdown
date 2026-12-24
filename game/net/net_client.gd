@@ -108,11 +108,12 @@ func enable_prediction() -> ClientPrediction:
 
 
 ## Takes back `ship` after a drop with the `token` its welcome carried; call
-## before `connect_to`.
-func rejoin_as(ship: int, token: int) -> void:
+## before `connect_to`. Not `running`: a run's next level (#2957), which sends a
+## state only to a player who comes after its start.
+func rejoin_as(ship: int, token: int, running: bool = true) -> void:
 	_rejoin_ship = ship
 	rejoin_token = token
-	_awaiting_state = true
+	_awaiting_state = running
 
 
 ## Replaces the input source, for one that reads `prediction.predicted`.
@@ -271,7 +272,7 @@ func _on_agreed_step() -> void:
 
 ## The agreed state after a rejoin: everything before it is the host's.
 func _take_state(tick: int, state: PackedByteArray) -> void:
-	if not _awaiting_state:
+	if _rejoin_ship < 0 or rejoined_at >= 0:
 		error = "host sent a state this client did not ask for"
 		return
 	var problem: String = lockstep.take_state(tick, state)
