@@ -6,27 +6,34 @@ extends RefCounted
 ## wall. The owner: "we can depricate both lunch and resume screens for the
 ## single lunch wall". Its entry in `data/hub/room.json` is
 ##
-##     {"id": one of STATION_IDS, "label": its sign's words, "on": a prop's id}
+##     {"id": one of STATION_IDS, "label": its sign's words, "on": a prop's id,
+##      "screen": a material, for a station drawn on a screen, optional}
 ##
 ## Its point is the middle of that prop's face towards the seat, so the file
 ## gives no place for it: moving the door moves the station. Nothing is drawn
-## but its sign, and nothing of it stands on the floor. It may be behind the
-## seat, since the pilot goes to it and never reads it from there.
+## but its sign and, with "screen", an upright screen at that point (#3038: the
+## Co-op board on the wall beside the door, "coop to be next to launch door"),
+## and nothing of it stands on the floor. It may be behind the seat, since the
+## pilot goes to it and never reads it from there.
 
-const KEYS: Array[String] = ["id", "label", "on"]
+const KEYS: Array[String] = ["id", "label", "on", "screen"]
 
 
 ## The station in `raw` (named `field` in the file) as `HubRoomSpec.stations`
-## holds it, with "on" and "basis" (+z out of the wall), or what is wrong with it.
-static func read(raw: Dictionary, field: String, props: Array[Dictionary]) -> Variant:
+## holds it, with "on", "basis" (+z out of the wall) and "screen" ("" for
+## none, else one of `materials`), or what is wrong with it.
+static func read(raw: Dictionary, field: String, props: Array[Dictionary], materials: Dictionary) -> Variant:
 	for key: Variant in raw:
 		if not KEYS.has(key):
 			return "%s: unknown key \"%s\" for a station on a prop" % [field, str(key)]
+	if raw.has("screen") and not materials.has(raw["screen"]):
+		return "%s: \"screen\" must name a material in \"materials\"" % field
 	for prop: Dictionary in props:
 		if prop["id"] == str(raw["on"]) and prop["shape"] == "box":
 			var at: Transform3D = face(prop["size"], HubRoomDetails.placed(prop))
 			return {"id": str(raw["id"]), "label": str(raw.get("label", str(raw["id"]).capitalize())),
-				"position": at.origin, "basis": at.basis, "on": str(raw["on"]), "skin": false}
+				"position": at.origin, "basis": at.basis, "on": str(raw["on"]), "skin": false,
+				"screen": str(raw.get("screen", ""))}
 	return "%s: \"on\" must be one of the room's box props" % field
 
 
@@ -45,10 +52,15 @@ static func face(size: Vector3, prop_at: Transform3D) -> Transform3D:
 	return Transform3D(Basis.looking_at(-normal, Vector3.UP), prop_at.origin + normal * size[thin] * 0.5)
 
 
-## The station's node, `Station_<id>`, with its sign and nothing else.
-static func build(station: Dictionary, layers: int) -> Node3D:
+## The station's node, `Station_<id>`, with its sign and any screen, whose
+## material is in `looks`.
+static func build(station: Dictionary, looks: Dictionary, layers: int) -> Node3D:
 	var node: Node3D = Node3D.new()
 	node.name = "Station_%s" % station["id"]
 	node.transform = Transform3D(station["basis"], station["position"])
+	if station["screen"] != "":
+		node.add_child(HubRoomParts.part("Screen", "box", HubRoomParts.SCREEN_SIZE_M,
+			Transform3D(Basis(), Vector3(0.0, 0.0, HubRoomParts.SCREEN_SIZE_M.z * 0.5)), looks[station["screen"]], layers,
+			HubRoomSkin.RULE_NONE))
 	node.add_child(HubRoomParts.sign_label(station, layers))
 	return node
