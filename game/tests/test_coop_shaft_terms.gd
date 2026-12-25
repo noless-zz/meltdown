@@ -2,7 +2,8 @@ extends RefCounted
 
 ## A co-op level is flown with its shaft's terms, as in solo (#2933, RUN-1,
 ## COOP-1, CRF-7, RUN-6): for every shaft of one run seed the co-op level has the
-## robots, alarm, drop weights, reactor grant and drop stream of the solo level.
+## alarm, drop weights, reactor grant and drop stream of the solo level, and with
+## one ship its robots too. A team's robots: `test_coop_level_ships.gd` (#3019).
 ## No network here; `test_coop_flow_shaft.gd` flies one.
 
 const RUN_SEED: int = 2391
@@ -24,6 +25,8 @@ func test_every_shaft_gives_the_solo_levels_robots_and_rules() -> String:
 			return "the team could not choose %s" % kind
 		var sims: Array[Sim] = [_solo_sim(solo), _coop_sim(team, 1)]
 		var problem: String = _same(sims[0], sims[1])
+		if problem == "":
+			problem = _same_robots(sims[0], _coop_sim(team, 1, 1))
 		if problem != "":
 			return "%s: %s" % [kind, problem]
 		if _granted(sims[1].component_rules) == 0:
@@ -35,15 +38,21 @@ func test_every_shaft_gives_the_solo_levels_robots_and_rules() -> String:
 
 
 func test_the_first_level_flies_its_shaft_too() -> String:
-	return _same(_solo_sim(RunWiring.new(RUN_SEED)), _coop_sim(_run(true), 0))
+	var solo: Sim = _solo_sim(RunWiring.new(RUN_SEED))
+	var problem: String = _same(solo, _coop_sim(_run(true), 0))
+	return problem if problem != "" else _same_robots(solo, _coop_sim(_run(true), 0, 1))
 
 
 func test_a_joiner_builds_the_hosts_first_level_before_it_flies() -> String:
 	var team: CoopRun = _run(true)
 	var joiner: CoopFlight = CoopFlight.joining(
 		CoopLaunch.new(RUN_SEED, team.state.current_level_seed(), _ships(), 3), "127.0.0.1", [])
-	if joiner.level_path() != team.level_source():
-		return "the joiner draws %s, the host %s" % [joiner.level_path(), team.level_source()]
+	var host: CoopFlight = CoopFlight.new()
+	host.ships = _ships()
+	host.level_seed = team.state.current_level_seed()
+	host.coop_run = team
+	if joiner.level_path() != host.level_path() or SeedSource.ships_of(host.level_path()) != 2:
+		return "the joiner draws %s, the host %s" % [joiner.level_path(), host.level_path()]
 	return "" if joiner.coop_run != null and not joiner.coop_run.is_host else "the joiner follows no run"
 
 
@@ -51,7 +60,7 @@ func test_a_level_of_no_run_keeps_its_plain_source_and_seed() -> String:
 	var joiner: CoopFlight = CoopFlight.joining(CoopLaunch.new(RUN_SEED, 7, _ships()), "127.0.0.1", [])
 	var problem: Array[String] = []
 	var header: Replay = joiner.level_terms().header(joiner.launched, problem)
-	if joiner.level_path() != "seed:7" or joiner.coop_run != null or header == null:
+	if joiner.level_path() != "seed:7:ships=2" or joiner.coop_run != null or header == null:
 		return "a launch of level 7 flies %s: %s" % [joiner.level_path(), problem]
 	if header.run_seed != RUN_SEED or header.alarm_rules.risk != 1.0 or not header.component_rules.tier_weights.is_empty():
 		return "a level of no run took a shaft's terms"
@@ -95,28 +104,22 @@ static func _solo_sim(run: RunWiring) -> Sim:
 	return session.sim
 
 
-## The team's current level, as `CoopFlight.fly` builds it for two ships.
-static func _coop_sim(run: CoopRun, index: int) -> Sim:
+## The team's current level, as `CoopFlight.fly` builds it for `players` ships.
+static func _coop_sim(run: CoopRun, index: int, players: int = 2) -> Sim:
 	var flight: CoopFlight = CoopFlight.new()
 	flight.run_seed = RUN_SEED
 	flight.level_seed = run.state.current_level_seed()
 	flight.coop_run = run
 	flight.level_index = index
-	var header: Replay = flight.level_terms().header(CoopLaunch.new(RUN_SEED, flight.level_seed, _ships()), [])
+	flight.ships.assign(_ships().slice(0, players))
+	var header: Replay = flight.level_terms().header(CoopLaunch.new(RUN_SEED, flight.level_seed, flight.ships), [])
 	return header.run()
 
 
-## "" when the co-op sim has the solo sim's walls, robots, rules and drop stream.
+## "" when the co-op sim has the solo sim's walls, rules and drop stream.
 static func _same(solo: Sim, coop: Sim) -> String:
 	if coop.ships.size() != 2 or coop.crew != null:
 		return "%d ships, crew bonus %s" % [coop.ships.size(), coop.crew]
-	if coop.robots.size() != solo.robots.size() or solo.robots.is_empty():
-		return "%d robots, solo has %d" % [coop.robots.size(), solo.robots.size()]
-	for index: int in solo.robots.size():
-		var ours: RobotState = coop.robots[index]
-		var theirs: RobotState = solo.robots[index]
-		if ours.position != theirs.position or ours.def.salvage != theirs.def.salvage or ours.def.hull != theirs.def.hull:
-			return "robot %d is not the solo level's" % index
 	if coop.walls.boxes.size() != solo.walls.boxes.size():
 		return "%d wall boxes, solo has %d" % [coop.walls.boxes.size(), solo.walls.boxes.size()]
 	if coop.run_seed != solo.run_seed:
@@ -129,6 +132,18 @@ static func _same(solo: Sim, coop: Sim) -> String:
 		return "drops weigh %s, solo %s" % [ours_rules.tier_weights, theirs_rules.tier_weights]
 	if _granted(ours_rules) != _granted(theirs_rules):
 		return "the reactor grants %d, solo %d" % [_granted(ours_rules), _granted(theirs_rules)]
+	return ""
+
+
+## "" when `coop`, a level for one ship, has the solo sim's robots.
+static func _same_robots(solo: Sim, coop: Sim) -> String:
+	if coop.robots.size() != solo.robots.size() or solo.robots.is_empty():
+		return "%d robots, solo has %d" % [coop.robots.size(), solo.robots.size()]
+	for index: int in solo.robots.size():
+		var ours: RobotState = coop.robots[index]
+		var theirs: RobotState = solo.robots[index]
+		if ours.position != theirs.position or ours.def.salvage != theirs.def.salvage or ours.def.hull != theirs.def.hull:
+			return "robot %d is not the solo level's" % index
 	return ""
 
 
