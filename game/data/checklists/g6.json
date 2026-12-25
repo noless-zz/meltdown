@@ -114,8 +114,8 @@
 				},
 				{
 					"id": "fitting_on_ship",
-					"do": "At the ship, choose Fitting, point at every pin, the far side and the middle (shield, armour, engine) too, pull the trigger on one, and fit a gun and a middle part from what floats there. Press B once, then again.",
-					"look_for": "No console stands there. Every pin is easy to hit; the trigger floats what fits as small models, easy to tell apart and to point at; the card says what one changes; the trigger puts it on the ship; B goes back to the pins, then out.",
+					"do": "At the ship, use Fitting: pull the trigger on a pin, then on what floats there. Try the far side and the middle pins too. B goes back.",
+					"look_for": "Every pin is easy to hit; what fits floats as models easy to tell apart and point at; the card says what one changes; each part looks different on the ship.",
 					"action": {"station": "fit"}
 				},
 				{

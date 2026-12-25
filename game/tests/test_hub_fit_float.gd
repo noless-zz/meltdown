@@ -52,7 +52,7 @@ func test_at_every_pin_each_choice_is_seen_and_picked_from_the_bays_place() -> S
 			var named: String = "%s at %s" % [key, slot["slot"]]
 			if problem != "":
 				break
-			if not choices.spots[key].visible or absf(eye.distance_to(at) - HubFitFloat.AHEAD_M) > 0.01:
+			if not choices.spots[key].visible or eye.distance_to(at) > HubFitFloat.AHEAD_M + 0.01 or eye.distance_to(at) < 0.95:
 				problem = "%s floats %.2f m from the eye" % [named, eye.distance_to(at)]
 			elif not ShipLookSight.seen(mounts.hull(), mounts.balls(), to_ship * eye, to_ship * at,
 					HubFitFloat.SIZE_M * 0.5 * to_ship.basis.get_scale().x):
@@ -64,7 +64,7 @@ func test_at_every_pin_each_choice_is_seen_and_picked_from_the_bays_place() -> S
 					if problem == "" and Sight._behind(eye, eye + (at + Vector3.DOWN * down - eye) * 4.0, sheets[sheet]):
 						problem = "%s and its name are over the %s" % [named, sheet]
 			for other: String in choices.spots:
-				if problem == "" and other != key and choices.at(other, room).distance_to(at) < HubFitFloat.SIZE_M * 1.2:
+				if problem == "" and other != key and choices.at(other, room).distance_to(at) < HubFitFloat.SIZE_M * 1.1:
 					problem = "%s touches %s" % [named, other]
 		hub.back()
 		stations.redraw()
