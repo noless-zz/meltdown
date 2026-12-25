@@ -22,7 +22,7 @@ const NODE_NAME: String = "Dialog"
 const STATION: String = HubFitBay.STATION
 ## How much larger than a station's screen at rest its words are, so that they
 ## read at the screens' angle from `HubFitFloat.AHEAD_M` away.
-const GROW: float = 1.8
+const GROW: float = 1.6
 ## Between a pin's edge and the dialog, degrees from the bay's eye.
 const GAP_DEG: float = 1.5
 ## The line to the pin's width, metres.

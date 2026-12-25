@@ -21,12 +21,12 @@ extends Node3D
 ## slot's under the arrival fade.
 
 const NODE_NAME: String = "Choices"
-## How far from the bay's eye the choices stand, and at least how far in front of
-## the pin, metres.
-const AHEAD_M: float = 1.2
+## How far from the bay's eye the choices stand, short of the near engine, which
+## the rows under a far pin cross, and at least how far in front of the pin, metres.
+const AHEAD_M: float = 1.05
 const BEFORE_PIN_M: float = 0.25
 ## Between two choices in a row and between two rows, degrees from the bay's eye.
-const STEP_DEG: Vector2 = Vector2(7.0, 8.0)
+const STEP_DEG: Vector2 = Vector2(8.0, 8.0)
 const COLUMNS: int = 4
 ## The nearest row's middle under the pin, degrees.
 const FIRST_DEG: float = 8.0
