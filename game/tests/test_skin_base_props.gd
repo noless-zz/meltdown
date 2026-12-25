@@ -108,7 +108,7 @@ func test_a_pack_dresses_the_props_live_and_default_takes_it_off() -> String:
 	var found: Dictionary = _materials(room)
 	_write_pack("grey", Color(0.4, 0.4, 0.4))
 	var problem: String = Skins.apply("grey", ROOT)
-	var dressed: Array[String] = ["Detail_cradle", "Detail_beam", "Prop_rack_left_far", "Station_crew/Pedestal",
+	var dressed: Array[String] = ["Detail_cradle", "Detail_beam", "Prop_rack_left_far",
 			"Station_craft/Pedestal"]
 	for node: String in dressed:
 		var material: ShaderMaterial = found[node] as ShaderMaterial

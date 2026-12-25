@@ -243,6 +243,7 @@ func test_a_room_without_a_tavern_has_no_crowd() -> String:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HubRoomSpec.DEFAULT_FILE))
 	data.erase("side_rooms")
 	data.erase("floor_areas")
+	data["stations"][0]["on"] = "coop_board"  # The Crew's board goes with the tavern (#3065).
 	for prop: Dictionary in (data["props"] as Array).duplicate():
 		if str(prop["id"]).begins_with("tavern"):
 			(data["props"] as Array).erase(prop)
