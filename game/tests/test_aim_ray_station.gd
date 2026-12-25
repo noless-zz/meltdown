@@ -7,7 +7,7 @@ extends RefCounted
 ## when the aim picks nothing there.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
-const FittingView: GDScript = preload("res://tests/test_hub_fitting_view.gd")
+const FittingView: GDScript = preload("res://tests/test_hub_fit_dialog.gd")
 const Bench: GDScript = preload("res://tests/test_hub_craft_moment.gd")
 const EPSILON: float = 0.0005
 

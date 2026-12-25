@@ -140,7 +140,7 @@ func test_every_place_stands_the_eye_back_from_the_lower_screen() -> String:
 	for i: int in places.places.size():
 		var id: String = places.places[i]["station"]
 		var screen: Node3D = room.get_node_or_null("Station_%s/Screen" % id) as Node3D
-		if screen == null and id != HubDoorPanel.STATION:
+		if screen == null and not id in [HubDoorPanel.STATION, HubFitBay.STATION]:
 			problem = "%s has no screen" % id
 			break
 		# The launch station's point is on the hangar door's wall itself (#2753).

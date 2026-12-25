@@ -37,7 +37,7 @@ static func point_item(text: HubText, id: String) -> String:
 	return id
 
 
-## What the station in use draws besides its words (`HubFitBay.drawing`,
+## What the station in use draws besides its words (`HubFitCompare.drawing`,
 ## `HubCraftTree.drawing`, `HubLocker.drawing`, `HubBoard.drawing`), or {}.
 static func drawing(text: HubText) -> Dictionary:
 	var model: HubModel = text.model
@@ -53,7 +53,7 @@ static func drawing(text: HubText) -> Dictionary:
 		return HubBoard.drawing(model, text.station, text.rows(), at)
 	if text.station != HubFitBay.STATION:
 		return {}
-	return HubFitBay.drawing(model, text.fit_slot, text.rows(), at)
+	return HubFitCompare.drawing(model, text.fit_slot, text.rows(), at)
 
 
 static func _selected_node(text: HubText) -> String:

@@ -1,8 +1,8 @@
 class_name HubStationDraw
 extends RefCounted
 
-## Makes and draws the view on a home base station's screen (the Fitting
-## Bay's bars, the Workbench's tree or Parts Locker, a board), from the hub
+## Makes and draws the view on a home base station's screen (the
+## Workbench's tree or Parts Locker, a board), from the hub
 ## text's `drawing()`. Split from `HubStations` to keep that file short
 ## (#1771); it draws and reads nothing else (MP-2, ARC-3).
 
@@ -41,12 +41,11 @@ static func at_rest(views: Dictionary[String, Node3D], screen: HubStationScreen,
 	return true
 
 
-## The rows the station's screen writes with `drawing`: none while a card says
-## the selected one, as the Fitting Bay's does ("quiet_rows", #3039) and the
-## crew's figures' (`HubCrewPicture`, #1557); else `rows` as they are.
+## The rows the station's screen writes with `drawing`: none while the crew's
+## figures' card says the selected one (`HubCrewPicture`, #1557); else `rows`.
 static func rows_for(drawing: Dictionary, rows: Array[String]) -> Array[String]:
 	var none: Array[String] = []
-	return none if bool(drawing.get("quiet_rows", false)) or HubCrewPicture.fills(drawing) else rows
+	return none if HubCrewPicture.fills(drawing) else rows
 
 
 ## Makes station `id`'s view for drawings of `kind` on `screen`, unless
@@ -56,8 +55,7 @@ static func rows_for(drawing: Dictionary, rows: Array[String]) -> Array[String]:
 static func make(views: Dictionary[String, Node3D], screen: HubStationScreen, id: String, kind: String,
 		icons: HubIcons, look: Dictionary) -> Node3D:
 	if not views.has(id):
-		var kinds: Dictionary = {"tree": HubTreeView, "locker": HubTreeView, "board": HubBoardView}
-		var made: GDScript = kinds.get(kind, HubFittingView)
+		var made: GDScript = HubTreeView if kind in ["tree", "locker"] else HubBoardView
 		views[id] = made.new(icons, look, HubRoom.LAYER_BIT)
 		screen.add_child(views[id])
 	return views[id]

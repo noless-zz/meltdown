@@ -10,8 +10,9 @@ extends HubStationsBase
 ## 0009, PLT-5); a held stick repeats at the template's pace (`HubStickRepeat`).
 ##
 ## The station in use shows its window of rows, the selected row's note (#1300)
-## and its drawing: the bay's bars (#1385), the Workbench's tree or Locker
-## (#1367, #1413), the boards (#1368); the aim picks on it (`HubStationPoint`).
+## and its drawing: the Workbench's tree or Locker (#1367, #1413), the boards
+## (#1368); the aim picks on it (`HubStationPoint`). The Fitting Bay has no
+## screen: the ship and the dialog over its pins are it (`HubFitDialog`, #3089).
 ## It names no meta class and calls the hub text by method name (`HUB_METHODS`),
 ## writes no simulation state (MP-2), reads no comfort setting (ARC-3) and
 ## moves no camera (CMF-8; #1359, `HubStationScreen`). What it holds and
@@ -46,16 +47,15 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 	for station: Dictionary in room.spec.stations:
 		var id: String = station["id"]
 		var mesh: Node3D = room.get_node_or_null("Station_%s/Screen" % id) as Node3D
-		var on_wall: bool = id == HubDoorPanel.STATION and door != null
-		if not points.has(id) or (mesh == null and not on_wall):
+		var elsewhere: bool = (id == HubDoorPanel.STATION and door != null) or HubRoomParts.is_free(station)
+		if not points.has(id) or (mesh == null and not elsewhere):
 			continue
 		ids.append(id)
 		_labels[id] = station["label"]
 		_points[id] = points[id]
 		if mesh == null:
-			continue  # The hangar door's wall is its screen (#2753).
+			continue  # The hangar door's wall is its screen (#2753), or the ship is (#3089).
 		_screens[id] = HubStationScreen.new(look, HubRoom.LAYER_BIT, screen)
-		_screens[id].stand_free(HubRoomParts.is_free(station))
 		if HubRoomWallStation.is_open(station):
 			_screens[id].stay_open()
 		_screens[id].set_eye(HubScreenMeasure.in_space_of(mesh, room).affine_inverse() * Vector3.ZERO)
@@ -134,6 +134,8 @@ func close() -> void:
 		keep.stop()
 	visible = false
 	in_use = ""
+	if dialog() != null:
+		dialog().visible = false
 	if hub != null:
 		hub.call("leave_station")
 	for id: String in _screens:
@@ -209,7 +211,9 @@ func _refresh() -> void:
 	HubLogBillboard.draw_from(billboard, hub)
 	_draw_door()
 	HubShipMounts.draw_in(_room, hub, _screen_look)  # The slots' mounts on the cradle ship (#1776).
-	HubFitFloat.draw_in(_room, hub, _screen_look)  # What fits the slot chosen, round its mount (#3039).
+	HubFitFloat.draw_in(_room, hub, _screen_look)  # What fits the slot chosen, under its mount (#3039).
+	HubFitDialog.draw_in(self, str(_labels.get(HubFitDialog.STATION, "")), _reason, AimHand.hand_on(get_parent()), _screen_look,
+		_template)  # What it holds beside its replacement, over the mount (#3089).
 	for id: String in _screens:
 		if id != in_use:
 			var chosen: bool = in_use == "" and id == highlighted_id()
@@ -236,8 +240,8 @@ func _draw_door() -> void:
 ## The opening walk's drawing of a station's later rows (#2463), and a build's
 ## (#2585). Neither a Workbench row (its tree or Parts Locker) nor a build
 ## changes what the room's shared pictures or the other stations show, so only
-## the Workbench is drawn; a Fitting Bay
-## row moves the cradle ship's selected mount and a launch or resume row the
+## the Workbench is drawn; a Fitting Bay row moves the cradle ship's selected
+## mount and its dialog, and a launch or resume row the
 ## door's selected button, so those still draw everything.
 func _refresh_row() -> void:
 	if _views.get(in_use, null) is HubTreeView:
