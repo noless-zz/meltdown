@@ -83,7 +83,7 @@ func escape_rows(collected: Dictionary, rescued: int, rank: int = 0) -> Array[Di
 
 ## A co-op escape's rows (#3017): the team's banked `collected`, then one row
 ## per pilot in ship order, headed "You" for `own_ship` and "Pilot N" for the
-## others, with the components that ship took (`taken`, `Sim.collected_by`) and
+## others, with the components that ship took (`taken`, `ShipState.taken`) and
 ## the miners it brought out (`miners`, by ship), with the `rank` they get.
 func pilot_rows(collected: Dictionary, taken: Array[Dictionary], miners: Array[int], own_ship: int,
 		rank: int = 0) -> Array[Dictionary]:

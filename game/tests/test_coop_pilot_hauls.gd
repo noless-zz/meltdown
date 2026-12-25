@@ -27,11 +27,11 @@ static func _sim() -> Sim:
 
 func test_each_ship_keeps_what_it_took_and_the_pool_is_their_sum() -> String:
 	var sim: Sim = _sim()
-	if sim.collected_by.size() != 2 or sim.collected_by[0] != {"scrap_alloy": 2} \
-			or sim.collected_by[1] != {"scrap_alloy": 3, "cell_salts": 1}:
-		return "each ship took %s" % [sim.collected_by]
+	var took: Array[Dictionary] = EscapeEndWiring.taken_by_ship(sim)
+	if took != [{"scrap_alloy": 2}, {"scrap_alloy": 3, "cell_salts": 1}]:
+		return "each ship took %s" % [took]
 	var summed: Dictionary = {}
-	for taken: Dictionary in sim.collected_by:
+	for taken: Dictionary in took:
 		for kind: String in taken:
 			summed[kind] = int(summed.get(kind, 0)) + int(taken[kind])
 	return "" if summed == sim.collected else "the ships took %s, the pool holds %s" % [summed, sim.collected]
@@ -40,29 +40,30 @@ func test_each_ship_keeps_what_it_took_and_the_pool_is_their_sum() -> String:
 func test_who_took_what_stays_out_of_the_hash_and_travels_with_the_sim() -> String:
 	var sim: Sim = _sim()
 	var hashed: int = sim.state_hash()
-	sim.collected_by[0]["scrap_alloy"] = 99
+	sim.ships[0].taken["scrap_alloy"] = 99
 	if sim.state_hash() != hashed:
 		return "who took what changed the state hash, so old replays would end on other hashes"
-	sim.collected_by[0]["scrap_alloy"] = 2
+	sim.ships[0].taken["scrap_alloy"] = 2
 	var copy: Sim = Sim.new(7, 2)
 	SimSnapshot.copy(sim, copy)
-	if copy.collected_by != sim.collected_by:
-		return "a copy of the sim holds %s" % [copy.collected_by]
+	if EscapeEndWiring.taken_by_ship(copy) != EscapeEndWiring.taken_by_ship(sim):
+		return "a copy of the sim holds %s" % [EscapeEndWiring.taken_by_ship(copy)]
 	var sent: Sim = Sim.new(7, 2)
 	sent.set_component_rules(ComponentPickup.parse_json(RULES))
 	var problem: String = SimWire.decode(SimWire.encode(sim), sent)
 	if problem != "":
 		return "the sim could not be sent: %s" % problem
-	return "" if sent.collected_by == sim.collected_by else "a rejoining headset gets %s" % [sent.collected_by]
+	var got: Array[Dictionary] = EscapeEndWiring.taken_by_ship(sent)
+	return "" if got == EscapeEndWiring.taken_by_ship(sim) else "a rejoining headset gets %s" % [got]
 
 
 func test_two_headsets_that_fly_the_same_inputs_list_the_same_pilots() -> String:
 	var lists: EndScreenLists = EndScreenLists.load_shipped()
 	var host: Sim = _sim()
 	var joiner: Sim = _sim()
-	var host_rows: Array = _headings_and_counts(lists.pilot_rows(host.collected, host.collected_by,
+	var host_rows: Array = _headings_and_counts(lists.pilot_rows(host.collected, EscapeEndWiring.taken_by_ship(host),
 		[0, 1] as Array[int], 0))
-	var joiner_rows: Array = _headings_and_counts(lists.pilot_rows(joiner.collected, joiner.collected_by,
+	var joiner_rows: Array = _headings_and_counts(lists.pilot_rows(joiner.collected, EscapeEndWiring.taken_by_ship(joiner),
 		[0, 1] as Array[int], 1))
 	var want_host: Array = [["Banked", 6], ["You brought out", 2], ["Pilot 2 brought out", 5]]
 	var want_joiner: Array = [["Banked", 6], ["Pilot 1 brought out", 2], ["You brought out", 5]]

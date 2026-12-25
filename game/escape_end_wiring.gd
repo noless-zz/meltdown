@@ -103,7 +103,7 @@ func banked_lists(session: LocalSession) -> String:
 	if flying == null or flying.state == null:
 		return ""
 	if _by_pilot(session):
-		return lists.pilot_text(session.sim.collected.duplicate(), session.sim.collected_by.duplicate(true),
+		return lists.pilot_text(session.sim.collected.duplicate(), taken_by_ship(session.sim),
 			miners_by_ship(session.sim), session.own_ship)
 	return lists.escape_text(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim))
 
@@ -114,7 +114,7 @@ func banked_rows(session: LocalSession) -> Array[Dictionary]:
 	if flying == null or flying.state == null:
 		return []
 	if _by_pilot(session):
-		return lists.pilot_rows(session.sim.collected.duplicate(), session.sim.collected_by.duplicate(true),
+		return lists.pilot_rows(session.sim.collected.duplicate(), taken_by_ship(session.sim),
 			miners_by_ship(session.sim), session.own_ship, rescue_rank(flying.state.level_index))
 	return lists.escape_rows(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim),
 		rescue_rank(flying.state.level_index))
@@ -126,6 +126,14 @@ static func miners_by_ship(sim: Sim) -> Array[int]:
 	var out: Array[int] = []
 	for ship: int in sim.ships.size():
 		out.append(sim.rescue.carried_by(ship) if sim.rescue != null and sim.ships[ship].escaped else 0)
+	return out
+
+
+## Copies of what each ship of `sim` took (`ShipState.taken`), in ship order.
+static func taken_by_ship(sim: Sim) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for ship: ShipState in sim.ships:
+		out.append(ship.taken.duplicate())
 	return out
 
 

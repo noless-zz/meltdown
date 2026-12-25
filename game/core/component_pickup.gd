@@ -138,14 +138,11 @@ static func collect(sim: Sim, from: Array[Vector3]) -> void:
 	sim.components = kept
 
 
-## Adds `count` of `kind` to what ship `ship` took (`Sim.collected_by`).
+## Adds `count` of `kind` to what ship `ship` took (`ShipState.taken`).
 static func credit(sim: Sim, ship: int, kind: String, count: int) -> void:
-	if ship < 0:
-		return
-	while sim.collected_by.size() <= ship:
-		sim.collected_by.append({})
-	var taken: Dictionary = sim.collected_by[ship]
-	taken[kind] = int(taken.get(kind, 0)) + count
+	if ship >= 0 and ship < sim.ships.size():
+		var taken: Dictionary[String, int] = sim.ships[ship].taken
+		taken[kind] = taken.get(kind, 0) + count
 
 
 ## Gives `ship` back `amount` hull points, never above its maximum and never

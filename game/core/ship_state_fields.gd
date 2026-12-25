@@ -122,3 +122,7 @@ var headlight_on: bool = true
 var headlight_was_held: bool = false
 
 const MIN_WALL_RESTITUTION: float = 0.05
+## The components this ship took on the level, by kind (#3017), beside the
+## sim's shared `collected`, so the escape screen can say who brought out what.
+## Out of `ShipState.state_hash`, which the sim's `collected` already covers.
+var taken: Dictionary[String, int] = {}
