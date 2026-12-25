@@ -46,9 +46,11 @@ var update_progress: UpdateProgress = null
 var check_shown: bool = false
 ## The last check's answer after that row's label; "" before any.
 var check_words: String = ""
-## Whether the Return to base row shows (a run flies) and is armed: its first
+## Whether the Return to base row shows (a run or a co-op level flies) and is armed: its first
 ## press arms it, the second returns `RETURN`, moving or reopening disarms (#1246).
+## `return_ask` is what the armed row asks in co-op (#3001); "" for the solo words.
 var run_shown: bool = false
+var return_ask: String = ""
 var return_armed: bool = false
 ## Whether the Test checklist row shows: a checklist is attached (#1325).
 var checklist_shown: bool = false
@@ -171,15 +173,19 @@ func is_shown(index: int) -> bool:
 
 
 ## Shows or hides the Return to base row, disarmed; the highlight leaves it when hidden.
-func set_run(shown: bool) -> void:
+## `ask` replaces what the armed row reads (`return_ask`).
+func set_run(shown: bool, ask: String = "") -> void:
 	run_shown = shown
+	return_ask = ask
 	return_armed = false
 	rows.leave_hidden()
 
 
 ## The words the Return to base row shows: its label, or the confirm text once armed.
 func return_text(label: String) -> String:
-	return spec.confirm_return_text if return_armed else label
+	if not return_armed:
+		return label
+	return return_ask if return_ask != "" else spec.confirm_return_text
 
 
 ## Names the waiting build, or hides the update entry with "". A hidden

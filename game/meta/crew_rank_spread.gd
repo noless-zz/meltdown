@@ -19,7 +19,7 @@ const ROLE_SALT: String = "crew_role_spread"
 
 ## True when `profile`'s crew was saved before ranks existed.
 static func needed(profile: Profile) -> bool:
-	return profile.version < Profile.VERSION
+	return profile.version <= Profile.RANKLESS_VERSION
 
 
 ## Deals ranks and roles to `profile`'s crew once. Does nothing to a profile

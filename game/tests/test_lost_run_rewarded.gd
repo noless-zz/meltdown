@@ -58,7 +58,9 @@ func _joined() -> Array[Dictionary]:
 ## Escape level 1, lose level 2, as the end screen's restart presses would.
 ## Returns the run, or null with `problems` filled when a step went wrong.
 func _escape_then_lose(path: String, problems: Array[String]) -> RunWiring:
-	var run: RunWiring = _wiring(ProfileStore.new(path))
+	var store: ProfileStore = ProfileStore.new(path)
+	store.draw_seed = func() -> int: return 5  # Each new profile draws its own (#3003).
+	var run: RunWiring = _wiring(store)
 	if run.error != "" or run.state.level_index != 0:
 		problems.append("the run did not start on level 1: '%s'" % run.error)
 		return null
