@@ -33,8 +33,10 @@ class DrawnClient:
 		_after = sim().ships[client.sim.ships.size() - 1].position
 
 	func tick() -> bool:
+		if others.ships.is_empty():
+			others.take(client.sim, client.own_ship, client.heads)
 		_before = sim().ships[client.own_ship].position
-		return client.tick_local()
+		return fly_tick()
 
 	## One frame of one tick; false when it could not be flown.
 	func fly() -> bool:

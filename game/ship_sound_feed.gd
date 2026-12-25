@@ -13,8 +13,8 @@ extends RefCounted
 ## In hosted co-op the drawn sim is this pilot's prediction, whose other ships
 ## are guesses (decision record 0016). So the other ships' body events
 ## (`NetOthers.BODY_KINDS`) are heard from the agreed sim instead
-## (`NetOthers.take_heard`), a round trip late but once and where they
-## happened; every other event is heard as the session reports it.
+## (`NetOthers.take_heard`), a round trip late but once, at the ship
+## as it is drawn; every other event is heard as the session reports it.
 ##
 ## It sits beside `main.gd` because it reads the `net/` session; it hands the
 ## view copies and writes nothing back (MP-2).

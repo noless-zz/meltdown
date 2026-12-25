@@ -1,0 +1,10 @@
+{
+	"take_seconds": 0.3,
+	"max_step_m": 0.3,
+	"near_m": 8.0,
+	"near_seconds": 0.1,
+	"near_step_m": 1.0,
+	"max_turn_deg": 6.0,
+	"at_once_m": 8.0,
+	"wall_margin_m": 0.9
+}
