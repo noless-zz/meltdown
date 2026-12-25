@@ -251,7 +251,7 @@ static func _host() -> CoopFlight:
 
 
 static func _joiner() -> CoopFlight:
-	return CoopFlight.joining(CoopLaunch.new(RUN_SEED, RunWiring.new(RUN_SEED).state.current_level_seed(), []),
+	return CoopFlight.joining(CoopLaunch.new(RUN_SEED, RunWiring.new(RUN_SEED).state.current_level_seed(), [], 3),
 		"127.0.0.1", [])
 
 

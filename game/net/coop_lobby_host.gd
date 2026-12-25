@@ -121,9 +121,9 @@ func set_ready(ready: bool) -> void:
 
 
 ## Starts the run once everyone is ready and sends it to every joiner, with
-## the port the host's game listens on; null with `lobby.refusal` set otherwise.
-func launch(run_seed: int, level_seed: int, game_port: int = 0) -> CoopLaunch:
-	var launched: CoopLaunch = lobby.launch(run_seed, level_seed)
+## the port the host's game listens on and the run's `levels`; null with `lobby.refusal` set otherwise.
+func launch(run_seed: int, level_seed: int, game_port: int = 0, levels: int = 0) -> CoopLaunch:
+	var launched: CoopLaunch = lobby.launch(run_seed, level_seed, levels)
 	if launched != null:
 		launched.game_port = game_port
 		_launch_sent.clear()

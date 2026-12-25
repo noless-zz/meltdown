@@ -83,8 +83,8 @@
 				},
 				{
 					"id": "crew_station_sign",
-					"do": "From the seat, with miners in the tavern, find the Crew station; then open it.",
-					"look_for": "Its sign is found at once, above the crowd; the station's first line says what it holds, before any list.",
+					"do": "From the seat, find the Crew sign over the tavern door. Inside, its board is on the wall to the left: read it, then open it.",
+					"look_for": "The board shows each role, its count and what it gives with nothing pressed; it reads easily from its place, and miners keep clear of you there.",
 					"remarks": ["unclear", "too small", "looks wrong", "broken"]
 				},
 				{

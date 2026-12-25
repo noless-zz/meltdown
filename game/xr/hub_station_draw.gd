@@ -25,6 +25,22 @@ static func draw(views: Dictionary[String, Node3D], screen: HubStationScreen, id
 		view.call("show_drawing", drawing, screen.shown_rows(), first, face)
 
 
+## Draws station `id`, not in use, as its board at rest when its screen stays
+## open and hub text `hub` has one (#3065); false, drawing nothing, otherwise.
+static func at_rest(views: Dictionary[String, Node3D], screen: HubStationScreen, id: String, title: String,
+		highlighted: bool, hub: Object, template: Dictionary, icons: HubIcons, look: Dictionary) -> bool:
+	var drawing: Dictionary = hub.call("rest_drawing", id) if screen.stays_open and hub.has_method("rest_drawing") else {}
+	if drawing.is_empty():
+		return false
+	screen.text_floor_m = float(drawing.get("text_floor_m", -INF))
+	var face: Vector2 = HubStationList.lay_rows(screen, drawing, template)
+	screen.show_at_rest(title, highlighted)
+	if str(drawing.get("opening", "")) != "":
+		screen.show_heading(drawing["opening"])
+	draw(views, screen, id, 0, drawing, face, template, icons, look)
+	return true
+
+
 ## The rows the station's screen writes with `drawing`: none while a card says
 ## the selected one, as the Fitting Bay's does ("quiet_rows", #3039) and the
 ## crew's figures' (`HubCrewPicture`, #1557); else `rows` as they are.

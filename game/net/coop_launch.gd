@@ -2,8 +2,8 @@ class_name CoopLaunch
 extends RefCounted
 
 ## What the host sends every client when a co-op run starts (#2296): the run
-## seed, the level's seed and every player's fitted ship, in ship order. Each
-## peer builds the same starting header from it with `header`.
+## seed, the level's seed, how many levels the run has (#2996) and every
+## player's fitted ship, in ship order. Each peer builds the same starting header from it with `header`.
 
 var run_seed: int = 0
 var level_seed: int = 0
@@ -12,12 +12,15 @@ var ships: Array[String] = []
 ## The port the host's game listens on (#2297 part 4): each joiner's
 ## `NetClient` connects there, at the address it reached the lobby on.
 var game_port: int = 0
+## The levels of the team's run, the host's count (RUN-1); 0 for a level outside a run.
+var levels: int = 0
 
 
-func _init(p_run_seed: int = 0, p_level_seed: int = 0, p_ships: Array[String] = []) -> void:
+func _init(p_run_seed: int = 0, p_level_seed: int = 0, p_ships: Array[String] = [], p_levels: int = 0) -> void:
 	run_seed = p_run_seed
 	level_seed = p_level_seed
 	ships = p_ships.duplicate()
+	levels = p_levels
 
 
 ## The run's header: `source`, the one-ship header of the level built from

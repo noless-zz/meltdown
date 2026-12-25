@@ -11,9 +11,12 @@ extends RefCounted
 ## Starts `run` with seed `run_seed` from its first level through the shaft
 ## `first` ("" lets the run seed pick one; a kind not offered is logged and the
 ## seeded pick flown). False, with `run.error` set and no run, when the run
-## file is rejected. `counted` false leaves the statistics alone (#1920).
-static func start(run: RunWiring, run_seed: int, first: String, counted: bool) -> bool:
-	var plan: RunPlan = RunPlan.build(run_seed, run.run_text, run.profile.stats.runs_won if run.profile != null else 0)
+## file is rejected. `counted` false leaves the statistics alone (#1920). A co-op
+## run's launch names its `levels` (#2996); 0 takes them from the profile.
+static func start(run: RunWiring, run_seed: int, first: String, counted: bool, levels: int = 0) -> bool:
+	var finished: int = run.profile.stats.runs_won if run.profile != null else 0
+	var plan: RunPlan = RunPlan.build_saved(run_seed, run.run_text, levels) if levels > 0 \
+		else RunPlan.build(run_seed, run.run_text, finished)
 	if plan.error != "":
 		run.error = "%s rejected: %s" % [RunWiring.RUN_FILE, plan.error]
 		print("%s: %s" % [RunWiring.LOG_PREFIX, run.error])

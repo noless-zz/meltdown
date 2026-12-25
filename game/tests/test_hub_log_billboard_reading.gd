@@ -26,8 +26,9 @@ func test_the_smallest_letters_read_from_the_seat_and_every_place_preset_1_reach
 			result = "the places do not cover the stations: %s" % places.error
 		var eyes: Dictionary[String, Vector3] = HubLogBillboardReading.eyes(places)
 		for id: String in stations.ids:
-			if result == "" and not eyes.has(id):
-				result = "the measure skips the %s place preset 1 hops to" % id
+			var inside: bool = str(places.places[places.index_of(id)]["room"]) == HubRoomFloor.MAIN
+			if result == "" and eyes.has(id) != inside:  # The tavern's board is in another room (#3065).
+				result = "the measure %s the %s place" % ["skips" if inside else "asks for", id]
 		var table: Dictionary = HubLogBillboardReading.table(stations.billboard, room, places)
 		for name: String in table:
 			var worst: Dictionary = table[name]

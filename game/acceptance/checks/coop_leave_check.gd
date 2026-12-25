@@ -9,7 +9,8 @@ extends RefCounted
 ##
 ## After the replay a host and a joiner (`AcceptanceCoopRunPair`) fly the team's
 ## run in-process and the scene takes the joiner's seat. The menu button, the
-## stick and A choose the row; the armed row must say that this leaves the team
+## stick and A choose the row, which no row that flies alone may stand beside
+## (#3002: Level, Restart level, Flight test); the armed row must say that this leaves the team
 ## (one screenshot), and the second press must open the base with the reason and
 ## Rejoin on the Co-op station, the solo run as it was, no loss recorded, and the
 ## host flying on with the pilot marked as dropped. No profile or fitting is
@@ -76,6 +77,11 @@ static func _leave(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCo
 	MENU_CHECK.tap(main)
 	if not menu.is_open() or not _to_row(main, menu.menu.model):
 		return "the menu shows no Return to base in the co-op level"
+	var listed: Array = menu.menu.model.rows.rows().map(func(row: int) -> String:
+		return "back" if row < 0 else str(menu.menu.model.spec.entries[row]["kind"]))
+	measurements["mine_rows"] = listed
+	if listed != ["back", DevMenuSpec.KIND_RETURN]:
+		return "the Mine section lists %s in the co-op level" % [listed]
 	_press(main, {"buttons": {MENU_CHECK.A: true}})
 	var asked: String = menu.menu.model.return_text("")
 	measurements["asked"] = asked

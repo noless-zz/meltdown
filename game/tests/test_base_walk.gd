@@ -76,7 +76,7 @@ func test_the_pilot_walks_through_the_doorway_into_the_tavern() -> String:
 
 func test_props_and_consoles_stop_the_pilot() -> String:
 	var walk: BaseWalk = _walk()
-	for id: String in ["tavern_bar", "tavern_table_post_1", "console_crew"]:
+	for id: String in ["tavern_bar", "tavern_table_post_1", "console_craft"]:
 		if not walk.floor_.block_ids.has(id):
 			return "%s does not stop the pilot" % id
 	for id: String in ["mark_shaft_stop", "beam_near", "tavern_doorway", "cable_floor"]:

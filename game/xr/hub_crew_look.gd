@@ -16,7 +16,7 @@ extends RefCounted
 ## - `figure_icon_m`: the benefit's attribute icon.
 ## - `caption_font_size`: the count and the benefit number, in the screen's
 ##   `pixel_size`; no caption may be taller than the icon it describes.
-## - `min_icon_deg`: the least angle a role icon must subtend from the seat
+## - `min_icon_deg`: the least angle a role icon must subtend from the eye
 ##   with the station in use.
 
 const DEFAULT_FILE: String = "res://xr/hub_crew.json"

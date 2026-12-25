@@ -6,8 +6,8 @@ extends RefCounted
 
 const FRAME: float = 1.0 / 72.0
 const ROLES: Array[String] = ["surveyor", "shield_tech", "cargo_rigger", "reactor_hand"]
-## The place preset 1 hops to at the tavern's doorway.
-const DOORWAY_PLACE: String = "crew"
+## Before the doorway in the main room, facing it: the Crew's place until #3065.
+const BY_THE_DOORWAY: Vector3 = Vector3(-2.25, 0.0, 1.3)
 
 var _room: HubRoom = null
 var _stories: HubStories = null
@@ -43,8 +43,7 @@ func _rest(eye: Transform3D, aim: Variant, seconds: float = 1.0) -> void:
 
 
 func _doorway_eye() -> Transform3D:
-	var places: HubPlaces = HubPlaces.load_for(_room.spec)
-	return places.eye(places.index_of(DOORWAY_PLACE))
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), BY_THE_DOORWAY)
 
 
 ## The hand of a pilot whose eye is at `eye`.
@@ -97,7 +96,7 @@ func test_the_shipped_look_is_read_and_a_fault_is_named() -> String:
 	return ""
 
 
-func test_from_the_doorway_place_pointing_shows_that_miners_own_story() -> String:
+func test_from_the_doorway_pointing_shows_that_miners_own_story() -> String:
 	_make(4)
 	var eye: Transform3D = _doorway_eye()
 	var expected: Array[String] = CrewStories.shipped(_roles()).of_crew(_profile)

@@ -18,7 +18,8 @@ extends RefCounted
 ## the view stays dark, and the restart is answered when a shaft is confirmed.
 ##
 ## In a run the screen lists what the level banks on the press and the miners
-## brought out, from copies of the sim's counts (#1376, MP-2); when the press
+## brought out, from copies of the sim's counts (#1376, MP-2); in co-op, after
+## the team's banked row, what each pilot took and brought out (#3017). When the press
 ## ends the run (its last level won) the prompt names the base, as
 ## `DestroyedWiring` tells it through `to_base`.
 
@@ -101,6 +102,9 @@ func banked_lists(session: LocalSession) -> String:
 	var flying: RunWiring = flown()
 	if flying == null or flying.state == null:
 		return ""
+	if _by_pilot(session):
+		return lists.pilot_text(session.sim.collected.duplicate(), taken_by_ship(session.sim),
+			miners_by_ship(session.sim), session.own_ship)
 	return lists.escape_text(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim))
 
 
@@ -109,8 +113,33 @@ func banked_rows(session: LocalSession) -> Array[Dictionary]:
 	var flying: RunWiring = flown()
 	if flying == null or flying.state == null:
 		return []
+	if _by_pilot(session):
+		return lists.pilot_rows(session.sim.collected.duplicate(), taken_by_ship(session.sim),
+			miners_by_ship(session.sim), session.own_ship, rescue_rank(flying.state.level_index))
 	return lists.escape_rows(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim),
 		rescue_rank(flying.state.level_index))
+
+
+## The miners each ship of `sim` brought out, in ship order: what it carries
+## if it escaped, else none (`MinerRescue.counted` adds these up).
+static func miners_by_ship(sim: Sim) -> Array[int]:
+	var out: Array[int] = []
+	for ship: int in sim.ships.size():
+		out.append(sim.rescue.carried_by(ship) if sim.rescue != null and sim.ships[ship].escaped else 0)
+	return out
+
+
+## Copies of what each ship of `sim` took (`ShipState.taken`), in ship order.
+static func taken_by_ship(sim: Sim) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for ship: ShipState in sim.ships:
+		out.append(ship.taken.duplicate())
+	return out
+
+
+## Whether `session`'s escape is listed by pilot: a co-op level with two or more ships.
+func _by_pilot(session: LocalSession) -> bool:
+	return in_coop and session.sim.ships.size() > 1
 
 
 ## The rank `CrewRoster` gives a miner brought out of level `level_index` (from

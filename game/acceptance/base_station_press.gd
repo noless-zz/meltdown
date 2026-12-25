@@ -86,7 +86,7 @@ static func settled(moment: String, hub: HubWiring, station: String) -> bool:
 			return screen.focus() >= 1.0
 		BaseStationFrames.CLOSE:
 			# Still in use after a page flipped back or a step back to the ship: press again (#1863).
-			return hub.stations.in_use != "" or screen.focus() <= 0.0
+			return hub.stations.in_use != "" or screen.focus() <= 0.0 or screen.stays_open
 		BaseStationFrames.BUILD:
 			var view: HubTreeView = hub.stations.tree_view(station)
 			return view == null or not view.moment.running()
