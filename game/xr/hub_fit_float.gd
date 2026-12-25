@@ -130,6 +130,7 @@ static func place(index: int, count: int, eye: Vector3, pin: Vector3, metre: flo
 	var to_pin: Vector3 = pin - eye
 	var flat: Vector3 = Vector3(to_pin.x, 0.0, to_pin.z).normalized()
 	var pitch: float = rad_to_deg(asin(clampf(to_pin.normalized().y, -1.0, 1.0)))
+	@warning_ignore("integer_division")
 	var row: int = index / COLUMNS
 	var in_row: int = mini(COLUMNS, count - row * COLUMNS)
 	var across: float = (float(index % COLUMNS) - float(in_row - 1) * 0.5) * STEP_DEG.x
