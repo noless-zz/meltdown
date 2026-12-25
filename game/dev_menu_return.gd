@@ -2,12 +2,17 @@ class_name DevMenuReturn
 extends DevMenuEntry
 
 ## The menu's "Return to base" row (#1246, RUN-1, CRW-2, CMF-8): shown only
-## while a run's level flies (`RunAbandon.flying_run`). The confirm step lives
+## while a run's level flies (`RunAbandon.flying_run`) or a co-op level does
+## (`RunAbandon.coop_to_leave`, #3001). The confirm step lives
 ## in `DevMenuModel`: the first press arms the row, which then reads
 ## `confirm_return_text`, and only a second press returns `RETURN`. Choosing it
 ## closes the menu and fades the view out on the steady clock, as the Restart
 ## entry does; on the black frame `RunAbandon.abandon` ends the run as a lost
 ## ship and opens the hub, which keeps the view dark until its launch.
+##
+## In co-op the armed row says what the press does: a joiner leaves the team, a
+## host ends the game for everyone. It also shows on the lost screen, where a
+## pilot waits while the team flies on and has no other way home.
 
 const FADE_SECONDS: float = DevMenuRestart.FADE_SECONDS
 const LOG_PREFIX: String = DevMenuRestart.LOG_PREFIX
@@ -21,6 +26,8 @@ var destroyed: DestroyedWiring = null
 var restart: Callable = Callable()
 
 var _pending: bool = false
+## The co-op level the pending return leaves; null when it abandons a solo run.
+var _flight: CoopFlight = null
 ## When the fade began on the steady clock; < 0 before its first frame.
 var _fade_from: float = -1.0
 
@@ -40,15 +47,20 @@ func wire(p_level_start: LevelStart, p_restart: Callable, p_destroyed: Destroyed
 	hub = hub_open.get_object() as HubWiring if hub_open.is_valid() else null
 
 
-## Before the menu opens: the row shows only while a run's level flies.
+## Before the menu opens: the row shows only while a run's or a co-op level flies.
 func show_on(model: DevMenuModel) -> void:
-	model.set_run(RunAbandon.flying_run(level_start))
+	var flight: CoopFlight = RunAbandon.coop_to_leave(level_start)
+	if flight != null:
+		model.set_run(true, model.spec.confirm_end_game_text if flight.is_host() else model.spec.confirm_leave_team_text)
+		return
+	model.set_run(model.place != DevMenuPlaces.END and RunAbandon.flying_run(level_start))
 
 
 func choose(_result: String) -> void:
-	if not RunAbandon.flying_run(level_start):
+	_flight = RunAbandon.coop_to_leave(level_start)
+	if _flight == null and not RunAbandon.flying_run(level_start):
 		return
-	print("%s abandons the run" % LOG_PREFIX)
+	print("%s %s" % [LOG_PREFIX, "abandons the run" if _flight == null else "leaves the co-op game"])
 	_pending = true
 	_fade_from = -1.0  # Started on the next `advance`, on its clock.
 
@@ -58,7 +70,7 @@ func pending() -> bool:
 	return _pending
 
 
-## Once a frame: fades out and abandons on the black frame. The hub then
+## Once a frame: fades out and abandons, or leaves, on the black frame. The hub then
 ## holds the view dark, so this fade ends at once.
 func advance(now: float) -> void:
 	if not _pending:
@@ -71,6 +83,11 @@ func advance(now: float) -> void:
 		return
 	_pending = false
 	_fade_from = -1.0
-	if not RunAbandon.abandon(level_start, hub, destroyed, restart):
+	var leaving: CoopFlight = _flight
+	_flight = null
+	if leaving != null:  # Never the solo run, even if the co-op level ended during the fade.
+		if not RunAbandon.leave_coop(level_start, leaving):
+			print("%s: the co-op level had already ended" % LOG_PREFIX)
+	elif not RunAbandon.abandon(level_start, hub, destroyed, restart):
 		print("%s: no run to abandon any more" % LOG_PREFIX)
 	alpha = 0.0
