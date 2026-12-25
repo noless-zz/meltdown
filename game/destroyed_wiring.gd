@@ -15,6 +15,8 @@ extends RefCounted
 ## In a run the screen lists what earlier escapes kept and what this level
 ## lost, from copies (#1376, RUN-7, MP-2). When the press ends the run and
 ## opens the base (`HubOpening.ends_run`), both end screens' prompts say so.
+## In a co-op level both read the team's run, not the solo run that waits at the
+## base (#2999, `EscapeEndWiring.flown`, `coop_ends_run`).
 ##
 ## In co-op a lost pilot stays with the team while the level goes on (#2998,
 ## COOP-4, `PodWait`): the screen says that the escape pod waits for a tow, or,
@@ -131,13 +133,15 @@ func update(session: LocalSession, delta_seconds: float, recentre: HeadRecentre,
 
 ## True when the restart press after `session` ends the run and opens the base.
 func ends_run(session: LocalSession) -> bool:
+	if escape.in_coop:
+		return escape.coop_ends_run(session)
 	return level_start != null and HubOpening.ends_run(level_start, session)
 
 
-## What earlier escapes kept and this level lost, from copies of the run's
-## banked counts and `session`'s; "" outside a run.
+## What earlier escapes kept and this level lost, from copies of the flown
+## run's banked counts (the team's in co-op) and `session`'s; "" outside a run.
 func lost_lists(session: LocalSession) -> String:
-	var run: RunWiring = escape.run
+	var run: RunWiring = escape.flown()
 	if run == null or run.state == null:
 		return ""
 	return escape.lists.destroyed_text(run.state.banked.duplicate(), session.sim.collected.duplicate(),
@@ -146,7 +150,7 @@ func lost_lists(session: LocalSession) -> String:
 
 ## `lost_lists` as the screen's icon rows (#1810); empty outside a run.
 func lost_rows(session: LocalSession) -> Array[Dictionary]:
-	var run: RunWiring = escape.run
+	var run: RunWiring = escape.flown()
 	if run == null or run.state == null:
 		return []
 	return escape.lists.destroyed_rows(run.state.banked.duplicate(), session.sim.collected.duplicate(),
