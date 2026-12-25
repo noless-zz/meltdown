@@ -204,6 +204,8 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 		_relay_head(peer, ship, message)
 	if message["type"] == NetSessionMessages.TYPE_SHAFT_PICK and ship >= 0:
 		shaft_picks.append({"ship": ship, "level_index": message["level_index"], "kind": message["kind"]})
+	if message["type"] == NetSessionMessages.TYPE_RESYNC and ship >= 0:
+		door.send_state(peer)  # Only to a player in the game: it is large (#2931).
 	if message["type"] != NetMessages.TYPE_INPUT:
 		return
 	var tick: int = message["tick"]

@@ -168,11 +168,11 @@ func test_a_client_whose_sim_differs_reports_a_desync_with_the_tick() -> String:
 	var client: NetClient = NetClient.new(wrong, TurningPilot.new())
 	var problem: String = _connect(host, client, clients)
 	if problem.is_empty() and not _run_until(host, clients, func() -> bool:
-			return client.sim.tick >= NetHost.HASH_INTERVAL * 2):
-		problem = "120 ticks did not finish in time"
+			return not client.desyncs.is_empty()):
+		problem = "no difference was reported in time"
 	if problem.is_empty():
-		if client.desyncs.size() != 2 or client.hash_checks != 0:
-			problem = "expected 2 desyncs and no matches, got %s and %d" % [client.desyncs, client.hash_checks]
+		if client.desyncs.size() != 1 or client.hash_checks != 0:
+			problem = "expected 1 desync and no matches, got %s and %d" % [client.desyncs, client.hash_checks]
 		elif client.desyncs[0]["tick"] != NetHost.HASH_INTERVAL:
 			problem = "first desync reported at tick %s, expected %d" % [
 					client.desyncs[0]["tick"], NetHost.HASH_INTERVAL]

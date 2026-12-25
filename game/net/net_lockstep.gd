@@ -4,7 +4,8 @@ extends RefCounted
 ## A client's copy of the agreed game: a `Sim` stepped only with the inputs the
 ## host says it applied, never a tick ahead of them (MP-2). Each state hash the
 ## host sends is compared with this sim's at the same tick (#2286), and after a
-## rejoin the sim is replaced by the agreed state the host sends (#2303).
+## rejoin or a difference the sim is replaced by the agreed state the host sends
+## (#2303, #2931).
 
 ## The agreed sim. It trails the host by the round trip.
 var sim: Sim
@@ -68,4 +69,5 @@ func take_state(tick: int, state: PackedByteArray) -> String:
 	if not problem.is_empty() or sim.tick != tick:
 		return "the host's state for tick %d could not be read: %s" % [tick, problem]
 	hashes.clear_waiting()
+	_relayed.forget_before(tick)
 	return ""

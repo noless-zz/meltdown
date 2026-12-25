@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## welcome, host to client: type, ship (u8), rejoin token (u32).
 ## rejoin, client to host right after its hello: type, ship (u8), token (u32).
-## state, host to a rejoined client: type, tick (u32), `SimWire` bytes.
+## state, host to a rejoined client or one that asked with a resync: type, tick (u32), `SimWire` bytes.
 ## ship_lost, host to clients, before that tick's inputs: type, tick (u32), ship (u8).
 ## head, client to host and host to the others, unreliable (#2305): type, ship
 ## (u8), sequence (u32), direction in the ship's frame (3 x s16, `NetHeads`),
@@ -19,6 +19,8 @@ extends RefCounted
 ## (length u8, UTF-8).
 ## shaft_pick, client to host (#2700, decision record 0019): type, level index the
 ## pick is for (u8), the shaft's kind (length u8, UTF-8).
+## resync, client to host when its state hash differs (#2931): type alone. The
+## host answers with a state.
 
 const TYPE_WELCOME: int = 4
 const TYPE_REJOIN: int = 5
@@ -27,11 +29,13 @@ const TYPE_SHIP_LOST: int = 7
 const TYPE_HEAD: int = 8
 const TYPE_NEXT: int = 11
 const TYPE_SHAFT_PICK: int = 12
+const TYPE_RESYNC: int = 13
 
 const WELCOME_SIZE: int = 6
 const REJOIN_SIZE: int = 6
 const STATE_HEADER_SIZE: int = 5
 const SHIP_LOST_SIZE: int = 6
+const RESYNC_SIZE: int = 1
 const HEAD_SIZE: int = 13
 const HEAD_MAP_HELD: int = 1
 ## The pilot's headset is off (#2394, PLT-7). A spare bit of the same flags
@@ -64,6 +68,10 @@ static func encode_state(tick: int, state: PackedByteArray) -> PackedByteArray:
 	bytes.encode_u32(1, tick)
 	bytes.append_array(state)
 	return bytes
+
+
+static func encode_resync() -> PackedByteArray:
+	return PackedByteArray([TYPE_RESYNC])
 
 
 static func encode_ship_lost(tick: int, ship: int) -> PackedByteArray:
@@ -118,7 +126,7 @@ static func encode_next(level_index: int, kind: String, level_seed: int, port: i
 ## welcome and rejoin: `type`, `ship`, `token`. state: `type`, `tick`,
 ## `state`. ship_lost: `type`, `tick`, `ship`. head: `type`, `ship`, `sequence`,
 ## `direction` (a unit `Vector3`), `map_held`. next: `type`, `level_index`,
-## `kind`, `level_seed`, `port`, `picker`. Otherwise `error`.
+## `kind`, `level_seed`, `port`, `picker`. resync: `type`. Otherwise `error`.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	var type: int = bytes.decode_u8(0)
 	match type:
@@ -154,6 +162,9 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			return _decode_next(bytes)
 		TYPE_SHAFT_PICK:
 			return _decode_shaft_pick(bytes)
+		TYPE_RESYNC:
+			var size_error: String = NetMessages._size_error("resync", bytes.size(), RESYNC_SIZE)
+			return {"type": type} if size_error.is_empty() else {"error": size_error}
 	return {"error": "unknown message type %d" % type}
 
 

@@ -42,11 +42,12 @@ extends RefCounted
 ## Protocol 16 changed no layout: in a run's next level a player takes their ship
 ## with a rejoin (#2957), which an older host would leave unanswered. Protocol 17
 ## added the ship whose pick was taken to the next-level message (#2921).
+## Protocol 18 added a client's request for the host's state (#2931).
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 17
+const PROTOCOL_VERSION: int = 18
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
@@ -181,7 +182,7 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 		NetSessionMessages.TYPE_WELCOME, NetSessionMessages.TYPE_REJOIN, \
 				NetSessionMessages.TYPE_STATE, NetSessionMessages.TYPE_SHIP_LOST, \
 				NetSessionMessages.TYPE_HEAD, NetSessionMessages.TYPE_NEXT, \
-				NetSessionMessages.TYPE_SHAFT_PICK:
+				NetSessionMessages.TYPE_SHAFT_PICK, NetSessionMessages.TYPE_RESYNC:
 			return NetSessionMessages.decode(bytes)
 	return _error("unknown message type %d" % type)
 
