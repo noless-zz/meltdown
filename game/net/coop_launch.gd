@@ -32,8 +32,9 @@ func header(source: Replay, problem: Array[String] = []) -> Replay:
 	# Every ship brings its own weapons, so none come from the shared loadout:
 	# an unarmed fitting then starts unarmed on every peer and in the replay.
 	copy.loadout = null
+	var modules: Array[String] = SpawnLoader.module_ids(ShipLoadout.MODULE_DIRS)
 	for index: int in ships.size():
-		var reason: String = ReplayShipLines.read_ship(copy, index, ships[index])
+		var reason: String = ReplayShipLines.read_ship(copy, index, ships[index], modules)
 		if reason != "":
 			problem.append("ship %d was refused: %s" % [index, reason])
 			return null

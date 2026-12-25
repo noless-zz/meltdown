@@ -233,7 +233,24 @@ func _fly_coop(world: Node3D, input: ShipInputSource) -> LocalSession:
 		print("%s flying alone: %s" % [CoopFlight.LOG_PREFIX, problem])
 	else:
 		coop_flown = flight
+		flight.coop.welcomed = hand_coop_loadout
+		hand_coop_loadout()
 	return session
+
+
+## Hands `comfort` the modules of the ship this pilot flies in the co-op game
+## (CMB-8, #2994), in place of the plain ship's that `session_for` handed. A
+## joiner learns which ship is theirs from the host's welcome, so this runs again
+## then (`HostedCoop.welcomed`); until it, no module counts. Only read (MP-2).
+func hand_coop_loadout() -> void:
+	if comfort == null or coop_flown == null or coop_flown.coop == null:
+		return
+	var client: NetClient = coop_flown.coop.client
+	var fitted: ShipLoadout = ShipLoadout.new()
+	if client.own_ship >= 0:
+		fitted.utility_ids = client.sim.ships[client.own_ship].utility_slots.filter(
+			func(id: String) -> bool: return id != "")
+	comfort.set_loadout(fitted)
 
 
 ## The seed digits and level name the status panel names `p_source` by
