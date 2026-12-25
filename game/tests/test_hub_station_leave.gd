@@ -2,8 +2,8 @@ extends RefCounted
 
 ## Leaving a home base station with B or the other hand's trigger, the mirror
 ## of entering it with A or the pointing trigger (#2528, part 3 of #2519;
-## CRW-2, PLT-5, DEV-7). One press leaves at once, as stick left all the way
-## out does, the Fitting Bay from any depth included; with no station in use
+## CRW-2, PLT-5, DEV-7). One press leaves, as stick left does; with a pin chosen
+## at the Fitting Bay it goes back to the pins first (#3039); with no station in use
 ## it does nothing. Left-handed, Y and the right trigger leave instead. Leaving
 ## writes no profile, fitting or simulation state (MP-2, ARC-3).
 
@@ -63,7 +63,7 @@ func test_one_leave_press_ends_where_stick_left_does() -> String:
 	return problem
 
 
-func test_the_bay_is_left_at_once_from_a_slot() -> String:
+func test_the_bay_goes_back_to_the_pins_then_is_left() -> String:
 	var hub: HubText = Stations._hub(Stations._rich_profile())
 	var stations: HubStations = Stations._open(hub)
 	var problem: String = ""
@@ -76,8 +76,13 @@ func test_the_bay_is_left_at_once_from_a_slot() -> String:
 		problem = "A on the bay's slot row did not choose a slot"
 	else:
 		Stations._tap(stations, HubStickRepeat.LEAVE)
-		if stations.in_use != "":
-			problem = "one leave press inside a slot left the bay at '%s', not out of it" % stations.in_use
+		if stations.in_use != "fit" or str(stations.hub.get("fit_slot")) != "":
+			problem = "one leave press at a pin went to '%s' on '%s'" % [stations.in_use, stations.hub.get("fit_slot")]
+		Stations._tap(stations, HubStickRepeat.LEAVE)
+		if problem == "" and stations.in_use != "":
+			problem = "a second leave press stayed at '%s'" % stations.in_use
+		elif problem != "":
+			pass
 		elif stations.highlighted_id() != "fit":
 			problem = "leaving the bay highlighted %s" % stations.highlighted_id()
 		else:

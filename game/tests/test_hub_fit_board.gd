@@ -62,10 +62,11 @@ func test_the_section_is_read_and_every_bad_key_named() -> String:
 	return ""
 
 
-func test_a_summary_row_shows_the_summary_bars_in_place_of_the_ship() -> String:
+func test_the_summary_bars_show_beside_the_pins_and_a_summary_row_marks_its_own() -> String:
 	var hub: HubText = FitBay._built_hub()
-	if not hub.drawing()["board"].is_empty():
-		return "a slot row already draws bars"
+	var opening: Array = hub.drawing()["board"].get("items", [])
+	if opening.is_empty() or opening.any(func(item: Dictionary) -> bool: return item["selected"]):
+		return "on the first pin the bars are %s" % [opening]
 	if not _on_summary(hub, "max_shield"):
 		return "no summary row draws the shield's bar: %s" % [hub.lines()]
 	var board: Dictionary = hub.drawing()["board"]

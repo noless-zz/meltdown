@@ -1,6 +1,6 @@
 extends RefCounted
 
-## The Fitting Bay's item list and the Parts Locker on the one station
+## The Fitting Bay's item card and the Parts Locker on the one station
 ## template (#1669, part 2 of playtest #1641, CRW-2, CRF-4, ARC-4, DEV-1,
 ## decision record 0012): with a list on the template the station screen's
 ## rows wrap at the template's picture side, from the drawing's data with no
@@ -80,7 +80,7 @@ static func _lines(label: Label3D) -> int:
 	return roundi(size.y / font.get_height(label.font_size))
 
 
-func test_the_fitting_item_list_keeps_to_the_picture_side_with_the_items_card() -> String:
+func test_the_bays_card_keeps_to_its_box_and_says_the_item() -> String:
 	var opened: Array = _on_the_list()
 	var hub: HubText = opened[0]
 	var stations: HubStations = opened[1]
@@ -89,8 +89,8 @@ func test_the_fitting_item_list_keeps_to_the_picture_side_with_the_items_card() 
 	var result: String = HubListMeasure.problem(stations.screen(HubFitBay.STATION), view, HubStationTemplate.load_file())
 	var card: HubItemCardView = HubStationList.card_of(view)
 	var id: String = str(hub.selected().get("id", ""))
-	if result == "" and (id == "" or view.row_icons.is_empty()):
-		result = "the list highlights \"%s\" with %d row icons" % [id, view.row_icons.size()]
+	if result == "" and (id == "" or not HubListMeasure.rows(stations.screen(HubFitBay.STATION)).is_empty()):
+		result = "\"%s\" is selected and rows are written: %s" % [id, stations.texts()]
 	if result == "":
 		var shown: Array[String] = card.words()
 		var held: String = HubFitRows.fitted(hub.model, HubFitBay.slot_of(hub.model, SLOT))
@@ -103,9 +103,6 @@ func test_the_fitting_item_list_keeps_to_the_picture_side_with_the_items_card() 
 		Stations._tap(stations, DevMenuModel.DOWN)
 		if card.words()[0] == before and str(hub.selected().get("id", "")) != id:
 			result = "the card still reads %s on %s" % [before, hub.selected()]
-	Stations._tap(stations, DevMenuModel.LEFT)
-	if result == "" and (view.position.x != 0.0 or card.visible or not view.ship.visible):
-		result = "back on the ship the view stands at %.3f with the list card %s" % [view.position.x, card.visible]
 	Stations._free(stations)
 	return result
 
@@ -134,14 +131,14 @@ func test_the_parts_locker_keeps_to_the_picture_side_with_the_components_card() 
 	return result
 
 
-func test_every_selectable_thing_on_both_lists_meets_the_least_target_angle() -> String:
+func test_every_selectable_thing_on_the_locker_meets_the_least_target_angle() -> String:
 	var wanted: float = HubStationTemplate.load_file()["min_target_deg"]
 	var result: String = ""
-	for opened: Array in [_on_the_list(), _in_the_locker()]:
+	for opened: Array in [_in_the_locker()]:  # The bay's choices float round the pins (`test_hub_template_stations.gd`).
 		var stations: HubStations = opened[1]
 		var id: String = stations.in_use
 		stations.advance(HubStations.SETTLE_SECONDS)
-		var view: Node3D = stations.view(id) if id == HubFitBay.STATION else stations.tree_view(id)
+		var view: Node3D = stations.tree_view(id)
 		var least: float = HubListMeasure.least_target_deg(stations.screen(id), view, stations.get_parent())
 		if result == "" and (least < wanted or least == INF):
 			result = "on %s the smallest selectable thing reads %.2f°, the template asks %.2f°" % [id, least, wanted]

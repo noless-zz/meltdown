@@ -63,7 +63,7 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
-		if measured.get("fitted", "") != ",needle_gun" or not str(measured.get("primary", "")).ends_with(",needle_gun"):
+		if measured.get("fitted", "") != "needle_gun,needle_gun" or measured.get("primary", "") != "needle_gun,needle_gun":
 			problem = "the step measured %s" % measured
 	var check: GDScript = load(CHECK_SCRIPT)
 	for path: String in [check.PROFILE_FILE, check.FITTING_FILE]:

@@ -66,8 +66,8 @@ static func card(model: HubModel, slot: String) -> Dictionary:
 ## The highlighted item's card while the pilot chooses what goes in slot
 ## `slot` (#1669): what row `action` (a fit, move or empty row's) puts there
 ## does (its name and numbers; the row's own `text` for the row that empties
-## the slot), the slot it takes and what is fitted there now, in the slot
-## card's form (`card`). {} for a slot the ship does not have or a row that
+## the slot), the slot it takes, what is fitted there now and, for a move, where
+## the item is now, in the slot card's form (`card`). {} for a slot the ship does not have or a row that
 ## puts nothing anywhere.
 static func item_card(model: HubModel, slot: String, action: Dictionary, text: String) -> Dictionary:
 	var out: Dictionary = card(model, slot)
@@ -81,6 +81,8 @@ static func item_card(model: HubModel, slot: String, action: Dictionary, text: S
 		var upgrade: UpgradeDef = model.tree.get_upgrade(id)
 		out["name"] = upgrade.display_name
 		out["numbers"] = numbers_of(model.config.words, model.parts.effects(upgrade))
+	if str(action["action"]) == HubText.ACTION_MOVE:  # No list says where it is now (#3039).
+		out["status"] = model.config.words.row("move_note", {"from": model.config.words.named_slot(model.fitting.slot_of(id))})
 	return out
 
 
