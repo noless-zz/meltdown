@@ -12,7 +12,7 @@ const VIEW_SCRIPTS: Array[String] = ["res://view/hub_tavern_crowd.gd", "res://vi
 	"res://view/hub_tavern_places.gd", "res://view/hub_tavern_groups.gd", "res://view/hub_tavern_figure_mesh.gd",
 	"res://view/hub_tavern_keep_clear.gd", "res://view/hub_tavern_walkers.gd", "res://view/hub_tavern_walker.gd",
 	"res://view/hub_tavern_walker_choices.gd", "res://view/hub_tavern_walk_floor.gd", "res://view/hub_tavern_gait.gd",
-	"res://view/hub_tavern_motion_spec.gd"]
+	"res://view/hub_tavern_motion_spec.gd", "res://view/hub_tavern_crowd_build.gd", "res://view/hub_tavern_crowd_split.gd"]
 
 
 func _roles(count: int) -> Array[String]:
