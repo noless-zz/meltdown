@@ -124,16 +124,19 @@ func step_coop(seconds: float) -> void:
 
 ## Hands the station's co-op level to the level start and starts the
 ## launch's fade; `launch` flies it once the view is dark. The host starts the
-## team's own run (`CoopRun`, #2391), seeded from the run it opened on, and
-## flies its first level; a joiner flies the host's.
+## team's own run (`CoopRun`, #2391) with a newly picked seed, as each solo run
+## has, so hosting again is not the same mines (#2993); a joiner flies the
+## host's. The run waiting at the base is left as it is. The logged run seed is
+## what a report needs to fly the run again.
 func _launch_coop(flight: CoopFlight) -> void:
 	if level_start == null:
 		flight.stop()
 		print("%s no level start to fly the co-op level" % LOG_PREFIX)
 		return
 	if flight.is_host():
-		var active: bool = run != null and run.active()
-		flight.start_run(run.state.plan.run_seed if active else randi())  # The team's own run (#2391).
+		flight.start_run(RunOutcome.new_seed(run) if run != null else LevelSwitch.random_seed())
+	print("%s co-op launch %s: run seed %d, level seed %d" % [LOG_PREFIX,
+		"as host" if flight.is_host() else "as joiner", flight.run_seed, flight.level_seed])
 	level_start.coop = flight
 	launching.start()
 
