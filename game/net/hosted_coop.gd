@@ -6,8 +6,9 @@ extends RefCounted
 ## connects to it first and so flies ship 0 with prediction, and the other
 ## ships are flown by `NetBot`s (scripted players with no sim of their own) or
 ## by remote headsets. The scene draws `sim()`, the player's predicted sim, and
-## `others`, copied from the agreed sim after each agreed tick (#2306, MP-2). Everything runs only when `tick` is called, once per local
-## 60 Hz tick, so the work a hosting headset does is measured in its frames.
+## `others`, guessed with it and smoothed (`NetOthers`, #2964). Everything runs
+## only when `tick` is called, once per local 60 Hz tick, so the work a hosting
+## headset does is measured in its frames.
 
 ## A stuck connection fails `start` after this many waits of `WAIT_USEC`
 ## (about five seconds) instead of hanging; counted, not timed, so the net
@@ -174,11 +175,20 @@ func tick() -> bool:
 	if _others_due and client.own_ship >= 0:
 		_others_due = false
 		others.take(client.sim, client.own_ship, client.heads)
-	if not client.tick_local():
+	if not fly_tick():
 		_poll()
-		if not client.tick_local():
+		if not fly_tick():
 			stalls += 1
 			return false
+	return true
+
+
+## Flies the player's ship one tick ahead, and draws the others with it (#2964).
+func fly_tick() -> bool:
+	others.before_tick(client)
+	if not client.tick_local():
+		return false
+	others.after_tick(client)
 	return true
 
 
