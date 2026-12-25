@@ -67,6 +67,8 @@ func open(header: Replay, own_source: ShipInputSource, listen_address: String, l
 	if _game.host.start(listen_port, listen_address) != OK:
 		return "the host could not open a port: %s" % _game.host.error
 	if before != null:
+		_game.run_door = before.run_door  # The run's door stays on its port (#2963).
+		before.run_door = null
 		_game.host.door.keep_seats(before.host.slots)
 		_game.take_ship(0, _game.host.slots.token(0))
 	return _connect_own(header, own_source, "127.0.0.1", _game.host.port)

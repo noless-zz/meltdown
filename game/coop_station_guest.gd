@@ -25,6 +25,8 @@ static func follow(station: CoopStation) -> void:
 			launch.game_port = station.relay.local_port()  # The game follows the lobby through the seat.
 			address = CoopStation.LOCAL_ADDRESS
 		station.flight = CoopFlight.joining(launch, address, station.muted_ships())
+		if station.relay == null:  # The lobby's port is the run's door after a drop (#2963).
+			station.flight.lobby_port = int(station.joining.substr(station.joining.rfind(":") + 1))
 		station.hand_relay_to_flight()
 		guest.stop()  # The game is joined on its own port; the lobby is done.
 		station.guest = null

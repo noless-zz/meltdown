@@ -18,14 +18,18 @@ extends RefCounted
 ##   RESULTS (host)  run seed s64, escape count u8, then per escape: level
 ##                   index u8, rescued u8, player count u8 and ids u8, kind
 ##                   count u8, then per kind: id length u8, id, count u32 (#2302)
+##   WHERE (client)  ship u8, token u32: a dropped player asks the run's door (#2963)
+##   RUN_AT (host)   level index u8, level seed s64, the game's port u16, count
+##                   u8, then per level so far: kind length u8, kind (#2963)
 ##
 ## `decode` returns {"error": ...} for anything malformed, never crashes.
 
 ## 2: the launch carries the game's port (#2297 part 4). 3: each player's
 ## link and guns for the slot tiles (#2702). 4: no layout changed, but a ship's
 ## text can hold its utility modules (#2994), which an older build refuses.
-## 5: the launch carries the run's levels (#2996).
-const VERSION: int = 5
+## 5: the launch carries the run's levels (#2996). 6: WHERE and RUN_AT, the run's
+## door for a dropped player on the lobby's port (#2963).
+const VERSION: int = 6
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -33,6 +37,10 @@ const REFUSED: int = 4
 const LAUNCH: int = 5
 const SHAFT: int = 6
 const RESULTS: int = 7
+const WHERE: int = 8
+const RUN_AT: int = 9
+## More levels than any run file plans.
+const MAX_LEVELS: int = 32
 const MAX_NAME_BYTES: int = 24
 ## A fitted ship's text is a few kilobytes; this keeps a bad length harmless.
 const MAX_SHIP_BYTES: int = 65536
@@ -95,6 +103,28 @@ static func encode_shaft(level_index: int, kind: String) -> PackedByteArray:
 	return bytes
 
 
+static func encode_where(ship: int, token: int) -> PackedByteArray:
+	var bytes: PackedByteArray = _head(WHERE)
+	bytes.append(clampi(ship, 0, 255))
+	bytes.resize(bytes.size() + 4)
+	bytes.encode_u32(bytes.size() - 4, token)
+	return bytes
+
+
+## Where the team's run stands: the level flown now, `shafts` the kinds chosen
+## into it and every level before (index 0 first), its seed and its game's port.
+static func encode_run_at(level_index: int, shafts: Array[String], level_seed: int, port: int) -> PackedByteArray:
+	var bytes: PackedByteArray = _head(RUN_AT)
+	bytes.append(level_index)
+	bytes.resize(bytes.size() + 10)
+	bytes.encode_s64(bytes.size() - 10, level_seed)
+	bytes.encode_u16(bytes.size() - 2, port)
+	bytes.append(shafts.size())
+	for kind: String in shafts:
+		_put_text(bytes, kind, 1)
+	return bytes
+
+
 ## The message as a dictionary with "type" and its fields, or {"error": ...}.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() < 2:
@@ -140,6 +170,20 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			message["kind"] = _text(reader, 1, ShaftOffer.LABEL_MAX_LENGTH)
 		RESULTS:
 			message["results"] = CoopResults.read(reader)
+		WHERE:
+			message["ship"] = _byte(reader)
+			message["token"] = _byte(reader) | (_byte(reader) << 8) | (_byte(reader) << 16) | (_byte(reader) << 24)
+		RUN_AT:
+			message["level_index"] = _byte(reader)
+			message["level_seed"] = _s64(reader)
+			message["port"] = _byte(reader) | (_byte(reader) << 8)
+			var shafts: Array[String] = []
+			var count: int = _byte(reader)
+			if count > MAX_LEVELS or count != int(message["level_index"]) + 1:
+				reader["error"] = "%d shafts for level index %d" % [count, message["level_index"]]
+			for _level: int in mini(count, MAX_LEVELS):
+				shafts.append(_text(reader, 1, ShaftOffer.LABEL_MAX_LENGTH))
+			message["shafts"] = shafts
 		_:
 			return {"error": "unknown lobby message type %d" % bytes[0]}
 	if reader["error"] == "" and reader["at"] != bytes.size():

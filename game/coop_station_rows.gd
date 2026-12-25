@@ -59,17 +59,19 @@ func _init(path: String = LABELS_PATH) -> void:
 ## `no_server` says no room-code server is set, so only this network can join;
 ## `joining` names the game asked for while JOINING, and `join_problem` why
 ## it could not be joined or ended. `rejoin_seconds` above 0 offers Rejoin
-## with that much time left (#2393).
+## with that much time left (#2393); `rejoin_gone` says why the offer went (#2963).
 func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, lobby: CoopLobby = null,
 		hosting: bool = false, room_code: String = "", muted: Dictionary = {}, no_server: bool = false,
 		joining: String = "", join_problem: String = "", ended: String = "",
-		rejoin_seconds: int = 0) -> Array[Dictionary]:
+		rejoin_seconds: int = 0, rejoin_gone: String = "") -> Array[Dictionary]:
 	match screen:
 		MENU:
 			var menu: Array[Dictionary] = _menu(lan)
 			if rejoin_seconds > 0:  # First, so the selection starts on it (#2393).
 				menu.push_front(_row("rejoin", REJOIN, true, {"minutes": rejoin_seconds / 60,
 					"seconds": "%02d" % (rejoin_seconds % 60)}))
+			if rejoin_gone != "":
+				menu.push_front(_row("rejoin_gone", "", false, {"reason": rejoin_gone}))
 			if ended != "":
 				menu.push_front(_row("ended_early", "", false, {"reason": ended}))
 			return menu
