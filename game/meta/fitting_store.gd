@@ -115,11 +115,11 @@ static func to_file_text(fitting: Fitting) -> String:
 
 ## A copy of `fitting` without the slots `Fitting.check` would refuse on this
 ## profile and ship (an upgrade no longer known or not crafted here, a second
-## copy of one upgrade, a utility slot the ship lacks, a wrong kind, part slots
+## copy of one module, a utility slot the ship lacks, a wrong kind, part slots
 ## included), so a stale
 ## file never stops a run. Each dropped slot logs one line and, when `notes` is
 ## given, is appended to it. Slots are judged in slot order, so of two slots
-## holding the same upgrade the first is kept. Never changes `fitting`.
+## holding the same module the first is kept. Never changes `fitting`.
 static func valid_for(fitting: Fitting, tree: UpgradeTree, crafted: Array[String], ship_data: Dictionary,
 		notes: Array[String] = [], module_dirs: Array[String] = ShipLoadout.MODULE_DIRS) -> Fitting:
 	var kept: Fitting = Fitting.new()

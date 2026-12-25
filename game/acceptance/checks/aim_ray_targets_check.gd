@@ -140,7 +140,7 @@ static func _at_the_shaft_choice(main: Node, rig: Node, mapping: ThumbstickMappi
 	return [AcceptanceReport.RESULT_PASS, ""]
 
 
-## Every station, the Fitting Bay's slots and the open menu's rows, in both hand modes.
+## Every station, the Fitting Bay's pins and the open menu's rows, in both hand modes.
 static func _at_the_base(main: Node, rig: Node, mapping: ThumbstickMapping, hub: HubWiring, menu: DevMenuWiring,
 		measurements: Dictionary) -> Array:
 	if hub.stations == null or hub.room == null or not hub.stations.visible:

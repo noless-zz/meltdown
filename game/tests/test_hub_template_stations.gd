@@ -25,12 +25,11 @@ func test_the_workbench_and_the_bay_cards_stand_in_one_box_with_one_order() -> S
 	var bench: Array = TreeView._on_the_bench()
 	var bay: Array = View._on_the_bay()
 	var tree_card: HubItemCardView = (bench[1] as HubStations).tree_view(HubCraftTree.STATION).picture.card
-	var bay_picture: HubFittingPicture = HubFittingPicture.of((bay[1] as HubStations).view(HubFitBay.STATION))
+	var fit_card: HubItemCardView = HubStationList.card_of((bay[1] as HubStations).view(HubFitBay.STATION))
 	var result: String = ""
-	if bay_picture == null or not bay_picture.filled:
-		result = "the bay's picture does not fill on its first slot"
+	if fit_card == null:
+		result = "the bay shows no card on its first pin"
 	else:
-		var fit_card: HubItemCardView = bay_picture.card
 		var template: Dictionary = HubStationTemplate.load_file()
 		var box: Rect2 = HubStationTemplate.card_rect(template).grow(0.0001)
 		for card: HubItemCardView in [tree_card, fit_card]:
@@ -115,23 +114,19 @@ static func _station_scan(sources: Dictionary) -> String:
 	return ""
 
 
-## The bay's slots are picked by the aim (`HubFitBay.slot_at`) within the hub
-## file's pick radius in the ship's own metres; on the filled picture that
-## radius must still subtend the template's least target angle from the seat.
-func test_every_slots_pick_target_meets_the_templates_least_angle() -> String:
+## What fits a pin is picked by the aim (`HubFitFloat.pick`), and that target
+## must subtend the template's least target angle from the bay's place.
+func test_every_choices_pick_target_meets_the_templates_least_angle() -> String:
 	var opened: Array = View._on_the_bay()
-	var hub: HubText = opened[0]
 	var stations: HubStations = opened[1]
-	stations.advance(HubStations.SETTLE_SECONDS)
-	var view: HubFittingView = stations.view(HubFitBay.STATION)
+	Stations._press(stations, opened[0], {"action": HubFitBay.ACTION_SLOT, "slot": "primary[0]"})
 	var check: GDScript = load("res://acceptance/checks/fitting_look_check.gd")
-	var across: float = hub.model.config.fit_layout.pick_radius_m * 2.0
-	var target: float = check.target_deg(view, stations.get_parent(), across)
+	var target: float = check.target_deg(stations.room(), HubFitFloat.PICK_M * 2.0)
+	var tiny: float = check.target_deg(stations.room(), 0.001)
 	var wanted: float = HubStationTemplate.load_file()["min_target_deg"]
-	var tiny: float = check.target_deg(view, stations.get_parent(), 0.001)
 	Stations._free(stations)
-	if target < wanted:
-		return "a slot's pick target is %.2f° from the seat, the template asks %.2f°" % [target, wanted]
+	if target < wanted or target == INF:
+		return "a choice's pick target is %.2f° from the bay, the template asks %.2f°" % [target, wanted]
 	if tiny >= wanted:
 		return "a 1 mm target reads %.2f°, so the measure proves nothing" % tiny
 	return ""

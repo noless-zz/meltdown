@@ -76,8 +76,18 @@ func _read(value: Variant) -> String:
 			return "key \"%s.%s\" must be a whole number" % [KEY, key]
 		set(key, int(number) if WHOLE.has(key) else float(number))
 	for key: String in COLORS:
-		var color: Variant = HubFitLayout._color(data.get(key))
+		var color: Variant = _color(data.get(key))
 		if color == null:
 			return "key \"%s.%s\" must be [red, green, blue], each within 0..1" % [KEY, key]
 		set(key, color)
 	return ""
+
+
+## `value` as a colour, or null when it is not three channels within 0..1.
+static func _color(value: Variant) -> Variant:
+	if typeof(value) != TYPE_ARRAY or (value as Array).size() != 3:
+		return null
+	for channel: Variant in value:
+		if not (typeof(channel) in [TYPE_INT, TYPE_FLOAT]) or float(channel) < 0.0 or float(channel) > 1.0:
+			return null
+	return Color(float(value[0]), float(value[1]), float(value[2]))

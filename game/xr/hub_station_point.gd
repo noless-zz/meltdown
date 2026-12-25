@@ -7,9 +7,10 @@ extends RefCounted
 ## `HubPointHold` keeps the one selected until the aim is clearly on another.
 ## Only a slot the aim newly reaches is selected, so a still hand does not
 ## undo a stick step. On the Parts Locker the aim picks a tile (`tile_at`) and
-## the hub text's `point_item` selects it (#1771). At the Fitting Bay a mount
-## on the cradle ship (`HubShipMounts`, #1776) the aim passes is picked before
-## the station's picture, and the hub text's `point_mount` selects its slot.
+## the hub text's `point_item` selects it (#1771). At the Fitting Bay the aim
+## picks a mount on the cradle ship (`HubShipMounts`, #1776), which the hub text's
+## `point_mount` selects, and, once one is chosen, one of the choices floating
+## round it (`HubFitFloat`, #3039), which `point_option` selects.
 ## At the Launch station, whose screen is the hangar door's wall, the aim
 ## picks a button or card on the hangar door (#2546, #2752). Split from `HubStations`.
 
@@ -38,6 +39,9 @@ func point(hub: Object, station: String, drawn: Node3D, room: Node, origin: Vect
 		_station = station
 	if drawn == null and station == HubDoor.STATION and hub is HubText:
 		return _point_door(hub, room, origin, direction)
+	var choices: HubFitFloat = HubFitFloat.of(room) if hub.has_method("point_option") else null
+	if choices != null and choices.can_point():
+		return _point_choice(hub, choices, room, origin, direction)
 	var mounts: HubShipMounts = HubShipMounts.of(room) if hub.has_method("point_mount") else null
 	var mounted: bool = mounts != null and mounts.can_point()
 	var pictured: bool = drawn != null and drawn.call("can_point") and hub.has_method("point_slot")
@@ -66,6 +70,16 @@ func point(hub: Object, station: String, drawn: Node3D, room: Node, origin: Vect
 	return selects
 
 
+## With a mount chosen at the Fitting Bay (#3039): the aim on a choice floating
+## round it selects that choice's row, so A or the trigger fits it.
+func _point_choice(hub: Object, choices: HubFitFloat, room: Node, origin: Vector3, direction: Vector3) -> bool:
+	var along: Vector3 = hold.look(direction)
+	var held: String = hold.keep(choices.pick(origin, along, room), choices.miss_of(room, origin, along))
+	var newly: bool = held != pointed and held != "" and str(hub.call("point_option", held)) != ""
+	pointed = held
+	return newly
+
+
 ## At the Launch station (#2546, #2752): the aim on Resume, Launch or one of the first
 ## mine's cards on the hangar door selects the station's row with the same
 ## action, so A presses it. One is selected only when the aim newly reaches it, as a slot is.
@@ -84,10 +98,8 @@ static func nearest(hub: Object, drawn: Node3D, room: Node, origin: Vector3, dir
 	return str(hub.call("slot_at", at)) if at is Vector2 else ""
 
 
-## The drawn slots or tree nodes of `drawn`, by id.
+## The drawn tree nodes of `drawn`, by id.
 static func spots(drawn: Node3D) -> Dictionary[String, Node3D]:
-	if drawn is HubFittingView:
-		return (drawn as HubFittingView).slot_nodes
 	if drawn is HubTreeView:
 		var tree: HubTreeView = drawn as HubTreeView
 		return tree.nodes if not tree.nodes.is_empty() else tree.tiles()

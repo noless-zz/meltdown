@@ -4,10 +4,10 @@ extends RefCounted
 ## The Fitting Bay's ship summary as drawn bars (#1385, CRF-4, CRW-1, CRW-2,
 ## GFX-2): pictures first, words second (#1359).
 ##
-## - While the pilot picks a slot and the stick is on a summary row, the ship
-##   gives way to the summary's bars, drawn as the Crew Quarters draws them
-##   (`HubBoard.bars`): the fill is the current value, a tick marks stock, the
-##   number beside them.
+## - While the pilot picks a pin on the ship, the summary's bars stand beside
+##   the ship (#3039), drawn as the Crew Quarters draws them (`HubBoard.bars`): the
+##   fill is the current value, a tick marks stock, the number beside them. The
+##   stick on a summary row marks its bar and brings on the ones past the last.
 ## - While a slot is chosen, the selected item's change to each attribute is a
 ##   pair of bars on one scale, the before over the after, with the stock tick
 ##   across both and the "Speed 20 to 22" words beside them; those words then
@@ -50,9 +50,9 @@ static func trim(model: HubModel, rows: Array[Dictionary]) -> Array[Dictionary]:
 	return out
 
 
-## What the bay draws in place of its ship, or under its item rows, for `rows`
-## with `selected` the selected one's index: a `HubBoard.drawing`-shaped board
-## of summary bars while picking a slot (`chosen` "") on a summary row, of
+## The bars on the bay's card, for `rows` with `selected` the selected one's
+## index: a `HubBoard.drawing`-shaped board of summary bars while picking a slot
+## (`chosen` ""), the selected summary row's marked, of
 ## change pairs while a slot is chosen and the selected row would change
 ## something; {} otherwise. A pair item has `icon`, `figure` (its words),
 ## `before`, `after` and `mark` (0..1 of its length), and the board
@@ -64,8 +64,6 @@ static func drawing(model: HubModel, chosen: String, rows: Array[Dictionary], se
 	var row: Dictionary = rows[selected]
 	if chosen == "":
 		var item: String = HubBoard.item_of(row)
-		if not item.begins_with(HubSummaryRows.OWNS_PREFIX):
-			return {}
 		return _board(boards, boards.text_floor_m, boards.strip_height_m, HubBoard.window(boards, HubBoard.bars(model, item)))
 	var action: Dictionary = row["action"]
 	if not str(action.get("action", "")) in [HubText.ACTION_FIT, HubText.ACTION_MOVE]:
