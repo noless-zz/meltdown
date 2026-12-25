@@ -5,6 +5,8 @@ extends RefCounted
 ## ship towing it, the repair point is a ring the size of the pods'
 ## `repair_reach`, and a one-ship run shows none of it. Co-op prediction hands
 ## the view a new copy of the sim every tick, and the pod keeps its one node.
+## In co-op which pods there are is the agreed game's (#3023); what two headsets
+## are shown over a slow link is `test_net_drawn_pods.gd`'s.
 ## Drawing and hearing them leave the sim's hash as it was (ARC-1). The flight
 ## is `test_coop_pods_tow.gd`'s.
 
@@ -79,6 +81,46 @@ func test_the_pod_its_tow_and_the_repair_point_follow_the_flight() -> String:
 		return "drawn %s, expected no pod, a floating pod, a towed pod, then none" % [seen]
 	# The repair ring and its word stay; the pod and its tow are gone.
 	return "" if children == 2 else "%d nodes left under the view" % children
+
+
+## Two ships and ship 1's pod, towed by ship 0 at `at` and turned by `turn` about y;
+## the pod rides 3 m behind it.
+static func _towed(at: Vector3, turn: float) -> Sim:
+	var sim: Sim = Sim.new(1, 2)
+	EscapePods.install(sim, EscapePodRules.new(), Vector3(50.0, 0.0, 0.0))
+	sim.ships[0].position = at
+	sim.ships[0].orientation = Basis(Vector3.UP, turn)
+	var pod: EscapePod = EscapePod.new(1, at + sim.ships[0].orientation.z * 3.0)
+	pod.towed_by = 0
+	sim.pods.pods.append(pod)
+	return sim
+
+
+func test_a_towed_pod_is_placed_from_the_ship_as_drawn() -> String:
+	var agreed: Sim = _towed(Vector3(1.0, 0.0, 0.0), 0.0)
+	# Flown on from (1, 0, 0) and turned a quarter to the left: behind it is now +x.
+	var drawn: Array[Transform3D] = [Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(5.0, 0.0, 0.0)), Transform3D()]
+	var view: CoopPodView = CoopPodView.new(CoopPodLook.FALLBACK)
+	view.show_pods(agreed, 0, DT, drawn)
+	var place: Vector3 = view.pod_position(1)
+	var tows: int = view.tows_shown()
+	var line: Vector3 = (view.get_node("Tow1") as Node3D).position
+	view.free()
+	if tows != 1 or place.distance_to(Vector3(8.0, 0.0, 0.0)) > 0.001:
+		return "%d tows and the pod at %s, expected one 3 m behind the drawn ship" % [tows, place]
+	return "" if line.distance_to(Vector3(6.5, 0.0, 0.0)) < 0.001 else "the middle of the tow line is at %s" % line
+
+
+func test_a_floating_pod_stays_where_it_was_left() -> String:
+	var agreed: Sim = _towed(Vector3.ZERO, 0.0)
+	var pod: EscapePod = agreed.pods.pods[0]
+	pod.towed_by = -1
+	var drawn: Array[Transform3D] = [Transform3D(Basis.IDENTITY, Vector3(5.0, 0.0, 0.0)), Transform3D()]
+	var view: CoopPodView = CoopPodView.new(CoopPodLook.FALLBACK)
+	view.show_pods(agreed, 0, DT, drawn)
+	var floats: bool = view.tows_shown() == 0 and view.pod_position(1) == pod.position
+	view.free()
+	return "" if floats else "a floating pod was drawn towed or moved with a ship"
 
 
 func test_the_pod_events_sound_where_they_happen() -> String:

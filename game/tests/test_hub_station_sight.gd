@@ -30,9 +30,9 @@ const BOTTLE: String = "tool_gas_bottle"
 const BOTTLE_BEFORE: Vector3 = Vector3(3.15, -0.7, -0.9)
 ## The station's screen with everything hung on it; the rest of a station is its own parts.
 const SCREEN_PART: String = "Screen"
-## The pedestal whose top edge crossed the Crew screen in use, and where it stood
+## A pedestal whose top edge crosses its screen in use, and where the Crew's stood
 ## in its station then: straight under the screen's centre (#2808).
-const PEDESTAL: String = "Station_crew/Pedestal"
+const PEDESTAL: String = "Station_craft/Pedestal"
 const PEDESTAL_BEFORE_Z: float = 0.0
 ## A spot for the bottle on the floor between the Workbench's screen and the
 ## edge of the reach on the pilot's right: in front of the screen from there
@@ -246,10 +246,10 @@ func test_every_station_has_its_own_parts_judged() -> String:
 	return problem
 
 
-func test_the_crew_pedestal_where_it_stood_is_found_in_the_crew_screen() -> String:
+func test_a_pedestal_straight_under_its_screen_is_found_in_it() -> String:
 	for number: int in PRESETS:
 		var problem: String = _problem(number, {}, {PEDESTAL: PEDESTAL_BEFORE_Z})
-		if not problem.contains(", crew, ") or not problem.contains("%s is in front of the " % PEDESTAL):
+		if not problem.contains(", craft, ") or not problem.contains("%s is in front of the " % PEDESTAL):
 			return "preset %d: the pedestal at z %.2f gave \"%s\"" % [number, PEDESTAL_BEFORE_Z, problem]
 	return ""
 
