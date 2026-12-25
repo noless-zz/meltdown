@@ -3,7 +3,7 @@ extends RefCounted
 
 ## What a `NetClient` does with each message from the host: the answer to its
 ## hello, the inputs to step with, hashes, heads, and the agreed state after a
-## rejoin (MP-2, MP-8, MP-11). It keeps nothing itself; what a message changes
+## rejoin or a difference (MP-2, MP-8, MP-11). It keeps nothing itself; what a message changes
 ## is the client's, so the two hold no reference to each other.
 
 
@@ -46,17 +46,23 @@ static func receive(client: NetClient, bytes: PackedByteArray) -> void:
 				message["away"])
 
 
-## The agreed state after a rejoin: everything before it is the host's.
+## The agreed state after a rejoin, or asked for because this client's differed
+## (`NetResync`, #2931): everything before it is the host's.
 static func _take_state(client: NetClient, tick: int, state: PackedByteArray) -> void:
-	if client.rejoin_ship < 0 or client.rejoined_at >= 0:
+	var resync: bool = client.resync.awaiting
+	if not resync and (client.rejoin_ship < 0 or client.rejoined_at >= 0):
 		client.error = "host sent a state this client did not ask for"
 		return
+	if resync:
+		client.resync.answered(tick)
 	var problem: String = client.lockstep.take_state(tick, state)
 	if not problem.is_empty():
 		client.error = problem
 		return
 	client.awaiting_state = false
-	client.rejoined_at = tick
-	client.outbox.next_tick = tick
+	if not resync:
+		client.rejoined_at = tick
+	# Inputs already sent stand: the host keeps the first it gets for a tick.
+	client.outbox.next_tick = maxi(client.outbox.next_tick, tick)
 	if client.prediction != null:
 		client.prediction.restart(client.sim, client.own_ship)

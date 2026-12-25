@@ -26,7 +26,7 @@ func own(tick: int, state_hash: int) -> void:
 	_compare(tick)
 
 
-## Forgets hashes still waiting, as when a rejoin replaces the client's sim.
+## Forgets hashes still waiting, as when the host's state replaces the client's sim.
 func clear_waiting() -> void:
 	_host.clear()
 	_own.clear()

@@ -52,17 +52,27 @@ func _init(agreed: Sim) -> void:
 		_guess.append(ShipInput.new())
 
 
-## Starts again from `agreed`, after a rejoin put a new state in it (#2303).
+## Starts again from `agreed`, after the host's state was put in it: a rejoin
+## (#2303) or a difference (#2931). Own inputs already sent for ticks after it are
+## flown again, because the host will apply them, whatever is sampled now; after a
+## rejoin there are none.
 func restart(agreed: Sim, ship: int) -> void:
+	var flying: bool = own_ship == ship
+	var before: Vector3 = predicted.ships[ship].position
 	SimSnapshot.copy(agreed, predicted)
 	own_ship = ship
-	local_tick = agreed.tick
-	_own_inputs.clear()
+	local_tick = maxi(local_tick, agreed.tick)
+	for tick: int in _own_inputs.keys():
+		if tick < agreed.tick:
+			_own_inputs.erase(tick)
 	_first.clear()
-	_moved = Vector3.ZERO
 	_guess.clear()
 	for i: int in agreed.ships.size():
 		_guess.append(ShipInput.new())
+	for tick: int in range(agreed.tick, local_tick):
+		_step(_own_inputs[tick])
+	# A ship already flown is drawn over the jump; one taken back starts where it is.
+	_moved = _moved + predicted.ships[ship].position - before if flying else Vector3.ZERO
 
 
 ## Whether another tick may be sampled with the agreed sim at `agreed_tick`.
