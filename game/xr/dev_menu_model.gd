@@ -52,6 +52,8 @@ var check_words: String = ""
 var run_shown: bool = false
 var return_ask: String = ""
 var return_armed: bool = false
+## Whether Level, Restart level and Flight test show: not in a co-op level (#3002).
+var fly_again_shown: bool = true
 ## Whether the Test checklist row shows: a checklist is attached (#1325).
 var checklist_shown: bool = false
 ## Whether the speed-change vignette's two rows show: the preset offers it (#1607).
@@ -159,7 +161,7 @@ func value_text(entry_kind: String) -> String:
 
 
 ## Whether entry `index` is on the menu now: an entry of this `place`, but
-## not a hidden update, Return to base or checklist row.
+## not a row hidden for now (update, Return to base, checklist, those that fly again).
 func is_shown(index: int) -> bool:
 	if not DevMenuPlaces.shows(spec.entries[index], place):
 		return false
@@ -167,6 +169,7 @@ func is_shown(index: int) -> bool:
 		DevMenuSpec.KIND_UPDATE: return update_version != ""
 		DevMenuSpec.KIND_CHECK_UPDATE: return check_shown and update_version == ""
 		DevMenuSpec.KIND_RETURN: return run_shown
+		DevMenuSpec.KIND_LEVEL, DevMenuSpec.KIND_RESTART, DevMenuSpec.KIND_FLIGHT_TEST: return fly_again_shown
 		DevMenuSpec.KIND_CHECKLIST: return checklist_shown
 		DevMenuSpec.KIND_ACCEL, DevMenuSpec.KIND_ACCEL_STRENGTH: return accel_shown
 	return true
@@ -178,6 +181,12 @@ func set_run(shown: bool, ask: String = "") -> void:
 	run_shown = shown
 	return_ask = ask
 	return_armed = false
+	rows.leave_hidden()
+
+
+## Shows or hides Level, Restart level and Flight test; the highlight leaves them when hidden.
+func set_fly_again(shown: bool) -> void:
+	fly_again_shown = shown
 	rows.leave_hidden()
 
 

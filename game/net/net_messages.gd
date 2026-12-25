@@ -50,11 +50,13 @@ extends RefCounted
 ## aim assist bends shots, so an older build would drift apart.
 ## Protocol 22 changed no layout: the fourth ship starts above the first (#3027),
 ## and an older build would start it elsewhere.
+## Protocol 23 changed no layout: the state sent to a rejoining or resyncing
+## headset holds what each ship took (#3017), which an older build refuses.
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 22
+const PROTOCOL_VERSION: int = 23
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2

@@ -31,6 +31,9 @@ extends LevelRouteSegments
 ## points `LipPassage.opening_points` gives, skipping ahead while a straight
 ## line is clear (`LipPassage.pull`).
 ##
+## Debris in the middle of an open opening is passed beside it (`LevelRouteGap`,
+## #3008), and where the ship does not fit only when no other way is left.
+##
 ## The straight-segment tests are `LevelRouteSegments`'s, the base (#2079).
 
 var _union: BoxUnion = null
@@ -40,6 +43,8 @@ var _lips: LevelLips = null
 var _neighbours: Array = []
 ## Openings shut by debris, as `_pair_key(i, j)` for joined boxes i < j.
 var _closed: Dictionary[int, bool] = {}
+## The ways past debris in the middle of openings that are still open.
+var _gaps: LevelRouteGaps = LevelRouteGaps.new()
 ## The debris last passed to `close_blocked`; null until then.
 var _debris: MeltdownDebris = null
 ## `_cuts[i]` lists the splits (`BoxSplit`) solid debris makes in box i.
@@ -69,6 +74,7 @@ func _init(level: LevelDef) -> void:
 ## entries turn solid; the route reads `debris` live for straight segments.
 func close_blocked(debris: MeltdownDebris, ship_radius: float) -> void:
 	_closed.clear()
+	_gaps.clear()
 	_debris = debris
 	_debris_radius = ship_radius
 	for i: int in _union.boxes.size():
@@ -88,11 +94,18 @@ func close_blocked(debris: MeltdownDebris, ship_radius: float) -> void:
 					EscapePath.to_mm(b.min_corner), EscapePath.to_mm(b.max_corner), debris, radius_mm,
 					_lips):
 				_closed[_pair_key(i, j)] = true
+				continue
+			_gaps.add(i, j, LevelRouteGap.find(a, b, debris, _lips, ship_radius))
 
 
 ## Whether `close_blocked` shut the opening between boxes `a` and `b`.
 func is_closed(a: int, b: int) -> bool:
 	return _closed.has(_pair_key(mini(a, b), maxi(a, b)))
+
+
+## The way past debris in the opening between `a` and `b`; null through its centre.
+func gap_between(a: int, b: int) -> LevelRouteGap:
+	return _gaps.between(a, b)
 
 
 ## From now on, routes through fire entries of `debris` that burn, or will
@@ -108,12 +121,12 @@ func weigh_fire(debris: MeltdownDebris, speed: float, detour_factor: float) -> v
 ## `[to]` when the straight segment is held, or when no chain joins the two
 ## ends (the caller then flies straight, as without a level). With fire
 ## weighed, a fire-free route not much longer may replace it, unless it crosses
-## a split box, which `FireDetour` does not know about.
+## a split box, which `FireDetour` does not know about; gaps it is told are closed.
 func waypoints(from: Vector3, to: Vector3, radius: float) -> Array[Vector3]:
 	var points: Array[Vector3] = _plain_waypoints(from, to, radius)
 	if _fire == null:
 		return points
-	var detour: Array[Vector3] = FireDetour.reroute(_union, _neighbours, is_closed, _fire, from, to,
+	var detour: Array[Vector3] = FireDetour.reroute(_union, _neighbours, _has_debris, _fire, from, to,
 		_holding(from, radius), _holding(to, radius), points, _fire_speed, _detour_factor)
 	return points if detour.is_empty() or _crosses_split(from, detour) else detour
 
@@ -123,15 +136,24 @@ func _plain_waypoints(from: Vector3, to: Vector3, radius: float) -> Array[Vector
 	if _clear(from, to, radius):
 		return [to]
 	var clear: Callable = func(a: Vector3, b: Vector3) -> bool: return _clear(a, b, radius)
-	var points: Array[Vector3] = LipPassage.route_points(_union, chain(from, to, radius), to,
-		radius, clear)
+	var boxes: Array[int] = chain(from, to, radius)
+	var points: Array[Vector3] = LipPassage.route_points(_union, boxes, to, radius, clear, _gaps.points)
+	if _gaps.is_empty():
+		return LipPassage.pull(from, points, clear)
+	points = _gaps.way_out(from, boxes, points[0], clear) + points
+	clear = func(a: Vector3, b: Vector3) -> bool: return _gaps.carry(a, b) or _clear(a, b, radius)
 	return LipPassage.pull(from, points, clear)
+
+
+## Whether solid debris closes the opening between `a` and `b` or fills its middle.
+func _has_debris(a: int, b: int) -> bool:
+	return is_closed(a, b) or _gaps.between(a, b) != null
 
 
 ## Whether a sphere of `radius` flies straight from `from` to `to` held by the
 ## walls and clear of solid debris and the lips.
 func _clear(from: Vector3, to: Vector3, radius: float) -> bool:
-	return segment_held(_union, from, to, radius) and not _meets_debris(from, to, radius) \
+	return segment_held(_union, from, to, radius) and not meets_debris(_debris, from, to, radius) \
 		and not LipPassage.meets(_lips, from, to, radius)
 
 
@@ -147,8 +169,16 @@ func next_waypoint(from: Vector3, to: Vector3, radius: float) -> Vector3:
 ## lower indices. The search runs over parts of boxes (`BoxSplit.part`): an
 ## opening leads on from a box only from the part its centre lies in, so a
 ## chain never passes a split. With no splits every part is zero and each box
-## is one node, as before splits were known.
+## is one node, as before splits were known. Openings where debris leaves
+## the ship too little room are used only when there is no chain without them.
 func chain(from: Vector3, to: Vector3, radius: float) -> Array[int]:
+	var boxes: Array[int] = _chain(from, to, radius, false)
+	if boxes.is_empty() and not _gaps.is_empty():
+		boxes = _chain(from, to, radius, true)
+	return boxes
+
+
+func _chain(from: Vector3, to: Vector3, radius: float, last_resort: bool) -> Array[int]:
 	var goals: Array[Vector4i] = _nodes(_holding(to, radius), EscapePath.to_mm(to))
 	var previous: Dictionary[Vector4i, Vector4i] = {}
 	var queue: Array[Vector4i] = []
@@ -164,6 +194,8 @@ func chain(from: Vector3, to: Vector3, radius: float) -> Array[int]:
 		for other: int in _neighbours[node.x]:
 			if is_closed(node.x, other):
 				continue
+			if not last_resort and _gaps.is_impassable(node.x, other):
+				continue
 			var centre: Vector3i = EscapePath.to_mm(opening_centre(_union.boxes[node.x],
 				_union.boxes[other]))
 			if _node(node.x, centre) != node:
@@ -177,26 +209,6 @@ func chain(from: Vector3, to: Vector3, radius: float) -> Array[int]:
 		boxes.push_front(found.x)
 		found = previous[found]
 	return boxes
-
-
-## Whether a sphere of `radius` flying from `from` to `to` would touch solid
-## debris given to `close_blocked`. Always false before that is called, so
-## routes before the meltdown, and on levels without debris, are unchanged.
-## A box entry is grown by `radius` on every side with square corners, a little
-## more than the sphere sweeps past its edges, so the bot never takes a straight
-## line that would graze a door; at worst it flies through the openings instead.
-func _meets_debris(from: Vector3, to: Vector3, radius: float) -> bool:
-	if _debris == null:
-		return false
-	for index: int in _debris.size():
-		if not _debris.is_solid(index):
-			continue
-		var entry: float = DebrisShapes.box_entry(from, to, _debris.position(index),
-			_debris.box_size(index) * 0.5 + Vector3.ONE * radius) if _debris.is_box(index) \
-			else Projectile.segment_entry(from, to, _debris.position(index), _debris.radius(index) + radius)
-		if entry >= 0.0:
-			return true
-	return false
 
 
 ## The node of box `box` holding `point_mm`: (box, part along x, y, z).

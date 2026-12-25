@@ -133,6 +133,12 @@ func test_the_wall_is_open_at_the_doorway_and_closed_beside_it() -> String:
 	return problem
 
 
+static func _side_room_off_its_doorway(data: Dictionary) -> void:
+	data["side_rooms"][0] = {"id": "tavern", "wall": "left", "along_m": -4.0, "size_m": [6.0, 2.8, 2.0],
+		"doorway": "tavern_doorway"}
+	data["stations"][0]["on"] = "coop_board"  # The Crew's board is one of the layout's props (#3065).
+
+
 func test_misspelt_or_unknown_ids_are_refused_with_the_field_named() -> String:
 	var cases: Dictionary[String, Array] = {
 		"a misspelt billboard": [func(data: Dictionary) -> void: _prop(data, "log_billboard")["id"] = "log_bilboard",
@@ -152,8 +158,7 @@ func test_misspelt_or_unknown_ids_are_refused_with_the_field_named() -> String:
 		"a side room of no kind": [func(data: Dictionary) -> void: data["side_rooms"][0]["id"] = "taverne", "side_rooms[0]"],
 		"a side room with a colour": [func(data: Dictionary) -> void: data["side_rooms"][0]["colour"] = [1, 0, 0],
 			"unknown key"],
-		"a side room off its doorway": [func(data: Dictionary) -> void: data["side_rooms"][0] = {"id": "tavern",
-			"wall": "left", "along_m": -4.0, "size_m": [6.0, 2.8, 2.0], "doorway": "tavern_doorway"},
+		"a side room off its doorway": [_side_room_off_its_doorway,
 			"runs past the side room's wall"],
 		"an area in no room": [func(data: Dictionary) -> void: data["floor_areas"][0]["room"] = "cellar", "floor_areas[0]"],
 		"an area outside its room": [func(data: Dictionary) -> void: data["floor_areas"][0]["rect_m"] = [-3.5, -0.6, 2.9, 2.5],

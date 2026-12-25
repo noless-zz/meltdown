@@ -82,6 +82,11 @@ func log_board() -> Dictionary:
 	return HubLogFigures.billboard(model)
 
 
+## What station `id` shows while it is not in use (`HubBoard.at_rest`, #3065), or {}.
+func rest_drawing(id: String) -> Dictionary:
+	return HubBoard.at_rest(model, id)
+
+
 ## Chooses bay slot `chosen` ("" for none) and selects slot `slot`'s row, or the first.
 func select_slot(chosen: String, slot: String) -> void:
 	HubTextChoose.select_slot(self, chosen, slot)

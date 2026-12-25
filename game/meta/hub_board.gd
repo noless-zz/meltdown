@@ -76,6 +76,17 @@ static func drawing(model: HubModel, station: String, rows: Array[Dictionary], s
 	return drawn
 
 
+## What station `station` shows with nobody using it (#3065: the crew's board in
+## the tavern): its board with no item marked and so no card, for the
+## `whole_face`; {} when it draws none.
+static func at_rest(model: HubModel, station: String) -> Dictionary:
+	var none: Array[Dictionary] = []
+	var drawn: Dictionary = drawing(model, station, none, -1)
+	if not drawn.is_empty():
+		drawn["whole_face"] = not model.crew_groups().is_empty()  # Without a crew the card says so.
+	return drawn
+
+
 ## One bar per summary attribute the hub file names (as its rows do).
 static func bars(model: HubModel, chosen: String) -> Array[Dictionary]:
 	var words: HubWords = model.config.words

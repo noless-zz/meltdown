@@ -11,8 +11,9 @@ extends RefCounted
 ##                   id u8, ready u8, link u8, name length u8, name UTF-8,
 ##                   guns length u8, guns UTF-8 (#2702)
 ##   REFUSED (host)  length u16, reason UTF-8
-##   LAUNCH (host)   run seed s64, level seed s64, count u8, then per ship:
-##                   ship length u32, ship text
+##   LAUNCH (host)   run seed s64, level seed s64, levels u8 (#2996), count
+##                   u8, then per ship: ship length u32, ship text; then
+##                   the game's port u16
 ##   SHAFT (host)    level index u8, kind length u8, kind (#2298)
 ##   RESULTS (host)  run seed s64, escape count u8, then per escape: level
 ##                   index u8, rescued u8, player count u8 and ids u8, kind
@@ -23,7 +24,8 @@ extends RefCounted
 ## 2: the launch carries the game's port (#2297 part 4). 3: each player's
 ## link and guns for the slot tiles (#2702). 4: no layout changed, but a ship's
 ## text can hold its utility modules (#2994), which an older build refuses.
-const VERSION: int = 4
+## 5: the launch carries the run's levels (#2996).
+const VERSION: int = 5
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -73,10 +75,11 @@ static func encode_refused(reason: String) -> PackedByteArray:
 static func encode_launch(launch: CoopLaunch) -> PackedByteArray:
 	var bytes: PackedByteArray = _head(LAUNCH)
 	var at: int = bytes.size()
-	bytes.resize(at + 17)
+	bytes.resize(at + 18)
 	bytes.encode_s64(at, launch.run_seed)
 	bytes.encode_s64(at + 8, launch.level_seed)
-	bytes[at + 16] = launch.ships.size()
+	bytes[at + 16] = launch.levels
+	bytes[at + 17] = launch.ships.size()
 	for ship: String in launch.ships:
 		_put_text(bytes, ship, 4)
 	var port_at: int = bytes.size()
@@ -125,10 +128,11 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 		LAUNCH:
 			var run_seed: int = _s64(reader)
 			var level_seed: int = _s64(reader)
+			var levels: int = _byte(reader)
 			var ships: Array[String] = []
 			for _ship: int in _byte(reader):
 				ships.append(_text(reader, 4, MAX_SHIP_BYTES))
-			var launch: CoopLaunch = CoopLaunch.new(run_seed, level_seed, ships)
+			var launch: CoopLaunch = CoopLaunch.new(run_seed, level_seed, ships, levels)
 			launch.game_port = _byte(reader) | (_byte(reader) << 8)
 			message["launch"] = launch
 		SHAFT:

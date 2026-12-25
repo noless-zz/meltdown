@@ -56,12 +56,15 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 			continue  # The hangar door's wall is its screen (#2753).
 		_screens[id] = HubStationScreen.new(look, HubRoom.LAYER_BIT, screen)
 		_screens[id].stand_free(HubRoomParts.is_free(station))
+		if HubRoomWallStation.is_open(station):
+			_screens[id].stay_open()
 		_screens[id].set_eye(HubScreenMeasure.in_space_of(mesh, room).affine_inverse() * Vector3.ZERO)
 		mesh.add_child(_screens[id])
 	signs = HubStationSigns.new(room, ids)
 	billboard = HubLogBillboard.on(room, _icons, screen)
-	if not _screens.is_empty():
-		keep = HubStationKeep.new(_screens.values()[0], look, screen, _icons, HubRoom.LAYER_BIT)
+	var by_the_pilot: Array = _screens.values().filter(func(each: HubStationScreen) -> bool: return not each.stays_open)
+	if not by_the_pilot.is_empty():  # Never the board in the tavern: what warms there is out of sight (#3065).
+		keep = HubStationKeep.new(by_the_pilot[0], look, screen, _icons, HubRoom.LAYER_BIT)
 
 
 func _process(delta: float) -> void:
@@ -209,9 +212,11 @@ func _refresh() -> void:
 	HubFitFloat.draw_in(_room, hub, _screen_look)  # What fits the slot chosen, round its mount (#3039).
 	for id: String in _screens:
 		if id != in_use:
-			_screens[id].show_title(_labels[id], in_use == "" and id == highlighted_id())
-			if _views.has(id):
-				_views[id].visible = false
+			var chosen: bool = in_use == "" and id == highlighted_id()
+			if not HubStationDraw.at_rest(_views, _screens[id], id, _labels[id], chosen, hub, _template, _icons, _screen_look):
+				_screens[id].show_title(_labels[id], chosen)
+				if _views.has(id):
+					_views[id].visible = false
 			if HubStationCues.of(_screens[id]) != null:
 				HubStationCues.of(_screens[id]).hide_cues()
 	_refresh_in_use()
