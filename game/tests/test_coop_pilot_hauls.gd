@@ -57,6 +57,19 @@ func test_who_took_what_stays_out_of_the_hash_and_travels_with_the_sim() -> Stri
 	return "" if got == EscapeEndWiring.taken_by_ship(sim) else "a rejoining headset gets %s" % [got]
 
 
+func test_the_reactors_grant_counts_for_the_ship_that_destroyed_it() -> String:
+	var sim: Sim = Sim.new(7, 2)
+	sim.set_component_rules(ComponentPickup.parse_json(
+		"{\"pickup_reach\": 2.5, \"reactor_grant\": {\"id\": \"core_glass\", \"first_level\": 1, \"count\": 2, \"per_level\": 0}}"))
+	sim.set_reactor(ReactorState.new())
+	var events: Array[SimEvent] = []
+	ReactorGrant.give(sim, 1, events)
+	var took: Array[Dictionary] = EscapeEndWiring.taken_by_ship(sim)
+	if took != [{}, {"core_glass": 2}]:
+		return "after the grant to ship 2 the ships took %s" % [took]
+	return "" if sim.collected == {"core_glass": 2} else "the pool holds %s" % [sim.collected]
+
+
 func test_two_headsets_that_fly_the_same_inputs_list_the_same_pilots() -> String:
 	var lists: EndScreenLists = EndScreenLists.load_shipped()
 	var host: Sim = _sim()
