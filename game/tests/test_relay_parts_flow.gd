@@ -82,8 +82,13 @@ func test_a_lost_part_ends_the_room_and_the_seat_with_the_reason() -> String:
 		var stray: PackedByteArray = RelayFrames.parts(0, NetHost.CHANNEL, _filled(2500))[1]
 		hosting.host.room.relayed.append([1, stray])
 		joining.join.room.relayed.append([0, stray])
-		hosting.poll()
-		joining.poll()
+		# The joiner's bridge takes relayed packets once it has seen its game connect too.
+		var until: int = Time.get_ticks_msec() + TIME_LIMIT_MSEC
+		while (hosting.problem() == "" or joining.problem() == "") and Time.get_ticks_msec() < until:
+			hosting.poll()
+			joining.poll()
+			guest.service(0)
+			OS.delay_msec(1)
 		for relay: CoopRelay in [hosting, joining]:
 			if not relay.problem().contains("lost on the way"):
 				problem = "the %s shows '%s'" % ["host" if relay == hosting else "joiner", relay.problem()]
