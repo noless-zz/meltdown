@@ -18,8 +18,8 @@ extends RefCounted
 ##      "use_reach_m": how far from a station's spot the pilot may stand while
 ##        he uses it: he steps in and out within it, and taking the station
 ##        into use from within it needs no hop (#2232),
-##      "walk_through": ids of room pieces the pilot passes through (the seat
-##        he gets up from)}
+##      "walk_through": ids of room pieces the pilot passes through (none
+##        since the chair went, #3037)}
 ##
 ## The turn itself (snap or smooth, its angle and cap) and the vignette are
 ## the active preset's, not this file's (CMF-8).

@@ -79,7 +79,7 @@ func test_props_and_consoles_stop_the_pilot() -> String:
 	for id: String in ["tavern_bar", "tavern_table_post_1", "console_crew"]:
 		if not walk.floor_.block_ids.has(id):
 			return "%s does not stop the pilot" % id
-	for id: String in ["mark_shaft_stop", "beam_near", "tavern_doorway", "seat_pan", "cable_floor"]:
+	for id: String in ["mark_shaft_stop", "beam_near", "tavern_doorway", "cable_floor"]:
 		if walk.floor_.block_ids.has(id):
 			return "%s stops the pilot" % id
 	# Head for the far tavern table at (-5.6, -0.3), facing -x from beside it.

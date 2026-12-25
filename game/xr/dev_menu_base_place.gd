@@ -5,20 +5,19 @@ extends RefCounted
 ## the mine, at the shaft choice and on the end screens the menu opens where the
 ## head looks (`DevMenu.placement`). At the base that put it over the station
 ## screens, which sit in an arc below the eye, so there it opens `distance_m`
-## ahead of the seat's eye point, moved by `offset_m` (`[right, up]`), facing
-## that point upright. Since the owner asked for the menu to follow his view,
-## "ahead" is the head's heading, not the seat's (`DevMenu.target`): the
-## height keeps it above the station screens whichever way he turns. Looking
-## straight ahead from the seat, the shipped place keeps the plate above every
-## station screen, the one in use included, at its tallest list, with every
-## corner within `max_view_deg` of straight ahead, so it reads without
-## turning the head.
+## ahead of the pilot's eye, moved by `offset_m` (`[right, up]`), facing it
+## upright. The owner asked for the menu to be around him and not the chair he
+## used to sit in (#3037), so the eye is where he stands now and "ahead" is his
+## head's heading (`DevMenu.target`): the height keeps it above the station
+## screens whichever way he turns. Looking straight ahead from the room's
+## origin, the shipped place keeps the plate above every station screen, the
+## one in use included, at its tallest list, with every corner within
+## `max_view_deg` of straight ahead, so it reads without turning the head.
 ##
 ## Data, not code (ARC-4): `res://xr/dev_menu_base_place.json`. A bad file
-## names its field and the built-in place is used. The seat is the home base
-## room's transform (`HubRoom`, whose origin is the seated eye point), read from
-## the menu's parent; nothing here reads a comfort setting or writes the
-## simulation (ARC-3, MP-2), and the place moves nothing but the menu (CMF-8).
+## names its field and the built-in place is used. Nothing here reads a comfort
+## setting or writes the simulation (ARC-3, MP-2), and the place moves nothing
+## but the menu (CMF-8).
 
 const DEFAULT_FILE: String = "res://xr/dev_menu_base_place.json"
 const KEYS: Array[String] = ["distance_m", "offset_m", "max_view_deg"]
@@ -62,18 +61,16 @@ static func load_file(path: String = DEFAULT_FILE) -> DevMenuBasePlace:
 	return place
 
 
-## The seat's transform in `rig`'s space: its built, shown home base room, or
-## null when there is none (the menu then opens where the head looks).
-static func seat_in(rig: Node) -> Variant:
+## Whether `rig` holds a built home base room that shows; without one the menu
+## opens where the head looks.
+static func room_shows(rig: Node) -> bool:
 	var room: HubRoom = rig.get_node_or_null(HubRoom.NODE_NAME) as HubRoom if rig != null else null
-	if room == null or not room.is_built() or not room.visible:
-		return null
-	return room.transform
+	return room != null and room.is_built() and room.visible
 
 
-## The menu's transform for `seat`, a pose in the menu's parent space.
-func placement(seat: Transform3D) -> Transform3D:
-	return seat * DevMenu.placement(Transform3D.IDENTITY, distance_m, offset_m)
+## The menu's transform for `eye`, an upright pose in the menu's parent space.
+func placement(eye: Transform3D) -> Transform3D:
+	return eye * DevMenu.placement(Transform3D.IDENTITY, distance_m, offset_m)
 
 
 func _read(data: Dictionary) -> String:

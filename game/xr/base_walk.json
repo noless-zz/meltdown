@@ -8,5 +8,5 @@
 	"console_half_m": 0.18,
 	"near_station_m": 0.45,
 	"use_reach_m": 0.6,
-	"walk_through": ["seat_pan", "seat_back", "seat_post"]
+	"walk_through": []
 }
