@@ -38,6 +38,7 @@
 		{"id": "workbench_base", "shape": "box", "size_m": [0.7, 0.84, 1.5], "position_m": [3.0, -0.75, -2.25], "material": "rack"},
 		{"id": "log_billboard", "shape": "box", "size_m": [0.04, 1.4, 1.8], "position_m": [-3.47, 0.3, -1.6], "material": "board"},
 		{"id": "hangar_door", "shape": "box", "size_m": [1.4, 2.2, 0.06], "position_m": [1.6, -0.1, 1.67], "material": "door"},
+		{"id": "coop_board", "shape": "box", "size_m": [0.84, 0.84, 0.04], "position_m": [-0.1, -0.05, 1.68], "material": "board"},
 		{"id": "tavern_doorway", "shape": "frame", "size_m": [1.2, 2.2, 0.3], "position_m": [-3.55, -0.1, 0.7], "rotation_deg": [0.0, 90.0, 0.0], "material": "beam"},
 		{"id": "lamp_key", "shape": "box", "size_m": [0.5, 0.05, 0.5], "position_m": [-1.6, 1.97, -0.6], "material": "lamp"},
 		{"id": "lamp_ship", "shape": "box", "size_m": [0.4, 0.05, 0.4], "position_m": [1.6, 1.97, -2.0], "material": "lamp"},
@@ -136,6 +137,6 @@
 		{"id": "craft", "label": "Workbench", "position_m": [-0.226, -0.55, -1.28], "skin": true},
 		{"id": "fit", "label": "Fitting", "position_m": [0.226, -0.55, -1.28], "skin": true},
 		{"id": "launch", "label": "Launch", "on": "hangar_door"},
-		{"id": "coop", "label": "Co-op", "position_m": [-0.95, -0.15, -0.85], "skin": true}
+		{"id": "coop", "label": "Co-op", "on": "coop_board", "screen": "screen"}
 	]
 }

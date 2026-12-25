@@ -135,6 +135,8 @@ static func judge_view(room: HubRoom, stations: HubStations, look: Dictionary, w
 	var read: Node = room if room.pilot_eye == Transform3D.IDENTITY else room.get_node("Station_%s" % standing_at(room, marked))
 	for sized: Dictionary in HubScreenMeasure.label_sizes(read, room, look["cap_height_ratio"], look["vertical_fov_deg"],
 			look["eye_height_px"]):
+		if read == room and _on_a_wall(room, sized["node"]):
+			continue  # Behind the seat, and read only from its own place (#3038).
 		if float(sized["px"]) < float(worst["px"]):
 			worst.merge({"deg": sized["deg"], "px": sized["px"], "text": sized["text"], "where": where}, true)
 		if problem == "" and (float(sized["deg"]) < float(look["min_text_deg"]) or float(sized["px"]) < float(look["min_text_px"])):
@@ -162,6 +164,15 @@ static func judge_view(room: HubRoom, stations: HubStations, look: Dictionary, w
 	if problem == "" and not framed(stations, marked):
 		problem = "the %s station is chosen but has no frame (%s)" % [marked, where]
 	return problem
+
+
+## Whether `node` is part of a station whose screen hangs on a wall of `room`.
+static func _on_a_wall(room: HubRoom, node: Node) -> bool:
+	for station: Dictionary in room.spec.stations:
+		if HubRoomWallStation.is_on(station) and str(station["screen"]) != "" \
+				and room.get_node("Station_%s" % station["id"]).is_ancestor_of(node):
+			return true
+	return false
 
 
 ## Whether station `id` is framed: its screen, or the hangar door's wall (#2753).
