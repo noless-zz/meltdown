@@ -69,10 +69,11 @@ func relay_join(server_address: String, server_port: int, typed: String) -> Erro
 
 
 ## Queues a game packet for the server to relay: a host names the seat, a
-## joiner's always goes to its host. Sent at the next `poll`.
-func relay_send(to_seat: int, packet: PackedByteArray) -> void:
+## joiner's always goes to its host. Sent at the next `poll`, on `lane`
+## (`RelayFrames.lane`), or lane 0 when the server has fewer.
+func relay_send(to_seat: int, packet: PackedByteArray, lane: int = 0) -> void:
 	if _server != null and _server.is_active():
-		_send(RoomMessages.encode_data(to_seat, packet))
+		_send(RoomMessages.encode_data(to_seat, packet), lane)
 
 
 ## A host asks the server to drop the joiner in `gone`.
@@ -148,9 +149,9 @@ func _open(server_address: String, server_port: int, first: PackedByteArray) -> 
 	disconnected = false
 	_first = first
 	_connection = ENetConnection.new()
-	var result: Error = _connection.create_host(1, 1)
+	var result: Error = _connection.create_host(1, RelayFrames.LANES)
 	if result == OK:
-		_server = _connection.connect_to_host(server_address, server_port, 1)
+		_server = _connection.connect_to_host(server_address, server_port, RelayFrames.LANES)
 		if _server == null:
 			result = ERR_CANT_CONNECT
 	if result != OK:
@@ -180,6 +181,8 @@ func _receive(bytes: PackedByteArray) -> void:
 			left_seats.append(message["seat"])
 
 
-func _send(bytes: PackedByteArray) -> void:
+func _send(bytes: PackedByteArray, lane: int = CHANNEL) -> void:
 	meter.sent(_server, bytes.size())
-	_server.send(CHANNEL, bytes, ENetPacketPeer.FLAG_RELIABLE)
+	if lane >= _server.get_channels():
+		lane = CHANNEL
+	_server.send(lane, bytes, RelayFrames.lane_flags(lane))

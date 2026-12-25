@@ -32,7 +32,7 @@ var phase: int = 0
 var _local: ENetConnection = null
 var _game: ENetPacketPeer = null
 ## Relay-ready packets from the game waiting for the seat.
-var _waiting: Array[PackedByteArray] = []
+var _waiting: Array[Array] = []
 var _had_game: bool = false
 ## Puts the host's parted packets back together (#3047).
 var _assembler: RelayAssembler = RelayAssembler.new()
@@ -77,14 +77,17 @@ func poll() -> void:
 		elif type == ENetConnection.EVENT_RECEIVE and event[1] == _game:
 			var packet: PackedByteArray = _game.get_packet()
 			sent_to_relay += packet.size()
-			_waiting.append_array(RelayFrames.parts(phase, event[3], packet))
+			var parts: Array[PackedByteArray] = RelayFrames.parts(phase, event[3], packet)
+			var lane: int = RelayFrames.lane(event[3], packet, parts.size())
+			for part: PackedByteArray in parts:
+				_waiting.append([part, lane])
 		elif type == ENetConnection.EVENT_DISCONNECT and event[1] == _game:
 			if not keep_seat:
 				room.stop()  # The game left: so does its seat.
 			_game = null
 	if room.seat != 0:
-		for framed: PackedByteArray in _waiting:
-			room.relay_send(0, framed)
+		for waiting: Array in _waiting:
+			room.relay_send(0, waiting[0], waiting[1])
 		_waiting.clear()
 	if _game != null:
 		for relayed: Array in room.relayed:

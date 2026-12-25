@@ -54,7 +54,7 @@ func _init(p_registry: RoomRegistry) -> void:
 func start(listen_port: int, address: String = "*") -> Error:
 	_connection = ENetConnection.new()
 	var result: Error = _connection.create_host_bound(address, listen_port,
-			registry.max_rooms * (1 + RoomRelay.SEATS_PER_ROOM) + EXTRA_PEERS, 1)
+			registry.max_rooms * (1 + RoomRelay.SEATS_PER_ROOM) + EXTRA_PEERS, RelayFrames.LANES)
 	if result != OK:
 		error = "could not open %s:%d (%s)" % [address, listen_port, error_string(result)]
 		_connection = null
@@ -84,7 +84,7 @@ func poll(now: float) -> void:
 			var bytes: PackedByteArray = peer.get_packet()
 			if _dropping.has(peer) or not _within_budget(peer, bytes.size(), now):
 				continue
-			_receive(peer, bytes, now)
+			_receive(peer, bytes, now, event[3])
 			if not _dropping.has(peer):
 				if not _owners.has(peer) and not relay.is_seated(peer):
 					_drop(peer)
@@ -133,7 +133,7 @@ func _within_budget(peer: ENetPacketPeer, size: int, now: float) -> bool:
 	return verdict == RelayBudget.PASS
 
 
-func _receive(peer: ENetPacketPeer, bytes: PackedByteArray, now: float) -> void:
+func _receive(peer: ENetPacketPeer, bytes: PackedByteArray, now: float, lane: int = CHANNEL) -> void:
 	var message: Dictionary = RoomMessages.decode(bytes)
 	if relay.is_seated(peer) and int(message.get("type", -1)) != RoomMessages.TYPE_DATA:
 		relay.joiner_left(peer)  # Leaving, or anything else: no answer, then dropped.
@@ -173,8 +173,8 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray, now: float) -> void:
 		RoomMessages.TYPE_RELAY_JOIN:
 			_seat(peer, message["code"], now)
 		RoomMessages.TYPE_DATA:
-			var problem: String = relay.from_host(peer, message["seat"], message["packet"]) \
-					if _owners.has(peer) else relay.from_joiner(peer, message["packet"])
+			var problem: String = relay.from_host(peer, message["seat"], message["packet"], lane) \
+					if _owners.has(peer) else relay.from_joiner(peer, message["packet"], lane)
 			if not problem.is_empty():
 				_send(peer, RoomMessages.encode_refused(problem))
 		RoomMessages.TYPE_LEFT:
@@ -198,7 +198,7 @@ func _seat(peer: ENetPacketPeer, code: String, now: float) -> void:
 
 func _pass_relayed() -> void:
 	for sending: Array in relay.outbox:
-		_send(sending[0], sending[1])
+		_send(sending[0], sending[1], sending[2] if sending.size() > 2 else CHANNEL)
 	relay.outbox.clear()
 	for peer: Object in relay.dropped:
 		if not _dropping.has(peer):
@@ -217,5 +217,8 @@ func _closed(code: String, why: String) -> void:
 		events.append("room %s closed: %s" % [code, why])
 
 
-func _send(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
-	peer.send(CHANNEL, bytes, ENetPacketPeer.FLAG_RELIABLE)
+## On `lane`, or lane 0 for a headset with fewer (an older build).
+func _send(peer: ENetPacketPeer, bytes: PackedByteArray, lane: int = CHANNEL) -> void:
+	if lane >= peer.get_channels():
+		lane = CHANNEL
+	peer.send(lane, bytes, RelayFrames.lane_flags(lane))
