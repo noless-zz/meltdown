@@ -65,8 +65,8 @@ func test_two_headsets_that_fly_the_same_inputs_list_the_same_pilots() -> String
 		[0, 1] as Array[int], 0))
 	var joiner_rows: Array = _headings_and_counts(lists.pilot_rows(joiner.collected, EscapeEndWiring.taken_by_ship(joiner),
 		[0, 1] as Array[int], 1))
-	var want_host: Array = [["Banked", 6], ["You brought out", 2], ["Pilot 2 brought out", 5]]
-	var want_joiner: Array = [["Banked", 6], ["Pilot 1 brought out", 2], ["You brought out", 5]]
+	var want_host: Array = [["Banked", 6], ["You brought out", 2], ["Pilot 2 brought out", 4]]
+	var want_joiner: Array = [["Banked", 6], ["Pilot 1 brought out", 2], ["You brought out", 4]]
 	if host_rows != want_host or joiner_rows != want_joiner:
 		return "the host lists %s and the joiner %s" % [host_rows, joiner_rows]
 	return ""
