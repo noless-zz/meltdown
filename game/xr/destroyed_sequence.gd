@@ -8,10 +8,11 @@ extends RefCounted
 ##
 ##     ALIVE -> DESTROYED -> CAN_RESTART -> RESTARTED -> ALIVE
 ##
-## In co-op (#2392, COOP-3) a lost pilot whose escape pod waits for a tow is
-## `waiting`: the restart is held back until no teammate can tow it, and when
-## the tow brings the ship back (its hull rises above zero again) the view
-## fades back in as after a restart, with no restart asked for.
+## In co-op a lost pilot is `waiting` while the team's level goes on (#2392,
+## #2998, COOP-3, COOP-4): the restart is held back until it ends, and when a tow
+## brings the ship back (its hull rises above zero again) the view fades back in
+## as after a restart, with no restart asked for. When the team escapes, the
+## escape screen's own sequence takes over in the dark (`take_over`).
 ##
 ## It only reads a hull value it is handed and only answers what to show and
 ## when to restart; the restart itself goes through the main scene's level
@@ -46,7 +47,7 @@ var dark_seconds: float = 0.0
 ## possible, so a button already held (A is also the afterburner) does not
 ## restart at once.
 var _released: bool = false
-## Set by `update`: the pilot's pod waits for a tow this frame.
+## Set by `update`: the pilot waits for a tow or for the team this frame.
 var _waiting: bool = false
 
 
@@ -97,7 +98,7 @@ static func load_file(path: String = DEFAULT_FILE) -> DestroyedSequence:
 ## Runs the sequence by `delta` seconds with the local ship's `hull` this frame
 ## and whether the restart button is held. Returns true on the one frame the
 ## level should restart; the caller restarts it and the fade-in begins.
-## `waiting` holds the restart back while the pilot's pod waits for a tow.
+## `waiting` holds the restart back while the pilot waits for the team.
 func update(hull: float, delta: float, restart_held: bool, waiting: bool = false) -> bool:
 	var step: float = maxf(delta, 0.0)
 	if hull > 0.0 and (state == State.DESTROYED or state == State.CAN_RESTART):
@@ -128,6 +129,15 @@ func update(hull: float, delta: float, restart_held: bool, waiting: bool = false
 	return false
 
 
+## Starts this end screen in place of `other`'s, which goes: as dark as `other`
+## left the view, so the change from one to the other shows no light (#2998,
+## CMF-8). The hold starts afresh, so a press meant for `other` leads nowhere.
+func take_over(other: DestroyedSequence) -> void:
+	_enter(State.DESTROYED)
+	dark_seconds = other.fade_alpha() * fade_seconds
+	other._enter(State.ALIVE)
+
+
 ## The fade's opacity this frame, 0..1: rising to 1 over `fade_seconds` once
 ## destroyed, held there until the restart, then falling back to 0. It never
 ## goes down between the destruction and the press (CMF-8).
@@ -150,7 +160,7 @@ func prompt_shown() -> bool:
 	return state == State.CAN_RESTART
 
 
-## Whether the line says the pilot's pod waits for a tow, in place of the prompt.
+## Whether the line says what the pilot waits for, in place of the prompt.
 func wait_shown() -> bool:
 	return state == State.DESTROYED and _waiting
 

@@ -67,7 +67,7 @@ func update(session: LocalSession, delta_seconds: float, restart_held: bool, hea
 	var flying: RunWiring = flown()
 	if choice.is_open():
 		return choice.update(flying, session.paused, head_point, xr_running, delta_seconds)
-	var escaped: bool = session.sim.outcome() == ExitRule.Outcome.ESCAPED
+	var escaped: bool = PodWait.escaped(session)
 	var due: bool = sequence.update(0.0 if escaped else 1.0, 0.0 if session.paused else delta_seconds,
 		restart_held)
 	lists_shown = banked_lists(session) if escaped and sequence.line_shown() else ""
