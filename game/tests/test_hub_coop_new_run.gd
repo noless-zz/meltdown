@@ -9,7 +9,6 @@ const WAITING_SEED: int = 2413
 const JOINER_SEED: int = 12345
 const PICKS: Array[int] = [2391, 2993, 777]
 const FLOWN_TICKS: int = 180
-const TRIES: int = 6000
 
 
 func test_three_launches_from_the_base_fly_three_runs_in_step() -> String:
@@ -85,22 +84,10 @@ func test_without_an_injected_pick_the_seed_is_drawn_at_random() -> String:
 ## Hosts, joins and launches from both bases, and flies until both have
 ## compared state hashes; "" when both flew run `run_seed` and none differed.
 func _launch_and_fly(host: CoopBasePilot, joiner: CoopBasePilot, run_seed: int) -> String:
-	if host.hub.coop.press(CoopStationRows.HOST) != "":
-		return "the lobby did not open"
-	joiner.hub.coop.press("%s127.0.0.1:%d" % [CoopStationRows.JOIN_LAN, host.hub.coop.lobby_host.port])
+	var problem: String = CoopBasePilot.fly_together(host, joiner, FLOWN_TICKS)
+	if problem != "":
+		return problem
 	var both: Array[CoopBasePilot] = [host, joiner]
-	if not _until(both, func() -> bool: return joiner.hub.coop.screen() == CoopStationRows.LOBBY):
-		return "the joiner never got in"
-	joiner.hub.coop.press(CoopStationRows.READY)
-	host.hub.coop.press(CoopStationRows.READY)
-	if not _until(both, func() -> bool: return host.hub.coop.lobby.launch_problem() == ""):
-		return "the team was never ready"
-	host.hub.coop.press(CoopStationRows.LAUNCH)
-	var flown: bool = _until(both, func() -> bool:
-		return both.all(func(pilot: CoopBasePilot) -> bool:
-			return pilot.flight() != null and pilot.flight().agreed_sim().tick >= FLOWN_TICKS))
-	if not flown:
-		return "the team did not fly %d ticks" % FLOWN_TICKS
 	var first_level: int = RunWiring.new(run_seed).state.current_level_seed()
 	for pilot: CoopBasePilot in both:
 		var flight: CoopFlight = pilot.flight()
@@ -121,13 +108,3 @@ static func _launch_alone(host: CoopBasePilot) -> CoopFlight:
 		host.hub.coop.press(row)
 	host.hub.step_coop(ShipState.TICK_DT)
 	return host.level_start.coop
-
-
-static func _until(pilots: Array[CoopBasePilot], done: Callable) -> bool:
-	for tries: int in TRIES:
-		if done.call():
-			return true
-		for pilot: CoopBasePilot in pilots:
-			pilot.step()
-		OS.delay_msec(1)
-	return false

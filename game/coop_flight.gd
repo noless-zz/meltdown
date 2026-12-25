@@ -98,10 +98,11 @@ static func joining(launch: CoopLaunch, host_address: String, muted: Array[int])
 
 
 ## Host: flies a run seeded `p_run_seed` together from its first level
-## (#2391); without a run file the level is one drawn at random, as before.
-func start_run(p_run_seed: int) -> void:
+## (#2391), as long as the host's next solo run after `finished_runs` finished
+## ones (#2996); without a run file the level is one drawn at random, as before.
+func start_run(p_run_seed: int, finished_runs: int = 0) -> void:
 	run_seed = p_run_seed
-	coop_run = CoopRun.new(run_seed, true)
+	coop_run = CoopRun.new(run_seed, true, CoopRun.levels_after(finished_runs))
 	level_seed = coop_run.state.current_level_seed() if coop_run.active() else randi()
 	if not coop_run.active():
 		coop_run = null
@@ -119,11 +120,12 @@ func level_path() -> String:
 
 
 ## The terms of this flight's level, read once, before the run moves on. A
-## joiner follows the host's run from here on when its first level was launched.
+## joiner follows the host's run from here on when its first level was launched,
+## planning the levels the launch names, never its own count (#2996).
 func level_terms() -> CoopLevelTerms:
 	if terms == null:
-		if coop_run == null and not is_host() and level_index == 0:
-			var run: CoopRun = CoopRun.new(run_seed, false)
+		if coop_run == null and not is_host() and level_index == 0 and launched.levels > 0:
+			var run: CoopRun = CoopRun.new(run_seed, false, launched.levels)
 			coop_run = run if run.starts_at(level_seed) else null
 		terms = CoopLevelTerms.of(self)
 	return terms
@@ -156,7 +158,7 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 			coop.handoff = CoopHandoff.new(previous, NetSessionMessages.encode_next(level_index, coop_run.chose,
 				level_seed, coop.port(), coop_run.chosen_by))
 			previous = null
-		elif lobby_host.launch(run_seed, level_seed, coop.port()) == null:
+		elif lobby_host.launch(run_seed, level_seed, coop.port(), _levels()) == null:
 			why = lobby_host.lobby.refusal
 		else:
 			coop.lobby = lobby_host  # Hands the launch to each joiner in turn, then closes.
@@ -205,7 +207,7 @@ func ended_early(now_msec: int) -> bool:
 	if coop.waiting():
 		if _wait_from_msec < 0:
 			_wait_from_msec = now_msec
-		end_reason = _start_problem(now_msec - _wait_from_msec)
+		end_reason = CoopStartWait.problem(self, now_msec - _wait_from_msec)
 	elif not is_host() and coop.client.next_level.is_empty():  # Once the host moved on, its new game answers.
 		if _watch == null:
 			_watch = CoopHostWatch.new()
@@ -253,41 +255,15 @@ func stop() -> void:
 		relay = null
 
 
-## Why a game still waiting for its players after `waited_msec` will not
-## start; "" while it still may.
-func _start_problem(waited_msec: int) -> String:
-	var wait_msec: int = START_WAIT_MSEC if level_index == 0 else NEXT_WAIT_MSEC
-	if is_host():
-		var lobby: CoopLobbyHost = coop.lobby
-		var gone: String = lobby.left_before_launch if lobby != null else ""
-		if gone != "":
-			return "%s left before the level started" % gone
-		if coop.host != null and coop.host.error != "":
-			return "a player left before the level started"
-		if level_index == 0 and waited_msec >= wait_msec:
-			return "%s did not reach the game" % _first_missing()
-		return ""
-	var why: String = coop.join_problem()
-	if why == "" and coop.client.disconnected:
-		why = "the host closed the game before it started"
-	if why == "" and waited_msec >= wait_msec + JOINER_EXTRA_WAIT_MSEC:
-		why = "the host's game never started"
-	return why
-
-
-## The name of the first launched player not yet in the host's game.
-func _first_missing() -> String:
-	var lobby: CoopLobbyHost = coop.lobby
-	var index: int = coop.host.client_count() if coop.host != null else 0
-	if lobby != null and index < lobby.lobby.players.size():
-		return lobby.lobby.players[index].name
-	return "a player"
-
-
 ## The host's launch as it will be sent: the lobby's players' ships in order,
 ## or, on a run's next level, the ships the first level was launched with.
 func _host_launch() -> CoopLaunch:
 	if ships.is_empty() and lobby_host != null:
 		for player: CoopLobbyPlayer in lobby_host.lobby.players:
 			ships.append(player.ship)
-	return CoopLaunch.new(run_seed, level_seed, ships)
+	return CoopLaunch.new(run_seed, level_seed, ships, _levels())
+
+
+## The levels of the team's run, for the launch; 0 for a level of no run.
+func _levels() -> int:
+	return coop_run.state.plan.level_count() if coop_run != null else 0
