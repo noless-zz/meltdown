@@ -33,6 +33,10 @@ var requested_sent: String = ""
 var chosen_by: int = -1
 ## The ship this pilot flies: 0 on the host, -1 on a client until its game says.
 var own_ship: int = -1
+## Whether this pilot's statistics count the run as started, and the last level
+## whose end they count, -1 before (`CoopRunStats`, #2997).
+var start_counted: bool = false
+var ended_level: int = -1
 
 
 func _init(run_seed: int, p_is_host: bool, p_levels: int = 0) -> void:

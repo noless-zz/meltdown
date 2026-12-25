@@ -90,7 +90,7 @@ static func parse(text: String) -> HubSoundTable:
 ## highlighted one and the selected line. `stations` is a `HubStations`.
 static func state(stations: Object) -> Dictionary:
 	var hub: Object = stations.get("hub")
-	return {"in_use": str(stations.get("in_use")), "highlighted": int(stations.get("highlighted")),
+	return {"in_use": str(stations.get("in_use")), "highlighted": int(stations.call("stop")),
 		"line": int(hub.call("selected_line")) if hub != null else -1}
 
 

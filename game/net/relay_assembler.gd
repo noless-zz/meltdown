@@ -16,11 +16,9 @@ const MOST_BYTES: int = 1024 * 1024
 ## Why the last packet was thrown away; empty while none has been.
 var error: String = ""
 
-var _gathered: PackedByteArray = PackedByteArray()
-var _next: int = 0
-var _count: int = 0
-var _phase: int = -1
-var _channel: int = -1
+## Each channel's packet being gathered (#3031): the room server's lanes may
+## interleave two packets' parts. Channel to [gathered, next, count, phase].
+var _channels: Dictionary[int, Array] = {}
 
 
 ## Takes one relayed packet as `RelayFrames.wrap` or `parts` made it. Returns
@@ -31,37 +29,36 @@ func take(framed: PackedByteArray) -> Dictionary:
 	if unwrapped.has("error") or unwrapped["channel"] != RelayFrames.PART_CHANNEL:
 		return unwrapped
 	if framed.size() < RelayFrames.PART_HEADER_SIZE:
-		return _thrown("a relayed part has no header")
+		return _thrown("a relayed part has no header", -1)
+	var channel: int = framed[1]
 	var index: int = framed.decode_u16(2)
 	var count: int = framed.decode_u16(4)
 	if index == 0:
-		_reset()
-		_phase = unwrapped["phase"]
-		_channel = framed[1]
-		_count = count
-	elif index != _next or count != _count or unwrapped["phase"] != _phase or framed[1] != _channel:
-		return _thrown("part %d of %d came after part %d of %d" % [index + 1, count, _next, _count])
-	if count == 0 or index >= count or _gathered.size() + framed.size() - RelayFrames.PART_HEADER_SIZE > MOST_BYTES:
-		return _thrown("a relayed packet of %d parts is more than this game takes" % count)
-	_gathered.append_array(framed.slice(RelayFrames.PART_HEADER_SIZE))
-	_next = index + 1
-	if _next < _count:
+		_channels[channel] = [PackedByteArray(), 0, count, unwrapped["phase"]]
+	var state: Array = _channels.get(channel, [PackedByteArray(), -1, -1, -1])
+	if index != state[1] or count != state[2] or unwrapped["phase"] != state[3]:
+		return _thrown("part %d of %d came after part %d of %d" % [index + 1, count, state[1], state[2]], channel)
+	var gathered: PackedByteArray = state[0]
+	if count == 0 or index >= count or _held() + framed.size() - RelayFrames.PART_HEADER_SIZE > MOST_BYTES:
+		return _thrown("a relayed packet of %d parts is more than this game takes" % count, channel)
+	gathered.append_array(framed.slice(RelayFrames.PART_HEADER_SIZE))
+	state[0] = gathered
+	state[1] = index + 1
+	if index + 1 < count:
 		return {}
-	var whole: Dictionary = {"phase": _phase, "channel": _channel, "packet": _gathered}
-	_gathered = PackedByteArray()
-	_reset()
-	return whole
+	_channels.erase(channel)
+	return {"phase": state[3], "channel": channel, "packet": gathered}
 
 
-func _thrown(reason: String) -> Dictionary:
+## Bytes held across every channel, which `MOST_BYTES` bounds.
+func _held() -> int:
+	var held: int = 0
+	for state: Array in _channels.values():
+		held += (state[0] as PackedByteArray).size()
+	return held
+
+
+func _thrown(reason: String, channel: int) -> Dictionary:
 	error = reason
-	_reset()
+	_channels.erase(channel)
 	return {"error": reason}
-
-
-func _reset() -> void:
-	_gathered = PackedByteArray()
-	_next = 0
-	_count = 0
-	_phase = -1
-	_channel = -1

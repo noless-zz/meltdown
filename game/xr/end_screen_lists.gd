@@ -64,7 +64,7 @@ func escape_text(collected: Dictionary, rescued: int) -> String:
 ## level's `lost` components and `lost_miners`.
 func destroyed_text(kept: Dictionary, lost: Dictionary, lost_miners: int) -> String:
 	return "\n".join([
-		(look["kept_text"] as String).replace(EndScreenListsLook.ITEMS_TAG, items(kept)),
+		kept_text(kept),
 		(look["lost_text"] as String).replace(EndScreenListsLook.ITEMS_TAG, items(lost))
 			.replace(EndScreenListsLook.MINERS_TAG, str(maxi(lost_miners, 0))),
 	])
@@ -117,7 +117,18 @@ func pilot_heading(ship: int, own_ship: int) -> String:
 ## The destroyed screen's rows: the run's `kept` components, and this level's
 ## `lost` components with its `lost_miners`.
 func destroyed_rows(kept: Dictionary, lost: Dictionary, lost_miners: int) -> Array[Dictionary]:
-	return [_row(look["kept_heading"], kept, -1), _row(look["lost_heading"], lost, maxi(lost_miners, 0))]
+	return [kept_row(kept), _row(look["lost_heading"], lost, maxi(lost_miners, 0))]
+
+
+## The line for the components `kept` from the run's earlier escapes; a co-op
+## escape screen lists it too (#2999).
+func kept_text(kept: Dictionary) -> String:
+	return (look["kept_text"] as String).replace(EndScreenListsLook.ITEMS_TAG, items(kept))
+
+
+## `kept_text` as an icon row.
+func kept_row(kept: Dictionary) -> Dictionary:
+	return _row(look["kept_heading"], kept, -1)
 
 
 ## The icon group `id` is drawn from: the first of `ITEM_GROUPS` that has it,

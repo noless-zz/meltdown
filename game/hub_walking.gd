@@ -71,6 +71,8 @@ func step(hop: HubHop, stations: HubStations, seconds: float, still: bool) -> vo
 	if hop == null:
 		return
 	hop.walking = free_for(hop)
+	if stations != null and stations.offer_stand(null if hop.walking else hop.places.stand):  # The walk goes there by itself (#3004).
+		stations.redraw()
 	if not hop.walking:
 		return
 	if still or stations == null or hop.hopping():

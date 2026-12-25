@@ -139,7 +139,7 @@ func test_a_joiner_leaves_and_comes_back_while_the_host_flies_on() -> String:
 	var host: CoopBasePilot = CoopBasePilot.new(RUN_SEED, [TEAM_SEED])
 	var joiner: CoopBasePilot = CoopBasePilot.new(JOINER_SEED)
 	joiner.level_start.run.profile.bank(BANKED.duplicate())
-	var before: String = _solo(joiner.level_start.run)
+	var before: String = _solo(joiner.level_start.run, 1)
 	var problem: String = _launch(host, joiner)
 	if problem == "":
 		problem = _leave_and_rejoin(host, joiner, before)
@@ -151,7 +151,7 @@ func test_a_joiner_leaves_and_comes_back_while_the_host_flies_on() -> String:
 func test_a_host_who_leaves_ends_the_game_and_the_joiner_reads_it() -> String:
 	var host: CoopBasePilot = CoopBasePilot.new(RUN_SEED, [TEAM_SEED])
 	var joiner: CoopBasePilot = CoopBasePilot.new(JOINER_SEED)
-	var before: Array[String] = [_solo(host.level_start.run), _solo(joiner.level_start.run)]
+	var before: Array[String] = [_solo(host.level_start.run, 1), _solo(joiner.level_start.run, 1)]
 	var problem: String = _launch(host, joiner)
 	if problem == "" and not _go_home(host.level_start, host.hub, host.session):
 		problem = "the host's base did not open"
@@ -239,9 +239,13 @@ static func _due(level_start: LevelStart, hub: HubWiring, session: LocalSession,
 	LevelChange.due(hub, destroyed, level_start, session, HeadRecentre.new(), 0.0, false)
 
 
-static func _solo(run: RunWiring) -> String:
+## The solo run and its profile, with `starts` more runs started: the team's own
+## run counts as one, and leaving it as no loss (#2997).
+static func _solo(run: RunWiring, starts: int = 0) -> String:
+	var stats: Dictionary = run.profile.stats.to_dict()
+	stats[ProfileStats.KEY_RUNS_STARTED] += starts
 	return "%s, run %d level %d, banked %s, crew %d, stats %s" % [run.level_source(), run.state.plan.run_seed,
-		run.state.level_index, run.profile.banked, run.profile.crew.size(), run.profile.stats.to_dict()]
+		run.state.level_index, run.profile.banked, run.profile.crew.size(), stats]
 
 
 static func _host() -> CoopFlight:
