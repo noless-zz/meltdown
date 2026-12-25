@@ -69,6 +69,11 @@ func problem() -> String:
 		return room.error
 	if room.disconnected:
 		return "the room-code server closed the connection"
+	# A packet that crossed the server as parts and lost one (#3047): the game
+	# would wait for it for good, so the room or the seat ends with the reason.
+	var thrown: String = host.error if host != null else join.error
+	if thrown != "":
+		return "a packet was lost on the way through the room-code server (%s)" % thrown
 	return ""
 
 
