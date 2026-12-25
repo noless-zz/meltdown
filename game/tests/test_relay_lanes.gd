@@ -39,8 +39,11 @@ func test_two_packets_parts_on_two_lanes_interleave_and_both_join_again() -> Str
 					return "part %d was thrown away: %s" % [index, taken["error"]]
 				if taken.has("packet"):
 					whole.append(taken["packet"])
-	return "" if whole == [first, second] as Array[PackedByteArray] or whole == [second, first] as Array[PackedByteArray] \
-		else "%d packets came out whole" % whole.size()
+	var in_order: Array[PackedByteArray] = [first, second]
+	var swapped: Array[PackedByteArray] = [second, first]
+	if whole != in_order and whole != swapped:
+		return "%d packets came out whole" % whole.size()
+	return ""
 
 
 func test_the_server_passes_a_packet_on_in_the_lane_it_came_in() -> String:
