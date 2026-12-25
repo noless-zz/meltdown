@@ -21,6 +21,8 @@ const DOOR_TO_Z: float = 1.3
 const DOOR_ID: String = "tavern_doorway"
 ## Farther from the doorway's edge than half a miner: nothing of him shows through it.
 const BEHIND_M: float = 0.5
+## Before the doorway in the main room, where the Crew's console was read until #3065.
+const BY_THE_DOORWAY: Vector3 = Vector3(-2.25, 0.0, 1.3)
 ## Past the wall and its frame, inside the tavern.
 const INSIDE_X: float = -3.75
 
@@ -102,10 +104,13 @@ func test_the_wall_beside_the_doorway_hides_the_miners_behind_it() -> String:
 	var places: HubPlaces = HubPlaces.load_for(_room.spec)
 	var reach: float = HubStoryLook.load_file().point_reach_m
 	var hidden: Dictionary[String, int] = {}
+	var eyes: Dictionary[String, Vector3] = {"doorway": BY_THE_DOORWAY}
 	for p: int in places.places.size():
-		var station: String = places.places[p]["station"]
-		var hand: Vector3 = places.eye(p).origin + Vector3(0.0, -0.3, 0.0)
-		var away: Transform3D = Stories._look(places.eye(p).origin, places.eye(p).origin + Vector3.RIGHT)
+		if places.places[p]["room"] == HubRoomFloor.MAIN:  # The tavern's bar has no wall before it (#3065).
+			eyes[str(places.places[p]["station"])] = places.eye(p).origin
+	for station: String in eyes:
+		var hand: Vector3 = eyes[station] + Vector3(0.0, -0.3, 0.0)
+		var away: Transform3D = Stories._look(eyes[station], eyes[station] + Vector3.RIGHT)
 		for i: int in 1000:
 			var chest: Vector3 = _stories.finder.chest(i)
 			if chest.distance_to(hand) > reach - 0.5:
@@ -122,7 +127,7 @@ func test_the_wall_beside_the_doorway_hides_the_miners_behind_it() -> String:
 			if shown >= 0 or _stories.sign.visible:
 				return _done("from %s miner %d tells his story through the wall at z %.2f" % [station, shown, at_wall.z])
 	print("  aims the wall stops, by station: %s" % hidden)
-	return _done("" if int(hidden.get("crew", 0)) >= 10 else "too few miners behind the wall to judge by: %s" % hidden)
+	return _done("" if int(hidden.get("doorway", 0)) >= 10 else "too few miners behind the wall to judge by: %s" % hidden)
 
 
 func test_a_pause_and_a_station_in_use_put_the_story_away() -> String:

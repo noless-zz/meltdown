@@ -52,6 +52,8 @@ func test_a_small_font_fails_the_size_floor() -> String:
 	# the Crew Quarters' opening line is at the rows' size (#2530).
 	STATIONS_TEST._use(stations, "crew")
 	stations.advance(HubStations.SETTLE_SECONDS)
+	var places: HubPlaces = HubPlaces.load_for(room.spec)
+	room.pilot_eye = places.eye(places.index_of("crew"))  # Its board is read from its own place (#3065).
 	var worst: Dictionary = {"deg": INF, "px": INF, "contrast": INF, "text": "", "where": ""}
 	var problem: String = CHECK.judge_view(room, stations, look, "crew", worst)
 	room.free()

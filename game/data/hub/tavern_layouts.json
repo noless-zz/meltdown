@@ -12,6 +12,7 @@
 			],
 			"props": [
 				{"id": "tavern_bar", "shape": "box", "size_m": [0.6, 1.05, 7.0], "position_m": [-8.9, -0.675, 1.3], "material": "wood"},
+				{"id": "tavern_board", "shape": "box", "size_m": [0.04, 0.7, 0.84], "position_m": [-8.75, 0.2, 1.2], "material": "board"},
 				{"id": "tavern_table_0", "shape": "cylinder", "size_m": [0.9, 0.05, 0.9], "position_m": [-4.6, -0.45, -1.8], "material": "wood"},
 				{"id": "tavern_table_1", "shape": "cylinder", "size_m": [0.9, 0.05, 0.9], "position_m": [-5.6, -0.45, -0.3], "material": "wood"},
 				{"id": "tavern_table_2", "shape": "cylinder", "size_m": [0.9, 0.05, 0.9], "position_m": [-4.8, -0.45, 1.2], "material": "wood"}
@@ -48,11 +49,13 @@
 			],
 			"props": [
 				{"id": "tavern_bar", "shape": "box", "size_m": [0.6, 1.05, 2.6], "position_m": [-8.9, -0.675, -0.9], "material": "wood"},
+				{"id": "tavern_board", "shape": "box", "size_m": [0.04, 0.7, 0.84], "position_m": [-8.75, 0.2, 1.2], "material": "board"},
 				{"id": "tavern_table_0", "shape": "cylinder", "size_m": [0.9, 0.05, 0.9], "position_m": [-4.6, -0.45, -1.8], "material": "wood"},
 				{"id": "tavern_table_1", "shape": "cylinder", "size_m": [0.9, 0.05, 0.9], "position_m": [-5.6, -0.45, -0.3], "material": "wood"},
 				{"id": "tavern_table_2", "shape": "cylinder", "size_m": [0.9, 0.05, 0.9], "position_m": [-4.8, -0.45, 1.2], "material": "wood"}
 			],
 			"details": [
+				{"id": "tavern_bar_end", "shape": "box", "size_m": [0.6, 1.05, 0.9], "position_m": [-8.9, -0.675, 1.2], "material": "wood"},
 				{"id": "tavern_table_post_0", "shape": "cylinder", "size_m": [0.1, 0.7, 0.1], "position_m": [-4.6, -0.85, -1.8], "material": "beam"},
 				{"id": "tavern_table_post_1", "shape": "cylinder", "size_m": [0.1, 0.7, 0.1], "position_m": [-5.6, -0.85, -0.3], "material": "beam"},
 				{"id": "tavern_table_post_2", "shape": "cylinder", "size_m": [0.1, 0.7, 0.1], "position_m": [-4.8, -0.85, 1.2], "material": "beam"},

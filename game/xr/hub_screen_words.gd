@@ -68,3 +68,21 @@ static func fits(screen: Dictionary, row: Label3D, texts: Array[String], start: 
 ## Label3D draws with the theme's fallback font when it is given none.
 static func font() -> Font:
 	return ThemeDB.fallback_font
+
+
+## How wide `text` is at `font_size` in the look `screen`, metres.
+static func width_m(screen: Dictionary, text: String, font_size: int) -> float:
+	return font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x * float(screen["pixel_size"])
+
+
+## Stands `after` to the right of `title` on the open title's line, on one
+## baseline, the two centred together across the face.
+static func share_line(title: Label3D, after: Label3D, screen: Dictionary) -> void:
+	var title_w: float = width_m(screen, title.text, title.font_size)
+	var after_w: float = width_m(screen, after.text, after.font_size)
+	var whole: float = title_w + line_m(screen) + after_w
+	title.position.x = -whole * 0.5 + title_w * 0.5
+	var title_base: float = font().get_descent(title.font_size) - font().get_ascent(title.font_size)
+	var after_base: float = font().get_descent(after.font_size) - font().get_ascent(after.font_size)
+	after.position = Vector3(whole * 0.5 - after_w * 0.5,
+		float(screen["title_y_m"]) + (title_base - after_base) * 0.5 * float(screen["pixel_size"]), title.position.z)

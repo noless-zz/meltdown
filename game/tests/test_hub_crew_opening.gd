@@ -88,8 +88,9 @@ static func _fits(screen: HubStationScreen, view: HubBoardView, text: String) ->
 	if title == null or line == null or not line.visible or line.text != text:
 		return "the heading label does not hold the line"
 	var half: float = screen.face_size().x * 0.5 - HubStationScreen.MARGIN_M
-	var title_w: float = screen.width_m(title.text, title.font_size)
-	var line_w: float = screen.width_m(text, line.font_size)
+	var look: Dictionary = HubScreenLook.load_file()
+	var title_w: float = HubScreenWords.width_m(look, title.text, title.font_size)
+	var line_w: float = HubScreenWords.width_m(look, text, line.font_size)
 	if title.position.x - title_w * 0.5 < -half or line.position.x + line_w * 0.5 > half:
 		return "the title and the line run off the face: %.3f m to %.3f m on ±%.3f m" % [
 			title.position.x - title_w * 0.5, line.position.x + line_w * 0.5, half]

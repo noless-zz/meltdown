@@ -52,7 +52,8 @@ const SCREEN_FOCUS_SCALE: float = 2.1
 
 ## [{"station", "at", "spot": Vector2, "facing_deg": float, "console": Vector2,
 ## "screen_y": the screen's height from the room spec, "on_wall": whether the
-## station is on a prop and so has no console}], in hop order.
+## station is on a prop and so has no console, "room": the floor area's room
+## the spot is in}], in hop order.
 var places: Array[Dictionary] = []
 ## The least eye-to-screen distance at a place, metres; 0 when the file sets none.
 var lower_screen_min: float = 0.0
@@ -220,15 +221,20 @@ static func _place(raw: Variant, field: String, spec: HubRoomSpec, props: Array[
 	if absf(off) > MAX_OFF_FACING_DEG:
 		return "%s: the console is %.0f degrees off the facing" % [field, off]
 	return {"station": station, "at": str(raw["at"]), "spot": spot, "facing_deg": float(facing), "console": console,
-		"screen_y": screen_y, "on_wall": on_wall}
+		"screen_y": screen_y, "on_wall": on_wall, "room": room_of(spot, spec)}
 
 
 ## True when `at` (plan x, z) lies on one of `spec`'s floor areas.
 static func on_floor(at: Vector2, spec: HubRoomSpec) -> bool:
+	return room_of(at, spec) != ""
+
+
+## The room (`HubRoomFloor`) whose floor `at` (plan x, z) lies on, or "".
+static func room_of(at: Vector2, spec: HubRoomSpec) -> String:
 	for area: Dictionary in spec.floor_areas:
 		if (area["rect"] as Rect2).has_point(at):
-			return true
-	return false
+			return str(area["room"])
+	return ""
 
 
 static func _failed(problem: String) -> HubPlaces:

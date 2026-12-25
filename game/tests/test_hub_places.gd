@@ -14,9 +14,11 @@ const STATIONS_TEST: GDScript = preload("res://tests/test_hub_stations.gd")
 const FRAME: float = 1.0 / 72.0
 ## The prop each station stands by, as #1772 names them.
 const BY: Dictionary[String, String] = {"craft": "workbench_bench",
-	"launch": "hangar_door", "fit": "cradle_pad", "crew": "tavern_doorway"}
+	"launch": "hangar_door", "fit": "cradle_pad", "crew": "tavern_bar"}
 ## The anchor no station stands by since the Logbook's station went (#2529).
 const BILLBOARD_ANCHOR: String = "log_billboard"
+## The way into the tavern: the Crew's place is inside, at the bar (#3065).
+const DOORWAY_ANCHOR: String = "tavern_doorway"
 
 
 static func _shipped() -> HubPlaces:
@@ -52,7 +54,7 @@ func test_every_station_has_one_place_by_its_prop_on_the_floor() -> String:
 		if not HubPlaces.on_floor(place["spot"], spec):
 			return "%s's spot %s is off the floor" % [place["station"], place["spot"]]
 	for id: String in HubRoomPlaces.ANCHOR_IDS:
-		if id != BILLBOARD_ANCHOR and not places.places.any(func(place: Dictionary) -> bool: return place["at"] == id):
+		if not id in [BILLBOARD_ANCHOR, DOORWAY_ANCHOR] and not places.places.any(func(place: Dictionary) -> bool: return place["at"] == id):
 			return "no station stands by %s" % id
 	if places.order().has("logbook") or places.places.any(func(place: Dictionary) -> bool: return place["at"] == BILLBOARD_ANCHOR):
 		return "a station still stands by the Logbook billboard: %s" % [places.order()]
