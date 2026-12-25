@@ -15,8 +15,9 @@ func _shipped() -> CrewStories:
 
 
 ## A profile that rescued two miners on each of `levels` levels of a run.
-func _crew(run_seed: int, levels: int) -> Profile:
+func _crew(run_seed: int, levels: int, story_seed: int = 11) -> Profile:
 	var profile: Profile = Profile.new()
+	profile.story_seed = story_seed
 	for level: int in levels:
 		CrewRoster.add_rescued(profile, _roles(), run_seed, level, 2)
 	return profile
@@ -62,7 +63,7 @@ func test_a_miner_keeps_their_story_whoever_joins_later() -> String:
 	var stories: CrewStories = _shipped()
 	var before: Array[String] = []
 	for levels: int in range(1, 60):
-		var now: Array[String] = _shipped().of_crew(_crew(7, levels))
+		var now: Array[String] = stories.of_crew(_crew(7, levels))
 		if now.size() != levels * 2 or now.has(""):
 			return "%d stories for %d miners" % [now.size(), levels * 2]
 		if now.slice(0, before.size()) != before:
@@ -72,11 +73,33 @@ func test_a_miner_keeps_their_story_whoever_joins_later() -> String:
 	return "" if stories.of_crew(loaded) == before else "a saved and loaded crew has other stories"
 
 
-func test_other_crews_get_other_stories() -> String:
+func test_the_same_crew_hears_other_stories_under_another_seed() -> String:
 	var hands: Dictionary[String, bool] = {}
-	for run_seed: int in 20:
-		hands[str(_shipped().of_crew(_crew(run_seed, 5)))] = true
-	return "" if hands.size() == 20 else "20 crews have only %d different hands" % hands.size()
+	for story_seed: int in range(1, 21):
+		hands[str(_shipped().of_crew(_crew(7, 5, story_seed)))] = true
+	return "" if hands.size() == 20 else "20 seeds give only %d different hands" % hands.size()
+
+
+func test_the_first_miner_differs_from_pilot_to_pilot() -> String:
+	var stories: CrewStories = _shipped()
+	var first: Dictionary[String, bool] = {}
+	for i: int in 200:
+		var profile: Profile = Profile.new()
+		profile.story_seed = StorySeed.draw() if i >= 100 else i + 1
+		profile.crew = [{Profile.CREW_ID: "crew-1", Profile.CREW_ROLE: "surveyor", Profile.CREW_RANK: 1}]
+		first[stories.of_crew(profile)[0]] = true
+	return "" if first.size() >= 15 else "200 pilots' first miners tell only %d stories" % first.size()
+
+
+func test_only_the_seed_the_place_and_the_role_choose_the_story() -> String:
+	var profile: Profile = _crew(7, 5)
+	var before: Array[String] = _shipped().of_crew(profile)
+	for member: Dictionary in profile.crew:
+		member[Profile.CREW_ID] = "other-%s" % member[Profile.CREW_ID]
+		member[Profile.CREW_RANK] = 3
+	profile.bank({"ore": 5})
+	profile.stats.runs_won += 1
+	return "" if _shipped().of_crew(profile) == before else "a miner's id, a rank or a run changed a story"
 
 
 func test_a_role_shares_no_story_while_it_has_unused_ones() -> String:
