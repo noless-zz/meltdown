@@ -58,9 +58,8 @@ static func build(station: Dictionary, looks: Dictionary, layers: int) -> Node3D
 	var node: Node3D = Node3D.new()
 	node.name = "Station_%s" % station["id"]
 	node.transform = Transform3D(station["basis"], station["position"])
-	if station["screen"] != "":
+	if station["screen"] != "":  # Centred on the point, half let into the prop, as a console's is.
 		node.add_child(HubRoomParts.part("Screen", "box", HubRoomParts.SCREEN_SIZE_M,
-			Transform3D(Basis(), Vector3(0.0, 0.0, HubRoomParts.SCREEN_SIZE_M.z * 0.5)), looks[station["screen"]], layers,
-			HubRoomSkin.RULE_NONE))
+			Transform3D.IDENTITY, looks[station["screen"]], layers, HubRoomSkin.RULE_NONE))
 	node.add_child(HubRoomParts.sign_label(station, layers))
 	return node

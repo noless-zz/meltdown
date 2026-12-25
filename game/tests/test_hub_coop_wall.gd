@@ -89,6 +89,29 @@ func test_in_use_the_screen_faces_the_pilot_at_eye_level_and_keeps_to_the_board(
 	return problem
 
 
+func test_every_word_reads_from_its_place_at_rest_and_in_use() -> String:
+	var opened: Array = Places._open_placed()
+	var room: HubRoom = opened[0]
+	var stations: HubStations = opened[1]
+	var hop: HubHop = opened[2]
+	var look: Dictionary = HubScreenLook.load_file()
+	room.pilot_eye = hop.places.eye(hop.places.index_of(STATION))
+	var problem: String = ""
+	for used: bool in [false, true]:
+		if used:
+			Stations._use(stations, STATION)
+			stations.advance(HubStations.SETTLE_SECONDS)
+		var sizes: Array[Dictionary] = HubScreenMeasure.label_sizes(room.get_node("Station_%s" % STATION), room,
+			look["cap_height_ratio"], look["vertical_fov_deg"], look["eye_height_px"])
+		if problem == "" and sizes.is_empty():
+			problem = "in use %s: no words were measured" % used
+		for sized: Dictionary in sizes:
+			if problem == "" and (float(sized["deg"]) < float(look["min_text_deg"]) or float(sized["px"]) < float(look["min_text_px"])):
+				problem = "in use %s: \"%s\" is %.2f deg, %.1f px from its place" % [used, sized["text"], sized["deg"], sized["px"]]
+	room.free()
+	return problem
+
+
 func test_an_unknown_screen_material_is_refused() -> String:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HubRoomSpec.DEFAULT_FILE))
 	for station: Dictionary in data["stations"]:
