@@ -1,18 +1,17 @@
 extends RefCounted
 
-## The Crew's board on the tavern's bar (#3065, CRW-1, CRW-2, CMF-3, ARC-4):
+## The Crew's board inside the tavern (#3065, CRW-1, CRW-2, CMF-3, ARC-4):
 ## its console is gone, the board shows each role's picture, count and benefit
 ## with nothing pressed, taking it into use marks a role and leaving puts the
 ## whole board back, its words read from the place before it, and the pilot
 ## still arrives in the main room. The miners keep clear of that place
-## (`test_hub_tavern_keep_clear.gd`), and the board is seen from the seat
-## (`test_hub_crew_sign.gd`).
+## (`test_hub_tavern_keep_clear.gd`), and its sign is found
+## from the seat (`test_hub_crew_sign.gd`).
 
 const Places: GDScript = preload("res://tests/test_hub_places.gd")
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 const Board: GDScript = preload("res://tests/test_hub_board.gd")
 const STATION: String = "crew"
-const PROP: String = "tavern_board"
 ## The stick's circle before the board moved.
 const CIRCLE: Array[String] = ["crew", "craft", "fit", "launch", "coop"]
 
@@ -22,24 +21,19 @@ static func _marked(view: HubBoardView) -> int:
 		func(node: Node) -> bool: return HubScreenMeasure.shown_under(node as Node3D, view)).size()
 
 
-func test_the_board_stands_on_the_bar_with_no_console() -> String:
+func test_the_board_hangs_inside_the_tavern_with_no_console() -> String:
 	var opened: Array = Places._open_placed()
 	var room: HubRoom = opened[0]
 	var hop: HubHop = opened[2]
-	var pieces: Dictionary[String, Dictionary] = {}
-	for prop: Dictionary in room.spec.props:
-		pieces[str(prop["id"])] = prop
-	var board: Dictionary = pieces.get(PROP, {})
-	var bar: Dictionary = pieces["tavern_bar"]
+	var node: Node3D = room.get_node("Station_%s" % STATION) as Node3D
+	var tavern: Rect2 = room.spec.side_rooms[0]["rect"]
+	var into: Vector3 = node.position + node.basis.z * 0.5
 	var problem: String = ""
-	if board.is_empty() or room.get_node("Station_%s" % STATION).get_node_or_null("Pedestal") != null:
-		problem = "the tavern has no board, or the station still has its post"
-	else:
-		var foot: float = (board["position"] as Vector3).y - (board["size"] as Vector3).y * 0.5
-		var top: float = (bar["position"] as Vector3).y + (bar["size"] as Vector3).y * 0.5
-		if absf(foot - top) > 0.01:
-			problem = "the board's foot is at %.2f m, the bar's top at %.2f m" % [foot, top]
-	if problem == "" and not hop.walk.floor_.can_stand(Vector2(-3.05, 1.3)):
+	if node.get_node_or_null("Pedestal") != null:
+		problem = "the station still has its post"
+	elif not tavern.has_point(Vector2(into.x, into.z)) or absf(node.position.x - tavern.end.x) > 0.1:
+		problem = "the board at %s does not face into the tavern %s from its wall" % [node.position, tavern]
+	elif not hop.walk.floor_.can_stand(Vector2(-3.05, 1.3)):
 		problem = "the walk stops where the console stood"
 	room.free()
 	return problem
@@ -134,8 +128,8 @@ func test_the_pilot_arrives_in_the_main_room_and_the_stick_keeps_its_circle() ->
 	return ""
 
 
-func test_open_needs_a_screen_and_a_bool() -> String:
-	for bad: Array in [["open", "yes"], ["screen", null]]:
+func test_a_bad_open_or_away_is_refused() -> String:
+	for bad: Array in [["open", "yes"], ["screen", null], ["away", 1]]:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HubRoomSpec.DEFAULT_FILE))
 		for station: Dictionary in data["stations"]:
 			if station["id"] == STATION and bad[1] == null:
@@ -143,6 +137,6 @@ func test_open_needs_a_screen_and_a_bool() -> String:
 			elif station["id"] == STATION:
 				station[bad[0]] = bad[1]
 		var error: String = HubRoomSpec.parse(JSON.stringify(data)).error
-		if not error.contains("\"open\""):
+		if not error.contains("\"%s\"" % ("away" if bad[0] == "away" else "open")):
 			return "%s = %s gave \"%s\"" % [bad[0], bad[1], error]
 	return ""

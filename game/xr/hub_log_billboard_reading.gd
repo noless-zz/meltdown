@@ -6,7 +6,7 @@ extends RefCounted
 ## smallest letters must reach #1359's `min_text_deg` and `min_text_px`
 ## (`hub_screen.json`) from the seat and from every place in
 ## `xr/hub_places.json` in the main room, which are the spots preset 1 hops to
-## (the tavern's bar, #3065, is behind a wall, and the board's own
+## (the Crew's, #3065, is behind a wall, and the board's own
 ## reading spot is only walked to). And from the seat the board, which grew
 ## past its prop to hold those letters, must not cover a station's console, a
 ## station's sign or the tavern doorway. Shared by the unit tests and the m6

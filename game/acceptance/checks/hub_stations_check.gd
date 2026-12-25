@@ -100,7 +100,7 @@ static func _craft_fit_launch(main: Node, hub: HubWiring, measurements: Dictiona
 
 ## "" when the station in use shows rows, no more than the hub file allows
 ## (#1300: the title, `max_rows_visible` rows, a note and a reason), and every
-## other one only its title.
+## other one only its title, with an open board's first line.
 static func _only_in_use_shows_rows(hub: HubWiring) -> String:
 	if hub.stations.texts().size() < 2 and _caption(hub).is_empty():
 		return "the station in use shows no rows: %s" % [hub.stations.texts()]
@@ -113,7 +113,9 @@ static func _only_in_use_shows_rows(hub: HubWiring) -> String:
 		var count: int = 0
 		for label: Node in words.get_children() if words != null else []:
 			count += 1 if label is Label3D and (label as Label3D).visible else 0
-		if id != hub.stations.in_use and count != 1:
+		# The crew's board stays open: its title and how many were rescued, then figures (#3065).
+		var most: int = 2 if hub.stations.screen(id).stays_open else 1
+		if id != hub.stations.in_use and (count < 1 or count > most):
 			return "the %s station shows %d lines, expected its title only" % [id, count]
 	return ""
 

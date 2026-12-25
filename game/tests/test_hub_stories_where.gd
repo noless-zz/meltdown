@@ -106,7 +106,7 @@ func test_the_wall_beside_the_doorway_hides_the_miners_behind_it() -> String:
 	var hidden: Dictionary[String, int] = {}
 	var eyes: Dictionary[String, Vector3] = {"doorway": BY_THE_DOORWAY}
 	for p: int in places.places.size():
-		if places.places[p]["room"] == HubRoomFloor.MAIN:  # The tavern's bar has no wall before it (#3065).
+		if places.places[p]["room"] == HubRoomFloor.MAIN:  # The Crew's is past the wall (#3065).
 			eyes[str(places.places[p]["station"])] = places.eye(p).origin
 	for station: String in eyes:
 		var hand: Vector3 = eyes[station] + Vector3(0.0, -0.3, 0.0)

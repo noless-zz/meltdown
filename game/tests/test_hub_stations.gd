@@ -222,7 +222,7 @@ func test_the_rows_scroll_with_the_selection() -> String:
 func test_only_the_station_in_use_shows_rows() -> String:
 	var stations: HubStations = _open(_hub(_rich_profile()))
 	var result: String = ""
-	if stations.texts().size() != ORDER.size():
+	if stations.texts().size() != ORDER.size() + 1:  # The titles, and the open Crew board's first line (#3065).
 		result = "while choosing the screens show %s" % [stations.texts()]
 	_use(stations, "fit")
 	var room: Node = stations.get_parent()

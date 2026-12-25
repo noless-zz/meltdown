@@ -1,7 +1,7 @@
 extends RefCounted
 
-## The Crew station's sign is found from the seat, through the tavern's doorway
-## since its board stands on the bar (#2530, #3065, CRW-1, CRW-2, DEV-7): with the stations at their places it hangs at least 2.3 m above the
+## The Crew station's sign is found from the seat (#2530, CRW-1, CRW-2,
+## DEV-7): with the stations at their places it hangs at least 2.3 m above the
 ## floor, above a standing miner's helmet, turned to the seat, and the line
 ## from the seated eye to its centre meets no prop or detail of the room. The
 ## signs file is checked. On the shipped room, places and tavern crowd.
@@ -65,17 +65,8 @@ func test_the_crew_sign_faces_the_seat_with_nothing_between() -> String:
 	for key: String in ["props", "details"]:
 		var pieces: Array[Dictionary] = room.spec.props if key == "props" else room.spec.details
 		for piece: Dictionary in pieces:
-			if piece["shape"] == "frame":
-				continue  # The doorway, which one looks through: judged below.
 			if result == "" and HubRoomSight.blocks(piece, placed.origin, SIGHT_CLEARANCE_M):
 				result = "%s %s stands between the seat and the Crew sign" % [key, piece["id"]]
-	for target: Vector3 in [placed.origin, (room.get_node("Station_crew") as Node3D).position]:
-		for side: Dictionary in room.spec.side_rooms:
-			var at_wall: Vector3 = target * (HubRoomSide.wall_plane(room.spec, side["wall"]) / target.x)
-			var opening: Dictionary = side["opening"]
-			if result == "" and (at_wall.z - SIGHT_CLEARANCE_M < float(opening["from"]) or at_wall.z + SIGHT_CLEARANCE_M > float(opening["to"]) \
-					or at_wall.y + room.spec.eye_height + SIGHT_CLEARANCE_M > float(opening["height"])):
-				result = "from the seat the wall hides %s: the line passes at %s, the opening is %s" % [target, at_wall, opening]
 	room.free()
 	return result
 

@@ -84,6 +84,6 @@ func test_a_bad_mark_is_refused() -> String:
 		if not spec.error.contains(case[3]):
 			return "a bad mark on %s gave \"%s\", expected \"%s\"" % [case[1], spec.error, case[3]]
 	var plain: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HubRoomSpec.DEFAULT_FILE))
-	plain["stations"][0]["console"] = "screen"
+	plain["stations"][1]["console"] = "screen"
 	var refused: String = HubRoomSpec.parse(JSON.stringify(plain)).error
 	return "" if refused.contains("needs a console material") else "a marked station on a plain console gave \"%s\"" % refused

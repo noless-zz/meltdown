@@ -6,6 +6,6 @@
 		{"station": "fit", "at": "cradle_pad", "spot_m": [2.2, -4.6], "facing_deg": 115.0, "console_m": [1.47, -4.26]},
 		{"station": "launch", "at": "hangar_door", "spot_m": [1.6, 0.6], "facing_deg": 180.0},
 		{"station": "coop", "at": "hangar_door", "spot_m": [-0.1, 0.66], "facing_deg": 180.0},
-		{"station": "crew", "at": "tavern_bar", "spot_m": [-7.7, 1.2], "facing_deg": 90.0}
+		{"station": "crew", "at": "tavern_doorway", "spot_m": [-4.65, 2.9], "facing_deg": -90.0}
 	]
 }

@@ -76,8 +76,8 @@ static func drawing(model: HubModel, station: String, rows: Array[Dictionary], s
 	return drawn
 
 
-## What station `station` shows with nobody using it (#3065: the crew's board on
-## the tavern's bar): its board with no item marked and so no card, for the
+## What station `station` shows with nobody using it (#3065: the crew's board in
+## the tavern): its board with no item marked and so no card, for the
 ## `whole_face`; {} when it draws none.
 static func at_rest(model: HubModel, station: String) -> Dictionary:
 	var none: Array[Dictionary] = []
