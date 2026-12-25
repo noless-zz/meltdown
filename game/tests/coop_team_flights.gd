@@ -2,10 +2,10 @@ class_name CoopTeamFlights
 extends RefCounted
 
 ## A co-op team of two to four Co-op stations over 127.0.0.1, flying a run's
-## first level and moving on to its second (#2957). Unlike
+## first level and moving on to the next ones (#2957). Unlike
 ## `AcceptanceCoopRunPair` it takes any number of players, and a test says who
 ## drops and who is slow to follow. Flight 0 hosts; flight `i` flies ship `i`.
-## The announcement goes nowhere.
+## The announcement goes nowhere. `CoopCodeTeam` seats players by room code.
 
 const TRIES: int = 6000
 
@@ -21,13 +21,15 @@ var _old: Array[CoopFlight] = []
 ## Launches a run at `run_seed` for `players` and flies level 1 until all are in.
 func start(players: int, run_seed: int) -> String:
 	for player: int in players:
-		stations.append(AcceptanceCoopRunPair._station())
+		stations.append(_station(player))
 		flights.append(null)
 	if stations[0].press(CoopStationRows.HOST) != "":
 		return "the host could not open its lobby"
 	for player: int in range(1, players):
 		var joiner: CoopStation = stations[player]
-		joiner.press("%s127.0.0.1:%d" % [CoopStationRows.JOIN_LAN, stations[0].lobby_host.port])
+		var refused: String = _ask_to_join(player)
+		if refused != "":
+			return refused
 		if not _until(func() -> bool: return joiner.screen() == CoopStationRows.LOBBY):
 			return "player %d never got into the lobby" % player
 	for station: CoopStation in stations:
@@ -37,14 +39,14 @@ func start(players: int, run_seed: int) -> String:
 	stations[0].press(CoopStationRows.LAUNCH)
 	flights[0] = stations[0].take_flight()
 	flights[0].start_run(run_seed)
-	var problem: Array[String] = [_fly(flights[0])]
+	var problem: Array[String] = [_fly(0, flights[0])]
 	if problem[0] != "":
 		return problem[0]
 	var all_in: bool = _until(func() -> bool:
 		for player: int in range(1, players):
 			if flights[player] == null and stations[player].flight != null:
 				flights[player] = stations[player].take_flight()
-				problem[0] += _fly(flights[player])
+				problem[0] += _fly(player, flights[player])
 		return problem[0] != "" or (not flights.has(null) and everyone_flies()))
 	if problem[0] != "" or not all_in:
 		return problem[0] if problem[0] != "" else "the team never reached level 1"
@@ -73,6 +75,26 @@ func pick_and_move_on() -> String:
 	return "" if follow(0) else "the host did not move on"
 
 
+## Everyone who is there escapes the level, `player` picks a shaft on their own
+## panel, and the host moves on once that pick has reached it (#2700).
+func pick_from(player: int) -> String:
+	for other: int in flights.size():
+		if not idle.has(other):
+			flights[other].coop_run.escape_for_choice({})
+	var offer: Array[String] = flights[player].coop_run.state.offer()
+	if offer.is_empty():
+		return "player %d was offered no shaft" % player
+	var kind: String = offer[offer.size() - 1]
+	flights[player].coop_run.choose(kind)
+	if not _until(func() -> bool:
+			CoopNextLevel.follow(flights[player])  # Sends the pick, as the scene does each frame.
+			return follow(0)):
+		return "the host never moved on with player %d's pick" % player
+	var run: CoopRun = flights[0].coop_run
+	return "" if run.state.current_shaft() == kind else "player %d picked %s, the host flies %s" % [
+		player, kind, run.state.current_shaft()]
+
+
 ## Takes `player` on to the next level once it knows it; false until then.
 func follow(player: int) -> bool:
 	var flight: CoopFlight = flights[player]
@@ -84,18 +106,18 @@ func follow(player: int) -> bool:
 	flight.stop()
 	_old.append(flight)
 	flights[player] = next
-	return _fly(next) == ""
+	return _fly(player, next) == ""
 
 
-## Polls until `player` is on level 2 and has its ship.
+## Polls until `player` is on the next level and has its ship.
 func bring(player: int) -> String:
 	if not _until(func() -> bool: return follow(player)):
-		return "player %d never heard of level 2" % player
+		return "player %d never heard of the next level" % player
 	var client: NetClient = flights[player].coop.client
 	if not _until(func() -> bool: return client.own_ship >= 0 or client.disconnected):
-		return "player %d got no answer on level 2" % player
-	return "" if client.own_ship == player else "player %d flies ship %d on level 2: %s" % [
-		player, client.own_ship, client.refusal]
+		return "player %d got no answer on the next level" % player
+	return "" if client.own_ship == player else "player %d flies ship %d on level %d: %s" % [
+		player, client.own_ship, flights[player].level_index + 1, client.refusal]
 
 
 ## Whether every player who is there is in a game that has started.
@@ -144,6 +166,20 @@ func tick() -> void:
 			flights[player].coop.tick()
 
 
+func _station(_player: int) -> CoopStation:
+	return AcceptanceCoopRunPair._station()
+
+
+## Has `player`'s station ask for the host's lobby; "" or why it could not.
+func _ask_to_join(player: int) -> String:
+	return stations[player].press("%s127.0.0.1:%d" % [CoopStationRows.JOIN_LAN, stations[0].lobby_host.port])
+
+
+## What `player` does on every level: nothing.
+func _pilot(_player: int) -> ShipInputSource:
+	return ShipInputSource.new()
+
+
 func _until(done: Callable) -> bool:
 	for tries: int in TRIES:
 		if done.call():
@@ -153,5 +189,5 @@ func _until(done: Callable) -> bool:
 	return false
 
 
-func _fly(flight: CoopFlight) -> String:
-	return flight.fly(AcceptanceCoopRunPair._session(flight), ShipInputSource.new())
+func _fly(player: int, flight: CoopFlight) -> String:
+	return flight.fly(AcceptanceCoopRunPair._session(flight), _pilot(player))
