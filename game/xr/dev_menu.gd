@@ -13,8 +13,8 @@ extends DevMenuText
 ## direction, moved by `offset_m` (both from `dev_menu.json`), its rows
 ## centred on that point and its face turned to the head, upright. It stays
 ## still while the head looks around it, and once the head turns more than
-## `ViewFollow.FOLLOW_DEG` away it eases back in front of the view (owner's
-## request: it follows the pilot's view, not the seat).
+## `ViewFollow.FOLLOW_DEG` away, or steps away from it, it eases back in front
+## of the view (owner's request: it follows the pilot's view, not the seat).
 ## It appears and goes without a fade, pauses nothing and moves no view
 ## (CMF-8). It draws over everything: no depth test, a render priority just
 ## under the fade quad's.
@@ -27,8 +27,9 @@ extends DevMenuText
 ## the value's words and note. The rows stand on a plate in the base screens'
 ## colour (`DevMenuLook`). Neither ever touches the simulation (MP-2, ARC-3).
 ## At the home base it opens above the station screens at the base place's
-## height and distance from the seat's eye point, turned to where the head
-## looks (`DevMenuBasePlace`, #1548), and outside the mine whatever
+## height and distance from the pilot's eye, wherever in the base he stands
+## (#3037), turned to where the head looks (`DevMenuBasePlace`, #1548), and
+## outside the mine whatever
 ## would draw over its plate from behind is hidden while it shows (`DevMenuCover`).
 ##
 ## Its words' look and row texts are its base, `DevMenuText` (#2078).
@@ -131,14 +132,12 @@ func place(head: Transform3D) -> void:
 
 
 ## Where the menu belongs in front of `head`: `distance_m` along its forward
-## direction, or at the home base the base place in front of the seat's eye
-## point turned to the head's heading, so it stays above the station screens
-## (#1548) yet faces where the pilot looks.
+## direction, or at the home base the base place in front of the eye on the
+## head's heading, so it stays above the station screens (#1548) whichever way
+## the pilot looks and wherever he walked or hopped to (#3037).
 func target(head: Transform3D) -> Transform3D:
-	var seat: Variant = DevMenuBasePlace.seat_in(get_parent()) if model.place == DevMenuPlaces.BASE else null
-	if seat is Transform3D:
-		var eye_point: Transform3D = seat as Transform3D
-		return base_place.placement(Transform3D(ViewFollow.level(head).basis, eye_point.origin))
+	if model.place == DevMenuPlaces.BASE and DevMenuBasePlace.room_shows(get_parent()):
+		return base_place.placement(ViewFollow.level(head))
 	return placement(head, model.spec.distance_m, model.spec.offset_m)
 
 
