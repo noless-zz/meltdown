@@ -1,11 +1,11 @@
 class_name HostWaitSign
 extends Node3D
 
-## The small line a co-op joiner reads while nothing comes from the host
-## (#2930, MP-8). It is fixed in the cockpit above the line of sight, clear of the targets, like
+## The small line a co-op pilot reads while nothing comes from the host
+## (#2930, MP-8) or the level waits for its players (#3010). It is fixed in the cockpit above the line of sight, clear of the targets, like
 ## the break prompt below it, so the head turns past it, and it never touches
 ## the camera (CMF-3, CMF-8). No preset hides or changes it. It shows what it
-## is told; the words and the times are `HostSilence`'s, the look is
+## is told; the words and the times are `HostSilence`'s and `CoopStartWait`'s, the look is
 ## `res://xr/host_wait_sign.json` (ARC-4).
 
 const NODE_NAME: String = "HostWaitSign"
