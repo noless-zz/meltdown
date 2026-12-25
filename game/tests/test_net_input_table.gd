@@ -56,3 +56,16 @@ func test_losses_come_back_once_for_their_tick() -> String:
 	if not table.take_losses(9).is_empty():
 		return "a loss came back twice"
 	return ""
+
+
+func test_a_state_forgets_the_inputs_before_it_and_the_losses_it_holds() -> String:
+	var table: NetInputTable = NetInputTable.new(1)
+	for tick: int in [4, 5, 6]:
+		table.put(tick, 0, _input(1.0))
+		table.lose(tick, 0)
+	table.forget_before(5)
+	if table.is_complete(4) or not table.is_complete(5) or not table.is_complete(6):
+		return "the state at tick 5 left the wrong inputs"
+	if not table.take_losses(4).is_empty() or not table.take_losses(5).is_empty() or table.take_losses(6) != [0]:
+		return "the state at tick 5 left the wrong losses"
+	return ""

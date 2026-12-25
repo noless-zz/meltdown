@@ -58,6 +58,17 @@ func clear_ship(ship: int) -> void:
 		_ticks[tick][ship] = null
 
 
+## Forgets what the state at `tick` already holds: inputs of the ticks before it,
+## and ships lost up to it, since the host loses a ship before it sends either.
+func forget_before(tick: int) -> void:
+	for known: int in _ticks.keys():
+		if known < tick:
+			_ticks.erase(known)
+	for known: int in _losses.keys():
+		if known <= tick:
+			_losses.erase(known)
+
+
 ## `ship` is lost just before `tick` is stepped.
 func lose(tick: int, ship: int) -> void:
 	if not _losses.has(tick):

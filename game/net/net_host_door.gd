@@ -165,6 +165,12 @@ func _rejoin(peer: ENetPacketPeer, message: Dictionary) -> void:
 		started = not clients.has(null)
 		return
 	rejoins += 1
+	send_state(peer)
+
+
+## The agreed state as it stands, for a player who came back or whose own copy
+## fell out of step (#2931).
+func send_state(peer: ENetPacketPeer) -> void:
 	_send.call(peer, NetSessionMessages.encode_state(_sim.tick, SimWire.encode(_sim)))
 
 

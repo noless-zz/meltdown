@@ -16,7 +16,7 @@ extends RefCounted
 ## other players' heads land in `heads`; neither touches `sim` (#2305).
 ##
 ## A state hash that differs from the host's is recorded in `desyncs` with the
-## tick. Like `NetHost`, it uses ENet directly, holds no nodes and runs only
+## tick, and `resync` asks the host for its state, to carry on from (#2931). Like `NetHost`, it uses ENet directly, holds no nodes and runs only
 ## when `poll` is called (MP-3, ARC-1). `NetClientInbox` handles each message
 ## from the host and `NetClientOutbox` sends the client's own.
 
@@ -54,6 +54,8 @@ var first_hash_match: int:
 var desyncs: Array[Dictionary]:
 	get:
 		return lockstep.hashes.desyncs
+## Asks for the host's state after such a difference (#2931).
+var resync: NetResync = NetResync.new()
 ## Bytes sent and received, for the MP-7 bandwidth check (#2287).
 var meter: NetMeter = NetMeter.new()
 ## Which ship this client flies, from the host's welcome; -1 until then.
@@ -194,6 +196,8 @@ func poll() -> int:
 	var stepped: int = lockstep.step_ready()
 	if prediction != null and stepped > 0:
 		prediction.on_agreed(sim, lockstep.last_applied)
+	if resync.should_ask(desyncs, sim.tick, sim.run_seed):
+		outbox.send(NetSessionMessages.encode_resync())
 	_send_inputs()
 	meter.flush()
 	_connection.flush()

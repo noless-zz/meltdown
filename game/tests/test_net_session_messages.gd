@@ -40,11 +40,17 @@ func test_state_and_ship_lost_round_trip() -> String:
 	return ""
 
 
+func test_a_request_for_the_state_round_trips() -> String:
+	var message: Dictionary = NetMessages.decode(NetSessionMessages.encode_resync())
+	return "" if message == {"type": NetSessionMessages.TYPE_RESYNC} else "resync came back as %s" % message
+
+
 func test_bad_sizes_are_refused() -> String:
 	var cases: Dictionary[String, PackedByteArray] = {
 		"truncated welcome": PackedByteArray([NetSessionMessages.TYPE_WELCOME, 1]),
 		"oversized rejoin": PackedByteArray([NetSessionMessages.TYPE_REJOIN, 1, 0, 0, 0, 0, 0]),
 		"truncated state": PackedByteArray([NetSessionMessages.TYPE_STATE, 0, 0]),
+		"oversized resync": PackedByteArray([NetSessionMessages.TYPE_RESYNC, 0]),
 		"truncated ship_lost": PackedByteArray([NetSessionMessages.TYPE_SHIP_LOST, 0, 0, 0, 0]),
 	}
 	for expected: String in cases:
