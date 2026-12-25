@@ -35,6 +35,13 @@
 			"screenshot_at_ticks": [50, 75]
 		},
 		{
+			"id": "coop_out_first",
+			"replay": "res://acceptance/replays/m5_out_first.replay",
+			"coop_host": true,
+			"checks": ["coop_out_first", "no_script_errors"],
+			"screenshot_at_ticks": [240, 440]
+		},
+		{
 			"id": "coop_away",
 			"replay": "res://acceptance/replays/m5_hosting.replay",
 			"coop_host": true,
