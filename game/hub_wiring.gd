@@ -108,7 +108,7 @@ func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 	return true
 
 
-## Banks the co-op level's end into this pilot's own profile (COOP-5): on the
+## Banks and counts the co-op level's end in this pilot's own profile (COOP-5, #2997): on the
 ## way home, and after each escape that goes on to the run's next level
 ## (#2391), when the profile is saved at once.
 func _bank_coop(p_level_start: LevelStart, session: LocalSession) -> void:
@@ -118,7 +118,7 @@ func _bank_coop(p_level_start: LevelStart, session: LocalSession) -> void:
 	if flown == null or flown.profile == null or flown.roles == null:
 		return
 	var agreed: Sim = flight.agreed_sim()
-	var problem: String = flight.bank(flown.profile, flown.roles, agreed if agreed != null else session.sim)
+	var problem: String = CoopRunStats.end_level(flight, flown, agreed if agreed != null else session.sim)
 	if problem != "":
 		print("%s co-op banking: %s" % [LOG_PREFIX, problem])
 	if CoopNextLevel.of(flight) != null:

@@ -19,7 +19,8 @@ extends RefCounted
 ##
 ## In a run the screen lists what the level banks on the press and the miners
 ## brought out, from copies of the sim's counts (#1376, MP-2); in co-op, after
-## the team's banked row, what each pilot took and brought out (#3017). When the press
+## the team's banked row, what each pilot took and brought out (#3017), and from
+## the second level on what the team's earlier escapes kept (#2999). When the press
 ## ends the run (its last level won) the prompt names the base, as
 ## `DestroyedWiring` tells it through `to_base`.
 
@@ -96,12 +97,26 @@ func run_won() -> bool:
 	return flown() != null and flown().on_last_level()
 
 
+## Whether the press after the co-op level `session` leads home (#2999), as
+## `HubWiring.open_after` decides it: the team's ships are all lost, or it
+## escaped with no shaft to choose, which is the run's last level or no run.
+func coop_ends_run(session: LocalSession) -> bool:
+	if session.sim.outcome() == ExitRule.Outcome.ESCAPED:
+		return coop_run == null or not (coop_run.escape_taken or coop_run.choice_due_after_escape())
+	return RunLevelEnd.ends_level_in(session.sim, session.current_ship().hull)
+
+
 ## What the escape banks and brings out, from copies of `session`'s counts;
 ## "" outside a run, where nothing is banked.
 func banked_lists(session: LocalSession) -> String:
 	var flying: RunWiring = flown()
 	if flying == null or flying.state == null:
 		return ""
+	var level: String = _level_lists(session)
+	return "\n".join([level, lists.kept_text(flying.state.banked.duplicate())]) if _lists_kept() else level
+
+
+func _level_lists(session: LocalSession) -> String:
 	if _by_pilot(session):
 		return lists.pilot_text(session.sim.collected.duplicate(), taken_by_ship(session.sim),
 			miners_by_ship(session.sim), session.own_ship)
@@ -113,6 +128,13 @@ func banked_rows(session: LocalSession) -> Array[Dictionary]:
 	var flying: RunWiring = flown()
 	if flying == null or flying.state == null:
 		return []
+	var rows: Array[Dictionary] = _level_rows(session, flying)
+	if _lists_kept():
+		rows.append(lists.kept_row(flying.state.banked.duplicate()))
+	return rows
+
+
+func _level_rows(session: LocalSession, flying: RunWiring) -> Array[Dictionary]:
 	if _by_pilot(session):
 		return lists.pilot_rows(session.sim.collected.duplicate(), taken_by_ship(session.sim),
 			miners_by_ship(session.sim), session.own_ship, rescue_rank(flying.state.level_index))
@@ -140,6 +162,12 @@ static func taken_by_ship(sim: Sim) -> Array[Dictionary]:
 ## Whether `session`'s escape is listed by pilot: a co-op level with two or more ships.
 func _by_pilot(session: LocalSession) -> bool:
 	return in_coop and session.sim.ships.size() > 1
+
+
+## Whether the escape also lists what earlier escapes kept: past a co-op run's
+## first level. A solo escape lists its own level only.
+func _lists_kept() -> bool:
+	return in_coop and coop_run.state.level_index > 0
 
 
 ## The rank `CrewRoster` gives a miner brought out of level `level_index` (from

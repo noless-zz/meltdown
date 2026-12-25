@@ -11,7 +11,7 @@ extends RefCounted
 ##   seat, the plan origin (the seated eye, as `HubRoom`'s space has it);
 ## - the same circle round each station's `spot_m` in `standing.stations_file`
 ##   (the hop's places, `xr/hub_places.json`), read here as plain data so the
-##   view layer calls no `xr/` code;
+##   view layer calls no `xr/` code, and round its `stand`'s (#3004);
 ## - a `path_width_m` wide way from the middle of each side room's doorway
 ##   opening, straight in through it for `path_length_m`.
 ##
@@ -50,6 +50,11 @@ static func station_spots(path: String) -> Variant:
 		if typeof(place) != TYPE_DICTIONARY or not HubRoomValues.is_vector(place.get("spot_m"), 2, -50.0, 50.0):
 			return "standing.stations_file: %s places[%d].spot_m is not [x, z]" % [path, i]
 		spots.append(Vector2(float(place["spot_m"][0]), float(place["spot_m"][1])))
+	if data.has("stand"):  # The place without a station (#3004), where the pilot stands all the same.
+		var stand: Variant = data["stand"]
+		if typeof(stand) != TYPE_DICTIONARY or not HubRoomValues.is_vector(stand.get("spot_m"), 2, -50.0, 50.0):
+			return "standing.stations_file: %s stand.spot_m is not [x, z]" % path
+		spots.append(Vector2(float(stand["spot_m"][0]), float(stand["spot_m"][1])))
 	return spots
 
 

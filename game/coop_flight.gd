@@ -50,6 +50,9 @@ var level_seed: int = 0
 var coop: HostedCoop = null
 ## True once `bank` banked the level's end.
 var banked: bool = false
+## What `bank` put into the profile: the miners who joined and the components (#2997).
+var banked_miners: int = 0
+var banked_components: Dictionary = {}
 ## Why the level ended early for this pilot: a joiner's host was lost
 ## (MP-8), or the game never started; empty while it goes on.
 var end_reason: String = ""
@@ -186,9 +189,14 @@ func bank(profile: Profile, roles: CrewRoles, sim: Sim) -> String:
 	if banked or sim == null or sim.outcome() != ExitRule.Outcome.ESCAPED:
 		return ""
 	banked = true
-	var escape: Dictionary = {"level_index": level_index, "components": sim.collected.duplicate(),
-		"rescued": RunLevelEnd.rescued_in(sim)}
-	return CoopBanking.bank(profile, roles, run_seed, [escape])
+	var components: Dictionary = sim.collected.duplicate()
+	var miners: int = RunLevelEnd.rescued_in(sim)
+	# One at a time, so a refusal of one does not hide that the other was banked.
+	var refused: String = CoopBanking.bank(profile, roles, run_seed, [{"level_index": level_index, "components": components}])
+	var turned_away: String = CoopBanking.bank(profile, roles, run_seed, [{"level_index": level_index, "rescued": miners}])
+	banked_components = components if refused == "" else {}
+	banked_miners = miners if turned_away == "" else 0
+	return "\n".join([refused, turned_away].filter(func(problem: String) -> bool: return problem != ""))
 
 
 ## True from the frame the level ends early for this pilot, with the reason

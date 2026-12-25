@@ -14,6 +14,10 @@ var hub: Object = null
 var ids: Array[String] = []
 ## Index into `ids` of the station that A would use.
 var highlighted: int = 0
+## The place without a station (#3004), one more stop of the stick after `ids`
+## while it is offered, or null; and whether the pilot chose it.
+var stand: HubStand = null
+var at_stand: bool = false
 ## The station in use, or "" while choosing.
 var in_use: String = ""
 ## The named action the last `update` pressed, or "" (for `HubStationSounds`).
@@ -55,6 +59,8 @@ func screen(id: String) -> HubStationScreen:
 func front(id: String) -> Node3D:
 	if _screens.has(id):
 		return _screens[id]
+	if stand != null and id == stand.id:
+		return stand.sign
 	return door if id == HubDoorPanel.STATION and ids.has(id) else null
 
 
@@ -63,6 +69,8 @@ func front(id: String) -> Node3D:
 ## on the hangar door's wall (#2753), so a console in front of the wall wins.
 func aimed(origin: Vector3, direction: Vector3) -> String:
 	var id: String = HubStationAim.pick(origin, direction, _points, HubStations.POINT_RADIUS_M)
+	if id == "" and stand != null and stand.aimed(origin, direction):
+		return stand.id
 	if id == "" and ids.has(HubDoorPanel.STATION) and HubDoorAim.landing(door, _room, origin, direction) != null:
 		return HubDoorPanel.STATION
 	return id
@@ -77,8 +85,44 @@ func has_stations() -> bool:
 	return not ids.is_empty()
 
 
+## The station A would use; "" at the stand, where there is none.
 func highlighted_id() -> String:
-	return ids[highlighted] if has_stations() else ""
+	return ids[highlighted] if has_stations() and not at_stand else ""
+
+
+## The stop the pilot chose: a station's id or the stand's.
+func chosen_id() -> String:
+	return stand.id if at_stand else highlighted_id()
+
+
+## The chosen stop's number in the stick's circle.
+func stop() -> int:
+	return ids.size() if at_stand else highlighted
+
+
+## Chooses the stop `by` steps further round the circle.
+func step_stop(by: int) -> void:
+	choose_stop(posmod(stop() + by, ids.size() + (1 if stand != null and stand.offered else 0)))
+
+
+func choose_stop(number: int) -> void:
+	at_stand = number == ids.size()
+	if not at_stand:
+		highlighted = number
+
+
+## Offers `p_stand` as a stop from now on, or, with null, none (the presets
+## that walk): the pilot who chose it is then back at the last station chosen,
+## and true says so.
+func offer_stand(p_stand: HubStand) -> bool:
+	var left: bool = p_stand == null and at_stand
+	if p_stand == null and stand != null:
+		stand.offer(false, false)
+		at_stand = false
+	stand = p_stand
+	if stand != null:
+		stand.offer(true, in_use == "")
+	return left
 
 
 ## The lines on the station in use (title first), or the titles while choosing.

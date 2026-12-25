@@ -77,7 +77,7 @@ func hear(before: Dictionary, result: Dictionary, seconds: float) -> String:
 		return ""
 	var station: String = after["in_use"] if after["in_use"] != "" else before["in_use"]
 	if station == "":
-		station = _stations.highlighted_id()
+		station = _stations.chosen_id()
 	return sound_name if play(sound_name, station) else ""
 
 

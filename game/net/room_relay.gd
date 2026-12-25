@@ -18,7 +18,8 @@ const SEATS_PER_ROOM: int = 3
 ## A game packet is far smaller; anything bigger is not a game packet.
 const MAX_PACKET_BYTES: int = 1024
 
-## `[connection, bytes]` to send, in order; the caller empties it.
+## `[connection, bytes]` to send, in order, or `[connection, bytes, lane]` for a
+## relayed packet, which goes on in the lane it came in (#3031); the caller empties it.
 var outbox: Array[Array] = []
 ## Connections to drop once their last packet has gone; the caller empties it.
 var dropped: Array[Object] = []
@@ -54,23 +55,23 @@ func seated() -> int:
 
 
 ## A game packet from a seated joiner, for its host.
-func from_joiner(joiner: Object, packet: PackedByteArray) -> String:
+func from_joiner(joiner: Object, packet: PackedByteArray, lane: int = 0) -> String:
 	if not _seats.has(joiner):
 		return "this connection has no seat"
 	if packet.size() > MAX_PACKET_BYTES:
 		return "a relayed packet is at most %d bytes" % MAX_PACKET_BYTES
-	outbox.append([_seats[joiner][0], RoomMessages.encode_data(_seats[joiner][1], packet)])
+	outbox.append([_seats[joiner][0], RoomMessages.encode_data(_seats[joiner][1], packet), lane])
 	return ""
 
 
 ## A game packet from `host` for the joiner in `number`. A seat that is empty,
 ## or another room's, is ignored: the joiner may just have left.
-func from_host(host: Object, number: int, packet: PackedByteArray) -> String:
+func from_host(host: Object, number: int, packet: PackedByteArray, lane: int = 0) -> String:
 	if packet.size() > MAX_PACKET_BYTES:
 		return "a relayed packet is at most %d bytes" % MAX_PACKET_BYTES
 	var joiner: Object = _rooms.get(host, {}).get(number, null)
 	if joiner != null:
-		outbox.append([joiner, RoomMessages.encode_data(0, packet)])
+		outbox.append([joiner, RoomMessages.encode_data(0, packet), lane])
 	return ""
 
 

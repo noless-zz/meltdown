@@ -4,7 +4,7 @@ extends RefCounted
 ## One pilot at the home base for tests that launch co-op from it and come home
 ## again (#2993): a hub, its Co-op station on 127.0.0.1 and the level start it
 ## launches through, stepped as the scene steps them. The announcement goes
-## nowhere, and the profile and fitting stay in memory.
+## nowhere, and the fitting stays in memory, as the profile does without a store.
 
 const TRIES: int = 6000
 
@@ -18,12 +18,12 @@ var picked: Array[int] = []
 
 
 ## A pilot whose own run `run_seed` waits at the base before its second level,
-## and whose next runs get the seeds `next_seeds`, then -1.
-func _init(run_seed: int, next_seeds: Array[int] = []) -> void:
+## and whose next runs get the seeds `next_seeds`, then -1. The profile is kept in `store`.
+func _init(run_seed: int, next_seeds: Array[int] = [], store: ProfileStore = null) -> void:
 	var pick: Callable = func() -> int:
 		picked.append(next_seeds[picked.size()] if picked.size() < next_seeds.size() else -1)
 		return picked[-1]
-	var run: RunWiring = RunWiring.new(run_seed, null, pick)
+	var run: RunWiring = RunWiring.new(run_seed, store, pick)
 	run.choose(run.escape_for_choice({})[0])
 	run.escape_taken = false
 	level_start.run = run

@@ -9,14 +9,17 @@ extends RefCounted
 ##
 ## After the replay a host and a bot joiner (`AcceptanceCoopRunPair`) launch
 ## the team's run at the step's run seed and fly level 1 in-process. Both
-## escape it: the scene's own shaft panel opens on the host's run, plays its
+## escape it: the scene's own escape screen must list what the team banks and
+## each pilot's haul, with no word of the base (#2999), and its press opens the
+## scene's shaft panel on the host's run, which plays its
 ## dig and must list the offer the bot was given; one screenshot is saved of
 ## the shared offer. The bot's pick must be refused. A pressed through the
 ## panel takes the highlighted shaft for the team and the panel says that the
 ## host's pilot picked it (#2921), over the start of level 2 and no longer than
 ## its time; both fly level 2 with the run's level seed, its depth and the shaft's
 ## robot scale (#2933), the bot on the ship it flew before and each game with both
-## ships' own utility modules (#2994). Screenshots are
+## ships' own utility modules (#2994). The escape screen of level 2 must also list
+## what the team kept from level 1. Screenshots are
 ## skipped on a headless display; how the shared panel reads to the joiner stays
 ## a headset check (G5).
 
@@ -29,6 +32,8 @@ const HOLD_FRAMES: int = 3
 ## What each pilot has fitted (#2994).
 const HOST_MODULES: Array[String] = ["wide_radar", "aim_assist"]
 const BOT_MODULES: Array[String] = ["mine_scanner"]
+## What the host's pilot takes out of each level, for the escape screen (#2999).
+const HAUL: Dictionary = {"scrap_alloy": 3}
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -47,18 +52,26 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	var problem: String = pair.start(step.run_seed)
 	var verdict: Array = [AcceptanceReport.RESULT_FAIL, problem]
 	if problem == "":
-		verdict = _choose_and_fly(runner, step.id, destroyed.escape.choice, pair, measurements)
-	if destroyed.escape.choice.is_open():
-		destroyed.escape.choice.close()
+		verdict = _choose_and_fly(runner, step.id, destroyed, pair, measurements)
+	destroyed.reset()  # Closes the panel too.
+	destroyed.escape.in_coop = false
+	destroyed.escape.coop_run = null
 	pair.stop()
 	return verdict
 
 
-static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, choice: ShaftChoiceWiring,
+static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, destroyed: DestroyedWiring,
 		pair: AcceptanceCoopRunPair, measurements: Dictionary) -> Array:
+	var choice: ShaftChoiceWiring = destroyed.escape.choice
 	var head: Transform3D = RigViews.head_point(runner.main.get("head_recentre") as HeadRecentre)
 	var team: CoopRun = pair.host.coop_run
-	if not choice.open(team, {}):
+	var ended: LocalSession = _escaped()
+	var wrong: String = _escape_words(runner, destroyed, team, ended, "escape_words", measurements)
+	if wrong != "":
+		return [AcceptanceReport.RESULT_FAIL, wrong]
+	_end_frame(runner, destroyed, ended, false)  # Only a press after a release counts.
+	_end_frame(runner, destroyed, ended, true)
+	if not choice.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "the host's escape from level 1 opened no shaft panel"]
 	var bot_offer: Array[String] = pair.bot.coop_run.escape_for_choice({})
 	var waited: int = 0
@@ -114,8 +127,56 @@ static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, choice: S
 		_frame(choice, pair.host.coop_run, head, false, pair)
 	if choice.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "the panel still says who picked after %s s" % picks["taken_seconds"]]
+	wrong = _escape_words(runner, destroyed, pair.host.coop_run, _escaped(), "escape_words_level_two", measurements)
+	if wrong != "":
+		return [AcceptanceReport.RESULT_FAIL, wrong]
 	return [AcceptanceReport.RESULT_PASS, "both chose from %s, the host took %s, and both fly level 2 at seed %d" % [
 		offered, measurements["chosen"], seed]]
+
+
+## Shows the scene's escape screen for `ended`, a level of `team`'s run that is
+## not its last, until its prompt; "" or what is wrong with its words (#2999).
+static func _escape_words(runner: AcceptanceRunner, destroyed: DestroyedWiring, team: CoopRun, ended: LocalSession,
+		measured_as: String, measurements: Dictionary) -> String:
+	destroyed.reset()
+	var end: EscapeEndWiring = destroyed.escape
+	end.in_coop = true
+	end.coop_run = team
+	var waited: int = 0
+	while not end.sequence.prompt_shown() and waited < WAIT_FRAMES:
+		_end_frame(runner, destroyed, ended, false)
+		waited += 1
+	if end.screen == null or not end.screen.prompt_visible():
+		return "the escape screen never offered its press"
+	var read: String = end.screen.lists_text()
+	var prompt: String = end.screen.prompt_text()
+	measurements[measured_as] = "%s / %s" % [read.replace("\n", " / "), prompt]
+	var want: String = end.lists.pilot_text(HAUL, [HAUL, {}] as Array[Dictionary], [0, 0] as Array[int], 0)
+	if team.state.level_index > 0:
+		want += "\n" + end.lists.kept_text(HAUL)
+	if read != want:
+		return "on level %d the escape screen lists \"%s\", not \"%s\"" % [team.state.current_depth(), read, want]
+	if prompt == end.lists.base_prompt(true, destroyed.aiming.hand()):
+		return "the escape screen says \"%s\" though the press leads to the shafts" % prompt
+	return ""
+
+
+## One frame of the scene's end screens over `ended`, with A `pressed` or not.
+static func _end_frame(runner: AcceptanceRunner, destroyed: DestroyedWiring, ended: LocalSession, pressed: bool) -> void:
+	destroyed.read_buttons({destroyed.restart_button(): pressed})
+	destroyed.update(ended, ShipState.TICK_DT, runner.main.get("head_recentre") as HeadRecentre, true)
+
+
+## A two-ship level both ships have escaped, the first with `HAUL`. It stands in
+## for the pair's own game, which must go on unharmed to level 2.
+static func _escaped() -> LocalSession:
+	var session: LocalSession = LocalSession.new()
+	session.fly_ships(Replay.new(1, 2), [ShipInputSource.new()] as Array[ShipInputSource])
+	session.sim.collected.merge(HAUL)
+	session.sim.ships[0].taken.merge(HAUL)
+	for ship: ShipState in session.sim.ships:
+		ship.escaped = true
+	return session
 
 
 ## One frame of the open panel with A `pressed` or not; true when it took a shaft.

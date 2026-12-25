@@ -52,11 +52,14 @@ extends RefCounted
 ## and an older build would start it elsewhere.
 ## Protocol 23 changed no layout: the state sent to a rejoining or resyncing
 ## headset holds what each ship took (#3017), which an older build refuses.
+## Protocol 24 changed the room server's framing: a packet too large for one
+## relayed packet goes as parts (#3047, #3030), which an older headset cannot
+## join again, so builds on either side of it refuse each other at hello.
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 23
+const PROTOCOL_VERSION: int = 24
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
