@@ -59,6 +59,8 @@ var rejoin: CoopRejoin = null
 var coop_run: CoopRun = null
 ## The co-op run's level this flight flies, 0 for the first.
 var level_index: int = 0
+## What that level is flown with (#2933); null until `level_terms` first reads it.
+var terms: CoopLevelTerms = null
 ## Every player's fitted ship in ship order, as launched (`CoopLaunch.ships`).
 var ships: Array[String] = []
 ## Host: the game of the level before, until `fly` hands its players on.
@@ -103,33 +105,36 @@ func start_run(p_run_seed: int) -> void:
 	level_seed = coop_run.state.current_level_seed() if coop_run.active() else randi()
 	if not coop_run.active():
 		coop_run = null
+	terms = null
 
 
 func is_host() -> bool:
 	return launched == null
 
 
-## The level this player's session is built from: the launch's seed, drawn
-## the same on every headset.
+## The level this player's session is built from, drawn the same on every
+## headset: the launch's seed with the run's depth and the shaft's robot scale.
 func level_path() -> String:
-	return LevelSwitch.SEED_PREFIX + str(level_seed)
+	return level_terms().source
+
+
+## The terms of this flight's level, read once, before the run moves on. A
+## joiner follows the host's run from here on when its first level was launched.
+func level_terms() -> CoopLevelTerms:
+	if terms == null:
+		if coop_run == null and not is_host() and level_index == 0:
+			var run: CoopRun = CoopRun.new(run_seed, false)
+			coop_run = run if run.starts_at(level_seed) else null
+		terms = CoopLevelTerms.of(self)
+	return terms
 
 
 ## Turns `session`, built from `level_path` for this player alone, into the
 ## co-op game, `input` flying this player's ship. Returns "" or why not; on a
 ## problem nothing is left open and `session` flies alone.
 func fly(session: LocalSession, input: ShipInputSource) -> String:
-	if coop_run == null and not is_host() and level_index == 0:
-		coop_run = CoopRun.new(run_seed, false)  # Follows the host's run when its first level is launched.
-		if not coop_run.starts_at(level_seed):
-			coop_run = null
 	var problem: Array[String] = []
-	# The shipped drop, rescue and alarm files, the same on every headset; no
-	# crew bonus, since each pilot's crew is their own and the sim is shared.
-	var source: Replay = ServerMain.header_for(level_seed, 1, problem, RunLevelRules.load_files())
-	var header: Replay = null
-	if source != null:
-		header = (_host_launch() if is_host() else launched).header(source, problem)
+	var header: Replay = level_terms().header(_host_launch() if is_host() else launched, problem)
 	if header == null:
 		stop()
 		return problem[0] if not problem.is_empty() else "the co-op level could not be built"
