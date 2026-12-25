@@ -57,8 +57,10 @@ func test_a_save_from_before_ranks_loads_with_everyone_spread() -> String:
 
 
 func test_the_same_profile_is_always_dealt_the_same() -> String:
-	var first: Profile = ProfileStore.new(FIXTURE).load_profile()
-	if ProfileStore.new(FIXTURE).load_profile().to_json() != first.to_json():
+	var store: ProfileStore = ProfileStore.new(FIXTURE)
+	store.draw_seed = func() -> int: return 5  # Drawn anew each load; the ranks are not.
+	var first: Profile = store.load_profile()
+	if store.load_profile().to_json() != first.to_json():
 		return "two loads differ"
 	var hands: Dictionary[String, bool] = {}
 	for size: int in range(20, 30):
