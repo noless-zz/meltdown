@@ -11,9 +11,9 @@ extends MultiMeshInstance3D
 ## from the viewer are drawn by the child `FarCrowd`, one instance each of the
 ## hall's low-detail stand-in with the same material, so the whole crowd is two
 ## draw calls at any size (`HubTavernHallSpec`). Which miner is near is decided
-## again when the viewer has moved a step (`split`).
+## again when the viewer has moved a step (`HubTavernCrowdSplit`).
 ##
-## The places and the instances are made once, with the room; `seat` only
+## The places and the instances are made once, with the room (`HubTavernCrowdBuild`); `seat` only
 ## works out each shown miner's custom data (its role colour, seat height, badge
 ## and rank, `HubTavernCrowdSpec.custom`) and which are near, so opening the
 ## base makes no node, mesh or material (`HubCensus`). The instances are
@@ -34,11 +34,6 @@ extends MultiMeshInstance3D
 const NODE_NAME: String = "TavernCrowd"
 ## The side room the crowd belongs in; a room without one has no crowd.
 const ROOM_ID: String = "tavern"
-## How far round the places a figure may reach, seated knees and helmet included.
-const REACH_M: float = 1.0
-const FAR_NODE_NAME: String = "FarCrowd"
-## Bits of a split key that hold the place index; the hall caps miners at 2000.
-const PLACE_BITS: int = 16
 
 var spec: HubTavernCrowdSpec = null
 var places: Array[Dictionary] = []
@@ -77,45 +72,7 @@ var clock: float = 0.0
 ## The crowd for `room`, or null when the room has no tavern or the files do
 ## not fit it (said once in the log, and the base shows no figures).
 static func build(room: HubRoomSpec, layer_bit: int, crowd: HubTavernCrowdSpec = HubTavernCrowdSpec.load_shipped()) -> HubTavernCrowd:
-	if not room.side_rooms.any(func(side: Dictionary) -> bool: return side["id"] == ROOM_ID):
-		return null
-	var planned: Variant = HubTavernPlaces.plan(crowd, room)
-	if planned is String:
-		print("[meltdown view] the tavern shows no miners: %s" % planned)
-		return null
-	var made: HubTavernCrowd = HubTavernCrowd.new()
-	made.name = NODE_NAME
-	made.spec = crowd
-	made.places.assign(planned)
-	made.layers = layer_bit
-	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # GFX-4: headlight shadows only.
-	made.material_override = HubTavernFigureMesh.material(crowd)
-	crowd.motion.dress(made.material_override)
-	made.multimesh = _instances(HubTavernFigureMesh.build(crowd), made.places.size())
-	made.far = MultiMeshInstance3D.new()
-	made.far.name = FAR_NODE_NAME
-	made.far.layers = layer_bit
-	made.far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	made.far.material_override = made.material_override
-	made.far.multimesh = _instances(HubTavernFigureMesh.build(crowd, crowd.hall.stand_in), made.places.size())
-	made.add_child(made.far)
-	made.customs.resize(made.places.size())
-	made.writes = HubTavernCrowdWrites.new(made.places.size())
-	made.walkers = HubTavernWalkers.build(crowd, room, made.places)
-	var bounds: AABB = AABB(made.places[0]["position"], Vector3.ZERO)
-	var in_group: Dictionary[int, int] = {}
-	for i: int in made.places.size():
-		var group: int = made.places[i]["group"]
-		in_group[group] = in_group.get(group, 0) + 1
-		made.moments.append(posmod(group * 3 + in_group[group] * 5, HubTavernBadges.MOMENTS))
-		made.customs[i] = crowd.custom("", float(made.places[i]["seat"]), 0, made.moments[i])
-		made.transforms.append(made.placed(i))
-		made.spots.append(Vector2(made.places[i]["position"].x, made.places[i]["position"].z))
-		bounds = bounds.expand(made.places[i]["position"])
-	# Seated legs are moved in the shader, past the mesh's own bounds.
-	made.custom_aabb = bounds.grow(REACH_M).expand(bounds.end + Vector3(0.0, 2.0, 0.0))
-	made.far.custom_aabb = made.custom_aabb
-	return made
+	return HubTavernCrowdBuild.build(room, layer_bit, crowd)
 
 
 ## Shows one figure for each of `roles` (the crew's, in crew order), each in
@@ -195,53 +152,10 @@ func settle() -> void:
 	writes.step(self, (places.size() + 1) * HubTavernCrowdWrites.WRITES_PER_MOVE)
 
 
-## Draws each shown miner within the hall's `near_m` of `viewer` (in this
-## node's space), up to the `max_near` nearest of them, as the full figure and
-## the rest as stand-ins. Nearest first, so no stand-in stands nearer the
-## viewer than a full figure (a crowded hall has far more than `max_near`
-## within reach); equal distances go to the lower place, so a split is the
-## same every time. Only decides who is near; `work` draws it, and until then
-## every drawn miner shows as before (`HubTavernCrowdWrites`). A miner who has
-## walked off counts as nearest, or he would come up to the viewer as a stand-in.
+## Decides again which shown miners are full figures and which stand-ins, seen
+## from `viewer` in this node's space (`HubTavernCrowdSplit`); `work` draws it.
 func split(viewer: Vector3) -> void:
-	split_from = viewer
-	near_count = 0
-	far_count = 0
-	near_places.clear()
-	far_places.clear()
-	var from: Vector2 = Vector2(viewer.x, viewer.z)
-	var is_near: PackedByteArray = _nearest(from)
-	for i: int in shown_roles.size():
-		if is_near[i] == 1:
-			near_count += 1
-			near_places.append(i)
-		else:
-			far_count += 1
-			far_places.append(i)
-	writes.plan(self)
-
-
-## For each shown miner, 1 when it is one of the `max_near` nearest `from`
-## within `near_m`, else 0.
-func _nearest(from: Vector2) -> PackedByteArray:
-	var is_near: PackedByteArray = PackedByteArray()
-	is_near.resize(shown_roles.size())
-	is_near.fill(0)
-	var reach: float = spec.hall.near * spec.hall.near
-	# Each key is the squared distance in 0.1 mm² steps above the place index,
-	# so the engine's own sort orders by distance and then by place; a sort with
-	# a script comparator cost about ten times as much.
-	var keys: PackedInt64Array = PackedInt64Array()
-	for i: int in shown_roles.size():
-		var gap: float = spots[i].distance_squared_to(from) if walkers.left[i] == 0 else 0.0
-		if gap <= reach:
-			keys.append((int(gap * 10000.0) << PLACE_BITS) | i)
-	if keys.size() > spec.hall.max_near:
-		keys.sort()
-		keys.resize(spec.hall.max_near)
-	for key: int in keys:
-		is_near[key & ((1 << PLACE_BITS) - 1)] = 1
-	return is_near
+	HubTavernCrowdSplit.split(self, viewer)
 
 
 func _process(delta: float) -> void:
@@ -283,13 +197,3 @@ func placed(i: int) -> Transform3D:
 
 func _standing_at(i: int, at: Vector3, yaw: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * float(places[i]["scale"])), at)
-
-
-static func _instances(mesh: Mesh, count: int) -> MultiMesh:
-	var many: MultiMesh = MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.use_custom_data = true
-	many.mesh = mesh
-	many.instance_count = count
-	many.visible_instance_count = 0
-	return many
