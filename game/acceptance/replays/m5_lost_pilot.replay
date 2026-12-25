@@ -3,7 +3,8 @@
 # flies ship 1. Ship 0 only flies at the wall: it is lost at tick 52 and leaves its pod, ship 1
 # tows that home by tick 178, and at tick 230 ship 0 is lost again and leaves none. Ship 1
 # then flies on until the end at tick 500, 4.5 s later, longer than the end screen's hold.
-# One empty room; flown with the pilots and header of tests/coop_lost_pilot_flight.gd.
+# One empty room; flown with the pilots and header of tests/coop_lost_pilot_flight.gd,
+# less its components line.
 meltdown-replay 30
 seed 2998
 ships 2
@@ -13,7 +14,6 @@ start 0 0 0 0 0 0 -1000
 start 1 2500 0 0 0 0 -1000
 weapon primary 1 pulse_cannon {"fire_interval_ticks":15,"projectile_speed":120.0,"lifetime":1.5,"damage":8.0,"energy_cost":5.5}
 ship 0 tuning {"max_speed":20.0,"acceleration":40.0,"damping":2.0,"max_energy":100.0,"afterburner_max_speed":35.0,"afterburner_acceleration":80.0,"afterburner_drain":25.0,"energy_recharge":12.5,"afterburner_restart_energy":25.0,"max_hull":1.0,"radius":1.0,"wall_restitution":0.5,"wall_damage_per_speed":0.5,"wall_damage_min_speed":4.0,"max_shield":0.0,"shield_recharge":5.0,"shield_energy_cost":1.0}
-components {"pickup_reach":2.5,"reactor_grant":{"count":2,"first_level":1,"id":"core_glass","per_level":0}}
 pods {"radius":0.6,"repair_point":[0,5000,0],"repair_reach":4.0,"restore_hull":0.5,"tow_reach":6.0,"tow_speed":18.0,"trail":3.0}
 inputs
 -1000 0 0 0 0 0 0 0 0 0 0 0 | -1000 0 0 0 0 0 0 0 0 0 0 0
