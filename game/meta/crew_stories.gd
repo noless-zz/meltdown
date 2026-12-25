@@ -6,10 +6,9 @@ extends RefCounted
 ## which miner has which. It writes nothing to the profile and nothing in play
 ## asks for it.
 ##
-## The profile keeps no seed of its own and a story may not add one, so the seed
-## is made from the crew, as `CrewRankSpread` does: each miner's is a hash over
-## their own entry and those of the miners who joined before them. Crew only
-## ever joins at the end, so a later rescue never changes an earlier story.
+## A miner's story comes from the profile's `story_seed` and their place in the
+## crew (#3003), so two pilots' first miners differ. Crew only ever joins at the
+## end, so a later rescue never changes an earlier story.
 
 const STORIES_FILE: String = "res://data/crew/stories.json"
 const FILE_KEYS: Array[String] = ["stories"]
@@ -76,10 +75,9 @@ func of_crew(profile: Profile) -> Array[String]:
 	var told_by_role: Dictionary[String, PackedInt32Array] = {}
 	var told: PackedInt32Array = PackedInt32Array()
 	told.resize(texts.size())
-	var miner_seed: int = hash(SEED_SALT)
-	for member: Dictionary in profile.crew:
-		var role: String = String(member.get(Profile.CREW_ROLE, ""))
-		miner_seed = hash([miner_seed, String(member.get(Profile.CREW_ID, "")), role, Profile.rank_of(member)])
+	for place: int in profile.crew.size():
+		var role: String = String(profile.crew[place].get(Profile.CREW_ROLE, ""))
+		var miner_seed: int = hash([SEED_SALT, profile.story_seed, place])
 		if not fitting.has(role):
 			fitting[role] = _fitting(role)
 			var none_told: PackedInt32Array = PackedInt32Array()
