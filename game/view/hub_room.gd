@@ -32,7 +32,7 @@ const SHOWN_MASK: int = LAYER_BIT | HANDS_LAYER_BIT
 ## The room's share of PRF-4's 150 draw calls: the rest is for the station
 ## screens' words and icons, the hands and the controllers (#1369). Lowered
 ## from 80 to 60 with the hangar details (#1397); 63 with the Co-op station's
-## screen, pedestal and sign (#2297), a seventh station the 60 did not hold.
+## screen, board and sign (#2297, #3038), a seventh station the 60 did not hold.
 ## 64 with the full tavern hall's far stand-ins (#2536): the crowd is two draw
 ## calls at any size, its own budget in `hub_tavern_crowd.json`'s `hall`.
 const MAX_DRAW_CALLS: int = 64
@@ -81,7 +81,7 @@ func _init(p_spec: HubRoomSpec = HubRoomSpec.load_shipped()) -> void:
 	for i: int in spec.lights.size():
 		add_child(HubRoomLights.build(i, spec.lights[i], LAYER_BIT))
 	for station: Dictionary in spec.stations:
-		add_child(HubRoomWallStation.build(station, LAYER_BIT) if HubRoomWallStation.is_on(station) \
+		add_child(HubRoomWallStation.build(station, looks, LAYER_BIT) if HubRoomWallStation.is_on(station) \
 			else HubRoomParts.station(spec, station, looks, LAYER_BIT))
 	_environment = Environment.new()
 	_environment.background_mode = Environment.BG_COLOR

@@ -1,6 +1,7 @@
 {
 	"lifted": {
 		"crew": {"floor_height_m": 2.4, "pixel_size": 0.003},
-		"launch": {"floor_height_m": 2.56, "pixel_size": 0.003, "flat": true}
+		"launch": {"floor_height_m": 2.56, "pixel_size": 0.003, "flat": true},
+		"coop": {"floor_height_m": 1.7, "pixel_size": 0.002, "flat": true}
 	}
 }

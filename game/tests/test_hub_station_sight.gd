@@ -233,7 +233,10 @@ func test_every_station_has_its_own_parts_judged() -> String:
 	var stations: HubStations = opened[1]
 	var parts: Dictionary[String, PackedVector3Array] = _station_parts(room)
 	var problem: String = ""
-	for id: String in stations.ids:
+	for station: Dictionary in room.spec.stations:
+		var id: String = station["id"]
+		if HubRoomWallStation.is_on(station):
+			continue  # On a wall, with no post (#2753, #3038).
 		if problem == "" and stations.screen(id) != null and not parts.has("Station_%s/Pedestal" % id):
 			problem = "%s's pedestal is not judged (parts: %s)" % [id, parts.keys()]
 	for path: String in parts:
