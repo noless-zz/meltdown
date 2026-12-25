@@ -97,20 +97,24 @@ static func station_hit(stations: HubStations, room: HubRoom, aim: Transform3D) 
 
 ## Inside the station in use: the point on the ray from `origin` along
 ## `direction` (in the room's space) nearest the cradle ship's mount it passes
-## (#1776), or else the slot or tree node that the station's own pick chooses,
+## (#1776), or the choice floating round the mount chosen (`HubFitFloat`, #3039),
+## or else the tree node that the station's own pick chooses,
 ## as `HubStations.point` picks it (the drawing's `point_on`, then the hub
 ## text's `slot_at`), in the room's space; null when it picks none or the
 ## station draws nothing to point at.
 static func slot_hit(stations: HubStations, room: HubRoom, origin: Vector3, direction: Vector3) -> Variant:
+	var choices: HubFitFloat = HubFitFloat.of(room)
+	if choices != null and choices.can_point():
+		var key: String = stations.aim_point.hold.choice(choices.pick(origin, direction, room),
+			choices.miss_of(room, origin, direction))
+		return on_ray(origin, direction, choices.at(key, room)) if key != "" and choices.spots.has(key) else null
 	var mounts: HubShipMounts = HubShipMounts.of(room)
 	if mounts != null and mounts.can_point():  # A mount on the cradle ship (#1776) comes before the picture.
 		var mount: String = stations.aim_point.hold.choice(mounts.pick(origin, direction, room),
 			mounts.miss_of(room, origin, direction))
 		if mount != "" and mounts.marks.has(mount):
 			return on_ray(origin, direction, mounts.place(mount, room))
-	var fitting: HubFittingView = stations.view(stations.in_use)
-	var tree: HubTreeView = stations.tree_view(stations.in_use)
-	var drawn: Node3D = fitting if fitting != null else tree
+	var drawn: HubTreeView = stations.tree_view(stations.in_use)
 	if drawn == null or not drawn.call("can_point") or stations.hub == null or not stations.hub.has_method("slot_at"):
 		return null
 	var at: Variant = drawn.call("point_on", origin, direction, room)

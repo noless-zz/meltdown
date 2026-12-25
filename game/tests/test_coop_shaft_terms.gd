@@ -41,7 +41,7 @@ func test_the_first_level_flies_its_shaft_too() -> String:
 func test_a_joiner_builds_the_hosts_first_level_before_it_flies() -> String:
 	var team: CoopRun = _run(true)
 	var joiner: CoopFlight = CoopFlight.joining(
-		CoopLaunch.new(RUN_SEED, team.state.current_level_seed(), _ships()), "127.0.0.1", [])
+		CoopLaunch.new(RUN_SEED, team.state.current_level_seed(), _ships(), 3), "127.0.0.1", [])
 	if joiner.level_path() != team.level_source():
 		return "the joiner draws %s, the host %s" % [joiner.level_path(), team.level_source()]
 	return "" if joiner.coop_run != null and not joiner.coop_run.is_host else "the joiner follows no run"
@@ -60,7 +60,7 @@ func test_a_level_of_no_run_keeps_its_plain_source_and_seed() -> String:
 
 func test_a_rejoin_flies_the_dropped_level_though_the_run_moved_on() -> String:
 	var joiner: CoopFlight = CoopFlight.joining(
-		CoopLaunch.new(RUN_SEED, _run(true).state.current_level_seed(), _ships()), "127.0.0.1", [])
+		CoopLaunch.new(RUN_SEED, _run(true).state.current_level_seed(), _ships(), 3), "127.0.0.1", [])
 	var flown: String = joiner.level_path()
 	joiner.coop_run.escape_for_choice({})  # This pilot escaped; the host still flies the level.
 	joiner.coop = HostedCoop.new()

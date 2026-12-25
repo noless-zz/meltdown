@@ -149,7 +149,7 @@ func test_only_the_marked_pieces_carry_the_object_rule() -> String:
 		if problem == "" and str(seen) != str(rules[node]):
 			problem = "%s's pieces carry rules %s, expected %s" % [node, seen, rules[node]]
 	var parts: Dictionary = {"Prop_rack_left_far": HubRoomSkin.RULE_OBJECT, "Prop_workbench_base": HubRoomSkin.RULE_NONE,
-			"Station_fit/Pedestal": HubRoomSkin.RULE_OBJECT, "Ceiling": HubRoomSkin.RULE_NONE,
+			"Station_craft/Pedestal": HubRoomSkin.RULE_OBJECT, "Ceiling": HubRoomSkin.RULE_NONE,
 			"WallRight": HubRoomSkin.RULE_FACE, "Floor": HubRoomSkin.RULE_FACE}
 	for node: String in parts:
 		var rule: Variant = (room.get_node(node) as GeometryInstance3D).get_instance_shader_parameter("skin_rule")
@@ -169,8 +169,8 @@ func test_the_test_picture_reads_right_on_a_station_frame() -> String:
 	var picture: Image = SkinTestImage.image()
 	var problem: String = ""
 	for station: Dictionary in room.spec.stations:
-		if HubRoomWallStation.is_on(station):
-			continue  # The hangar door's wall has no frame of its own (#2753).
+		if HubRoomWallStation.is_on(station) or HubRoomParts.is_free(station):
+			continue  # The hangar door's wall (#2753) and the bay's card (#3039) have no frame of their own.
 		var node: Node3D = room.get_node("Station_%s" % station["id"]) as Node3D
 		var pedestal: MeshInstance3D = node.get_node("Pedestal") as MeshInstance3D
 		if problem == "" and not pedestal.transform.basis.is_equal_approx(Basis.IDENTITY):

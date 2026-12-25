@@ -132,13 +132,13 @@ func test_headless_has_no_xr_session() -> String:
 
 func test_steps_that_take_screenshots_are_known() -> String:
 	var plain: AcceptanceStep = AcceptanceStep.new()
-	if AcceptanceScreenshots.takes_screenshots(plain):
+	if AcceptanceScreenshotKeys.takes_screenshots(plain):
 		return "a step without screenshots takes them"
-	if not AcceptanceScreenshots.takes_screenshots(_end_step()):
+	if not AcceptanceScreenshotKeys.takes_screenshots(_end_step()):
 		return "an end screenshot is not counted"
 	var ticks: AcceptanceStep = AcceptanceStep.new()
 	ticks.screenshot_ticks = [3]
-	if not AcceptanceScreenshots.takes_screenshots(ticks):
+	if not AcceptanceScreenshotKeys.takes_screenshots(ticks):
 		return "a tick screenshot is not counted"
 	return ""
 
@@ -154,10 +154,10 @@ func test_every_named_screenshot_check_is_listed() -> String:
 		var found: RegExMatch = RegEx.create_from_string("const CHECK: String = \"([a-z0-9_]+)\"").search(text)
 		if found == null:
 			return "%s takes named screenshots but names no CHECK" % file
-		if not AcceptanceScreenshots.NAMED_SHOT_CHECKS.has(found.get_string(1)):
+		if not AcceptanceScreenshotKeys.NAMED_SHOT_CHECKS.has(found.get_string(1)):
 			return "%s (%s) takes named screenshots but is not in NAMED_SHOT_CHECKS" % [file, found.get_string(1)]
 		var step: AcceptanceStep = AcceptanceStep.new()
 		step.checks.append(found.get_string(1))
-		if not AcceptanceScreenshots.takes_screenshots(step):
+		if not AcceptanceScreenshotKeys.takes_screenshots(step):
 			return "a step with %s is not counted as taking screenshots" % found.get_string(1)
 	return ""

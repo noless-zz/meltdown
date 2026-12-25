@@ -84,7 +84,8 @@ static func of(flight: CoopFlight) -> CoopFlight:
 	else:
 		if flight.next_port < 0:
 			return null
-		var launch: CoopLaunch = CoopLaunch.new(flight.run_seed, run.state.current_level_seed(), flight.ships)
+		var launch: CoopLaunch = CoopLaunch.new(flight.run_seed, run.state.current_level_seed(), flight.ships,
+			flight.launched.levels)
 		# A code-joined game's seat stays at the same local port; the relay moves it on.
 		launch.game_port = flight.launched.game_port if flight.relay != null else flight.next_port
 		next = CoopFlight.joining(launch, flight.address, flight.muted_ships)

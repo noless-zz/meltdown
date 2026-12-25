@@ -50,6 +50,8 @@ extends RefCounted
 ## aim assist bends shots, so an older build would drift apart.
 ## Protocol 22 changed no layout: the fourth ship starts above the first (#3027),
 ## and an older build would start it elsewhere.
+## Protocol 23 changed no layout: the state sent to a rejoining or resyncing
+## headset holds what each ship took (#3017), which an older build refuses.
 ## Protocol 24 changed the room server's framing: a packet too large for one
 ## relayed packet goes as parts (#3047, #3030), which an older headset cannot
 ## join again, so builds on either side of it refuse each other at hello.

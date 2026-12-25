@@ -41,12 +41,12 @@ func back() -> bool:
 	return HubTextChoose.back(self)
 
 
-## The bay slot or tree node at `at`, or "" (`HubTextAim.slot_at`).
+## The tree node at `at`, or "" (`HubTextAim.slot_at`).
 func slot_at(at: Vector2) -> String:
 	return HubTextAim.slot_at(self, at)
 
 
-## Pointing at `at` selects the slot or node there (`HubTextAim.point_slot`).
+## Pointing at `at` selects the node there (`HubTextAim.point_slot`).
 func point_slot(at: Vector2) -> String:
 	return HubTextAim.point_slot(self, at)
 
@@ -64,6 +64,16 @@ func ship_mounts() -> Dictionary:
 ## Pointing at the mount of `slot` selects its row at the bay (`HubFitMounts.point`).
 func point_mount(slot: String) -> String:
 	return HubFitMounts.point(self, slot)
+
+
+## What fits the slot chosen, floating round its pin (`HubFitOptions`, #3039).
+func fit_options() -> Dictionary:
+	return HubFitOptions.drawing(self)
+
+
+## Pointing at floating choice `key` selects its row (`HubFitOptions.point`).
+func point_option(key: String) -> String:
+	return HubFitOptions.point(self, key)
 
 
 ## The Logbook's billboard on the base's wall (`HubLogFigures.billboard`,

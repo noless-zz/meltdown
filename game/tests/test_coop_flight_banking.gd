@@ -54,7 +54,7 @@ func test_the_co_op_level_carries_drops_and_rescue_to_every_peer() -> String:
 	if header.crew != null:
 		return "the shared header carries one pilot's crew bonus"
 	var bare: Replay = ServerMain.header_for(LEVEL_SEED, 1)
-	return "" if bare.rescue_rules == null else "the dedicated server's header turned rescue on"
+	return "" if bare.rescue_rules == null else "a header asked for without rules turned rescue on"
 
 
 func _flight() -> CoopFlight:

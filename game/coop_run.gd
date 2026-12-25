@@ -3,7 +3,8 @@ extends RunWiring
 
 ## The run a co-op team flies together (#2391, RUN-1, MP-1, MP-2). Every peer
 ## builds it from the launch's run seed with a profile kept in memory, so the
-## plan has the same levels on every headset, and after each escape every peer
+## plan has the same levels on every headset, and as many as the launch names:
+## the host's next solo run's (#2996, `levels_after`). After each escape every peer
 ## computes the same shaft offer. Any player picks (decision record 0019,
 ## #2700): the host's panel takes a shaft as a solo run's does; a client's pick
 ## is held in `requested` and sent to the host (`CoopNextLevel.follow`), which
@@ -17,6 +18,8 @@ extends RunWiring
 ## beside `main.gd` with `RunWiring`.
 
 var is_host: bool = false
+## How many levels the run has, as launched; 0 for a first run's (#2996).
+var levels: int = 0
 ## The shaft chosen into the current level since the last escape; "" before.
 var chose: String = ""
 ## The host-only choice over `state`; null when the run file was rejected.
@@ -32,12 +35,37 @@ var chosen_by: int = -1
 var own_ship: int = -1
 
 
-func _init(run_seed: int, p_is_host: bool) -> void:
+func _init(run_seed: int, p_is_host: bool, p_levels: int = 0) -> void:
+	levels = p_levels  # Before `super`, which starts the run.
 	super(run_seed)
 	is_host = p_is_host
 	own_ship = 0 if is_host else -1
 	if state != null:
 		shaft = CoopShaftChoice.new(state, is_host)
+
+
+## Plans the run with the launch's `levels`: this run's own profile is empty,
+## so it cannot say how many runs the host has finished.
+func start(run_seed: int, first: String = "", counted: bool = true) -> bool:
+	return RunStart.start(self, run_seed, first, counted, levels)
+
+
+## The levels of a host's co-op run after `finished_runs` finished runs of
+## their own, as their next solo run would have (RUN-1); 0 when the run file is rejected.
+static func levels_after(finished_runs: int) -> int:
+	return RunPlan.build(0, _read(RUN_FILE), finished_runs).level_count()
+
+
+## Why a joiner cannot fly a launched run of `p_levels` levels, or "": the run
+## file never gives that many, so the host's build plans other runs. 0 is a
+## launch of one level outside a run.
+static func refusal(p_levels: int) -> String:
+	var plan: RunPlan = RunPlan.build(0, _read(RUN_FILE))
+	if p_levels == 0 or (plan.error == "" and p_levels >= plan.first_levels and p_levels <= plan.cap):
+		return ""
+	if plan.error != "":
+		return "this headset cannot plan the host's run: %s" % plan.error
+	return "the host's run has %d levels, this game allows %d to %d" % [p_levels, plan.first_levels, plan.cap]
 
 
 ## Whether a launch for `level_seed` flies this run's first level: a joiner

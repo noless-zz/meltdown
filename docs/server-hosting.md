@@ -53,7 +53,7 @@ headset runtime; the line to look for is `Meltdown: running flat (no OpenXR sess
 
 ## 4. Host a co-op run
 
-The same binary hosts one run when given `--host` after `--`:
+The same binary hosts one level for a team when given `--host` after `--`:
 
 ```sh
 sudo -u meltdown /opt/meltdown/meltdown-server.x86_64 --headless -- --host --port 24750 --seed 7 --players 2
@@ -61,7 +61,7 @@ sudo -u meltdown /opt/meltdown/meltdown-server.x86_64 --headless -- --host --por
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `--host` | Host a run instead of idling | needed |
+| `--host` | Host a level instead of answering room codes | needed |
 | `--port <n>` | UDP port the clients connect to, 1 to 65535 | 24750 |
 | `--seed <n>` | The level, as `--seed=<n>` flies it alone | 1 |
 | `--players <n>` | Players in the run, 1 to 4; the run starts when all have joined | 2 |
@@ -75,6 +75,13 @@ player of several is gone, the run waits for them.
 While no player is connected the server checks for one 10 times a second and is otherwise
 idle, so it does not keep a small VM such as an e2-micro busy; with a player connected it
 polls up to 240 times a second.
+
+The level has what the same seed has when a headset hosts it outside a run: robots drop
+components, dropped guns are rolled, trapped miners can be rescued, the alarm rises, and a
+lost ship leaves an escape pod to tow to the repair point. Its rules are those of depth 1,
+with no shaft's rewards or risks. The server flies this one level, not a run: when it ends
+there is no shaft to choose, the process ends, and another level needs a new start with
+another `--seed`.
 
 Clients outside the VM reach it only through an open UDP port. On Google Cloud that is a
 VPC firewall rule allowing UDP on the port to the VM; opening it is the owner's choice, since

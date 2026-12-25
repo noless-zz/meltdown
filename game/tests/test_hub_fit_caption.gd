@@ -53,17 +53,18 @@ func test_numbers_are_written_as_the_workbench_writes_them() -> String:
 	return ""
 
 
-func test_the_drawing_carries_the_selected_slots_caption_and_none_while_choosing() -> String:
+func test_the_drawing_carries_the_selected_slots_card_then_the_items() -> String:
 	var hub: HubText = Bay._built_hub()
 	if not Bay._select(hub, {"action": HubFitBay.ACTION_SLOT, "slot": "primary[1]"}):
 		return "no row chooses primary[1]"
 	var before: String = hub.model.fitting.to_json()
 	var drawing: Dictionary = hub.drawing()
-	if drawing.get("caption", {}) != HubFitCaption.card(hub.model, "primary[1]"):
-		return "the drawing's caption is %s" % [drawing.get("caption")]
+	if drawing.get("card", {}) != HubFitCaption.card(hub.model, "primary[1]") or not drawing["quiet_rows"]:
+		return "the drawing's card is %s, its rows quiet: %s" % [drawing.get("card"), drawing["quiet_rows"]]
 	hub.press()
-	if not (hub.drawing().get("caption", {}) as Dictionary).is_empty():
-		return "the item list carries a caption: %s" % [hub.drawing()["caption"]]
+	if hub.drawing().get("card", {}) != HubFitCaption.item_card(hub.model, "primary[1]", hub.selected(), "") \
+			or not hub.drawing()["quiet_rows"]:
+		return "with the pin chosen the card is %s" % [hub.drawing()["card"]]
 	if hub.model.fitting.to_json() != before:
 		return "reading the caption changed the fitting"
 	return ""
