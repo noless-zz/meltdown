@@ -12,9 +12,10 @@ extends RefCounted
 ## for inputs and heads, so no one can speak as another ship. A frame that is
 ## not a voice frame is counted and dropped, never treated as a game error.
 
-## The voice channel, and how many channels each end opens.
+## The voice channel, and how many channels each end opens: the game's, voice,
+## and those the game moves to after a cut (`NetCatchUp`).
 const CHANNEL: int = 1
-const CHANNELS: int = 2
+const CHANNELS: int = NetCatchUp.FIRST_SPARE + NetCatchUp.SPARES
 ## Unreliable and sequenced within the channel: ENet drops a frame that
 ## arrives after a newer one, which a listener would drop anyway.
 const FLAGS: int = 0

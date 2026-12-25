@@ -251,7 +251,8 @@ func _poll(elapsed_msec: int = 0) -> void:
 	if relay != null:
 		relay.poll()
 	if client != null:
-		client.poll()
+		# A relay's cuts are in its own connections (#3005).
+		client.poll(elapsed_msec if host == null and relay == null else 0)
 
 
 func _connect_own(header: Replay, own_source: ShipInputSource, address: String, port: int,

@@ -19,12 +19,10 @@ extends RefCounted
 ## Tick `t` is stepped once every client's input for `t` has arrived. A client
 ## that keeps it waiting too long is `quiet`: its ship then takes neutral input
 ## until it answers, so one bad connection does not stop the others (#2928).
-## The clients never guess: after the step every client is sent one tick message with each ship's applied input
-## for `t` (#2350), and, whenever
-## the tick count reaches a multiple of `HASH_INTERVAL`, the host's state hash.
-##
-## A head direction from a client is passed on unreliably to the others and
-## kept in `heads`; it never reaches the sim or the hash (#2305).
+## The clients never guess: after the step each is sent every ship's applied input for
+## `t` in one message (#2350) and, every `HASH_INTERVAL` ticks, the host's state hash.
+## A head direction is passed on unreliably to the others and kept in `heads`; it
+## never reaches the sim or the hash (#2305).
 ##
 ## `meter` counts every byte the host sends and receives (MP-7, #2287). A test
 ## may set `link` to hold incoming packets back as a slow, lossy link would (#2286).
@@ -75,6 +73,9 @@ var rejoins: int:
 var door: NetHostDoor = null
 ## Every player's newest head direction (#2305).
 var heads: NetHeads = NetHeads.new()
+## How long a connection may be cut, and what was sent lately, for a player who missed it (#3005).
+var rules: ConnectionRules = ConnectionRules.new()
+var history: NetHistory = null
 ## Voice frames passed between players on their own channel (#2310).
 var voice: NetVoice = NetVoice.new()
 ## Joiners' shaft picks not yet taken, oldest first, each {"ship", "level_index",
@@ -94,6 +95,7 @@ func _init(game_sim: Sim, build: String = "") -> void:
 	slots = NetSlots.new(ships)
 	door = NetHostDoor.new(game_sim, slots, build, _send)
 	_pending = NetInputTable.new(ships)
+	history = NetHistory.new(rules)
 
 
 ## Opens the socket on `address` and `listen_port` (0 for any free port).
@@ -122,6 +124,7 @@ func poll(elapsed_msec: int) -> int:
 	if _connection == null:
 		return 0
 	voice.pass_time(elapsed_msec)
+	history.pass_time(elapsed_msec)
 	while true:
 		var event: Array = _connection.service(0)
 		var type: int = event[0]
@@ -142,6 +145,8 @@ func poll(elapsed_msec: int) -> int:
 				_receive(peer, bytes)
 			else:
 				link.push(peer, bytes)
+		elif type == ENetConnection.EVENT_CONNECT:
+			rules.apply(peer)
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			_drop(peer)
 	if link != null:
@@ -175,12 +180,10 @@ func client_count() -> int:
 ## Sends `bytes` reliably to the player flying `ship` (#2391: the next co-op
 ## level, one player at a time). False when that ship has no player now.
 func send_to_ship(ship: int, bytes: PackedByteArray) -> bool:
-	if _connection == null or bytes.is_empty() or ship < 0 or ship >= door.clients.size():
+	if _connection == null or bytes.is_empty() or ship < 0 or ship >= door.clients.size() \
+			or door.clients[ship] == null:
 		return false
-	var peer: ENetPacketPeer = door.clients[ship]
-	if peer == null:
-		return false
-	_send(peer, bytes)
+	_send(door.clients[ship], bytes)
 	_connection.flush()
 	return true
 
@@ -206,6 +209,9 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 		shaft_picks.append({"ship": ship, "level_index": message["level_index"], "kind": message["kind"]})
 	if message["type"] == NetSessionMessages.TYPE_RESYNC and ship >= 0:
 		door.send_state(peer)  # Only to a player in the game: it is large (#2931).
+	if message["type"] == NetSessionMessages.TYPE_CATCH_UP and ship >= 0:
+		for missed: PackedByteArray in history.answer(peer, message["attempt"], message["tick"], sim.tick):
+			_send(peer, missed)
 	if message["type"] != NetMessages.TYPE_INPUT:
 		return
 	var tick: int = message["tick"]
@@ -224,6 +230,7 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 ## Before the first level's start a lost client means the game cannot start;
 ## otherwise the ship waits for its player and takes no input (#2303, #2957).
 func _drop(peer: ENetPacketPeer) -> void:
+	history.forget(peer)
 	var ship: int = door.disconnected(peer)
 	if ship < 0:
 		return
@@ -242,7 +249,7 @@ func _step_ready_ticks() -> int:
 		# A missing player's ship is lost when its hold runs out, or once it is all
 		# that keeps the level from ending (#2957).
 		for ship: int in slots.expire(sim.tick) + slots.holding_up(sim):
-			_send_all(NetSessionMessages.encode_ship_lost(sim.tick, ship))
+			_send_all(sim.tick, NetSessionMessages.encode_ship_lost(sim.tick, ship))
 			NetSlots.lose_ship(sim, ship)
 		var missing: Array[int] = _missing_players()
 		if not missing.all(quiet.is_quiet):
@@ -256,18 +263,16 @@ func _step_ready_ticks() -> int:
 		stepped += 1
 		quiet.stepped(missing)
 		# One message per tick to each player, every ship's input in it (#2350).
-		_send_all(NetMessages.encode_tick(applied, inputs))
+		_send_all(applied, NetMessages.encode_tick(applied, inputs))
 		if sim.tick % HASH_INTERVAL == 0:
-			_send_all(NetMessages.encode_state_hash(sim.tick, sim.state_hash()))
+			_send_all(sim.tick, NetMessages.encode_state_hash(sim.tick, sim.state_hash()))
 	return stepped
 
 
 ## True while some player is here and answering, who sets the game's pace.
 func _is_flown() -> bool:
-	for ship: int in door.clients.size():
-		if door.clients[ship] != null and not quiet.is_quiet(ship):
-			return true
-	return false
+	return range(door.clients.size()).any(func(ship: int) -> bool:
+			return door.clients[ship] != null and not quiet.is_quiet(ship))
 
 
 ## Ships with a player here whose input for the due tick has not come.
@@ -275,7 +280,9 @@ func _missing_players() -> Array[int]:
 	return _pending.missing(sim.tick).filter(func(ship: int) -> bool: return door.clients[ship] != null)
 
 
-func _send_all(bytes: PackedByteArray) -> void:
+## `bytes` to every player; a client at `tick` still needs them.
+func _send_all(tick: int, bytes: PackedByteArray) -> void:
+	history.keep(tick, bytes)
 	for peer: ENetPacketPeer in door.clients:
 		if peer != null:
 			_send(peer, bytes)
@@ -283,7 +290,7 @@ func _send_all(bytes: PackedByteArray) -> void:
 
 func _send(peer: ENetPacketPeer, bytes: PackedByteArray, flags: int = ENetPacketPeer.FLAG_RELIABLE) -> void:
 	meter.sent(peer, bytes.size())
-	peer.send(CHANNEL, bytes, flags)
+	peer.send(history.channel_of(peer), bytes, flags)
 
 
 func _relay_head(peer: ENetPacketPeer, ship: int, message: Dictionary) -> void:
