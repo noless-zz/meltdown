@@ -24,6 +24,16 @@ class ChangingPilot:
 		return ShipInput.new(Vector3i(0, 0, -ShipInput.SCALE), Vector3i(0, sampled % 400, 0), false, false, true)
 
 
+## Keeps what the game logs about co-op while it is registered with `OS.add_logger`.
+class PrintedLines:
+	extends Logger
+	var lines: Array[String] = []
+
+	func _log_message(message: String, _error: bool) -> void:
+		if message.begins_with(NetResync.LOG_PREFIX):
+			lines.append(message.strip_edges())
+
+
 func _sim() -> Sim:
 	var sim: Sim = Sim.new(SEED, 2)
 	sim.equip(LocalSession.load_tuning(SHIP).loadout)
@@ -192,6 +202,21 @@ func test_the_log_line_names_the_tick_both_hashes_and_the_seed() -> String:
 		if not line.contains(part):
 			return "'%s' does not say %s" % [line, part]
 	return "" if not line.contains("\n") else "the line is more than one"
+
+
+## Without the line, a difference seen at home leaves no trace (#2990, #3006).
+func test_each_difference_is_logged_once_also_one_that_is_not_asked_about() -> String:
+	var resync: NetResync = NetResync.new()
+	var desyncs: Array[Dictionary] = [{"tick": 60, "host_hash": 1, "client_hash": 2}]
+	var printed: PrintedLines = PrintedLines.new()
+	OS.add_logger(printed)
+	resync.should_ask(desyncs, 60, SEED)
+	desyncs.append({"tick": 120, "host_hash": 3, "client_hash": 4})
+	resync.should_ask(desyncs, 120, SEED)
+	resync.should_ask(desyncs, 121, SEED)
+	OS.remove_logger(printed)
+	var wanted: Array[String] = [NetResync.line(desyncs[0], SEED), NetResync.line(desyncs[1], SEED)]
+	return "" if printed.lines == wanted else "the log has %s, not %s" % [printed.lines, wanted]
 
 
 func test_the_host_gives_no_state_to_a_peer_that_flies_no_ship() -> String:

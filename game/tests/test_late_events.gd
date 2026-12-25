@@ -82,6 +82,23 @@ func test_a_shown_event_answers_for_one_agreed_event_of_its_own_kind() -> String
 	return ""
 
 
+## The other event is agreed first here: matched by time alone, or by kind alone,
+## it would take the shown one's place and the wrong one would come late (#2980, #3006).
+func test_the_other_event_agreed_first_does_not_take_the_shown_ones_place() -> String:
+	var late: LateEvents = LateEvents.new()
+	late.shown_with(_list([_event(HIT)]), OWN, 100)
+	late.agree(_list([_event(KILL), _event(HIT)]), OWN, 101)
+	var shown: Array[SimEvent] = late.shown_with(_list(), OWN, 120)
+	if shown.size() != 1 or shown[0].kind != KILL:
+		return "with the hit shown, not only the kill came late: %d events" % shown.size()
+	late.shown_with(_list([_heap("iron")]), OWN, 121)
+	late.agree(_list([_heap("glass"), _heap("iron")]), OWN, 121)
+	shown = late.shown_with(_list(), OWN, 140)
+	if shown.size() != 1 or shown[0].component != "glass":
+		return "with iron shown, not only glass came late: %d components" % shown.size()
+	return ""
+
+
 func test_a_wrong_guess_is_forgotten_after_the_window() -> String:
 	var late: LateEvents = LateEvents.new()
 	late.shown_with(_list([_event(KILL)]), OWN, 100)
