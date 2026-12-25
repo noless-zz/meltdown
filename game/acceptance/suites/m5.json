@@ -49,6 +49,12 @@
 			"screenshot_at_ticks": [300, 500]
 		},
 		{
+			"id": "coop_joiner",
+			"replay": "res://acceptance/replays/m5_joiner.replay",
+			"coop_join": true,
+			"checks": ["coop_joiner", "no_script_errors"]
+		},
+		{
 			"id": "coop_station",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
