@@ -210,7 +210,7 @@ func _read_stations(raw: Variant) -> String:
 			return "%s: \"id\" must be one of %s, each once" % [field, ", ".join(STATION_IDS)]
 		seen.append(id)
 		if (station as Dictionary).has("on"):
-			var on_prop: Variant = HubRoomWallStation.read(station, field, props)
+			var on_prop: Variant = HubRoomWallStation.read(station, field, props, materials)
 			if typeof(on_prop) == TYPE_STRING:
 				return on_prop
 			stations.append(on_prop)

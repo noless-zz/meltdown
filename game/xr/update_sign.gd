@@ -2,17 +2,18 @@ class_name UpdateSign
 extends Node3D
 
 ## The "Update available" sign at the home base (#1450, DEV-8, CRW-2): when the
-## start-up check finds a newer build, two lines by the seat name it and say how
+## start-up check finds a newer build, two lines by the pilot name it and say how
 ## to take it, so the owner sees it without opening anything. It goes when no
 ## build waits. A sign of its own, not drawn into a station screen.
 ##
 ## Where it stands and what it says are data (`UpdateSignLook`). It is hung
-## under the home base room, whose origin is the seat's eye point, and turns its
-## face to that point; it is drawn on the room's layer, which the camera shows
-## alone at the base. Its place is taken on the head's heading, not the
-## seat's, and it eases back in front of the view once the head turns away
-## (`follow_head`, `ViewFollow`; the owner asked for it to follow his view). Unshaded and still but for the progress bar's sweep
-## (CMF-3); it reads no simulation state and writes none (MP-2, ARC-3).
+## under the rig, not the home base room, so it goes with the pilot as he walks
+## or hops (#3037), and turns its face to his eye; it is drawn on the room's
+## layer, which the camera shows alone at the base. Its place is taken from the
+## eye on the head's heading, and it eases back there once the head turns or
+## steps away (`follow_head`, `ViewFollow`; the owner asked for it to follow his
+## view). Unshaded and still but for the progress bar's sweep (CMF-3); it reads
+## no simulation state and writes none (MP-2, ARC-3).
 ##
 ## While the build downloads, a progress bar under the two lines draws the
 ## download's `UpdateProgress` (#1652), and after a failure the hint names
@@ -26,7 +27,7 @@ var look: UpdateSignLook
 var version: String = ""
 ## Under the lines; hidden while nothing downloads (#1652).
 var progress_bar: UpdateProgressBar
-## Brings it back in front of the view once the head turns away.
+## Brings it back beside the pilot once his head turns or steps away.
 var follow: ViewFollow = ViewFollow.new()
 var _lines: Array[Label3D] = []
 
@@ -65,11 +66,11 @@ static func facing(position: Vector3) -> Transform3D:
 	return Transform3D(Basis.looking_at(flat if flat.length() > 0.001 else Vector3.FORWARD), position)
 
 
-## Where the sign belongs for `head`, a pose in the parent's space whose
-## origin is the eye point: `position_m` turned to the head's heading.
+## Where the sign belongs for `head`, the head's pose in the parent's space:
+## `position_m` from the eye, turned to the head's heading.
 func target(head: Transform3D) -> Transform3D:
-	var heading: Basis = ViewFollow.level(Transform3D(head.basis, Vector3.ZERO)).basis
-	return facing(heading * look.position_m)
+	var beside: Transform3D = facing(ViewFollow.level(head).basis * look.position_m)
+	return Transform3D(beside.basis, head.origin + beside.origin)
 
 
 ## Once a frame with the head's pose in the parent's space: a hidden sign

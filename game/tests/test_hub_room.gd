@@ -45,9 +45,13 @@ func test_every_station_is_in_reach_of_the_seat() -> String:
 		return "the room file loosens the reach limits"
 	var room: HubRoom = HubRoom.new(spec)
 	var problem: String = ""
+	var on_walls: Array[String] = []
+	for station: Dictionary in spec.stations:
+		if HubRoomWallStation.is_on(station):
+			on_walls.append(station["id"])
 	for id: String in room.station_points():
-		if id == HubDoorPanel.STATION:
-			continue  # The hangar door's wall: the pilot goes to it (#2753).
+		if on_walls.has(id):
+			continue  # The hangar door's wall and the Co-op board: the pilot goes to them (#2753, #3038).
 		var at: Vector3 = room.station_points()[id]
 		var yaw: float = rad_to_deg(atan2(absf(at.x), -at.z))
 		if at.z >= 0.0 or at.length() > MAX_DISTANCE_M or yaw > MAX_YAW_DEG:
@@ -94,8 +98,8 @@ func test_a_missing_optional_key_falls_back_to_its_default() -> String:
 	for key: String in ["eye_height_m", "max_station_distance_m", "max_station_yaw_deg", "ambient_energy", "side_rooms",
 			"floor_areas"]:
 		data.erase(key)
-	# The launch station is the hangar door, so that prop stays (#2753).
-	data["props"] = (data["props"] as Array).filter(func(prop: Dictionary) -> bool: return prop["id"] == HubDoorPanel.PROP)
+	# The stations on a wall are on these props, so they stay (#2753, #3038).
+	data["props"] = (data["props"] as Array).filter(func(prop: Dictionary) -> bool: return prop["id"] in [HubDoorPanel.PROP, "coop_board"])
 	(data["stations"][0] as Dictionary).erase("label")
 	(data["materials"]["wall"] as Dictionary).erase("roughness")
 	var spec: HubRoomSpec = HubRoomSpec.parse(JSON.stringify(data))

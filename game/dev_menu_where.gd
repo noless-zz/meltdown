@@ -11,8 +11,9 @@ extends RefCounted
 ## The tap is still ignored during the first-launch flight test, while the
 ## view fades between the mine and an end screen (the menu opens once the end
 ## screen is dark), and while the hub's launch fades out (`blocked`). It also
-## hangs the "Update available" sign (`UpdateSign`) in the base room and shows
-## it while a newer build waits.
+## hangs the "Update available" sign (`UpdateSign`) on the rig, so it is by the
+## pilot wherever he walks in the base (#3037), and shows it there while a newer
+## build waits.
 ## Split from `DevMenuWiring` so neither it nor `main.gd` grows. It reads the
 ## flight test, the end screens and the hub; it writes nothing (MP-2, ARC-3).
 
@@ -20,23 +21,21 @@ var flight_test: FlightTestWiring = null
 var destroyed: DestroyedWiring = null
 ## True while the hub is open (`HubWiring.is_open`); unset, there is no hub.
 var hub_open: Callable = Callable()
-## In the base room once `attach` has run with a hub; null otherwise.
+## Under the rig once `attach` has run with a hub; null otherwise.
 var sign: UpdateSign = null
 
 
-## Keeps what the place is read from and hangs the sign under the hub's room
-## (under `rig` when the room did not load); no sign without a rig or a hub.
+## Keeps what the place is read from and hangs the sign under `rig`; no sign
+## without a rig or a hub.
 func attach(rig: Node3D, p_flight_test: FlightTestWiring, p_destroyed: DestroyedWiring,
 		p_hub_open: Callable) -> void:
 	flight_test = p_flight_test
 	destroyed = p_destroyed
 	hub_open = p_hub_open
-	var hub: HubWiring = hub_object()
-	if rig == null or hub == null or sign != null:
+	if rig == null or hub_object() == null or sign != null:
 		return
 	sign = UpdateSign.new()
-	var room: HubRoom = hub.room if hub.room != null and hub.room.is_built() else null
-	(room if room != null else rig).add_child(sign)
+	rig.add_child(sign)
 
 
 ## The place the pilot sits now, one of `DevMenuPlaces.ALL`.
@@ -88,7 +87,7 @@ func hub_object() -> HubWiring:
 
 ## Once a frame: the sign names `version` at the base, and hides elsewhere or
 ## for "", with the download's `progress` under it (#1652; null for none).
-## `head`, the head's pose in the rig's space, keeps it with the view; null
+## `head`, the head's pose in the rig's space, keeps it beside the pilot; null
 ## leaves it where it is.
 func show_sign(version: String, progress: UpdateProgress = null, head: Variant = null) -> void:
 	if sign == null:
@@ -96,6 +95,4 @@ func show_sign(version: String, progress: UpdateProgress = null, head: Variant =
 	sign.show_version(version if place() == DevMenuPlaces.BASE else "")
 	sign.show_progress(progress)
 	if head is Transform3D:
-		var parent: Node3D = sign.get_parent() as Node3D
-		var into: Transform3D = parent.transform.affine_inverse() if parent is HubRoom else Transform3D.IDENTITY
-		sign.follow_head(into * (head as Transform3D))
+		sign.follow_head(head as Transform3D)
