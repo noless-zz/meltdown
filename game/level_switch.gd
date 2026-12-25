@@ -33,7 +33,8 @@ extends RefCounted
 ## same level (ARC-2). `seed:<n>` alone still means a scale of 1.0, and a scale
 ## of 1.0 is never written, so every unscaled level keeps its source. A run
 ## level below the first also names its depth, `seed:<n>:depth=<d>` (#1540,
-## `SeedSource`), because deeper levels may place robot types level 1 never sees.
+## `SeedSource`), because deeper levels may place robot types level 1 never sees,
+## and a co-op team's level its ships, `:ships=<c>` (#3019, COOP-1).
 ##
 ## It sits beside `main.gd`, like `CombatWiring`, because it joins the `net/`
 ## session's level to the `view/` level drawing. It reads the level file and
@@ -190,10 +191,11 @@ static func load_level(path: String, defaults_path: String = DEFAULTS_FILE) -> L
 		var level_seed: int = source_seed(path)
 		var robot_scale: float = source_robot_scale(path)
 		var depth: int = SeedSource.depth_of(path)
-		if level_seed < 0 or robot_scale <= 0.0 or depth < 1:
+		var ships: int = SeedSource.ships_of(path)
+		if level_seed < 0 or robot_scale <= 0.0 or depth < 1 or ships < 1:
 			print("Meltdown: %s is not a seed; flying the test tunnel" % path)
 			return null
-		return SeedLevel.load_level(level_seed, defaults_path, "", {}, robot_scale, depth)
+		return SeedLevel.load_level(level_seed, defaults_path, "", {}, robot_scale, depth, ships)
 	var problem: String = ""
 	var level: LevelDef = null
 	var defaults: LevelDefaults = load_defaults(defaults_path)
