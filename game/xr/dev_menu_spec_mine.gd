@@ -8,7 +8,9 @@ extends RefCounted
 ## The `level` entry names its choices `tunnel_text`, `seed_text` (`{seed}`
 ## names the seed) and `random_text` (#790).
 ## The `return` entry (#1246) shows only while a run's level flies; once pressed
-## it reads `confirm_return_text` until a second press abandons the run.
+## it reads `confirm_return_text` until a second press abandons the run. In a
+## co-op level (#3001) a joiner's reads `confirm_leave_team_text` and the host's
+## `confirm_end_game_text`.
 ## The `flight_test` entry (#839) runs the first-launch flight test again.
 
 const LABELS: Dictionary[String, String] = {
@@ -22,4 +24,6 @@ const TEXTS: Dictionary[String, String] = {
 	"seed_text": "Seed {seed}",
 	"random_text": "Random seed",
 	"confirm_return_text": "Confirm: abandon run",
+	"confirm_leave_team_text": "Confirm: leave the team",
+	"confirm_end_game_text": "Confirm: end game for all",
 }

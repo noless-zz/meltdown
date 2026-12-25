@@ -5,8 +5,9 @@ extends RefCounted
 ## wherever the pilot sits, and each entry of `res://xr/dev_menu.json` names the
 ## places it belongs to with an optional `"places"` list. In the mine every
 ## entry can show; at the home base, the shaft choice and the end screens only
-## what makes sense there, so Level, Restart level, Flight test and Return to
-## base list `mine` alone. An entry without the key shows everywhere, as every
+## what makes sense there, so Level, Restart level and Flight test list `mine`
+## alone. Return to base also lists `end`, for a co-op pilot who is lost while the
+## team flies on (#3001); it stays hidden on a solo run's end screens. An entry without the key shows everywhere, as every
 ## entry did before. Data only: nothing here reads or writes the simulation.
 
 const MINE: String = "mine"
