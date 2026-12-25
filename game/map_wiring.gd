@@ -198,7 +198,7 @@ func _start(session: LocalSession) -> void:
 ## wide radar fitted, every box within its radius. A rejected radar file is
 ## reported once and the map falls back to the boxes flown through.
 func _explore(ship: ShipState) -> void:
-	if not ship.utility_slots.has(ShipLoadout.WIDE_RADAR_MODULE):
+	if not _has_module(ship, ShipLoadout.WIDE_RADAR_MODULE):
 		explored.visit(ship.position)
 		return
 	if radar == null:
@@ -211,13 +211,21 @@ func _explore(ship: ShipState) -> void:
 	explored.visit_within(ship.position, radar.reveal_radius_m)
 
 
+## Whether the pilot's `ship` has `module` fitted. A co-op joiner's session shows
+## the host's ship until its first tick after the welcome (#2994), and what the
+## host's radar found in that time would stay on the joiner's map.
+func _has_module(ship: ShipState, module: String) -> bool:
+	var others: bool = _session.hosted != null and _session.hosted.client.own_ship != _session.own_ship
+	return not others and ship.utility_slots.has(module)
+
+
 ## Marks the trapped miners within the mine scanner's radius of the ship while
 ## the scanner is fitted, and none otherwise. A rejected scanner file is
 ## reported once and marks nothing. The hologram is redrawn only on a change.
 func _scan(session: LocalSession) -> void:
 	var ship: ShipState = session.current_ship()
 	var found: PackedVector3Array = PackedVector3Array()
-	if ship.utility_slots.has(ShipLoadout.MINE_SCANNER_MODULE):
+	if _has_module(ship, ShipLoadout.MINE_SCANNER_MODULE):
 		if scanner == null:
 			scanner = MineScanner.load_file()
 			if scanner.error != "":

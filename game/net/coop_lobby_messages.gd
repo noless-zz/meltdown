@@ -21,8 +21,9 @@ extends RefCounted
 ## `decode` returns {"error": ...} for anything malformed, never crashes.
 
 ## 2: the launch carries the game's port (#2297 part 4). 3: each player's
-## link and guns for the slot tiles (#2702).
-const VERSION: int = 3
+## link and guns for the slot tiles (#2702). 4: no layout changed, but a ship's
+## text can hold its utility modules (#2994), which an older build refuses.
+const VERSION: int = 4
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
