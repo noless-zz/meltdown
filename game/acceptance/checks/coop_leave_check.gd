@@ -73,6 +73,7 @@ static func _leave(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCo
 	level_start.coop_flown = pair.bot
 	level_start.source = pair.bot.level_path()
 	main.set("session", pair.bot_session)
+	CoopRunStats.follow(level_start)  # The team's run counts as started (#2997); leaving it must count no loss.
 	var solo: String = _solo(level_start.run)
 	MENU_CHECK.tap(main)
 	if not menu.is_open() or not _to_row(main, menu.menu.model):
