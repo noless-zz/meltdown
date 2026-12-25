@@ -8,7 +8,6 @@
 	],
 	"max_rows_visible": 5,
 	"max_row_chars": 28,
-
 	"craft_tree": {
 		"rows_visible": 3,
 		"text_floor_m": 0.07,
