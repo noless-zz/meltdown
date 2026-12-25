@@ -41,7 +41,7 @@ extends RefCounted
 ## boxes not flown yet dimmer (`MapShapes.REVEALED_SURFACE`). The crew totals
 ## come from `crew_totals`, a copy per session (`LevelStart.crew_totals_for`),
 ## which gives `{}` outside a run, so `--seed`, `--level` and the tunnel never
-## reveal. Only the view's `ExploredBoxes` is read; nothing is written back.
+## reveal; in co-op they are the pilot's own crew's (#2995). Only the view's `ExploredBoxes` is read; nothing is written back.
 
 ## The crew benefit stat that reveals the level (`data/crew/roles.json`).
 const REVEAL_STAT: String = "map_reveal"
