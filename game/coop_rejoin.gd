@@ -9,8 +9,11 @@ extends RefCounted
 ## Rejoin while `seconds_left` is above zero; the flight it makes joins the
 ## same game with `NetClient.rejoin_as`, and the host sends the agreed state.
 ##
-## Only a game joined on this network is offered: a room-code game's relay
-## seat closed with the drop and the relay has no seat for a late joiner.
+## The team may fly on without the player (#2957) to a new game on a new port,
+## so a Rejoin first asks the run's door on the lobby's port where the team is
+## now (`CoopRejoinWay`, #2963); a player who came in by room code asks through
+## a new relay seat in the same room. An offer with neither (a tool's or a
+## test's) flies back to the level it dropped from at once, as before.
 ## It writes no simulation state (MP-2); it sits beside `main.gd` with
 ## `CoopFlight`, which it makes.
 
@@ -30,16 +33,22 @@ var level_index: int = 0
 var terms: CoopLevelTerms = null
 ## The station's clock when the offer was made.
 var since_seconds: float = 0.0
+## The host's lobby port, where the run's door answers (#2963); 0 when unknown.
+var lobby_port: int = 0
+## A room-code game's server and code, for a new seat (#2963); "" on this network.
+var server_address: String = ""
+var server_port: int = 0
+var room_code: String = ""
 
 
 ## The offer after `flight` ended early, at the station's clock `now_seconds`;
-## null when there is nothing to rejoin: the host's own flight, a level that
-## ended for another reason or never started, or a room-code game.
+## null when there is nothing to rejoin: the host's own flight, or a level that
+## ended for another reason or never started.
 static func after(flight: CoopFlight, now_seconds: float) -> CoopRejoin:
-	if flight == null or flight.is_host() or flight.end_reason == "" or flight.relay != null:
+	if flight == null or flight.is_host() or flight.end_reason == "":
 		return null
 	var hosted: HostedCoop = flight.coop
-	if hosted == null or hosted.client == null or hosted.relay != null or hosted.waiting():
+	if hosted == null or hosted.client == null or hosted.waiting():
 		return null
 	var client: NetClient = hosted.client
 	if client.own_ship < 0 or client.rejoin_token < 0:
@@ -54,6 +63,11 @@ static func after(flight: CoopFlight, now_seconds: float) -> CoopRejoin:
 	offer.level_index = flight.level_index
 	offer.terms = flight.level_terms()
 	offer.since_seconds = now_seconds
+	offer.lobby_port = flight.lobby_port
+	if flight.relay != null and flight.relay.join != null:
+		offer.server_address = flight.relay.room_server
+		offer.server_port = flight.relay.room_server_port
+		offer.room_code = flight.relay.room_code
 	return offer
 
 
@@ -69,4 +83,5 @@ func flight() -> CoopFlight:
 	back.coop_run = run
 	back.level_index = level_index
 	back.terms = terms
+	back.lobby_port = lobby_port
 	return back

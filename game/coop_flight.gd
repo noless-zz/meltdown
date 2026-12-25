@@ -39,6 +39,8 @@ var lobby_host: CoopLobbyHost = null
 var launched: CoopLaunch = null
 ## The host's address, as the joiner reached its lobby.
 var address: String = ""
+## Joiner: the host's lobby port, where the run's door answers after a drop (#2963); 0 when unknown.
+var lobby_port: int = 0
 ## The room-code relay a code-joined game passes through (#2297); null on
 ## this network. The game polls and closes it.
 var relay: CoopRelay = null
@@ -153,6 +155,7 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 	var why: String = coop.open(header, input, "*", 0, previous) if is_host() else \
 		coop.join(header, input, address, launched.game_port)
 	if why == "" and is_host():
+		coop.where = CoopRunCatchUp.where(self)  # What the run's door tells a dropped player (#2963).
 		if relay != null:
 			if previous != null:
 				relay.host.phases += 1  # Each seat moves on once more, to this level's game.
