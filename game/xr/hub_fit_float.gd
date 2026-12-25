@@ -131,8 +131,9 @@ static func place(index: int, count: int, eye: Vector3, pin: Vector3, metre: flo
 	@warning_ignore("integer_division")
 	var row: int = index / COLUMNS
 	var in_row: int = mini(COLUMNS, count - row * COLUMNS)
-	var across: float = (float(index % COLUMNS) - float(in_row - 1) * 0.5) * STEP_DEG.x
 	var up: float = pitch - FIRST_DEG - STEP_DEG.y * float(row)
+	# Looking down, a turn moves less across: the row keeps its spacing at every pitch.
+	var across: float = (float(index % COLUMNS) - float(in_row - 1) * 0.5) * STEP_DEG.x / cos(deg_to_rad(up))
 	var turned: Basis = Basis.looking_at(flat) * Basis(Vector3.UP, deg_to_rad(-across)) * Basis(Vector3.RIGHT, deg_to_rad(up))
 	var away: float = minf(AHEAD_M * metre, to_pin.length() - BEFORE_PIN_M * metre)
 	return Transform3D(turned.scaled(Vector3.ONE * metre), eye + turned * Vector3.FORWARD * away)

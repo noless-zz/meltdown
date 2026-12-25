@@ -113,6 +113,9 @@ func test_the_rows_stand_under_the_pin() -> String:
 		for index: int in 8:
 			var at: Vector3 = HubFitFloat.place(index, 8, Vector3.ZERO, pin, 1.0).origin
 			seen.append(rad_to_deg(asin(at.normalized().y)))
+			var beside: Vector3 = HubFitFloat.place(index ^ 1, 8, Vector3.ZERO, pin, 1.0).origin
+			if beside.distance_to(at) < HubFitFloat.SIZE_M * 1.3:
+				return "at %.0f degrees choice %d stands %.3f m from the next" % [pitch, index, beside.distance_to(at)]
 			if absf(at.length() - HubFitFloat.AHEAD_M) > 0.001:
 				return "choice %d stands %.2f m away" % [index, at.length()]
 		if absf(pitch - seen[0] - HubFitFloat.FIRST_DEG) > 0.1 or absf(seen[0] - seen[4] - HubFitFloat.STEP_DEG.y) > 0.1:

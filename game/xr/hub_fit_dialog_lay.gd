@@ -12,7 +12,7 @@ extends Node3D
 ## written on, shown or hidden (PRF-1). Presentation only (MP-2, ARC-3).
 
 ## The most numbers a gun, module or part is compared by (a test holds it).
-const MOST_ROWS: int = 4
+const MOST_ROWS: int = 5
 const PAD_M: float = 0.01
 const GAP_M: float = 0.006
 ## The columns: a number's name, its value now, its value with the replacement.
