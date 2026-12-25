@@ -22,12 +22,10 @@ var bots: Array[NetBot] = []
 var others: NetOthers = NetOthers.new()
 ## Local ticks that could not be flown because the agreed sim lagged.
 var stalls: int = 0
-## Links holding packets back into the host and into the player (`condition`);
-## empty for a clean 127.0.0.1.
+## Links holding packets back into host and player (`condition`); empty for a clean 127.0.0.1.
 var links: Array[NetLink] = []
-## The lobby the game was launched from, polled until every player is in: it
-## hands the launch to each joiner in turn (`CoopLobbyHost`), then is closed
-## (#2297 part 4); null when none.
+## The lobby the game was launched from (`CoopLobbyHost`, #2297 part 4): it hands the
+## launch to each joiner in turn until every player is in, then is closed; null when none.
 var lobby: CoopLobbyHost = null
 ## The room-code relay a code-joined game passes through, polled with the game
 ## (`CoopRelay`, #2297); null when everyone is on this network.
@@ -39,13 +37,14 @@ var rejoin_token: int = 0
 ## True when that ship was flown in the run's level before and is taken in the
 ## next one's new game (`CoopHandoff`, #2957).
 var next_level: bool = false
-## This player's headset off or on (#2394, PLT-7): it sits between the player's
-## input and the client, so while away the ship gets neutral input, the shared
-## game goes on, and the head message tells the others.
+## This player's headset off or on (#2394, PLT-7), between their input and the client: while
+## away the ship gets neutral input, the game goes on, and the head message tells the others.
 var away: HeadsetAway = null
 ## The game of the level before, handing its players on to this one
 ## (`CoopHandoff`, #2391); null when none or once everyone is in.
 var handoff: CoopHandoff = null
+## Called once a joiner's host has said which ship this player flies (#2994).
+var welcomed: Callable = func() -> void: pass
 
 ## Calls to `tick`, which move the links' clocks on by a 60 Hz tick each.
 var _ticks_run: int = 0
@@ -175,6 +174,7 @@ func tick() -> bool:
 	if _others_due and client.own_ship >= 0:
 		_others_due = false
 		others.take(client.sim, client.own_ship, client.heads)
+		welcomed.call()
 	if not fly_tick():
 		_poll()
 		if not fly_tick():

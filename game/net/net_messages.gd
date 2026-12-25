@@ -46,11 +46,13 @@ extends RefCounted
 ## Protocol 19 changed no layout: a run's level is built with its depth and the
 ## shaft's robots, alarm and drops (#2933); an older build would fly another level.
 ## Protocol 20 added the request for missed ticks and the channels its answers use (#3005).
+## Protocol 21 changed no layout: ships fly with their utility modules (#2994), and
+## aim assist bends shots, so an older build would drift apart.
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 20
+const PROTOCOL_VERSION: int = 21
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
