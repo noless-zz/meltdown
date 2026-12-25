@@ -91,7 +91,7 @@ static func header() -> Replay:
 	var made: Replay = Replay.new(RUN_SEED, PLAYERS)
 	made.set_box(ROOM_MIN_MM, ROOM_MAX_MM)
 	for ship: int in PLAYERS:
-		made.set_start_pose(ship, Vector3(CoopStart.offset(ship), 0, 0), Vector3(0, 0, -1))
+		made.set_start_pose(ship, CoopStart.offset(ship), Vector3(0, 0, -1))
 	made.reactor = ReactorState.parse_json(REACTOR_JSON)
 	var loadout: ShipLoadout = ShipTuning.parse_json(FileAccess.get_file_as_string(SHIP_FILE)).loadout
 	var texts: Dictionary = {}
