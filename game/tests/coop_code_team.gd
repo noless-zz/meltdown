@@ -10,8 +10,8 @@ const ROOM_SEED: int = 3007
 
 var by_code: Array[int] = []
 ## Every player's fitted ship as the lobby sends it; "" flies the level's own
-## ship. Not the shipped, armed ship yet: two of those already make a launch the
-## relay refuses, so the team would never start (#3047).
+## ship. A launch of armed ships is larger than the server passes, and goes as
+## parts (#3047).
 var ship_text: String = ""
 var service: RoomService = RoomService.new(RoomRegistry.new(ROOM_SEED))
 

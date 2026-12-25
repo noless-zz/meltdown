@@ -4,12 +4,11 @@ extends RefCounted
 ## three levels (#3007, MP-4, MP-1, RUN-1, MP-8): a room server, the host, ship 1
 ## joined by address and ship 2 by code through the relay, all in this process
 ## over 127.0.0.1. The relay seat is taken once, in the lobby, and must carry
-## every later level's game too.
-##
-## Left out: a team in the shipped ship with its weapons. Its launch is too large
-## for the relay, so the player by code never reaches level 1 (#3047).
+## every later level's game too. Every pilot flies the shipped ship with its
+## weapons, whose launch crosses the relay as parts (#3047).
 
 const RUN_SEED: int = 3007
+const PARTS: GDScript = preload("res://tests/test_relay_parts.gd")
 const BY_ADDRESS: int = 1
 const BY_CODE: int = 2
 const TICKS: int = 180
@@ -117,4 +116,5 @@ func _end_run(team: CoopCodeTeam) -> String:
 func _team() -> CoopCodeTeam:
 	var team: CoopCodeTeam = CoopCodeTeam.new()
 	team.by_code = [BY_CODE]
+	team.ship_text = PARTS.armed_ship()
 	return team
