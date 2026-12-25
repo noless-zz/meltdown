@@ -21,8 +21,6 @@ var _connection: ENetConnection = null
 var _door: ENetPacketPeer = null
 var _question: PackedByteArray
 var _since: float = -1.0
-var _closed: bool = false
-var _closing: bool = false
 
 
 ## Asks the door at `address`:`port` about `ship`, taken back with `token`.
@@ -48,11 +46,6 @@ func done() -> bool:
 	return not answer.is_empty() or problem != ""
 
 
-## True once the connection to the door is gone, after `close` or from the door's side.
-func closed() -> bool:
-	return _closed or _connection == null
-
-
 ## Handles what came from the door; `now` is the caller's clock in seconds.
 func poll(now: float) -> void:
 	if _connection == null:
@@ -69,26 +62,11 @@ func poll(now: float) -> void:
 		elif type == ENetConnection.EVENT_RECEIVE and not done():
 			_take(CoopLobbyMessages.decode(_door.get_packet()))
 		elif type == ENetConnection.EVENT_DISCONNECT:
-			_closed = true
 			if not done():
 				problem = CLOSED
 	if not done() and now - _since >= ANSWER_SECONDS:
 		problem = CLOSED
-	if _closing and now - _since >= 2.0 * ANSWER_SECONDS:
-		_closed = true  # The door never let go; its connection is dropped with `stop`.
 	_connection.flush()
-
-
-## Leaves the door, which lets go of this player too; `closed` says when it has.
-func close() -> void:
-	if _closing:
-		return
-	_closing = true
-	if _door != null and _door.get_state() == ENetPacketPeer.STATE_CONNECTED:
-		_door.peer_disconnect()
-		_connection.flush()
-	else:
-		_closed = true
 
 
 func stop() -> void:
@@ -98,8 +76,6 @@ func stop() -> void:
 		_connection.destroy()
 	_connection = null
 	_door = null
-	_closing = false
-	_closed = false
 
 
 func _take(message: Dictionary) -> void:

@@ -167,6 +167,8 @@ func _press_at_door(slots: NetSlots, token: int, where: PackedByteArray, reason:
 			break
 		OS.delay_msec(1)
 	var problem: String = _gone_reads(station, reason)
+	if problem != "":
+		problem += " (still asking: %s, flight: %s)" % [station.rejoining != null, station.flight != null]
 	if problem == "" and (station.rejoin != null or station.flight != null):
 		problem = "the offer or a flight stayed"
 	station.stop()
