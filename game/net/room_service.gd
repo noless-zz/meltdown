@@ -40,6 +40,8 @@ var _connection: ENetConnection = null
 ## Peer to the owner id the registry knows it by.
 var _owners: Dictionary[ENetPacketPeer, int] = {}
 var _next_owner: int = 1
+## How patient a connection is with a cut, the same as a direct game's (#3005).
+var rules: ConnectionRules = ConnectionRules.new()
 ## Peers that hold no room, were answered and are being dropped.
 var _dropping: Dictionary[ENetPacketPeer, bool] = {}
 
@@ -74,7 +76,11 @@ func poll(now: float) -> void:
 			error = "the room socket failed"
 			break
 		var peer: ENetPacketPeer = event[1]
-		if type == ENetConnection.EVENT_RECEIVE:
+		if type == ENetConnection.EVENT_CONNECT:
+			# A host or joiner on Wi-Fi may go quiet for seconds and come back
+			# (#3031); ENet's own times would drop them after about five.
+			rules.apply(peer)
+		elif type == ENetConnection.EVENT_RECEIVE:
 			var bytes: PackedByteArray = peer.get_packet()
 			if _dropping.has(peer) or not _within_budget(peer, bytes.size(), now):
 				continue

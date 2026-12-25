@@ -41,6 +41,10 @@ var _server: ENetPacketPeer = null
 var _first: PackedByteArray = PackedByteArray()
 
 
+## How patient the connection to the server is with a cut (#3031).
+var _rules: ConnectionRules = ConnectionRules.new()
+
+
 ## Opens a room for the game listening on `game_port` on this machine.
 func register(server_address: String, server_port: int, game_port: int) -> Error:
 	return _open(server_address, server_port, RoomMessages.encode_register(game_port))
@@ -94,6 +98,9 @@ func poll() -> void:
 			error = "the room-code socket failed"
 			break
 		if type == ENetConnection.EVENT_CONNECT:
+			# As patient with a Wi-Fi cut as a direct game (#3031): ENet's own
+			# times would drop the seat or the room after about five seconds.
+			_rules.apply(_server)
 			_send(_first)
 		elif type == ENetConnection.EVENT_RECEIVE:
 			var bytes: PackedByteArray = _server.get_packet()
