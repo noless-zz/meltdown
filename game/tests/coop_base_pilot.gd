@@ -6,6 +6,8 @@ extends RefCounted
 ## launches through, stepped as the scene steps them. The announcement goes
 ## nowhere, and the profile and fitting stay in memory.
 
+const TRIES: int = 6000
+
 var hub: HubWiring = HubWiring.new()
 var level_start: LevelStart = LevelStart.new()
 var world: Node3D = Node3D.new()
@@ -42,6 +44,46 @@ func step() -> void:
 	if level_start.coop != null:
 		hub.launch()
 		session = level_start.fresh_session(world, ShipInputSource.new())
+
+
+## Has `host` host and launch and `joiner` join, both from their bases, and
+## flies until both have `ticks` agreed ticks; "" or why they did not get there.
+static func fly_together(host: CoopBasePilot, joiner: CoopBasePilot, ticks: int) -> String:
+	var both: Array[CoopBasePilot] = [host, joiner]
+	var problem: String = launch_together(host, joiner)
+	if problem != "":
+		return problem
+	var flown: bool = until(both, func() -> bool:
+		return both.all(func(pilot: CoopBasePilot) -> bool:
+			return pilot.flight() != null and pilot.flight().agreed_sim().tick >= ticks))
+	return "" if flown else "the team did not fly %d ticks" % ticks
+
+
+## Has `host` host, `joiner` join, both ready up and `host` press Launch.
+static func launch_together(host: CoopBasePilot, joiner: CoopBasePilot) -> String:
+	var both: Array[CoopBasePilot] = [host, joiner]
+	if host.hub.coop.press(CoopStationRows.HOST) != "":
+		return "the lobby did not open"
+	joiner.hub.coop.press("%s127.0.0.1:%d" % [CoopStationRows.JOIN_LAN, host.hub.coop.lobby_host.port])
+	if not until(both, func() -> bool: return joiner.hub.coop.screen() == CoopStationRows.LOBBY):
+		return "the joiner never got in"
+	joiner.hub.coop.press(CoopStationRows.READY)
+	host.hub.coop.press(CoopStationRows.READY)
+	if not until(both, func() -> bool: return host.hub.coop.lobby.launch_problem() == ""):
+		return "the team was never ready"
+	host.hub.coop.press(CoopStationRows.LAUNCH)
+	return ""
+
+
+## Steps `pilots` until `done` answers true; false when it never does.
+static func until(pilots: Array[CoopBasePilot], done: Callable) -> bool:
+	for tries: int in TRIES:
+		if done.call():
+			return true
+		for pilot: CoopBasePilot in pilots:
+			pilot.step()
+		OS.delay_msec(1)
+	return false
 
 
 ## The co-op level flying now, or null.

@@ -154,8 +154,8 @@ func press(action: String) -> String:
 			var problem: String = lobby.launch_problem()
 			if problem != "":
 				return problem
-			flight = CoopFlight.hosting(lobby_host, _muted_ships())
-			_hand_relay_to_flight()
+			flight = CoopFlight.hosting(lobby_host, muted_ships())
+			hand_relay_to_flight()
 			lobby_host = null  # The flight keeps the lobby open until the launch is sent.
 		CoopStationRows.LEAVE:
 			stop_lobby()
@@ -177,9 +177,9 @@ func poll(seconds: float) -> void:
 		changed = true
 	if guest != null and guest.poll():
 		changed = true
-		_follow_guest()
+		CoopStationGuest.follow(self)
 	if guest != null and guest.lobby.launched != null:
-		_follow_guest()  # The launch can come with no other change.
+		CoopStationGuest.follow(self)  # The launch can come with no other change.
 	if lan_watch.poll(lan, _screen == CoopStationRows.MENU, _seconds):  # #2701.
 		changed = true
 
@@ -204,6 +204,11 @@ func take_flight() -> CoopFlight:
 	flight = null
 	stop_lobby()
 	return taken
+
+
+## Shows the screen `shown`, one of `CoopStationRows`' screens; `CoopStationGuest` calls it.
+func show_screen(shown: String) -> void:
+	_screen = shown
 
 
 ## Leaves any lobby, back to the first screen.
@@ -272,37 +277,14 @@ func _ask_to_join(game: String) -> String:
 	return ""
 
 
-## Moves to the lobby once the host lets this player in, and back to the
-## JOINING screen with the reason when the game refuses them or ends.
-func _follow_guest() -> void:
-	if guest.lobby.launched != null and flight == null:
-		var launch: CoopLaunch = guest.lobby.launched
-		var address: String = joining.left(joining.rfind(":"))
-		if relay != null:
-			launch.game_port = relay.local_port()  # The game follows the lobby through the seat.
-			address = LOCAL_ADDRESS
-		flight = CoopFlight.joining(launch, address, _muted_ships())
-		_hand_relay_to_flight()
-		guest.stop()  # The game is joined on its own port; the lobby is done.
-		guest = null
-	elif guest.problem != "":
-		join_problem = guest.problem
-		lobby = null
-		_screen = CoopStationRows.JOINING
-	elif guest.is_in():
-		lobby = guest.lobby
-		hosting = false
-		_screen = CoopStationRows.LOBBY
-
-
 ## The relay outlives the station's lobby: the game polls it from launch on.
-func _hand_relay_to_flight() -> void:
+func hand_relay_to_flight() -> void:
 	flight.relay = relay
 	relay = null
 
 
 ## The ships of the players this player muted: a lobby's order is its ship order.
-func _muted_ships() -> Array[int]:
+func muted_ships() -> Array[int]:
 	var ships: Array[int] = []
 	if lobby == null:
 		return ships
