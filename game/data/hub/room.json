@@ -133,7 +133,7 @@
 		{"id": "tavern_doorway", "room": "tavern_doorway", "rect_m": [-3.6, 0.2, -3.5, 1.2]}
 	],
 	"stations": [
-		{"id": "crew", "label": "Crew", "position_m": [-0.996, -0.55, -0.836], "skin": true},
+		{"id": "crew", "label": "Crew", "on": "tavern_board", "away": true, "screen": "screen", "open": true},
 		{"id": "craft", "label": "Workbench", "position_m": [-0.226, -0.55, -1.28], "skin": true},
 		{"id": "fit", "label": "Fitting", "position_m": [0.226, -0.55, -1.28], "free": true},
 		{"id": "launch", "label": "Launch", "on": "hangar_door"},

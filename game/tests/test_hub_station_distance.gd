@@ -160,7 +160,7 @@ func test_every_place_stands_the_eye_back_from_the_lower_screen() -> String:
 func test_a_place_too_near_its_screen_or_a_bad_distance_is_refused() -> String:
 	var spec: HubRoomSpec = HubRoomSpec.load_shipped()
 	var near: Dictionary = PLACES_TEST._file()
-	near["places"][0]["spot_m"] = [-2.6, 1.3]  # 0.45 m in plan from the Crew console.
+	near["places"][0]["spot_m"] = [2.5, -0.9]  # 0.45 m in plan from the Workbench's console.
 	var read: HubPlaces = HubPlaces.parse(JSON.stringify(near), spec)
 	if not read.error.begins_with("places[0]: the screen is"):
 		return "a place too near its screen was read: \"%s\"" % read.error

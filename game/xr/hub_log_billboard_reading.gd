@@ -5,7 +5,8 @@ extends RefCounted
 ## after #2529 removed the Logbook's station; CRW-2, CMF-6, #1359): its
 ## smallest letters must reach #1359's `min_text_deg` and `min_text_px`
 ## (`hub_screen.json`) from the seat and from every place in
-## `xr/hub_places.json`, which are the spots preset 1 hops to (the board's own
+## `xr/hub_places.json` in the main room, which are the spots preset 1 hops to
+## (the Crew's, #3065, is behind a wall, and the board's own
 ## reading spot is only walked to). And from the seat the board, which grew
 ## past its prop to hold those letters, must not cover a station's console, a
 ## station's sign or the tavern doorway. Shared by the unit tests and the m6
@@ -18,12 +19,13 @@ const DOORWAY_PROP: String = "tavern_doorway"
 const COVER_CLEARANCE_M: float = 0.02
 
 
-## Every eye the board is held to (room space): the seat, then each place in
-## hop order, keyed by "seat" or the place's station id.
+## Every eye the board is held to (room space): the seat, then each place of the
+## main room in hop order, keyed by "seat" or the place's station id.
 static func eyes(places: HubPlaces) -> Dictionary[String, Vector3]:
 	var out: Dictionary[String, Vector3] = {SEAT: Vector3.ZERO}
 	for i: int in places.places.size():
-		out[str(places.places[i]["station"])] = places.eye(i).origin
+		if places.places[i]["room"] == HubRoomFloor.MAIN:
+			out[str(places.places[i]["station"])] = places.eye(i).origin
 	return out
 
 

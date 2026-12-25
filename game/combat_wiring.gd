@@ -207,7 +207,9 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 		ComponentView.heaps_of(session.sim), camera)
 	ViewPartTimes.lap(&"components")
 	miner_view.show_miners(session.sim.rescue, session.current_ship(), session.sim.walls, delta)
-	pod_view.show_pods(session.sim, session.own_ship, delta)
+	# In co-op the agreed game says which pods there are, the drawn ships where a towed one is (#3023).
+	pod_view.show_pods(session.hosted.client.sim if session.hosted != null else session.sim, session.own_ship, delta,
+		shooters.poses)
 	ViewPartTimes.lap(&"miners_and_pods")
 	sound.feed(session)
 	ViewPartTimes.lap(&"sound")

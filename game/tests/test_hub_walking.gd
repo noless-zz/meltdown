@@ -37,9 +37,8 @@ func test_walking_up_to_a_station_chooses_it_without_a_hop() -> String:
 	var problem: String = "" if hop.walk != null else "the base has no walk"
 	if problem == "":
 		var crew: int = hop.places.index_of("crew")
-		var spot: Vector2 = hop.places.places[crew]["spot"]
-		# Stand 1 m east of the Crew Quarters' spot, facing -x, and walk to it.
-		hop.walk.stand_at(Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(spot.x + 1.0, 0.0, spot.y)))
+		# Stand 1 m behind the Crew board's spot, facing the board, and walk to it.
+		hop.walk.stand_at(hop.places.eye(crew).translated_local(Vector3.BACK))
 		var cover: float = _frames(walking, hop, stations, {"left_stick": Vector2(0.0, 1.0)}, 45)
 		if stations.highlighted_id() != "crew":
 			problem = "walking to the spot chose %s" % stations.highlighted_id()
