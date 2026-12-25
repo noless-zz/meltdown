@@ -21,8 +21,12 @@ func test_a_player_by_code_dropped_on_level_one_rejoins_on_level_two() -> String
 		problem = team.fly_in_step(60)
 	if problem == "":
 		problem = STEPS.drop(team, 2, offers)
-	if problem == "" and (offers[0].room_code == "" or offers[0].room_code != team.stations[0].room_code):
-		problem = "the offer names room %s, the host's is %s" % [offers[0].room_code, team.stations[0].room_code]
+	# The host's station hands its room to the game at launch, so the code is read from the game's relay.
+	var host_code: String = ""
+	if not team.flights.is_empty() and team.flights[0] != null and team.flights[0].relay != null:
+		host_code = team.flights[0].relay.code()
+	if problem == "" and (offers[0].room_code == "" or offers[0].room_code != host_code):
+		problem = "the offer names room %s, the host's game is in room '%s'" % [offers[0].room_code, host_code]
 	if problem == "" and not team.server_holds(1, 0):
 		problem = "the dropped player's seat stayed taken"
 	if problem == "":
