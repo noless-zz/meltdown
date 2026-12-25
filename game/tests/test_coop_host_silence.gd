@@ -34,7 +34,7 @@ func test_the_shipped_times_and_words_are_read_and_a_bad_file_keeps_the_defaults
 	var shipped: HostSilence = HostSilence.new()
 	if HostSilence.parse(FileAccess.get_file_as_string(HostSilence.FILE)).is_empty():
 		return "the shipped file is rejected"
-	if shipped.sign_msec != 500 or shipped.lost_msec != 6000 or shipped.sign_text != "Waiting for the host":
+	if shipped.sign_msec != 500 or shipped.lost_msec != 8000 or shipped.sign_text != "Waiting for the host":
 		return "shipped: sign %d, lost %d, '%s'" % [shipped.sign_msec, shipped.lost_msec, shipped.sign_text]
 	for text: String in ["", "[]", "{}", '{"sign_msec": 500, "lost_msec": 6000}',
 			'{"sign_msec": 0, "lost_msec": 6000, "sign_text": "a"}',

@@ -1,0 +1,7 @@
+{
+	"timeout_attempts": 32,
+	"timeout_min_msec": 9000,
+	"timeout_max_msec": 10000,
+	"ask_after_msec": 1000,
+	"ask_every_msec": 250
+}
