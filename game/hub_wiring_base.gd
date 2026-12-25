@@ -23,6 +23,8 @@ var walking: HubWalking = HubWalking.new()
 var sounds: HubStationSounds = null
 ## The home base room under the rig origin once `attach` has run; null in tests without it.
 var room: HubRoom = null
+## The miners' stories in its tavern (#2939); null without stations or a crowd.
+var stories: HubStories = null
 ## The open hub's text; null while closed.
 var text: HubText = null
 ## The run the hub launches; kept after closing.
@@ -67,12 +69,26 @@ func close() -> void:
 	if coop != null:
 		coop.stop()  # Leaves its lobby and stops listening on the network.
 	_actions = {}
+	if stories != null:
+		stories.hide()
 	if stations != null:
 		stations.close()
 	if panel != null:
 		panel.close()
 	if room != null:
 		room.hide_room()
+
+
+## One frame of the miners' stories (#2939) with the hand's `aim` in the room's
+## space, null when it means no miner. None shows unless the pilot is `free`:
+## using no station, on no hop.
+func tell_story(aim: Variant, seconds: float, free: bool) -> void:
+	if stories == null:
+		return
+	if not free or _camera == null or stations.in_use != "" or (hop != null and hop.hopping()):
+		stories.hide()
+		return
+	stories.follow(room.transform.affine_inverse() * _camera.transform, aim, seconds)
 
 
 ## The refused press's reason the hub shows, or "".

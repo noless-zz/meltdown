@@ -232,6 +232,22 @@
 			"checks": ["no_script_errors", "tavern_stride"]
 		},
 		{
+			"id": "tavern_story_point",
+			"run": 12345,
+			"preset": 1,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"profile": "res://acceptance/fittings/hub_boards_profile.json",
+			"checks": ["no_script_errors", "tavern_story_point"]
+		},
+		{
+			"id": "tavern_story_walk",
+			"run": 12345,
+			"preset": 3,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"profile": "res://acceptance/fittings/hub_boards_profile.json",
+			"checks": ["no_script_errors", "tavern_story_walk"]
+		},
+		{
 			"id": "remark_at_base",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

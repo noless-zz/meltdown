@@ -29,7 +29,8 @@ extends HubWiringBase
 ## the flat panel is kept only for a room that fails to load. Each station
 ## stands at its own place (#1772, `HubPlaces`) and choosing one hops the pilot
 ## there under a fade (`HubHop`). On presets 2 to 4 he also walks and turns
-## freely (#1774, `HubWalking`).
+## freely (#1774, `HubWalking`). A miner he points at or stands by tells a
+## short story (#2939, `HubStories`).
 ##
 ## Its fields and its read, close and save helpers are `HubWiringBase`'s (#2070).
 
@@ -55,6 +56,7 @@ func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 		else:
 			sounds = HubStationSounds.new(stations)
 			rig.add_child(sounds)
+			stories = HubStories.for_room(room)
 	_camera = rig.get_node_or_null("Camera") as Camera3D
 	aiming.rig = rig
 	launching.attach(_camera, room if room.is_built() else null)
@@ -142,6 +144,8 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 	text.outside["coop"] = coop  # The Co-op station's rows (#2297).
 	if room != null:
 		room.seat_crew(CrewRoster.roles_of(run.profile), CrewRoster.ranks_of(run.profile))  # One figure per rescued miner (#1769).
+	if stories != null:
+		stories.open(run.profile, run.roles)
 	if stations != null:
 		stations.open(text, true)  # Built over the arrival fade's frames (#1567).
 		if hop != null:
@@ -199,10 +203,10 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 		if not room.visible:
 			room.show_for(_camera)  # Placed first, so it never shows a frame at the rig origin.
 	if paused or _actions.is_empty() or launching.is_launching() or launching.holding():  # Not pressed, leaving or docking.
+		tell_story(null, 0.0, false)
 		return false
 	var before: Dictionary = HubSoundTable.state(stations) if stations != null else {}
-	if stations != null:
-		_point()
+	tell_story(_point() if stations != null else null, seconds, true)
 	var result: Dictionary = stations.update(_actions) if stations != null else panel.update(_actions)
 	if sounds != null:
 		sounds.hear(before, result, seconds)
@@ -268,11 +272,11 @@ func resume_run() -> bool:
 
 
 ## Hands the stations the aiming hand's ray in the room's space; a controller
-## that is not tracked points at nothing.
-func _point() -> void:
+## that is not tracked points at nothing. Returns that aim, or null when there
+## is none or it means a station.
+func _point() -> Variant:
 	var held: Dictionary = aiming.pose()
 	if not bool(held["tracked"]) or room == null:
-		return
-	var aim: Transform3D = held["aim"]
-	var to_room: Transform3D = room.transform.affine_inverse()
-	stations.point(to_room * aim.origin, to_room.basis * -aim.basis.z)
+		return null
+	var aim: Transform3D = room.transform.affine_inverse() * (held["aim"] as Transform3D)
+	return aim if stations.point(aim.origin, -aim.basis.z) == "" else null
