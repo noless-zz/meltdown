@@ -122,7 +122,7 @@ func _take_tick_snapshots(from: Sim) -> void:
 	_previous_ship = _current_ship
 	_current_ship = SessionSnapshots.ship(from.ships[mini(own_ship, from.ships.size() - 1)])
 	if own_shift != null:
-		own_shift.draw(_current_ship, from.walls)
+		own_shift.draw(_current_ship, from.walls, from.debris, from.reactor)
 	_snapshot_projectiles(from)
 	_previous_robots = _current_robots
 	_previous_salvage = _current_salvage

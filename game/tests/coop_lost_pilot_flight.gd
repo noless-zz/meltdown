@@ -157,7 +157,7 @@ func _header() -> Replay:
 	var header: Replay = Replay.new(RUN_SEED, 2)
 	header.set_box(ROOM_MIN_MM, ROOM_MAX_MM)
 	header.set_start_pose(0, Vector3.ZERO, Vector3(0, 0, -1))
-	header.set_start_pose(1, Vector3(CoopStart.offset(1), 0, 0), Vector3(0, 0, -1))
+	header.set_start_pose(1, CoopStart.offset(1), Vector3(0, 0, -1))
 	header.reactor = ReactorState.parse_json(REACTOR_JSON)
 	header.component_rules = ComponentPickup.parse_json(COMPONENTS_JSON)
 	header.pod_rules = EscapePodRules.parse_json(FileAccess.get_file_as_string(POD_FILE))

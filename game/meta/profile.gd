@@ -15,8 +15,10 @@ extends RefCounted
 ## an empty profile over it. With the bump it sees a newer file and leaves it be.
 ## Version 3 added `stats` (#1069), optional and bumped for the same reason.
 ## Version 4 added each miner's `rank` (#2592, CRW-4). The number is also the mark
-## that a crew has its ranks: a lower one with crew still needs `CrewRankSpread`.
-const VERSION: int = 4
+## that a crew has its ranks: `RANKLESS_VERSION` or lower with crew still needs
+## `CrewRankSpread`.
+## Version 5 added `story_seed` (#3003), optional and bumped for the same reason.
+const VERSION: int = 5
 ## The last layout without ranks; a crew waiting for them is written as this.
 const RANKLESS_VERSION: int = 3
 const KEY_VERSION: String = "version"
@@ -24,9 +26,10 @@ const KEY_BANKED: String = "banked"
 const KEY_CRAFTED: String = "crafted"
 const KEY_CREW: String = "crew"
 const KEY_STATS: String = "stats"
-## Keys every file must have; `crew` and `stats` may be missing (older files).
+const KEY_STORY_SEED: String = "story_seed"
+## Keys every file must have; the others may be missing (older files).
 const KEYS: Array[String] = [KEY_VERSION, KEY_BANKED, KEY_CRAFTED]
-const OPTIONAL_KEYS: Array[String] = [KEY_CREW, KEY_STATS]
+const OPTIONAL_KEYS: Array[String] = [KEY_CREW, KEY_STATS, KEY_STORY_SEED]
 const CREW_ID: String = "id"
 const CREW_ROLE: String = "role"
 ## The miner's rank, from 1 (`CrewRanks`). May be missing, and then counts as 1.
@@ -47,6 +50,9 @@ var crafted: Array[String] = []
 var crew: Array[Dictionary] = []
 ## Lifetime counters (CRW-2); zero for a file written before version 3.
 var stats: ProfileStats = ProfileStats.new()
+## What the miners' stories are given out from (CRW-5, `CrewStories`); nothing in
+## play reads it. `StorySeed.NONE` until `ProfileStore` draws one.
+var story_seed: int = StorySeed.NONE
 ## Set when `parse_json` rejected the text; the profile is then empty.
 var error: String = ""
 ## True when the text was rejected only because its version is newer than ours.
@@ -96,6 +102,10 @@ func to_json() -> String:
 		KEY_CREW: crew.duplicate(true),
 		KEY_STATS: stats.to_dict(),
 	}
+	# A crew still waiting for ranks is written in the layout from before both, so
+	# that a build of that time can read it. It gets its seed when it gets its ranks.
+	if story_seed != StorySeed.NONE and version > RANKLESS_VERSION:
+		data[KEY_STORY_SEED] = story_seed
 	return JSON.stringify(data, "\t", true) + "\n"
 
 
@@ -146,7 +156,9 @@ static func parse_json(text: String) -> Profile:
 		profile.stats = ProfileStats.from_dict(data[KEY_STATS])
 	# Whatever version the file had, it is written back in the current layout,
 	# except a crew from before ranks: `CrewRankSpread` raises that one.
-	profile.version = VERSION if profile.crew.is_empty() else maxi(file_version, RANKLESS_VERSION)
+	var ranked: bool = profile.crew.is_empty() or file_version > RANKLESS_VERSION
+	profile.version = VERSION if ranked else RANKLESS_VERSION
+	profile.story_seed = StorySeed.read(data.get(KEY_STORY_SEED))
 	profile.bank(data[KEY_BANKED])
 	return profile
 

@@ -79,8 +79,9 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 	ViewPartTimes.begin()  # `combat.update` laps its own parts.
 	main.voice.update(session)
 	main.remarks.update(session, RemarkWiring.level_text(main.level_start), dev_menu.where.place())  # View only (ARC-3).
-	main.away.update(session, main.level_start.coop_flown,
-		comfort.cockpit_frame.transform if comfort.cockpit_frame != null else RigViews.head_point(main.head_recentre))
+	var cockpit: Transform3D = comfort.cockpit_frame.transform if comfort.cockpit_frame != null else RigViews.head_point(main.head_recentre)
+	main.away.update(session, main.level_start.coop_flown, cockpit)
+	CoopOutWiring.update_on(main.get_node("XRRig"), session, main.level_start.coop_flown, hub.is_open(), cockpit)  # Out before the team (#3000).
 	main.get_node("XRRig").pickup_hint = main.pickup_hint.is_due(session.current_ship(), session.current_salvage())  # View only.
 	ViewPartTimes.lap(&"voice_and_hints")
 	main.map.update(session, delta_seconds, comfort.shared_click_hold(), comfort.number)  # Effects by preset (#1996).
