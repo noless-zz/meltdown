@@ -154,8 +154,8 @@ func test_the_warm_pieces_show_under_the_fade_and_hide_after() -> String:
 	var warm: HubWarm = stations.keep.warm
 	var seconds: float = HubScreenLook.load_file()["warm_seconds"]
 	var result: String = ""
-	if not warm.visible or warm.get_parent() != stations.screen(stations.ids[0]) or warm.position.z >= 0.0:
-		result = "the warm pieces are not shown behind the first screen's face"
+	if not warm.visible or warm.get_parent() != stations.screen("craft") or warm.position.z >= 0.0:
+		result = "the warm pieces are not shown behind the face of the screen the pilot arrives at"
 	elif seconds < HubLaunch.new().fade.fade_in_seconds:
 		result = "the warm pieces hide after %.2f s, before the arrival fade is clear" % seconds
 	else:

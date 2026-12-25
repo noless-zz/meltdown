@@ -30,7 +30,8 @@ func test_the_step_reads_the_board_from_the_seat_and_every_place() -> String:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		var smallest: Dictionary = measured.get("smallest_text_deg", {})
 		var places: HubPlaces = HubPlaces.load_for((runner.main.get("hub") as HubWiring).room.spec)
-		if smallest.size() != places.places.size() + 1 or not smallest.has(HubLogBillboardReading.SEAT):
+		var here: int = places.places.filter(func(place: Dictionary) -> bool: return place["room"] == HubRoomFloor.MAIN).size()
+		if smallest.size() != here + 1 or not smallest.has(HubLogBillboardReading.SEAT):
 			problem = "the step measured from %s" % [smallest.keys()]
 		for name: Variant in smallest:
 			if problem == "" and float(smallest[name]) < float(HubScreenLook.load_file()["min_text_deg"]):

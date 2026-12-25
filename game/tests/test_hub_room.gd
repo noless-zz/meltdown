@@ -101,6 +101,7 @@ func test_a_missing_optional_key_falls_back_to_its_default() -> String:
 	# The stations on a wall are on these props, so they stay (#2753, #3038).
 	data["props"] = (data["props"] as Array).filter(func(prop: Dictionary) -> bool: return prop["id"] in [HubDoorPanel.PROP, "coop_board"])
 	(data["stations"][0] as Dictionary).erase("label")
+	data["stations"][0]["on"] = "coop_board"  # The tavern's board goes with the side room (#3065).
 	(data["materials"]["wall"] as Dictionary).erase("roughness")
 	var spec: HubRoomSpec = HubRoomSpec.parse(JSON.stringify(data))
 	if spec.error != "":
@@ -118,11 +119,11 @@ func test_a_missing_optional_key_falls_back_to_its_default() -> String:
 
 
 func test_a_station_out_of_reach_or_missing_is_rejected() -> String:
-	var data: Dictionary = _shipped()
-	(data["stations"][0] as Dictionary)["position_m"] = [0.0, 0.0, -2.5]
+	var data: Dictionary = _shipped()  # The Workbench: the Crew station is on a prop (#3065).
+	(data["stations"][1] as Dictionary)["position_m"] = [0.0, 0.0, -2.5]
 	var far: HubRoomSpec = HubRoomSpec.parse(JSON.stringify(data))
 	data = _shipped()
-	(data["stations"][0] as Dictionary)["position_m"] = [1.2, -0.5, -0.4]
+	(data["stations"][1] as Dictionary)["position_m"] = [1.2, -0.5, -0.4]
 	var aside: HubRoomSpec = HubRoomSpec.parse(JSON.stringify(data))
 	data = _shipped()
 	(data["stations"] as Array).pop_back()

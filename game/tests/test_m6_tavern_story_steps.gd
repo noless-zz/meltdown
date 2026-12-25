@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The m6 `tavern_story_point` and `tavern_story_walk` steps (#2939; CRW-5,
 ## CMF-3, decision record 0005): on preset 1 the pilot points at a miner from
-## the doorway's fixed place, on preset 3 he walks up to one, and each time that
+## the tavern's fixed place, on preset 3 he walks up to one, and each time that
 ## miner's story shows and goes again. Headless the pictures are noted as
 ## skipped and never fail the step.
 
@@ -11,7 +11,7 @@ const PRESETS: Dictionary[String, int] = {"tavern_story_point": 1, "tavern_story
 const FRAME_LIMIT: int = 20000
 
 
-func test_pointing_from_the_doorways_place_on_preset_1() -> String:
+func test_pointing_from_the_taverns_place_on_preset_1() -> String:
 	return _problem("tavern_story_point")
 
 

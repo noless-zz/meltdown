@@ -87,25 +87,28 @@ func test_all_four_ranks_stay_inside_the_card_in_the_cards_letters() -> String:
 			if result == "" and count.font_size < int(HubStationTemplate.load_file()["card_font_size"]):
 				result = "rank %d's count is %d px, under the card's" % [entry["rank"], count.font_size]
 		if result == "":
-			result = _reads_from_the_seat(stations, ranks)
+			result = _reads_from_its_place(stations, ranks)
 	Stations._free(stations)
 	return result
 
 
-## "" when each count's letters, from the seat with the station settled, are
-## at least #1359's `min_text_deg` and `min_text_px` (`hub_screen.json`).
-static func _reads_from_the_seat(stations: HubStations, ranks: HubCrewRanks) -> String:
+## "" when each count's letters, from the board's own place (#3065) with the
+## board as large as it is there, are at least #1359's `min_text_deg` and
+## `min_text_px` (`hub_screen.json`).
+static func _reads_from_its_place(stations: HubStations, ranks: HubCrewRanks) -> String:
 	stations.advance(HubStations.SETTLE_SECONDS)
-	var screen: Dictionary = HubScreenLook.load_file()
+	var screen: Dictionary = HubPlaces.screen_look()
+	var places: HubPlaces = HubPlaces.load_for(stations.room().spec)
+	var eye: Vector3 = places.eye(places.index_of(HubBoard.CREW_STATION)).origin
 	for entry: Dictionary in ranks.placed():
 		var count: Label3D = ranks.get_node("%s%d" % [HubCrewRanks.COUNT_PREFIX, entry["rank"]]) as Label3D
 		var at: Transform3D = HubScreenMeasure.in_space_of(count, stations.get_parent())
 		var cap: float = HubScreenMeasure.cap_height_m(count.font_size, screen["pixel_size"], screen["cap_height_ratio"],
-			at.basis.get_scale().y)
-		var deg: float = HubScreenMeasure.angle_deg(cap, at.origin.length())
-		var px: float = HubScreenMeasure.pixels(cap, at.origin.length(), screen["vertical_fov_deg"], screen["eye_height_px"])
+			float(screen["focus_scale"]))
+		var deg: float = HubScreenMeasure.angle_deg(cap, at.origin.distance_to(eye))
+		var px: float = HubScreenMeasure.pixels(cap, at.origin.distance_to(eye), screen["vertical_fov_deg"], screen["eye_height_px"])
 		if deg < float(screen["min_text_deg"]) or px < float(screen["min_text_px"]):
-			return "rank %d's count reads %.2f° and %.1f px from the seat; #1359 asks %.2f° and %d px" % [
+			return "rank %d's count reads %.2f° and %.1f px from its place; #1359 asks %.2f° and %d px" % [
 				entry["rank"], deg, px, screen["min_text_deg"], int(screen["min_text_px"])]
 	return ""
 

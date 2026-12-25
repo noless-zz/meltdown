@@ -222,7 +222,7 @@ func test_the_rows_scroll_with_the_selection() -> String:
 func test_only_the_station_in_use_shows_rows() -> String:
 	var stations: HubStations = _open(_hub(_rich_profile()))
 	var result: String = ""
-	if stations.texts().size() != ORDER.size():
+	if stations.texts().size() != ORDER.size() + 1:  # The titles, and the open Crew board's first line (#3065).
 		result = "while choosing the screens show %s" % [stations.texts()]
 	_use(stations, "fit")
 	var room: Node = stations.get_parent()
@@ -233,7 +233,7 @@ func test_only_the_station_in_use_shows_rows() -> String:
 		var shown: int = 0
 		for label: Node in words.get_children():
 			shown += 1 if label is Label3D and (label as Label3D).visible else 0
-		if result == "" and id != "fit" and shown != 1:
+		if result == "" and id != "fit" and shown != (2 if id == HubBoard.CREW_STATION else 1):
 			result = "%s shows %d lines while fit is in use" % [id, shown]
 	# The selected pin's card stands for the row (#1555, #1649, #3039).
 	var card: HubItemCardView = HubStationList.card_of(stations.view("fit"))
