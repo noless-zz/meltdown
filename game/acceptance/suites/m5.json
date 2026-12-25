@@ -21,11 +21,25 @@
 			"screenshot_at_ticks": [130, 340]
 		},
 		{
+			"id": "coop_lost_pilot",
+			"replay": "res://acceptance/replays/m5_lost_pilot.replay",
+			"coop_host": true,
+			"checks": ["coop_lost_pilot", "no_script_errors"],
+			"screenshot_at_ticks": [140, 480]
+		},
+		{
 			"id": "coop_bump",
 			"replay": "res://acceptance/replays/m5_bump.replay",
 			"coop_host": true,
 			"checks": ["coop_bump", "no_script_errors"],
 			"screenshot_at_ticks": [50, 75]
+		},
+		{
+			"id": "coop_out_first",
+			"replay": "res://acceptance/replays/m5_out_first.replay",
+			"coop_host": true,
+			"checks": ["coop_out_first", "no_script_errors"],
+			"screenshot_at_ticks": [240, 440]
 		},
 		{
 			"id": "coop_away",
@@ -51,6 +65,12 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "coop_rejoin"]
+		},
+		{
+			"id": "coop_leave",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "coop_leave"]
 		}
 	]
 }

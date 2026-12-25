@@ -23,6 +23,8 @@ const PROMPT_XR: String = "Press {confirm} to restart"
 const PROMPT_FLAT: String = "Press Enter to restart"
 ## In place of the prompt while the pilot's co-op escape pod waits for a tow (#2392).
 const WAIT_TEXT: String = "Your escape pod is waiting for a tow"
+## The same for a co-op pilot with no pod left, while the team is in the mine (#2998).
+const TEAM_TEXT: String = "Your ship is lost. Your team flies on"
 ## Straight ahead of the eye point, far enough to focus on comfortably. It may
 ## lie beyond a wall; with no depth test and the view faded, that cannot hide it.
 const LINE_POSITION: Vector3 = Vector3(0.0, 0.04, -1.5)
@@ -59,12 +61,13 @@ func _init(lists: EndScreenLists = EndScreenLists.new()) -> void:
 ## headset prompt names. `rows` (`EndScreenLists.destroyed_rows`) are drawn
 ## under the prompt and `lists` is their wording, and `base_prompt`, when not
 ## empty, replaces the prompt's words: the press ends the run and opens the
-## base (#1376). `waiting` shows `WAIT_TEXT` where the prompt goes (#2392).
+## base (#1376). `waiting` shows `wait_text` where the prompt goes (#2392, #2998).
 ## `fade` is the end screen's fade this frame, which the room behind the words
 ## follows; a `base_prompt` means the loss ends the run, so the room shows the
 ## lost banner (#2370).
 func show_state(line: bool, prompt: bool, xr_running: bool, lists: String = "", base_prompt: String = "",
-		rows: Array[Dictionary] = [], waiting: bool = false, fade: float = 1.0) -> void:
+		rows: Array[Dictionary] = [], waiting: bool = false, fade: float = 1.0,
+		wait_text: String = WAIT_TEXT) -> void:
 	visible = line
 	_prompt.visible = line and (prompt or waiting)
 	if line:
@@ -73,7 +76,7 @@ func show_state(line: bool, prompt: bool, xr_running: bool, lists: String = "", 
 	if base_prompt != "":
 		wanted = base_prompt
 	if waiting:
-		wanted = WAIT_TEXT
+		wanted = wait_text
 	# The rig it hangs under holds the hand mode: A, or X left-handed (#1573).
 	wanted = ConfirmPrompt.fill_for_rig(wanted, get_parent())
 	if _prompt.text != wanted:

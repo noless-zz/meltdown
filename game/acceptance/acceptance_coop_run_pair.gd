@@ -24,6 +24,9 @@ var bot: CoopFlight = null
 ## Each side's pilot for every level; flies nothing unless set before `start`.
 var host_input: ShipInputSource = ShipInputSource.new()
 var bot_input: ShipInputSource = ShipInputSource.new()
+## The utility modules on each side's ship; set before `start` (#2994).
+var host_modules: Array[String] = []
+var bot_modules: Array[String] = []
 ## Each side's session on the current level, as the scene holds it.
 var host_session: LocalSession = null
 var bot_session: LocalSession = null
@@ -37,8 +40,8 @@ var _old: Array[CoopFlight] = []
 ## Launches the team's run at `run_seed` and flies level 1 on both until the
 ## bot is in. Empty, or what went wrong.
 func start(run_seed: int) -> String:
-	host_station = _station()
-	bot_station = _station()
+	host_station = _station(host_modules)
+	bot_station = _station(bot_modules)
 	if host_station.press(CoopStationRows.HOST) != "":
 		return "the host could not open its lobby"
 	bot_station.press("%s127.0.0.1:%d" % [CoopStationRows.JOIN_LAN, host_station.lobby_host.port])
@@ -146,16 +149,18 @@ func _until_stations(done: Callable) -> bool:
 	return false
 
 
-static func _station() -> CoopStation:
-	var station: CoopStation = CoopStation.new(_ship)
+static func _station(modules: Array[String] = []) -> CoopStation:
+	var station: CoopStation = CoopStation.new(_ship.bind(modules))
 	station.beacon_address = "127.0.0.1"
 	station.beacon_port = 9
 	return station
 
 
-static func _ship() -> String:
+static func _ship(modules: Array[String] = []) -> String:
 	var tuning: ShipTuning = ShipTuning.parse_json(FileAccess.get_file_as_string(SHIP_PATH))
-	return ReplayShipLines.ship_text(tuning, ShipLoadout.from_data({"primary": []}))
+	var loadout: ShipLoadout = ShipLoadout.from_data({"primary": [], "utility": modules})
+	loadout.utility_slots = tuning.utility_slots
+	return ReplayShipLines.ship_text(tuning, loadout)
 
 
 static func _session(flight: CoopFlight) -> LocalSession:

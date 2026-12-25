@@ -50,6 +50,23 @@ func test_a_hunt_given_up_is_not_taken_up_again() -> String:
 	return "" if hunt.given_up() else "a later hit took the hunt up again"
 
 
+## The flights below end the same whether or not the hunt is ever given up, so the
+## step from there to the reactor is asked for by itself (#2982, #3006).
+func test_a_bot_that_gave_up_goes_for_the_reactor_with_a_robot_in_reach() -> String:
+	var soak: SoakLevel = SoakLevel.new(LEVEL_SEED, 1)
+	var level: LevelDef = SeedLevel.load_level(LEVEL_SEED)
+	var sim: Sim = soak.new_sim()
+	var pilot: BotPilot = soak.pilot(sim, 0)
+	var escape: BotEscape = BotEscape.new(sim, 0, level.union, LevelRoute.new(level))
+	if escape.takes_over(pilot, sim.ships[0]):
+		return "it leaves the robots at the start, so none is in reach and this shows nothing"
+	sim.tick += BotHunt.GIVE_UP_TICKS - 1
+	if escape.takes_over(pilot, sim.ships[0]):
+		return "it left the robots a tick early"
+	sim.tick += 1
+	return "" if escape.takes_over(pilot, sim.ships[0]) else "it hunts on after giving up"
+
+
 func test_one_ship_escapes_the_level_that_held_it() -> String:
 	var level: SoakLevel = SoakLevel.new(LEVEL_SEED, 1)
 	if level.error != "":

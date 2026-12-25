@@ -100,10 +100,24 @@ func run_crew(path: String) -> Dictionary:
 
 ## A copy of the crew totals of `session` when `session_for` built it for the
 ## run's level, else `{}`: the map's Surveyor reveal reads it (#1393, MP-2).
+## In a co-op game it is this pilot's `coop_crew` (#2995).
 func crew_totals_for(session: LocalSession) -> Dictionary:
 	if session == null or session != _crew_session:
 		return {}
-	return _crew_totals.duplicate(true)
+	return coop_crew() if coop_flown != null else _crew_totals.duplicate(true)
+
+
+## What this pilot's own crew, kept with the run at their base, gives them in a
+## co-op game (#2995, CRW-1): the map reveal alone, which only draws on their own
+## map. The rest acts in the sim every pilot shares, so it stays off
+## (`CoopLevelTerms.header`).
+func coop_crew() -> Dictionary:
+	if run == null:
+		return {}
+	var own: Dictionary = CrewBenefits.totals(run.profile, run.roles)
+	if not own.has(MapWiring.REVEAL_STAT):
+		return {}
+	return {MapWiring.REVEAL_STAT: own[MapWiring.REVEAL_STAT]}
 
 
 ## The ship a session for `path` flies (#1057, CRF-4, CRW-1): the run's fitted
@@ -233,7 +247,24 @@ func _fly_coop(world: Node3D, input: ShipInputSource) -> LocalSession:
 		print("%s flying alone: %s" % [CoopFlight.LOG_PREFIX, problem])
 	else:
 		coop_flown = flight
+		flight.coop.welcomed = hand_coop_loadout
+		hand_coop_loadout()
 	return session
+
+
+## Hands `comfort` the modules of the ship this pilot flies in the co-op game
+## (CMB-8, #2994), in place of the plain ship's that `session_for` handed. A
+## joiner learns which ship is theirs from the host's welcome, so this runs again
+## then (`HostedCoop.welcomed`); until it, no module counts. Only read (MP-2).
+func hand_coop_loadout() -> void:
+	if comfort == null or coop_flown == null or coop_flown.coop == null:
+		return
+	var client: NetClient = coop_flown.coop.client
+	var fitted: ShipLoadout = ShipLoadout.new()
+	if client.own_ship >= 0:
+		fitted.utility_ids = client.sim.ships[client.own_ship].utility_slots.filter(
+			func(id: String) -> bool: return id != "")
+	comfort.set_loadout(fitted)
 
 
 ## The seed digits and level name the status panel names `p_source` by

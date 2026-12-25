@@ -45,11 +45,16 @@ extends RefCounted
 ## Protocol 18 added a client's request for the host's state (#2931).
 ## Protocol 19 changed no layout: a run's level is built with its depth and the
 ## shaft's robots, alarm and drops (#2933); an older build would fly another level.
+## Protocol 20 added the request for missed ticks and the channels its answers use (#3005).
+## Protocol 21 changed no layout: ships fly with their utility modules (#2994), and
+## aim assist bends shots, so an older build would drift apart.
+## Protocol 22 changed no layout: the fourth ship starts above the first (#3027),
+## and an older build would start it elsewhere.
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 19
+const PROTOCOL_VERSION: int = 22
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
@@ -184,7 +189,8 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 		NetSessionMessages.TYPE_WELCOME, NetSessionMessages.TYPE_REJOIN, \
 				NetSessionMessages.TYPE_STATE, NetSessionMessages.TYPE_SHIP_LOST, \
 				NetSessionMessages.TYPE_HEAD, NetSessionMessages.TYPE_NEXT, \
-				NetSessionMessages.TYPE_SHAFT_PICK, NetSessionMessages.TYPE_RESYNC:
+				NetSessionMessages.TYPE_SHAFT_PICK, NetSessionMessages.TYPE_RESYNC, \
+				NetSessionMessages.TYPE_CATCH_UP:
 			return NetSessionMessages.decode(bytes)
 	return _error("unknown message type %d" % type)
 

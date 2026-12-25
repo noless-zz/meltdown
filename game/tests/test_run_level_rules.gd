@@ -171,8 +171,9 @@ func test_shipped_replays_have_no_rules_and_stay_version_17() -> String:
 		# The rolled drop and two guns steps (#1918, #2608) fly the rolls table on purpose.
 		if (file == "rolled_drop.replay" or file == "two_guns.replay") and replay.primary_rolls != null:
 			continue
-		# The co-op pods step (#2392) flies the escape pod rules on purpose.
-		if file == "m5_pods.replay" and replay.pod_rules != null:
+		# The co-op pods and lost pilot steps (#2392, #2998) fly the escape pod rules on purpose.
+		if (file == "m5_pods.replay" or file == "m5_lost_pilot.replay") and replay.pod_rules != null \
+				and replay.component_rules == null:
 			continue
 		if replay.component_rules != null or replay.rescue_rules != null:
 			return "%s carries rules" % file

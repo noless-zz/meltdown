@@ -73,7 +73,8 @@ func forget_before(tick: int) -> void:
 func lose(tick: int, ship: int) -> void:
 	if not _losses.has(tick):
 		_losses[tick] = []
-	_losses[tick].append(ship)
+	if not _losses[tick].has(ship):
+		_losses[tick].append(ship)
 
 
 ## Removes and returns the ships lost just before `tick`.

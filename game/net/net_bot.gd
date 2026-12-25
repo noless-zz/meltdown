@@ -49,7 +49,7 @@ func _init(source: ShipInputSource, build: String = "bot") -> void:
 
 func connect_to(host_port: int, address: String = "127.0.0.1") -> Error:
 	_connection = ENetConnection.new()
-	# Two channels like a player, so the host can pass voice to a bot (#2310).
+	# A player's channels, so the host can pass voice to a bot (#2310).
 	var result: Error = _connection.create_host(1, NetVoice.CHANNELS)
 	if result == OK:
 		_host = _connection.connect_to_host(address, host_port, NetVoice.CHANNELS)
@@ -75,6 +75,7 @@ func poll() -> int:
 			error = "the bot's socket failed"
 			break
 		if type == ENetConnection.EVENT_CONNECT:
+			ConnectionRules.new().apply(_host)
 			_send(NetMessages.encode_hello(_build), ENetPacketPeer.FLAG_RELIABLE)
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			disconnected = true

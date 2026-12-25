@@ -7,17 +7,23 @@ extends RefCounted
 ##
 ##   ship <index> tuning <json>
 ##   ship <index> weapon <kind> <slot> <id> <json>
+##   ship <index> utility <slots> <json list of module ids>
 ##
 ## where everything after the index is exactly a `tuning` or `weapon` line of
-## `ReplayLines`, read the same way. A ship with a line of its own takes that
-## ship's tuning, or weapons, in place of the shared `tuning` and `loadout`.
+## `ReplayLines`, or a `ReplayUtilityLine` (version 33, #2994), read the same
+## way. A ship with a line of its own takes that ship's tuning, or weapons and
+## modules, in place of the shared `tuning` and `loadout`.
 
 const VERSION: int = 29
 const PREFIX: String = "ship "
 
 
-## The format version a replay's ship lines need: `VERSION` when it has any.
+## The format version a replay's ship lines need: `VERSION` when it has any,
+## later once a ship has a module.
 static func format_version(replay: Replay) -> int:
+	for loadout: ShipLoadout in replay.ship_loadouts.values():
+		if ReplayUtilityLine.is_needed(loadout):
+			return ReplayUtilityLine.VERSION
 	return VERSION if not (replay.ship_tunings.is_empty() and replay.ship_loadouts.is_empty()) else 0
 
 
@@ -37,7 +43,7 @@ static func lines(replay: Replay) -> PackedStringArray:
 	return written
 
 
-## One ship's tuning and weapon lines without the ship prefix: the text a
+## One ship's tuning, weapon and module lines without the ship prefix: the text a
 ## player's fitted ship travels as (`read_ship` reads it back).
 static func ship_text(tuning: ShipTuning, loadout: ShipLoadout) -> String:
 	var written: PackedStringArray = PackedStringArray()
@@ -45,18 +51,27 @@ static func ship_text(tuning: ShipTuning, loadout: ShipLoadout) -> String:
 		written.append(ReplayLines.tuning_text(tuning))
 	if loadout != null:
 		written.append_array(ReplayLines.weapon_lines(loadout))
+		if ReplayUtilityLine.is_needed(loadout):
+			written.append(ReplayUtilityLine.text(loadout))
 	return "\n".join(written)
 
 
-## Reads `text` (from `ship_text`) as ship `index`'s own tuning and weapons.
-## Returns "" or the problem; on a problem the ship keeps what it had.
-static func read_ship(replay: Replay, index: int, text: String) -> String:
+## Reads `text` (from `ship_text`) as ship `index`'s own tuning, weapons and
+## modules. A module that is not in `known_modules`, the ids with a data file
+## (`ShipLoadout.module_ids`; core opens no files), is refused, so a caller that
+## names none takes no modules. Returns "" or the problem; on a problem the ship
+## keeps what it had.
+static func read_ship(replay: Replay, index: int, text: String, known_modules: Array[String] = []) -> String:
 	var seen: Dictionary[String, bool] = {Replay.FORMAT_NAME: true}
 	var scratch: Replay = Replay.new()
 	for line: String in text.split("\n", false):
 		var problem: String = _read_line(scratch, line, seen, Replay.FORMAT_VERSION)
 		if problem != "":
 			return problem
+	if scratch.loadout != null:
+		var unknown: String = scratch.loadout.check_modules(known_modules)
+		if unknown != "":
+			return unknown
 	_store(replay, index, scratch)
 	return ""
 
@@ -69,7 +84,7 @@ static func parse(replay: Replay, line: String, seen: Dictionary[String, bool], 
 		return "a ship line needs format version %d or later" % VERSION
 	var words: PackedStringArray = line.split(" ", false, 2)
 	if words.size() != 3 or not words[1].is_valid_int():
-		return "a ship line needs a ship number and a tuning or weapon line"
+		return "a ship line needs a ship number and a tuning, weapon or utility line"
 	var index: int = words[1].to_int()
 	if index < 0 or index >= replay.ship_count:
 		return "ship %d is not one of the %d ships" % [index, replay.ship_count]
@@ -96,7 +111,9 @@ static func _read_line(scratch: Replay, line: String, seen: Dictionary[String, b
 		return ReplayLines.parse_tuning_line(scratch, line.substr(7), seen, version)
 	if line.begins_with("weapon "):
 		return ReplayLines.parse_weapon_line(scratch, line, seen, version)
-	return "expected a tuning or weapon line, found '%s'" % line.get_slice(" ", 0)
+	if line.begins_with(ReplayUtilityLine.PREFIX):
+		return ReplayUtilityLine.parse(scratch, line, seen, version)
+	return "expected a tuning, weapon or utility line, found '%s'" % line.get_slice(" ", 0)
 
 
 static func _store(replay: Replay, index: int, scratch: Replay) -> void:

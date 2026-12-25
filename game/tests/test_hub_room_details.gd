@@ -41,6 +41,17 @@ func test_the_details_hold_every_kind_of_hangar_piece() -> String:
 	return "" if lit.has("shaft_light") else "the shaft mouth has no lit rim: lit materials %s" % [lit]
 
 
+## The owner: "remove the chair as there is no use for it" (#3037).
+func test_the_room_has_no_chair() -> String:
+	var spec: HubRoomSpec = HubRoomSpec.load_shipped()
+	var pieces: Array[Dictionary] = spec.props.duplicate()
+	pieces.append_array(spec.details)
+	for piece: Dictionary in pieces:
+		if str(piece["id"]).begins_with("seat_"):
+			return "the room still has %s" % piece["id"]
+	return "the chair's material is still in the room file" if spec.materials.has("seat") else ""
+
+
 func test_details_sharing_a_material_are_one_mesh() -> String:
 	var spec: HubRoomSpec = HubRoomSpec.load_shipped()
 	var used: Array[String] = []

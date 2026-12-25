@@ -2,8 +2,8 @@ extends RefCounted
 
 ## The "Update available" sign at the home base (#1450, DEV-8, ARC-4): its
 ## place and words are data, checked when read; it names the waiting build and
-## says to open the menu, shows nothing when no build waits, faces the seat's
-## eye point and draws on the room's layer.
+## says to open the menu, shows nothing when no build waits, faces the pilot's
+## eye and draws on the room's layer.
 
 
 func test_the_shipped_file_is_read_and_names_the_build() -> String:
@@ -29,7 +29,7 @@ func test_a_bad_field_is_refused_by_name_and_the_built_in_look_kept() -> String:
 		var look: UpdateSignLook = UpdateSignLook.parse(text)
 		if not look.error.contains(cases[text]):
 			return "%s gave \"%s\"" % [text, look.error]
-		if look.hint_text != "Update: open the menu" or look.position_m != Vector3(0.4, -0.4, -0.35):
+		if look.hint_text != "Update: open the menu" or look.position_m != Vector3(0.55, -0.3, -0.62):
 			return "%s did not keep the built-in look" % text
 	var read: UpdateSignLook = UpdateSignLook.parse('{"position_m": [0.5, -0.2, -0.5], "hint_text": "Menu: {version}"}')
 	if read.error != "" or read.position_m != Vector3(0.5, -0.2, -0.5) or read.lines("x")[1] != "Menu: x":

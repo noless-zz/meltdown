@@ -79,3 +79,30 @@ func test_it_takes_the_host_state_and_forgets_waiting_hashes() -> String:
 	if lockstep.take_state(10, SimWire.encode(host)).is_empty():
 		return "a state whose tick differs from the one named was taken"
 	return ""
+
+
+## Old inputs are never stepped with, so all that keeping them does is hold
+## memory for the rest of the level. Whether they are let go is seen from
+## outside: nothing else holds them here (#2990, #3006).
+func test_it_lets_go_of_inputs_from_before_the_host_state_and_keeps_later_ones() -> String:
+	var host: Sim = Sim.new(SEED, 2)
+	for tick: int in 90:
+		host.step(_tick(tick, 1.0)["inputs"])
+	var lockstep: NetLockstep = NetLockstep.new(Sim.new(SEED, 2))
+	var held: Dictionary[int, WeakRef] = {}
+	# Tick 0 never comes, so none of these is stepped before the state is taken.
+	for tick: int in [1, 89, 90]:
+		var message: Dictionary = _tick(tick, 1.0)
+		held[tick] = weakref(message["inputs"][0])
+		lockstep.store_tick(message)
+	if held[1].get_ref() == null or held[89].get_ref() == null:
+		return "the inputs were not kept before the state came, so this shows nothing"
+	var problem: String = lockstep.take_state(host.tick, SimWire.encode(host))
+	if not problem.is_empty():
+		return problem
+	if held[1].get_ref() != null or held[89].get_ref() != null:
+		return "inputs from before the state are still held"
+	host.step(_tick(90, 1.0)["inputs"])
+	if lockstep.step_ready() != 1 or lockstep.sim.state_hash() != host.state_hash():
+		return "the input for the state's own tick was not kept"
+	return ""

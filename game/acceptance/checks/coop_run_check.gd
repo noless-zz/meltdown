@@ -15,7 +15,8 @@ extends RefCounted
 ## panel takes the highlighted shaft for the team and the panel says that the
 ## host's pilot picked it (#2921), over the start of level 2 and no longer than
 ## its time; both fly level 2 with the run's level seed, its depth and the shaft's
-## robot scale (#2933), and the bot on the ship it flew before. Screenshots are
+## robot scale (#2933), the bot on the ship it flew before and each game with both
+## ships' own utility modules (#2994). Screenshots are
 ## skipped on a headless display; how the shared panel reads to the joiner stays
 ## a headset check (G5).
 
@@ -25,6 +26,9 @@ const SHIP_CHECK: GDScript = preload("res://acceptance/checks/fitting_ship_check
 const WAIT_FRAMES: int = 1800
 ## Frames each scripted press or release is held.
 const HOLD_FRAMES: int = 3
+## What each pilot has fitted (#2994).
+const HOST_MODULES: Array[String] = ["wide_radar", "aim_assist"]
+const BOT_MODULES: Array[String] = ["mine_scanner"]
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -38,6 +42,8 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	if destroyed == null:
 		return [AcceptanceReport.RESULT_FAIL, "the scene has no escape screen"]
 	var pair: AcceptanceCoopRunPair = AcceptanceCoopRunPair.new()
+	pair.host_modules = HOST_MODULES.duplicate()
+	pair.bot_modules = BOT_MODULES.duplicate()
 	var problem: String = pair.start(step.run_seed)
 	var verdict: Array = [AcceptanceReport.RESULT_FAIL, problem]
 	if problem == "":
@@ -95,6 +101,13 @@ static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, choice: S
 			pair.host.level_path(), pair.bot.level_path(), team.level_source()]]
 	if pair.bot.coop.client.own_ship != 1:
 		return [AcceptanceReport.RESULT_FAIL, "the bot flies ship %d on level 2" % pair.bot.coop.client.own_ship]
+	for flight: CoopFlight in [pair.host, pair.bot]:
+		var ships: Array[ShipState] = flight.coop.sim().ships
+		for index: int in ships.size():
+			var fitted: Array[String] = HOST_MODULES if index == 0 else BOT_MODULES
+			if ships[index].utility_slots.filter(func(id: String) -> bool: return id != "") != fitted:
+				return [AcceptanceReport.RESULT_FAIL, "ship %d flies level 2 with the modules %s, fitted with %s" % [
+					index, ships[index].utility_slots, fitted]]
 	if not choice.naming():
 		return [AcceptanceReport.RESULT_FAIL, "the panel closed before its time, on level 2's start"]
 	for i: int in ceili(float(picks["taken_seconds"]) / ShipState.TICK_DT) + 1:

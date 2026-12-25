@@ -56,6 +56,8 @@ var desyncs: Array[Dictionary]:
 		return lockstep.hashes.desyncs
 ## Asks for the host's state after such a difference (#2931).
 var resync: NetResync = NetResync.new()
+## Asks for the ticks missed in a cut (#3005).
+var catch_up: NetCatchUp = NetCatchUp.new()
 ## Bytes sent and received, for the MP-7 bandwidth check (#2287).
 var meter: NetMeter = NetMeter.new()
 ## Which ship this client flies, from the host's welcome; -1 until then.
@@ -159,9 +161,10 @@ func connect_to(host_port: int, address: String = "127.0.0.1") -> Error:
 
 
 ## Handles every waiting network event, steps every tick whose relayed inputs
-## are complete and sends input up to `INPUT_LEAD` ticks ahead. Returns the
-## number of ticks stepped.
-func poll() -> int:
+## are complete and sends input up to `INPUT_LEAD` ticks ahead. `elapsed_msec` is
+## the time since the last call; without it the client never asks for ticks missed
+## in a cut (`catch_up`). Returns the number of ticks stepped.
+func poll(elapsed_msec: int = 0) -> int:
 	if _connection == null:
 		return 0
 	while true:
@@ -173,6 +176,7 @@ func poll() -> int:
 			error = "the client socket failed"
 			break
 		if type == ENetConnection.EVENT_CONNECT:
+			catch_up.rules.apply(_host)
 			outbox.send(NetMessages.encode_hello(_build, protocol))
 			if rejoin_ship >= 0:
 				outbox.send(NetSessionMessages.encode_rejoin(rejoin_ship, rejoin_token))
@@ -198,6 +202,10 @@ func poll() -> int:
 		prediction.on_agreed(sim, lockstep.last_applied)
 	if resync.should_ask(desyncs, sim.tick, sim.run_seed):
 		outbox.send(NetSessionMessages.encode_resync())
+	if accepted and not awaiting_state and elapsed_msec > 0:
+		var request: PackedByteArray = catch_up.pass_time(elapsed_msec, sim.tick)
+		if not request.is_empty():
+			outbox.send(request, ENetPacketPeer.FLAG_UNSEQUENCED)
 	_send_inputs()
 	meter.flush()
 	_connection.flush()

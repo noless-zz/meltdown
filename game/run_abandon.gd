@@ -12,13 +12,25 @@ extends RefCounted
 ## simulation state: the session is replaced through `main.gd`'s
 ## `restart_level` (MP-2, ARC-3). It sits beside `main.gd` because it reads the
 ## run and the hub.
+##
+## In a co-op level the row leaves the co-op game instead (#3001, MP-8), and the
+## solo run waiting at the base is never touched, whatever its source: `leave_coop`
+## only gives the flight its reason to end, and `LevelChange.due` brings the pilot
+## home on that same frame, as after a lost host.
+
+## What the pilot who left reads at the Co-op station (`CoopFlight.end_reason`).
+const LEFT_REASON: String = "you left the team"
+const ENDED_REASON: String = "you ended the game for everyone"
 
 
 ## Whether `level_start` flies one of its run's levels now: the only time the
 ## row is shown. Not in the hub, the test tunnel, a single level started from
-## the Level entry or the flight test, which fly no run or another source.
+## the Level entry or the flight test, which fly no run or another source. Nor in
+## a co-op level, which can have the waiting run's very source (#3001).
 static func flying_run(level_start: LevelStart) -> bool:
 	if level_start == null or level_start.run == null or not level_start.run.active():
+		return false
+	if level_start.coop_flown != null:
 		return false
 	return level_start.source == level_start.run.level_source()
 
@@ -35,4 +47,24 @@ static func abandon(level_start: LevelStart, hub: HubWiring, destroyed: Destroye
 		restart.call(true)
 	if hub != null and destroyed != null:
 		StartChoice.open_hub(hub, level_start, destroyed)
+	return true
+
+
+## The co-op level `level_start` flies while the row can leave it, or null: once
+## the agreed level has ended its end screen leads on, and what it banks counts.
+static func coop_to_leave(level_start: LevelStart) -> CoopFlight:
+	var flight: CoopFlight = level_start.coop_flown if level_start != null else null
+	if flight == null or flight.end_reason != "":
+		return null
+	var agreed: Sim = flight.agreed_sim()
+	return flight if agreed == null or agreed.outcome() == ExitRule.Outcome.RUNNING else null
+
+
+## Leaves the co-op level `flight`: a host ends the game for everyone, a joiner
+## can rejoin while the host keeps the ship (`CoopRejoin`). False, changing
+## nothing, when `level_start` no longer flies it or it has ended by itself.
+static func leave_coop(level_start: LevelStart, flight: CoopFlight) -> bool:
+	if flight == null or coop_to_leave(level_start) != flight:
+		return false
+	flight.end_reason = ENDED_REASON if flight.is_host() else LEFT_REASON
 	return true
