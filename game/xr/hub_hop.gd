@@ -30,7 +30,8 @@ enum Phase { STILL, OUT, IN }
 
 var places: HubPlaces
 var phase: Phase = Phase.STILL
-## The place the view is at, and the one it is going to; indices into `places.places`.
+## The place the view is at, and the one it is going to: indices into
+## `places.places`, or the one after them for the stand (#3004).
 var at: int = 0
 var target: int = 0
 ## The free walk (#1774); null when its file was rejected. `walking` says
@@ -67,6 +68,8 @@ static func for_room(room: HubRoom) -> HubHop:
 		print("[meltdown xr] the stations stay at the seat: %s" % read.error)
 		return null
 	read.place_stations(room)
+	if read.stand != null:
+		read.stand.hang(room)
 	var hops: HubHop = HubHop.new(read)
 	hops.walk = BaseWalk.for_room(room.spec, read)
 	return hops
@@ -133,7 +136,7 @@ func advance(seconds: float) -> float:
 	return cover()
 
 
-## Follows the station `stations` would use, and runs the hop `seconds` on;
+## Follows the station `stations` would use, or its stand (#3004), and runs the hop `seconds` on;
 ## returns the cover over the room. While the pilot walks (presets 2 to 4),
 ## pointing at a station only chooses it and never hops: the walk is the only
 ## thing that moves his view there (CMF-8; on the headset the resting hand's
@@ -152,7 +155,7 @@ func follow(stations: HubStations, seconds: float) -> float:
 	if stations.opening():
 		_using = stations.in_use
 	elif not walking or walk == null:
-		go_to(stations.highlighted_id())
+		go_to(stations.chosen_id())
 		_using = ""
 	else:
 		if stations.in_use != "" and stations.in_use != _using:
