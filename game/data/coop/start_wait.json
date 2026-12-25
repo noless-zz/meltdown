@@ -1,0 +1,8 @@
+{
+	"sign_msec": 500,
+	"left_msec": 4000,
+	"host_text": "Waiting for {pilots}",
+	"team_text": "Waiting for the team",
+	"left_text": "Going on without {pilots}",
+	"pilot_text": "Pilot {number}"
+}
