@@ -6,7 +6,7 @@ extends RefCounted
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 const MOVED: Array[String] = ["flips_pages", "flip", "page_shown", "show_on", "point_item", "back", "slot_at",
-	"point_slot", "drawing", "ship_mounts", "point_mount", "log_board", "select_slot", "shows_tree", "shows_locker"]
+	"point_slot", "drawing", "ship_mounts", "point_mount", "fit_options", "point_option", "log_board", "select_slot", "shows_tree", "shows_locker"]
 
 
 func _line_count(path: String) -> int:

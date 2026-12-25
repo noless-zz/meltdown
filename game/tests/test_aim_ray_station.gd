@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## The aim ray inside a station (#1470, CRW-2, RUN-1, ARC-3, MP-2): at the
-## Fitting Bay it ends with its dot on the slot the stations' own pick selects,
+## Fitting Bay it ends with its dot at the pin on the ship, or the choice floating
+## round the pin chosen (#3039), that the stations' own pick selects,
 ## at the Workbench on the tree node it selects, and it fades out at its length
 ## when the aim picks nothing there.
 
@@ -23,8 +24,13 @@ static func _aim(origin: Vector3, along: Vector3) -> Transform3D:
 static func _check_aim_at(stations: HubStations, spot: Node3D, id: String) -> String:
 	var room: HubRoom = stations.get_parent() as HubRoom
 	var at: Transform3D = HubScreenMeasure.in_space_of(spot, room)
-	var facing: Vector3 = at.basis.z.normalized()
-	var aim: Transform3D = _aim(at.origin + facing * 0.6, -facing)
+	return _check_ray(stations, at.origin + at.basis.z.normalized() * 0.6, at.origin, id)
+
+
+## The same from `origin` at the point `at`, both in the room's space.
+static func _check_ray(stations: HubStations, origin: Vector3, at: Vector3, id: String) -> String:
+	var room: HubRoom = stations.get_parent() as HubRoom
+	var aim: Transform3D = _aim(origin, at - origin)
 	var hit: Variant = AimTargets.station_hit(stations, room, aim)
 	var picked: String = stations.point(aim.origin, -aim.basis.z)
 	if picked != id:
@@ -38,21 +44,34 @@ static func _check_aim_at(stations: HubStations, spot: Node3D, id: String) -> St
 	ray.free()
 	var along: Vector3 = -aim.basis.z.normalized()
 	var off_ray: float = (end - aim.origin).cross(along).length()
-	if not shown or off_ray > EPSILON or absf((at.origin - end).dot(along)) > EPSILON:
-		return "aiming at %s the ray ends at %s (dot %s), not across from it at %s" % [id, end, shown, at.origin]
+	if not shown or off_ray > EPSILON or absf((at - end).dot(along)) > EPSILON:
+		return "aiming at %s the ray ends at %s (dot %s), not across from it at %s" % [id, end, shown, at]
 	return ""
 
 
-func test_at_the_fitting_bay_the_ray_ends_on_the_slot_picked() -> String:
+## The bay's eye in the room's space.
+static func _bay_eye(stations: HubStations) -> Vector3:
+	var mounts: HubShipMounts = HubShipMounts.of(stations.room())
+	return HubScreenMeasure.in_space_of(mounts, stations.room()) * (mounts.bay_eye as Vector3)
+
+
+func test_at_the_fitting_bay_the_ray_ends_at_the_pin_picked_then_at_the_choice() -> String:
 	var opened: Array = FittingView._on_the_bay()
+	var hub: HubText = opened[0]
 	var stations: HubStations = opened[1]
 	stations.advance(HubStations.SETTLE_SECONDS)
-	var view: HubFittingView = stations.view(HubFitBay.STATION)
-	var problem: String = "the bay draws no slots" if view == null or view.slot_nodes.is_empty() else ""
-	for slot: String in (view.slot_nodes.keys() if view != null else []):
-		if problem != "":
-			break
-		problem = _check_aim_at(stations, view.slot_nodes[slot], slot)
+	var mounts: HubShipMounts = HubShipMounts.of(stations.room())
+	var problem: String = "the ship has no pins" if mounts == null or mounts.marks.is_empty() else ""
+	for slot: String in (mounts.marks.keys() if mounts != null else []):
+		if problem == "":
+			problem = _check_ray(stations, _bay_eye(stations), mounts.place(slot, stations.room()), slot)
+	Stations._press(stations, hub, {"action": HubFitBay.ACTION_SLOT, "slot": "primary[0]"})
+	var choices: HubFitFloat = HubFitFloat.of(stations.room())
+	if problem == "" and (choices == null or choices.spots.size() < 2):
+		problem = "fewer than two choices float at primary[0]"
+	for key: String in (choices.spots.keys() if choices != null else []):
+		if problem == "":
+			problem = _check_ray(stations, _bay_eye(stations), choices.at(key, stations.room()), key)
 	Stations._free(stations)
 	return problem
 
@@ -86,11 +105,10 @@ func test_inside_a_station_a_miss_fades_out_at_its_length() -> String:
 	var stations: HubStations = opened[1]
 	stations.advance(HubStations.SETTLE_SECONDS)
 	var room: HubRoom = stations.get_parent() as HubRoom
-	var view: HubFittingView = stations.view(HubFitBay.STATION)
-	var at: Transform3D = HubScreenMeasure.in_space_of(view.slot_nodes.values()[0], room)
-	var facing: Vector3 = at.basis.z.normalized()
+	var eye: Vector3 = _bay_eye(stations)
+	var away: Vector3 = eye - HubShipMounts.of(room).place("hull", room)
 	var problem: String = ""
-	for aim: Transform3D in [_aim(at.origin + facing * 0.6, facing), _aim(at.origin + facing * 0.6, at.basis.y)]:
+	for aim: Transform3D in [_aim(eye, away), _aim(eye, Vector3.UP)]:
 		var hit: Variant = AimTargets.station_hit(stations, room, aim)
 		var ray: AimRay = AimRay.new()
 		ray.show_from(aim, hit)

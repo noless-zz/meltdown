@@ -34,7 +34,7 @@ func test_a_level_flown_alone_when_the_game_would_not_open_reveals_nothing() -> 
 	var pilot: CoopBasePilot = _pilots[0]
 	var level_seed: int = RunWiring.new(TEAM_SEED).state.current_level_seed()
 	pilot.level_start.coop = CoopFlight.joining(
-		CoopLaunch.new(TEAM_SEED, level_seed, ["no ship"] as Array[String]), "127.0.0.1", [])
+		CoopLaunch.new(TEAM_SEED, level_seed, ["no ship"] as Array[String], 3), "127.0.0.1", [])
 	var session: LocalSession = pilot.level_start.fresh_session(pilot.world, ShipInputSource.new())
 	_maps[0].update(session, ShipState.TICK_DT)
 	var problem: String = ""

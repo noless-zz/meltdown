@@ -117,6 +117,7 @@ static func give(sim: Sim, ship: int, events: Array[SimEvent]) -> void:
 	if granted <= 0:
 		return
 	sim.collected[grant.id] = sim.collected.get(grant.id, 0) + granted
+	ComponentPickup.credit(sim, ship, grant.id, granted)
 	var event: SimEvent = SimEvent.new(SimEvent.Kind.COMPONENT_COLLECTED, ship,
 		float(granted), sim.reactor.position())
 	event.component = grant.id

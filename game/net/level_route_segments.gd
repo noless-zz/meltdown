@@ -2,8 +2,8 @@ class_name LevelRouteSegments
 extends RefCounted
 
 ## The straight-segment geometry of `LevelRoute`: whether a sphere flies a
-## segment held by the walls, and where an opening's centre is. Static and
-## stateless, so it lives apart from the route's search and debris state and
+## segment held by the walls, whether it meets debris, and where an opening's
+## centre is. Static and stateless, so it lives apart from the route's search and debris state and
 ## keeps `level_route.gd` under 260 lines (#2079, DEV-1). `LevelRoute` extends
 ## it, so `LevelRoute.segment_held`, `LevelRoute.opening_centre` and
 ## `LevelRoute.EPSILON` still work for every caller.
@@ -29,6 +29,26 @@ static func segment_held(union: BoxUnion, from: Vector3, to: Vector3, radius: fl
 			return false
 		covered = maxf(covered, span.y)
 	return covered >= 1.0 - EPSILON
+
+
+## Whether a sphere of `radius` flying from `from` to `to` would touch solid
+## debris. Always false with null, so routes before `LevelRoute.close_blocked`
+## is called, and on levels without debris, are unchanged.
+## A box entry is grown by `radius` on every side with square corners, a little
+## more than the sphere sweeps past its edges, so the bot never takes a straight
+## line that would graze a door; at worst it flies through the openings instead.
+static func meets_debris(debris: MeltdownDebris, from: Vector3, to: Vector3, radius: float) -> bool:
+	if debris == null:
+		return false
+	for index: int in debris.size():
+		if not debris.is_solid(index):
+			continue
+		var entry: float = DebrisShapes.box_entry(from, to, debris.position(index),
+			debris.box_size(index) * 0.5 + Vector3.ONE * radius) if debris.is_box(index) \
+			else Projectile.segment_entry(from, to, debris.position(index), debris.radius(index) + radius)
+		if entry >= 0.0:
+			return true
+	return false
 
 
 ## Centre of the opening between two joined boxes: the middle of their overlap.

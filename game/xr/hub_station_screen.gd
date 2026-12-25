@@ -40,6 +40,7 @@ var _towards_eye: Vector3 = Vector3.BACK
 ## 0 at rest, 1 fully forward; `_focus_target` is where it is heading.
 var _focus: float = 0.0
 var _focus_target: float = 0.0
+var _free_standing: bool = false  # `stand_free`.
 ## Each row line shown: {"row": index into the rows last given, "y": its first line's middle}.
 var _shown: Array[Dictionary] = []
 ## No row goes below this, so a drawing under the rows keeps its part of the face (#1367).
@@ -69,6 +70,13 @@ func _init(look: Dictionary, layers: int, screen: Dictionary = HubScreenLook.loa
 	_reason.modulate = screen["reason_color"]
 
 
+## Has the screen stand free with no console (#3039: the Fitting Bay's card): it
+## then shows only while it is the one the pilot would choose or the one in use.
+func stand_free(p_free: bool) -> void:
+	_free_standing = p_free
+	visible = not p_free
+
+
 ## Where the eye is in the parent's space, so the station in use comes straight at it.
 func set_eye(eye_in_parent: Vector3) -> void:
 	var to_eye: Vector3 = eye_in_parent - _rest
@@ -78,6 +86,7 @@ func set_eye(eye_in_parent: Vector3) -> void:
 
 ## The station not in use: its title alone, framed when `highlighted`.
 func show_title(title: String, highlighted: bool) -> void:
+	visible = highlighted or not _free_standing
 	HubScreenWords.put(_title, (_look["mark_text"] + title) if highlighted else title,
 		_screen["selected_color"] if highlighted else _screen["title_color"])
 	_title.font_size = int(_screen["title_font_size"])
@@ -98,6 +107,7 @@ func show_title(title: String, highlighted: bool) -> void:
 ## face, the ones furthest from the selected row are left off (#1359: fewer
 ## rows, not smaller words), so the selected row and its note always show.
 func show_rows(title: String, rows: Array[String], selected: int, note: String, reason: String) -> void:
+	visible = true
 	HubScreenWords.put(_title, title, _screen["title_color"])
 	_title.font_size = int(_screen["open_title_font_size"])
 	_title.position = Vector3(0.0, float(_screen["title_y_m"]), TEXT_LIFT_M)

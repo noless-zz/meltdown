@@ -11,6 +11,11 @@ extends DevMenuEntry
 ## (`FlightTestWiring.run_again`). Nothing here writes simulation state: the
 ## restart goes through `main.gd`'s `restart_level`, a new session from the
 ## start (MP-2, ARC-3).
+##
+## In a co-op level all three are hidden, and a restart that waits is dropped
+## (#3002, MP-1): a new session flies alone, so it would drop this pilot out of
+## the team, and a host's would end the game for everyone. "Return to base" is
+## the way out, and says so.
 
 const FADE_SECONDS: float = ResetHold.FADE_SECONDS
 const LOG_PREFIX: String = "Meltdown: dev menu"
@@ -38,6 +43,16 @@ func _init() -> void:
 		[DevMenuModel.LEVEL_PREFIX, DevMenuModel.RESTART, DevMenuModel.FLIGHT_TEST], true)
 
 
+## Before the menu opens: the three rows show only outside a co-op level.
+func show_on(model: DevMenuModel) -> void:
+	model.set_fly_again(not in_coop())
+
+
+## Whether a co-op level flies, also once it has ended and its end screen leads on.
+func in_coop() -> bool:
+	return level_start != null and level_start.coop_flown != null
+
+
 func choose(result: String) -> void:
 	if result.begins_with(DevMenuModel.LEVEL_PREFIX):
 		var source: String = result.substr(DevMenuModel.LEVEL_PREFIX.length())
@@ -59,10 +74,11 @@ func _start(source: String) -> void:
 
 
 ## Drops a restart that waits and ends its fade at once, clear (#1170): the
-## hub opened, and a level must not start behind it.
-func cancel() -> void:
+## hub opened, and a level must not start behind it, or a co-op level flies (#3002),
+## which the test checklist's steps can also ask for without the menu's rows.
+func cancel(why: String = "the hub opened") -> void:
 	if _pending != null:
-		print("%s drops %s: the hub opened" % [LOG_PREFIX, str(_pending)])
+		print("%s drops %s: %s" % [LOG_PREFIX, str(_pending), why])
 	_pending = null
 	_test_pending = false
 	_fade_from = -1.0
@@ -71,6 +87,8 @@ func cancel() -> void:
 
 ## Once a frame: fades out, restarts on the black frame, fades back in.
 func advance(now: float) -> void:
+	if _pending != null and in_coop():
+		cancel("a co-op level flies")
 	if _pending == null and _fade_from < 0.0:
 		alpha = 0.0
 		return
