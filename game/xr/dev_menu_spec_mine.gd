@@ -12,6 +12,7 @@ extends RefCounted
 ## co-op level (#3001) a joiner's reads `confirm_leave_team_text` and the host's
 ## `confirm_end_game_text`.
 ## The `flight_test` entry (#839) runs the first-launch flight test again.
+## `level`, `restart` and `flight_test` are hidden in a co-op level (#3002).
 
 const LABELS: Dictionary[String, String] = {
 	"level": "Level",
