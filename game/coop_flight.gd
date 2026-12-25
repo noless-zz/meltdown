@@ -68,6 +68,8 @@ var level_index: int = 0
 var terms: CoopLevelTerms = null
 ## Every player's fitted ship in ship order, as launched (`CoopLaunch.ships`).
 var ships: Array[String] = []
+## Host: whether players' shots hit each other, from the lobby (#2744), for the whole run.
+var friendly_fire: bool = false
 ## Host: the game of the level before, until `fly` hands its players on.
 var previous: HostedCoop = null
 var _watch: CoopHostWatch = null
@@ -272,7 +274,8 @@ func _host_launch() -> CoopLaunch:
 	if ships.is_empty() and lobby_host != null:
 		for player: CoopLobbyPlayer in lobby_host.lobby.players:
 			ships.append(player.ship)
-	return CoopLaunch.new(run_seed, level_seed, ships, _levels())
+		friendly_fire = lobby_host.lobby.friendly_fire
+	return CoopLaunch.new(run_seed, level_seed, ships, _levels(), friendly_fire)
 
 
 ## The levels of the team's run, for the launch; 0 for a level of no run.
