@@ -62,6 +62,32 @@ static func unwrap(framed: PackedByteArray) -> Dictionary:
 	return {"phase": framed[0] >> 4, "channel": framed[0] & MAX_CHANNEL, "packet": framed.slice(HEADER_SIZE)}
 
 
+## The room server's connections carry a game packet on the lane of the
+## game's channel, so a Wi-Fi cut that holds back one lane does not hold back
+## the others (#3031), as the game's own spare channels do on a direct
+## connection (#3005). Lane `UNSEQUENCED_LANE` is never held back: it takes what
+## the game itself sends unsequenced (voice, heads, the request for missed
+## ticks). A connection to a server or headset with fewer lanes uses lane 0.
+const LANES: int = NetVoice.CHANNELS
+const UNSEQUENCED_LANE: int = NetVoice.CHANNEL
+## The game messages sent unsequenced besides voice: they name their own place.
+const UNSEQUENCED_TYPES: Array[int] = [NetSessionMessages.TYPE_HEAD, NetSessionMessages.TYPE_CATCH_UP]
+
+
+## The lane for a game packet on `channel` that goes as `parts` relayed packets.
+## Parts must arrive in order, so they never take the unsequenced lane.
+static func lane(channel: int, packet: PackedByteArray, parts: int) -> int:
+	var unsequenced: bool = channel == NetVoice.CHANNEL or (not packet.is_empty() and UNSEQUENCED_TYPES.has(packet[0]))
+	if unsequenced:
+		return UNSEQUENCED_LANE if parts == 1 else 0
+	return channel if channel >= NetCatchUp.FIRST_SPARE and channel < LANES else 0
+
+
+## How a lane's relayed packets are sent: unsequenced on its lane, reliably on the others.
+static func lane_flags(p_lane: int) -> int:
+	return ENetPacketPeer.FLAG_UNSEQUENCED if p_lane == UNSEQUENCED_LANE else ENetPacketPeer.FLAG_RELIABLE
+
+
 ## How a bridge passes a packet to its local game: the game's own channel
 ## reliably, voice unreliably, as the game itself sends them.
 static func flags_for(channel: int) -> int:
