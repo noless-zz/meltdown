@@ -6,9 +6,10 @@ extends RefCounted
 ## game's `NetClient`, which connects to `port` as if it were the host. Every
 ## packet passes between that local connection and the server, which relays it
 ## to the host, on the channel it came on (`RelayFrames`), so voice keeps its
-## own channel (#2310). When either side goes, the other is closed too, so the
-## game sees an ordinary disconnect. Holds no nodes and runs only when polled
-## (ARC-1).
+## own channel (#2310). A packet too large for the server goes as parts and
+## is put back together on the other side (`RelayFrames.parts`, #3047). When
+## either side goes, the other is closed too, so the game sees an ordinary
+## disconnect. Holds no nodes and runs only when polled (ARC-1).
 ##
 ## A code join carries the lobby and then the game over one seat (#2297): with
 ## `keep_seat` the local lobby leaving keeps the seat, and the next local
@@ -33,6 +34,8 @@ var _game: ENetPacketPeer = null
 ## Relay-ready packets from the game waiting for the seat.
 var _waiting: Array[PackedByteArray] = []
 var _had_game: bool = false
+## Puts the host's parted packets back together (#3047).
+var _assembler: RelayAssembler = RelayAssembler.new()
 
 
 ## Asks for a seat in room `code` and opens the local port.
@@ -74,7 +77,7 @@ func poll() -> void:
 		elif type == ENetConnection.EVENT_RECEIVE and event[1] == _game:
 			var packet: PackedByteArray = _game.get_packet()
 			sent_to_relay += packet.size()
-			_waiting.append(RelayFrames.wrap(phase, event[3], packet))
+			_waiting.append_array(RelayFrames.parts(phase, event[3], packet))
 		elif type == ENetConnection.EVENT_DISCONNECT and event[1] == _game:
 			if not keep_seat:
 				room.stop()  # The game left: so does its seat.
@@ -85,8 +88,10 @@ func poll() -> void:
 		_waiting.clear()
 	if _game != null:
 		for relayed: Array in room.relayed:
-			var unwrapped: Dictionary = RelayFrames.unwrap(relayed[1])
-			if not unwrapped.has("error") and unwrapped["phase"] == phase:
+			var unwrapped: Dictionary = _assembler.take(relayed[1])
+			if unwrapped.has("error"):
+				error = unwrapped["error"]
+			elif not unwrapped.is_empty() and unwrapped["phase"] == phase:
 				_game.send(unwrapped["channel"], unwrapped["packet"], RelayFrames.flags_for(unwrapped["channel"]))
 		room.relayed.clear()
 		if ended() and _game.get_state() == ENetPacketPeer.STATE_CONNECTED:

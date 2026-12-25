@@ -8,7 +8,9 @@ extends RefCounted
 ## local connection and back, on the channel they came on (`RelayFrames`), so
 ## voice keeps its own channel (#2310). A joiner that leaves loses its
 ## connection, and a joiner the game drops (a refused version, a full game)
-## loses its seat. Holds no nodes and runs only when polled (ARC-1).
+## loses its seat. A packet too large for the server goes as parts and is put
+## back together on the other side (`RelayFrames.parts`, #3047). Holds no nodes
+## and runs only when polled (ARC-1).
 ##
 ## A code join carries the lobby and then the game over one seat (#2297):
 ## `phases` is 2, the seat's first phase reaches the lobby's port and its
@@ -32,6 +34,9 @@ var game_port: int = 0
 var _first_port: int = 0
 ## Seat to its `_Seat`.
 var _seats: Dictionary[int, _Seat] = {}
+## Seat to what puts its parted packets back together (#3047); kept while the
+## seat moves from the lobby to the game.
+var _assemblers: Dictionary[int, RelayAssembler] = {}
 
 
 class _Seat:
@@ -63,6 +68,7 @@ func poll() -> void:
 	room.relayed.clear()
 	for gone: int in room.left_seats:
 		_close(gone, false)
+		_assemblers.erase(gone)
 	room.left_seats.clear()
 	for number: int in _seats.keys():
 		_poll_seat(number)
@@ -79,8 +85,10 @@ func _port(phase: int) -> int:
 
 
 func _to_game(number: int, framed: PackedByteArray) -> void:
-	var unwrapped: Dictionary = RelayFrames.unwrap(framed)
-	if unwrapped.has("error"):
+	var unwrapped: Dictionary = _assemblers.get_or_add(number, RelayAssembler.new()).take(framed)
+	if unwrapped.is_empty() or unwrapped.has("error"):
+		if unwrapped.has("error"):
+			error = "seat %d: %s" % [number, unwrapped["error"]]
 		return
 	var phase: int = unwrapped["phase"]
 	if phase >= phases:
@@ -145,7 +153,8 @@ func _poll_seat(number: int) -> void:
 		elif type == ENetConnection.EVENT_RECEIVE:
 			var packet: PackedByteArray = seat.peer.get_packet()
 			sent_to_relay += packet.size()
-			room.relay_send(number, RelayFrames.wrap(seat.phase, event[3], packet))
+			for part: PackedByteArray in RelayFrames.parts(seat.phase, event[3], packet):
+				room.relay_send(number, part)
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			# Its last packets have been passed on. The game dropped this joiner
 			# and the seat goes; a lobby that let it go keeps it for the game.
