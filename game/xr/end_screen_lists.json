@@ -10,6 +10,8 @@
 	"brought_out_heading": "Miners brought out",
 	"kept_heading": "Kept from earlier escapes",
 	"lost_heading": "Lost on this level",
+	"own_pilot_heading": "You brought out",
+	"pilot_heading": "Pilot {number} brought out",
 	"color": [0.85, 0.95, 1.0],
 	"font_size": 40,
 	"icon_cap_factor": 0.8,
