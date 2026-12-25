@@ -17,7 +17,7 @@ extends RefCounted
 ## panel takes the highlighted shaft for the team and the panel says that the
 ## host's pilot picked it (#2921), over the start of level 2 and no longer than
 ## its time; both fly level 2 with the run's level seed, its depth and the shaft's
-## robot scale (#2933), the bot on the ship it flew before and each game with both
+## robot scale (#2933) and its robots for two ships (#3019), the bot on the ship it flew before and each game with both
 ## ships' own utility modules (#2994). The escape screen of level 2 must also list
 ## what the team kept from level 1. Screenshots are
 ## skipped on a headless display; how the shared panel reads to the joiner stays
@@ -109,9 +109,10 @@ static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, destroyed
 		return [AcceptanceReport.RESULT_FAIL, "level 2 flies seed %d on the host and %d on the bot, the run's is %d" % [
 			pair.host.level_seed, pair.bot.level_seed, seed]]
 	measurements["level_two_source"] = pair.host.level_path()
-	if pair.host.level_path() != team.level_source() or pair.bot.level_path() != team.level_source():
+	var source: String = SeedSource.for_ships(team.level_source(), 2)  # The team's robots (COOP-1, #3019).
+	if pair.host.level_path() != source or pair.bot.level_path() != source:
 		return [AcceptanceReport.RESULT_FAIL, "level 2 is %s on the host and %s on the bot, the shaft's is %s" % [
-			pair.host.level_path(), pair.bot.level_path(), team.level_source()]]
+			pair.host.level_path(), pair.bot.level_path(), source]]
 	if pair.bot.coop.client.own_ship != 1:
 		return [AcceptanceReport.RESULT_FAIL, "the bot flies ship %d on level 2" % pair.bot.coop.client.own_ship]
 	for flight: CoopFlight in [pair.host, pair.bot]:
