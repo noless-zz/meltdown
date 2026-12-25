@@ -19,8 +19,10 @@ extends RefCounted
 ##   and utility slots, so defence and engine upgrades never compete with
 ##   modules for space; `RunStartShip` applies their part files to the ship's
 ##   numbers. Weapon, secondary and utility slots refuse them.
-## - One crafted upgrade is one item (#1336): `check` refuses a fitting that
-##   names it in two slots; `move` shifts it from one slot to another.
+## - A crafted gun may fill both slots of its own kind (decision record 0022):
+##   the same primary twice, or the same secondary twice, never one across.
+## - Any other crafted upgrade is one item (#1336): `check` refuses a fitting
+##   that names it in two slots; `move` shifts it from one slot to another.
 
 const PRIMARY: String = "primary"
 const SECONDARY: String = "secondary"
@@ -67,7 +69,7 @@ static func check(fitting: Fitting, tree: UpgradeTree, crafted: Array[String], s
 				return "%s: unknown upgrade \"%s\"" % [field, id]
 			if not crafted.has(id):
 				return "%s: \"%s\" is not crafted" % [field, id]
-			if seen.has(id):
+			if seen.has(id) and not FittingSlots.may_double(kind):
 				return "%s: \"%s\" is already fitted in %s" % [field, id, seen[id]]
 			seen[id] = field
 			var reason: String = _slot_reason(kind, tree.get_upgrade(id), module_dirs)
@@ -144,7 +146,7 @@ func slot_of(id: String) -> String:
 
 
 ## Moves upgrade `id` from the slot it is in to `to_slot` in one step, since one
-## crafted upgrade is one item (#1336). "" on success, else the reason with
+## crafted upgrade, a gun aside, is one item (#1336). "" on success, else the reason with
 ## nothing changed; `check` still judges whether it fits there.
 func move(id: String, to_slot: String) -> String:
 	return FittingSlots.move(self, id, to_slot)

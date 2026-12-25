@@ -72,12 +72,18 @@ static func opening_points(a: BoxBounds, b: BoxBounds, radius: float) -> Array[V
 ## of the next are left out when `clear` lets the ship fly straight from the
 ## one's centre to the next's (or from the last centre to `to`). Square-on
 ## points in a short box would otherwise lie past the next opening and send
-## the ship back and forth. `clear` takes (from, to) and returns bool.
+## the ship back and forth. `clear` takes (from, to) and returns bool. `gaps`,
+## when given, takes two box indices and returns the points to cross that opening
+## by instead, or an empty list to cross it through its centre (`LevelRouteGap`).
 static func route_points(union: BoxUnion, boxes: Array[int], to: Vector3, radius: float,
-		clear: Callable) -> Array[Vector3]:
+		clear: Callable, gaps: Callable = Callable()) -> Array[Vector3]:
 	var openings: Array[Array] = []
 	for i: int in boxes.size() - 1:
-		openings.append(opening_points(union.boxes[boxes[i]], union.boxes[boxes[i + 1]], radius))
+		var gap: Array[Vector3] = []
+		if gaps.is_valid():
+			gap = gaps.call(boxes[i], boxes[i + 1])
+		openings.append(gap if not gap.is_empty() \
+			else opening_points(union.boxes[boxes[i]], union.boxes[boxes[i + 1]], radius))
 	var points: Array[Vector3] = []
 	for i: int in openings.size():
 		var here: Array = openings[i]

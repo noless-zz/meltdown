@@ -1,8 +1,8 @@
 extends RefCounted
 
-## The Fitting Bay's bars on its station screen (#1385, CRF-4, CRW-2, MP-2,
-## ARC-3): the summary's bars take the ship's place on a summary row, a
-## mount's before and after are two bars under the item rows, every word stays
+## The Fitting Bay's bars on its card beside the ship (#1385, #3039, CRF-4, CRW-2,
+## MP-2, ARC-3): the summary's bars show while a pin is picked, a mount's before
+## and after are two bars, every word stays
 ## inside the face at the rows' size and clear of the rows, no part of a strip
 ## overlaps another, and drawing writes nothing.
 
@@ -20,11 +20,11 @@ static func _bay() -> Array:
 	return [hub, stations]
 
 
-## Steps the stick down until the bay's view draws a board; false at the foot.
+## Steps the stick down until a bar of the bay's board is selected; false at the foot.
 static func _down_to_board(stations: HubStations) -> bool:
 	for i: int in 60:
 		var view: HubFittingView = stations.view(HubFitBay.STATION)
-		if view != null and view.board.visible:
+		if view != null and view.board.visible and view.board.selected_item != "":
 			return true
 		Stations._tap(stations, DevMenuModel.DOWN)
 	return false
@@ -72,18 +72,18 @@ static func _check_board(stations: HubStations) -> String:
 	return ""
 
 
-func test_a_summary_row_draws_bars_in_place_of_the_ship() -> String:
+func test_the_ships_numbers_show_from_the_first_pin_on() -> String:
 	var opened: Array = _bay()
 	var stations: HubStations = opened[1]
 	var view: HubFittingView = stations.view(HubFitBay.STATION)
 	var result: String = ""
-	if view == null or not view.ship.visible or view.board.visible:
-		result = "the bay does not open on its ship"
+	if view == null or not view.board.visible or view.board.selected_item != "":
+		result = "the bay does not open on the ship's numbers"
 	elif not _down_to_board(stations):
 		result = "no row of the bay draws the summary's bars"
-	elif view.ship.visible or view.can_point() or view.board.fills.is_empty() \
+	elif view.can_point() or view.board.fills.is_empty() \
 			or view.board.marks.size() != view.board.fills.size() or not view.board.selected_item.begins_with("summary:"):
-		result = "the summary row drew %s, ship shown %s" % [view.board.items.keys(), view.ship.visible]
+		result = "the summary row drew %s" % [view.board.items.keys()]
 	else:
 		for step: int in 20:
 			result = _check_board(stations) if result == "" and view.board.visible else result
@@ -92,7 +92,7 @@ func test_a_summary_row_draws_bars_in_place_of_the_ship() -> String:
 	return result
 
 
-func test_a_mount_draws_before_and_after_under_the_rows() -> String:
+func test_a_mount_draws_before_and_after() -> String:
 	var opened: Array = _bay()
 	var hub: HubText = opened[0]
 	var stations: HubStations = opened[1]

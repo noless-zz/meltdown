@@ -10,7 +10,7 @@ extends HubStationsBase
 ## 0009, PLT-5); a held stick repeats at the template's pace (`HubStickRepeat`).
 ##
 ## The station in use shows its window of rows, the selected row's note (#1300)
-## and its drawing: the bay's ship (#1366), the Workbench's tree or Locker
+## and its drawing: the bay's bars (#1385), the Workbench's tree or Locker
 ## (#1367, #1413), the boards (#1368); the aim picks on it (`HubStationPoint`).
 ## It names no meta class and calls the hub text by method name (`HUB_METHODS`),
 ## writes no simulation state (MP-2), reads no comfort setting (ARC-3) and
@@ -55,6 +55,7 @@ func _init(room: HubRoom, look: Dictionary = HubPanelLook.load_file(),
 		if mesh == null:
 			continue  # The hangar door's wall is its screen (#2753).
 		_screens[id] = HubStationScreen.new(look, HubRoom.LAYER_BIT, screen)
+		_screens[id].stand_free(HubRoomParts.is_free(station))
 		_screens[id].set_eye(HubScreenMeasure.in_space_of(mesh, room).affine_inverse() * Vector3.ZERO)
 		mesh.add_child(_screens[id])
 	signs = HubStationSigns.new(room, ids)
@@ -162,7 +163,7 @@ func update(held: Dictionary) -> Dictionary:
 
 ## The aim ray in the room's space, from `origin` along `direction`, while choosing: the station it
 ## newly points at becomes highlighted, so a still hand does not undo a stick step; the station or "".
-## Inside a station it picks the slot (or mount, #1776) it points at and returns that.
+## Inside a station it picks what it points at (a mount, #1776, or a choice at it, #3039) and returns that.
 func point(origin: Vector3, direction: Vector3) -> String:
 	if opening():
 		return ""
@@ -201,6 +202,7 @@ func _refresh() -> void:
 	HubLogBillboard.draw_from(billboard, hub)
 	_draw_door()
 	HubShipMounts.draw_in(_room, hub, _screen_look)  # The slots' mounts on the cradle ship (#1776).
+	HubFitFloat.draw_in(_room, hub, _screen_look)  # What fits the slot chosen, round its mount (#3039).
 	for id: String in _screens:
 		if id != in_use:
 			_screens[id].show_title(_labels[id], in_use == "" and id == highlighted_id())
@@ -249,7 +251,7 @@ func _refresh_in_use() -> void:
 	else:
 		var lines: Array[String] = []
 		lines.assign(hub.call("lines"))
-		var rows: Array[String] = HubFittingPicture.rows_for(drawing, lines.slice(1 + first, 1 + first + int(hub.call("rows_shown"))))
+		var rows: Array[String] = HubStationDraw.rows_for(drawing, lines.slice(1 + first, 1 + first + int(hub.call("rows_shown"))))
 		var chosen: int = int(hub.call("selected_line")) - 1 - first
 		_screens[id].show_rows(_labels[id], rows, chosen, HubStationList.note_for(drawing, str(hub.call("note"))), _reason)
 	if HubCrewPicture.fills(drawing) and str(drawing.get("opening", "")) != "":

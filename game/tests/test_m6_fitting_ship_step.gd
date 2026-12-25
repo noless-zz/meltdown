@@ -65,7 +65,7 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		if measured.get("crafted", "") == "" or int(measured.get("slots_drawn", 0)) < 9 \
-				or int(measured.get("item_icons", 0)) < 1:
+				or int(measured.get("choices", 0)) < 1:
 			problem = "the step measured %s" % measured
 		if problem == "":
 			problem = StationPictures.headless_problem(runner.reports[0].steps[0], ["ship", "items"] as Array[String])

@@ -97,7 +97,7 @@ func _one_ship_header() -> Replay:
 	return header
 
 
-func test_the_header_gets_a_ship_per_player_beside_the_first() -> String:
+func test_the_header_gets_a_ship_per_player_around_the_first() -> String:
 	var source: Replay = _one_ship_header()
 	var header: Replay = CoopStart.header(source, 4)
 	if header == null:
@@ -110,11 +110,11 @@ func test_the_header_gets_a_ship_per_player_beside_the_first() -> String:
 	var first: Vector3 = sim.ships[0].position
 	if not first.is_equal_approx(Vector3(1.0, 2.0, 3.0)):
 		return "ship 0 moved to %s" % first
-	# Facing +x, the ship's right is +z: ships at +2.5, -2.5 and +5 metres along it.
-	var expected: Array[float] = [0.0, 2.5, -2.5, 5.0]
+	# Facing +x, the ship's right is +z: one ship each side along it and one above.
+	var expected: Array[Vector3] = [Vector3.ZERO, Vector3(0, 0, 2.5), Vector3(0, 0, -2.5), Vector3(0, 2.5, 0)]
 	for ship: int in 4:
 		var placed: ShipState = sim.ships[ship]
-		if not placed.position.is_equal_approx(first + Vector3(0.0, 0.0, expected[ship])):
+		if not placed.position.is_equal_approx(first + expected[ship]):
 			return "ship %d starts at %s" % [ship, placed.position]
 		if not placed.orientation.is_equal_approx(sim.ships[0].orientation):
 			return "ship %d faces another way" % ship
@@ -139,4 +139,6 @@ func test_a_header_with_ticks_or_ships_is_refused() -> String:
 		return "a two-ship header was widened"
 	if CoopStart.header(_one_ship_header(), 0) != null:
 		return "zero players were accepted"
+	if CoopStart.header(_one_ship_header(), ServerOptions.MAX_PLAYERS + 1) != null:
+		return "more ships than there are places were accepted"
 	return ""

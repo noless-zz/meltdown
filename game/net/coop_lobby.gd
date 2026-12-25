@@ -89,15 +89,15 @@ func launch_problem() -> String:
 	return "" if waiting.is_empty() else "waiting for %s to be ready" % ", ".join(waiting)
 
 
-## Host: starts the run once every player is ready; null with `refusal` set otherwise.
-func launch(run_seed: int, level_seed: int) -> CoopLaunch:
+## Host: starts the run of `levels` levels once every player is ready; null with `refusal` set otherwise.
+func launch(run_seed: int, level_seed: int, levels: int = 0) -> CoopLaunch:
 	refusal = launch_problem()
 	if refusal != "":
 		return null
 	var ships: Array[String] = []
 	for player: CoopLobbyPlayer in players:
 		ships.append(player.ship)
-	launched = CoopLaunch.new(run_seed, level_seed, ships)
+	launched = CoopLaunch.new(run_seed, level_seed, ships, levels)
 	return launched
 
 

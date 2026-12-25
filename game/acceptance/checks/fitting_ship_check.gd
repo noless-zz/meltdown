@@ -10,16 +10,15 @@ extends RefCounted
 ## After the replay the hub opens on the run (`HubWiring.open_for`) with the
 ## profile and fitting in scratch files, and its arrival fade is waited out
 ## (`hub_room_check.gd`, #1425). Scripted stick and A presses build
-## the first weapon the Workbench offers and take the Fitting Bay into use: it
-## must draw the ship with every slot on it. A on Primary 1 must swap the ship
-## for the item list, with an icon beside each item row and no more than five
-## rows. A on the weapon's mount row must save it to the fitting file and put
-## the ship back with the weapon's icon in Primary 1, ringed as the selected
-## slot. The ship and the item list are each photographed settled forward after
+## the first weapon the Workbench offers and take the Fitting Bay into use: the
+## ship on the cradle must show a pin for every slot (#3039). A on Primary 1 must
+## float a choice round that pin for each item that fits and hide the other pins.
+## A on the weapon must save it to the fitting file and put the pins back with the
+## weapon on the ship at Primary 1, its pin the selected one. The card beside the
+## ship is photographed at both, settled forward after
 ## a few drawn frames (#2717); the screen, its title and the card's words must
-## not be one flat colour in a picture (`AcceptanceStationShot`). Whether the
-## ship reads as a ship and fitting works without reading a list stays a
-## headset check.
+## not be one flat colour in a picture (`AcceptanceStationShot`). Whether fitting
+## reads as work on the ship stays a headset check.
 
 const CHECK: String = "fitting_ship"
 const PROFILE_FILE: String = "user://meltdown_acceptance_fitting_ship_profile.json"
@@ -46,7 +45,7 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
 
 
-## The first weapon built and the bay taken into use, its ship drawn.
+## The first weapon built and the bay taken into use, every pin on the ship.
 static func _ship(base: AcceptanceDrawnBase) -> String:
 	var main: Node = base.runner.main
 	var hub: HubWiring = base.hub
@@ -60,49 +59,47 @@ static func _ship(base: AcceptanceDrawnBase) -> String:
 		return AcceptanceCraftAndFitCheck.no_row(hub, weapon if weapon != "" else "a weapon from the profile's bank")
 	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, HubFitBay.STATION):
 		return "the stick and A did not take the Fitting Bay into use"
-	var view: HubFittingView = hub.stations.view(HubFitBay.STATION)
-	if view == null or not view.visible or not view.ship.visible:
-		return "the Fitting Bay draws no ship"
-	measurements["slots_drawn"] = view.slot_nodes.size()
-	if view.slot_nodes.size() != model.fit_slots().size():
-		return "the ship draws %d slots, the ship has %d" % [
-			view.slot_nodes.size(), model.fit_slots().size()]
+	measurements["slots_drawn"] = _pins(hub)
+	if _pins(hub) != model.fit_slots().size():
+		return "the ship shows %d pins, it has %d slots" % [_pins(hub), model.fit_slots().size()]
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
 	return ""
 
 
-## A on Primary 1: the item list in place of the ship.
+## A on Primary 1: what fits it floats round its pin, the other pins gone.
 static func _items(base: AcceptanceDrawnBase) -> String:
 	var hub: HubWiring = base.hub
-	var view: HubFittingView = hub.stations.view(HubFitBay.STATION)
 	if not AcceptanceCraftAndFitCheck.press_in_station(base.runner.main, hub, {"action": HubFitBay.ACTION_SLOT, "slot": SLOT}) \
-			or hub.text.fit_slot != SLOT or view.ship.visible:
-		return "A on %s did not open its list of items" % SLOT
-	base.measured["item_icons"] = view.row_icons.size()
-	if view.row_icons.is_empty() or hub.text.rows_shown() > 5:
-		return "the item list draws %d icons in a window of %d rows" % [
-			view.row_icons.size(), hub.text.rows_shown()]
+			or hub.text.fit_slot != SLOT:
+		return "A on %s did not choose it" % SLOT
+	var choices: HubFitFloat = HubFitFloat.of(hub.room)
+	var want: int = (hub.text.fit_options()["options"] as Array).size()
+	base.measured["choices"] = choices.spots.size() if choices != null else 0
+	if choices == null or not choices.visible or want == 0 or choices.spots.size() != want or _pins(hub) != 1:
+		return "%d of %d choices float at %s, %d pins show" % [base.measured["choices"], want, SLOT, _pins(hub)]
 	return ""
+
+
+## How many pins the cradle ship shows.
+static func _pins(hub: HubWiring) -> int:
+	var mounts: HubShipMounts = HubShipMounts.of(hub.room)
+	return mounts.marks.values().filter(func(mark: MeshInstance3D) -> bool: return mark.visible).size() if mounts != null else 0
 
 
 ## A on the weapon's row: mounted, saved and drawn on the ship.
 static func _mount(base: AcceptanceDrawnBase) -> String:
 	var hub: HubWiring = base.hub
-	var model: HubModel = hub.text.model
-	var view: HubFittingView = hub.stations.view(HubFitBay.STATION)
+	var mounts: HubShipMounts = HubShipMounts.of(hub.room)
 	var weapon: String = base.measured["crafted"]
 	if not AcceptanceCraftAndFitCheck.press_in_station(base.runner.main, hub, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}):
 		return "no item row mounts %s in %s" % [weapon, SLOT]
 	if FittingStore.new(FITTING_FILE).load_fitting().primary[0] != weapon:
 		return "mounting %s was not saved to the fitting" % weapon
-	var drawn: HubIcon = view.slot_nodes[SLOT].get_child(0) as HubIcon if view.slot_nodes.has(SLOT) else null
-	var icon: Dictionary = HubFitBay.upgrade_icon(model, weapon)
-	var parts: int = (HubIcons.load_file().icon(icon["group"], icon["id"])["parts"] as Array).size()
-	if not view.ship.visible or view.selected_slot != SLOT or drawn == null or drawn.part_count() != parts:
-		return "after the mount the ship is not back with %s's icon ringed in %s" % [
-			weapon, SLOT]
-	base.summary = "ship drew %d slots, %s opened %d item icons, %s mounted and drawn" % [
-		view.slot_nodes.size(), SLOT, base.measured["item_icons"], weapon]
+	if HubFitFloat.of(hub.room).visible or mounts.selected != SLOT or mounts.piece_items.get(SLOT, "") != weapon \
+			or not mounts.pieces[SLOT].visible:
+		return "after the mount the pins are not back with %s on the ship at %s" % [weapon, SLOT]
+	base.summary = "ship showed %d pins, %s floated %d choices, %s mounted and drawn" % [
+		_pins(hub), SLOT, base.measured["choices"], weapon]
 	return ""
 
 

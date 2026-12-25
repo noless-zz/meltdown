@@ -54,7 +54,7 @@ static func fills(drawing: Dictionary) -> bool:
 
 
 ## Has board `view` draw `drawing`, its figures laid on the template's
-## picture side first when it is the crew's; `HubFittingPicture.draw` calls it.
+## picture side first when it is the crew's; `HubStationDraw.draw` calls it.
 static func draw(view: HubBoardView, drawing: Dictionary, shown: Array[Dictionary], first: int, face: Vector2,
 		screen: Dictionary, icons: HubIcons) -> void:
 	var picture: HubCrewPicture = of(view)

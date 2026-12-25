@@ -142,8 +142,7 @@ func test_the_fitting_bay_draws_the_secondary_with_its_icon() -> String:
 	var fitting: Fitting = Fitting.new()
 	fitting.secondary = ["", "wisp_seeker"]
 	var model: HubModel = Fixtures.new_model(profile, fitting)
-	var slot: Dictionary = HubFitBay.slot_of(model, "secondary[1]")
-	var icon: Dictionary = HubFitBay.slot_icon(model, slot)
+	var icon: Dictionary = HubFitBay.upgrade_icon(model, str(HubFitBay.slot_of(model, "secondary[1]")["upgrade"]))
 	if icon != {"group": "weapon", "id": "wisp_seeker"}:
 		return "secondary 2 draws %s" % icon
 	var icons: HubIcons = HubIcons.load_file()

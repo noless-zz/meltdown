@@ -10,6 +10,8 @@ extends RefCounted
 ##
 ## For `--host` it builds the seed's level as `--seed=<n>` flies it (`SeedLevel`), widens
 ## it to every player's ship (`CoopStart`) and hands it to a `DedicatedServer`.
+## The level has the shipped drops, miner rescue and alarm at depth 1, as one
+## a headset hosts outside a run has (`CoopLevelTerms`, #3020).
 ## Nothing of the scene starts: no XR, rig, view or sound, only what the main
 ## scene's script already holds when it loads. It sits beside `SeedLevel`
 ## because it reads data files, which `net/` never does.
@@ -111,7 +113,8 @@ func start(options: ServerOptions, build: String = "", address: String = "*") ->
 		_start_rooms(options, address)
 		return
 	var problem: Array[String] = []
-	var header: Replay = header_for(options.level_seed, options.players, problem)
+	var header: Replay = header_for(options.level_seed, options.players, problem,
+			RunLevelRules.load_files())
 	if header == null:
 		_fail("refused: %s" % problem[0])
 		return

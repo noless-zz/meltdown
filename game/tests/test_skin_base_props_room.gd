@@ -27,7 +27,7 @@ func test_the_room_marks_the_named_props_and_nothing_else() -> String:
 	if marked != wanted:
 		return "the room marks %s, expected %s" % [marked, wanted]
 	for station: Dictionary in spec.stations:
-		if not bool(station["skin"]) and not HubRoomWallStation.is_on(station):
+		if not bool(station["skin"]) and not HubRoomWallStation.is_on(station) and not HubRoomParts.is_free(station):
 			return "station %s's frame is not marked" % station["id"]
 	return ""
 

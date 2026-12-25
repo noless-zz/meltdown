@@ -165,8 +165,8 @@ func test_refused_for_a_slot_the_ship_does_not_have() -> String:
 
 
 func test_refused_for_the_same_upgrade_in_two_slots() -> String:
-	return _refused(_fitting(["needle_gun", "needle_gun"]), ["needle_gun"],
-		"primary[1]: \"needle_gun\" is already fitted in primary[0]")
+	return _refused(_fitting(["", ""], ["", ""], ["look_aim", "look_aim"]), ["look_aim"],
+		"utility[1]: \"look_aim\" is already fitted in utility[0]")
 
 
 func test_shield_hull_and_engine_refuse_the_utility_slot() -> String:

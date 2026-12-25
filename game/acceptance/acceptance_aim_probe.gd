@@ -139,7 +139,7 @@ static func stations_problem(main: Node, rig: Node, hub: HubWiring, hand: String
 
 
 ## The Fitting Bay: pointed at and entered with the pointing hand (its lower
-## button, or with `by_trigger` its trigger, #1538), then every slot it draws,
+## button, or with `by_trigger` its trigger, #1538), then every pin on the ship,
 ## then left with the pointing hand's stick. Returns the problem and how many
 ## slots were pointed at.
 static func bay_problem(main: Node, rig: Node, hub: HubWiring, hand: String, by_trigger: bool = false) -> Array:
@@ -157,21 +157,20 @@ static func bay_problem(main: Node, rig: Node, hub: HubWiring, hand: String, by_
 	if stations.in_use != HubFitBay.STATION:
 		return ["the pointing hand's %s on the Fitting Bay took '%s' into use"
 			% ["trigger" if by_trigger else "lower button", stations.in_use], 0]
-	stations.advance(HubStations.SETTLE_SECONDS)  # Its screen comes forward, as frames in the tree would move it.
-	var view: HubFittingView = stations.view(HubFitBay.STATION)
-	if view == null or view.slot_nodes.is_empty():
-		return ["the Fitting Bay draws no slots to point at", 0]
+	stations.advance(HubStations.SETTLE_SECONDS)  # Its card comes forward, as frames in the tree would move it.
+	var mounts: HubShipMounts = HubShipMounts.of(room)
+	if mounts == null or mounts.marks.is_empty() or mounts.bay_eye == null:
+		return ["the Fitting Bay's ship has no pins to point at", 0]
+	var eye: Vector3 = room.transform * HubScreenMeasure.in_space_of(mounts, room) * (mounts.bay_eye as Vector3)
 	var problem: String = ""
-	for slot: String in view.slot_nodes:
-		var at: Transform3D = HubScreenMeasure.in_space_of(view.slot_nodes[slot], room)
-		var facing: Vector3 = at.basis.z.normalized()
-		AimHand.script_pose(rig, hand, room.transform * aim(at.origin + facing * 0.6, at.origin))
+	for slot: String in mounts.marks:
+		var at: Vector3 = room.transform * mounts.place(slot, room)
+		AimHand.script_pose(rig, hand, aim(eye, at))
 		frame(main)
-		var picked: String = picked_slot(hub)
-		if picked != slot:
-			problem = "pointing at slot %s in the Fitting Bay picked '%s'" % [slot, picked]
+		if stations.aim_point.pointed != slot:
+			problem = "pointing at the pin of %s in the Fitting Bay picked '%s'" % [slot, stations.aim_point.pointed]
 		else:
-			problem = ray_problem(rig, room.transform * at.origin, "slot %s" % slot)
+			problem = ray_problem(rig, at, "slot %s" % slot)
 		if problem != "":
 			break
 	AimHand.clear_scripted(rig)
@@ -180,16 +179,7 @@ static func bay_problem(main: Node, rig: Node, hub: HubWiring, hand: String, by_
 	stations.advance(HubStations.SETTLE_SECONDS)
 	if problem == "" and stations.in_use != "":
 		problem = "the pointing hand's stick left did not leave the Fitting Bay"
-	return [problem, view.slot_nodes.size()]
-
-
-## The slot the Fitting Bay's drawing shows selected, or "".
-static func picked_slot(hub: HubWiring) -> String:
-	var drawing: Dictionary = hub.text.drawing() if hub.text != null else {}
-	for slot: Dictionary in drawing.get("slots", []):
-		if bool(slot.get("selected", false)):
-			return str(slot["slot"])
-	return ""
+	return [problem, mounts.marks.size()]
 
 
 ## The open dev menu: every shown row of its top list, last first, so each

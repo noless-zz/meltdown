@@ -24,7 +24,9 @@ extends HubRoomSpecFields
 ## has exactly one station, and each must sit in front of the seat within
 ## `max_station_distance_m` and `max_station_yaw_deg` of straight ahead, so
 ## nothing needs the body turned (CMF-11). A station with "on" is a prop's own
-## face instead (`HubRoomWallStation`, #2753). Only primitives, no image files.
+## face instead (`HubRoomWallStation`, #2753); one with `"free": true` has no
+## console, only a card floating at its point (`HubRoomParts.is_free`, #3039).
+## Only primitives, no image files.
 ## A prop may also be a "frame" (#1767): two posts and a head, a doorway.
 ## `side_rooms` are `HubRoomSide`'s (the tavern, whose named layout
 ## `HubTavernLayouts` adds first, #2535), `floor_areas` `HubRoomFloor`'s
@@ -227,9 +229,11 @@ func _read_stations(raw: Variant) -> String:
 				return problem
 		if typeof(station.get("skin", false)) != TYPE_BOOL:
 			return "%s: \"skin\" must be true or false" % field
+		if typeof(station.get("free", false)) != TYPE_BOOL:
+			return "%s: \"free\" must be true or false" % field
 		stations.append({"id": id, "label": str(station.get("label", id.capitalize())), "position": position,
 			"screen": str(station.get("screen", DEFAULT_SCREEN)), "console": str(station.get("console", DEFAULT_CONSOLE)),
-			"skin": station.get("skin", false)})
+			"skin": station.get("skin", false), "free": station.get("free", false)})
 	for id: String in STATION_IDS:
 		if not seen.has(id):
 			return "\"stations\" has no \"%s\" station" % id

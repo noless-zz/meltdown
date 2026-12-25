@@ -9,7 +9,8 @@ extends RefCounted
 ## Only the viewport's image is read: nothing here touches the session, so the
 ## replay ends on the same hash with or without screenshots (ARC-2). A
 ## screenshot that cannot be taken is listed as skipped with the reason and
-## never fails its step.
+## never fails its step. `AcceptanceScreenshotKeys` reads the step's keys and knows
+## which steps take pictures.
 ##
 ## A check may also ask for a named screenshot while it holds something in
 ## view for one drawn frame (#1737), such as the hands in a pose: `take_named`
@@ -25,21 +26,12 @@ extends RefCounted
 ## named, never saved.
 
 const DIR: String = "user://acceptance"
-const KEY_TICKS: String = "screenshot_at_ticks"
-const KEY_END: String = "screenshot_at_end"
-const STEP_KEYS: Array[String] = [KEY_TICKS, KEY_END]
-## The cap when the replay cannot be read to find its end: an hour at 60 Hz.
-const MAX_TICK: int = 216000
 ## What the image shows, said in the report. With XR on, the main viewport
 ## holds both eyes; Godot's image of it is the left eye's layer, or whatever
 ## the runtime hands back, which the first device report will show.
 const VIEW_FLAT: String = "main viewport"
 const VIEW_XR: String = "main viewport with XR on (the left eye's layer, or what Godot gives for it)"
 const NOTHING_TO_TAKE_WITH: String = "nothing to take it with"
-## The checks that ask for named screenshots (`take_named`); a step listing one
-## gets a mirror in an XR session, as a step with screenshot ticks does.
-const NAMED_SHOT_CHECKS: Array[String] = ["control_label_poses", "end_summary_scene", "end_screen_lists",
-	"exit_iris", "checklist_board", "hazards_look"]
 
 ## Returns the Image to save, or a String saying why there is none. Tests
 ## pass their own; `live()` reads the main viewport.
@@ -95,47 +87,6 @@ static func grab_main_viewport() -> Variant:
 static func view_name() -> String:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	return VIEW_XR if tree != null and tree.root != null and tree.root.use_xr else VIEW_FLAT
-
-
-## Reads the step's screenshot keys. Ticks count into the replay: 0 is before
-## its first tick, its length is its end. Returns the problem, naming the field.
-static func parse_step(data: Dictionary, field: String, step: AcceptanceStep) -> String:
-	if data.has(KEY_END):
-		if typeof(data[KEY_END]) != TYPE_BOOL:
-			return "%s.%s: must be true or false" % [field, KEY_END]
-		step.screenshot_at_end = data[KEY_END]
-	if data.has(KEY_TICKS):
-		var raw: Variant = data[KEY_TICKS]
-		if typeof(raw) != TYPE_ARRAY or (raw as Array).is_empty():
-			return "%s.%s: must be a list of at least one tick" % [field, KEY_TICKS]
-		var last: int = replay_length(step.replay_path)
-		var values: Array = raw
-		for index: int in values.size():
-			var name: String = "%s.%s[%d]" % [field, KEY_TICKS, index]
-			var value: Variant = values[index]
-			# A bool must not pass as 0 or 1.
-			if typeof(value) != TYPE_INT and (typeof(value) != TYPE_FLOAT or not is_finite(value) \
-					or float(value) != floorf(value)):
-				return "%s: must be a whole number of ticks" % name
-			if float(value) < 0.0:
-				return "%s: %d is negative" % [name, int(value)]
-			if float(value) > float(last):
-				return "%s: %d is past the end of the replay (%d ticks)" % [name, int(value), last]
-			if step.screenshot_ticks.has(int(value)):
-				return "%s: %d is listed twice" % [name, int(value)]
-			step.screenshot_ticks.append(int(value))
-	if (step.screenshot_at_end or not step.screenshot_ticks.is_empty()) and step.replay_path == "":
-		return "%s.replay: needed by screenshots, which are taken at ticks of the replay" % field
-	return ""
-
-
-## The replay's length in ticks, or MAX_TICK when it cannot be read here (a
-## missing replay fails its step when it flies).
-static func replay_length(path: String) -> int:
-	if path == "" or not FileAccess.file_exists(path):
-		return MAX_TICK
-	var replay: Replay = Replay.load_file(path)
-	return replay.frames.size() if replay.error == "" else MAX_TICK
 
 
 ## Starts a step's screenshots; nothing is taken until `take`. A step that
@@ -247,7 +198,7 @@ func mirror_for_pictures() -> bool:
 ## checks started none; it lives only for the step, as theirs does.
 func _start_mirror(step: AcceptanceStep) -> void:
 	_free_mirror()
-	if not takes_screenshots(step):
+	if not AcceptanceScreenshotKeys.takes_screenshots(step):
 		return
 	if AcceptanceEyeImage.mirror != null or not (xr_session.is_valid() and bool(xr_session.call())):
 		return
@@ -255,16 +206,6 @@ func _start_mirror(step: AcceptanceStep) -> void:
 	var started: Variant = AcceptanceEyeMirror.start(tree.root if tree != null else null, XRServer.primary_interface)
 	if started is AcceptanceEyeMirror:
 		_mirror = started
-
-
-## Whether `step` saves any screenshot: at ticks, at its end, or named by a check.
-static func takes_screenshots(step: AcceptanceStep) -> bool:
-	if not step.screenshot_ticks.is_empty() or step.screenshot_at_end:
-		return true
-	for check: String in NAMED_SHOT_CHECKS:
-		if step.has_check(check):
-			return true
-	return false
 
 
 func _free_mirror() -> void:

@@ -1,11 +1,10 @@
 extends RefCounted
 
 ## The m6 `fitting_look` step (#1555, CRW-2, GFX-2, DEV-1, decision record
-## 0005): run through the acceptance runner on the real scene, the Fitting
-## Bay's ship fills the station template's picture side and the mounted
-## weapon's card stands in the template's card box (#1649); before the mount the
-## item list keeps to the picture side with the weapon's card (#1669). The
-## pilot's own files are never touched.
+## 0005): run through the acceptance runner on the real scene, the weapon floats
+## at the pin chosen and is named (#3039), and mounted, its card stands in the
+## template's card box beside the ship's numbers (#1649). The pilot's own files
+## are never touched.
 
 const StationPictures: GDScript = preload("res://tests/station_picture_checks.gd")
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
@@ -37,25 +36,23 @@ func test_the_check_is_registered_and_the_step_is_in_the_base_part() -> String:
 	return ""
 
 
-func test_the_check_finds_rows_left_on_the_screen_and_a_wrong_caption() -> String:
+func test_the_check_finds_a_wrong_card_and_a_wrong_choice() -> String:
 	var opened: Array = View._on_the_bay()
 	var hub: HubText = opened[0]
 	var stations: HubStations = opened[1]
-	var view: HubFittingView = stations.view(HubFitBay.STATION)
 	var named: String = HubFitCaption.of(hub.model, "primary[0]")["name"]
-	var clean: String = CHECK.screen_problem(stations, view, named)
-	var misnamed: String = CHECK.screen_problem(stations, view, "Another Part")
-	var stray: Label3D = Label3D.new()
-	stray.text = "empty"
-	view.slot_nodes["primary[1]"].add_child(stray)
-	var worded: String = CHECK.screen_problem(stations, view, named)
-	stray.free()
+	var clean: String = CHECK.screen_problem(stations, named)
+	var misnamed: String = CHECK.screen_problem(stations, "Another Part")
+	var unchosen: String = CHECK.choices_problem(stations.room(), stations, "needle_gun", named, {})
 	Stations._press(stations, hub, {"action": HubFitBay.ACTION_SLOT, "slot": "primary[0]"})
-	var listing: String = CHECK.screen_problem(stations, view, named)
+	var item: String = str(hub.selected()["id"])
+	named = hub.model.tree.get_upgrade(item).display_name
+	var choice: String = CHECK.choices_problem(stations.room(), stations, item, named, {})
+	var other: String = CHECK.choices_problem(stations.room(), stations, item, "Another Part", {})
 	Stations._free(stations)
-	if clean != "" or misnamed == "" or worded == "" or listing == "":
-		return "the check said \"%s\" of the filled bay, \"%s\" with another name, \"%s\" with a word on a slot, \"%s\" on the item list" % [
-			clean, misnamed, worded, listing]
+	if clean != "" or misnamed == "" or unchosen == "" or choice != "" or other == "":
+		return "the check said \"%s\" of the bay, \"%s\" with another name, \"%s\" with no pin chosen, \"%s\" of a choice, \"%s\" of a misnamed one" % [
+			clean, misnamed, unchosen, choice, other]
 	return ""
 
 
@@ -82,9 +79,9 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
-		if float(measured.get("picture_share", 0.0)) < float(measured.get("min_picture_share", 1.0)) \
-				or (measured.get("card", []) as Array).is_empty() or float(measured.get("icon_deg", 0.0)) <= 0.0 \
-				or (measured.get("list_card", []) as Array).is_empty() or float(measured.get("list_target_deg", 0.0)) <= 0.0:
+		if (measured.get("card", []) as Array).is_empty() or int(measured.get("bars", 0)) < 1 \
+				or int(measured.get("choices", 0)) < 1 or (measured.get("choice_card", []) as Array).is_empty() \
+				or float(measured.get("target_deg", 0.0)) <= 0.0:
 			problem = "the step measured %s" % measured
 		if problem == "":
 			problem = StationPictures.headless_problem(runner.reports[0].steps[0], ["ship"] as Array[String])

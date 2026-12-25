@@ -71,8 +71,8 @@ func fit(slot: String, id: String) -> String:
 
 
 ## Moves upgrade `id` from the slot it is fitted in to `slot` in one step
-## (#1336): one crafted upgrade is one item, so a second slot gets it by a move,
-## never as a copy. Returns `Fitting.move`'s or `Fitting.check`'s reason
+## (#1336): one crafted upgrade, a gun aside, is one item, so a second slot gets
+## it by a move, never as a copy. Returns `Fitting.move`'s or `Fitting.check`'s reason
 ## unchanged, leaving the fitting as it was; "" on success.
 func move(slot: String, id: String) -> String:
 	var candidate: Fitting = FittingSlots.copy(fitting)
