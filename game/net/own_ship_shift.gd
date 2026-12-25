@@ -18,8 +18,9 @@ const FILE: String = "res://data/coop/own_ship_shift.json"
 ## - `max_step_m`: the most one tick may take, which comes before the time;
 ## - `at_once_m`: a ship drawn further off than this is put right in one step
 ##   (a repair, a rejoin), because gliding that far would be flying blind;
-## - `wall_margin_m`: how near a wall the ship may be drawn by a shift. Below the
-##   ship's radius, or a ship touching a wall would have no room for one.
+## - `wall_margin_m`: how near a wall, solid debris or a standing reactor (#3009)
+##   the ship may be drawn by a shift. Below the ship's radius, or a ship
+##   touching a wall would have no room for one.
 const DEFAULTS: Dictionary[String, float] = {
 	"take_seconds": 0.4, "max_step_m": 0.15, "at_once_m": 8.0, "wall_margin_m": 0.5}
 const LIMITS: Dictionary[String, float] = {
@@ -70,19 +71,22 @@ static func parse(text: String) -> Dictionary[String, float]:
 	return read if data.size() == DEFAULTS.size() else none
 
 
-## Moves `ship`, the view's copy of the own ship after a tick flown in `walls`,
-## to where it is drawn. Once per tick flown. Without a shift it is not written,
-## so the drawn pose is then exactly the simulated one.
-func draw(ship: ShipState, walls: BoxUnion) -> void:
-	advance(_prediction.take_moved(), ship.position, walls)
+## Moves `ship`, the view's copy of the own ship after a tick flown in `walls`
+## with `debris` and `reactor` (null for none), to where it is drawn. Once per tick
+## flown. Without a shift it is not written, so the drawn pose is then exactly the
+## simulated one.
+func draw(ship: ShipState, walls: BoxUnion, debris: MeltdownDebris = null,
+		reactor: ReactorState = null) -> void:
+	advance(_prediction.take_moved(), ship.position, walls, debris, reactor)
 	if shift_m != Vector3.ZERO:
 		ship.position += shift_m
 
 
 ## One tick: adds a correction that moved the ship by `moved`, takes a step off
-## the shift, and cuts it short where a wall is between `at`, the ship's
-## simulated place, and where it would be drawn.
-func advance(moved: Vector3, at: Vector3, walls: BoxUnion) -> void:
+## the shift, and cuts it short where a wall, solid debris or a standing reactor
+## is between `at`, the ship's simulated place, and where it would be drawn.
+func advance(moved: Vector3, at: Vector3, walls: BoxUnion, debris: MeltdownDebris = null,
+		reactor: ReactorState = null) -> void:
 	shift_m -= moved
 	var left: float = shift_m.length()
 	if left <= 0.0 or left > numbers["at_once_m"]:
@@ -95,9 +99,37 @@ func advance(moved: Vector3, at: Vector3, walls: BoxUnion) -> void:
 		drop()
 		return
 	shift_m *= (left - _step_m) / left
-	var kept: float = LineOfSight.exit_fraction(_room_in(walls), at, at + shift_m)
-	if kept >= 0.0:
-		shift_m *= kept
+	_stop_at(LineOfSight.exit_fraction(_room_in(walls), at, at + shift_m))
+	if debris != null:
+		_stop_at(_debris_entry(debris, at, at + shift_m))
+	if reactor != null:
+		_stop_at(reactor.segment_entry(at, at + shift_m, numbers["wall_margin_m"]))
+
+
+## Keeps the part of the shift up to `fraction` of it; -1.0 keeps it all.
+func _stop_at(fraction: float) -> void:
+	if fraction >= 0.0:
+		shift_m *= fraction
+
+
+## Where `from`..`to` first comes within the margin of solid debris, as a fraction
+## 0..1, or -1.0. A box grows by the margin on every side, as `_room_in` moves
+## the walls in. Debris still to fall and fires stop nothing, as in the simulation.
+func _debris_entry(debris: MeltdownDebris, from: Vector3, to: Vector3) -> float:
+	var margin: float = numbers["wall_margin_m"]
+	var first: float = -1.0
+	for index: int in debris.size():
+		if not debris.is_solid(index):
+			continue
+		var entry: float = -1.0
+		if debris.is_box(index):
+			var half: Vector3 = debris.box_size(index) * 0.5 + Vector3.ONE * margin
+			entry = DebrisShapes.box_entry(from, to, debris.position(index), half)
+		else:
+			entry = DebrisShapes.sphere_entry(from, to, debris.position(index), debris.radius(index) + margin)
+		if entry >= 0.0 and (first < 0.0 or entry < first):
+			first = entry
+	return first
 
 
 ## The ship is drawn where it is from now on.
