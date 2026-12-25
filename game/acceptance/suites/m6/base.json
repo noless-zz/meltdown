@@ -248,6 +248,14 @@
 			"checks": ["no_script_errors", "tavern_story_walk"]
 		},
 		{
+			"id": "tavern_place",
+			"run": 12345,
+			"preset": 1,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"profile": "res://acceptance/fittings/hub_boards_profile.json",
+			"checks": ["no_script_errors", "tavern_place"]
+		},
+		{
 			"id": "remark_at_base",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

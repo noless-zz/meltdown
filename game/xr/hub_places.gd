@@ -13,7 +13,8 @@ extends RefCounted
 ##      "lower_screen_min_m": the least distance from the pilot's eye at a
 ##       place to its station's screen (#2232), optional,
 ##      "log_billboard_spot_m": [x, z] where the Logbook billboard is read from
-##       (#2529), optional}
+##       (#2529), optional,
+##      "stand": the place without a station (`HubStand`, #3004), optional}
 ##
 ## Room space, as `HubRoom`: the seated eye is the origin. Every station of the
 ## room has one place, in the order the stick hops through them. A spot must
@@ -33,7 +34,7 @@ extends RefCounted
 
 const DEFAULT_FILE: String = "res://xr/hub_places.json"
 const PLACE_KEYS: Array[String] = ["station", "at", "spot_m", "facing_deg", "console_m"]
-const FILE_KEYS: Array[String] = ["places", "lower_screen_min_m", "log_billboard_spot_m"]
+const FILE_KEYS: Array[String] = ["places", "lower_screen_min_m", "log_billboard_spot_m", "stand"]
 const BILLBOARD_KEY: String = "log_billboard_spot_m"
 ## The range `lower_screen_min_m` must lie in, metres.
 const LOWER_SCREEN_RANGE_M: Vector2 = Vector2(0.3, 1.5)
@@ -62,6 +63,8 @@ var lower_screen_min: float = 0.0
 ## stand there; preset 1 cannot. `has_billboard_spot` is false without it.
 var billboard_spot: Vector2 = Vector2.ZERO
 var has_billboard_spot: bool = false
+## The place without a station, or null. Its index is the one after `places`.
+var stand: HubStand = null
 ## "" when the file was read; otherwise the first fault, naming the field.
 var error: String = ""
 
@@ -80,7 +83,7 @@ static func parse(text: String, spec: HubRoomSpec) -> HubPlaces:
 	if typeof(data) != TYPE_DICTIONARY or not (data as Dictionary).has("places") \
 			or typeof(data["places"]) != TYPE_ARRAY \
 			or (data as Dictionary).keys().any(func(key: Variant) -> bool: return not FILE_KEYS.has(key)):
-		return _failed("the file must be {\"places\": [...]}, with \"lower_screen_min_m\" and \"%s\" at most" % BILLBOARD_KEY)
+		return _failed("the file must be {\"places\": [...]}, with \"lower_screen_min_m\", \"%s\" and \"stand\" at most" % BILLBOARD_KEY)
 	var props: Array[String] = []
 	for prop: Dictionary in spec.props:
 		props.append(str(prop["id"]))
@@ -98,6 +101,10 @@ static func parse(text: String, spec: HubRoomSpec) -> HubPlaces:
 			return _failed("\"%s\" must be [x, z] on the room's walkable floor" % BILLBOARD_KEY)
 		read.billboard_spot = Vector2(float(data[BILLBOARD_KEY][0]), float(data[BILLBOARD_KEY][1]))
 		read.has_billboard_spot = true
+	if (data as Dictionary).has("stand"):
+		read.stand = HubStand.read(data["stand"], spec)
+		if read.stand.error != "":
+			return _failed(read.stand.error)
 	for i: int in (data["places"] as Array).size():
 		var place: Variant = _place(data["places"][i], "places[%d]" % i, spec, props, read.places)
 		if typeof(place) == TYPE_STRING:
@@ -127,17 +134,19 @@ func billboard_eye() -> Vector3:
 	return Vector3(billboard_spot.x, 0.0, billboard_spot.y)
 
 
-## The place of station `id` in hop order, or -1.
+## The place of station `id`, or of the stand, in hop order; or -1.
 func index_of(id: String) -> int:
 	for i: int in places.size():
 		if places[i]["station"] == id:
 			return i
-	return -1
+	return places.size() if stand != null and stand.id == id else -1
 
 
 ## The pilot's eye at place `index` in room space: on the spot at the seat's
 ## eye height (the room's origin plane), turned to the place's facing.
 func eye(index: int) -> Transform3D:
+	if stand != null and index == places.size():
+		return stand.eye()
 	if index < 0 or index >= places.size():
 		return Transform3D.IDENTITY
 	var spot: Vector2 = places[index]["spot"]

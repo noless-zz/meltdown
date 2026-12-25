@@ -10,7 +10,8 @@ extends RefCounted
 ## After the replay the ship is lost and restart pressed, as a lost run opens
 ## the hub in the home base room (`hub_room_check.gd`), and the arrival fade is
 ## waited out. Then, with the aiming hand's stick only, the pilot hops right
-## through every station once and back to the first: every frame the room's
+## through every station once, on to the stand in the tavern (#3004) and back to
+## the first: every frame the room's
 ## view moved, its cover must have been full (no smooth motion or turn,
 ## CMF-3), each hop must end at the next place in the places file's order with
 ## that station the one A would use, and a screenshot `<step id>_<station>.png`
@@ -63,14 +64,15 @@ static func judge_hops(main: Node, hub: HubWiring, measurements: Dictionary, sho
 	var order: Array[String] = hub.hop.places.order()
 	if hub.stations.ids != order:
 		return [AcceptanceReport.RESULT_FAIL, "the stick steps %s, the places are %s" % [hub.stations.ids, order]]
-	var visited: Array[String] = [hub.stations.highlighted_id()]
+	if hub.hop.places.stand != null:
+		order.append(hub.hop.places.stand.id)  # The stop after the last station (#3004).
+	var visited: Array[String] = [hub.stations.chosen_id()]
 	var shots: Dictionary = {visited[0]: shoot.call(visited[0])}
 	for i: int in order.size():
 		var problem: String = _hop_right(main, hub)
-		var id: String = hub.stations.highlighted_id()
-		if problem == "" and (hub.hop.places.places[hub.hop.at]["station"] != id or id != order[(i + 1) % order.size()]):
-			problem = "hop %d ended at %s choosing %s, expected %s" % [i + 1,
-				hub.hop.places.places[hub.hop.at]["station"], id, order[(i + 1) % order.size()]]
+		var id: String = hub.stations.chosen_id()
+		if problem == "" and (hub.hop.at != hub.hop.places.index_of(id) or id != order[(i + 1) % order.size()]):
+			problem = "hop %d ended at place %d choosing %s, expected %s" % [i + 1, hub.hop.at, id, order[(i + 1) % order.size()]]
 		if problem != "":
 			measurements["visited"] = visited
 			return [AcceptanceReport.RESULT_FAIL, problem]

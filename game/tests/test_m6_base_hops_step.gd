@@ -21,7 +21,9 @@ func test_the_step_hops_through_every_place_on_preset_1() -> String:
 	else:
 		var step: Dictionary = runner.reports[0].steps[0]
 		var visited: Array = step["measurements"].get("visited", [])
-		var order: Array[String] = HubPlaces.load_for(HubRoomSpec.load_shipped()).order()
+		var places: HubPlaces = HubPlaces.load_for(HubRoomSpec.load_shipped())
+		var order: Array[String] = places.order()
+		order.append(places.stand.id)
 		var wanted: Array = Array(order) + [order[0]]
 		if JSON.stringify(visited) != JSON.stringify(wanted):
 			problem = "visited %s, the places are %s" % [visited, order]

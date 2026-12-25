@@ -88,6 +88,12 @@
 					"remarks": ["unclear", "too small", "looks wrong", "broken"]
 				},
 				{
+					"id": "tavern_stories",
+					"do": "Go into the tavern and point at three miners: on preset 1 push the stick on to the stop Tavern, on presets 2 to 4 walk in.",
+					"look_for": "The sign Tavern is found from the seat; preset 1 gets in and out by a fade, never gliding. Each miner tells his own story, easy to read; nobody stands in your face.",
+					"remarks": ["unclear", "too small", "looks wrong", "broken"]
+				},
+				{
 					"id": "base_stations",
 					"do": "Craft and fit at the stations by pointing, then launch from the hangar door's wall.",
 					"look_for": "The aim ray points where the hand points; each station is read at a glance; no Launch or Resume console is left or missed.",
