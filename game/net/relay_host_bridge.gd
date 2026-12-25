@@ -153,8 +153,10 @@ func _poll_seat(number: int) -> void:
 		elif type == ENetConnection.EVENT_RECEIVE:
 			var packet: PackedByteArray = seat.peer.get_packet()
 			sent_to_relay += packet.size()
-			for part: PackedByteArray in RelayFrames.parts(seat.phase, event[3], packet):
-				room.relay_send(number, part)
+			var parts: Array[PackedByteArray] = RelayFrames.parts(seat.phase, event[3], packet)
+			var lane: int = RelayFrames.lane(event[3], packet, parts.size())
+			for part: PackedByteArray in parts:
+				room.relay_send(number, part, lane)
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			# Its last packets have been passed on. The game dropped this joiner
 			# and the seat goes; a lobby that let it go keeps it for the game.
