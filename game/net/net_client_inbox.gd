@@ -16,6 +16,8 @@ static func receive(client: NetClient, bytes: PackedByteArray) -> void:
 		else:
 			client.error = "bad packet from host: %s" % message["error"]
 		return
+	if _is_repeat(client, message):
+		return
 	match int(message["type"]):
 		NetMessages.TYPE_HELLO:
 			client.host_build = message["build"]
@@ -39,11 +41,21 @@ static func receive(client: NetClient, bytes: PackedByteArray) -> void:
 			client.lockstep.lose(message["tick"], message["ship"])
 		NetMessages.TYPE_STATE_HASH:
 			client.lockstep.hashes.host(message["tick"], message["hash"])
+		NetSessionMessages.TYPE_CATCH_UP:
+			if client.catch_up.take_answer(message["attempt"]):
+				client.outbox.send_again(message["tick"], NetCatchUp.channel_of(message["attempt"]))
 		NetSessionMessages.TYPE_NEXT:
 			client.next_level = message  # The co-op run's next level (#2391); `CoopFlight` follows it.
 		NetSessionMessages.TYPE_HEAD:
 			client.heads.take(message["ship"], message["sequence"], message["direction"], message["map_held"],
 				message["away"])
+
+
+## Whether `message` is about a tick already flown: the host sent the missed ticks
+## again after a cut, and the first copies came after all (`NetCatchUp`).
+static func _is_repeat(client: NetClient, message: Dictionary) -> bool:
+	return client.catch_up.answers > 0 and message["type"] in [NetMessages.TYPE_TICK,
+			NetSessionMessages.TYPE_SHIP_LOST] and int(message["tick"]) < client.sim.tick
 
 
 ## The agreed state after a rejoin, or asked for because this client's differed
@@ -55,6 +67,8 @@ static func _take_state(client: NetClient, tick: int, state: PackedByteArray) ->
 		return
 	if resync:
 		client.resync.answered(tick)
+		if tick < client.sim.tick:
+			return  # It came after ticks sent again (#3005): the next difference asks anew.
 	var problem: String = client.lockstep.take_state(tick, state)
 	if not problem.is_empty():
 		client.error = problem

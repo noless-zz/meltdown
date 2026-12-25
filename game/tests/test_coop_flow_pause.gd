@@ -8,11 +8,11 @@ extends RefCounted
 
 const RUN_SEED: int = 2699
 const FRAME_MSEC: int = 16
-## Frames the menu stays open: nearly seven seconds, past the silence after
+## Frames the menu stays open: over eight seconds, past the silence after
 ## which a joiner gives its host up (`HostSilence`, #2930).
-const MENU_FRAMES: int = 420
-## Frames of 100 simulated ms the host is quiet for: seven seconds, past it too.
-const QUIET_FRAMES: int = 70
+const MENU_FRAMES: int = 540
+## Frames of 100 simulated ms the host is quiet for: nine seconds, past it too.
+const QUIET_FRAMES: int = 90
 ## Frames flown after the menu closes, so the agreed game catches up and
 ## more state hashes are compared.
 const AFTER_FRAMES: int = 120
@@ -121,7 +121,7 @@ func _frames(pair: AcceptanceCoopRunPair, clock: Array[int], count: int) -> Stri
 	return ""
 
 
-## The host stops answering for seven simulated seconds, as a headset building
+## The host stops answering for nine simulated seconds, as a headset building
 ## the next level does. After the agreed level has ended (`when` is
 ## LEVEL_ENDED or ESCAPE_PRESSED) that is a move on, not a lost host; in
 ## flight it is still a frozen host.
@@ -149,7 +149,7 @@ func _quiet_host(pair: AcceptanceCoopRunPair, when: int) -> String:
 		return "the joiner took a host that went quiet after the level's end for lost: %s" % \
 			pair.bot.end_reason
 	if when == IN_FLIGHT and not ended:
-		return "a host quiet for seven seconds in flight was not taken for lost"
+		return "a host quiet for nine seconds in flight was not taken for lost"
 	return ""
 
 
@@ -164,7 +164,7 @@ func _quiet(pair: AcceptanceCoopRunPair, clock: Array[int], frames: int) -> bool
 	return false
 
 
-## Both press on from the escape screen, the host goes quiet seven simulated
+## Both press on from the escape screen, the host goes quiet nine simulated
 ## seconds as it would while it chooses and loads, then chooses; both fly
 ## level 2 and their state hashes are compared there with none differing.
 func _load_and_fly_on(pair: AcceptanceCoopRunPair) -> String:

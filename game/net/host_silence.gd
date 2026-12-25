@@ -5,12 +5,14 @@ extends RefCounted
 ## MP-8): from `sign_msec` on a small sign tells the pilot what is missing, and
 ## at `lost_msec` the host counts as lost (`CoopHostWatch`). In between, the
 ## host may still be flying on without this player (`QuietPlayers`), who then
-## comes back in step, so a short Wi-Fi gap need not cost the level.
+## comes back in step, so a short Wi-Fi gap need not cost the level. `lost_msec`
+## leaves a five-second gap time to end (`NetCatchUp`) and stays under ENet's own
+## timeouts (`ConnectionRules`, #3005).
 
 const FILE: String = "res://data/coop/host_silence.json"
 const KEYS: Array[String] = ["sign_msec", "lost_msec", "sign_text"]
 ## Used when the file is rejected, so a bad file never stops a game.
-const DEFAULTS: Dictionary = {"sign_msec": 500, "lost_msec": 6000, "sign_text": "Waiting for the host"}
+const DEFAULTS: Dictionary = {"sign_msec": 500, "lost_msec": 8000, "sign_text": "Waiting for the host"}
 const LIMIT_MSEC: int = 60000
 ## The sign is one short line.
 const MOST_LETTERS: int = 40

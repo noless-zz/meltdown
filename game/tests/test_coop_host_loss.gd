@@ -11,7 +11,7 @@ const SEED: int = 2304
 const RUN_SEED: int = 4032
 const TIME_LIMIT_MSEC: int = 10000
 ## A little over the silence that `data/coop/host_silence.json` allows (#2930).
-const PAUSE_LIMIT_MSEC: int = 6500
+const PAUSE_LIMIT_MSEC: int = 8500
 const STEP_MSEC: int = 16
 ## Lobby ids: the host is 1, the two clients 2 and 3.
 const IDS: Array[int] = [2, 3]

@@ -21,6 +21,9 @@ extends RefCounted
 ## pick is for (u8), the shaft's kind (length u8, UTF-8).
 ## resync, client to host when its state hash differs (#2931): type alone. The
 ## host answers with a state.
+## catch_up, client to host, unreliable, when its game stands still (#3005): type,
+## request number (u16), its tick (u32). The host's answer is the same with its own
+## tick, reliable, first on the channel the game uses from then on (`NetCatchUp`).
 
 const TYPE_WELCOME: int = 4
 const TYPE_REJOIN: int = 5
@@ -30,12 +33,14 @@ const TYPE_HEAD: int = 8
 const TYPE_NEXT: int = 11
 const TYPE_SHAFT_PICK: int = 12
 const TYPE_RESYNC: int = 13
+const TYPE_CATCH_UP: int = 14
 
 const WELCOME_SIZE: int = 6
 const REJOIN_SIZE: int = 6
 const STATE_HEADER_SIZE: int = 5
 const SHIP_LOST_SIZE: int = 6
 const RESYNC_SIZE: int = 1
+const CATCH_UP_SIZE: int = 7
 const HEAD_SIZE: int = 13
 const HEAD_MAP_HELD: int = 1
 ## The pilot's headset is off (#2394, PLT-7). A spare bit of the same flags
@@ -72,6 +77,18 @@ static func encode_state(tick: int, state: PackedByteArray) -> PackedByteArray:
 
 static func encode_resync() -> PackedByteArray:
 	return PackedByteArray([TYPE_RESYNC])
+
+
+## Empty if the number or the tick does not fit.
+static func encode_catch_up(attempt: int, tick: int) -> PackedByteArray:
+	if attempt < 0 or attempt > 0xFFFF or tick < 0 or tick > NetMessages.MAX_TICK:
+		return PackedByteArray()
+	var bytes: PackedByteArray = PackedByteArray()
+	bytes.resize(CATCH_UP_SIZE)
+	bytes.encode_u8(0, TYPE_CATCH_UP)
+	bytes.encode_u16(1, attempt)
+	bytes.encode_u32(3, tick)
+	return bytes
 
 
 static func encode_ship_lost(tick: int, ship: int) -> PackedByteArray:
@@ -126,7 +143,8 @@ static func encode_next(level_index: int, kind: String, level_seed: int, port: i
 ## welcome and rejoin: `type`, `ship`, `token`. state: `type`, `tick`,
 ## `state`. ship_lost: `type`, `tick`, `ship`. head: `type`, `ship`, `sequence`,
 ## `direction` (a unit `Vector3`), `map_held`. next: `type`, `level_index`,
-## `kind`, `level_seed`, `port`, `picker`. resync: `type`. Otherwise `error`.
+## `kind`, `level_seed`, `port`, `picker`. resync: `type`. catch_up: `type`,
+## `attempt`, `tick`. Otherwise `error`.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	var type: int = bytes.decode_u8(0)
 	match type:
@@ -165,6 +183,11 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 		TYPE_RESYNC:
 			var size_error: String = NetMessages._size_error("resync", bytes.size(), RESYNC_SIZE)
 			return {"type": type} if size_error.is_empty() else {"error": size_error}
+		TYPE_CATCH_UP:
+			var size_error: String = NetMessages._size_error("catch_up", bytes.size(), CATCH_UP_SIZE)
+			if not size_error.is_empty():
+				return {"error": size_error}
+			return {"type": type, "attempt": bytes.decode_u16(1), "tick": bytes.decode_u32(3)}
 	return {"error": "unknown message type %d" % type}
 
 
