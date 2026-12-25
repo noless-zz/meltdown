@@ -92,7 +92,7 @@ func _check_lost(main: Node) -> String:
 	if (main.get("fade_overlay") as FadeOverlay).get_alpha() < 0.99:
 		return "the view is not dark behind the hub"
 	AcceptanceCraftAndFitCheck.wait_opened(main, hub)  # The stations are built over the arrival's frames (#1567).
-	if hub.stations.highlighted_id() != "crew" or hub.stations.in_use != "":
+	if hub.stations.highlighted_id() != "craft" or hub.stations.in_use != "":
 		return "the hub does not open choosing a station from the first: %s" % hub.stations.highlighted_id()
 	_fly(main, 3.0, {DestroyedWiring.RESTART_BUTTON: true})
 	if not hub.is_open() or main.get("session") != lost:

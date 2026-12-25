@@ -7,7 +7,9 @@ extends RefCounted
 ##     {"lifted": {<station id>: {"floor_height_m": the sign's centre above the
 ##       floor, "pixel_size": the sign's `Label3D.pixel_size`, "flat": true for
 ##       one that stays flat on its station's wall instead of turning to the
-##       seat, where a turned one would go into the wall (#2753), optional}}}
+##       seat, where a turned one would go into the wall (#2753), optional,
+##       "at_m": [x, z] where it hangs when not over its station (#3065: the
+##       Crew's, over the way into the tavern its board is in), optional}}}
 ##
 ## The owner, from the seat: "the miners I can't see because the miners are
 ## all around and I can't find it". A station's own sign rides just above its
@@ -20,12 +22,13 @@ extends RefCounted
 ## and writes no simulation state or comfort setting.
 
 const DEFAULT_FILE: String = "res://xr/hub_station_signs.json"
-const KEYS: Array[String] = ["floor_height_m", "pixel_size", "flat"]
+const KEYS: Array[String] = ["floor_height_m", "pixel_size", "flat", "at_m"]
 ## The range a sign's height above the floor may take; the room is 3.2 m high.
 const FLOOR_HEIGHT_RANGE_M: Vector2 = Vector2(1.0, 3.0)
 const PIXEL_SIZE_RANGE: Vector2 = Vector2(0.0003, 0.005)
 
-## Station id to {"floor_height_m": float, "pixel_size": float, "flat": bool}.
+## Station id to {"floor_height_m": float, "pixel_size": float, "flat": bool,
+## "at": Vector2 or null}.
 var lifted: Dictionary[String, Dictionary] = {}
 ## "" when the file was read; otherwise the first fault, naming the field.
 var error: String = ""
@@ -69,7 +72,11 @@ func _read(id: String, raw: Variant) -> String:
 	var flat: Variant = (raw as Dictionary).get("flat", false)
 	if typeof(flat) != TYPE_BOOL:
 		return "%s.flat must be true or false" % field
-	lifted[id] = {"floor_height_m": float(height), "pixel_size": float(pixel), "flat": flat}
+	var over: Variant = (raw as Dictionary).get("at_m")
+	if over != null and not HubRoomValues.is_vector(over, 2, -60.0, 60.0):
+		return "%s.at_m must be [x, z]" % field
+	lifted[id] = {"floor_height_m": float(height), "pixel_size": float(pixel), "flat": flat,
+		"at": Vector2(float(over[0]), float(over[1])) if over != null else null}
 	return ""
 
 
@@ -83,7 +90,8 @@ static func _within(value: Variant, range_of: Vector2) -> bool:
 func lift(id: String, sign: Label3D, station: Node3D, floor_y: float) -> void:
 	if not lifted.has(id) or sign == null or station == null:
 		return
-	var at: Vector3 = Vector3(station.position.x, floor_y + float(lifted[id]["floor_height_m"]), station.position.z)
+	var over: Vector2 = lifted[id]["at"] if lifted[id]["at"] != null else Vector2(station.position.x, station.position.z)
+	var at: Vector3 = Vector3(over.x, floor_y + float(lifted[id]["floor_height_m"]), over.y)
 	var to_seat: Vector3 = -at
 	to_seat.y = 0.0
 	var turns: bool = to_seat.length() > 0.001 and not bool(lifted[id]["flat"])
