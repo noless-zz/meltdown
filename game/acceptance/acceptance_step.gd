@@ -126,6 +126,8 @@ var time_limit_seconds: float = AcceptanceTimeLimit.UNSET
 var coop_host: bool = false
 ## Its link's `{"latency_msec", "loss"}`, or empty for a clean one (`AcceptanceCoopHost.KEY_LINK`).
 var coop_link: Dictionary = {}
+## The scene joins a co-op game of the replay's ships and flies ship 1 (#3024, `AcceptanceCoopJoiner`).
+var coop_join: bool = false
 
 
 func has_check(check: String) -> bool:
