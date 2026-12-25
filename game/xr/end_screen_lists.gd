@@ -81,6 +81,39 @@ func escape_rows(collected: Dictionary, rescued: int, rank: int = 0) -> Array[Di
 	return [_row(look["banked_heading"], collected, -1), miners]
 
 
+## A co-op escape's rows (#3017): the team's banked `collected`, then one row
+## per pilot in ship order, headed "You" for `own_ship` and "Pilot N" for the
+## others, with the components that ship took (`taken`, `Sim.collected_by`) and
+## the miners it brought out (`miners`, by ship), with the `rank` they get.
+func pilot_rows(collected: Dictionary, taken: Array[Dictionary], miners: Array[int], own_ship: int,
+		rank: int = 0) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = [_row(look["banked_heading"], collected, -1)]
+	var shown: int = crowd.ranks.shown(rank) if crowd.error == "" else 0
+	for ship: int in miners.size():
+		var row: Dictionary = _row(pilot_heading(ship, own_ship), taken[ship] if ship < taken.size() else {},
+			maxi(miners[ship], 0))
+		if miners[ship] > 0 and shown > 0:
+			(row["entries"] as Array)[-1][RANK] = shown
+		rows.append(row)
+	return rows
+
+
+## `pilot_rows` worded for checks and logs: one line per pilot.
+func pilot_text(collected: Dictionary, taken: Array[Dictionary], miners: Array[int], own_ship: int) -> String:
+	var lines: Array[String] = [(look["banked_text"] as String).replace(EndScreenListsLook.ITEMS_TAG, items(collected))]
+	for ship: int in miners.size():
+		lines.append("%s: %s | %s" % [pilot_heading(ship, own_ship), items(taken[ship] if ship < taken.size() else {}),
+			(look["brought_out_text"] as String).replace(EndScreenListsLook.MINERS_TAG, str(maxi(miners[ship], 0)))])
+	return "\n".join(lines)
+
+
+## The heading of ship `ship`'s row: "You" for `own_ship`, else its slot number.
+func pilot_heading(ship: int, own_ship: int) -> String:
+	if ship == own_ship:
+		return look["own_pilot_heading"]
+	return (look["pilot_heading"] as String).replace(EndScreenListsLook.NUMBER_TAG, str(ship + 1))
+
+
 ## The destroyed screen's rows: the run's `kept` components, and this level's
 ## `lost` components with its `lost_miners`.
 func destroyed_rows(kept: Dictionary, lost: Dictionary, lost_miners: int) -> Array[Dictionary]:

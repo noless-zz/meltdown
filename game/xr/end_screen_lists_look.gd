@@ -12,6 +12,7 @@ extends RefCounted
 ##      "none_text": "...", "base_prompt_xr": "...", "base_prompt_flat": "...",
 ##      "banked_heading": "...", "brought_out_heading": "...",
 ##      "kept_heading": "...", "lost_heading": "...",
+##      "own_pilot_heading": "...", "pilot_heading": "... {number} ...",
 ##      "color": [r, g, b], "font_size": 16..256, "icon_cap_factor": 0.5..2,
 ##      "row_gap_m": 0..0.1, "icon_gap_m": 0..0.1,
 ##      "escape_position_m": [x, y, z], "destroyed_position_m": [x, y, z]}
@@ -28,7 +29,10 @@ const ITEMS_TAG: String = StatusPanelTally.ITEMS_TAG
 const MINERS_TAG: String = StatusPanelTally.MINERS_TAG
 
 const TEXT_KEYS: Array[String] = ["banked_text", "brought_out_text", "kept_text", "lost_text", "none_text",
-	"base_prompt_xr", "base_prompt_flat", "banked_heading", "brought_out_heading", "kept_heading", "lost_heading"]
+	"base_prompt_xr", "base_prompt_flat", "banked_heading", "brought_out_heading", "kept_heading", "lost_heading",
+	"own_pilot_heading", "pilot_heading"]
+## The pilot's number in `pilot_heading` (#3017): their slot in the lobby.
+const NUMBER_TAG: String = "{number}"
 const POSITION_KEYS: Array[String] = ["escape_position_m", "destroyed_position_m"]
 ## The tags each text must carry, so a typo cannot drop a count from the screen.
 const TAGS: Dictionary[String, Array] = {
@@ -38,6 +42,7 @@ const TAGS: Dictionary[String, Array] = {
 	"lost_text": [ITEMS_TAG, MINERS_TAG],
 	# The headset prompt names the hand mode's confirm button (#1573).
 	"base_prompt_xr": [ConfirmPrompt.TAG],
+	"pilot_heading": [NUMBER_TAG],
 }
 const FONT_RANGE: Vector2 = Vector2(16.0, 256.0)
 ## Below half the title's cap height the icons would be as small as the old lines.
@@ -60,6 +65,8 @@ const FALLBACK: Dictionary = {
 	"brought_out_heading": "Miners brought out",
 	"kept_heading": "Kept from earlier escapes",
 	"lost_heading": "Lost on this level",
+	"own_pilot_heading": "You brought out",
+	"pilot_heading": "Pilot {number} brought out",
 	"color": Color(0.85, 0.95, 1.0),
 	"font_size": 40.0,
 	"icon_cap_factor": 0.8,

@@ -49,6 +49,11 @@ var salvage: Array[SalvageItem] = []
 ## spawn number, which salts its drop roll (`ComponentPickup`).
 var components: Array[ComponentItem] = []
 var collected: Dictionary[String, int] = {}
+## The same counts by the ship that took them (#3017), so the escape screen
+## can say who brought out what; shorter than the ship list until a ship with a
+## higher index takes one. Kept beside `collected` and out of the hash, which
+## `collected` already covers, so replays end on the hashes they always had.
+var collected_by: Array[Dictionary] = []
 var component_rules: ComponentPickup = null
 var robot_serials: Dictionary = {}
 ## Miner rescue (SLV-3): rules and run state, or null when off. See `set_rescue_rules`.
