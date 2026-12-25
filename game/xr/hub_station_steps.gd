@@ -4,7 +4,8 @@ extends RefCounted
 ## What one step of the stick or press of A does on the home base stations
 ## (`HubStations.update`), split from `HubStations` to keep that file short
 ## (#1771). While choosing, left and right step through the stations and A
-## takes the highlighted one into use. Inside a station, up and down move the
+## takes the highlighted one into use; the stand (#3004) is one more stop, with
+## nothing to use. Inside a station, up and down move the
 ## row and A presses it; stick left goes back (a bay slot to the ship) or
 ## leaves the station.
 ##
@@ -69,7 +70,7 @@ static func _leave(stations: HubStations) -> void:
 
 static func _choose(stations: HubStations, acted: String) -> void:
 	if HubPanel.PAGE_STEPS.has(acted):
-		stations.highlighted = posmod(stations.highlighted + HubPanel.PAGE_STEPS[acted], stations.ids.size())
-	elif acted == DevMenuModel.CONFIRM:
+		stations.step_stop(HubPanel.PAGE_STEPS[acted])
+	elif acted == DevMenuModel.CONFIRM and not stations.at_stand:
 		stations.in_use = stations.ids[stations.highlighted]
 		stations.hub.call("choose_station", stations.in_use)

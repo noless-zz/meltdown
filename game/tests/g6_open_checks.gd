@@ -150,4 +150,5 @@ const OPEN_CHECKS: Dictionary[String, String] = {
 	"#2909: #2886 a run from the PC waits for a locked headset to be unlocked": "device_run_unlock",
 	"#2909: #2889 a foveation level without the density map is refused": "foveation",
 	"#2909: #2894 / #2899 base pictures after the draw, the tavern stride in the left eye": "device_run",
+	"#3004: #2939 / #3004 the miners' stories, on preset 1 from the place in the tavern and on a walking preset": "tavern_stories",
 }

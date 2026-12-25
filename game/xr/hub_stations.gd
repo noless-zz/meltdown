@@ -96,6 +96,7 @@ func open(p_hub: Object, spread: bool = false) -> void:
 	hub.call("leave_station")
 	in_use = ""
 	highlighted = 0
+	at_stand = false
 	_reason = ""
 	_pointed = ""
 	stepper.hold_all()
@@ -175,8 +176,11 @@ func point(origin: Vector3, direction: Vector3) -> String:
 	if not visible:
 		return ""
 	var id: String = aimed(origin, direction)
+	if at_stand:
+		_pointed = id
+		return ""  # There the hand means miners: only the stick leads back, not a station behind the wall.
 	if id != _pointed and id != "":
-		highlighted = ids.find(id)
+		choose_stop(ids.find(id) if ids.has(id) else ids.size())
 		_refresh()
 	_pointed = id
 	return id
