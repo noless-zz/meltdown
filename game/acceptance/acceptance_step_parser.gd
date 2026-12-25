@@ -54,8 +54,8 @@ extends RefCounted
 const STEP_KEYS: Array[String] = ["id", "replay", "preset", "checks", "expected_hash", "required",
 	"level", "expected_outcome", "seed", "expected_level_hash", AcceptanceLoopReplay.KEY, "settle_seconds",
 	"measure_seconds", "max_over_budget_share", "budget_slack_ms", AcceptanceFrameBudgetCheck.KEY_JUDGE_BY_DROPPED,
-	AcceptanceScreenshots.KEY_TICKS,
-	AcceptanceScreenshots.KEY_END,
+	AcceptanceScreenshotKeys.KEY_TICKS,
+	AcceptanceScreenshotKeys.KEY_END,
 	AcceptanceViewFlatCheck.KEY_SECONDS, "flight_test_answers", "expected_preset",
 	AcceptancePresetChanges.KEY, AcceptancePauseCheck.KEY_TICK, AcceptancePauseCheck.KEY_SECONDS,
 	AcceptancePauseCheck.KEY_BY,
@@ -129,7 +129,7 @@ static func parse(raw: Variant, field: String, step: AcceptanceStep) -> String:
 	if problem == "":
 		problem = AcceptanceLoopReplay.parse_step(data, field, step)
 	if problem == "":
-		problem = AcceptanceScreenshots.parse_step(data, field, step)
+		problem = AcceptanceScreenshotKeys.parse_step(data, field, step)
 	if problem == "":
 		problem = AcceptanceViewFlatCheck.parse_step(data, field, step)
 	if problem == "":
