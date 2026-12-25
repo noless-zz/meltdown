@@ -42,7 +42,7 @@ static func wrap(phase: int, channel: int, packet: PackedByteArray) -> PackedByt
 ## as numbered parts when it does not.
 static func parts(phase: int, channel: int, packet: PackedByteArray) -> Array[PackedByteArray]:
 	if HEADER_SIZE + packet.size() <= RoomRelay.MAX_PACKET_BYTES:
-		return [wrap(phase, channel, packet)]
+		return [RelayFrames.wrap(phase, channel, packet)]
 	var count: int = ceili(float(packet.size()) / float(PART_BYTES))
 	var out: Array[PackedByteArray] = []
 	for index: int in count:
