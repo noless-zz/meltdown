@@ -150,6 +150,21 @@ func stop() -> void:
 	_ids.clear()
 
 
+## Closes the lobby but keeps its port open for the run's door (`CoopRunDoor`,
+## #2963): joiners see a disconnect, as on `stop`. Null when it was not open.
+func hand_over() -> ENetConnection:
+	beacon.stop()
+	var connection: ENetConnection = _connection
+	if connection != null:
+		for peer: ENetPacketPeer in _ids:
+			if peer.is_active():
+				peer.peer_disconnect()
+		connection.flush()
+	_connection = null
+	_ids.clear()
+	return connection
+
+
 func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 	var message: Dictionary = CoopLobbyMessages.decode(bytes)
 	if message.has("error"):

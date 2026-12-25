@@ -23,6 +23,12 @@ var game_port: int = 0:
 		if host != null:
 			host.game_port = value
 
+## A joiner's room-code server and the code typed, so a dropped player can take
+## a new seat in the same room (#2963); empty on the host.
+var room_server: String = ""
+var room_server_port: int = 0
+var room_code: String = ""
+
 var _problem: String = ""
 
 
@@ -43,6 +49,9 @@ static func joining(server_address: String, server_port: int, code: String) -> C
 	var relay: CoopRelay = CoopRelay.new()
 	relay.join = RelayJoinBridge.new()
 	relay.join.keep_seat = true
+	relay.room_server = server_address
+	relay.room_server_port = server_port
+	relay.room_code = code
 	if relay.join.start(server_address, server_port, code) != OK:
 		relay._problem = relay.join.error
 	return relay

@@ -37,6 +37,11 @@ var away: HeadsetAway = null
 ## The game of the level before, handing its players on to this one
 ## (`CoopHandoff`, #2391); null when none or once everyone is in.
 var handoff: CoopHandoff = null
+## Host: the run's door for a dropped player on the lobby's port, once the lobby is
+## done (`CoopRunDoor`, #2963); it moves on with the game. Null when none.
+var run_door: CoopRunDoor = null
+## Host: the door's RUN_AT for this level's game; empty until the flight sets it.
+var where: PackedByteArray = PackedByteArray()
 ## Called once a joiner's host has said which ship this player flies (#2994).
 var welcomed: Callable = func() -> void: pass
 
@@ -172,6 +177,9 @@ func stop() -> void:
 	if lobby != null:
 		lobby.stop()
 		lobby = null
+	if run_door != null:
+		run_door.stop()
+		run_door = null
 	for bot: NetBot in bots:
 		bot.stop()
 	if client != null:
@@ -200,8 +208,11 @@ func _poll(elapsed_msec: int = 0) -> void:
 	if lobby != null:
 		lobby.poll(float(_ticks_run) / 60.0, host.client_count() if host != null else -1)
 		if host != null and host.started:
-			lobby.stop()  # Everyone is in the game: the lobby has nothing more to say.
+			# Everyone is in the game: the lobby's port answers a dropped player from now on.
+			run_door = CoopRunDoor.new(lobby.hand_over())
 			lobby = null
+	if run_door != null and host != null:
+		run_door.poll(host.slots, host.sim.ships.size(), where)
 	if handoff != null and handoff.poll(host, elapsed_msec):
 		handoff = null
 	for bot: NetBot in bots:

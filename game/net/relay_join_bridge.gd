@@ -59,6 +59,11 @@ func ended() -> bool:
 	return not room.refusal.is_empty() or (room.disconnected and room.seat != 0)
 
 
+## True while a local connection uses the seat; the next one is the seat's next phase.
+func has_local() -> bool:
+	return _game != null
+
+
 ## Passes everything waiting both ways; call it as often as the game polls.
 func poll() -> void:
 	if _local == null:
