@@ -14,10 +14,10 @@ extends RefCounted
 ## the shared offer. The bot's pick must be refused. A pressed through the
 ## panel takes the highlighted shaft for the team and the panel says that the
 ## host's pilot picked it (#2921), over the start of level 2 and no longer than
-## its time; both fly level 2 with the run's level seed and the bot on the ship
-## it flew before. Screenshots
-## are skipped on a headless display; how the shared panel reads to the
-## joiner stays a headset check (G5).
+## its time; both fly level 2 with the run's level seed, its depth and the shaft's
+## robot scale (#2933), and the bot on the ship it flew before. Screenshots are
+## skipped on a headless display; how the shared panel reads to the joiner stays
+## a headset check (G5).
 
 const CHECK: String = "coop_run"
 const SHIP_CHECK: GDScript = preload("res://acceptance/checks/fitting_ship_check.gd")
@@ -89,6 +89,10 @@ static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, choice: S
 	if pair.host.level_seed != seed or pair.bot.level_seed != seed or pair.bot.level_index != 1:
 		return [AcceptanceReport.RESULT_FAIL, "level 2 flies seed %d on the host and %d on the bot, the run's is %d" % [
 			pair.host.level_seed, pair.bot.level_seed, seed]]
+	measurements["level_two_source"] = pair.host.level_path()
+	if pair.host.level_path() != team.level_source() or pair.bot.level_path() != team.level_source():
+		return [AcceptanceReport.RESULT_FAIL, "level 2 is %s on the host and %s on the bot, the shaft's is %s" % [
+			pair.host.level_path(), pair.bot.level_path(), team.level_source()]]
 	if pair.bot.coop.client.own_ship != 1:
 		return [AcceptanceReport.RESULT_FAIL, "the bot flies ship %d on level 2" % pair.bot.coop.client.own_ship]
 	if not choice.naming():
