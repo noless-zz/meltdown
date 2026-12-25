@@ -54,7 +54,7 @@ static func fills(drawing: Dictionary) -> bool:
 
 
 ## Has board `view` draw `drawing`, its figures laid on the template's
-## picture side first when it is the crew's; `HubFittingPicture.draw` calls it.
+## picture side first when it is the crew's; `HubStationDraw.draw` calls it.
 static func draw(view: HubBoardView, drawing: Dictionary, shown: Array[Dictionary], first: int, face: Vector2,
 		screen: Dictionary, icons: HubIcons) -> void:
 	var picture: HubCrewPicture = of(view)
@@ -75,8 +75,9 @@ static func of(view: HubBoardView) -> HubCrewPicture:
 func plan(drawing: Dictionary, face: Vector2) -> Dictionary:
 	var items: Array = drawing["items"]
 	var gap: float = _look["gap_m"]
-	var left: float = float(_template["picture_left_m"]) + float(_look["side_margin_m"])
-	var right: float = float(_template["picture_right_m"]) - float(_look["side_margin_m"])
+	var whole: bool = bool(drawing.get("whole_face", false))  # No card to leave room for (#3065).
+	var left: float = (-face.x * 0.5 if whole else float(_template["picture_left_m"])) + float(_look["side_margin_m"])
+	var right: float = (face.x * 0.5 if whole else float(_template["picture_right_m"])) - float(_look["side_margin_m"])
 	var top: float = face.y * 0.5 - float(_look["top_margin_m"])
 	var bottom: float = -face.y * 0.5 + float(_look["bottom_margin_m"])
 	var columns: int = clampi(int(_look["columns"]), 1, items.size())

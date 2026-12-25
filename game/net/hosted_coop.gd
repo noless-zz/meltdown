@@ -8,13 +8,7 @@ extends RefCounted
 ## by remote headsets. The scene draws `sim()`, the player's predicted sim, and
 ## `others`, guessed with it and smoothed (`NetOthers`, #2964). Everything runs
 ## only when `tick` is called, once per local 60 Hz tick, so the work a hosting
-## headset does is measured in its frames.
-
-## A stuck connection fails `start` after this many waits of `WAIT_USEC`
-## (about five seconds) instead of hanging; counted, not timed, so the net
-## layer reads no clock (ARC-1).
-const CONNECT_WAITS: int = 25000
-const WAIT_USEC: int = 200
+## headset does is measured in its frames. `HostedCoopOpening` starts it (#3029).
 
 var host: NetHost = null
 var client: NetClient = null
@@ -50,8 +44,6 @@ var welcomed: Callable = func() -> void: pass
 var _ticks_run: int = 0
 ## A joiner takes the other ships once welcomed, in `tick`.
 var _others_due: bool = false
-## Microseconds waited in `start` not yet handed to the host as whole msec.
-var _waited_usec: int = 0
 
 
 ## Hosts `header`, a replay header with no ticks and one ship per player, on
@@ -60,31 +52,7 @@ var _waited_usec: int = 0
 ## head when given. Returns "" or why it could not start.
 func start(header: Replay, own_source: ShipInputSource, bot_sources: Array[ShipInputSource],
 		bot_heads: Array[Callable] = []) -> String:
-	if header == null or not header.frames.is_empty() or header.ship_count != bot_sources.size() + 1:
-		return "hosting needs a header with no ticks and one ship per player"
-	var host_sim: Sim = header.run()
-	var own_sim: Sim = header.run()
-	if host_sim == null or own_sim == null:
-		return "the level could not be built: %s" % header.run_error
-	host = NetHost.new(host_sim, "hosting")
-	if host.start() != OK:
-		return "the host could not open a port: %s" % host.error
-	_new_client(own_sim, own_source)
-	if client.connect_to(host.port) != OK:
-		return client.error
-	if not _wait(func() -> bool: return client.own_ship >= 0 or not client.refusal.is_empty()):
-		return "the player's own client was not welcomed: %s" % client.refusal
-	for index: int in bot_sources.size():
-		var bot: NetBot = NetBot.new(bot_sources[index], "bot-%d" % (index + 1))
-		if index < bot_heads.size():
-			bot.head_source = bot_heads[index]
-		if bot.connect_to(host.port) != OK:
-			return bot.error
-		bots.append(bot)
-	if not _wait(func() -> bool: return host.started):
-		return "only %d of %d players joined" % [host.client_count(), header.ship_count]
-	others.take(client.sim, client.own_ship, client.heads)
-	return ""
+	return HostedCoopOpening.new(self, _poll).start(header, own_source, bot_sources, bot_heads)
 
 
 ## Hosts `header` for players on other headsets (#2297 part 4): the host
@@ -96,18 +64,7 @@ func start(header: Replay, own_source: ShipInputSource, bot_sources: Array[ShipI
 ## Returns "" or why not.
 func open(header: Replay, own_source: ShipInputSource, listen_address: String = "*",
 		listen_port: int = 0, before: HostedCoop = null) -> String:
-	if header == null or not header.frames.is_empty():
-		return "hosting needs a header with no ticks"
-	var host_sim: Sim = header.run()
-	if host_sim == null:
-		return "the level could not be built: %s" % header.run_error
-	host = NetHost.new(host_sim, "hosting")
-	if host.start(listen_port, listen_address) != OK:
-		return "the host could not open a port: %s" % host.error
-	if before != null:
-		host.door.keep_seats(before.host.slots)
-		take_ship(0, host.slots.token(0))
-	return _connect_own(header, own_source, "127.0.0.1", host.port)
+	return HostedCoopOpening.new(self, _poll).open(header, own_source, listen_address, listen_port, before)
 
 
 ## Before `open` or `join` in a run's next level: this player's client takes
@@ -123,9 +80,10 @@ func take_ship(ship: int, token: int) -> void:
 ## the host welcomes them to. Waits for nothing: `tick` stalls until the
 ## welcome, and `join_problem` says if none came. Returns "" or why not.
 func join(header: Replay, own_source: ShipInputSource, address: String, port: int) -> String:
-	if header == null or not header.frames.is_empty():
-		return "joining needs a header with no ticks"
-	return _connect_own(header, own_source, address, port, false)
+	var problem: String = HostedCoopOpening.new(self, _poll).join(header, own_source, address, port)
+	if problem.is_empty():
+		_others_due = true
+	return problem
 
 
 ## Why a joiner was not let in: refused, or the game gone before the welcome; "" otherwise.
@@ -253,48 +211,3 @@ func _poll(elapsed_msec: int = 0) -> void:
 	if client != null:
 		# A relay's cuts are in its own connections (#3005).
 		client.poll(elapsed_msec if host == null and relay == null else 0)
-
-
-func _connect_own(header: Replay, own_source: ShipInputSource, address: String, port: int,
-		wait: bool = true) -> String:
-	var own_sim: Sim = header.run()
-	if own_sim == null:
-		return "the level could not be built: %s" % header.run_error
-	_new_client(own_sim, own_source)
-	if client.connect_to(port, address) != OK:
-		return client.error
-	if not wait:
-		_others_due = true
-		return ""
-	if not _wait(func() -> bool: return client.own_ship >= 0 or not client.refusal.is_empty() \
-			or client.disconnected):
-		return "no answer from the game at %s:%d" % [address, port]
-	if client.own_ship < 0:
-		return "the game did not let this player in: %s" % client.refusal
-	others.take(client.sim, client.own_ship, client.heads)
-	return ""
-
-
-## The player's own client, its input behind `away`, taking back a dropped
-## ship when `rejoin_ship` is set (#2393).
-func _new_client(own_sim: Sim, own_source: ShipInputSource) -> void:
-	away = HeadsetAway.new(own_source, true)
-	client = NetClient.new(own_sim, away, "hosting")
-	client.heads.away_source = func() -> bool: return away.away
-	client.enable_prediction()
-	if rejoin_ship >= 0:
-		client.rejoin_as(rejoin_ship, rejoin_token, not next_level)
-	if next_level:
-		client.heads.expect_all(own_sim.ships.size())
-	others.follow(client)
-
-
-func _wait(done: Callable) -> bool:
-	for wait: int in CONNECT_WAITS:
-		if done.call():
-			return true
-		_poll(_waited_usec / 1000)
-		_waited_usec %= 1000
-		OS.delay_usec(WAIT_USEC)
-		_waited_usec += WAIT_USEC
-	return done.call()

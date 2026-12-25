@@ -42,6 +42,7 @@ func test_every_word_reads_from_the_seat() -> String:
 func test_a_small_font_fails_the_size_floor() -> String:
 	var look: Dictionary = HubScreenLook.load_file().duplicate()
 	look["row_font_size"] = 16.0
+	look["focus_forward_m"] = HubPlaces.SCREEN_FORWARD_M  # As at the places.
 	var room: HubRoom = HubRoom.new()
 	var stations: HubStations = HubStations.new(room, HubPanelLook.load_file(), look)
 	room.add_child(stations)
@@ -52,6 +53,8 @@ func test_a_small_font_fails_the_size_floor() -> String:
 	# the Crew Quarters' opening line is at the rows' size (#2530).
 	STATIONS_TEST._use(stations, "crew")
 	stations.advance(HubStations.SETTLE_SECONDS)
+	var places: HubPlaces = HubPlaces.load_for(room.spec)
+	room.pilot_eye = places.eye(places.index_of("crew"))  # Its board is read from its own place (#3065).
 	var worst: Dictionary = {"deg": INF, "px": INF, "contrast": INF, "text": "", "where": ""}
 	var problem: String = CHECK.judge_view(room, stations, look, "crew", worst)
 	room.free()
@@ -127,10 +130,10 @@ func test_wrapped_lines_stay_on_the_face_with_the_selection() -> String:
 			# A filled picture says the selection on its card in the station template's
 			# card box: the bay's (#1555, #1649), the Workbench's (#1556, #1647) and
 			# the Crew Quarters' (#1557).
-			var picture: HubFittingPicture = HubFittingPicture.of(stations.view(id))
+			var picked: HubItemCardView = HubStationList.card_of(stations.view(id))
 			var tree: HubTreeView = stations.tree_view(id)
 			var crew: HubCrewPicture = HubCrewPicture.of(stations.board_view(id))
-			var captioned: bool = (picture != null and picture.filled and not picture.card.words().is_empty()) \
+			var captioned: bool = (picked != null and not picked.words().is_empty()) \
 				or (tree != null and tree.picture.visible and not tree.picture.card.words().is_empty()) \
 				or (crew != null and crew.filled and not crew.card.words().is_empty())
 			if result == "" and hub.selected_line() > 0 and not captioned and not shown.any(func(line: String) -> bool:

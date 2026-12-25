@@ -9,7 +9,7 @@ extends RefCounted
 ##      "checks": ["no_script_errors", "tavern_story_point"]}
 ##
 ## and the same with `tavern_story_walk` on preset 3. The first stands at the
-## Crew station's place, the one preset 1 hops to at the tavern's doorway, and
+## Crew station's place, the one preset 1 hops to inside the tavern, and
 ## points the aiming hand at a miner; the second walks in with the sticks and
 ## stops by one, the hand pointing at nothing. Each must show that miner's story
 ## and no other words, at #1359's least letters, and the view must stay where
@@ -24,6 +24,7 @@ const PROFILE_FILE: String = "user://meltdown_acceptance_tavern_story_profile.js
 const FITTING_FILE: String = "user://meltdown_acceptance_tavern_story_fitting.json"
 const WALK: GDScript = preload("res://acceptance/checks/base_walk_check.gd")
 const LAYOUT_CHECK: GDScript = preload("res://acceptance/checks/base_layout_check.gd")
+const HOPS: GDScript = preload("res://acceptance/checks/base_hops_check.gd")
 const PLACE: String = "crew"
 ## The way in (plan), ending an arm's length from a miner at a table, and the way off.
 const DOORWAY: Vector2 = Vector2(-3.55, 0.65)
@@ -54,11 +55,15 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	return AcceptanceDrawnBase.judge(check, runner, measurements)
 
 
-## Points from the doorway's place at the first miner who can be pointed at from there.
+## Hops to the place in the tavern and points from there at the first miner who can be pointed at from there.
 static func _point(base: AcceptanceDrawnBase) -> String:
 	var hub: HubWiring = base.hub
 	if hub.stories == null or hub.hop == null:
 		return "the base tells no stories"
+	for i: int in hub.stations.ids.size():
+		var hopped: String = "" if hub.stations.highlighted_id() == PLACE else HOPS._hop_right(base.runner.main, hub)
+		if hopped != "":
+			return hopped
 	if hub.hop.walking or hub.stations.highlighted_id() != PLACE:
 		return "the pilot stands at %s, walking %s, not at the fixed place %s" % [hub.stations.highlighted_id(), hub.hop.walking, PLACE]
 	var eye: Vector3 = hub.room.pilot_eye.origin
@@ -69,7 +74,7 @@ static func _point(base: AcceptanceDrawnBase) -> String:
 		if hub.stories.finder.pointed(hand, -aim.basis.z, eye, HubStoryLook.load_file().point_reach_m) == i:
 			AimHand.script_pose(hub.aiming.rig, hub.aiming.hand(), hub.room.transform * aim, true)
 			return _rest(base, i)
-	return "no miner can be pointed at from the doorway's place"
+	return "no miner can be pointed at from the place in the tavern"
 
 
 static func _walk_up(base: AcceptanceDrawnBase) -> String:

@@ -1,19 +1,20 @@
 class_name HubFitBay
 extends RefCounted
 
-## The Fitting Bay station as a ship with slots (#1366, CRF-4, CRF-5, CMB-1,
-## CRW-2): fitting is two choices, never one long list. First the pilot picks a
-## slot, on the drawn ship by pointing or with the stick; then one of the items
-## that fit it, each shown with its icon and a one-line name, with the before
-## and after under the highlighted one (#1357). One item, one slot (#1336): an
-## item fitted elsewhere is offered as a move.
+## The Fitting Bay's rows (#1366, #3039, CRF-4, CRF-5, CMB-1, CRW-2): fitting is
+## two choices, never one long list, and both are made on the ship itself. First
+## the pilot picks a slot, by pointing at its pin on the ship or with the stick;
+## then one of the items that fit it, which float round the pin
+## (`HubFitOptions`). The card beside the ship says the one pointed at, with the
+## before and after (#1357). The owner: "Fitting is via ship it self on the pins
+## able to choose".
 ##
-## These are rows for `HubText`, so the stick, the A press and the window of at
-## most `max_rows_visible` rows work as on every other station, and pressing
-## goes through the same `HubModel.fit`, `move` and `strip` as the flat panel's
-## Fitting Bay page (ARC-3, MP-2). Only the station shows the bay; the flat
-## panel keeps `HubFitRows`. The drawing is described here as data, with icons
-## named by group and id (`xr/hub_icons.gd` keys), so `xr/` only draws it.
+## These are rows for `HubText`, so the stick, the A press and the aim work as on
+## every other station, and pressing goes through the same `HubModel.fit`, `move`
+## and `strip` as the flat panel's Fitting Bay page (ARC-3, MP-2). Only the
+## station shows the bay; the flat panel keeps `HubFitRows`. What is shown is
+## described here as data, with icons named by group and id
+## (`xr/hub_icons.gd` keys), so `xr/` only draws it.
 
 ## The station that shows the bay (`HubStationPages.STATIONS`).
 const STATION: String = "fit"
@@ -56,16 +57,6 @@ static func slot_of(model: HubModel, slot: String) -> Dictionary:
 	return {}
 
 
-## The icon of what `slot` (a `fit_slots` row) holds: {"group", "id"}, or {}
-## for an empty mark (nothing fitted, or a part slot at stock).
-static func slot_icon(model: HubModel, slot: Dictionary) -> Dictionary:
-	if slot["upgrade"] != "":
-		return upgrade_icon(model, slot["upgrade"])
-	if slot["part"] != "":
-		return {"group": "weapon", "id": slot["part"]}
-	return {}
-
-
 ## The icon of upgrade `id`: its weapon or module by what it grants, a ship
 ## part by its family; {} for an id the tree does not know.
 static func upgrade_icon(model: HubModel, id: String) -> Dictionary:
@@ -78,45 +69,24 @@ static func upgrade_icon(model: HubModel, id: String) -> Dictionary:
 	return {"group": group, "id": upgrade.kind if group == "part_family" else upgrade.grants}
 
 
-## What the station draws, for `rows` (its current rows) with `selected` the
-## index of the selected one: {} when the hub file draws no ship. Otherwise
-## {"choosing": bool, "outline": [Vector2], "center_y_m", "slot_size_m",
-## "hull_color", "slots": [{"slot", "at", "icon", "selected"}] for each slot
-## the file places, "row_icons": one icon ({} for none) per row, and "board":
-## the summary's or a mount's bars (`HubFitBoard.drawing`, #1385) or {}}; with
-## a board, "text_floor_m" too, so the words stay above it. While the pilot
-## picks a slot, "caption" is the selected slot's card (`HubFitCaption.card`,
-## #1555, #1649), {} when the stick is on no slot. While it chooses an item,
-## the list keeps to the station template's picture side ("on_template") and
-## "card" is the highlighted item's (`HubFitCaption.item_card`, #1669).
+## What the card beside the ship shows, for `rows` (the bay's current rows) with
+## `selected` the index of the selected one: {"choosing": bool, "on_template":
+## true, "quiet_rows": bool, "card": the selected pin's (`HubFitCaption.card`,
+## #1555, #1649) or, once a pin is chosen, the item's pointed at
+## (`HubFitCaption.item_card`, #1669), {} for a row that is neither, "board": the
+## ship's numbers or what the item would change (`HubFitBoard.drawing`, #1385) or
+## {}}; with a board, "text_floor_m" too. The rows are quiet, so not written,
+## while the card says them: the pins and what fits them are on the ship itself
+## (`HubFitMounts`, `HubFitOptions`), and no list repeats them.
 static func drawing(model: HubModel, chosen: String, rows: Array[Dictionary], selected: int) -> Dictionary:
-	var layout: HubFitLayout = model.config.fit_layout
-	if not layout.has_ship():
-		return {}
-	var picked: String = chosen
-	if picked == "" and selected >= 0 and selected < rows.size():
-		picked = str(rows[selected].get("slot", ""))
-	var slots: Array[Dictionary] = []
-	for slot: Dictionary in model.fit_slots():
-		var at: Variant = layout.position_of(slot["kind"], slot["index"])
-		if at == null:
-			continue
-		slots.append({"slot": slot["slot"], "at": at, "icon": slot_icon(model, slot), "selected": slot["slot"] == picked})
-	var icons: Array[Dictionary] = []
-	for entry: Dictionary in rows:
-		var action: Dictionary = entry["action"]
-		var shows: bool = chosen != "" and str(action.get("id", "")) != ""
-		icons.append(upgrade_icon(model, action["id"]) if shows else {})
+	var row: Dictionary = rows[selected] if selected >= 0 and selected < rows.size() else {}
+	var card: Dictionary = HubFitCaption.card(model, str(row.get("slot", ""))) if chosen == "" \
+		else HubFitCaption.item_card(model, chosen, row.get("action", {}), str(row.get("text", "")))
 	var board: Dictionary = HubFitBoard.drawing(model, chosen, rows, selected)
-	var out: Dictionary = {"choosing": chosen != "", "outline": layout.outline, "center_y_m": layout.center_y_m,
-		"slot_size_m": layout.slot_size_m, "hull_color": layout.hull_color, "slots": slots, "row_icons": icons,
-		"board": board, "caption": HubFitCaption.card(model, picked) if chosen == "" else {}}
+	var out: Dictionary = {"choosing": chosen != "", "on_template": true, "quiet_rows": not card.is_empty(),
+		"card": card, "board": board}
 	if not board.is_empty():
 		out["text_floor_m"] = board["text_floor_m"]
-	if chosen != "":
-		var row: Dictionary = rows[selected] if selected >= 0 and selected < rows.size() else {}
-		out["on_template"] = true
-		out["card"] = HubFitCaption.item_card(model, chosen, row.get("action", {}), str(row.get("text", "")))
 	return out
 
 
@@ -130,17 +100,3 @@ static func selectable_index(rows: Array[Dictionary], slot: String) -> int:
 			return index
 		index += 1
 	return -1
-
-
-## The slot drawn nearest `at` (a point on the drawing, metres from its
-## origin) within the file's pick radius, or "".
-static func slot_at(model: HubModel, at: Vector2) -> String:
-	var layout: HubFitLayout = model.config.fit_layout
-	var best: String = ""
-	var best_miss: float = layout.pick_radius_m
-	for slot: Dictionary in model.fit_slots():
-		var spot: Variant = layout.position_of(slot["kind"], slot["index"])
-		if spot != null and (spot as Vector2).distance_to(at) <= best_miss:
-			best = slot["slot"]
-			best_miss = (spot as Vector2).distance_to(at)
-	return best

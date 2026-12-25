@@ -1,7 +1,7 @@
 extends RefCounted
 
-## The `fitting_look` check (#1555, CRW-2, GFX-2, DEV-1, decision record 0005):
-## the Fitting Bay's picture fills its screen. In `suites/m6/base.json`:
+## The `fitting_look` check (#1555, #3039, CRW-2, GFX-2, DEV-1, decision record
+## 0005): how fitting on the ship reads. In `suites/m6/base.json`:
 ##
 ##     {"id": "fitting_look", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
 ##      "profile": "res://acceptance/fittings/craft_and_fit_profile.json",
@@ -9,23 +9,16 @@ extends RefCounted
 ##
 ## After the replay the hub opens on the run with the profile and fitting in
 ## scratch files, as `fitting_ship_check.gd` does. Scripted stick and A presses
-## build the first weapon the Workbench offers, take the Fitting Bay into use
-## and mount the weapon in Primary 1. With the bay settled forward the ship
-## must fill the station template's picture side (#1649): the drawing's share
-## of it at least the look file's `min_picture_share`, the card's lines no
-## taller than the icon they describe, the card's four rows in order inside
-## the template's card box with the weapon's name first, no row of words on
-## the screen and no other words on the picture, each slot's icon at least
-## `min_icon_deg` and each slot's pick target the template's `min_target_deg`
-## from the seat. Before the mount, with the slot chosen and the weapon's row
-## highlighted, the item list must keep to the template's picture side with
-## the weapon's card in the card box and every row and strip at least
-## `min_target_deg` from the seat (#1669, `HubListMeasure`). The bay is
-## photographed after a few drawn frames (#2717): the screen, its title and the
-## card's words must not be one flat colour in the picture
-## (`AcceptanceStationShot`); a headless display takes and judges none.
-## Whether the picture reads well, and as one design with the Workbench, stays
-## a headset check.
+## build the first weapon the Workbench offers, take the Fitting Bay into use,
+## choose Primary 1 and mount the weapon there. With the pin chosen the weapon
+## must float at it, ringed and named, each choice's pick target at least the
+## station template's `min_target_deg` from the bay's place, and the card beside
+## the ship must say the weapon. Mounted, the card must say what the pin holds
+## beside the ship's numbers: its rows in order inside the template's card box
+## (#1649) and no list written. The bay is photographed after a few drawn frames
+## (#2717): the card, its title and its words must not be one flat colour in the
+## picture (`AcceptanceStationShot`); a headless display takes and judges none.
+## Whether fitting on the ship reads well stays a headset check.
 ##
 ## Then the confirm and back cues (#1663): in right- and left-handed mode both
 ## stand in the template's one cue place, naming A and then X
@@ -55,7 +48,7 @@ static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements
 	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
 
 
-## The weapon built and mounted, and the bay's filled screen measured.
+## The weapon built and mounted, and what the pilot sees measured on the way.
 static func _look(base: AcceptanceDrawnBase) -> String:
 	var main: Node = base.runner.main
 	var hub: HubWiring = base.hub
@@ -68,46 +61,25 @@ static func _look(base: AcceptanceDrawnBase) -> String:
 		return AcceptanceCraftAndFitCheck.no_row(hub, weapon if weapon != "" else "a weapon from the profile's bank")
 	if not AcceptanceCraftAndFitCheck.choose_station(main, hub, HubFitBay.STATION):
 		return "the stick and A did not take the Fitting Bay into use"
-	var fit: Dictionary = {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}
 	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubFitBay.ACTION_SLOT, "slot": SLOT}):
 		return "the stick and A did not choose %s" % SLOT
-	var listed: String = _list(main, hub, fit, model.tree.get_upgrade(weapon).display_name, measurements)
-	if listed != "":
-		return listed
-	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, fit):
-		return "the stick and A did not mount %s in %s" % [weapon, SLOT]
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
-	var view: HubFittingView = hub.stations.view(HubFitBay.STATION)
-	var picture: HubFittingPicture = HubFittingPicture.of(view)
-	if picture == null:
-		return "the Fitting Bay has no picture"
-	measurements["picture_share"] = snappedf(picture.picture_share, 0.001)
-	measurements["min_picture_share"] = picture.min_picture_share()
-	measurements["hull_share"] = snappedf(picture.hull_share, 0.001)
-	measurements["icon_m"] = picture.icon_m
-	measurements["card"] = picture.card.words()
-	measurements["card_rows"] = picture.card.rows().map(func(row: Dictionary) -> String: return row["kind"])
-	measurements["card_line_m"] = snappedf(picture.card.line_m(), 0.0001)
-	var problem: String = screen_problem(hub.stations, view, model.tree.get_upgrade(weapon).display_name)
-	if problem == "":
-		var seen: Dictionary = icon_view(view, hub.room)
-		measurements["icon_deg"] = snappedf(seen["deg"], 0.01)
-		if float(seen["deg"]) < float(seen["min_deg"]):
-			problem = "a slot icon is %.2f° from the seat, the look file asks %.2f°" % [seen["deg"], seen["min_deg"]]
-	if problem == "":
-		var target: float = target_deg(view, hub.room, model.config.fit_layout.pick_radius_m * 2.0)
-		var wanted: float = HubStationTemplate.load_file()["min_target_deg"]
-		measurements["target_deg"] = snappedf(target, 0.01)
-		if target < wanted:
-			problem = "a slot's pick target is %.2f° from the seat, the template asks %.2f°" % [target, wanted]
+	var named: String = model.tree.get_upgrade(weapon).display_name
+	var problem: String = choices_problem(hub.room, hub.stations, weapon, named, measurements)
 	if problem != "":
 		return problem
-	var cues: String = AcceptanceStationCuesLook.problem(main, hub.stations, HubFitBay.STATION, measurements)  # #1663, both hands.
-	if cues != "":
-		return cues
-	base.summary = "the ship covers %.2f of the picture side (at least %.2f asked), card %s" % [
-		picture.picture_share, picture.min_picture_share(), picture.card.words()]
-	return ""
+	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}):
+		return "the stick and A did not mount %s in %s" % [weapon, SLOT]
+	hub.stations.advance(HubStations.SETTLE_SECONDS)
+	problem = screen_problem(hub.stations, named)
+	var card: HubItemCardView = HubStationList.card_of(hub.stations.view(HubFitBay.STATION))
+	measurements["card"] = card.words() if card != null else []
+	measurements["bars"] = hub.stations.view(HubFitBay.STATION).board.fills.size()
+	if problem == "":
+		problem = AcceptanceStationCuesLook.problem(main, hub.stations, HubFitBay.STATION, measurements)  # #1663, both hands.
+	if problem == "":
+		base.summary = "%s floated at %s, mounted, card %s" % [weapon, SLOT, measurements["card"]]
+	return problem
 
 
 ## Photographs the bay's picture; the problem with the picture, or "".
@@ -115,82 +87,52 @@ static func _shoot(base: AcceptanceDrawnBase, step_id: String) -> String:
 	return AcceptanceStationShot.shoot(base, SHOT_FOLDER, "%s_picture.png" % step_id, HubFitBay.STATION, "ship")
 
 
-## What is wrong with the item list once the stick is on row `want`, or "":
-## the list off the template's picture side, a card not naming `named`, or a
-## row or strip under the template's `min_target_deg` with the bay settled forward.
-static func _list(main: Node, hub: HubWiring, want: Dictionary, named: String, measurements: Dictionary) -> String:
-	for i: int in AcceptanceCraftAndFitCheck.MAX_MOVES:
-		if hub.text.selected() == want:
-			break
-		AcceptanceCraftAndFitCheck._tap(main, {}, AcceptanceCraftAndFitCheck.STICK_DOWN)
-	if hub.text.selected() != want:
-		return "the item list has no row doing %s" % want
-	hub.stations.advance(HubStations.SETTLE_SECONDS)
-	var screen: HubStationScreen = hub.stations.screen(HubFitBay.STATION)
-	var view: HubFittingView = hub.stations.view(HubFitBay.STATION)
-	var template: Dictionary = HubStationTemplate.load_file()
-	var problem: String = HubListMeasure.problem(screen, view, template)
+## What is wrong with what floats at the pin chosen, or "": no choice for `item`,
+## it not the one ringed and named `named`, a card that says another, or a pick
+## target under the template's `min_target_deg` from the bay's place.
+static func choices_problem(room: HubRoom, stations: HubStations, item: String, named: String,
+		measurements: Dictionary) -> String:
+	var choices: HubFitFloat = HubFitFloat.of(room)
+	if choices == null or not choices.visible or not choices.spots.has(item):
+		return "%s does not float at the pin chosen" % item
+	var words: Array[String] = HubStationList.card_of(stations.view(HubFitBay.STATION)).words()
+	var target: float = target_deg(room, HubFitFloat.PICK_M * 2.0)
+	var wanted: float = HubStationTemplate.load_file()["min_target_deg"]
+	measurements["choices"] = choices.spots.size()
+	measurements["choice_card"] = words
+	measurements["target_deg"] = snappedf(target, 0.01)
+	if choices.selected != item or choices.name_shown() != named:
+		return "\"%s\" is ringed and named \"%s\", not %s" % [choices.selected, choices.name_shown(), named]
+	if words.is_empty() or words[0] != named:
+		return "the card reads %s, the choice is %s" % [words, named]
+	return "" if target >= wanted else "a choice's pick target is %.2f° from the bay, the template asks %.2f°" % [target, wanted]
+
+
+## What is wrong with the card beside the ship while a pin is picked, or "": no
+## numbers of the ship, the card's rows out of order or of the template's box or
+## not saying `named` first, or a list of words beside its title.
+static func screen_problem(stations: HubStations, named: String) -> String:
+	var view: HubFittingView = stations.view(HubFitBay.STATION)
+	if view == null or not view.visible or not view.board.visible:
+		return "the card beside the ship shows no numbers"
 	var card: HubItemCardView = HubStationList.card_of(view)
-	if problem == "" and card.words()[0] != named:
-		problem = "the item list's card reads %s, the row offers %s" % [card.words(), named]
-	var target: float = HubListMeasure.least_target_deg(screen, view, hub.room)
-	measurements["list_card"] = card.words() if card != null else []
-	measurements["list_target_deg"] = snappedf(target, 0.01)
-	if problem == "" and target < float(template["min_target_deg"]):
-		problem = "a row of the item list is %.2f° from the seat, the template asks %.2f°" % [target, template["min_target_deg"]]
-	return "item list: " + problem if problem != "" else ""
-
-
-## What is wrong with the bay's filled screen, or "": the picture's own
-## measures (`HubFittingPicture.problem`), the card's four rows in order inside
-## the template's box with `named` first, no row of words on the screen beside
-## its title and no words on the view outside the card.
-static func screen_problem(stations: HubStations, view: HubFittingView, named: String) -> String:
-	var picture: HubFittingPicture = HubFittingPicture.of(view)
-	if view == null or picture == null or not view.visible or not view.ship.visible:
-		return "the Fitting Bay draws no ship"
-	var problem: String = picture.problem()
+	var problem: String = HubListMeasure.card_problem(card, HubStationTemplate.load_file())
 	if problem != "":
 		return problem
-	var card: HubItemCardView = picture.card
-	var kinds: Array[String] = []
-	for row: Dictionary in card.rows():
-		kinds.append(row["kind"])
-	if kinds != HubItemCardView.ROWS:
-		return "the card's rows are %s, not %s" % [kinds, HubItemCardView.ROWS]
-	var box: Rect2 = HubStationTemplate.card_rect(HubStationTemplate.load_file()).grow(0.0001)
-	for row: Dictionary in card.rows():
-		if float(row["top"]) > box.end.y or float(row["bottom"]) < box.position.y:
-			return "the card's %s row leaves the template's card box" % row["kind"]
-	var lines: Array[String] = card.words()
-	if lines.is_empty() or lines[0] != named:
-		return "the card reads %s, the selected slot holds %s" % [lines, named]
-	if stations.texts().size() != 1:
-		return "the screen still shows rows of words: %s" % [stations.texts()]
-	for found: Node in view.find_children("*", "Label3D", true, false):
-		var label: Label3D = found as Label3D
-		if HubScreenMeasure.shown_under(label, view) and label.text.strip_edges() != "" and not card.is_ancestor_of(label):
-			return "\"%s\" is written on the picture outside the card" % label.text
-	return ""
+	if card.words().is_empty() or card.words()[0] != named:
+		return "the card reads %s, the pin holds %s" % [card.words(), named]
+	return "" if stations.texts().size() == 1 else "a list is written beside the ship: %s" % [stations.texts()]
 
 
-## How large the smallest slot icon is from `seat`'s origin: {"deg", "min_deg"}.
-static func icon_view(view: HubFittingView, seat: Node) -> Dictionary:
-	var picture: HubFittingPicture = HubFittingPicture.of(view)
+## The least angle a pick target `across` metres wide round a shown choice takes
+## up from the bay's place in `room`; INF with none shown.
+static func target_deg(room: HubRoom, across: float) -> float:
+	var mounts: HubShipMounts = HubShipMounts.of(room)
+	var choices: HubFitFloat = HubFitFloat.of(room)
 	var least: float = INF
-	for slot: String in view.slot_nodes:
-		var at: Transform3D = HubScreenMeasure.from_seat(view.slot_nodes[slot], seat)
-		var across: float = (view.slot_nodes[slot].get_child(0) as HubIcon).size_m * at.basis.get_scale().y
-		least = minf(least, HubScreenMeasure.angle_deg(across, at.origin.length()))
-	return {"deg": least, "min_deg": picture.min_icon_deg()}
-
-
-## The angle the smallest slot's pick target, `across` metres in the ship's
-## own drawing (`HubFitBay.slot_at` measures there), subtends from `seat`'s origin.
-static func target_deg(view: HubFittingView, seat: Node, across: float) -> float:
-	var ship: Vector3 = HubScreenMeasure.in_space_of(view.ship, seat).basis.get_scale()
-	var least: float = INF
-	for slot: String in view.slot_nodes:
-		var at: Vector3 = HubScreenMeasure.from_seat(view.slot_nodes[slot], seat).origin
-		least = minf(least, HubScreenMeasure.angle_deg(across * minf(ship.x, ship.y), at.length()))
+	if choices == null or mounts.bay_eye == null:
+		return least
+	var eye: Vector3 = HubScreenMeasure.in_space_of(mounts, room) * (mounts.bay_eye as Vector3)
+	for key: String in choices.spots:
+		least = minf(least, HubScreenMeasure.angle_deg(across, eye.distance_to(choices.at(key, room))))
 	return least

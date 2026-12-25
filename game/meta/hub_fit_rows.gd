@@ -4,8 +4,10 @@ extends RefCounted
 ## The Fitting Bay page's rows (CRF-4, CRW-2, RUN-8), kept apart from
 ## `HubText` so each file stays small. Each slot with what it holds, the
 ## crafted upgrades of its kind it could take, and a row to empty a fitted
-## slot. One crafted upgrade is one item (#1336): one fitted nowhere is offered
-## as a mount, one fitted in another slot as a move that names where it is now.
+## slot. A gun is offered as a mount even while the other slot of its kind holds
+## it (decision record 0022). Any other crafted upgrade is one item (#1336): one
+## fitted nowhere is offered as a mount, one fitted in another slot as a move
+## that names where it is now.
 ## Under a mount or move, while it is selected, the attributes it would change
 ## as before and after (#1357). Then one row strips the whole ship to stock
 ## and the ship summary follows (#1357).
@@ -95,12 +97,12 @@ static func strip_rows(model: HubModel) -> Array[Dictionary]:
 	return [HubRows.noted(HubRows.acting(words.row("strip_row"), {"action": HubText.ACTION_STRIP}), words.row("strip_note"))]
 
 
-## The row offering upgrade `id` for `slot`: a mount, or a move whose note
-## says where it is now.
+## The row offering upgrade `id` for `slot`: a mount, or, for what is one item,
+## a move whose note says where it is now.
 static func _option(model: HubModel, slot: String, id: String) -> Dictionary:
 	var words: HubWords = model.config.words
 	var now: String = model.fitting.slot_of(id)
-	if now == "":
+	if now == "" or FittingSlots.may_double(FittingSlots.kind_of(slot)):
 		return HubRows.acting(words.row("fit_option_row", {"name": _name(model, id)}), {"action": HubText.ACTION_FIT, "slot": slot, "id": id})
 	return HubRows.noted(HubRows.acting(words.row("move_option_row", {"name": _name(model, id)}),
 		{"action": HubText.ACTION_MOVE, "slot": slot, "id": id}), words.row("move_note", {"from": words.named_slot(now)}))

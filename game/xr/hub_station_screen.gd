@@ -40,10 +40,13 @@ var _towards_eye: Vector3 = Vector3.BACK
 ## 0 at rest, 1 fully forward; `_focus_target` is where it is heading.
 var _focus: float = 0.0
 var _focus_target: float = 0.0
+var _free_standing: bool = false  # `stand_free`.
 ## Each row line shown: {"row": index into the rows last given, "y": its first line's middle}.
 var _shown: Array[Dictionary] = []
 ## No row goes below this, so a drawing under the rows keeps its part of the face (#1367).
 var text_floor_m: float = -INF
+## Whether it keeps the size it has in use (#3065: a board read in passing); set by `stay_open`.
+var stays_open: bool = false
 ## Where the rows and the reason stand across the face, left and right edges
 ## in metres: the whole face inside its margins, or a station template's
 ## picture side (`keep_rows_to`, #1669).
@@ -69,6 +72,25 @@ func _init(look: Dictionary, layers: int, screen: Dictionary = HubScreenLook.loa
 	_reason.modulate = screen["reason_color"]
 
 
+## Has the screen stand free with no console (#3039: the Fitting Bay's card): it
+## then shows only while it is the one the pilot would choose or the one in use.
+func stand_free(p_free: bool) -> void:
+	_free_standing = p_free
+	visible = not p_free
+
+
+func stay_open() -> void:
+	stays_open = true
+	_focus_target = 1.0
+	advance(float(_screen["focus_seconds"]))
+
+
+## Not in use but staying open: its title over what it holds, framed when `highlighted`.
+func show_at_rest(title: String, highlighted: bool) -> void:
+	show_rows(title, [], -1, "", "")
+	_frame.visible = highlighted
+
+
 ## Where the eye is in the parent's space, so the station in use comes straight at it.
 func set_eye(eye_in_parent: Vector3) -> void:
 	var to_eye: Vector3 = eye_in_parent - _rest
@@ -78,6 +100,7 @@ func set_eye(eye_in_parent: Vector3) -> void:
 
 ## The station not in use: its title alone, framed when `highlighted`.
 func show_title(title: String, highlighted: bool) -> void:
+	visible = highlighted or not _free_standing
 	HubScreenWords.put(_title, (_look["mark_text"] + title) if highlighted else title,
 		_screen["selected_color"] if highlighted else _screen["title_color"])
 	_title.font_size = int(_screen["title_font_size"])
@@ -88,7 +111,7 @@ func show_title(title: String, highlighted: bool) -> void:
 	_reason.visible = false
 	_shown.clear()
 	_frame.visible = highlighted
-	_focus_target = 0.0
+	_focus_target = 1.0 if stays_open else 0.0
 
 
 ## The station in use: `title`, the hub text's window of `rows` (#1300) with
@@ -98,6 +121,7 @@ func show_title(title: String, highlighted: bool) -> void:
 ## face, the ones furthest from the selected row are left off (#1359: fewer
 ## rows, not smaller words), so the selected row and its note always show.
 func show_rows(title: String, rows: Array[String], selected: int, note: String, reason: String) -> void:
+	visible = true
 	HubScreenWords.put(_title, title, _screen["title_color"])
 	_title.font_size = int(_screen["open_title_font_size"])
 	_title.position = Vector3(0.0, float(_screen["title_y_m"]), TEXT_LIFT_M)
@@ -153,23 +177,7 @@ func show_rows(title: String, rows: Array[String], selected: int, note: String, 
 ## together across the face. `show_rows` and `show_title` take it away again.
 func show_heading(text: String) -> void:
 	HubScreenWords.put(_heading, text, _screen["text_color"])
-	var font: Font = HubScreenWords.font()
-	var px: float = float(_screen["pixel_size"])
-	var title_w: float = width_m(_title.text, _title.font_size)
-	var gap: float = HubScreenWords.line_m(_screen)
-	var whole: float = title_w + gap + width_m(text, _heading.font_size)
-	var y: float = float(_screen["title_y_m"])
-	_title.position.x = -whole * 0.5 + title_w * 0.5
-	var title_base: float = font.get_descent(_title.font_size) - font.get_ascent(_title.font_size)
-	var line_base: float = font.get_descent(_heading.font_size) - font.get_ascent(_heading.font_size)
-	_heading.position = Vector3(whole * 0.5 - width_m(text, _heading.font_size) * 0.5,
-		y + (title_base - line_base) * 0.5 * px, TEXT_LIFT_M)
-
-
-## How wide `text` is on the face at `font_size`, metres.
-func width_m(text: String, font_size: int) -> float:
-	return HubScreenWords.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x \
-		* float(_screen["pixel_size"])
+	HubScreenWords.share_line(_title, _heading, _screen)
 
 
 ## Rows and the reason from now on wrap between `left` and `right` (metres

@@ -8,12 +8,17 @@ extends Node3D
 ## pods' `repair_reach`, turned to face the player, with a word above it. In a
 ## one-ship run, or with pods off, nothing shows.
 ##
-## It only reads the sim it is given and never writes to it. Co-op prediction
-## hands the view a fresh copy of the sim every tick (`ClientPrediction`), so
-## pods are matched by their owner's index, never by object; each ship leaves
-## at most one pod per level, so the index is enough. A pod's drawn place eases
-## toward its simulated one, so a 60 Hz tow does not judder at the headset's
-## rate. The look is `res://view/coop_pod_look.json` (`CoopPodLook`, ARC-4).
+## Which pods there are and who tows them come from the agreed game in co-op, so
+## no pod shows on a wrong guess (#3023, decision record 0021). The ships are drawn
+## ahead of that game, so a towed pod keeps the place it has beside the ship that
+## tows it, moved and turned to where that ship is drawn.
+##
+## It only reads the sim it is given and never writes to it. Pods are matched by
+## their owner's index, never by object, because a sim may be a fresh copy every
+## tick; each ship leaves at most one pod per level, so the index is enough. A
+## pod's drawn place eases toward its true one, so a 60 Hz tow does not
+## judder at the headset's rate. The look is `res://view/coop_pod_look.json`
+## (`CoopPodLook`, ARC-4).
 
 const NODE_NAME: String = "CoopPodView"
 ## How quickly a drawn pod catches up with its simulated place, per second.
@@ -71,8 +76,10 @@ func _init(look: Dictionary = CoopPodLook.load_file()) -> void:
 
 
 ## Shows `sim`'s pods, tows and repair point as seen from ship `own`; `delta`
-## eases the pods and blinks them.
-func show_pods(sim: Sim, own: int, delta: float) -> void:
+## eases the pods and blinks them. In co-op `sim` is the agreed game and
+## `drawn` each ship's pose as this frame draws it, by ship number; without it the
+## ships are where `sim` has them.
+func show_pods(sim: Sim, own: int, delta: float, drawn: Array[Transform3D] = []) -> void:
 	_time += delta
 	var on: bool = sim != null and sim.pods != null and sim.ships.size() >= 2
 	var live: Dictionary[int, bool] = {}
@@ -81,14 +88,14 @@ func show_pods(sim: Sim, own: int, delta: float) -> void:
 		_pod_material.emission_energy_multiplier = energy
 		for pod: EscapePod in sim.pods.pods:
 			live[pod.owner] = true
-			_show_pod(sim, pod, delta)
+			_show_pod(sim, pod, delta, drawn)
 	for index: int in _pods.keys():
 		if not live.has(index):
 			for node: Node3D in _pods[index]:
 				remove_child(node)
 				node.queue_free()
 			_pods.erase(index)
-	_show_repair(sim if on else null, own)
+	_show_repair(sim if on else null, own, drawn)
 	most_pods_shown = maxi(most_pods_shown, shown_pods())
 	tow_was_shown = tow_was_shown or tows_shown() > 0
 	repair_was_shown = repair_was_shown or repair_shown()
@@ -116,13 +123,30 @@ func pod_position(index: int) -> Vector3:
 	return (_pods[index][0] as Node3D).position if _pods.has(index) else Vector3.INF
 
 
-func _show_pod(sim: Sim, pod: EscapePod, delta: float) -> void:
+## Where ship `index` is drawn: its pose in `drawn`, or the one `sim` holds.
+static func _ship_pose(sim: Sim, index: int, drawn: Array[Transform3D]) -> Transform3D:
+	if index < drawn.size():
+		return drawn[index]
+	return Transform3D(sim.ships[index].orientation, sim.ships[index].position)
+
+
+## The place of `pod`, one of `sim`'s, towed by a ship drawn at `tower`: as far
+## from it and on the same side of it as in `sim`.
+static func _towed_place(sim: Sim, pod: EscapePod, tower: Transform3D) -> Vector3:
+	var ship: ShipState = sim.ships[pod.towed_by]
+	return tower.origin + tower.basis * (ship.orientation.inverse() * (pod.position - ship.position))
+
+
+func _show_pod(sim: Sim, pod: EscapePod, delta: float, drawn: Array[Transform3D]) -> void:
+	var towed: bool = pod.towed_by >= 0 and pod.towed_by < sim.ships.size()
+	var tower: Transform3D = _ship_pose(sim, pod.towed_by, drawn) if towed else Transform3D.IDENTITY
+	var place: Vector3 = _towed_place(sim, pod, tower) if towed else pod.position
 	if not _pods.has(pod.owner):
 		var body: MeshInstance3D = MeshInstance3D.new()
 		body.name = "Pod%d" % pod.owner
 		body.mesh = _pod_mesh
 		body.material_override = _pod_material
-		body.position = pod.position
+		body.position = place
 		var tow: MeshInstance3D = MeshInstance3D.new()
 		tow.name = "Tow%d" % pod.owner
 		tow.mesh = _tow_mesh
@@ -133,11 +157,11 @@ func _show_pod(sim: Sim, pod: EscapePod, delta: float) -> void:
 	var nodes: Array = _pods[pod.owner]
 	var body_node: Node3D = nodes[0]
 	var catch_up: float = 1.0 - exp(-EASE_PER_SECOND * delta) if delta > 0.0 else 1.0
-	body_node.position = body_node.position.lerp(pod.position, catch_up)
+	body_node.position = body_node.position.lerp(place, catch_up)
 	var tow_node: Node3D = nodes[1]
-	tow_node.visible = pod.towed_by >= 0 and pod.towed_by < sim.ships.size()
-	if tow_node.visible:
-		_span(tow_node, sim.ships[pod.towed_by].position, body_node.position)
+	tow_node.visible = towed
+	if towed:
+		_span(tow_node, tower.origin, body_node.position)
 
 
 ## Stretches the unit cylinder `node` from `from` to `to`.
@@ -151,7 +175,7 @@ static func _span(node: Node3D, from: Vector3, to: Vector3) -> void:
 	node.transform = Transform3D(turn * Basis.from_scale(Vector3(1.0, length, 1.0)), (from + to) * 0.5)
 
 
-func _show_repair(sim: Sim, own: int) -> void:
+func _show_repair(sim: Sim, own: int, drawn: Array[Transform3D]) -> void:
 	var point: Vector3 = sim.pods.repair_point if sim != null else Vector3.INF
 	var shown: bool = point.is_finite()
 	_repair.visible = shown
@@ -167,7 +191,8 @@ func _show_repair(sim: Sim, own: int) -> void:
 		ring.outer_radius = reach + half
 		ring.rings = 48
 		_repair.mesh = ring
-	var viewer: Vector3 = sim.ships[own].position if own >= 0 and own < sim.ships.size() else point + Vector3.BACK
+	var viewer: Vector3 = _ship_pose(sim, own, drawn).origin if own >= 0 and own < sim.ships.size() \
+			else point + Vector3.BACK
 	var facing: Vector3 = viewer - point
 	# A torus lies in the XZ plane; turn its axis (Y) toward the viewer so it reads as a ring.
 	var turn: Basis = Basis(Quaternion(Vector3.UP, facing.normalized())) if facing.length() > 0.01 else Basis.IDENTITY

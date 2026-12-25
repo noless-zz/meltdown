@@ -5,13 +5,13 @@ extends RefCounted
 ## owner: "Fitting can be actual work on the ship"). Every slot the bay lists,
 ## weapon, utility and part (shield, hull, engine; #2532), is a mount on the
 ## ship model in the room: at the bay the mounts are
-## marked, the slot selected on the station (by the stick, the aim on its
-## picture or the aim on a mount) is ringed on the ship, and every slot that
+## marked, the slot selected on the station (by the stick or the aim on a
+## mount) is ringed on the ship, and every slot that
 ## holds something shows a piece there, at the bay or not.
 ##
-## Pointing at a mount selects its slot's row, as pointing at the slot on the
-## station's picture does, so the A press, the list of what fits and the fit
-## itself all go through the same `HubFitBay` rows and `HubModel.fit` (MP-2).
+## Pointing at a mount selects its slot's row, so the A press, what fits it
+## (`HubFitOptions`) and the fit itself all go through the same `HubFitBay` rows
+## and `HubModel.fit` (MP-2).
 ## Where the mounts are on the ship is the ship look's data (`view/`, ARC-4);
 ## this file only names slots, so the hub never reads the view.
 
@@ -42,8 +42,8 @@ static func drawing(text: HubText) -> Dictionary:
 	return {"marked": at_bay, "pointable": at_bay and text.fit_slot == "", "mounts": mounts}
 
 
-## Pointing at the mount of `slot` selects that slot's row at the bay, as
-## pointing at it on the picture does; returns `slot`, or "" when it selects
+## Pointing at the mount of `slot` selects that slot's row at the bay; returns
+## `slot`, or "" when it selects
 ## nothing (not at the bay, a slot already chosen, no such slot, or nothing
 ## fits the slot).
 static func point(text: HubText, slot: String) -> String:

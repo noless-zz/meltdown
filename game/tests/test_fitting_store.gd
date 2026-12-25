@@ -161,22 +161,27 @@ func test_valid_for_keeps_a_valid_fitting_unchanged() -> String:
 
 
 func test_valid_for_drops_each_refused_slot_with_its_own_line() -> String:
-	# An unknown upgrade, a second copy of a fitted one and a utility slot
-	# beyond the ship's: each goes, with one note each, and the passing slot stays.
+	# An unknown upgrade, a second copy of a fitted module and a utility slot
+	# beyond the ship's: each goes, with one note each, and the passing slots stay,
+	# the same gun in both slots of its kind among them (decision record 0022).
+	var built: Array[String] = ["slug_thrower", "look_aim", "mine_scanner"]
 	var data: Dictionary = _ship_data()
 	var too_far: Array[String] = []
 	too_far.resize(int(data.get(ShipTuning.UTILITY_SLOTS_KEY, 0)) + 1)
 	too_far.fill("")
 	too_far[too_far.size() - 1] = "mine_scanner"
+	too_far[0] = "look_aim"
+	too_far[1] = "look_aim"
 	var fitting: Fitting = _fitting(["slug_thrower", "slug_thrower"], too_far)
 	fitting.secondary = ["gone_upgrade", ""] as Array[String]
 	var notes: Array[String] = []
-	var kept: Fitting = FittingStore.valid_for(fitting, _tree(), ["slug_thrower", "mine_scanner"], data, notes)
-	if kept.primary != ["slug_thrower", ""]:
+	var kept: Fitting = FittingStore.valid_for(fitting, _tree(), built, data, notes)
+	if kept.primary != ["slug_thrower", "slug_thrower"]:
 		return "kept primary %s" % [kept.primary]
-	if kept.secondary != ["", ""] or kept.utility.any(func(id: String) -> bool: return id != ""):
+	if kept.secondary != ["", ""] or kept.utility.count("look_aim") != 1 or kept.utility[0] != "look_aim" \
+			or kept.utility.has("mine_scanner"):
 		return "kept %s" % kept.to_json()
 	if notes.size() != 3:
 		return "notes %s" % [notes]
-	var reason: String = Fitting.check(kept, _tree(), ["slug_thrower", "mine_scanner"], data)
+	var reason: String = Fitting.check(kept, _tree(), built, data)
 	return "" if reason == "" else "the trimmed fitting is still refused: %s" % reason
