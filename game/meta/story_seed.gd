@@ -10,19 +10,19 @@ const MAX: int = 2147483647
 ## A profile that has no seed yet.
 const NONE: int = 0
 
-## One generator for every draw: a new one is seeded from the clock, so two made
-## in the same microsecond drew the same seed.
+## One for every draw: `randomize` reads the clock, so a new generator per draw
+## gave the same seed twice within a microsecond.
 static var _generator: RandomNumberGenerator = _randomized()
+
+
+static func draw() -> int:
+	return _generator.randi_range(MIN, MAX)
 
 
 static func _randomized() -> RandomNumberGenerator:
 	var generator: RandomNumberGenerator = RandomNumberGenerator.new()
 	generator.randomize()
 	return generator
-
-
-static func draw() -> int:
-	return _generator.randi_range(MIN, MAX)
 
 
 ## `value`, as JSON gives it, as a seed; `NONE` when it is not one. A bad seed is
