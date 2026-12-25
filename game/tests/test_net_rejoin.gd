@@ -22,8 +22,10 @@ const SETTLE_TICKS: int = 300
 ## Full thrust forward and fire, every tick: a ship flown by it never stops.
 class ThrustingPilot:
 	extends ShipInputSource
+	var first_asked: int = -1
 
-	func next_input(_tick: int) -> ShipInput:
+	func next_input(tick: int) -> ShipInput:
+		first_asked = tick if first_asked < 0 else first_asked
 		return ShipInput.new(Vector3i(0, 0, -ShipInput.SCALE), Vector3i(0, 120, 0), false, false, true)
 
 
@@ -162,7 +164,8 @@ func _rejoin(predict: bool) -> String:
 	var ticket: Dictionary = _drop_at(session, 200) if session.error.is_empty() else {}
 	var problem: String = session.error
 	var host: NetHost = session.host
-	var player: NetClient = NetClient.new(_sim(), ThrustingPilot.new(), "rejoin")
+	var pilot: ThrustingPilot = ThrustingPilot.new()
+	var player: NetClient = NetClient.new(_sim(), pilot, "rejoin")
 	if predict:
 		player.enable_prediction()
 	if problem.is_empty() and not session.run_until(func() -> bool: return host.sim.tick >= 500):
@@ -188,6 +191,8 @@ func _rejoin(predict: bool) -> String:
 			problem = "the player got ship %d back; host has %d clients" % [player.own_ship, host.client_count()]
 		elif back_at < 500:
 			problem = "the state was for tick %d, before the host's" % back_at
+		elif pilot.first_asked != back_at:
+			problem = "input was sent from tick %d on, not from the state's tick %d" % [pilot.first_asked, back_at]
 		elif matched_at != first_hash:
 			problem = "the first hash matched at tick %d, not at the first hash tick %d" % [matched_at, first_hash]
 	if problem.is_empty():

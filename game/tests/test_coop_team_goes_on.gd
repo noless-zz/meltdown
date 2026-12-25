@@ -97,6 +97,34 @@ func _slow_player(too_late: bool) -> String:
 	return "" if problem == "" else "%s: %s" % ["too late" if too_late else "slow", problem]
 
 
+## Ship 1's player takes their ship on level 2 and is gone again before ship 2's
+## comes, so the drop falls before the start (#2967, #3006).
+func test_a_player_who_drops_again_before_the_start_does_not_end_the_run() -> String:
+	var team: CoopTeamFlights = CoopTeamFlights.new()
+	var problem: String = team.start(3, RUN_SEED)
+	if problem == "":
+		problem = team.pick_and_move_on()
+	if problem == "":
+		problem = team.bring(1)
+	var host: CoopFlight = team.flights[0]
+	if problem == "" and not host.coop.waiting():
+		problem = "the game started before ship 2 came, so no drop can fall before the start"
+	if problem == "":
+		problem = team.drop(1)
+	if problem == "" and (host.coop.host.error != "" or host.ended_early(0)):
+		problem = "the drop ended the run: %s %s" % [host.coop.host.error, host.end_reason]
+	if problem == "":
+		problem = team.bring(2)
+	if problem == "":
+		# Not the shipped 30 s, which would only make the suite slower.
+		host.coop.handoff.arrive_msec = host.coop.handoff.waited_msec + 500
+		problem = team.fly_in_step(120)
+	if problem == "" and not host.coop.host.slots.is_empty(1):
+		problem = "ship 1 does not count as dropped"
+	team.stop()
+	return problem
+
+
 func test_a_missing_players_ship_does_not_keep_the_level_from_ending() -> String:
 	var host: NetHost = NetHost.new(_meltdown_sim())
 	var before: NetSlots = NetSlots.new(2)

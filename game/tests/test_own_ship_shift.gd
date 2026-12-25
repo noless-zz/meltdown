@@ -107,3 +107,31 @@ func test_a_shift_passes_an_opening_but_not_the_wall_beside_it() -> String:
 	if beside.shift_m.x > 1.0 + 0.001:
 		return "a shift of %s went through the wall between the rooms" % beside.shift_m
 	return ""
+
+
+## The host's state, taken after a difference (#2931), puts a ship already flown
+## somewhere else: it is drawn where it was and glides there, as after any other
+## correction (#2990, #3006).
+func test_the_ship_glides_to_where_the_hosts_state_has_it() -> String:
+	var client: NetClient = NetClient.new(Sim.new(1, 1))
+	var prediction: ClientPrediction = client.enable_prediction()
+	client.own_ship = 0
+	prediction.own_ship = 0
+	var before: Vector3 = prediction.predicted.ships[0].position
+	var host: Sim = Sim.new(1, 1)
+	host.ships[0].position = before + Vector3(1.0, 0.0, 0.0)
+	client.resync.awaiting = true
+	NetClientInbox.receive(client, NetSessionMessages.encode_state(0, SimWire.encode(host)))
+	var there: Vector3 = prediction.predicted.ships[0].position
+	if not client.error.is_empty() or not is_equal_approx(there.distance_to(before), 1.0):
+		return "the state moved the ship from %s to %s: '%s'" % [before, there, client.error]
+	var shift: OwnShipShift = OwnShipShift.new(prediction)
+	var drawn: Vector3 = before
+	for tick: int in TAKEN_TICKS:
+		var ship: ShipState = ShipState.new()
+		ship.position = there
+		shift.draw(ship, null)
+		if ship.position.distance_to(drawn) > MOST_BEYOND_M:
+			return "tick %d moved the drawn ship %.2f m" % [tick, ship.position.distance_to(drawn)]
+		drawn = ship.position
+	return "" if drawn == there else "after half a second the ship is drawn at %s, not %s" % [drawn, there]
