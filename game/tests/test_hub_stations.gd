@@ -235,12 +235,10 @@ func test_only_the_station_in_use_shows_rows() -> String:
 			shown += 1 if label is Label3D and (label as Label3D).visible else 0
 		if result == "" and id != "fit" and shown != 1:
 			result = "%s shows %d lines while fit is in use" % [id, shown]
-		# The bay's ship fills its picture side and the selected slot's card stands for the row (#1555, #1649).
-		var picture: HubFittingPicture = HubFittingPicture.of(stations.view(id))
-		if result == "" and id == "fit" and shown < 2 and (picture == null or picture.card.words().is_empty()):
-			result = "the fit station shows %d lines and no card" % shown
-	if result == "" and (stations.view("fit") == null or stations.view("fit").slot_nodes.is_empty()):
-		result = "the fit station draws no ship with slots"
+	# The selected pin's card stands for the row (#1555, #1649, #3039).
+	var card: HubItemCardView = HubStationList.card_of(stations.view("fit"))
+	if result == "" and (card == null or card.words().is_empty()):
+		result = "the fit station shows no card"
 	_free(stations)
 	return result
 

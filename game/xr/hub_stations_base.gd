@@ -104,7 +104,7 @@ func cues(id: String) -> HubStationCues:
 	return HubStationCues.of(_screens.get(id, null))
 
 
-## The Fitting Bay view on station `id`, or null when none was drawn there.
+## The Fitting Bay's view on station `id`, or null when none was drawn there.
 func view(id: String) -> HubFittingView:
 	return _views.get(id, null) as HubFittingView
 

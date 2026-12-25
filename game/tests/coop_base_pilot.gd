@@ -8,6 +8,8 @@ extends RefCounted
 
 const TRIES: int = 6000
 
+const TRIES: int = 6000
+
 var hub: HubWiring = HubWiring.new()
 var level_start: LevelStart = LevelStart.new()
 var world: Node3D = Node3D.new()

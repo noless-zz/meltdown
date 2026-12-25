@@ -61,8 +61,8 @@ var _chosen: StandardMaterial3D
 var _guns: Dictionary[String, ShaderMaterial] = {}
 ## The drawn hull in the ship's space (`ShipLookSight`), read once.
 var _hull: HubShipHull = null
-## The dropped guns' models, made with the mounts.
-var _models: HubShipGuns = HubShipGuns.new()
+## The dropped guns' models, made with the mounts; `HubFitFloat` shares them.
+var models: HubShipGuns = HubShipGuns.new()
 
 
 ## The mounts hung on `room`'s ship, or null when the room has no ship or its
@@ -126,7 +126,7 @@ func kept_materials() -> Array[Material]:
 	for kind: String in GUN_KINDS:
 		if _guns.has(kind):
 			kept.append(_guns[kind])
-	kept.append_array(_models.kept_materials())
+	kept.append_array(models.kept_materials())
 	return kept
 
 
@@ -136,7 +136,7 @@ func kept_meshes() -> Array[Mesh]:
 	var kept: Array[Mesh] = []
 	for shape: String in ShipLookMounts.shapes(_mounts):
 		kept.append(ShipModel.mesh_for(shape))
-	kept.append_array(_models.kept_meshes())
+	kept.append_array(models.kept_meshes())
 	return kept
 
 
@@ -163,9 +163,9 @@ func show_mounts(drawing: Dictionary) -> void:
 			continue
 		var chosen: bool = bool(mount["selected"])
 		var mark: MeshInstance3D = _mark_for(slot, at)
-		mark.visible = marked
+		mark.visible = marked and (pointable or chosen)  # Once one is chosen, only what fits it shows (#3039).
 		if stalks.has(slot):
-			stalks[slot].visible = marked
+			stalks[slot].visible = mark.visible
 		mark.material_override = _chosen if chosen else _mark
 		mark.scale = Vector3.ONE * (float(_mounts["mark_m"]) * 0.5 * (SELECTED_GROW if chosen else 1.0))
 		if chosen and marked:
@@ -261,7 +261,7 @@ func _piece_for(slot: String, mount: Dictionary) -> MeshInstance3D:
 	var spec: Dictionary = ShipLookMounts.fitted_piece(_mounts, mount["kind"], int(mount["index"]), item)
 	var kind: Dictionary = _mounts["kinds"][mount["kind"]]
 	var size_m: float = float(kind[ShipLookMounts.MODEL_M]) if _guns.has(mount["kind"]) else 0.0
-	if _models.lay(piece, item, spec["offset"] + kind[ShipLookMounts.MODEL_AT], size_m):
+	if models.lay(piece, item, spec["offset"] + kind[ShipLookMounts.MODEL_AT], size_m):
 		return piece
 	piece.mesh = ShipModel.mesh_for(spec["shape"])
 	var turn: Vector3 = (spec["turn"] as Vector3) * (PI / 180.0)

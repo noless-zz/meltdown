@@ -114,14 +114,14 @@
 				},
 				{
 					"id": "fitting_on_ship",
-					"do": "At the Fitting Bay, point at every mark on the ship, the far side and the middle (shield, armour, engine) too, and fit a gun and a middle part.",
-					"look_for": "The ship never covers the screen; every mark is easy to hit, the far ones on stalks that do not clutter it; pointing rings a mark and selects its slot; A opens what fits; each part looks different at its mount.",
+					"do": "At the ship, use Fitting: pull the trigger on a pin, then on what floats there. Try the far side and the middle pins too. B goes back.",
+					"look_for": "Every pin is easy to hit; what fits floats as models easy to tell apart and point at; the card says what one changes; each part looks different on the ship.",
 					"action": {"station": "fit"}
 				},
 				{
 					"id": "one_item_one_slot",
-					"do": "Mount a gun in Primary 1, then look at Primary 2.",
-					"look_for": "Primary 2 offers it as \"Move here\"; Crew Quarters shows one row per role.",
+					"do": "Mount a gun in Primary 1, then the same gun in Primary 2; do the same with a secondary.",
+					"look_for": "Both slots of its kind take the same gun, and no secondary slot offers a primary or the other way round; Crew Quarters shows one row per role.",
 					"action": {"station": "fit"}
 				},
 				{

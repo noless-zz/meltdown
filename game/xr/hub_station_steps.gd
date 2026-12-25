@@ -16,7 +16,9 @@ extends RefCounted
 ## nothing under the ray.
 ##
 ## B or the other hand's trigger (`HubStickRepeat.LEAVE`, #2528) leaves the
-## station in use at once, from any depth or page; while choosing it does nothing. Writes no simulation state (MP-2) and reads no
+## station in use at once, from any page; at the Fitting Bay with a pin chosen on
+## the ship it first goes back to the pins, as stick left does (#3039). While
+## choosing it does nothing. Writes no simulation state (MP-2) and reads no
 ## comfort setting (ARC-3).
 
 
@@ -29,7 +31,7 @@ static func act(stations: HubStations, acted: String) -> Dictionary:
 		_choose(stations, acted)
 		return {}
 	if acted == HubStickRepeat.LEAVE:
-		_leave(stations)
+		_back(stations)
 		return {}
 	if flips(hub):
 		if acted == DevMenuModel.RIGHT:
@@ -41,8 +43,7 @@ static func act(stations: HubStations, acted: String) -> Dictionary:
 		hub.call("move", HubPanel.ROW_STEPS[acted])
 		return {}
 	if acted == DevMenuModel.LEFT:
-		if not (hub.has_method("back") and hub.call("back")):
-			_leave(stations)
+		_back(stations)
 	elif acted == DevMenuModel.CONFIRM:
 		var picked: Dictionary = hub.call("selected")
 		return {"pressed": picked, "reason": str(hub.call("press"))}
@@ -52,6 +53,12 @@ static func act(stations: HubStations, acted: String) -> Dictionary:
 ## Whether hub text `hub` flips pages with the stick where it is now.
 static func flips(hub: Object) -> bool:
 	return hub != null and hub.has_method("flips_pages") and bool(hub.call("flips_pages"))
+
+
+## One level back: from a chosen pin to the ship's pins, else out of the station.
+static func _back(stations: HubStations) -> void:
+	if not (stations.hub.has_method("back") and stations.hub.call("back")):
+		_leave(stations)
 
 
 ## Back to choosing, on the station just left.

@@ -56,7 +56,7 @@ func test_only_the_crew_station_has_the_line() -> String:
 	return ""
 
 
-## The figures hide the Crew Quarters' rows (`HubFittingPicture.rows_for`), so
+## The figures hide the Crew Quarters' rows (`HubStationDraw.rows_for`), so
 ## the line is drawn beside the title: read here from the drawn screen, not
 ## the hub text, on every role the stick walks to; inside the face, clear of
 ## the title and above the figures (Reviewer on #2570).

@@ -16,9 +16,10 @@ extends RefCounted
 ## and every part slot's in turn, the far side's lifted marks included
 ## (#2531): the aim must pick each, and a slot that selects a row must select
 ## its own. It then points at Secondary 1's mount: the bay
-## must select that slot and ring its mount, and a screenshot is taken. A opens the slot's
-## list; A on the secondary's row must save it to the fitting file and show
-## its piece at the mount, and a second screenshot is taken. Whether fitting
+## must select that slot and ring its mount, and a screenshot is taken. A floats
+## what fits round it (#3039); the hand points at the secondary there, the aim
+## must pick it and a second screenshot is taken; A must save it to the fitting
+## file and show its piece at the mount, and a third is taken. Whether fitting
 ## at the ship reads as work on the ship stays a headset check.
 
 const CHECK: String = "fit_on_ship"
@@ -89,11 +90,21 @@ static func _fit_at_mount(runner: AcceptanceRunner, step_id: String, hub: HubWir
 			[SLOT, hub.text.selected(), mounts.selected]]
 	measurements["screenshot_mount"] = SHIP_CHECK._screenshot(runner, step_id, "mount")
 	AcceptanceCraftAndFitCheck._tap(main, AcceptanceCraftAndFitCheck.A, Vector2.ZERO)
-	AimHand.clear_scripted(hub.aiming.rig)
 	if hub.text.fit_slot != SLOT:
 		return [AcceptanceReport.RESULT_FAIL, "A with the aim on %s's mount chose \"%s\"" % [SLOT, hub.text.fit_slot]]
-	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": secondary}):
-		return [AcceptanceReport.RESULT_FAIL, "%s's list has no row fitting %s: %s" % [SLOT, secondary, hub.text.lines()]]
+	var choices: HubFitFloat = HubFitFloat.of(hub.room)
+	if choices == null or not choices.spots.has(secondary):
+		return [AcceptanceReport.RESULT_FAIL, "%s does not float at %s's mount" % [secondary, SLOT]]
+	_aim_at(hub, choices.at(secondary, hub.room))
+	AcceptanceCraftAndFitCheck._frame(main, {}, Vector2.ZERO)
+	measurements["choice_pointed"] = hub.stations.aim_point.pointed
+	if hub.stations.aim_point.pointed != secondary or choices.selected != secondary \
+			or hub.text.selected() != {"action": HubText.ACTION_FIT, "slot": SLOT, "id": secondary}:
+		return [AcceptanceReport.RESULT_FAIL, "pointing at %s round the mount picked \"%s\" and selected %s" % [secondary,
+			hub.stations.aim_point.pointed, hub.text.selected()]]
+	measurements["screenshot_choices"] = SHIP_CHECK._screenshot(runner, step_id, "choices")
+	AcceptanceCraftAndFitCheck._tap(main, AcceptanceCraftAndFitCheck.A, Vector2.ZERO)
+	AimHand.clear_scripted(hub.aiming.rig)
 	if FittingStore.new(FITTING_FILE).load_fitting().secondary[0] != secondary:
 		return [AcceptanceReport.RESULT_FAIL, "fitting %s at the mount was not saved to the fitting" % secondary]
 	if not mounts.pieces.has(SLOT) or not mounts.pieces[SLOT].visible:
@@ -132,9 +143,13 @@ static func _point_at_every_gun(main: Node, hub: HubWiring, mounts: HubShipMount
 
 ## Scripts the aiming hand, from below the pilot's eye, at `slot`'s mount.
 static func _aim_at_mount(hub: HubWiring, mounts: HubShipMounts, slot: String = SLOT) -> void:
+	_aim_at(hub, mounts.place(slot, hub.room))
+
+
+## Scripts the aiming hand, from below the pilot's eye, at `target` in the room.
+static func _aim_at(hub: HubWiring, target: Vector3) -> void:
 	var hand_at: Vector3 = hub.room.transform * (hub.room.pilot_eye * Vector3(0.2, -0.4, -0.3))
-	var target: Vector3 = hub.room.transform * mounts.place(slot, hub.room)
-	AimHand.script_pose(hub.aiming.rig, hub.aiming.hand(), AcceptanceAimProbe.aim(hand_at, target), true)
+	AimHand.script_pose(hub.aiming.rig, hub.aiming.hand(), AcceptanceAimProbe.aim(hand_at, hub.room.transform * target), true)
 
 
 static func _shown(mounts: HubShipMounts) -> int:

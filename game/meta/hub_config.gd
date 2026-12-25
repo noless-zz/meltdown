@@ -27,9 +27,6 @@ const KEY_MAX_CHARS: String = "max_row_chars"
 const DEFAULT_MAX_ROWS: int = 5
 const DEFAULT_MAX_CHARS: int = 28
 const KEYS: Array[String] = [KEY_PAGES, KEY_EMPTY_CREW, KEY_EMPTY_STORE, KEY_TEXT]
-## The Fitting Bay's ship drawing (#1366, `HubFitLayout`). Optional; a file
-## without it keeps the bay's rows only.
-const KEY_FIT_SHIP: String = "fit_ship"
 const KEY_CRAFT_TREE: String = "craft_tree"
 ## The Crew Quarters' and Logbook's boards (#1368, `HubBoardLayout`).
 const KEY_BOARDS: String = "boards"
@@ -37,7 +34,7 @@ const KEY_BOARDS: String = "boards"
 const KEY_FIT_BARS: String = "fit_bars"
 ## The Workbench's Parts Locker face (#1413, `HubLockerLayout`).
 const KEY_LOCKER: String = "locker"
-const OPTIONAL_KEYS: Array[String] = [KEY_MAX_ROWS, KEY_MAX_CHARS, KEY_FIT_SHIP, KEY_CRAFT_TREE, KEY_BOARDS,
+const OPTIONAL_KEYS: Array[String] = [KEY_MAX_ROWS, KEY_MAX_CHARS, KEY_CRAFT_TREE, KEY_BOARDS,
 	KEY_FIT_BARS, KEY_LOCKER]
 const PAGE_KEYS: Array[String] = ["id", "title"]
 const TEXT_MAX_LENGTH: int = 120
@@ -52,8 +49,6 @@ var max_rows_visible: int = DEFAULT_MAX_ROWS
 var max_row_chars: int = DEFAULT_MAX_CHARS
 ## The words of every row a hub panel shows (#1058).
 var words: HubWords = HubWords.new()
-## The ship the Fitting Bay draws; `has_ship()` is false when the file has none.
-var fit_layout: HubFitLayout = HubFitLayout.new()
 ## How the Workbench draws its tech tree; `has_tree()` is false without one (#1367).
 var craft_tree: HubTreeLayout = HubTreeLayout.new()
 ## How the Crew Quarters and Logbook draw; `has_boards()` is false without it (#1368).
@@ -99,9 +94,6 @@ static func parse_json(text: String) -> HubConfig:
 		message = _check_text(KEY_EMPTY_STORE, data[KEY_EMPTY_STORE])
 	if message == "":
 		message = config._read_limits(data)
-	if message == "" and data.has(KEY_FIT_SHIP):
-		config.fit_layout = HubFitLayout.parse(data[KEY_FIT_SHIP])
-		message = config.fit_layout.error
 	if message == "" and data.has(KEY_CRAFT_TREE):
 		config.craft_tree = HubTreeLayout.parse(data[KEY_CRAFT_TREE])
 		message = config.craft_tree.error

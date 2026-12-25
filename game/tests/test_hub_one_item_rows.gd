@@ -1,8 +1,9 @@
 extends RefCounted
 
 ## The hub's rows after the owner's playtest of 23 Nov (#1336, CRF-3, CRF-4,
-## CRF-5, CRW-1, CRW-2, ARC-4): the Fitting Bay offers a fitted upgrade
-## elsewhere only as a move that says where it is now, Crew Quarters shows one
+## CRF-5, CRW-1, CRW-2, ARC-4): the Fitting Bay offers a fitted module
+## elsewhere only as a move that says where it is now and a fitted gun again for
+## the other slot of its kind, Crew Quarters shows one
 ## row per role with the total, and the Parts Locker says what each component
 ## is for.
 
@@ -53,25 +54,25 @@ static func _crew(roles: Array[String]) -> Profile:
 	return profile
 
 
-func test_a_fitted_weapon_is_offered_elsewhere_only_as_a_move() -> String:
+func test_a_fitted_module_is_offered_elsewhere_only_as_a_move() -> String:
 	var profile: Profile = Profile.new()
-	profile.crafted.append("needle_gun")
+	profile.crafted.append("look_aim")
 	var hub: HubText = _hub(profile)
 	_to_page(hub, HubConfig.FIT)
-	var mount_1: Dictionary = {"action": HubText.ACTION_FIT, "slot": "primary[1]", "id": "needle_gun"}
+	var mount_1: Dictionary = {"action": HubText.ACTION_FIT, "slot": "utility[1]", "id": "look_aim"}
 	if not _actions(hub).has(mount_1):
-		return "before mounting, Primary 2 offers no mount: %s" % [hub.lines()]
-	if hub.model.fit("primary[0]", "needle_gun") != "":
+		return "before mounting, Utility 2 offers no mount: %s" % [hub.lines()]
+	if hub.model.fit("utility[0]", "look_aim") != "":
 		return "mount refused"
 	hub.move(0)  # Changed from outside the hub text: its kept rows are read again (#2584).
 	var actions: Array[Dictionary] = _actions(hub)
 	for action: Dictionary in actions:
-		if action.get("action") == HubText.ACTION_FIT and action.get("id") == "needle_gun":
-			return "a fitted weapon is still offered as a mount: %s" % action
-	if not actions.has({"action": HubText.ACTION_MOVE, "slot": "primary[1]", "id": "needle_gun"}):
-		return "Primary 2 offers no move: %s" % [hub.lines()]
+		if action.get("action") == HubText.ACTION_FIT and action.get("id") == "look_aim":
+			return "a fitted module is still offered as a mount: %s" % action
+	if not actions.has({"action": HubText.ACTION_MOVE, "slot": "utility[1]", "id": "look_aim"}):
+		return "Utility 2 offers no move: %s" % [hub.lines()]
 	var words: HubWords = hub.model.config.words
-	var row: String = words.row("move_option_row", {"name": "Needle Gun"})
+	var row: String = words.row("move_option_row", {"name": hub.model.tree.get_upgrade("look_aim").display_name})
 	if not hub.lines().has(row):
 		return "no line \"%s\" in %s" % [row, hub.lines()]
 	hub.move(-1000)
@@ -79,16 +80,16 @@ func test_a_fitted_weapon_is_offered_elsewhere_only_as_a_move() -> String:
 		if hub.selected().get("action") == HubText.ACTION_MOVE:
 			break
 		hub.move(1)
-	var where: String = words.row("move_note", {"from": words.slot_name("primary", 0)})
+	var where: String = words.row("move_note", {"from": words.slot_name("utility", 0)})
 	return "" if hub.note() == where else "the move row's note is \"%s\", expected \"%s\"" % [hub.note(), where]
 
 
-func test_pressing_the_move_row_moves_the_weapon() -> String:
+func test_pressing_the_move_row_moves_the_module() -> String:
 	var profile: Profile = Profile.new()
-	profile.crafted.append("needle_gun")
+	profile.crafted.append("look_aim")
 	var hub: HubText = _hub(profile)
 	_to_page(hub, HubConfig.FIT)
-	if hub.model.fit("primary[0]", "needle_gun") != "":
+	if hub.model.fit("utility[0]", "look_aim") != "":
 		return "mount refused"
 	hub.move(0)  # Changed from outside the hub text: its kept rows are read again (#2584).
 	hub.move(-1000)
@@ -96,12 +97,30 @@ func test_pressing_the_move_row_moves_the_weapon() -> String:
 		if hub.selected().get("action") == HubText.ACTION_MOVE:
 			break
 		hub.move(1)
-	if hub.selected() != {"action": HubText.ACTION_MOVE, "slot": "primary[1]", "id": "needle_gun"}:
+	if hub.selected() != {"action": HubText.ACTION_MOVE, "slot": "utility[1]", "id": "look_aim"}:
 		return "no move row selected: %s" % hub.selected()
 	var reason: String = hub.press()
-	if reason != "" or hub.model.fitting.primary != (["", "needle_gun"] as Array[String]):
-		return "the press gave \"%s\", primary %s" % [reason, hub.model.fitting.primary]
+	if reason != "" or hub.model.fitting.utility != (["", "look_aim"] as Array[String]):
+		return "the press gave \"%s\", utility %s" % [reason, hub.model.fitting.utility]
 	return ""
+
+
+## Decision record 0022 (#3041): the owner's "a same gun can go on both pri and
+## same secondary can go on both secondary", "don't mix secondary and primary".
+func test_a_fitted_gun_is_offered_again_for_the_other_slot_of_its_kind_only() -> String:
+	var profile: Profile = Profile.new()
+	profile.crafted.assign(["needle_gun", "breaker_charge"])
+	var hub: HubText = _hub(profile)
+	_to_page(hub, HubConfig.FIT)
+	if hub.model.fit("primary[0]", "needle_gun") != "" or hub.model.fit("secondary[1]", "breaker_charge") != "":
+		return "mount refused"
+	hub.move(0)
+	var offered: Array[String] = []
+	for action: Dictionary in _actions(hub):
+		if str(action.get("id", "")) in ["needle_gun", "breaker_charge"]:
+			offered.append("%s %s in %s" % [action["action"], action["id"], action["slot"]])
+	var want: Array[String] = ["fit needle_gun in primary[1]", "fit breaker_charge in secondary[0]"]
+	return "" if offered == want else "the guns are offered as %s, not %s" % [offered, want]
 
 
 func test_crew_groups_count_each_role_once_with_the_total() -> String:

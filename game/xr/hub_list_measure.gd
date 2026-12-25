@@ -5,7 +5,7 @@ extends RefCounted
 ## #1669): whether its words and icons keep to the template's picture side
 ## with the card in the card box, and how large its selectable things are
 ## from the seat. Shared by the unit tests and the `fitting_look` and
-## `locker_look` checks, as `HubFittingPicture.problem` is. It reads the drawn
+## `locker_look` checks. It reads the drawn
 ## nodes only and changes nothing.
 
 ## Room for rounding at a box's edge, metres.

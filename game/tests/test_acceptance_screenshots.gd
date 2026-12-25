@@ -73,8 +73,8 @@ func test_step_parses_ticks_and_end() -> String:
 
 
 func test_bad_ticks_are_rejected_naming_them() -> String:
-	var length: int = AcceptanceScreenshots.replay_length(REPLAY)
-	if length <= 0 or length >= AcceptanceScreenshots.MAX_TICK:
+	var length: int = AcceptanceScreenshotKeys.replay_length(REPLAY)
+	if length <= 0 or length >= AcceptanceScreenshotKeys.MAX_TICK:
 		return "the test replay's length %d was not read" % length
 	var cases: Dictionary[String, String] = {
 		", \"screenshot_at_ticks\": [3, -1]": "steps[0].screenshot_at_ticks[1]: -1 is negative",
@@ -100,7 +100,7 @@ func test_bad_ticks_are_rejected_naming_them() -> String:
 func test_report_lists_each_screenshot_path() -> String:
 	var runner: AcceptanceRunner = _run(_step_with(", \"screenshot_at_ticks\": [5], \"screenshot_at_end\": true"), _image)
 	var problem: String = ""
-	var length: int = AcceptanceScreenshots.replay_length(REPLAY)
+	var length: int = AcceptanceScreenshotKeys.replay_length(REPLAY)
 	var step: Dictionary = runner.reports[0].steps[0] if not runner.reports.is_empty() else {}
 	var shots: Array = step.get("screenshots", [])
 	if step.get("result") != AcceptanceReport.RESULT_PASS:
