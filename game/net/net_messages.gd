@@ -43,11 +43,13 @@ extends RefCounted
 ## with a rejoin (#2957), which an older host would leave unanswered. Protocol 17
 ## added the ship whose pick was taken to the next-level message (#2921).
 ## Protocol 18 added a client's request for the host's state (#2931).
+## Protocol 19 changed no layout: a run's level is built with its depth and the
+## shaft's robots, alarm and drops (#2933); an older build would fly another level.
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 18
+const PROTOCOL_VERSION: int = 19
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2

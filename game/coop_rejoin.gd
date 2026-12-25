@@ -26,6 +26,8 @@ var muted: Array[int] = []
 ## comes back into the run where it was; null for a launch of one level.
 var run: CoopRun = null
 var level_index: int = 0
+## What that level is flown with (#2933): the run may have moved past it.
+var terms: CoopLevelTerms = null
 ## The station's clock when the offer was made.
 var since_seconds: float = 0.0
 
@@ -50,6 +52,7 @@ static func after(flight: CoopFlight, now_seconds: float) -> CoopRejoin:
 	offer.muted = flight.muted_ships.duplicate()
 	offer.run = flight.coop_run
 	offer.level_index = flight.level_index
+	offer.terms = flight.level_terms()
 	offer.since_seconds = now_seconds
 	return offer
 
@@ -65,4 +68,5 @@ func flight() -> CoopFlight:
 	back.rejoin = self
 	back.coop_run = run
 	back.level_index = level_index
+	back.terms = terms
 	return back

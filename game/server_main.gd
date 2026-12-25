@@ -75,7 +75,18 @@ static func launch_args(args: PackedStringArray, server_build: bool) -> PackedSt
 ## Every co-op header carries the escape pods and the level's repair point (#2392).
 static func header_for(level_seed: int, players: int, problem: Array[String] = [],
 		rules: RunLevelRules = null) -> Replay:
-	var level: LevelDef = SeedLevel.load_level(level_seed)
+	return _header_of(SeedLevel.load_level(level_seed), level_seed, players, problem, rules)
+
+
+## `header_for` for a run's level, `source` naming its run depth and robot
+## scale too (`SeedSource`, #2933).
+static func header_from(source: String, players: int, problem: Array[String] = [],
+		rules: RunLevelRules = null) -> Replay:
+	return _header_of(LevelSwitch.load_level(source), SeedSource.seed_of(source), players, problem, rules)
+
+
+static func _header_of(level: LevelDef, level_seed: int, players: int, problem: Array[String],
+		rules: RunLevelRules) -> Replay:
 	if level == null or level.error != "":
 		problem.append("seed %d builds no level%s" % [
 				level_seed, "" if level == null else ": " + level.error])
