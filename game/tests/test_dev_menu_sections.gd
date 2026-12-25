@@ -185,6 +185,7 @@ func test_every_shipped_label_and_its_longest_value_fit() -> String:
 	var limit: int = spec.max_row_chars
 	var version: String = "a".repeat(BuildInfo.SHORT_LENGTH)
 	var texts: Array[String] = [spec.back_text, spec.confirm_return_text,
+		spec.confirm_leave_team_text, spec.confirm_end_game_text,
 		spec.cancel_update_text.replace("{version}", version)]
 	for section: Dictionary in spec.sections:
 		texts.append(str(section["label"]))

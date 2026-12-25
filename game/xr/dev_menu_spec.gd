@@ -128,6 +128,8 @@ var distance_m: float = 1.0
 var offset_m: Vector2 = Vector2.ZERO
 var info_title_text: String = ""
 var confirm_return_text: String = ""
+var confirm_leave_team_text: String = ""
+var confirm_end_game_text: String = ""
 var back_text: String = ""
 ## Each section as `{"label": ..., "kinds": [...]}`, top to bottom (#1301).
 var sections: Array[Dictionary] = []
