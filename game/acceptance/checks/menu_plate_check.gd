@@ -13,8 +13,8 @@ extends RefCounted
 ## the room (`hub_room_check.gd`). Then, at each comfort preset in turn, a tap
 ## opens the menu at the base and A opens its first section, the tallest list.
 ## The plate must be opaque, clear of every station screen as seen from the
-## seat, read from the seat's eye point on the head's heading (the menu follows
-## the view, owner's request), its row text at least the base screens' `min_text_deg` tall and its
+## pilot's eye on the head's heading (the menu is around him, owner's request,
+## #3037), its row text at least the base screens' `min_text_deg` tall and its
 ## corners within the base place's `max_view_deg` (`DevMenuBaseView`). Every
 ## node drawn over everything that falls behind the plate must be hidden
 ## (`DevMenuCover`). A screenshot is saved (skipped headless). A tap closes it:
@@ -83,7 +83,7 @@ static func judge_preset(runner: AcceptanceRunner, step_id: String, menu: DevMen
 	MenuAtBase.frame(main, {"buttons": {A: true}})  # The first row is the Comfort section, the tallest list.
 	MenuAtBase.frame(main, {})
 	var problem: String = _look_problem(menu.menu, hub, top)
-	measurements["menu_plate_%d" % preset] = problem if problem != "" else _summary(menu.menu, hub)
+	measurements["menu_plate_%d" % preset] = problem if problem != "" else _summary(menu.menu)
 	if preset == PRESETS[0]:
 		measurements["screenshot_menu_plate"] = _screenshot(runner, step_id)
 	MenuAtBase.tap(main)
@@ -102,16 +102,16 @@ static func judge_preset(runner: AcceptanceRunner, step_id: String, menu: DevMen
 ## Why the open menu at the base does not stand clear and read; "" when it does.
 static func _look_problem(menu: DevMenu, hub: HubWiring, top: Node) -> String:
 	var rig: Node = menu.get_parent()
-	var seat: Transform3D = _view_seat(menu, hub)
+	var from: Transform3D = _view_eye(menu)
 	var plate: MeshInstance3D = menu.plate()
 	var material: BaseMaterial3D = plate.material_override as BaseMaterial3D
 	if not plate.visible or material == null or material.albedo_color.a < 1.0:
 		return "the plate is not shown opaque"
-	var overlap: String = DevMenuBaseView.overlap(menu, hub.stations, rig, seat.origin)
+	var overlap: String = DevMenuBaseView.overlap(menu, hub.stations, rig, from.origin)
 	if overlap != "":
 		return overlap
 	var look: Dictionary = HubScreenLook.load_file()
-	var reads: String = DevMenuBaseView.problem(menu, rig, seat, float(look["min_text_deg"]), float(look["cap_height_ratio"]))
+	var reads: String = DevMenuBaseView.problem(menu, rig, from, float(look["min_text_deg"]), float(look["cap_height_ratio"]))
 	if reads != "":
 		return reads
 	var into_top: Transform3D = HubScreenMeasure.in_space_of(rig as Node3D, top)
@@ -123,18 +123,17 @@ static func _look_problem(menu: DevMenu, hub: HubWiring, top: Node) -> String:
 	return ""
 
 
-## The seat's eye point turned to the head's heading: the menu follows the
-## view at the base (owner's request), so it is read from there.
-static func _view_seat(menu: DevMenu, hub: HubWiring) -> Transform3D:
-	return Transform3D(ViewFollow.level(menu.eye()).basis, hub.room.transform.origin)
+## The pilot's eye turned to the head's heading: where the menu is read from.
+static func _view_eye(menu: DevMenu) -> Transform3D:
+	return ViewFollow.level(menu.eye())
 
 
-static func _summary(menu: DevMenu, hub: HubWiring) -> String:
+static func _summary(menu: DevMenu) -> String:
 	var rig: Node = menu.get_parent()
-	var seat: Transform3D = _view_seat(menu, hub)
+	var from: Transform3D = _view_eye(menu)
 	return "text %.2f°, widest corner %.1f°, %d hidden behind the plate" % [
-		DevMenuBaseView.smallest_text_deg(menu, rig, seat, float(HubScreenLook.load_file()["cap_height_ratio"])),
-		DevMenuBaseView.widest_corner_deg(menu, rig, seat), menu.cover.hidden().size()]
+		DevMenuBaseView.smallest_text_deg(menu, rig, from, float(HubScreenLook.load_file()["cap_height_ratio"])),
+		DevMenuBaseView.widest_corner_deg(menu, rig, from), menu.cover.hidden().size()]
 
 
 ## Every node under `top` but the menu's own that draws over the plate, with its layers now.

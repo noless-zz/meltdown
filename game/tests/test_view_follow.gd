@@ -3,8 +3,9 @@ extends RefCounted
 ## The dev menu and the base's "Update available" sign follow the pilot's
 ## view (owner's request, DEV-8, CMF-8): they stay still while the head looks
 ## around them, ease back in front once it turns more than
-## `ViewFollow.FOLLOW_DEG` away, and at the base keep their height whichever
-## way the head turns.
+## `ViewFollow.FOLLOW_DEG` away or steps away, and at the base keep their height
+## whichever way the head turns. At the base they are around the pilot wherever
+## he stands, not where the chair was (#3037).
 
 
 static func _turned(yaw_deg: float, pitch_deg: float = 0.0) -> Transform3D:
@@ -104,3 +105,87 @@ func test_the_sign_waits_on_the_heads_heading_and_follows_it_while_shown() -> St
 
 static func sign_position() -> Vector3:
 	return UpdateSignLook.load_file().position_m
+
+
+func test_a_step_away_brings_the_panel_along() -> String:
+	var spec: DevMenuSpec = DevMenuSpec.load_file()
+	var start: Transform3D = DevMenu.placement(_turned(0.0), spec.distance_m, spec.offset_m)
+	var back: Transform3D = _turned(0.0)
+	back.origin += Vector3(0.0, 0.0, 0.8)  # Straight back: the panel is still in the middle of the view.
+	var target: Transform3D = DevMenu.placement(back, spec.distance_m, spec.offset_m)
+	var at: Transform3D = _run(ViewFollow.new(), start, target, back, 120)
+	return "" if at.is_equal_approx(target) else "0.8 m back, the panel is %.2f m off its place" % at.origin.distance_to(target.origin)
+
+
+func test_the_shown_sign_rests_while_the_pilot_turns_to_read_it() -> String:
+	var sign: UpdateSign = UpdateSign.new()
+	var ahead: Transform3D = _turned(0.0)
+	sign.follow_head(ahead)
+	sign.show_version("abc1234")
+	var placed: Transform3D = sign.transform
+	var off: float = 0.0
+	for step: int in 31:
+		sign.follow_head(_turned(-float(step), -float(step) * 0.5))  # To the right and down, towards the sign.
+		off = maxf(off, sign.transform.origin.distance_to(placed.origin))
+	sign.free()
+	return "" if off == 0.0 else "the sign slid %.2f m away from the look" % off
+
+
+## The rig with the base room hung so the pilot, his head at `head`, stands at
+## `eye` in the room, as `HubHop.hang` puts it.
+static func _rig_at(head: Transform3D, eye: Transform3D) -> Node3D:
+	var rig: Node3D = Node3D.new()
+	var camera: Node3D = Node3D.new()
+	camera.name = "Camera"
+	rig.add_child(camera)
+	camera.transform = head
+	var room: HubRoom = HubRoom.new()
+	rig.add_child(room)
+	room.pilot_eye = eye
+	room.transform = head * eye.affine_inverse()
+	room.visible = true
+	var menu: DevMenu = DevMenu.new()
+	menu.model.place = DevMenuPlaces.BASE
+	rig.add_child(menu)
+	return rig
+
+
+func test_at_every_place_in_the_base_the_menu_opens_around_the_pilot() -> String:
+	var places: HubPlaces = HubPlaces.load_for(HubRoomSpec.load_shipped())
+	if places.error != "":
+		return places.error
+	var eyes: Dictionary[String, Transform3D] = {
+		"the tavern": Transform3D(Basis(Vector3.UP, deg_to_rad(120.0)), Vector3(-5.0, 0.0, 0.7)),
+	}
+	for index: int in places.places.size():
+		eyes[places.places[index]["station"]] = places.eye(index)
+	for where: String in eyes:
+		var head: Transform3D = _turned(25.0, -20.0)
+		var rig: Node3D = _rig_at(head, eyes[where])
+		var menu: DevMenu = rig.get_node(DevMenu.NODE_NAME) as DevMenu
+		menu.place(head)
+		var got: Transform3D = menu.transform
+		var want: Transform3D = menu.base_place.placement(ViewFollow.level(head))
+		rig.free()
+		if not got.is_equal_approx(want):
+			return "at %s the menu opened %.2f m from its place before the pilot" % [where, got.origin.distance_to(want.origin)]
+	return ""
+
+
+func test_the_sign_goes_with_the_pilot_and_not_the_room() -> String:
+	var hub: HubWiring = HubWiring.new()
+	var rig: Node3D = _rig_at(_turned(0.0), Transform3D(Basis(Vector3.UP, deg_to_rad(90.0)), Vector3(-2.25, 0.0, 1.3)))
+	hub.room = rig.get_node(HubRoom.NODE_NAME) as HubRoom
+	var where: DevMenuWhere = DevMenuWhere.new()
+	where.attach(rig, null, null, hub.is_open)
+	var problem: String = ""
+	if where.sign == null or where.sign.get_parent() != rig:
+		problem = "the sign does not hang on the rig"
+	else:
+		var head: Transform3D = _turned(40.0)
+		where.show_sign("", null, head)
+		var beside: Vector3 = head.affine_inverse() * where.sign.transform.origin
+		if not beside.is_equal_approx(sign_position()):
+			problem = "the sign stands at %s from the pilot's eye, not %s" % [beside, sign_position()]
+	rig.free()
+	return problem
