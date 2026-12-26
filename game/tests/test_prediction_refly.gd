@@ -146,6 +146,25 @@ func test_a_taken_state_is_not_overwritten_by_an_older_answer() -> String:
 			else "the hull went from %.1f to %.1f" % [hull, game.prediction.predicted.ships[0].hull]
 
 
+## `LateEvents` tells by this whether a hit it showed was taken back.
+func test_the_events_of_the_guess_change_with_it() -> String:
+	var agreed: Sim = Sim.new(1, 2)
+	var prediction: ClientPrediction = ClientPrediction.new(agreed)
+	prediction.own_ship = 0
+	var burn: ShipInput = ShipInput.new(Vector3i(0, 0, -1000))
+	burn.afterburner = true
+	prediction.apply_own(ShipInput.new())
+	prediction.apply_own(burn)
+	var held: Array[SimEvent] = prediction.own_events_after(0)
+	if held.size() != 1 or not prediction.own_events_after(2).is_empty():
+		return "one burn on tick 2 is held as %d events, %d after it" % [held.size(), prediction.own_events_after(2).size()]
+	# The host had the burn on the first tick already, so on the second it only goes on.
+	var applied: Array[ShipInput] = [burn, ShipInput.new()]
+	agreed.step(applied)
+	prediction.on_agreed(agreed, applied)
+	return "" if prediction.own_events_after(0).is_empty() else "the event that was taken back is still held"
+
+
 ## The agreed game, the one shown and the one being flown again share nothing that changes.
 func test_no_game_is_moved_by_another() -> String:
 	var game: Game = _game(LEAD)

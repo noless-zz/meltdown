@@ -67,6 +67,9 @@ var _reflying: bool = false
 var _begun_again: bool = false
 ## How fast each ship was flown at the end of each tick not yet agreed, by sim tick.
 var _speeds: Dictionary[int, PackedVector3Array] = {}
+## What happened to the own ship on each tick not yet agreed, as last flown, by sim
+## tick; no entry where nothing did.
+var _own_events: Dictionary[int, Array] = {}
 ## Ticks that may still be flown again before the next own input.
 var _share: int = REFLY_TICKS
 
@@ -114,6 +117,16 @@ func take_moved() -> Vector3:
 	return moved
 
 
+## What the guess as it stands now holds of the own ship after `tick`, agreed ticks
+## left out. It changes as answers come in: an event can move or be gone again.
+func own_events_after(tick: int) -> Array[SimEvent]:
+	var events: Array[SimEvent] = []
+	for flown: int in _own_events:
+		if flown > tick:
+			events.append_array(_own_events[flown])
+	return events
+
+
 ## Flies `input`, sampled for `local_tick`, at once.
 func apply_own(input: ShipInput) -> void:
 	_share = REFLY_TICKS
@@ -142,6 +155,7 @@ func on_agreed(agreed: Sim, applied: Array[ShipInput]) -> void:
 	for tick: int in _speeds.keys():
 		if tick <= agreed.tick:
 			_speeds.erase(tick)
+			_own_events.erase(tick)
 	if not _reflying or _refly.tick <= agreed.tick or again:
 		_begun_again = again
 		SimSnapshot.copy(agreed, _refly)
@@ -198,3 +212,11 @@ func _step(sim: Sim, own: ShipInput) -> void:
 	for ship: ShipState in sim.ships:
 		speeds.append(ship.velocity)
 	_speeds[sim.tick] = speeds
+	_own_events.erase(sim.tick)
+	var own_events: Array[SimEvent] = sim.last_events.filter(_is_own)
+	if not own_events.is_empty():
+		_own_events[sim.tick] = own_events
+
+
+func _is_own(event: SimEvent) -> bool:
+	return event.ship == own_ship
