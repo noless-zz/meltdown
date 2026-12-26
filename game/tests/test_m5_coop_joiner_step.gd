@@ -73,6 +73,16 @@ func test_the_check_fails_a_sign_that_is_missing_early_late_or_stays() -> String
 	return "" if JoinerCheck.sign_problems(game).size() == 1 else "a sign that stayed passed"
 
 
+func test_the_check_fails_a_lead_that_stays_after_the_silence() -> String:
+	var game: CoopJoinedGame = CoopJoinedGame.new()
+	game.lead.round_trip = 2
+	game.lead_now = 2 + JoinerCheck.LEAD_OVER
+	if JoinerCheck.lead_problem(game) != "":
+		return "a lead of a round trip and %d ticks failed" % JoinerCheck.LEAD_OVER
+	game.lead_now += 1
+	return "" if JoinerCheck.lead_problem(game) != "" else "a lead of %d ticks passed" % game.lead_now
+
+
 func test_the_step_passes_in_the_main_scene() -> String:
 	var step: AcceptanceStep = _shipped()
 	if step == null or not step.coop_join:
