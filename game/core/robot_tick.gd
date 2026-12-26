@@ -13,17 +13,19 @@ extends RefCounted
 ## target if it can: only with a clear line from its centre to the target's
 ## through open space (`LineOfSight`, #615), so a robot behind a wall holds its
 ## fire. The shot leaves the robot's centre along its facing at the weapon's
-## speed, like a ship's.
+## speed, like a ship's. In a run's first seconds it has nobody to fire at but
+## the ships that hit a robot, and turns to those first (`HoldFire`, #3098).
 static func advance(sim: Sim) -> void:
+	HoldFire.note_hits(sim)
 	for r: int in sim.robots.size():
 		var robot: RobotState = sim.robots[r]
 		robot.wake_if_near(sim.nearest_live_ship(robot.position))
 		if not robot.awake:
 			continue
-		robot.step(sim.nearest_live_ship(robot.position))
+		robot.step(HoldFire.target_from(sim, robot.position))
 		if sim.walls != null:
 			robot.keep_inside(sim.walls.box_for(robot.position, robot.def.radius))
-		var target: ShipState = sim.nearest_live_ship(robot.position)
+		var target: ShipState = HoldFire.allowed(sim, HoldFire.target_from(sim, robot.position))
 		var in_sight: bool = target == null or robot.weapon == null \
 			or LineOfSight.clear(sim.walls, robot.position, target.position)
 		var weapon: WeaponDef = robot.fire_at(target, in_sight)
