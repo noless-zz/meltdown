@@ -24,11 +24,15 @@ extends RefCounted
 ##
 ## Dropped primaries roll their modifiers from `ROLLS_FILE` (#1918,
 ## `PrimaryRolls`); a rejected table logs one line and drops are unrolled.
+##
+## Robots do not shoot in the level's first seconds (#3098, `HoldFire`), as
+## `HOLD_FIRE_FILE` says; a rejected file logs one line and they shoot at once.
 
 const COMPONENTS_DIR: String = ComponentList.COMPONENTS_DIR
 const RESCUE_FILE: String = "res://data/miners/rescue.json"
 const ALARM_FILE: String = "res://data/alarm/alarm.json"
 const ROLLS_FILE: String = "res://data/loot/primary_rolls.json"
+const HOLD_FIRE_FILE: String = "res://data/run/hold_fire.json"
 const LOG_PREFIX: String = "Meltdown: run level"
 
 ## The rules read, or null for a feature that is off.
@@ -42,6 +46,8 @@ var alarm_risk: float = 1.0
 var crew: CrewBonus = null
 ## The table dropped primaries roll from (#1918), or null: drops are unrolled.
 var rolls: PrimaryRolls = null
+## The first seconds without a robot's shot (#3098), or null: robots shoot at once.
+var hold_fire: HoldFire = null
 
 
 ## Reads the component kinds and pickup rules from `components_dir` and the
@@ -60,6 +66,7 @@ static func load_files(components_dir: String = COMPONENTS_DIR,
 	rules.alarm = read_alarm(alarm_file)
 	rules.alarm_risk = p_alarm_risk
 	rules.rolls = read_rolls(ROLLS_FILE)
+	rules.hold_fire = read_hold_fire(HOLD_FIRE_FILE)
 	return rules
 
 
@@ -119,6 +126,16 @@ static func read_rolls(path: String) -> PrimaryRolls:
 	return table
 
 
+## The hold fire rule, or null after logging why (#3098).
+static func read_hold_fire(path: String) -> HoldFire:
+	if not FileAccess.file_exists(path):
+		return _off("hold fire", "%s: file not found" % path)
+	var rule: HoldFire = HoldFire.parse_json(FileAccess.get_file_as_string(path))
+	if rule.error != "":
+		return _off("hold fire", "%s: %s" % [path, rule.error])
+	return rule
+
+
 ## The alarm rules, or null after logging why.
 static func read_alarm(path: String) -> Alarm:
 	if not FileAccess.file_exists(path):
@@ -151,6 +168,8 @@ func install(session: LocalSession, level: LevelDef) -> LocalSession:
 			print("%s: %s; flying without the crew's bonus" % [LOG_PREFIX, crew_problem])
 	if rolls != null and session.sim.set_primary_rolls(rolls) == "":
 		session.replay.primary_rolls = rolls
+	if hold_fire != null and HoldFire.install(session.sim, hold_fire) == "":
+		session.replay.hold_fire = hold_fire
 	return session
 
 

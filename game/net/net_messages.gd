@@ -59,11 +59,13 @@ extends RefCounted
 ## ships (COOP-1, #3019), and an older build would fly another level.
 ## Protocol 26 changed no layout: a co-op level may fly with friendly fire
 ## (#2744), and an older build would let those shots pass.
+## Protocol 27 changed no layout: robots hold their fire in a level's first
+## seconds (#3098), and an older build would refuse the level's header.
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 26
+const PROTOCOL_VERSION: int = 27
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
