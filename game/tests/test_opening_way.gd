@@ -26,6 +26,13 @@ const CLOSING_RADIUS_MM: int = 2764
 ## Level seeds compared with `LevelRouteGap`; before #3099 they had 8 openings
 ## called open that it refuses.
 const SEEDS: int = 60
+## Rocks put along the crossing axis of every opening of the first level seeds: how
+## far their middles stand outside the shared part, up to where the largest still
+## reaches the ship's way, and their radii.
+const ALONG_SEEDS: int = 12
+const ALONG_STEP_MM: int = 250
+const ALONG_END_MM: int = 7250
+const ALONG_RADII_MM: Array[int] = [2000, 3000, 4500]
 
 
 func _rock(at: Vector3i, radius_mm: int) -> MeltdownDebris:
@@ -167,3 +174,41 @@ func test_every_opening_an_entry_closes_is_listed_as_near_it() -> String:
 					if not near.has(k):
 						return "seed %d: entry %d closes opening %d, not listed as near" % [level_seed, index, k]
 	return "" if closed >= 100 else "only %d openings closed: too few to prove much" % closed
+
+
+## The same for rocks further out along the crossing axis, on both sides: a level's
+## own rocks stand too near the shared part to show whether the list looks along the
+## whole of the ship's way.
+func test_every_opening_a_rock_further_out_closes_is_listed_as_near_it() -> String:
+	var closed: int = 0
+	for level_seed: int in range(1, ALONG_SEEDS + 1):
+		var level: LevelDef = SeedLevelCache.level(level_seed)
+		var graph: OpeningGraph = OpeningGraph.new(level, SHIP_RADIUS)
+		var boxes: Array[BoxBounds] = level.union.boxes
+		# The graph's openings are the pairs that share volume, by first then second box.
+		var k: int = -1
+		for i: int in boxes.size():
+			for j: int in range(i + 1, boxes.size()):
+				var low: Vector3i = EscapePath.to_mm(boxes[i].min_corner).max(EscapePath.to_mm(boxes[j].min_corner))
+				var high: Vector3i = EscapePath.to_mm(boxes[i].max_corner).min(EscapePath.to_mm(boxes[j].max_corner))
+				if low.x >= high.x or low.y >= high.y or low.z >= high.z:
+					continue
+				k += 1
+				var depth: int = OpeningClearance.crossing_axis(EscapePath.to_mm(boxes[i].min_corner),
+						EscapePath.to_mm(boxes[i].max_corner), EscapePath.to_mm(boxes[j].min_corner),
+						EscapePath.to_mm(boxes[j].max_corner))
+				for out: int in range(0, ALONG_END_MM + 1, ALONG_STEP_MM):
+					for place: int in [low[depth] - out, high[depth] + out]:
+						var at: Vector3i = (low + high) / 2
+						at[depth] = place
+						for radius_mm: int in ALONG_RADII_MM:
+							var rock: MeltdownDebris = _rock(at, radius_mm)
+							if not graph.blocks(k, rock):
+								continue
+							closed += 1
+							if not graph.openings_near(rock, 0).has(k):
+								return "seed %d: a rock of %d mm at %s closes opening %d, not listed as near" \
+										% [level_seed, radius_mm, at, k]
+		if k + 1 != graph.opening_count():
+			return "seed %d: %d openings counted, the graph has %d" % [level_seed, k + 1, graph.opening_count()]
+	return "" if closed >= 1000 else "only %d openings closed: too few to prove much" % closed
