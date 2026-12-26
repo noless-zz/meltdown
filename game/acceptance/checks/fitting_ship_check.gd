@@ -14,10 +14,9 @@ extends RefCounted
 ## ship on the cradle must show a pin for every slot (#3039). A on Primary 1 must
 ## float a choice round that pin for each item that fits and hide the other pins.
 ## A on the weapon must save it to the fitting file and put the pins back with the
-## weapon on the ship at Primary 1, its pin the selected one. The card beside the
-## ship is photographed at both, settled forward after
-## a few drawn frames (#2717); the screen, its title and the card's words must
-## not be one flat colour in a picture (`AcceptanceStationShot`). Whether fitting
+## weapon on the ship at Primary 1, its pin the selected one. The dialog over
+## the pin (#3089) is photographed at both after a few drawn frames (#2717); its
+## plate and its words must not be one flat colour in a picture (`AcceptanceStationShot`). Whether fitting
 ## reads as work on the ship stays a headset check.
 
 const CHECK: String = "fitting_ship"
@@ -105,7 +104,7 @@ static func _mount(base: AcceptanceDrawnBase) -> String:
 
 ## Photographs the bay as `what`; the problem with the picture, or "".
 static func _shoot(base: AcceptanceDrawnBase, step_id: String, what: String) -> String:
-	return AcceptanceStationShot.shoot(base, SHOT_FOLDER, "%s_%s.png" % [step_id, what], HubFitBay.STATION, what)
+	return AcceptanceStationShot.shoot_dialog(base, SHOT_FOLDER, "%s_%s.png" % [step_id, what], what)
 
 
 ## Draws the frame and saves it; returns the path, or why there is none. Kept

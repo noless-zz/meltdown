@@ -67,9 +67,9 @@ func test_the_station_in_use_comes_forward_and_goes_back() -> String:
 	var room: Node3D = stations.get_parent() as Node3D
 	var room_at: Transform3D = room.transform
 	var stations_at: Transform3D = stations.transform
-	var resting: float = _eye_distance(stations, "fit")
-	STATIONS_TEST._use(stations, "fit")
-	var screen: HubStationScreen = stations.screen("fit")
+	var resting: float = _eye_distance(stations, "coop")
+	STATIONS_TEST._use(stations, "coop")
+	var screen: HubStationScreen = stations.screen("coop")
 	var half: int = roundi(float(look["focus_seconds"]) * 0.5 / FRAME)
 	for i: int in half:
 		stations.advance(FRAME)
@@ -78,7 +78,7 @@ func test_the_station_in_use_comes_forward_and_goes_back() -> String:
 		result = "half way through %s s the screen is at %.2f" % [look["focus_seconds"], screen.focus()]
 	for i: int in half + 2:
 		stations.advance(FRAME)
-	var near: float = _eye_distance(stations, "fit")
+	var near: float = _eye_distance(stations, "coop")
 	if result == "" and not is_equal_approx(screen.focus(), 1.0):
 		result = "after %s s the screen is at %.2f" % [look["focus_seconds"], screen.focus()]
 	if result == "" and absf(resting - near - float(look["focus_forward_m"])) > 0.01:
@@ -91,7 +91,7 @@ func test_the_station_in_use_comes_forward_and_goes_back() -> String:
 		result = "the room or the stations moved, not only the screen"  # CMF-8
 	STATIONS_TEST._tap(stations, DevMenuModel.LEFT)
 	stations.advance(HubStations.SETTLE_SECONDS)
-	if result == "" and (screen.focus() != 0.0 or absf(_eye_distance(stations, "fit") - resting) > 0.0001):
+	if result == "" and (screen.focus() != 0.0 or absf(_eye_distance(stations, "coop") - resting) > 0.0001):
 		result = "left, the screen stays at %.2f" % screen.focus()
 	STATIONS_TEST._free(stations)
 	return result
@@ -120,7 +120,7 @@ func test_wrapped_lines_stay_on_the_face_with_the_selection() -> String:
 	var stations: HubStations = STATIONS_TEST._open(hub)
 	var mark: String = str(HubPanelLook.load_file()["mark_text"])
 	var result: String = ""
-	for id: String in ["craft", "crew", "fit"]:
+	for id: String in ["craft", "crew"]:
 		STATIONS_TEST._use(stations, id)
 		for i: int in 30:
 			var shown: Array[String] = stations.texts().slice(1)
@@ -128,13 +128,10 @@ func test_wrapped_lines_stay_on_the_face_with_the_selection() -> String:
 			if result == "" and lines > hub.rows_shown() + 1:
 				result = "the %s station shows %d lines, over %d rows and a note" % [id, lines, hub.rows_shown()]
 			# A filled picture says the selection on its card in the station template's
-			# card box: the bay's (#1555, #1649), the Workbench's (#1556, #1647) and
-			# the Crew Quarters' (#1557).
-			var picked: HubItemCardView = HubStationList.card_of(stations.view(id))
+			# card box: the Workbench's (#1556, #1647) and the Crew Quarters' (#1557).
 			var tree: HubTreeView = stations.tree_view(id)
 			var crew: HubCrewPicture = HubCrewPicture.of(stations.board_view(id))
-			var captioned: bool = (picked != null and not picked.words().is_empty()) \
-				or (tree != null and tree.picture.visible and not tree.picture.card.words().is_empty()) \
+			var captioned: bool = (tree != null and tree.picture.visible and not tree.picture.card.words().is_empty()) \
 				or (crew != null and crew.filled and not crew.card.words().is_empty())
 			if result == "" and hub.selected_line() > 0 and not captioned and not shown.any(func(line: String) -> bool:
 					return line.begins_with(mark)):

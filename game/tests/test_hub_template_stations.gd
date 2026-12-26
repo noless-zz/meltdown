@@ -1,14 +1,15 @@
 extends RefCounted
 
-## The Workbench and the Fitting Bay on the one station template (#1649, part 2
-## of playtest #1641, CRW-2, CRF-4, ARC-4): both build from the template's data
-## (the same card box, letters and icon size), their cards' rows come in the
-## template's order, the template's code has no branch for either station,
-## and a card that costs nothing (the bay's) says its needs and have rows in words.
+## The Workbench on the one station template (#1649, part 2 of playtest #1641,
+## CRW-2, CRF-4, ARC-4): it builds from the template's data (the card box, letters
+## and icon size), its card's rows come in the template's order, the template's
+## code has no branch for a station, and a card that costs nothing (the Parts
+## Locker's) says its needs and have rows in words. The Fitting Bay left it for a
+## dialog on the ship (#3089), where a choice still meets its least target angle.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 const TreeView: GDScript = preload("res://tests/test_hub_tree_view.gd")
-const View: GDScript = preload("res://tests/test_hub_fitting_view.gd")
+const View: GDScript = preload("res://tests/test_hub_fit_dialog.gd")
 const TEMPLATE_FILES: Array[String] = ["res://xr/hub_station_template.gd", "res://xr/hub_item_card_view.gd",
 	"res://xr/hub_card_words.gd", "res://xr/hub_station_list.gd", "res://xr/hub_list_measure.gd",
 	"res://xr/hub_card_costs.gd", "res://xr/hub_card_panel.gd", "res://xr/hub_card_lay.gd"]
@@ -21,31 +22,20 @@ static func _kinds(card: HubItemCardView) -> Array[String]:
 	return kinds
 
 
-func test_the_workbench_and_the_bay_cards_stand_in_one_box_with_one_order() -> String:
+func test_the_workbenchs_card_stands_in_the_box_in_the_templates_order() -> String:
 	var bench: Array = TreeView._on_the_bench()
-	var bay: Array = View._on_the_bay()
-	var tree_card: HubItemCardView = (bench[1] as HubStations).tree_view(HubCraftTree.STATION).picture.card
-	var fit_card: HubItemCardView = HubStationList.card_of((bay[1] as HubStations).view(HubFitBay.STATION))
+	var card: HubItemCardView = (bench[1] as HubStations).tree_view(HubCraftTree.STATION).picture.card
+	var template: Dictionary = HubStationTemplate.load_file()
+	var box: Rect2 = HubStationTemplate.card_rect(template).grow(0.0001)
 	var result: String = ""
-	if fit_card == null:
-		result = "the bay shows no card on its first pin"
-	else:
-		var template: Dictionary = HubStationTemplate.load_file()
-		var box: Rect2 = HubStationTemplate.card_rect(template).grow(0.0001)
-		for card: HubItemCardView in [tree_card, fit_card]:
-			if result != "":
-				break
-			if not card.visible or _kinds(card) != HubItemCardView.ROWS:
-				result = "a card shows %s rows %s, not %s" % [card.visible, _kinds(card), HubItemCardView.ROWS]
-			elif card.font_size() != int(template["card_font_size"]) or card.icon_m() != float(template["card_icon_m"]):
-				result = "a card has letters %d and icons %.3f, not the template's" % [card.font_size(), card.icon_m()]
-			for row: Dictionary in card.rows():
-				if result == "" and (float(row["top"]) > box.end.y or float(row["bottom"]) < box.position.y):
-					result = "the %s row of %s leaves the template's card box" % [row["kind"], card.words()]
-		if result == "" and absf(tree_card.position.x - fit_card.position.x) > 0.0001:
-			result = "the two cards stand %.4f and %.4f across the face" % [tree_card.position.x, fit_card.position.x]
+	if not card.visible or _kinds(card) != HubItemCardView.ROWS:
+		result = "the card shows %s rows %s, not %s" % [card.visible, _kinds(card), HubItemCardView.ROWS]
+	elif card.font_size() != int(template["card_font_size"]) or card.icon_m() != float(template["card_icon_m"]):
+		result = "the card has letters %d and icons %.3f, not the template's" % [card.font_size(), card.icon_m()]
+	for row: Dictionary in card.rows():
+		if result == "" and (float(row["top"]) > box.end.y or float(row["bottom"]) < box.position.y):
+			result = "the %s row of %s leaves the template's card box" % [row["kind"], card.words()]
 	Stations._free(bench[1])
-	Stations._free(bay[1])
 	return result
 
 

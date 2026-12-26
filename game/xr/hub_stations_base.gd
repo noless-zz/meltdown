@@ -35,7 +35,7 @@ var aim_point: HubStationPoint
 var _room: HubRoom
 var _screen_look: Dictionary = {}
 var _icons: HubIcons
-## Station id to its drawing (a `HubFittingView`, `HubTreeView`, ...), made at its first drawing.
+## Station id to its drawing (a `HubTreeView`, `HubBoardView`), made at its first drawing.
 var _views: Dictionary[String, Node3D] = {}
 ## Draws every station once as the base opens (#1537); null without stations.
 var keep: HubStationKeep = null
@@ -49,19 +49,22 @@ var door: HubDoorPanel = null
 
 
 ## The screen on station `id`, or null: the launch station has none, as the
-## hangar door's wall is its screen (#2753).
+## hangar door's wall is its screen (#2753), nor has the Fitting Bay (#3089).
 func screen(id: String) -> HubStationScreen:
 	return _screens.get(id, null)
 
 
 ## What stands for station `id` in the room, where its sounds come from: its
-## screen, or the hangar door's wall; null for an unknown one.
+## screen, the hangar door's wall, or, with neither, its place in the room; null
+## for an unknown one.
 func front(id: String) -> Node3D:
 	if _screens.has(id):
 		return _screens[id]
 	if stand != null and id == stand.id:
 		return stand.sign
-	return door if id == HubDoorPanel.STATION and ids.has(id) else null
+	if id == HubDoorPanel.STATION and ids.has(id):
+		return door
+	return _room.get_node_or_null("Station_%s" % id) as Node3D if ids.has(id) else null
 
 
 ## The station the ray from `origin` along `direction` (room space) is on, or
@@ -127,6 +130,8 @@ func offer_stand(p_stand: HubStand) -> bool:
 
 ## The lines on the station in use (title first), or the titles while choosing.
 func texts() -> Array[String]:
+	if in_use == HubFitDialog.STATION and not _screens.has(in_use):
+		return dialog().texts() if dialog() != null else [] as Array[String]
 	if in_use != "":
 		return _screens[in_use].texts() if _screens.has(in_use) else door.texts()
 	var titles: Array[String] = []
@@ -134,7 +139,7 @@ func texts() -> Array[String]:
 		if _screens.has(id):
 			titles.append_array(_screens[id].texts())
 		else:
-			titles.append(signs.sign_of(id).text)  # The hangar door's wall (#2753).
+			titles.append(signs.sign_of(id).text)  # The hangar door's wall (#2753), the ship (#3089).
 	return titles
 
 
@@ -148,9 +153,19 @@ func cues(id: String) -> HubStationCues:
 	return HubStationCues.of(_screens.get(id, null))
 
 
-## The Fitting Bay's view on station `id`, or null when none was drawn there.
-func view(id: String) -> HubFittingView:
-	return _views.get(id, null) as HubFittingView
+## Whether station `id` is marked as the one chosen or in use: its screen's
+## frame, the hangar door's wall's, or the dialog on the ship, which is framed.
+func framed(id: String) -> bool:
+	if _screens.has(id):
+		return _screens[id].framed()
+	if id == HubFitDialog.STATION:
+		return dialog() != null and dialog().visible
+	return door != null and id == HubDoorPanel.STATION and door.marks().framed()
+
+
+## The dialog on the cradle ship (#3089), or null before it was first drawn.
+func dialog() -> HubFitDialog:
+	return HubFitDialog.of(_room)
 
 
 ## The tech tree view on station `id`, or null when none was drawn there.

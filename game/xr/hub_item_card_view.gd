@@ -21,8 +21,8 @@ extends Node3D
 ## 6. **status**: "Can craft now", "Built", or the one fact that stops it.
 ##
 ## A station whose item costs nothing gives its needs and have rows as words
-## instead (`needs_text`, `have_text`): the Fitting Bay's slot and what is
-## fitted (#1649). Rows, order and box stay the template's: one design.
+## instead (`needs_text`, `have_text`): where the Parts Locker's component comes
+## from and what spends it (#1649, #1669). Rows, order and box stay the template's: one design.
 ##
 ## Short of room, the card gives up what the template's `give_up` names, in
 ## its order (sources, then numbers, then comparison lines).
@@ -87,7 +87,7 @@ func _init(icons: HubIcons, screen: Dictionary, layers: int, template: Dictionar
 
 
 ## Shows `card` (`HubTreeCaption.of`: "name", "numbers", "costs" of {"icon",
-## "have", "need", "short"}, "status", "can_craft", "compare"; or `HubFitCaption.card`,
+## "have", "need", "short"}, "status", "can_craft", "compare"; or `HubLocker.card`,
 ## with "needs_text" and "have_text" in place of costs) in the template's box;
 ## an empty card hides it. The card shown already is left as it is, and a
 ## new one is laid once: what it gives up is measured first (#2405, PRF-2).

@@ -44,8 +44,8 @@ static func drawing(text: HubText) -> Dictionary:
 
 ## Pointing at the mount of `slot` selects that slot's row at the bay; returns
 ## `slot`, or "" when it selects
-## nothing (not at the bay, a slot already chosen, no such slot, or nothing
-## fits the slot).
+## nothing (not at the bay, a slot already chosen or no such slot). A slot
+## nothing built fits is selected too, so the dialog can say so (#3089).
 static func point(text: HubText, slot: String) -> String:
 	if text.station != HubFitBay.STATION or text.fit_slot != "":
 		return ""

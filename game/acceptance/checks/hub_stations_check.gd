@@ -104,7 +104,7 @@ static func _craft_fit_launch(main: Node, hub: HubWiring, measurements: Dictiona
 static func _only_in_use_shows_rows(hub: HubWiring) -> String:
 	if hub.stations.texts().size() < 2 and _caption(hub).is_empty():
 		return "the station in use shows no rows: %s" % [hub.stations.texts()]
-	if hub.stations.texts().size() > hub.text.rows_shown() + 3:
+	if hub.stations.in_use != HubFitBay.STATION and hub.stations.texts().size() > hub.text.rows_shown() + 3:
 		return "the station in use shows %d lines: %s" % [hub.stations.texts().size(), hub.stations.texts()]
 	for id: String in hub.stations.ids:
 		if hub.stations.screen(id) == null:

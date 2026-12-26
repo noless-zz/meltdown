@@ -88,10 +88,11 @@ static func judge_places(main: Node, hub: HubWiring, measurements: Dictionary, s
 
 
 ## The centre of station `id`'s screen in room space, or of the hangar door's
-## wall for the launch station (#2753), or null.
+## wall for the launch station (#2753), or the Fitting Bay's own point, whose work
+## is on the ship (#3089), or null.
 static func screen_in_room(room: HubRoom, id: String) -> Variant:
 	var station: Node3D = room.get_node_or_null("Station_%s" % id) as Node3D
-	if station != null and id == HubDoorPanel.STATION:
+	if station != null and id in [HubDoorPanel.STATION, HubFitBay.STATION]:
 		return station.position
 	var screen: Node3D = station.get_node_or_null("Screen") as Node3D if station != null else null
 	return station.transform * screen.position if screen != null else null

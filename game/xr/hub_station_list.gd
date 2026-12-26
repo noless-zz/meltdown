@@ -2,10 +2,9 @@ class_name HubStationList
 extends RefCounted
 
 ## A list of rows on the home base's one station template (#1669, part 2 of
-## playtest #1641, CRW-2, CRF-4, ARC-4, decision record 0012): the Fitting
-## Bay's item list and the Workbench's Parts Locker read like the Workbench's
-## tree. The rows, their icons and the drawing under them (a mount's bars, the
-## Locker's tiles) keep to the template's picture side, and the highlighted
+## playtest #1641, CRW-2, CRF-4, ARC-4, decision record 0012): the
+## Workbench's Parts Locker reads like the Workbench's tree. The rows, their
+## icons and the drawing under them (the Locker's tiles) keep to the template's picture side, and the highlighted
 ## item's card (`HubItemCardView`) stands in the template's card box, as on
 ## every other station.
 ##

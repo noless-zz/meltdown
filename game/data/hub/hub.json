@@ -75,17 +75,6 @@
 			"runs_lost": "runs_started"
 		}
 	},
-	"fit_bars": {
-		"compare_rows_visible": 2,
-		"text_floor_m": 0.003,
-		"top_y_m": 0.003,
-		"strip_height_m": 0.038,
-		"strips_visible": 3,
-		"pair_bar_length_m": 0.15,
-		"pair_bar_height_m": 0.005,
-		"before_color": [0.42, 0.48, 0.55],
-		"after_color": [0.8, 0.87, 0.93]
-	},
 	"locker": {
 		"rows_visible": 3,
 		"text_floor_m": -0.04,
@@ -113,8 +102,6 @@
 		"locked_header": "Locked",
 		"built_header": "Built",
 		"card_ready": "Can craft now",
-		"card_slot": "Slot: {slot}",
-		"card_fitted": "Fitted now: {fitted}",
 		"card_source": "{name}, lv {level}+",
 		"card_reactor": "Reactor",
 		"card_no_source": "No source",
@@ -147,6 +134,9 @@
 		"summary_crew": "{role} ×{count} {change}",
 		"summary_stock_note": "Stock: nothing changes it",
 		"change_value": "{before} to {after}",
+		"dialog_after": "{after} ({change})",
+		"dialog_none": "none",
+		"dialog_none_fits": "Nothing built fits here",
 		"compare_value": "{before} to {after} ({change})",
 		"compare_new": "none to {after}",
 		"compare_same": "no change",

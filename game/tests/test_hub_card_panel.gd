@@ -67,8 +67,8 @@ func test_only_the_station_in_use_shows_its_panel() -> String:
 		Stations._use(stations, id)
 		for other: String in stations.ids:
 			var shown: bool = _panel_shown(stations, other)
-			# The launch station's wall holds its own cards (#2753).
-			if result == "" and shown != (other == stations.in_use and other != HubDoorPanel.STATION):
+			# The launch station's wall holds its own cards (#2753), the bay has no screen (#3089).
+			if result == "" and shown != (other == stations.in_use and not other in [HubDoorPanel.STATION, HubFitBay.STATION]):
 				result = "with %s in use, %s's panel shows: %s" % [stations.in_use, other, shown]
 		if result == "" and stations.in_use != id:
 			result = "the stick and A did not take %s into use" % id

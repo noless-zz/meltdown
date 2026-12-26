@@ -11,9 +11,8 @@ extends Node3D
 ## stations' own pick (`HubStationAim.pick`), so the hub text selects that
 ## slot's row and the A press fits through the bay's rows as before.
 ##
-## It draws the hub text's `ship_mounts()` data and nothing else: it reads no
-## profile, writes no simulation state (MP-2) and reads no comfort setting
-## (ARC-3). Each mark and piece is made once and then only shown or hidden.
+## It draws the hub text's `ship_mounts()` data and nothing else (MP-2, ARC-3).
+## Each mark and piece is made once and then only shown or hidden.
 ##
 ## A fitted primary or secondary is a gun, so its piece wears the gun body's
 ## material (`WeaponSkin`) and a skin pack's `weapons` target dresses it, not
@@ -118,9 +117,8 @@ func _init(look: ShipLook, chosen_color: Color, layers: int) -> void:
 			_guns[kind] = WeaponSkin.make_material(_body_of(look.material(_mounts["kinds"][kind]["material"])))
 
 
-## The materials the marks swap between and the guns' bodies, made with the
-## mounts, so `HubCensus` counts them before a mark first wears the chosen
-## one or a gun is first fitted.
+## The marks' and the guns' materials, made with the mounts, so `HubCensus`
+## counts them before a mark is first chosen or a gun first fitted.
 func kept_materials() -> Array[Material]:
 	var kept: Array[Material] = [_mark, _chosen]
 	for kind: String in GUN_KINDS:
@@ -130,8 +128,7 @@ func kept_materials() -> Array[Material]:
 	return kept
 
 
-## The meshes of every shape a fitted piece may take, made with the mounts,
-## so fitting another item makes no mesh in that frame (`HubCensus`).
+## The meshes of every shape a fitted piece may take, likewise (`HubCensus`).
 func kept_meshes() -> Array[Mesh]:
 	var kept: Array[Mesh] = []
 	for shape: String in ShipLookMounts.shapes(_mounts):
@@ -167,7 +164,7 @@ func show_mounts(drawing: Dictionary) -> void:
 		if stalks.has(slot):
 			stalks[slot].visible = mark.visible
 		mark.material_override = _chosen if chosen else _mark
-		mark.scale = Vector3.ONE * (float(_mounts["mark_m"]) * 0.5 * (SELECTED_GROW if chosen else 1.0))
+		mark.scale = Vector3.ONE * mark_radius(chosen)
 		if chosen and marked:
 			selected = slot
 		if bool(mount["filled"]):
@@ -188,7 +185,11 @@ func pick(origin: Vector3, direction: Vector3, room: Node) -> String:
 	return HubStationAim.pick(origin, direction, points, float(_mounts["pick_radius_m"]) * grown)
 
 
-## Whether the aim can pick a mount here now.
+## A mark's radius in the ship's space, `chosen` for the selected one's.
+func mark_radius(chosen: bool) -> float:
+	return float(_mounts["mark_m"]) * 0.5 * (SELECTED_GROW if chosen else 1.0)
+
+
 func can_point() -> bool:
 	return pointable and is_visible_in_tree()
 

@@ -5,8 +5,8 @@ extends RefCounted
 ## two choices, never one long list, and both are made on the ship itself. First
 ## the pilot picks a slot, by pointing at its pin on the ship or with the stick;
 ## then one of the items that fit it, which float round the pin
-## (`HubFitOptions`). The card beside the ship says the one pointed at, with the
-## before and after (#1357). The owner: "Fitting is via ship it self on the pins
+## (`HubFitOptions`). The dialog over the pin says the one pointed at beside what
+## is fitted now (`HubFitCompare`, #3089). The owner: "Fitting is via ship it self on the pins
 ## able to choose".
 ##
 ## These are rows for `HubText`, so the stick, the A press and the aim work as on
@@ -45,7 +45,7 @@ static func rows(model: HubModel, chosen: String) -> Array[Dictionary]:
 	if slot.is_empty():
 		return out
 	out.append(HubRows.shown(model.config.words.slot_name(slot["kind"], slot["index"])))
-	out.append_array(HubFitBoard.trim(model, HubFitRows.choices(model, slot, built)))  # Bars say them (#1385).
+	out.append_array(HubFitRows.choices(model, slot, built))
 	return out
 
 
@@ -67,27 +67,6 @@ static func upgrade_icon(model: HubModel, id: String) -> Dictionary:
 	if group == "":
 		return {}
 	return {"group": group, "id": upgrade.kind if group == "part_family" else upgrade.grants}
-
-
-## What the card beside the ship shows, for `rows` (the bay's current rows) with
-## `selected` the index of the selected one: {"choosing": bool, "on_template":
-## true, "quiet_rows": bool, "card": the selected pin's (`HubFitCaption.card`,
-## #1555, #1649) or, once a pin is chosen, the item's pointed at
-## (`HubFitCaption.item_card`, #1669), {} for a row that is neither, "board": the
-## ship's numbers or what the item would change (`HubFitBoard.drawing`, #1385) or
-## {}}; with a board, "text_floor_m" too. The rows are quiet, so not written,
-## while the card says them: the pins and what fits them are on the ship itself
-## (`HubFitMounts`, `HubFitOptions`), and no list repeats them.
-static func drawing(model: HubModel, chosen: String, rows: Array[Dictionary], selected: int) -> Dictionary:
-	var row: Dictionary = rows[selected] if selected >= 0 and selected < rows.size() else {}
-	var card: Dictionary = HubFitCaption.card(model, str(row.get("slot", ""))) if chosen == "" \
-		else HubFitCaption.item_card(model, chosen, row.get("action", {}), str(row.get("text", "")))
-	var board: Dictionary = HubFitBoard.drawing(model, chosen, rows, selected)
-	var out: Dictionary = {"choosing": chosen != "", "on_template": true, "quiet_rows": not card.is_empty(),
-		"card": card, "board": board}
-	if not board.is_empty():
-		out["text_floor_m"] = board["text_floor_m"]
-	return out
 
 
 ## Index among the selectable `rows` of the one for `slot`, or -1.

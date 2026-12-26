@@ -26,7 +26,7 @@ func test_each_state_is_a_shape() -> String:
 	var stations: HubStations = opened[1]
 	var view: HubTreeView = stations.tree_view(HubCraftTree.STATION)
 	var result: String = ""
-	if view == null or not view.visible or stations.view(HubCraftTree.STATION) != null:
+	if view == null or not view.visible:
 		result = "the Workbench draws no tree view"
 	else:
 		var drawing: Dictionary = hub.drawing()
