@@ -150,3 +150,47 @@ func test_simulation_hash_same_with_sound_followed() -> String:
 	if int(flown[1]) != sim.state_hash():
 		return "hash %d with sound followed, %d without" % [flown[1], sim.state_hash()]
 	return "" if not (flown[0] as Array).is_empty() else "no cue played over a fight"
+
+
+## #2744: a teammate's bolt that hit ship 0 is heard as the hit alone, whether
+## the hit is an event of this frame or a claim, and beside a bolt that flew the
+## same way into a wall further off, which still knocks.
+func test_a_teammates_bolt_that_hit_a_ship_does_not_knock_too() -> String:
+	var ships: Array[ShipState] = [_ship(), _ship(Vector3(0, 0, 10))]
+	var hit: SimEvent = SimEvent.new(SimEvent.Kind.SHIP_HIT, 0, 5.0, Vector3.FORWARD)
+	for claimed: bool in [false, true]:
+		var cues: SoundCueEvents = SoundCueEvents.new()
+		var past: Projectile = _bolt(1, Vector3(6, 0, -20), Vector3.FORWARD * 60.0, 20, 1)
+		cues.feed([], [past, _bolt(1, Vector3(0, 0, 1.4), Vector3.FORWARD * 60.0, 20)], ships)
+		var events: Array[SimEvent] = []
+		var claims: Array[SimEvent] = []
+		(claims if claimed else events).append(hit)
+		var heard: Array[SoundCueHit] = cues.feed(events, [], ships, claims)
+		var want: Array[String] = ["BOLT_IMPACT:needle_gun"]
+		if not claimed:
+			want.push_front("SHIP_HIT")
+		if _cues(heard) != want:
+			return "claimed %s: gave %s, want %s" % [claimed, _cues(heard), want]
+	return ""
+
+
+func test_a_ships_own_bolt_is_never_taken_for_the_one_that_hit_it() -> String:
+	var cues: SoundCueEvents = SoundCueEvents.new()
+	var ships: Array[ShipState] = [_ship()]
+	cues.feed([], [_bolt(0, Vector3(0, 0, -1), Vector3.FORWARD * 60.0, 20)], ships)
+	var hit: SimEvent = SimEvent.new(SimEvent.Kind.SHIP_HIT, 0, 5.0, Vector3.FORWARD)
+	var heard: Array[String] = _cues(cues.feed([hit], [], ships))
+	return "" if heard == ["SHIP_HIT", "BOLT_IMPACT:pulse_cannon"] else "gave %s" % [heard]
+
+
+## A blast that burst on a robot and reached a teammate behind it is one end and
+## two hits: it is heard at the robot, not at the shooter's fallback place.
+func test_a_blast_on_a_robot_and_a_teammate_sounds_at_the_robot() -> String:
+	var cues: SoundCueEvents = SoundCueEvents.new()
+	var ships: Array[ShipState] = [_ship(), _ship(Vector3(0, 0, -34))]
+	cues.feed([], [_bolt(0, Vector3(0, 0, -30), Vector3.FORWARD * 60.0, 20)], ships)
+	var robot: SimEvent = SimEvent.new(SimEvent.Kind.ROBOT_HIT, 0, 5.0, Vector3.FORWARD)
+	var mate: SimEvent = SimEvent.new(SimEvent.Kind.SHIP_HIT, 1, 5.0, Vector3.FORWARD)
+	var heard: Array[SoundCueHit] = cues.feed([robot], [], ships, [mate])
+	return "" if _cues(heard) == ["ROBOT_HIT"] and absf(heard[0].position.z + 30.5) < 0.01 \
+		else "gave %s at %s" % [_cues(heard), heard[0].position]

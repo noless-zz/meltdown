@@ -5,7 +5,9 @@ extends RefCounted
 ## first screen (host, join with a code, the games heard on this network), the
 ## colour pad's screen (#2702: a room code is typed and shown as colours,
 ## `RoomColours`, each row naming its colour) and the lobby (the room code for the host, each player
-## with their ready mark, the ready toggle, launch for the host, leave). Rows
+## with their ready mark, the ready toggle, the host's friendly fire switch
+## (#2744) and launch, leave). A tile tells every player how friendly fire is set
+## (`CoopStationTiles`), since the screen shows only a few rows at a time. Rows
 ## are worked out afresh from the lobby, the network list and the pad on every
 ## call, so a change in any of them shows on the next frame.
 ##
@@ -31,6 +33,8 @@ const JOIN_LAN: String = "join_lan:"
 const JOIN_CODE: String = "join_code"
 const BACK: String = "back"
 const READY: String = "ready"
+## The host's switch: whether players' shots hit each other (#2744).
+const FRIENDLY_FIRE: String = "friendly_fire"
 const LAUNCH: String = "launch"
 const LEAVE: String = "leave"
 ## A colour pad key's row carries the key after KEY; a player's mute toggle
@@ -141,6 +145,8 @@ func _lobby(lobby: CoopLobby, hosting: bool, room_code: String, muted: Dictionar
 	if me != null:
 		out.append(_row("mark_not_ready" if me.ready else "mark_ready", READY))
 	if hosting:
+		# After Ready, so the selection never starts on it and it is not switched by chance.
+		out.append(_row("turn_friendly_fire_off" if lobby.friendly_fire else "turn_friendly_fire_on", FRIENDLY_FIRE))
 		var launch: Dictionary = _row("launch", LAUNCH, lobby.launch_problem() == "")
 		if not launch["enabled"]:
 			launch["detail"] = lobby.launch_problem()

@@ -213,7 +213,7 @@ func _new_bolt_offset(projectile: Projectile, ship_poses: Array[Transform3D]) ->
 func _on_bolt_gone(gone: Projectile, ship_poses: Array[Transform3D]) -> void:
 	if gone.ticks_left <= 1:
 		return  # Its range ran out in open space.
-	var end: Array = BoltImpacts.classify(gone, ship_poses, _robots, _walls)
+	var end: Array = BoltImpacts.classify(gone, ship_poses, _robots, _walls, friendly_fire)
 	var look: Dictionary = meshes.look(_weapons.get(gone, ProjectileWeaponLooks.NO_WEAPON))
 	# A blast bursts on whatever it struck, at its weapon's own size (#1683).
 	if end[0] == BoltImpacts.Kind.WALL or gone.blast_radius > 0.0:

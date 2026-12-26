@@ -5,7 +5,7 @@ extends RefCounted
 ## In `suites/m5.json`:
 ##
 ##     {"id": "coop_run", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
-##      "checks": ["no_script_errors", "coop_run"]}
+##      "checks": ["no_script_errors", "coop_escape_board", "coop_run"]}
 ##
 ## After the replay a host and a bot joiner (`AcceptanceCoopRunPair`) launch
 ## the team's run at the step's run seed and fly level 1 in-process. Both

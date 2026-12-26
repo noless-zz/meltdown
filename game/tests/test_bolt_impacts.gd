@@ -62,6 +62,25 @@ func test_a_robot_shot_on_the_ship_bursts_away_from_the_pilot() -> String:
 	return ""
 
 
+## #2744: with friendly fire a ship's bolt can end on another ship. Off it flew
+## through and struck the wall; it never ends on the ship that fired it, nor on
+## a ship behind the wall it met first.
+func test_a_teammates_shot_bursts_on_the_ship_only_with_friendly_fire() -> String:
+	var poses: Array[Transform3D] = [Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 8.0)), Transform3D.IDENTITY]
+	var shot: Projectile = Projectile.new(Vector3(0.0, 0.0, 6.0), Vector3(0.0, 0.0, -1200.0), 0, 20, 1.0)
+	var off: Array = BoltImpacts.classify(shot, poses, [], _walls())
+	var on: Array = BoltImpacts.classify(shot, poses, [], _walls(), true)
+	if off[0] != BoltImpacts.Kind.WALL or on[0] != BoltImpacts.Kind.SHIP or absf((on[1] as Vector3).z - 1.5) > EPSILON:
+		return "off it ended as %s, on as %s" % [off, on]
+	var own: Projectile = Projectile.new(Vector3(0.0, 0.0, 8.0), Vector3(0.0, 0.0, 300.0), 0, 20, 1.0)
+	if BoltImpacts.classify(own, poses, [], _walls(), true)[0] != BoltImpacts.Kind.WALL:
+		return "a bolt ended on the ship that fired it"
+	poses[1].origin.z = -14.0
+	if BoltImpacts.classify(shot, poses, [], _walls(), true)[0] != BoltImpacts.Kind.WALL:
+		return "a ship behind the wall was hit"
+	return ""
+
+
 func test_wall_robot_and_ship_ends_show_different_bursts() -> String:
 	var view: ProjectileView = _view([_robot(Vector3(0.0, 0.0, -5.0))] as Array[RobotState])
 	var result: String = view.look_error

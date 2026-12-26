@@ -146,6 +146,8 @@ func ends_run(session: LocalSession) -> bool:
 ## What earlier escapes kept and this level lost, from copies of the flown
 ## run's banked counts (the team's in co-op) and `session`'s; "" outside a run.
 func lost_lists(session: LocalSession) -> String:
+	if _team_flies_on(session):
+		return escape.lists.waiting_text(escape.coop_run.state.banked.duplicate(), session.sim.collected.duplicate())
 	var run: RunWiring = escape.flown()
 	if run == null or run.state == null:
 		return ""
@@ -156,12 +158,19 @@ func lost_lists(session: LocalSession) -> String:
 
 ## `lost_lists` as the screen's icon rows (#1810); empty outside a run.
 func lost_rows(session: LocalSession) -> Array[Dictionary]:
+	if _team_flies_on(session):
+		return escape.lists.waiting_rows(escape.coop_run.state.banked.duplicate(), session.sim.collected.duplicate())
 	var run: RunWiring = escape.flown()
 	if run == null or run.state == null:
 		return []
 	var sim: Sim = PodWait.agreed(session)
 	return escape.lists.destroyed_rows(run.state.banked.duplicate(), sim.collected.duplicate(),
 		RunLevelEnd.rescued_in(sim))
+
+
+## Whether a teammate can still bring out what the level gave (#3078).
+func _team_flies_on(session: LocalSession) -> bool:
+	return escape.in_coop and escape.coop_run != null and escape.coop_run.state != null and PodWait.team_flies(session)
 
 
 ## True from the frame either end screen starts its fade until the press that

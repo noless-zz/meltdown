@@ -10,8 +10,9 @@ extends RefCounted
 ## Scripted stick and A presses take the Co-op station into use; its screen
 ## must show the first screen's rows (host, join with a code, the games on
 ## this network), and one screenshot is saved. Then A on Host: the screen must
-## show the lobby with this player in it and the ready row, and a second
-## screenshot is saved. Leaving the lobby brings the first screen back. No
+## show the lobby with this player in it, the ready row and a tile saying that
+## friendly fire is off. A on the friendly fire row must turn that tile to on
+## (#2744), and a second screenshot is saved. Leaving the lobby brings the first screen back. No
 ## run is launched and the profile and fitting are not written (MP-2).
 ## Screenshots are skipped on a headless display; whether the station reads
 ## at a glance and the letter pad is easy to hit stays a headset check.
@@ -73,14 +74,31 @@ static func _look(runner: AcceptanceRunner, step_id: String, hub: HubWiring, mea
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
 	var lobby: Array[String] = hub.stations.texts()
 	measurements["lobby_screen"] = lobby
-	measurements["screenshot_lobby"] = SHIP_CHECK._screenshot(runner, step_id, "coop_lobby")
 	if hub.coop.screen() != CoopStationRows.LOBBY or not _shows(lobby, _label(hub, "mark_ready")):
 		return [AcceptanceReport.RESULT_FAIL, "after Host the screen shows %s" % [lobby]]
+	var rule: Array[String] = _rule_tile(hub)
+	if rule != [_label(hub, "friendly_fire_off")]:
+		return [AcceptanceReport.RESULT_FAIL, "the lobby opens with the friendly fire tile reading %s" % [rule]]
+	if not AcceptanceBaseWalk.press_in_station(runner.main, hub, _row(CoopStationRows.FRIENDLY_FIRE)):
+		return [AcceptanceReport.RESULT_FAIL, "A on the friendly fire row did nothing"]
+	hub.stations.advance(HubStations.SETTLE_SECONDS)
+	rule = _rule_tile(hub)
+	measurements["friendly_fire_tile"] = rule
+	measurements["friendly_fire_screen"] = hub.stations.texts()
+	measurements["screenshot_lobby"] = SHIP_CHECK._screenshot(runner, step_id, "coop_lobby")
+	if rule != [_label(hub, "friendly_fire_on")]:
+		return [AcceptanceReport.RESULT_FAIL, "after A on friendly fire its tile reads %s" % [rule]]
 	if not AcceptanceBaseWalk.press_in_station(runner.main, hub, _row(CoopStationRows.LEAVE)):
 		return [AcceptanceReport.RESULT_FAIL, "A on Leave did nothing"]
 	if hub.coop.screen() != CoopStationRows.MENU or not hub.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "leaving the lobby showed %s" % hub.coop.screen()]
 	return [AcceptanceReport.RESULT_PASS, "the Co-op station shows its first screen and the host's lobby"]
+
+
+## What the lobby's friendly fire tile says, as drawn on the station's board.
+static func _rule_tile(hub: HubWiring) -> Array[String]:
+	var board: HubBoardView = hub.stations.board_view(STATION)
+	return board.item_texts("friendly_fire") if board != null else [] as Array[String]
 
 
 ## Whether `texts` (a screen's lines) holds `wanted`, the selected row's "> " mark aside.

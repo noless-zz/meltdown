@@ -4,7 +4,8 @@ extends RefCounted
 ## The Co-op station's tiles under its rows (#2702, MP-4, CRW-2): in the lobby
 ## a tile for each of the four player slots (who is in it, the guns their ship
 ## carries, ready or not and how well they are connected, or free; slot 1 is
-## the host's), and the host's room code as its colours; on the pad the
+## the host's), how friendly fire is set (#2744), and the host's room code as
+## its colours; on the pad the
 ## colours typed so far and the sixteen colour keys, the selected one framed.
 ## Every colour tile carries its colour's symbol, so a colour-blind player
 ## reads the code off the tiles. Drawn by the base's board view
@@ -34,9 +35,16 @@ static func drawing(screen: String, labels: Dictionary, colours: RoomColours, pa
 	var lines: Array[Dictionary] = []
 	match screen:
 		CoopStationRows.LOBBY:
+			var rule: Dictionary = _rule(labels, lobby != null and lobby.friendly_fire, int(layout["rule_font_size"]))
 			if hosting and room_code != "":
-				lines.append({"height": swatch,
-					"items": _swatches("code", RoomColours.of_code(room_code), colours, RoomColours.LENGTH, "", font)})
+				# The code and the rule share a line, so the rows keep their room above.
+				var columns: int = int(layout["code_columns"])
+				var items: Array = _swatches("code", RoomColours.of_code(room_code), colours, columns, "", font)
+				rule["columns"] = int(layout["rule_columns"])
+				rule["column"] = int(rule["columns"]) - 1
+				lines.append({"height": swatch, "items": items.slice(0, RoomColours.LENGTH) + [rule]})
+			else:
+				lines.append({"height": float(layout["rule_height_m"]), "items": [rule]})
 			lines.append({"height": float(layout["slot_height_m"]),
 				"items": _slots(labels, lobby if lobby != null else CoopLobby.new(), int(layout["slot_font_size"]))})
 		CoopStationRows.TYPING:
@@ -91,6 +99,15 @@ static func _swatches(prefix: String, picked: Array[int], colours: RoomColours, 
 			tile["selected"] = prefix == "key" and selected == CoopStationRows.KEY + CoopCodePad.COLOUR + str(index)
 		out.append(tile)
 	return out
+
+
+## The tile across the face that tells every player, not only the host whose row
+## switches it, whether friendly fire is on (#2744). It is as wide as the face
+## unless the caller gives it a column.
+static func _rule(labels: Dictionary, friendly_fire: bool, font: int) -> Dictionary:
+	var words: Array[String] = [_word(labels, "friendly_fire_on" if friendly_fire else "friendly_fire_off", {})]
+	return {"type": TILE, "id": "friendly_fire", "column": 0, "columns": 1, "lines": words, "selected": false,
+		"color": null, "dark_ink": true, "font_size": font}
 
 
 ## The four slot tiles: each player in the lobby's order (its ship order, the

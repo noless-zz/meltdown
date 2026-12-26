@@ -32,6 +32,8 @@ var sim: Sim:
 		return lockstep.sim
 ## True once the host has answered the hello with a matching protocol.
 var accepted: bool = false
+## True once the hello has gone out: the welcome is a round trip away (`LeadKeeper`, #3095).
+var greeted: bool = false
 ## Why the host refused this client; empty unless refused (MP-11).
 var refusal: String = ""
 ## The most recent problem with the socket or a packet; empty if none.
@@ -178,6 +180,7 @@ func poll(elapsed_msec: int = 0) -> int:
 		if type == ENetConnection.EVENT_CONNECT:
 			catch_up.rules.apply(_host)
 			outbox.send(NetMessages.encode_hello(_build, protocol))
+			greeted = true
 			if rejoin_ship >= 0:
 				outbox.send(NetSessionMessages.encode_rejoin(rejoin_ship, rejoin_token))
 		elif type == ENetConnection.EVENT_DISCONNECT:

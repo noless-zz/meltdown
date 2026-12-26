@@ -120,6 +120,15 @@ func distance_of(piece_name: String) -> float:
 	return -1.0
 
 
+## The board as the pilot sees it at the depth of `z_m` (metres, below 0), where a
+## screen's words stand in front of it: the part of that plane its front covers.
+func board_at(z_m: float) -> Rect2:
+	var at: Vector3 = look["board_center_m"]
+	var size: Vector2 = look["board_size_m"]
+	var nearer: float = z_m / (at.z + FRAME_M * 0.5)
+	return Rect2((Vector2(at.x, at.y) - size * 0.5) * nearer, size * nearer)
+
+
 ## Side walls and a back wall, a floor in three strips (the middle one lit as a
 ## pool under the lamps) and two lamp strips hanging under an open dark roof.
 func _build_room() -> void:
