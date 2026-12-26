@@ -23,6 +23,10 @@ extends RefCounted
 ## the second level on what the team's earlier escapes kept (#2999). When the press
 ## ends the run (its last level won) the prompt names the base, as
 ## `DestroyedWiring` tells it through `to_base`.
+##
+## In co-op all of it is read from the game every headset agrees on (#3025,
+## `PodWait.agreed`), never the one flown ahead by guess: an escape the host
+## takes back starts nothing, and the screen lists what is banked.
 
 var look: Dictionary = EscapeScreenLook.load_file()
 var sequence: DestroyedSequence = DestroyedSequence.new(EscapeScreenLook.times(look))
@@ -82,7 +86,8 @@ func update(session: LocalSession, delta_seconds: float, restart_held: bool, hea
 			run_won(), lists_shown, lists.base_prompt(xr_running, choice.aiming.hand()) if to_base else "", rows,
 			sequence.fade_alpha())
 	if due and escaped and flying != null and flying.choice_due_after_escape() \
-			and choice.open(flying, session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim)):
+			and choice.open(flying, PodWait.agreed(session).collected.duplicate(),
+				RunLevelEnd.rescued_in(PodWait.agreed(session))):
 		return choice.update(flying, session.paused, head_point, xr_running, delta_seconds)
 	return due
 
@@ -101,9 +106,9 @@ func run_won() -> bool:
 ## `HubWiring.open_after` decides it: the team's ships are all lost, or it
 ## escaped with no shaft to choose, which is the run's last level or no run.
 func coop_ends_run(session: LocalSession) -> bool:
-	if session.sim.outcome() == ExitRule.Outcome.ESCAPED:
+	if PodWait.escaped(session):
 		return coop_run == null or not (coop_run.escape_taken or coop_run.choice_due_after_escape())
-	return RunLevelEnd.ends_level_in(session.sim, session.current_ship().hull)
+	return RunLevelEnd.ends_level_in(PodWait.agreed(session), PodWait.agreed_hull(session))
 
 
 ## What the escape banks and brings out, from copies of `session`'s counts;
@@ -117,10 +122,10 @@ func banked_lists(session: LocalSession) -> String:
 
 
 func _level_lists(session: LocalSession) -> String:
+	var sim: Sim = PodWait.agreed(session)
 	if _by_pilot(session):
-		return lists.pilot_text(session.sim.collected.duplicate(), taken_by_ship(session.sim),
-			miners_by_ship(session.sim), session.own_ship)
-	return lists.escape_text(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim))
+		return lists.pilot_text(sim.collected.duplicate(), taken_by_ship(sim), miners_by_ship(sim), session.own_ship)
+	return lists.escape_text(sim.collected.duplicate(), RunLevelEnd.rescued_in(sim))
 
 
 ## `banked_lists` as the screen's icon rows (#1810); empty outside a run.
@@ -135,11 +140,12 @@ func banked_rows(session: LocalSession) -> Array[Dictionary]:
 
 
 func _level_rows(session: LocalSession, flying: RunWiring) -> Array[Dictionary]:
+	var sim: Sim = PodWait.agreed(session)
+	var rank: int = rescue_rank(flying.state.level_index)
 	if _by_pilot(session):
-		return lists.pilot_rows(session.sim.collected.duplicate(), taken_by_ship(session.sim),
-			miners_by_ship(session.sim), session.own_ship, rescue_rank(flying.state.level_index))
-	return lists.escape_rows(session.sim.collected.duplicate(), RunLevelEnd.rescued_in(session.sim),
-		rescue_rank(flying.state.level_index))
+		return lists.pilot_rows(sim.collected.duplicate(), taken_by_ship(sim), miners_by_ship(sim), session.own_ship,
+			rank)
+	return lists.escape_rows(sim.collected.duplicate(), RunLevelEnd.rescued_in(sim), rank)
 
 
 ## The miners each ship of `sim` brought out, in ship order: what it carries
@@ -180,7 +186,7 @@ static func rescue_rank(level_index: int, ranks: CrewRanks = null) -> int:
 
 ## The meltdown time `session`'s reactor holds, in seconds; 0 without a reactor.
 static func seconds_left(session: LocalSession) -> float:
-	var reactor: ReactorState = SessionSnapshots.reactor(session.sim.reactor)
+	var reactor: ReactorState = SessionSnapshots.reactor(PodWait.agreed(session).reactor)
 	return MeltdownWiring.seconds_left(reactor) if reactor != null else 0.0
 
 
