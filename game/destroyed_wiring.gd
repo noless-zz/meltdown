@@ -24,6 +24,10 @@ extends RefCounted
 ## fades back in once a teammate tows the pod to the repair point (#2392). When
 ## the team escapes, the escape's end screen takes over in the same dark.
 ##
+## In co-op the screens start, and count, from the game every headset agrees on
+## (#3025, `PodWait.agreed`), so a loss the host takes back darkens nothing. The
+## pulses and the tone follow the ship flown ahead, as a hit is felt at once.
+##
 ## The low-hull tone (#1456) runs here on the same copy of the hull as the
 ## pulses, silenced whenever an end screen or the shaft choice is up; `main.gd`
 ## does not call `update` while the base is open, so it never sounds there.
@@ -104,10 +108,11 @@ func update(session: LocalSession, delta_seconds: float, recentre: HeadRecentre,
 	var shield: float = ship.shield / ship.max_shield if ship.max_shield > 0.0 else 0.0
 	var hull: float = ship.hull / ship.max_hull if ship.max_hull > 0.0 else 0.0
 	haptics.update(shield, hull, xr_running)
-	var team_escaped: bool = ship.hull <= 0.0 and PodWait.escaped(session)
+	var agreed_hull: float = PodWait.agreed_hull(session)
+	var team_escaped: bool = agreed_hull <= 0.0 and PodWait.escaped(session)
 	if team_escaped and sequence.line_shown():
 		escape.sequence.take_over(sequence)
-	var due: bool = sequence.update(1.0 if team_escaped else ship.hull,
+	var due: bool = sequence.update(1.0 if team_escaped else agreed_hull,
 		0.0 if session.holds_still() else delta_seconds, _restart_held, PodWait.team_flies(session))
 	if due:
 		haptics.reset()
@@ -124,7 +129,7 @@ func update(session: LocalSession, delta_seconds: float, recentre: HeadRecentre,
 		screen.show_state(sequence.line_shown(), sequence.prompt_shown(), xr_running, lists_shown,
 			escape.lists.base_prompt(xr_running, aiming.hand()) if escape.to_base else "", rows,
 			sequence.wait_shown(), sequence.fade_alpha(), DestroyedScreen.WAIT_TEXT \
-				if PodWait.waiting(session.sim, session.own_ship) else DestroyedScreen.TEAM_TEXT)
+				if PodWait.waiting(PodWait.agreed(session), session.own_ship) else DestroyedScreen.TEAM_TEXT)
 	var escape_due: bool = escape.update(session, delta_seconds, _restart_held, RigViews.head_point(recentre),
 		xr_running)
 	_watch_fade()
@@ -144,8 +149,9 @@ func lost_lists(session: LocalSession) -> String:
 	var run: RunWiring = escape.flown()
 	if run == null or run.state == null:
 		return ""
-	return escape.lists.destroyed_text(run.state.banked.duplicate(), session.sim.collected.duplicate(),
-		RunLevelEnd.rescued_in(session.sim))
+	var sim: Sim = PodWait.agreed(session)
+	return escape.lists.destroyed_text(run.state.banked.duplicate(), sim.collected.duplicate(),
+		RunLevelEnd.rescued_in(sim))
 
 
 ## `lost_lists` as the screen's icon rows (#1810); empty outside a run.
@@ -153,8 +159,9 @@ func lost_rows(session: LocalSession) -> Array[Dictionary]:
 	var run: RunWiring = escape.flown()
 	if run == null or run.state == null:
 		return []
-	return escape.lists.destroyed_rows(run.state.banked.duplicate(), session.sim.collected.duplicate(),
-		RunLevelEnd.rescued_in(session.sim))
+	var sim: Sim = PodWait.agreed(session)
+	return escape.lists.destroyed_rows(run.state.banked.duplicate(), sim.collected.duplicate(),
+		RunLevelEnd.rescued_in(sim))
 
 
 ## True from the frame either end screen starts its fade until the press that

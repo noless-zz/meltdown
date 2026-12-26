@@ -26,20 +26,26 @@ static func waiting(sim: Sim, own: int) -> bool:
 
 
 ## True while the co-op level `session` flies goes on: a lost pilot stays with
-## the team until it ends. Read from the agreed game, so a guess that the last
-## ship is lost never offers the press home. Always false for one ship alone.
+## the team until it ends. Always false for one ship alone.
 static func team_flies(session: LocalSession) -> bool:
-	return session.sim.ships.size() > 1 and _agreed(session).outcome() == ExitRule.Outcome.RUNNING
+	return session.sim.ships.size() > 1 and agreed(session).outcome() == ExitRule.Outcome.RUNNING
 
 
-## True once `session`'s level is escaped, for the escape screen. A lost pilot
-## gets there from the lost screen, and a guess taken back would throw them back
-## to it, so for them the agreed game must say so too.
+## True once `session`'s level is escaped, for the escape screen.
 static func escaped(session: LocalSession) -> bool:
-	return session.sim.outcome() == ExitRule.Outcome.ESCAPED and (session.current_ship().hull > 0.0
-		or _agreed(session).outcome() == ExitRule.Outcome.ESCAPED)
+	return agreed(session).outcome() == ExitRule.Outcome.ESCAPED
 
 
-## The sim every headset agrees on in a co-op game, else the session's own.
-static func _agreed(session: LocalSession) -> Sim:
+## The sim the end screens read: the one every headset agrees on in a co-op
+## game, else the session's own. In co-op `session.sim` is flown ahead by guess,
+## and the host can take a loss or an escape in it back (#3025); the end of a
+## level is also banked from the agreed one (`CoopFlight.bank`).
+static func agreed(session: LocalSession) -> Sim:
 	return session.hosted.client.sim if session.hosted != null and session.hosted.client != null else session.sim
+
+
+## The hull of `session`'s own ship as the end screens read it: in co-op the
+## agreed game's, else the copy the view draws.
+static func agreed_hull(session: LocalSession) -> float:
+	var sim: Sim = agreed(session)
+	return session.current_ship().hull if sim == session.sim else sim.ships[session.own_ship].hull
