@@ -19,7 +19,7 @@ extends DevMenuNames
 ## `LevelStart.source` uses ("" for the test tunnel, a level file path,
 ## `seed:<n>`) or `random` for a fresh pick (see `DevMenuLevels`), `restart`,
 ## `flight_test` (#839), `update`, `check_update`, `return_to_base` (#1246), `checklist` (#1325),
-## `skin:<pack id>` (#1726, `SkinChoice`) or `close`.
+## `skin:<pack id>` (#1726, `SkinChoice`), `mute:<ship>` (#3111) or `close`.
 ## The update entry is skipped while `update_version` is empty. Confirming a
 ## section row opens that section and its Back row returns to the top list
 ## (#1301, `DevMenuRows`); neither returns anything. What a press does is
@@ -54,6 +54,9 @@ var return_ask: String = ""
 var return_armed: bool = false
 ## Whether Level, Restart level and Flight test show: not in a co-op level (#3002).
 var fly_again_shown: bool = true
+## Ship -> whether its pilot is muted, for each other pilot in the co-op game now
+## (#3111): only these have a Mute row.
+var mutes: Dictionary[int, bool] = {}
 ## Whether the Test checklist row shows: a checklist is attached (#1325).
 var checklist_shown: bool = false
 ## Whether the speed-change vignette's two rows show: the preset offers it (#1607).
@@ -165,6 +168,9 @@ func value_text(entry_kind: String) -> String:
 func is_shown(index: int) -> bool:
 	if not DevMenuPlaces.shows(spec.entries[index], place):
 		return false
+	var pilot: int = DevMenuSpecTeam.ship_of(str(spec.entries[index]["kind"]))
+	if pilot >= 0:
+		return mutes.has(pilot)
 	match str(spec.entries[index]["kind"]):
 		DevMenuSpec.KIND_UPDATE: return update_version != ""
 		DevMenuSpec.KIND_CHECK_UPDATE: return check_shown and update_version == ""
@@ -188,6 +194,19 @@ func set_run(shown: bool, ask: String = "") -> void:
 func set_fly_again(shown: bool) -> void:
 	fly_again_shown = shown
 	rows.leave_hidden()
+
+
+## Shows a Mute row for each ship in `p_mutes`, as muted or not; the highlight leaves
+## the row of a pilot who is gone.
+func set_mutes(p_mutes: Dictionary[int, bool]) -> void:
+	mutes = p_mutes
+	rows.leave_hidden()
+
+
+## The words the row muting `ship`'s pilot shows, `label` while they are heard.
+func mute_text(label: String, ship: int) -> String:
+	var text: String = spec.unmute_pilot_text if mutes.get(ship, false) else label
+	return text.replace(DevMenuSpecTeam.NUMBER, str(ship + 1))
 
 
 ## The words the Return to base row shows: its label, or the confirm text once armed.
