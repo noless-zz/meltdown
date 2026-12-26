@@ -73,6 +73,9 @@ func new_session() -> LocalSession:
 	# rolls table flies, and hashes, its drops unrolled without it.
 	if _replay.primary_rolls != null and session.sim.set_primary_rolls(_replay.primary_rolls) == "":
 		session.replay.primary_rolls = _replay.primary_rolls
+	# Without the rule the robots' first shots (#3098) would change the hash.
+	if _replay.hold_fire != null and HoldFire.install(session.sim, _replay.hold_fire) == "":
+		session.replay.hold_fire = _replay.hold_fire
 	return session
 
 
