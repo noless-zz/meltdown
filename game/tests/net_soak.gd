@@ -43,6 +43,9 @@ var drones: int = DRONES
 var positions: Array[Vector3] = []
 var facings: Array[Basis] = []
 var pilots: Array[ShipInputSource] = []
+## Nobody flies ahead before every player is in, as in the game (#3095). Without it
+## the first one in stays 60 ticks ahead for good, each to fly again for every answer.
+var start_together: bool = false
 ## The generated level to fly, built for `players` ships; null for open space.
 var level: NetSoakLevel = null
 var host: NetHost = null
@@ -55,6 +58,7 @@ var error: String = ""
 
 var _seed: int = 0
 var _predict: bool = false
+var _all_in: bool = false
 ## Link time each client was welcomed at, or -1, and the tick it started from.
 var _welcomed_at: Array[int] = []
 var _first_tick: Array[int] = []
@@ -251,6 +255,10 @@ func _sim() -> Sim:
 
 ## Each welcomed client samples every 60 Hz tick its link clock has passed.
 func _sample() -> void:
+	_all_in = _all_in or (clients.size() == players
+			and clients.all(func(client: NetClient) -> bool: return client.own_ship >= 0))
+	if start_together and not _all_in:
+		return
 	for i: int in clients.size():
 		var client: NetClient = clients[i]
 		# Set by the welcome, or after a rejoin by the host's state.

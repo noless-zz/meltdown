@@ -17,7 +17,8 @@ extends SceneTree
 ## (#2935), with prediction on: seed n to its end, then n + 1 in a new session,
 ## and so on until the minutes are flown, since a level is over in one or two.
 ## It prints what happened in each level, and a soak in which no level reached
-## its meltdown fails.
+## its meltdown fails. It ends with the largest correction of an own ship and the
+## traffic against MP-7 (#3105).
 ##
 ## With `--lost-ship` it flies the lost-ship story (`net_soak_lost_flight.gd`,
 ## #2962) on each of `--levels` seeds instead, with the reactor alive and then
@@ -35,6 +36,12 @@ const TICKS_PER_MINUTE: int = 3600
 const FRAMES_PER_MINUTE: int = 60000
 ## The longest one level is flown, 5 minutes: now and then the bots get stuck.
 const MOST_LEVEL_TICKS: int = 18000
+
+## The largest of every level flown: an own ship's correction in metres, and what
+## one client and the host send in kbps.
+var _corrected_m: float = 0.0
+var _client_kbps: float = 0.0
+var _host_kbps: float = 0.0
 
 
 func _init() -> void:
@@ -95,7 +102,7 @@ func _fly_levels(first_seed: int, minutes: int, link_seed: int) -> String:
 			problem = soak.error if not soak.error.is_empty() else "the level did not finish"
 		if problem.is_empty():
 			problem = soak.check()
-			print("  %s; %s (%d s wall)" % [level.summary(), soak.summary(),
+			print("  %s; %s; %s (%d s wall)" % [level.summary(), soak.summary(), _measured(soak),
 					(Time.get_ticks_msec() - started_msec) / 1000])
 		soak.stop()
 		if not problem.is_empty():
@@ -104,7 +111,24 @@ func _fly_levels(first_seed: int, minutes: int, link_seed: int) -> String:
 		left -= level.last_tick
 		level_seed += 1
 	print("  %d levels flown, %d with a drop, a robot hit and a meltdown" % [level_seed - first_seed, melted])
+	print("  largest correction %.2f m; at most %.1f kbps sent by a client (MP-7: 128), %.1f by the host (512)" % [
+			_corrected_m, _client_kbps, _host_kbps])
 	return "" if melted > 0 else "no level reached its meltdown"
+
+
+## What `soak`'s level cost, kept if it is the most so far. The host of a soak
+## sends to all four players, a hosting headset only to the other three.
+func _measured(soak: NetSoak) -> String:
+	var corrected: float = 0.0
+	var sent: float = 0.0
+	for client: NetClient in soak.clients:
+		corrected = maxf(corrected, client.prediction.largest_correction_m)
+		sent = maxf(sent, NetMeter.kbps(client.meter.per_tick_bytes(client.sim.tick), client.sim.tick))
+	var hosted: float = NetMeter.kbps(soak.host.meter.per_tick_bytes(soak.host.sim.tick), soak.host.sim.tick)
+	_corrected_m = maxf(_corrected_m, corrected)
+	_client_kbps = maxf(_client_kbps, sent)
+	_host_kbps = maxf(_host_kbps, hosted)
+	return "corrected by %.2f m, clients %.1f kbps, host %.1f kbps" % [corrected, sent, hosted]
 
 
 ## Tells the lost-ship story twice on each level. Returns the exit code.
