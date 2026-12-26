@@ -79,16 +79,16 @@ static func of(flight: CoopFlight) -> CoopFlight:
 	if flight.is_host():
 		next = CoopFlight.new()
 		next.ships = flight.ships.duplicate()
+		next.friendly_fire = flight.friendly_fire
 		next.run_seed = flight.run_seed
 		next.level_seed = run.state.current_level_seed()
 	else:
 		if flight.next_port < 0:
 			return null
-		var launch: CoopLaunch = CoopLaunch.new(flight.run_seed, run.state.current_level_seed(), flight.ships,
-			flight.launched.levels)
 		# A code-joined game's seat stays at the same local port; the relay moves it on.
-		launch.game_port = flight.launched.game_port if flight.relay != null else flight.next_port
-		next = CoopFlight.joining(launch, flight.address, flight.muted_ships)
+		var port: int = flight.launched.game_port if flight.relay != null else flight.next_port
+		next = CoopFlight.joining(flight.launched.for_level(run.state.current_level_seed(), port),
+			flight.address, flight.muted_ships)
 		next.lobby_port = flight.lobby_port  # The run's door stays there (#2963).
 		next.kept_ship = flight.coop.client.own_ship  # The same ship again (#2957).
 		next.kept_token = flight.coop.client.rejoin_token

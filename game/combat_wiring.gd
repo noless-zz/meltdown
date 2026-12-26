@@ -170,6 +170,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	# Every ship by its number, so each bolt starts at its own ship's guns (#2402).
 	var shooters: ShotShips = ShotShips.of(session, pose)
 	projectile_view.set_scene(shooters.ships, session.previous_robots(), session.sim.walls)
+	projectile_view.friendly_fire = session.sim.rules.friendly_fire != null
 	projectile_view.show_projectiles(session.current_projectiles(), session.interpolation_fraction,
 		shooters.poses)
 	ViewPartTimes.lap(&"projectiles")
