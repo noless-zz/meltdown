@@ -203,6 +203,8 @@ func poll(elapsed_msec: int = 0) -> int:
 	var stepped: int = lockstep.step_ready()
 	if prediction != null and stepped > 0:
 		prediction.on_agreed(sim, lockstep.last_applied)
+	elif prediction != null:
+		prediction.fly_again()
 	if resync.should_ask(desyncs, sim.tick, sim.run_seed):
 		outbox.send(NetSessionMessages.encode_resync())
 	if accepted and not awaiting_state and elapsed_msec > 0:

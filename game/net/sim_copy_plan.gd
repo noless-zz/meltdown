@@ -2,7 +2,7 @@ class_name SimCopyPlan
 extends RefCounted
 
 ## How `SimSnapshot` copies the objects of one script (#2934, PRF-9). A client
-## that flies ahead copies the whole sim on every agreed tick, so what can be
+## that flies ahead copies the whole sim many times a second, so what can be
 ## known once per script is worked out once: which objects are shared, and which
 ## fields need no look inside.
 ##

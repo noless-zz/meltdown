@@ -6,9 +6,9 @@ extends RefCounted
 
 const NetSoakShown := preload("res://tests/net_soak_shown.gd")
 const NetSoakLevel := preload("res://tests/net_soak_level.gd")
-## A short level in which the guess misses kills and a hit.
+## A short level, and links, with which the guess misses kills and a hit.
 const LEVEL_SEED: int = 20
-const LINK_SEED: int = 7
+const LINK_SEED: int = 11
 const LATENCY_MSEC: int = 150
 const LOSS: float = 0.02
 const PLAYERS: int = 2
