@@ -1,5 +1,5 @@
 class_name ChecklistWiring
-extends RefCounted
+extends ChecklistShown
 
 ## The in-headset test checklist (#1325, DEV-6, DEV-7): the owner works
 ## through a gate's checks without taking the headset off. Development builds
@@ -28,7 +28,8 @@ extends RefCounted
 ## `station` action takes the station into use with the stick's own presses
 ## (`HubStationSelect`); away from the base it does nothing and says so.
 ##
-## What a step's action does is `ChecklistStepActions`' (#2365).
+## What a step's action does is `ChecklistStepActions`' (#2365). Which checklist
+## is shown, and marking its steps, is its base's, `ChecklistShown` (#3109).
 ##
 ## Each step can carry a spoken note, held on the page's Note choice
 ## (`ChecklistNoteWiring`, #1541); it records only while the page is open.
@@ -42,29 +43,14 @@ extends RefCounted
 ## and the board's switch button goes to the next in name order and round
 ## again (#2389). Each keeps its own saved marks (`ChecklistStore` is per id).
 
-const LOG_PREFIX: String = "Meltdown: checklist"
 ## The solo session's pause reason while the page is open (`LocalSession.set_paused`).
 const PAUSE_REASON: String = "checklist"
 
 ## Whether this build may show the checklist; tests set it.
 var available: bool = OS.is_debug_build()
-var checklist: Checklist = null
-var session: ChecklistSession = null
-var model: ChecklistPageModel = null
-## The board's rows and buttons over `model` (#2228); remade when `model` is swapped.
-var board: ChecklistBoardModel = null:
-	get:
-		if model != null and (board == null or board.page != model):
-			board = ChecklistBoardModel.new(model)
-		return board
 var page: ChecklistPage = null
-var store: ChecklistStore = ChecklistStore.new()
-## The build's commit, written with every result.
-var commit: String = BuildInfo.UNKNOWN
 ## Applies a dev menu choice (`DevMenuWiring.apply`); tests inject one.
 var apply_choice: Callable = Callable()
-## Why the last save failed, or "".
-var save_error: String = ""
 ## What the page used when it closed, kept from the ship until released (#1206).
 var release: DevMenuRelease = DevMenuRelease.new()
 ## The hub, whose stations a `station` action uses; null in tests without one.
@@ -73,20 +59,9 @@ var hub: HubWiring = null
 var notes: ChecklistNoteWiring = ChecklistNoteWiring.new()
 ## Drags and pins the board (#2229); where it stands lasts the session.
 var moving: ChecklistBoardMoving = null
-## The checklist files the switch goes through (#2389), and the one shown.
-var paths: Array[String] = []
-var path_shown: String = ""
 
 var _dev_menu: DevMenuWiring = null
-var _comfort: ComfortWiring = null
-var _level_start: LevelStart = null
 var _session_of: Callable = Callable()
-
-
-## The checklist a build shows: the last file in name order under `Checklist.DIR`, or "".
-static func default_path() -> String:
-	var found: Array[String] = Checklist.files()
-	return found[-1] if not found.is_empty() else ""
 
 
 ## Loads the checklist at `path` (`default_path()` when ""), takes back any
@@ -226,29 +201,6 @@ func switch_checklist() -> String:
 	return ""
 
 
-## Shows `read` (loaded from `file`) with its saved marks taken back.
-func _use(read: Checklist, file: String) -> void:
-	checklist = read
-	path_shown = file
-	session = ChecklistSession.new(checklist)
-	var restored: int = store.load_into(session)
-	print("%s %s: %d steps, %d already marked" % [LOG_PREFIX, checklist.id, checklist.steps.size(), restored])
-	model = ChecklistPageModel.new(session)
-
-
-## Marks the step shown with `p_mark` and the page's remark, saves the
-## results and shows the next step. Returns why it was refused, or "".
-func mark(p_mark: String) -> String:
-	var problem: String = session.mark(model.step, p_mark, model.remark, context(),
-		Time.get_datetime_string_from_system(true) + "Z")
-	if problem == "":
-		var step_id: String = checklist.steps[model.step].id
-		save_error = store.save(session, commit)
-		print("%s %s %s%s" % [LOG_PREFIX, step_id, p_mark, "; not saved: " + save_error if save_error != "" else ""])
-		model.show_step(session.current)
-	return problem
-
-
 ## Takes `step`'s action, then pins the page (`ChecklistStepActions`).
 func do_action(step: ChecklistStep) -> void:
 	ChecklistStepActions.do_action(self, step)
@@ -262,15 +214,6 @@ func do_station(step: ChecklistStep) -> void:
 ## The dev menu result that takes `step`'s action, or "" for none.
 static func menu_choice(step: ChecklistStep) -> String:
 	return ChecklistStepActions.menu_choice(step)
-
-
-## What the game is doing now, saved with a mark: the comfort preset and the
-## level source (a seed as `seed:<n>`, a level file, or "" for the tunnel).
-func context() -> Dictionary:
-	return {
-		"preset": _comfort.number if _comfort != null else 0,
-		"source": _level_start.source if _level_start != null else "",
-	}
 
 
 ## What the board draws now.
