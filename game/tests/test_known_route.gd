@@ -200,14 +200,15 @@ func test_debris_beside_or_not_yet_fallen_blocks_nothing() -> String:
 	var walls: BoxUnion = _ring()
 	var all: Array[int] = [0, 1, 2, 3]
 	var from: Vector3 = Vector3(-1, 0, -21)
-	# Opening 2 spans z -21..-19; a 1.5 m sphere centred 3.6 m short of it
-	# reaches 2.5 m with the ship's radius, so it misses the ship's sweep.
-	var beside: KnownRoute = _route(walls, all, from, _debris([[-8, 0, -15.4, 1.5]]))
+	# Opening 2 spans z -21..-19, and the ship's way into it starts 1.85 m short of
+	# that (`OpeningWay`). A 1.5 m sphere reaches 2.52 m with the ship's radius and
+	# its room to spare, so centred 2.55 m short of the way it misses the ship.
+	var beside: KnownRoute = _route(walls, all, from, _debris([[-8, 0, -14.6, 1.5]]))
 	if not beside.blocked_openings.is_empty():
 		return "a sphere clear of the crossing blocked %s" % [beside.blocked_openings]
-	# 1.5 m short, it is 2 m wide across the crossing and covers the whole
+	# Inside the way, though 2 m short of the opening itself, it covers the whole
 	# 2 m by 2 m square a ship's centre may cross in.
-	var near: KnownRoute = _route(walls, all, from, _debris([[-8, 0, -17.5, 1.5]]))
+	var near: KnownRoute = _route(walls, all, from, _debris([[-8, 0, -17, 1.5]]))
 	if near.blocked_openings != [2]:
 		return "a sphere reaching into the crossing blocked %s" % [near.blocked_openings]
 	var waiting: MeltdownDebris = _debris([[-8, 0, -20, 1.5]])

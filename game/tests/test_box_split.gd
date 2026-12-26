@@ -12,8 +12,8 @@ const RADIUS_MM: int = 1000
 const SLAB: String = '{"position": [0, 0, -15], "size": [4, 4, 0.5], "after_seconds": 0.05}'
 ## Covers x -2..-0.5 only, leaving 2.5 m beside it, more than a ship's diameter.
 const PART_SLAB: String = '{"position": [-1.25, 0, -15], "size": [1.5, 4, 0.5], "after_seconds": 0.05}'
-## A sphere wider than the tunnel, touching no opening.
-const BIG_SPHERE: String = '{"position": [0, 0, -15], "radius": 3, "after_seconds": 0.05}'
+## A sphere wider than the tunnel, reaching into no opening nor the way through one.
+const BIG_SPHERE: String = '{"position": [0, 0, -17], "radius": 3, "after_seconds": 0.05}'
 const DEEP: Vector3 = Vector3(0, 0, -40)
 const EXIT: Vector3 = Vector3(0, 0, -2)
 
