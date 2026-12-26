@@ -147,7 +147,8 @@ func ends_run(session: LocalSession) -> bool:
 ## run's banked counts (the team's in co-op) and `session`'s; "" outside a run.
 func lost_lists(session: LocalSession) -> String:
 	if _team_flies_on(session):
-		return escape.lists.waiting_text(escape.coop_run.state.banked.duplicate(), session.sim.collected.duplicate())
+		return escape.lists.waiting_text(escape.coop_run.state.banked.duplicate(),
+			PodWait.agreed(session).collected.duplicate())
 	var run: RunWiring = escape.flown()
 	if run == null or run.state == null:
 		return ""
@@ -159,7 +160,8 @@ func lost_lists(session: LocalSession) -> String:
 ## `lost_lists` as the screen's icon rows (#1810); empty outside a run.
 func lost_rows(session: LocalSession) -> Array[Dictionary]:
 	if _team_flies_on(session):
-		return escape.lists.waiting_rows(escape.coop_run.state.banked.duplicate(), session.sim.collected.duplicate())
+		return escape.lists.waiting_rows(escape.coop_run.state.banked.duplicate(),
+			PodWait.agreed(session).collected.duplicate())
 	var run: RunWiring = escape.flown()
 	if run == null or run.state == null:
 		return []

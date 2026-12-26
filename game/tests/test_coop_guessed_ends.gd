@@ -3,10 +3,10 @@ extends RefCounted
 ## A co-op loss or escape that a headset only guessed, and the host's answer took
 ## back (#3025, MP-2, MP-6, RUN-7, CMF-8), over 127.0.0.1 with every packet held
 ## back (`CoopGuessEndFlight`). The guess must darken nothing; the real end that
-## follows must show as soon as it is agreed, with the haul that is banked. For
-## the joiner that is at most a round trip after it was guessed. The host's own
-## headset flies further ahead than that: it has flown on to
-## `ClientPrediction.MAX_AHEAD` while it waited for the joiner, and keeps that lead.
+## follows must show as soon as it is agreed, with the haul that is banked: on the
+## host's headset as on the joiner's at most a round trip after it was guessed. The
+## host waits `CoopGuessEndFlight.LATE_TICKS` for the joiner first, which must not
+## leave it flying further ahead than that (#3095).
 
 const MOST_FRAMES: int = 1500
 ## A round trip is two latencies; the host and the joiner each act once a tick,
@@ -38,6 +38,28 @@ func test_a_real_escape_shows_within_a_round_trip_at_5_and_75_ms() -> String:
 func test_the_screens_count_from_the_agreed_game() -> String:
 	var problem: String = _guess_differs(CoopGuessEndFlight.End.ESCAPE)
 	return problem if problem != "" else _guess_differs(CoopGuessEndFlight.End.LOSS)
+
+
+## The rows of a lost pilot whose teammate flies on (#3078) are the agreed game's too.
+func test_a_lost_pilot_reads_what_the_team_carries_in_the_agreed_game() -> String:
+	var flight: CoopGuessEndFlight = CoopGuessEndFlight.new()
+	var problem: String = flight.start(CoopGuessEndFlight.End.LOSS, 0)
+	if problem == "":
+		var session: LocalSession = flight.sessions[1]
+		var agreed: Sim = flight.agreed(1)
+		agreed.ships[1].hull = 0.0
+		agreed.collected["scrap_alloy"] = 3
+		session.sim.collected["scrap_alloy"] = 99
+		var wiring: DestroyedWiring = flight.screens[1]
+		var banked: Dictionary = wiring.escape.coop_run.state.banked
+		if not PodWait.team_flies(session) or session.sim == agreed:
+			problem = "no teammate flies on, or the guess is the agreed game"
+		elif wiring.lost_rows(session) != wiring.escape.lists.waiting_rows(banked, {"scrap_alloy": 3}):
+			problem = "the rows read %s" % [wiring.lost_rows(session)]
+		elif wiring.lost_lists(session) != wiring.escape.lists.waiting_text(banked, {"scrap_alloy": 3}):
+			problem = "the text reads %s" % wiring.lost_lists(session)
+	flight.stop()
+	return problem
 
 
 static func _fly(end: CoopGuessEndFlight.End, latency_msec: int, taken_back: bool) -> String:
@@ -87,9 +109,9 @@ static func _until_the_end_shows(flight: CoopGuessEndFlight, latency_msec: int, 
 	var most: int = ceili(2.0 * latency_msec * 60.0 / 1000.0) + TICKS_OVER
 	print("  %s, %d ms one way: %d guesses taken back, the screen waited %s ticks" % [
 		CoopGuessEndFlight.End.keys()[flight.end], latency_msec, taken, waited])
-	if waited[1] > most:
-		return "the joiner's screen came %d ticks after the guess, at most %d allowed" % [waited[1], most]
 	for ship: int in guessed_for.size():
+		if waited[ship] > most:
+			return "ship %d's screen came %d ticks after the guess, at most %d allowed" % [ship, waited[ship], most]
 		var client: NetClient = flight.games[ship].client
 		if client.hash_checks == 0 or not client.desyncs.is_empty():
 			return "ship %d matched %d hashes, desyncs %s" % [ship, client.hash_checks, client.desyncs]
