@@ -10,7 +10,8 @@ extends RefCounted
 ## its agreed game matched the host's by hash before and after the host's silence. The host's
 ## ship is drawn. While the host was silent for two seconds the cockpit said so, no
 ## sooner than `HostSilence.sign_msec` and hardly later, and the sign went once the host
-## was heard again. Two named screenshots, one with the sign and one after, are
+## was heard again. At the end the scene is no more than a round trip and `LEAD_OVER`
+## ticks ahead of the agreed game, as before the silence (#3095). Two named screenshots, one with the sign and one after, are
 ## skipped on a headless display. Whether the sign is easy to read stays a
 ## headset check (#2930).
 
@@ -18,6 +19,8 @@ const CHECK: String = AcceptanceCoopJoiner.CHECK
 ## Frames the sign may lag what it tells of. Counted in frames, so that one long
 ## frame on a busy machine is not a late sign.
 const SLACK_FRAMES: int = 10
+## Ticks over a round trip the scene may be ahead of the agreed game (#3095).
+const LEAD_OVER: int = 6
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -55,6 +58,7 @@ static func judge(game: CoopJoinedGame, own_ship: int, host_drawn: bool, measure
 	measurements["sign_frames_stale"] = game.frames_stale
 	measurements["lead_ticks_before"] = game.lead_before
 	measurements["lead_ticks_after"] = game.lead_now
+	measurements["round_trip_ticks"] = game.lead.round_trip
 	var found: PackedStringArray = PackedStringArray()
 	if game.problems() != "":
 		found.append(game.problems())
@@ -67,10 +71,20 @@ static func judge(game: CoopJoinedGame, own_ship: int, host_drawn: bool, measure
 	if not host_drawn:
 		found.append("the host's ship is not drawn")
 	found.append_array(sign_problems(game))
+	if lead_problem(game) != "":
+		found.append(lead_problem(game))
 	if not found.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "; ".join(found)]
 	return [AcceptanceReport.RESULT_PASS, "joined as ship %d, %d hashes matched, the host's ship drawn; the host was silent for %d ms, the sign came after %d ms and went when it was back" % [
 		own_ship, client.hash_checks, game.silent_msec, game.sign_after_msec]]
+
+
+## Why the lead at the end of the flight in `game` is too long, or "".
+static func lead_problem(game: CoopJoinedGame) -> String:
+	if game.lead_now <= maxi(game.lead.round_trip, 0) + LEAD_OVER:
+		return ""
+	return "the scene is still %d ticks ahead of the agreed game, with a round trip of %d" % [game.lead_now,
+		game.lead.round_trip]
 
 
 ## What is wrong with the sign in `game`, one line each.
