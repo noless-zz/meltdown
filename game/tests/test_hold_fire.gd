@@ -107,6 +107,43 @@ func test_only_the_ship_that_hit_may_be_shot_at() -> String:
 	return "" if HoldFire.allowed(sim, sim.ships[0]) == sim.ships[0] else "the time never ends"
 
 
+## The idle ship is nearer to the robot than the one that hits it, and must be no
+## shield: the robot answers before the time is over, and only the shooter.
+func test_an_idle_teammate_does_not_shield_the_shooter() -> String:
+	var sim: Sim = _sim(_rule(10.0), 2)
+	var shooter: ShipState = sim.ships[0]
+	var idle: ShipState = sim.ships[1]
+	shooter.primary_slots[0] = _weapon(200)
+	sim.set_start_pose(1, Vector3(12.0, 0.0, -25.0), Basis.IDENTITY)
+	while sim.tick < 400:
+		_step(sim, 0)
+		if sim.nearest_live_ship(sim.robots[0].position) != idle:
+			return "on tick %d the idle ship is not the nearer one, so this proves nothing" % sim.tick
+		for shot: Projectile in sim.projectiles:
+			if not shot.is_robot_owned():
+				continue
+			var to_shooter: float = shot.velocity.angle_to(shooter.position - shot.position)
+			var to_idle: float = shot.velocity.angle_to(idle.position - shot.position)
+			if sim.fire_drawn_by != 1:
+				return "drawn by %d when the robot shot" % sim.fire_drawn_by
+			return "" if to_shooter < to_idle else "the robot shot at the idle ship"
+	return "the robot never shot back in %d ticks" % sim.tick
+
+
+## With nobody left who drew fire the robots turn to the nearest ship again, and
+## still may not shoot at it.
+func test_a_lost_shooter_leaves_the_others_safe() -> String:
+	var sim: Sim = _sim(_rule(), 2)
+	sim.fire_drawn_by = 1
+	if HoldFire.target_from(sim, sim.ships[1].position) != sim.ships[0]:
+		return "the ship that drew fire is not the target"
+	sim.ships[0].hull = 0.0
+	var target: ShipState = HoldFire.target_from(sim, sim.ships[0].position)
+	if target != sim.ships[1] or HoldFire.allowed(sim, target) != null:
+		return "the robots do not turn to the ship left, or may shoot at it"
+	return ""
+
+
 ## Who drew fire early is state: a desync shows in the hash, and a snapshot and
 ## the bytes a rejoining headset gets both carry it (ARC-2, MP-8).
 func test_who_drew_fire_is_hashed_and_travels() -> String:
