@@ -1,5 +1,5 @@
 class_name LocalSession
-extends LocalSessionFrames
+extends LocalSessionHosted
 
 ## Runs one `Sim` at a fixed 60 Hz from variable frame times, for a single
 ## local ship (MP-3), plus any ships a replay flies beside it (`fly_ships`).
@@ -24,7 +24,6 @@ const WEAPON_DIR: String = SpawnLoader.WEAPON_DIR
 const ROBOT_DIR: String = SpawnLoader.ROBOT_DIR
 const ROBOT_WEAPON_DIR: String = SpawnLoader.ROBOT_WEAPON_DIR
 
-var sim: Sim
 ## Every input fed to `sim`, in order; running it reproduces `sim` (ARC-2).
 var replay: Replay
 ## Where the current position lies between the previous and current tick,
@@ -33,12 +32,8 @@ var replay: Replay
 var interpolation_fraction: float = 0.0
 ## Ships 1 and up when the session flies more than one (`fly_ships`); null otherwise.
 var other_ships: OtherShips = null
-## The co-op game this headset hosts (`fly_hosted`, #2311); null otherwise.
-var hosted: HostedCoop = null
 ## Total frame time thrown away by the tick cap, in seconds.
 var dropped_seconds: float = 0.0
-## Ticks run by the most recent `advance` call.
-var ticks_last_advance: int = 0
 ## The headset lost focus (PLT-7); `paused` sets and clears this reason.
 const PAUSE_FOCUS: String = "focus"
 ## The dev menu is open in solo play (#1245, `DevMenuPause.hold`).
@@ -63,8 +58,6 @@ var _pause_reasons: Dictionary[String, bool] = {}
 var _input_source: ShipInputSource
 var _accumulator: float = 0.0
 var _resuming: bool = false
-## Events of every tick run by the latest `advance`, in tick order.
-var _frame_events: Array[SimEvent] = []
 
 
 ## Builds the replay and sim from data; see `SessionLoader.build` for what
@@ -97,13 +90,16 @@ func advance(delta_seconds: float) -> int:
 			frame_time = minf(frame_time, ShipState.TICK_DT)
 		_accumulator += frame_time
 	_resuming = false
+	var run: int = 0
 	while _accumulator >= ShipState.TICK_DT - TICK_EPSILON:
-		if ticks_last_advance >= MAX_TICKS_PER_ADVANCE:
+		if run >= MAX_TICKS_PER_ADVANCE:
 			_drop_whole_ticks()
 			break
 		_run_tick()
-		ticks_last_advance += 1
+		run += 1
 	interpolation_fraction = clampf(_accumulator / ShipState.TICK_DT, 0.0, 1.0)
+	if hosted != null:
+		interpolation_fraction = _hosted_fraction(interpolation_fraction)
 	return ticks_last_advance
 
 
@@ -169,13 +165,6 @@ func reset_ship_snapshots() -> void:
 	_take_ship_snapshots(sim)
 
 
-## A copy of the `SimEvent`s of every tick run by the latest `advance`, in order; empty when it
-## ran none. `Sim.last_events` holds only the last tick, so a frame that runs two would lose the
-## first one's wall impact. In co-op the own ship's late ones come too (`LateEvents`, #2961).
-func frame_events() -> Array[SimEvent]:
-	return _frame_events.duplicate()
-
-
 ## Flies every ship of `header`, a replay with no ticks yet: ship 0 from this
 ## session's source, ship 1 and up from `sources`, one each, with no network
 ## (#1354, PRF-8). The sim is the header's own run, so the session flies
@@ -191,20 +180,6 @@ func fly_ships(header: Replay, sources: Array[ShipInputSource]) -> String:
 	other_ships = OtherShips.new(sources, sim)
 	_take_start_snapshots(sim)
 	return ""
-
-
-## Flies the player's ship in `coop`, a co-op game this headset already
-## hosts (#2311, PRF-9): each local tick runs the host, the player's predicting
-## client and any bots, and the view draws the player's predicted sim. The
-## session records no replay; the host's own sim is the record (ARC-2).
-func fly_hosted(coop: HostedCoop) -> void:
-	hosted = coop
-	sim = coop.sim()
-	rolls_back = true  # The prediction's replays make new projectile objects every tick.
-	own_ship = maxi(coop.client.own_ship, 0)
-	own_shift = OwnShipShift.new(coop.client.prediction)
-	late_events = LateEvents.follow(coop.client)
-	_take_start_snapshots(sim)
 
 
 ## Ships 1 and up, before and after the latest tick, as `OtherShips` or the
@@ -226,28 +201,20 @@ func current_others() -> Array[ShipState]:
 
 func _run_tick() -> void:
 	if hosted != null:
+		_accumulator -= ShipState.TICK_DT
 		_run_hosted_tick()
 		return
 	var inputs: Array[ShipInput] = [_input_source.next_input(sim.tick)]
 	if other_ships != null:
 		inputs.append_array(other_ships.inputs_at(sim.tick))
 	sim.step(inputs)
+	ticks_last_advance += 1
 	_frame_events.append_array(sim.last_events)
 	replay.add_tick(inputs)
 	_accumulator -= ShipState.TICK_DT
 	if other_ships != null:
 		other_ships.take(sim)
 	_take_tick_snapshots(sim)
-
-
-## A tick the agreed sim is too far behind to fly is still spent, so a stall
-## shows as a held pose rather than a burst of catch-up ticks later.
-func _run_hosted_tick() -> void:
-	_accumulator -= ShipState.TICK_DT
-	if hosted.tick():
-		own_ship = maxi(hosted.client.own_ship, 0)
-		_frame_events.append_array(late_events.shown_with(sim.last_events, own_ship, sim.tick))
-		_take_tick_snapshots(sim)
 
 
 ## Drops the whole ticks left in the accumulator and keeps the fraction, so the
