@@ -23,6 +23,10 @@ const SLAB: String = '{"position": [0, 0, -15], "size": [4, 4, 0.5], "after_seco
 ## The same slab past the reactor: it splits the tunnel, but not between any
 ## two of the tunnel's own points.
 const FAR_SLAB: String = '{"position": [0, 0, -60], "size": [4, 4, 0.5], "after_seconds": 0.05}'
+## Slabs that leave 2.02 m and 2.05 m of the tunnel's 4 m beside them: a ship is 2 m
+## wide and is asked for 23 mm to spare on each side, 2.046 m in all (#3099).
+const TIGHT_SLAB: String = '{"position": [-1.01, 0, -15], "size": [1.98, 4, 0.5], "after_seconds": 0.05}'
+const ROOMY_SLAB: String = '{"position": [-1.025, 0, -15], "size": [1.95, 4, 0.5], "after_seconds": 0.05}'
 ## Across the room at z -5, 8 m of its 20 m: 12 m are left beside it.
 const ROOM_SLAB: String = '{"position": [-6, 0, -5], "size": [8, 10, 0.5], "after_seconds": 0.05}'
 
@@ -97,6 +101,16 @@ func test_a_slab_that_does_not_span_the_room_splits_nothing() -> String:
 		return problem
 	var splits: Array[Vector4i] = OpeningGraph.new(level, SHIP_RADIUS).splits_by(level.debris, 0)
 	return "" if splits.is_empty() else "12 m left clear, yet split: %s" % [splits]
+
+
+## The coarse check before `BoxSplit` must ask for the same room to spare, or the
+## debris plan keeps a route that the map and the bot do not have.
+func test_a_slab_that_leaves_a_ship_no_room_to_spare_splits_the_tunnel() -> String:
+	var problem: String = _agree(_level(ROOM + ", " + TUNNEL, TIGHT_SLAB), false)
+	if problem != "":
+		return "2.02 m left: " + problem
+	problem = _agree(_level(ROOM + ", " + TUNNEL, ROOMY_SLAB), true)
+	return "" if problem == "" else "2.05 m left: " + problem
 
 
 func test_a_slab_past_both_ends_counts_no_split() -> String:

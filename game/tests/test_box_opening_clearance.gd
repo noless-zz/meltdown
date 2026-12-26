@@ -7,7 +7,8 @@ extends RefCounted
 
 ## A room (z -10..0) and a corridor (x -4..4, y -2..2, z -30..-8) off it. The
 ## opening is x -4..4, y -2..2, z -10..-8, crossed along z; with a ship of 1 m
-## its centre line may cross anywhere in x -3..3, y -1..1.
+## its centre line may cross anywhere in x -3..3, y -1..1, less the 23 mm it needs to
+## spare beside debris. Its way through runs over z -11.85..-6.15 (`OpeningWay`).
 const ROOM_MIN: Vector3i = Vector3i(-5000, -5000, -10000)
 const ROOM_MAX: Vector3i = Vector3i(5000, 5000, 0)
 const CORRIDOR_MIN: Vector3i = Vector3i(-4000, -2000, -30000)
@@ -49,22 +50,29 @@ func test_a_door_over_half_the_opening_leaves_room_beside_it() -> String:
 	# Covers x -4..2.2: the ship would need its line at x 3.2, past 3.
 	if not _blocked("[%s]" % _door(Vector3(-0.9, 0, -9), Vector3(6.2, 4, 0.2))):
 		return "a door leaving 1.8 m beside it, under a ship's 2 m, left the opening open"
-	# Covers x -4..2 exactly: the ship just fits.
-	if _blocked("[%s]" % _door(Vector3(-1, 0, -9), Vector3(6, 4, 0.2))):
-		return "a door leaving exactly a ship's width blocked the opening"
+	# Covers x -4..1.95: a ship's 2 m, and the 23 mm it needs to spare on each side.
+	if _blocked("[%s]" % _door(Vector3(-1.025, 0, -9), Vector3(5.95, 4, 0.2))):
+		return "a door leaving a ship's width and room to spare blocked the opening"
+	# Covers x -4..2 exactly: the ship would have to touch (#3099).
+	if not _blocked("[%s]" % _door(Vector3(-1, 0, -9), Vector3(6, 4, 0.2))):
+		return "a door leaving a ship's width and no more left the opening open"
 	return ""
 
 
 func test_a_door_counts_less_the_further_it_is_along_the_crossing() -> String:
-	# Covers x -4..2.2; its near face 0.8 m beyond the opening leaves it 0.6 m of
-	# reach, so the line may pass at x 2.8..3.
-	if _blocked("[%s]" % _door(Vector3(-0.9, 0, -10.9), Vector3(6.2, 4, 0.2))):
-		return "a door 0.8 m beyond the opening still blocked it"
-	if not _blocked("[%s]" % _door(Vector3(-0.9, 0, -10.4), Vector3(6.2, 4, 0.2))):
-		return "a door 0.3 m beyond the opening left it open"
-	# A ship's radius or more away it blocks nothing, however wide.
-	if _blocked("[%s]" % _door(Vector3(0, 0, -11.1), Vector3(8, 4, 0.2))):
-		return "a door 1 m beyond the opening blocked it"
+	# The ship's way ends 1.85 m beyond the opening, at z -11.85 (`OpeningWay`). The
+	# door covers x -4..2.2; its near face 0.8 m past that leaves it 0.64 m of
+	# reach, so the line may pass at x 2.84..2.97.
+	if _blocked("[%s]" % _door(Vector3(-0.9, 0, -12.75), Vector3(6.2, 4, 0.2))):
+		return "a door 0.8 m beyond the way still blocked it"
+	if not _blocked("[%s]" % _door(Vector3(-0.9, 0, -12.25), Vector3(6.2, 4, 0.2))):
+		return "a door 0.3 m beyond the way left it open"
+	# Just beyond the opening it stands in the way as in the opening (#3099).
+	if not _blocked("[%s]" % _door(Vector3(-0.9, 0, -10.9), Vector3(6.2, 4, 0.2))):
+		return "a door 0.8 m beyond the opening, in the ship's way, left it open"
+	# More than a ship's radius past the way it blocks nothing, however wide.
+	if _blocked("[%s]" % _door(Vector3(0, 0, -13), Vector3(8, 4, 0.2))):
+		return "a door 1.05 m beyond the way blocked it"
 	return ""
 
 
@@ -106,8 +114,8 @@ func test_a_door_that_has_not_fallen_or_was_held_blocks_nothing() -> String:
 	return ""
 
 
-## Seeded random doors and rocks: wherever a grid search finds a point at least
-## 1 mm clear of everything, the opening must not be called blocked. Enough
+## Seeded random doors and rocks: wherever a grid search finds a point with
+## the room to spare and 1 mm more, the opening must not be called blocked. Enough
 ## layouts of each kind are checked that both answers are exercised.
 func test_random_layouts_agree_with_a_grid_search() -> String:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -128,7 +136,7 @@ func test_random_layouts_agree_with_a_grid_search() -> String:
 		debris.elapsed_ticks = 1
 		var blocked: bool = OpeningClearance.blocked(ROOM_MIN, ROOM_MAX, CORRIDOR_MIN,
 			CORRIDOR_MAX, debris, SHIP_MM)
-		var free_point: Vector2i = _grid_free(debris, 1.0)
+		var free_point: Vector2i = _grid_free(debris, OpeningClearance.LEAST_ROOM_MM + 1.0)
 		if blocked and free_point.x != _NONE:
 			return "layout %d called blocked, but (%d, %d) mm is clear" % [layout, free_point.x,
 				free_point.y]
@@ -148,14 +156,14 @@ const _NONE: int = -999999
 ## The first grid point (u, v) of the ship's line clear of every solid entry
 ## by `margin_mm`, or (_NONE, _NONE).
 func _grid_free(debris: MeltdownDebris, margin_mm: float) -> Vector2i:
-	for pu: int in range(-3000, 3001, GRID_MM):
-		for pv: int in range(-1000, 1001, GRID_MM):
+	for pu: int in range(-2950, 2951, GRID_MM):
+		for pv: int in range(-950, 951, GRID_MM):
 			if _clear(debris, pu, pv, margin_mm):
 				return Vector2i(pu, pv)
 	return Vector2i(_NONE, _NONE)
 
 
-## Whether the ship's line at (pu, pv) across z -10..-8 keeps its 1 m reach,
+## Whether the ship's line at (pu, pv) across z -11.85..-6.15 keeps its 1 m reach,
 ## plus `margin_mm`, from every entry: the nearest distance over the depth.
 func _clear(debris: MeltdownDebris, pu: int, pv: int, margin_mm: float) -> bool:
 	for index: int in debris.size():
@@ -163,7 +171,7 @@ func _clear(debris: MeltdownDebris, pu: int, pv: int, margin_mm: float) -> bool:
 		var half: Vector3 = Vector3(debris.sizes_mm[index]) * 0.5
 		var du: float = maxf(0.0, absf(pu - at.x) - half.x)
 		var dv: float = maxf(0.0, absf(pv - at.y) - half.y)
-		var dz: float = maxf(0.0, maxf(-10000.0 - (at.z + half.z), (at.z - half.z) + 8000.0))
+		var dz: float = maxf(0.0, maxf(-11850.0 - (at.z + half.z), (at.z - half.z) + 6150.0))
 		var reach: float = float(debris.radii_mm[index] + SHIP_MM) + margin_mm
 		if du * du + dv * dv + dz * dz < reach * reach:
 			return false
