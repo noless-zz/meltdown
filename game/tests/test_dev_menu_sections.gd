@@ -13,6 +13,7 @@ const SHIPPED_SECTIONS: Array = [
 	["Controls", ["controls", "hands", "pitch", "labels"]],
 	["Mine", ["level", "restart", "return", "flight_test"]],
 	["Display", ["map_place", "map_turn", "render_scale", "skin", "rock_soften"]],
+	["Team", ["mute_1", "mute_2", "mute_3", "mute_4"]],
 ]
 
 
@@ -127,6 +128,7 @@ func test_at_most_max_rows_show_and_the_highlight_stays_on_screen() -> String:
 	model.checklist_shown = true  # A development build with a checklist (#1325).
 	model.accel_shown = true  # Presets 1 and 2 offer the speed-change rows (#1607).
 	model.check_shown = true  # A build that may check for updates.
+	model.set_mutes({0: false, 1: false, 2: true, 3: false})  # Every ship's pilot (#3111).
 	menu.set_update("abc1234", false)
 	menu.open("")
 	var problem: String = ""
@@ -232,6 +234,7 @@ func test_every_row_still_reaches_its_action() -> String:
 		DevMenuSpec.KIND_RETURN: DevMenuModel.RETURN, DevMenuSpec.KIND_CLOSE: DevMenuModel.CLOSE,
 		DevMenuSpec.KIND_CHECKLIST: DevMenuModel.CHECKLIST, DevMenuSpec.KIND_CHECK_UPDATE: DevMenuModel.CHECK_UPDATE,
 		DevMenuSpec.KIND_REMARKS: DevMenuModel.REMARKS,
+		"mute_1": "mute:0", "mute_2": "mute:1", "mute_3": "mute:2", "mute_4": "mute:3",
 	}
 	var model: DevMenuModel = _shipped()
 	model.open("")
@@ -239,6 +242,7 @@ func test_every_row_still_reaches_its_action() -> String:
 	model.checklist_shown = true
 	model.accel_shown = true  # Presets 1 and 2 (#1607).
 	model.check_shown = true
+	model.set_mutes({0: false, 1: false, 2: true, 3: false})  # Every ship's pilot (#3111).
 	# Check for updates shows until a build waits, then Update takes its place.
 	if not DevMenuWalk.select(model, DevMenuSpec.KIND_CHECK_UPDATE) \
 			or DevMenuWalk.tap(model, DevMenuModel.CONFIRM) != DevMenuModel.CHECK_UPDATE:

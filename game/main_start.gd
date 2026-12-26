@@ -30,6 +30,7 @@ static func wire(main: MainScene) -> void:
 	main.flight_test.attach(main, main.comfort, main.level_start.source, rig)  # After the panel it sits above.
 	main.combat.attach(main)  # Main's space is the simulation's; the tunnel is offset.
 	main.voice.attach(main)  # Voices play where `combat` draws the other ships.
+	main.dev_menu.voice = main.voice  # The menu mutes a teammate (#3111).
 	main.remarks.attach(rig, main.build_info.commit)  # Its own microphone player, beside the talk one.
 	main.remarks.clock = func() -> float: return float(main.comfort.clock.call())  # The map click's clock: one press, one timing.
 	main.dev_menu.remarks_of = func() -> RemarkStore: return main.remarks.store  # The Remarks page deletes these (#2831).

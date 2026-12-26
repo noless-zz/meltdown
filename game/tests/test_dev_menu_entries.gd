@@ -32,6 +32,7 @@ const SAMPLE_RESULTS: Dictionary = {
 	DevMenuSpec.KIND_ACCEL: DevMenuAccelVignette.PREFIX + DevMenuAccelVignette.OFF,
 	DevMenuSpec.KIND_ACCEL_STRENGTH: DevMenuValueAccelStrength.PREFIX + "70",
 	DevMenuSpec.KIND_ROCK_SOFTEN: DevMenuRockSoften.PREFIX + DevMenuRockSoften.OFF,
+	"mute_1": "mute:0", "mute_2": "mute:1", "mute_3": "mute:2", "mute_4": "mute:3",
 }
 
 
