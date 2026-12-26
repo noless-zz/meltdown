@@ -16,7 +16,7 @@
 		{"kind": "accel_strength", "label": "Speed-change strength", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "level", "label": "Level", "places": ["mine"]},
 		{"kind": "restart", "label": "Restart level", "places": ["mine"]},
-		{"kind": "return", "label": "Return to base", "places": ["mine", "end"]},
+		{"kind": "return", "label": "Return to base", "places": ["mine", "shaft", "end"]},
 		{"kind": "flight_test", "label": "Flight test", "places": ["mine"]},
 		{"kind": "map_place", "label": "Map place", "places": ["mine", "base", "shaft", "end"]},
 		{"kind": "map_turn", "label": "Map turn", "places": ["mine", "base", "shaft", "end"]},

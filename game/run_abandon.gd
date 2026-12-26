@@ -16,7 +16,9 @@ extends RefCounted
 ## In a co-op level the row leaves the co-op game instead (#3001, MP-8), and the
 ## solo run waiting at the base is never touched, whatever its source: `leave_coop`
 ## only gives the flight its reason to end, and `LevelChange.due` brings the pilot
-## home on that same frame, as after a lost host.
+## home on that same frame, as after a lost host. It works the same while the
+## team chooses its next shaft (#3110): the escape before is then banked on the way
+## home, once, and the run counts as neither won nor lost (`CoopRunStats`).
 
 ## What the pilot who left reads at the Co-op station (`CoopFlight.end_reason`).
 const LEFT_REASON: String = "you left the team"
@@ -51,13 +53,22 @@ static func abandon(level_start: LevelStart, hub: HubWiring, destroyed: Destroye
 
 
 ## The co-op level `level_start` flies while the row can leave it, or null: once
-## the agreed level has ended its end screen leads on, and what it banks counts.
+## the agreed level has ended its end screen leads on, and what it banks counts,
+## until this pilot has pressed on to the shaft choice.
 static func coop_to_leave(level_start: LevelStart) -> CoopFlight:
 	var flight: CoopFlight = level_start.coop_flown if level_start != null else null
 	if flight == null or flight.end_reason != "":
 		return null
+	if choosing_shaft(flight):
+		return flight
 	var agreed: Sim = flight.agreed_sim()
 	return flight if agreed == null or agreed.outcome() == ExitRule.Outcome.RUNNING else null
+
+
+## Whether `flight`'s team chooses the shaft after its level and this pilot's panel
+## is open for it: not once a pick was taken, as the next level then starts.
+static func choosing_shaft(flight: CoopFlight) -> bool:
+	return flight != null and flight.coop_run != null and flight.coop_run.awaits_choice()
 
 
 ## Leaves the co-op level `flight`: a host ends the game for everyone, a joiner

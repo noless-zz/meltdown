@@ -12,7 +12,10 @@ extends DevMenuEntry
 ##
 ## In co-op the armed row says what the press does: a joiner leaves the team, a
 ## host ends the game for everyone. It also shows on the lost screen, where a
-## pilot waits while the team flies on and has no other way home.
+## pilot waits while the team flies on and has no other way home, and while the
+## team chooses a shaft (#3110). There the view is dark behind the panel already, so
+## the press leaves on its own frame, as a shaft confirm does: during a fade another
+## pilot's pick could fly the team on and undo the press.
 
 const FADE_SECONDS: float = DevMenuRestart.FADE_SECONDS
 const LOG_PREFIX: String = DevMenuRestart.LOG_PREFIX
@@ -47,13 +50,14 @@ func wire(p_level_start: LevelStart, p_restart: Callable, p_destroyed: Destroyed
 	hub = hub_open.get_object() as HubWiring if hub_open.is_valid() else null
 
 
-## Before the menu opens: the row shows only while a run's or a co-op level flies.
+## Before the menu opens: the row shows only while a run's or a co-op level flies,
+## or a co-op team chooses a shaft. The solo shaft choice has its own Suspend row.
 func show_on(model: DevMenuModel) -> void:
 	var flight: CoopFlight = RunAbandon.coop_to_leave(level_start)
 	if flight != null:
 		model.set_run(true, model.spec.confirm_end_game_text if flight.is_host() else model.spec.confirm_leave_team_text)
 		return
-	model.set_run(model.place != DevMenuPlaces.END and RunAbandon.flying_run(level_start))
+	model.set_run(model.place == DevMenuPlaces.MINE and RunAbandon.flying_run(level_start))
 
 
 func choose(_result: String) -> void:
@@ -61,6 +65,10 @@ func choose(_result: String) -> void:
 	if _flight == null and not RunAbandon.flying_run(level_start):
 		return
 	print("%s %s" % [LOG_PREFIX, "abandons the run" if _flight == null else "leaves the co-op game"])
+	if RunAbandon.choosing_shaft(_flight):
+		RunAbandon.leave_coop(level_start, _flight)
+		_flight = null
+		return
 	_pending = true
 	_fade_from = -1.0  # Started on the next `advance`, on its clock.
 
