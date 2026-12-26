@@ -3,8 +3,8 @@ extends RefCounted
 
 ## Finds the bolt a co-op prediction replay replaced (#2396, from the first
 ## co-op headset run). A client's predicted sim is made a fresh copy of the
-## agreed sim each time the host moves on (`ClientPrediction.on_agreed`), so
-## every projectile in it is a new object each tick. The view and the sound
+## agreed sim, flown ahead, again and again as the host moves on (`ClientPrediction`),
+## so every projectile in it is a new object each time. The view and the sound
 ## tell a new shot from one already drawn by the object, so without this every
 ## bolt looked newly fired and newly ended on every tick: a muzzle flash, an
 ## impact flash, sparks and a shot and impact sound per bolt per tick, filling

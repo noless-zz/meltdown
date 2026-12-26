@@ -52,9 +52,17 @@ func restore(sim: Sim) -> void:
 
 
 ## Makes `into` a copy of `from` as it stands now, in one pass: what client
-## prediction does every time the host's inputs move the agreed sim on (#2291).
+## prediction flies again from after the host's inputs moved the agreed sim on (#2291).
 static func copy(from: Sim, into: Sim) -> void:
 	_copy_fields(from, into, SimCopyPlan.of(from), {from: into})
+
+
+## Gives `into` the state of `from` without copying it (#3104). The two then share
+## every object, so `from` must be made a copy of something before it is stepped again.
+static func hand_over(from: Sim, into: Sim) -> void:
+	var plan: SimCopyPlan = SimCopyPlan.of(from)
+	for property: StringName in plan.plain + plan.flat + plan.deep:
+		into.set(property, from.get(property))
 
 
 static func _copy_fields(from: Object, into: Object, plan: SimCopyPlan, copied: Dictionary) -> void:

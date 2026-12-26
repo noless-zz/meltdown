@@ -53,7 +53,8 @@ func _take_hosted_tick(flown: bool) -> void:
 	ticks_last_advance += 1
 	if flown:
 		own_ship = maxi(hosted.client.own_ship, 0)
-		_frame_events.append_array(late_events.shown_with(sim.last_events, own_ship, sim.tick))
+		var expected: Array[SimEvent] = hosted.client.prediction.own_events_after(sim.tick - late_events.window_ticks - 1)
+		_frame_events.append_array(late_events.shown_with(sim.last_events, own_ship, sim.tick, expected))
 		_take_tick_snapshots(sim)
 
 
