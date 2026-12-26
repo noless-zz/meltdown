@@ -141,11 +141,17 @@ func banked_rows(session: LocalSession) -> Array[Dictionary]:
 
 func _level_rows(session: LocalSession, flying: RunWiring) -> Array[Dictionary]:
 	var sim: Sim = PodWait.agreed(session)
-	var rank: int = rescue_rank(flying.state.level_index)
+	var rank: int = rescue_rank(escaped_index(flying))
 	if _by_pilot(session):
 		return lists.pilot_rows(sim.collected.duplicate(), taken_by_ship(sim), miners_by_ship(sim), session.own_ship,
 			rank)
 	return lists.escape_rows(sim.collected.duplicate(), RunLevelEnd.rescued_in(sim), rank)
+
+
+## The index of the level whose escape is shown. For a pilot back from a leave at the
+## shaft choice (#3110) `flying` stands one level past it already.
+static func escaped_index(flying: RunWiring) -> int:
+	return flying.state.level_index - (1 if flying.state.needs_choice() else 0)
 
 
 ## The miners each ship of `sim` brought out, in ship order: what it carries
@@ -171,9 +177,10 @@ func _by_pilot(session: LocalSession) -> bool:
 
 
 ## Whether the escape also lists what earlier escapes kept: past a co-op run's
-## first level. A solo escape lists its own level only.
+## first level. A solo escape lists its own level only. Not for a pilot back from a
+## leave at the shaft choice (#3110): what the run banked then holds this level too.
 func _lists_kept() -> bool:
-	return in_coop and coop_run.state.level_index > 0
+	return in_coop and coop_run.state.level_index > 0 and not coop_run.state.needs_choice()
 
 
 ## The rank `CrewRoster` gives a miner brought out of level `level_index` (from
