@@ -4,9 +4,11 @@ extends RefCounted
 ## in the m5 suite, the runner flies it headless and it passes with a host
 ## and a bot joiner reaching one shaft offer, the host's choice taken, both
 ## flying level 2 on one seed, the panel naming the host's pilot, the screenshot skipped and the panel closed.
+## Before that the escape screen of level 2 has its rows on the board (#3078).
 
 const TreeStep: GDScript = preload("res://tests/test_m6_workbench_tree_step.gd")
 const Check: GDScript = preload("res://acceptance/checks/coop_run_check.gd")
+const BoardCheck: GDScript = preload("res://acceptance/checks/coop_escape_board_check.gd")
 const STEP_ID: String = "coop_run"
 
 
@@ -24,7 +26,7 @@ func test_the_runner_passes_the_step_with_one_offer_and_one_seed() -> String:
 	var found: AcceptanceStep = _step()
 	if found == null:
 		return "m5 has no %s step" % STEP_ID
-	if found.checks[-1] != Check.CHECK:
+	if found.checks[-1] != Check.CHECK or not found.checks.has(BoardCheck.CHECK):
 		return "the step checks %s" % [found.checks]
 	var suite: AcceptanceSuite = AcceptanceSuite.new()
 	suite.name = "m5"
@@ -48,6 +50,11 @@ func test_the_runner_passes_the_step_with_one_offer_and_one_seed() -> String:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		if not str(measured.get("screenshot_offer", "")).begins_with("skipped"):
 			problem = "a headless run saved a screenshot: %s" % measured
+		elif measured.get("rows_2_pilots") != 4 or measured.get("rows_4_pilots") != 6:
+			problem = "the escapes of level 2 were not measured: %s" % measured
+		elif not str(measured.get("escape_two_pilots_screenshot", "")).begins_with("no frame was drawn") \
+				or not str(measured.get("escape_four_pilots_screenshot", "")).begins_with("no frame was drawn"):
+			problem = "a headless run claims a picture of the escape: %s" % measured
 		elif str(measured.get("offered", "")) == "" or measured.get("offered") != measured.get("bot_offered"):
 			problem = "the offers were %s" % measured
 		elif str(measured.get("chosen", "")) == "":
