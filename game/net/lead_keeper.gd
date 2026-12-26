@@ -2,8 +2,8 @@ class_name LeadKeeper
 extends RefCounted
 
 ## Keeps a co-op headset no further ahead of the agreed game than its connection
-## needs (#3095, MP-6, PRF-9). Every tick ahead is a tick flown again for each
-## answer of the host, and a tick by which the other ships are guessed.
+## needs (#3095, MP-6, PRF-9). Every tick ahead is a tick by which the other ships
+## are guessed, and one more to fly again before a wrong guess is put right.
 ##
 ## The lead grows whenever the agreed game stands still while the pilot flies on:
 ## the host froze, or another player was slow. A late packet's ticks come in one

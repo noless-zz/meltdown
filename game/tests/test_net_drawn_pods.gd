@@ -37,6 +37,17 @@ class FeintPilot:
 		return ShipInput.from_floats(Vector3(push, 0.0, 0.0), Vector3.ZERO)
 
 
+## Leaves for the pod once there is one. A tower who left on a guess would bump into
+## the ship that was not lost, and so lose it.
+class SurePilot:
+	extends ShipInputSource
+	var guess: Sim = null
+	var agreed: Sim = null
+
+	func next_input(_tick: int) -> ShipInput:
+		return ShipInput.new() if agreed == null or not agreed.pods.ejected[LOST] else Tow.TowPilot.steer(guess)
+
+
 ## What one headset was shown of the pod, frame by frame.
 class Seen:
 	extends RefCounted
@@ -122,14 +133,14 @@ class PodSoak:
 
 func test_a_pod_shows_when_the_ship_is_lost_and_follows_the_drawn_tower() -> String:
 	var soak: PodSoak = PodSoak.new(0, LINK_SEED, LATENCY_MSEC, 0.0, true, 0, true)
-	var tow: Tow.TowPilot = Tow.TowPilot.new()
+	var tow: SurePilot = SurePilot.new()
 	var feint: FeintPilot = FeintPilot.new()
 	soak.players = 2
 	soak.pilots = [tow, feint]
-	tow.sim = Tow._header().run()
 	var problem: String = soak.start(MAX_FRAMES)
 	if problem.is_empty():
-		tow.sim = soak.clients[TOWER].prediction.predicted
+		tow.guess = soak.clients[TOWER].prediction.predicted
+		tow.agreed = soak.clients[TOWER].sim
 		feint.sim = soak.clients[LOST].sim
 		if not soak.run_until(func() -> bool: return soak.seen[0].states.size() >= 4 and soak.seen[1].states.size() >= 4,
 				MAX_FRAMES):
