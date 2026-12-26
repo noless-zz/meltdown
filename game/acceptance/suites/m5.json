@@ -64,7 +64,7 @@
 			"id": "coop_run",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
-			"checks": ["no_script_errors", "coop_run"]
+			"checks": ["no_script_errors", "coop_escape_board", "coop_run"]
 		},
 		{
 			"id": "coop_rejoin",
