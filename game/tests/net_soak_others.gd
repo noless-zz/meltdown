@@ -44,6 +44,14 @@ class WatchingClient:
 
 	func _init(p_client: NetClient) -> void:
 		client = p_client
+		# As `HostedCoopOpening` does, before the session. The soak's level may watch too.
+		var watched_by: Callable = client.agreed_tick
+		others.follow(client)
+		var heard_by: Callable = client.agreed_tick
+		client.agreed_tick = func(stepped: NetClient) -> void:
+			if watched_by.is_valid():
+				watched_by.call(stepped)
+			heard_by.call(stepped)
 		session.fly_hosted(self)
 
 	func tick() -> bool:

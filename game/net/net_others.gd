@@ -14,15 +14,20 @@ extends RefCounted
 ## and blends between them, as it does the robots; nothing it holds is the
 ## simulation's own.
 ##
-## It also keeps what the other ships' own bodies did on each agreed tick
-## (#2742, `BODY_KINDS`: wall hits, robot shots taken, the afterburner), for
-## their sounds: from the agreed sim too, so a teammate's wall hit is heard
-## once and where it was, never a prediction's guess. The view takes them
-## each frame (`take_heard`).
+## It also keeps what is heard from each agreed tick (`heard_agreed`): what the
+## other ships' own bodies did (#2742, `BODY_KINDS`: wall hits, robot shots taken,
+## the afterburner, being lost) and what became of anyone's escape pod (#3106,
+## `POD_KINDS`). So each is heard once, and never on a prediction's guess that the
+## host takes back. The view takes them each frame (`take_heard`).
 
 ## Events of a ship's own body that are heard from that ship (#2742).
 const BODY_KINDS: Array[SimEvent.Kind] = [SimEvent.Kind.WALL_IMPACT, SimEvent.Kind.SHIP_HIT,
-	SimEvent.Kind.AFTERBURNER_STARTED, SimEvent.Kind.AFTERBURNER_STOPPED, SimEvent.Kind.ENERGY_DEPLETED]
+	SimEvent.Kind.AFTERBURNER_STARTED, SimEvent.Kind.AFTERBURNER_STOPPED, SimEvent.Kind.ENERGY_DEPLETED,
+	SimEvent.Kind.SHIP_DESTROYED]
+## Events of an escape pod, the own ship's too: the pods are drawn from the agreed
+## game (`CoopPodView`), so they are heard from it (#3106).
+const POD_KINDS: Array[SimEvent.Kind] = [SimEvent.Kind.POD_EJECTED, SimEvent.Kind.POD_TOWED,
+	SimEvent.Kind.SHIP_RESTORED]
 ## Most heard events kept when no view takes them (a server, a test).
 const HEARD_LIMIT: int = 64
 
@@ -46,7 +51,7 @@ var _glides: Array[OtherShipGlide] = []
 var _numbers: Dictionary[String, float] = OtherShipGlide.load_numbers()
 var _room: BoxUnion = null
 var _room_of: BoxUnion = null
-## The other ships' body events of agreed ticks not yet taken, oldest first.
+## The events heard from agreed ticks (`heard_agreed`) not yet taken, oldest first.
 var _heard: Array[SimEvent] = []
 
 
@@ -142,17 +147,23 @@ func _on_agreed(client: NetClient) -> void:
 	hear(client.sim.last_events, client.own_ship)
 
 
-## Keeps the body events in `events` (one agreed tick's) of every ship but
-## `own_ship`. The sim makes new events each tick, so these are never changed after.
+## Whether the pilot of `own_ship` hears `event` from the agreed game and not from
+## the ship flown ahead.
+static func heard_agreed(event: SimEvent, own_ship: int) -> bool:
+	return POD_KINDS.has(event.kind) or (event.ship != own_ship and BODY_KINDS.has(event.kind))
+
+
+## Keeps the events in `events` (one agreed tick's) that the pilot of `own_ship`
+## hears from the agreed game. The sim makes new events each tick, so these are never changed after.
 func hear(events: Array[SimEvent], own_ship: int) -> void:
 	for event: SimEvent in events:
-		if event.ship != own_ship and event.ship >= 0 and BODY_KINDS.has(event.kind):
+		if event.ship >= 0 and heard_agreed(event, own_ship):
 			_heard.append(event)
 	if _heard.size() > HEARD_LIMIT:
 		_heard = _heard.slice(_heard.size() - HEARD_LIMIT)
 
 
-## The other ships' body events heard since the last call, oldest first; the
+## The events heard from the agreed game since the last call, oldest first; the
 ## list starts empty again.
 func take_heard() -> Array[SimEvent]:
 	var heard: Array[SimEvent] = _heard

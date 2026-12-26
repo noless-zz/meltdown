@@ -11,9 +11,9 @@ extends RefCounted
 ## its own number (`LocalSession.own_ship`) and every other ship at its own.
 ##
 ## In hosted co-op the drawn sim is this pilot's prediction, whose other ships
-## are guesses (decision record 0016). So the other ships' body events
-## (`NetOthers.BODY_KINDS`) are heard from the agreed sim instead
-## (`NetOthers.take_heard`), a round trip late but once, at the ship
+## are guesses (decision record 0016). So the other ships' body events and every
+## escape pod's (`NetOthers.heard_agreed`) are heard from the agreed sim instead
+## (`NetOthers.take_heard`), a round trip late but once, at the ship or pod
 ## as it is drawn; every other event is heard as the session reports it.
 ##
 ## It sits beside `main.gd` because it reads the `net/` session; it hands the
@@ -28,7 +28,7 @@ var other_numbers: Array[int] = []
 ## The events of this frame: the engines hear them.
 var events: Array[SimEvent] = []
 
-## The agreed body events the cues have not heard yet: a frame with no new
+## The agreed events the cues have not heard yet: a frame with no new
 ## tick plays no cue, so what arrived on it waits for the next (`cue_events`).
 var _cue_backlog: Array[SimEvent] = []
 var _frame: Array[SimEvent] = []
@@ -75,12 +75,24 @@ static func claims_of(frame: Array[SimEvent], own_ship: int, hosted: bool) -> Ar
 	return claims
 
 
-## The events for the cues: this frame's, with every agreed body event not yet
+## The events for the cues: this frame's, with every agreed event not yet
 ## heard; the backlog starts empty again.
 func cue_events() -> Array[SimEvent]:
-	var heard: Array[SimEvent] = events_of(_frame, _own_ship, _cue_backlog, _hosted)
+	var placed: Array[SimEvent] = []
+	for event: SimEvent in _cue_backlog:
+		placed.append(at_drawn_ship(event, fleet))
 	_cue_backlog = []
-	return heard
+	return events_of(_frame, _own_ship, placed, _hosted)
+
+
+## `event`, or for a ship lost or brought back a copy placed at that ship in
+## `ships`: the event says where the agreed game had it, and it is drawn ahead of
+## that (#3106). A pod's events stay: up to then the pod is drawn where they say.
+static func at_drawn_ship(event: SimEvent, ships: Array[ShipState]) -> SimEvent:
+	if event.kind != SimEvent.Kind.SHIP_DESTROYED and event.kind != SimEvent.Kind.SHIP_RESTORED \
+			or event.ship < 0 or event.ship >= ships.size():
+		return event
+	return SimEvent.new(event.kind, event.ship, event.magnitude, ships[event.ship].position)
 
 
 ## The sim's number of each of `session`'s other ships, in their order: the
@@ -95,14 +107,14 @@ static func numbers_of(session: LocalSession) -> Array[int]:
 
 
 ## The events to hear: `frame`'s, except that in hosted co-op (`hosted`) the
-## other ships' body events are `agreed`'s and not the prediction's.
+## events `NetOthers.heard_agreed` names are `agreed`'s and not the prediction's.
 static func events_of(frame: Array[SimEvent], own_ship: int, agreed: Array[SimEvent],
 		hosted: bool) -> Array[SimEvent]:
 	if not hosted:
 		return frame
 	var kept: Array[SimEvent] = []
 	for event: SimEvent in frame:
-		if event.ship == own_ship or not NetOthers.BODY_KINDS.has(event.kind):
+		if not NetOthers.heard_agreed(event, own_ship):
 			kept.append(event)
 	kept.append_array(agreed)
 	return kept
