@@ -50,6 +50,9 @@ static func row_parts(model: DevMenuModel, row: int, chosen: bool) -> Array[Stri
 	if DevMenuRows.section_of(row) != -1:
 		return [str(spec.sections[DevMenuRows.section_of(row)]["label"]), ""]
 	var text: String = str(spec.entries[row]["label"])
+	var pilot: int = DevMenuSpecTeam.ship_of(str(spec.entries[row]["kind"]))
+	if pilot >= 0:
+		return [model.mute_text(text, pilot), ""]
 	match str(spec.entries[row]["kind"]):
 		DevMenuSpec.KIND_UPDATE: return [model.update_text(text), DevMenuValueUpdate.words(model)]
 		DevMenuSpec.KIND_RETURN: return [model.return_text(text), ""]

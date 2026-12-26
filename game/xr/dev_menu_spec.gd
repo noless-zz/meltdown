@@ -15,8 +15,8 @@ extends RefCounted
 ## gives `fallback()`: the built-in entries. Each entry's built-in label, the
 ## texts it shows and what they mean are in its section's file (#2034):
 ## `DevMenuSpecTop` (the entries in no section and the menu-wide texts),
-## `DevMenuSpecComfort`, `DevMenuSpecControls`, `DevMenuSpecMine` and
-## `DevMenuSpecDisplay`. A new entry adds its kind here and its label and
+## `DevMenuSpecComfort`, `DevMenuSpecControls`, `DevMenuSpecMine`,
+## `DevMenuSpecDisplay` and `DevMenuSpecTeam` (#3111; its kinds are there too). A new entry adds its kind here and its label and
 ## texts there, with a variable here for each text. `schemes` is optional and
 ## defaults to every `ControlSchemeSwitch.SCHEMES`; each must be one of them,
 ## at most once.
@@ -63,13 +63,16 @@ const KINDS: Array[String] = [KIND_LEVEL, KIND_RESTART, KIND_CLOSE, KIND_UPDATE,
 	KIND_CONTROLS, KIND_HANDS, KIND_PITCH, KIND_COMFORT, KIND_BREAK, KIND_FLIGHT_TEST,
 	KIND_REFRESH, KIND_SWIVEL, KIND_FOVEATION, KIND_AUTO_LEVEL, KIND_RETURN, KIND_MAP_PLACE,
 	KIND_MAP_TURN, KIND_CHECKLIST, KIND_RENDER_SCALE, KIND_SKIN, KIND_LABELS, KIND_ACCEL, KIND_ACCEL_STRENGTH,
-	KIND_ROCK_SOFTEN, KIND_REMARKS]
+	KIND_ROCK_SOFTEN, KIND_REMARKS,
+	DevMenuSpecTeam.KINDS[0], DevMenuSpecTeam.KINDS[1], DevMenuSpecTeam.KINDS[2], DevMenuSpecTeam.KINDS[3]]
 const COUNT_KEYS: Array[String] = ["max_rows_visible", "max_row_chars"]
 ## Each section file's built-in labels and texts (#2034), the top list's first.
 const SECTION_LABELS: Array[Dictionary] = [DevMenuSpecTop.LABELS, DevMenuSpecComfort.LABELS,
-	DevMenuSpecControls.LABELS, DevMenuSpecMine.LABELS, DevMenuSpecDisplay.LABELS]
+	DevMenuSpecControls.LABELS, DevMenuSpecMine.LABELS, DevMenuSpecDisplay.LABELS,
+	DevMenuSpecTeam.LABELS]
 const SECTION_TEXTS: Array[Dictionary] = [DevMenuSpecTop.TEXTS, DevMenuSpecComfort.TEXTS,
-	DevMenuSpecControls.TEXTS, DevMenuSpecMine.TEXTS, DevMenuSpecDisplay.TEXTS]
+	DevMenuSpecControls.TEXTS, DevMenuSpecMine.TEXTS, DevMenuSpecDisplay.TEXTS,
+	DevMenuSpecTeam.TEXTS]
 const PLACE_KEYS: Array[String] = ["distance_m", "offset_m"]
 
 ## Each entry as `{"kind": ..., "label": ...}`, top to bottom.
@@ -130,6 +133,7 @@ var info_title_text: String = ""
 var confirm_return_text: String = ""
 var confirm_leave_team_text: String = ""
 var confirm_end_game_text: String = ""
+var unmute_pilot_text: String = ""
 var back_text: String = ""
 ## Each section as `{"label": ..., "kinds": [...]}`, top to bottom (#1301).
 var sections: Array[Dictionary] = []
