@@ -1,8 +1,9 @@
 extends RefCounted
 
-## The generated level a soak flies (#2935, MP-2, MP-6): the level of one seed
-## built the way a co-op launch builds it, bots that find their way through it,
-## and a count of what happened there. `net_soak.gd` flies open space without one.
+## The generated level a soak flies (#2935, MP-2, MP-6): the level of one seed,
+## as a co-op launch outside a run builds it for that many players
+## (`CoopLevelTerms`, #3105, COOP-1), bots that find their way through that same
+## level, and a count of what happened there. `net_soak.gd` flies open space without one.
 ##
 ## Every peer builds its own sim with `new_sim`, from the one header, as host
 ## and joiners do from the launch.
@@ -39,18 +40,19 @@ var _level: LevelDef = null
 
 func _init(p_level_seed: int, players: int) -> void:
 	level_seed = p_level_seed
+	var flight: CoopFlight = CoopFlight.new()
+	flight.run_seed = level_seed
+	flight.level_seed = level_seed
+	var tuning: ShipTuning = LocalSession.load_tuning(SHIP)
+	for ship: int in players:
+		flight.ships.append(ReplayShipLines.ship_text(tuning, tuning.loadout))
 	var problem: Array[String] = []
-	var source: Replay = ServerMain.header_for(level_seed, 1, problem, RunLevelRules.load_files())
-	if source != null:
-		var tuning: ShipTuning = LocalSession.load_tuning(SHIP)
-		var ships: Array[String] = []
-		for ship: int in players:
-			ships.append(ReplayShipLines.ship_text(tuning, tuning.loadout))
-		header = CoopLaunch.new(level_seed, level_seed, ships).header(source, problem)
+	var terms: CoopLevelTerms = flight.level_terms()
+	header = terms.header(CoopLaunch.new(level_seed, level_seed, flight.ships), problem)
 	if header == null:
 		error = "level seed %d: %s" % [level_seed, problem[0] if not problem.is_empty() else "no level"]
 		return
-	_level = SeedLevel.load_level(level_seed)
+	_level = LevelSwitch.load_level(terms.source)
 
 
 ## The level's sim before its first tick, the same for every peer and shared with none.

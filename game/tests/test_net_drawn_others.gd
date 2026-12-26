@@ -8,8 +8,8 @@ extends RefCounted
 
 const NetSoakOthers := preload("res://tests/net_soak_others.gd")
 const NetSoakLevel := preload("res://tests/net_soak_level.gd")
-## One of the issue's three levels, in which the bots bump ten times.
-const LEVEL_SEED: int = 22
+## A short level in which the bots bump twelve times.
+const LEVEL_SEED: int = 205
 const LINK_SEED: int = 7
 const LATENCY_MSEC: int = 150
 const LOSS: float = 0.02
@@ -28,6 +28,7 @@ func test_a_teammate_is_drawn_where_the_own_ship_bumps_into_them() -> String:
 	var soak: NetSoakOthers = NetSoakOthers.new(LEVEL_SEED, LINK_SEED, LATENCY_MSEC, LOSS, true, 0, true)
 	var level: NetSoakLevel = NetSoakLevel.new(LEVEL_SEED, PLAYERS)
 	soak.players = PLAYERS
+	soak.start_together = true
 	soak.level = level
 	var problem: String = soak.start(MAX_FRAMES)
 	if problem.is_empty() and not soak.run_until(level.ended, MAX_FRAMES):
