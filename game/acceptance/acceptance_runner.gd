@@ -171,7 +171,7 @@ func _start_step(step: AcceptanceStep) -> void:
 	var replay: Replay = Replay.load_file(step.replay_path)
 	if replay.error != "" or (replay.ship_count != 1 and not AcceptanceStepLevel.flies_ships(step)):
 		return  # `replay_problem` reports it when the step is recorded.
-	replay_source = AcceptanceControlsScript.source_for(step, replay, main)  # Its inputs, or scripted controls (#818).
+	replay_source = AcceptanceCoopJoiner.source_for(step, replay, self)  # Its inputs, scripted controls (#818) or a joiner's (#3024).
 	if step.level_seed == AcceptanceStep.NO_SEED:
 		main.set("session", AcceptanceCoopHost.new_session(step, replay, replay_source))  # Hosted co-op (#2311).
 	else:

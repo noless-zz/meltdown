@@ -121,7 +121,7 @@ func is_host() -> bool:
 
 
 ## The level this player's session is built from, drawn the same on every
-## headset: the launch's seed with the run's depth and the shaft's robot scale.
+## headset: the launch's seed with the run's depth, the ships and the shaft's robot scale.
 func level_path() -> String:
 	return level_terms().source
 
@@ -266,6 +266,12 @@ func stop() -> void:
 	if relay != null:
 		relay.stop()
 		relay = null
+
+
+## The ships launched (COOP-1, #3019). A player who drops keeps their seat, so
+## every level of the run is built for the same count.
+func ship_count() -> int:
+	return (_host_launch() if is_host() else launched).ships.size()
 
 
 ## The host's launch as it will be sent: the lobby's players' ships in order,
