@@ -15,6 +15,12 @@ extends OpeningClearancePoints
 ## sides, passes every solid sphere by at least the ship's radius at the sphere's
 ## nearest point of that depth.
 ##
+## For debris that depth is the ship's whole way in and out (`OpeningWay`), not
+## only the shared region: a rock just in front of it or just behind it stands in
+## the way too (#3099). The ship is also asked for `LEAST_ROOM_MM` to spare, since
+## it cannot hold a line exactly: an opening called open is one the bot's
+## `LevelRouteGap` finds a line through.
+##
 ## In the plane across the opening that makes each sphere a disc the ship's line
 ## must stay out of, and the question is whether the opening's rectangle, shrunk by
 ## the ship's radius, is covered by those discs. If any of it is left, a point that
@@ -59,6 +65,11 @@ static func blocked(first_min: Vector3i, first_max: Vector3i, second_min: Vector
 	var depth: int = crossing_axis(first_min, first_max, second_min, second_max)
 	var u: int = (depth + 1) % 3
 	var v: int = (depth + 2) % 3
+	# The lips alone are judged on the shared region and an exact fit, as walls are.
+	var way: Vector2i = Vector2i(low[depth], high[depth])
+	if debris != null:
+		way = OpeningWay.span(first_min, first_max, second_min, second_max, depth, ship_radius_mm)
+		ship_radius_mm += OpeningWay.spare_mm(high[u] - low[u], high[v] - low[v], ship_radius_mm)
 	var r: float = float(ship_radius_mm)
 	# Rectangle the ship's centre line may cross at: low u, low v, high u, high v.
 	var rect: PackedFloat64Array = [low[u] + r, low[v] + r, high[u] - r, high[v] - r]
@@ -84,12 +95,12 @@ static func blocked(first_min: Vector3i, first_max: Vector3i, second_min: Vector
 			for axis: int in 3:
 				face_low.append(float(at[axis]) - float(extent[axis]) * 0.5)
 				face_high.append(float(at[axis]) + float(extent[axis]) * 0.5)
-			add_box(face_low, face_high, low, high, depth, r, discs, boxes)
+			add_box(face_low, face_high, way, depth, r, discs, boxes)
 			touching = touching or boxes.size() > shapes and meets_rect(face_low[u] - r, face_low[v] - r,
 					face_high[u] + r, face_high[v] + r, rect)
 			shapes = boxes.size()
 			continue
-		var gap: float = float(maxi(0, maxi(low[depth] - at[depth], at[depth] - high[depth])))
+		var gap: float = float(maxi(0, maxi(way.x - at[depth], at[depth] - way.y)))
 		var reach: float = float(debris.radii_mm[index]) + r
 		if gap >= reach:
 			continue
@@ -142,17 +153,17 @@ static func debris_closes(first_min: Vector3i, first_max: Vector3i, second_min: 
 
 
 ## Adds what a solid box with faces `face_low`..`face_high` (mm, per axis)
-## keeps the ship's line out of, for the opening `low`..`high` crossed along
-## `depth`: its cross-section grown by the reach left after its distance along
+## keeps the ship's line out of, for a line that runs over `way` (lowest, highest)
+## along `depth`: its cross-section grown by the reach left after its distance along
 ## `depth`, as two rectangles and four corner discs. Nothing when it is a
 ## ship's radius or more away along `depth`.
-static func add_box(face_low: PackedFloat64Array, face_high: PackedFloat64Array, low: Vector3i,
-		high: Vector3i, depth: int, r: float, discs: PackedFloat64Array, boxes: PackedFloat64Array) -> void:
+static func add_box(face_low: PackedFloat64Array, face_high: PackedFloat64Array, way: Vector2i,
+		depth: int, r: float, discs: PackedFloat64Array, boxes: PackedFloat64Array) -> void:
 	var u: int = (depth + 1) % 3
 	var v: int = (depth + 2) % 3
 	var near: float = face_low[depth]
 	var far: float = face_high[depth]
-	var gap: float = maxf(0.0, maxf(float(low[depth]) - far, near - float(high[depth])))
+	var gap: float = maxf(0.0, maxf(float(way.x) - far, near - float(way.y)))
 	if gap >= r:
 		return
 	var reach_squared: float = r * r - gap * gap

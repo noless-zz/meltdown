@@ -13,6 +13,11 @@ extends RefCounted
 const SLACK_MM2: float = 0.001
 ## The same for a point computed to lie on the rectangle's side, in mm.
 const EDGE_SLACK_MM: float = 0.000001
+## Room a ship needs to spare all round to fly past debris, in mm (#3099): the
+## bot's `LevelRouteGap.LEAST_ROOM_M` (2 cm; a ship holds a line to about 1 cm) and
+## the 3 mm by which that class's grid can miss the best line. So the bot finds
+## a line through every opening called open.
+const LEAST_ROOM_MM: int = 23
 
 
 ## Candidate points as flat pairs (u, v): every crossing of two lines of fixed

@@ -89,7 +89,8 @@ static func _add_lips(lips: LevelLips, low: Vector3i, high: Vector3i, depth: int
 				moved = true
 	for index: int in bands.size():
 		if not used[index]:
-			OpeningClearance.add_box(faces[index][0], faces[index][1], low, high, depth, r, discs, boxes)
+			OpeningClearance.add_box(faces[index][0], faces[index][1], Vector2i(low[depth], high[depth]), depth, r,
+					discs, boxes)
 
 
 ## Moves a side of `rect` (low u, low v, high u, high v) in past `band` (low u,

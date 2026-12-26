@@ -23,9 +23,11 @@ const TWO_ROUTE_LEVEL: String = """{
 }"""
 ## Leaves a ship room in the opening's corners.
 const HALF_ROCK: String = '{"position": [0.0, 0.0, -8.0], "radius": 2.5, "after_seconds": 0.5}'
-## Stands just behind the opening: `OpeningClearance` calls the opening open, but
-## no straight line past the rock has room for the ship.
-const TIGHT_ROCK: String = '{"position": [0.0, 0.0, -10.55], "radius": 2.85, "after_seconds": 0.5}'
+## Stands in the corridor with its middle past the end of the ship's way through the
+## opening (`OpeningWay`, z -11.85): `OpeningClearance` calls the opening open, but no
+## straight line past the whole rock has room for the ship. Until #3099 a rock
+## 2.45 m further forward did that too.
+const TIGHT_ROCK: String = '{"position": [0.0, 0.0, -13.0], "radius": 2.85, "after_seconds": 0.5}'
 ## Two rooms joined by a box so short that one rock fills both its openings.
 const SHORT_BOX_LEVEL: String = """{
 	"boxes": [
