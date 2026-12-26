@@ -45,6 +45,7 @@ func _init(level_seed: int, after_reactor: bool, link_seed: int) -> void:
 	level = LostLevel.new(level_seed, after_reactor)
 	soak = NetSoak.new(level_seed, link_seed, LATENCY_MSEC, LOSS, true, 0, true)
 	soak.players = LostLevel.PLAYERS
+	soak.start_together = true
 	soak.level = level
 
 

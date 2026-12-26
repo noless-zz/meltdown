@@ -76,13 +76,6 @@ func _client(i: int) -> NetClient:
 	return client
 
 
-## No headset flies ahead of a game that waits for its players (#3095). Without this
-## the first one in would be 60 ticks ahead for the whole level.
-func _sample() -> void:
-	if clients.size() == players and clients.all(func(client: NetClient) -> bool: return client.own_ship >= 0):
-		super()
-
-
 func _fly_tick(i: int) -> bool:
 	return shown_clients[i].fly()
 

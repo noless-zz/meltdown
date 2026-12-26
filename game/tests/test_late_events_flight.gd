@@ -6,10 +6,10 @@ extends RefCounted
 
 const NetSoakShown := preload("res://tests/net_soak_shown.gd")
 const NetSoakLevel := preload("res://tests/net_soak_level.gd")
-## A short level in which the guess misses a hit and a kill and is wrong at most once: a
+## A short level in which the guess misses events and is wrong at most once: a
 ## wrong guess shown before the answer came is no fault, so not every seed fits.
-const LEVEL_SEED: int = 21
-const LINK_SEED: int = 7
+const LEVEL_SEED: int = 205
+const LINK_SEED: int = 11
 const LATENCY_MSEC: int = 150
 const LOSS: float = 0.02
 const PLAYERS: int = 2
@@ -23,6 +23,7 @@ func test_each_pilot_is_shown_what_the_agreed_game_holds() -> String:
 	var soak: NetSoakShown = NetSoakShown.new(LEVEL_SEED, LINK_SEED, LATENCY_MSEC, LOSS, true, 0, true)
 	var level: NetSoakLevel = NetSoakLevel.new(LEVEL_SEED, PLAYERS)
 	soak.players = PLAYERS
+	soak.start_together = true
 	soak.level = level
 	var problem: String = soak.start(MAX_FRAMES)
 	if problem.is_empty() and not soak.run_until(level.ended, MAX_FRAMES):

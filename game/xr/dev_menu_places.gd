@@ -7,8 +7,9 @@ extends RefCounted
 ## entry can show; at the home base, the shaft choice and the end screens only
 ## what makes sense there, so Level, Restart level and Flight test list `mine`
 ## alone. Return to base also lists `end`, for a co-op pilot who is lost while the
-## team flies on (#3001); it stays hidden on a solo run's end screens. An entry without the key shows everywhere, as every
-## entry did before. Data only: nothing here reads or writes the simulation.
+## team flies on (#3001), and `shaft`, for one whose team chooses a shaft (#3110); it
+## stays hidden on both in a solo run. An entry without the key shows everywhere, as
+## every entry did before. Data only: nothing here reads or writes the simulation.
 
 const MINE: String = "mine"
 const BASE: String = "base"
