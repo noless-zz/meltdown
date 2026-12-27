@@ -89,8 +89,8 @@ func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 
 
 ## The co-op level's end brings the pilot home (#2297): its escape is banked
-## into this pilot's own profile and saved (COOP-5), the game is left and the
-## base opens on the run as it was.
+## into this pilot's own profile and saved (COOP-5), whether or not the base can
+## open (#3102), the game is left and the base opens on the run as it was.
 func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 	var flight: CoopFlight = p_level_start.coop_flown
 	_bank_coop(p_level_start, session)
@@ -100,7 +100,6 @@ func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 	flight.stop()
 	if flown == null or not open_for(flown):
 		return false
-	save_profile()
 	if flight.end_reason != "":
 		print("%s co-op level ended early: %s" % [LOG_PREFIX, flight.end_reason])
 		coop.show_ended(flight.end_reason)
@@ -110,7 +109,7 @@ func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 
 ## Banks and counts the co-op level's end in this pilot's own profile (COOP-5, #2997): on the
 ## way home, and after each escape that goes on to the run's next level
-## (#2391), when the profile is saved at once.
+## (#2391). The profile is saved here, once, because the base may not open after it (#3102).
 func _bank_coop(p_level_start: LevelStart, session: LocalSession) -> void:
 	var flight: CoopFlight = p_level_start.coop_flown
 	level_start = p_level_start
@@ -121,8 +120,8 @@ func _bank_coop(p_level_start: LevelStart, session: LocalSession) -> void:
 	var problem: String = CoopRunStats.end_level(flight, flown, agreed if agreed != null else session.sim)
 	if problem != "":
 		print("%s co-op banking: %s" % [LOG_PREFIX, problem])
-	if CoopNextLevel.of(flight) != null:
-		save_profile()
+	run = flown  # A base that never opened knows no run to save yet.
+	save_profile()
 
 
 ## Opens the hub on `p_run`'s profile, crew roles and fitting, with the hub
