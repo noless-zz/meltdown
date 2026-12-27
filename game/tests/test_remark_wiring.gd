@@ -177,9 +177,15 @@ func test_remarks_change_nothing_in_the_simulation() -> String:
 		values["left_stick"] = Vector2(0.3 * sin(frame * 0.05), 0.6)
 		values["right_stick"] = Vector2(0.4, 0.2 * cos(frame * 0.03))
 		var held: Dictionary = values.duplicate()
-		# Three remarks while flying: both clicks from frames 50, 170 and 290, 80 frames each.
-		if frame % 120 >= 50 and frame % 120 < 130 and frame >= 50:
+		# Three remarks while flying: both clicks from frames 50, 170 and 290, 60 frames each. The
+		# thumbs lean on the sticks meanwhile and let go for a frame after; the plain flight, which
+		# makes no remark, lets the sticks go for all of that (#3154).
+		if frame % 120 >= 50 and frame % 120 < 110:
 			held["buttons"] = {LEFT: true, RIGHT: true}
+			values = ControllerSampler.idle_values()
+		elif frame % 120 == 110:
+			values = ControllerSampler.idle_values()
+			held = values
 		plain_input.set_input(ControllerSampler.map_values(mapping, values))
 		remark_input.set_input(ControllerSampler.map_values(mapping, wiring.read(held)))
 		plain.advance(FRAME)

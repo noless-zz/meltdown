@@ -19,12 +19,15 @@ extends RefCounted
 ## here, and the talk microphone is a player of its own (`VoiceWiring`).
 ##
 ## Nothing here writes simulation state: it reads copies of the ship and the
-## sim's seed and tick (ARC-3, MP-2), and the chord's clicks fly nothing.
+## sim's seed and tick (ARC-3, MP-2), and the chord's clicks fly nothing. While a
+## remark records the thumbs move nothing either (`RemarkStill`, #3154).
 
 const LOG_PREFIX: String = "Meltdown: remark"
 
 var rules: RemarkRules = null
 var hold: RemarkHold = null
+## Keeps the sticks and face buttons neutral while a remark records.
+var still: RemarkStill = RemarkStill.new()
 var store: RemarkStore = null
 ## The microphone; tests set a fake before `attach`.
 var recorder: ChecklistRecorder = null
@@ -77,7 +80,9 @@ func attach(rig: Node3D = null, p_build: String = "") -> void:
 
 ## Reads this frame's sampled `values`, before any open menu, panel or the base
 ## takes them (#2830), and returns them for those and for flying, with the
-## remark chord's clicks held back (`RemarkHold`).
+## remark chord's clicks held back (`RemarkHold`), and the sticks and face buttons
+## neutral from the frame the control is down until the remark ends (`RemarkStill`):
+## at the time limit that is before the control is let go.
 func read(values: Dictionary) -> Dictionary:
 	if hold == null:
 		return values
@@ -86,7 +91,9 @@ func read(values: Dictionary) -> Dictionary:
 		buttons[RemarkHold.KEYBOARD_BUTTON] = true
 		values = values.duplicate()
 		values["buttons"] = buttons
-	return hold.read(values, float(clock.call()))
+	var now: float = float(clock.call())
+	values = hold.read(values, now)
+	return still.read(values, _wanted(now) and not _held_past_limit)
 
 
 ## Holds the control for `seconds` without a hand on it, as the acceptance step does.
@@ -102,7 +109,7 @@ func update(session: LocalSession, level: String, place: String) -> void:
 	if hold == null:
 		return
 	var now: float = float(clock.call())
-	var wanted: bool = hold.recording or now < _scripted_until
+	var wanted: bool = _wanted(now)
 	if not wanted:
 		_held_past_limit = false
 	if wanted and not recording and _making == null and not _held_past_limit:
@@ -116,6 +123,11 @@ func update(session: LocalSession, level: String, place: String) -> void:
 		_keep()
 	if mark != null:
 		mark.visible = recording
+
+
+## Whether the control is held at `now`, by hand or by `hold_for`.
+func _wanted(now: float) -> bool:
+	return hold.recording or now < _scripted_until
 
 
 ## The level flown, as a remark names it: the run's level number and source, or the launch's.

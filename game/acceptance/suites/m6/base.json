@@ -258,6 +258,7 @@
 		{
 			"id": "remark_at_base",
 			"run": 12345,
+			"preset": 3,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "remark_at_base"]
 		},

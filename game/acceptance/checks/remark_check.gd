@@ -16,7 +16,7 @@ extends RefCounted
 ## `remark_at_base` and `remark_at_shaft_choice` (#2830) make the same remark
 ## where a menu or the base has the controls, in `suites/m6/base.json`:
 ##
-##     {"id": "remark_at_base", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
+##     {"id": "remark_at_base", "run": 12345, "preset": 3, "replay": "res://...craft_and_fit_idle.replay",
 ##      "checks": ["no_script_errors", "remark_at_base"]}
 ##     {"id": "remark_at_shaft_choice", "run": 12345, "replay": "res://...run_advances.replay",
 ##      "checks": ["outcome", "no_script_errors", "remark_at_shaft_choice"], "expected_outcome": "ESCAPED"}
@@ -29,6 +29,9 @@ extends RefCounted
 ## drawn frame is saved as `<check>_recording.png` and must show the red dot
 ## where it hangs (`AcceptanceRemarkDot`, #2901). Base and panel close as the
 ## step ends.
+##
+## `remark` and `remark_at_base` lean on both sticks and A meanwhile, which must
+## move nothing until they were let go after it (`AcceptanceRemarkThumbs`, #3154).
 
 const CHECK: String = "remark"
 const CHECK_BASE: String = "remark_at_base"
@@ -60,13 +63,13 @@ static func frame_work() -> Dictionary[String, Callable]:
 
 
 static func _start(_step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
-	start_remark(runner, frames, RESULT_KEY)
+	start_remark(runner, frames, RESULT_KEY, "", AcceptanceRemarkThumbs.new(runner.main) if runner.flown() else null)
 
 
 static func _start_at_base(_step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
 	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK_BASE, runner, frames, PROFILE_FILE, FITTING_FILE)
 	if base.problem == "":
-		start_remark(runner, frames, _result_key(CHECK_BASE), CHECK_BASE)
+		start_remark(runner, frames, _result_key(CHECK_BASE), CHECK_BASE, AcceptanceRemarkThumbs.new(runner.main, base.hub))
 
 
 ## Opened as a step of `AcceptanceDrawnBase.run`, so the escape screen's and the dig's
@@ -86,8 +89,10 @@ static func _result_key(check: String) -> String:
 ## the record (or why there is none) goes in `frames.results[key]`, and the
 ## list's length before it in `frames.results[key + "_before"]`. With a
 ## `dot_of`, the check's name, the recording dot is photographed too and what
-## was seen goes in `frames.results[key + "_dot"]`.
-static func start_remark(runner: AcceptanceRunner, frames: AcceptanceFrameHook, key: String, dot_of: String = "") -> void:
+## was seen goes in `frames.results[key + "_dot"]`. With `thumbs`, they lean on
+## the sticks meanwhile and go in `frames.results[key + "_thumbs"]`.
+static func start_remark(runner: AcceptanceRunner, frames: AcceptanceFrameHook, key: String, dot_of: String = "",
+		thumbs: AcceptanceRemarkThumbs = null) -> void:
 	var remarks: RemarkWiring = runner.main.get("remarks") as RemarkWiring
 	if remarks == null or remarks.store == null:
 		frames.results[key] = "the scene has no remark wiring"
@@ -101,7 +106,9 @@ static func start_remark(runner: AcceptanceRunner, frames: AcceptanceFrameHook, 
 	remarks.hold_for(HOLD_SECONDS)
 	if dot_of != "":
 		_shoot_dot(frames, key, dot_of, runner, remarks, AcceptanceRemarkDot.SETTLE_FRAMES)
-	_wait(frames, key, runner.main, remarks, before, Time.get_ticks_msec() + MAX_WAIT_MSEC)
+	if thumbs != null:
+		frames.results[key + "_thumbs"] = thumbs
+	_wait(frames, key, runner.main, remarks, before, Time.get_ticks_msec() + MAX_WAIT_MSEC, thumbs)
 
 
 ## Photographs the dot once `left` frames were drawn with it, while the remark records.
@@ -117,22 +124,39 @@ static func _shoot_dot(frames: AcceptanceFrameHook, key: String, check: String, 
 
 
 static func _wait(frames: AcceptanceFrameHook, key: String, main: Node, remarks: RemarkWiring, before: RemarkRecord,
-		deadline_msec: int) -> void:
+		deadline_msec: int, thumbs: AcceptanceRemarkThumbs) -> void:
 	frames.next_drawn_frame(func(_drawn: bool, _at: int) -> void:
+		if thumbs != null:
+			thumbs.push()
 		var level_start: LevelStart = main.get("level_start") as LevelStart
 		var dev_menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
 		remarks.update(main.get("session") as LocalSession, RemarkWiring.level_text(level_start),
 				dev_menu.where.place() if dev_menu != null else "")
 		if remarks.last != before:
+			if thumbs != null:
+				thumbs.finish()
 			frames.results[key] = remarks.last
 		elif Time.get_ticks_msec() >= deadline_msec:
 			frames.results[key] = "no remark was kept in %d ms" % MAX_WAIT_MSEC
 		else:
-			_wait(frames, key, main, remarks, before, deadline_msec))
+			_wait(frames, key, main, remarks, before, deadline_msec, thumbs))
 
 
 static func _remark(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	return judge_kept(runner, RESULT_KEY, measurements)
+	return _thumbs_verdict(runner, RESULT_KEY, judge_kept(runner, RESULT_KEY, measurements), measurements)
+
+
+## `verdict` once the thumbs were seen to move nothing during the remark, where
+## they leaned on the sticks; a step skipped for its picture still fails for them.
+static func _thumbs_verdict(runner: AcceptanceRunner, key: String, verdict: Array, measurements: Dictionary) -> Array:
+	var hook: AcceptanceFrameHook = runner.frame_hook()
+	if verdict[0] == AcceptanceReport.RESULT_FAIL or hook == null or not hook.results.has(key + "_thumbs"):
+		return verdict
+	var thumbs: AcceptanceRemarkThumbs = hook.results[key + "_thumbs"]
+	measurements["thumbs_pushed_frames"] = thumbs.pushed_frames
+	if thumbs.problem != "":
+		return [AcceptanceReport.RESULT_FAIL, thumbs.problem]
+	return [verdict[0], "%s; the thumbs moved nothing for %d frames" % [verdict[1], thumbs.pushed_frames]]
 
 
 ## `check`'s place opened, then one more remark listed, at that place, kept whole.
@@ -145,7 +169,7 @@ static func _remark_placed(_step: AcceptanceStep, runner: AcceptanceRunner, meas
 	if opened.problem != "":
 		return [AcceptanceReport.RESULT_FAIL, opened.problem]
 	var key: String = _result_key(check)
-	var verdict: Array = judge_kept(runner, key, measurements)
+	var verdict: Array = _thumbs_verdict(runner, key, judge_kept(runner, key, measurements), measurements)
 	if verdict[0] == AcceptanceReport.RESULT_FAIL:
 		return verdict
 	var record: RemarkRecord = hook.results[key]
