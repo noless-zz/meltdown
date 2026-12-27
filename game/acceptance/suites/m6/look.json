@@ -141,6 +141,12 @@
 			"expected_hash": 2077032182
 		},
 		{
+			"id": "secondary_sight",
+			"replay": "res://acceptance/replays/secondary_sight.replay",
+			"checks": ["final_hash", "secondary_sight", "no_script_errors"],
+			"expected_hash": 913762738
+		},
+		{
 			"id": "console_alarm",
 			"replay": "res://acceptance/replays/bot_g2_escape_alarm.replay",
 			"checks": ["final_hash", "console_alarm", "no_script_errors"],
