@@ -61,11 +61,13 @@ extends RefCounted
 ## (#2744), and an older build would let those shots pass.
 ## Protocol 27 changed no layout: robots hold their fire in a level's first
 ## seconds (#3098), and an older build would refuse the level's header.
+## Protocol 28 added the team's votes for the next shaft, and to the next-level
+## message whether equal votes were drawn by lot (#3151).
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 27
+const PROTOCOL_VERSION: int = 28
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
@@ -201,7 +203,7 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 				NetSessionMessages.TYPE_STATE, NetSessionMessages.TYPE_SHIP_LOST, \
 				NetSessionMessages.TYPE_HEAD, NetSessionMessages.TYPE_NEXT, \
 				NetSessionMessages.TYPE_SHAFT_PICK, NetSessionMessages.TYPE_RESYNC, \
-				NetSessionMessages.TYPE_CATCH_UP:
+				NetSessionMessages.TYPE_CATCH_UP, NetSessionMessages.TYPE_SHAFT_VOTES:
 			return NetSessionMessages.decode(bytes)
 	return _error("unknown message type %d" % type)
 

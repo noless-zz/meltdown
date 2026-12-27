@@ -3,12 +3,11 @@ extends RefCounted
 
 ## The shaft choice in co-op (#2298, RUN-1, MP-1, decision record 0016 choice
 ## 5): every peer holds the same `RunState`, built from the same run seed and
-## shaft file, so every peer computes the same offer. Only the host applies a
-## choice: a joiner's pick is sent to the host (decision record 0019, #2700,
-## `CoopRun.take_pick`), which takes the first valid one. The choice travels as
-## one SHAFT message, and a client takes the shaft only from that message, so
-## a client's own panel never changes its run and the whole team flies the
-## level the host took.
+## shaft file, so every peer computes the same offer. The team votes (decision
+## record 0024, #3151, `CoopShaftVote`), and only the host applies what it chose.
+## The choice travels as one SHAFT message, and a client takes the shaft only from
+## that message, so a client's own panel never changes its run and the whole team
+## flies the level the host took.
 
 var state: RunState = null
 var is_host: bool = false
@@ -26,7 +25,7 @@ func offer() -> Array[String]:
 	return state.offer()
 
 
-## A pick from this headset's own shaft panel. On the host it takes the shaft
+## The shaft chosen on this headset. On the host it takes the shaft
 ## and returns the SHAFT message for every client; on a client it changes
 ## nothing and returns an empty message: the host applies every choice.
 func pick(kind: String) -> PackedByteArray:

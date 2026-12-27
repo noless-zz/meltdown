@@ -151,17 +151,17 @@ func choose(kind: String) -> bool:
 	return true
 
 
-## True when the shaft into the current level was chosen somewhere else
-## while the panel was open: a co-op client took the host's choice, or the
-## host took a joiner's pick (`CoopRun`, #2391, #2700). A solo run's choice is
+## True when the shaft into the current level was chosen while the panel was
+## open, not by its own confirm: a co-op team's vote was counted (`CoopRun`,
+## #2391, #3151). A solo run's choice is
 ## always its own panel's.
 func chosen_elsewhere() -> bool:
 	return false
 
 
 ## True when a confirm of `kind` that `choose` did not take was held for
-## another player to take: a co-op client's pick waiting for the host
-## (`CoopRun`, #2700). The panel then plays the select sound and stays open.
+## others to join: a co-op pilot's vote waiting for the team
+## (`CoopRun`, #3151). The panel then plays the select sound and stays open.
 func holds(_kind: String) -> bool:
 	return false
 

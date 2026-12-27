@@ -46,6 +46,8 @@ static func receive(client: NetClient, bytes: PackedByteArray) -> void:
 				client.outbox.send_again(message["tick"], NetCatchUp.channel_of(message["attempt"]))
 		NetSessionMessages.TYPE_NEXT:
 			client.next_level = message  # The co-op run's next level (#2391); `CoopFlight` follows it.
+		NetSessionMessages.TYPE_SHAFT_VOTES:
+			client.shaft_votes = message
 		NetSessionMessages.TYPE_HEAD:
 			client.heads.take(message["ship"], message["sequence"], message["direction"], message["map_held"],
 				message["away"])

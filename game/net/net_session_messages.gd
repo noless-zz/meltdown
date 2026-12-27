@@ -15,10 +15,13 @@ extends RefCounted
 ## flags (u8; bit 0: the map is held up, #2306).
 ## next, host to one client after a co-op level's shaft choice (#2391): type,
 ## level index the choice was made for (u8), the next game's port (u16), its
-## level seed (s64), the ship whose pick was taken (u8, #2921), the shaft's kind
-## (length u8, UTF-8).
-## shaft_pick, client to host (#2700, decision record 0019): type, level index the
-## pick is for (u8), the shaft's kind (length u8, UTF-8).
+## level seed (s64), the ship that first voted for the shaft (u8, #2921), whether
+## equal votes were drawn by lot (u8, 0 or 1, #3151), the shaft's kind (length u8, UTF-8).
+## shaft_pick, client to host (#2700): this pilot's vote (decision record 0024):
+## type, level index it is for (u8), the shaft's kind (length u8, UTF-8).
+## shaft_votes, host to clients each time it changes (#3151): type, level index of
+## the vote (u8), whole seconds left (u8), number of votes (u8), then for each the
+## ship (u8) and the shaft's kind (length u8, UTF-8).
 ## resync, client to host when its state hash differs (#2931): type alone. The
 ## host answers with a state.
 ## catch_up, client to host, unreliable, when its game stands still (#3005): type,
@@ -34,6 +37,7 @@ const TYPE_NEXT: int = 11
 const TYPE_SHAFT_PICK: int = 12
 const TYPE_RESYNC: int = 13
 const TYPE_CATCH_UP: int = 14
+const TYPE_SHAFT_VOTES: int = 15
 
 const WELCOME_SIZE: int = 6
 const REJOIN_SIZE: int = 6
@@ -47,7 +51,8 @@ const HEAD_MAP_HELD: int = 1
 ## byte, so the layout and the protocol stay as they were; an older build
 ## ignores it and shows no away mark.
 const HEAD_AWAY: int = 2
-const NEXT_HEADER_SIZE: int = 14
+const NEXT_HEADER_SIZE: int = 15
+const SHAFT_VOTES_HEADER_SIZE: int = 4
 const MAX_KIND_BYTES: int = 64
 ## A state larger than this is refused rather than sent: ENet would carry it,
 ## but a sim this big means something is wrong.
@@ -120,10 +125,11 @@ static func encode_head(ship: int, sequence: int, direction: Vector3,
 	return bytes
 
 
-## The next co-op level for one client: the host took `picker`'s pick of `kind`
-## after level `level_index`, and the level with `level_seed` is hosted on
-## `port`. Empty when a field does not fit.
-static func encode_next(level_index: int, kind: String, level_seed: int, port: int, picker: int) -> PackedByteArray:
+## The next co-op level for one client: the team chose `kind`, which `picker` was
+## the first to vote for, after level `level_index`, by lot when `tied`, and the
+## level with `level_seed` is hosted on `port`. Empty when a field does not fit.
+static func encode_next(level_index: int, kind: String, level_seed: int, port: int, picker: int,
+		tied: bool = false) -> PackedByteArray:
 	var text: PackedByteArray = kind.to_utf8_buffer()
 	if level_index < 0 or level_index > 0xFF or port < 0 or port > 0xFFFF or text.is_empty() \
 			or text.size() > MAX_KIND_BYTES or picker < 0 or picker > NetMessages.MAX_SHIP_INDEX:
@@ -135,7 +141,8 @@ static func encode_next(level_index: int, kind: String, level_seed: int, port: i
 	bytes.encode_u16(2, port)
 	bytes.encode_s64(4, level_seed)
 	bytes.encode_u8(12, picker)
-	bytes.encode_u8(13, text.size())
+	bytes.encode_u8(13, 1 if tied else 0)
+	bytes.encode_u8(14, text.size())
 	bytes.append_array(text)
 	return bytes
 
@@ -143,8 +150,9 @@ static func encode_next(level_index: int, kind: String, level_seed: int, port: i
 ## welcome and rejoin: `type`, `ship`, `token`. state: `type`, `tick`,
 ## `state`. ship_lost: `type`, `tick`, `ship`. head: `type`, `ship`, `sequence`,
 ## `direction` (a unit `Vector3`), `map_held`. next: `type`, `level_index`,
-## `kind`, `level_seed`, `port`, `picker`. resync: `type`. catch_up: `type`,
-## `attempt`, `tick`. Otherwise `error`.
+## `kind`, `level_seed`, `port`, `picker`, `tied`. resync: `type`. catch_up: `type`,
+## `attempt`, `tick`. shaft_votes: `type`, `level_index`, `seconds_left`, `votes`
+## (kind by ship). Otherwise `error`.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	var type: int = bytes.decode_u8(0)
 	match type:
@@ -180,6 +188,8 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			return _decode_next(bytes)
 		TYPE_SHAFT_PICK:
 			return _decode_shaft_pick(bytes)
+		TYPE_SHAFT_VOTES:
+			return _decode_shaft_votes(bytes)
 		TYPE_RESYNC:
 			var size_error: String = NetMessages._size_error("resync", bytes.size(), RESYNC_SIZE)
 			return {"type": type} if size_error.is_empty() else {"error": size_error}
@@ -191,7 +201,7 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 	return {"error": "unknown message type %d" % type}
 
 
-## A joiner's pick of shaft `kind` for the choice after level `level_index`.
+## A joiner's vote for shaft `kind` for the choice after level `level_index`.
 ## Empty when a field does not fit.
 static func encode_shaft_pick(level_index: int, kind: String) -> PackedByteArray:
 	var text: PackedByteArray = kind.to_utf8_buffer()
@@ -209,14 +219,46 @@ static func _decode_shaft_pick(bytes: PackedByteArray) -> Dictionary:
 		"kind": bytes.slice(3).get_string_from_utf8()}
 
 
+## The votes so far for the shaft into level `level_index`, by ship, with
+## `seconds_left` to vote. Empty when a field does not fit.
+static func encode_shaft_votes(level_index: int, votes: Dictionary[int, String], seconds_left: int) -> PackedByteArray:
+	if level_index < 0 or level_index > 0xFF or seconds_left < 0 or seconds_left > 0xFF or votes.size() > 0xFF:
+		return PackedByteArray()
+	var bytes: PackedByteArray = PackedByteArray([TYPE_SHAFT_VOTES, level_index, seconds_left, votes.size()])
+	for ship: int in votes:
+		var text: PackedByteArray = votes[ship].to_utf8_buffer()
+		if ship < 0 or ship > NetMessages.MAX_SHIP_INDEX or text.is_empty() or text.size() > MAX_KIND_BYTES:
+			return PackedByteArray()
+		bytes.append_array(PackedByteArray([ship, text.size()]))
+		bytes.append_array(text)
+	return bytes
+
+
+static func _decode_shaft_votes(bytes: PackedByteArray) -> Dictionary:
+	var wrong: Dictionary = {"error": "shaft_votes of %d bytes does not hold its votes" % bytes.size()}
+	if bytes.size() < SHAFT_VOTES_HEADER_SIZE:
+		return wrong
+	var votes: Dictionary[int, String] = {}
+	var at: int = SHAFT_VOTES_HEADER_SIZE
+	for index: int in bytes.decode_u8(3):
+		if at + 2 > bytes.size() or bytes[at + 1] == 0 or at + 2 + bytes[at + 1] > bytes.size() or votes.has(bytes[at]):
+			return wrong
+		votes[bytes[at]] = bytes.slice(at + 2, at + 2 + bytes[at + 1]).get_string_from_utf8()
+		at += 2 + bytes[at + 1]
+	if at != bytes.size():
+		return wrong
+	return {"type": TYPE_SHAFT_VOTES, "level_index": bytes.decode_u8(1), "seconds_left": bytes.decode_u8(2),
+		"votes": votes}
+
+
 static func _decode_next(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() < NEXT_HEADER_SIZE:
 		return {"error": "truncated next: %d bytes, header needs %d" % [bytes.size(), NEXT_HEADER_SIZE]}
-	var length: int = bytes.decode_u8(13)
+	var length: int = bytes.decode_u8(14)
 	if length == 0 or bytes.size() != NEXT_HEADER_SIZE + length:
 		return {"error": "next names a shaft of %d bytes in a packet of %d" % [length, bytes.size()]}
 	return {"type": TYPE_NEXT, "level_index": bytes.decode_u8(1), "port": bytes.decode_u16(2),
-		"level_seed": bytes.decode_s64(4), "picker": bytes.decode_u8(12),
+		"level_seed": bytes.decode_s64(4), "picker": bytes.decode_u8(12), "tied": bytes.decode_u8(13) != 0,
 		"kind": bytes.slice(NEXT_HEADER_SIZE).get_string_from_utf8()}
 
 

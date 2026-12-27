@@ -11,8 +11,8 @@ extends RefCounted
 ## as they do for a hosted game. Lobby mutes go to the voice inbox by ship.
 ##
 ## A co-op launch from the base flies a run together (#2391, RUN-1, MP-1):
-## every peer holds the same `CoopRun`, any player picks each next shaft and
-## the host takes the first pick (decision record 0019, #2700), and
+## every peer holds the same `CoopRun`, the team votes for each next shaft
+## (decision record 0024, #3151), and
 ## `next_flight` is the flight of the level it leads to. The host opens that
 ## level's game and hands its players on from the old one (`CoopHandoff`); a
 ## joiner follows the host's next-level message (`follow_host`).
@@ -168,7 +168,7 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 			relay.game_port = coop.port()  # Joiners move on to the game through their seats.
 		if previous != null:
 			coop.handoff = CoopHandoff.new(previous, NetSessionMessages.encode_next(level_index, coop_run.chose,
-				level_seed, coop.port(), coop_run.chosen_by))
+				level_seed, coop.port(), coop_run.chosen_by, coop_run.vote.tied))
 			previous = null
 		elif lobby_host.launch(run_seed, level_seed, coop.port(), _levels()) == null:
 			why = lobby_host.lobby.refusal

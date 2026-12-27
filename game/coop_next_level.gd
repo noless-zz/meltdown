@@ -4,9 +4,9 @@ extends RefCounted
 ## The step from one level of a co-op run to the next (#2391, RUN-1, MP-1,
 ## MP-2), split out of `CoopFlight` to keep it under 300 lines. Every peer's
 ## `CoopRun` is the same, so after an escape every peer offers the same shafts;
-## the host takes the first valid pick from any player (decision record 0019,
-## #2700), and the flight of the level it leads to is built here on every peer
-## from the host's choice, never from a client's own panel.
+## the team votes and the host counts (decision record 0024, #3151), and the
+## flight of the level it leads to is built here on every peer from the host's
+## choice, never from a client's own panel.
 ##
 ## Host: the next flight hosts the chosen level and takes over the game of
 ## the level before (`CoopFlight.previous`), which hands the players on
@@ -17,31 +17,34 @@ extends RefCounted
 ## this pilot, who goes home, rather than flying a level the others do not.
 
 
-## Call once per frame for the flight flown now. On the host it takes the
-## first valid joiner pick (#2700); on a joiner it sends this player's pick to
-## the host, then takes the host's next-level message into `flight`'s run once
-## the run waits for the choice, acting once.
+## Call once per frame for the flight flown now, before its shaft panel. On the
+## host it counts the votes (#3151); on a joiner it sends this player's vote to
+## the host, takes what the host says of the vote, and then the host's next-level
+## message into `flight`'s run once the run waits for the choice, acting once.
 static func follow(flight: CoopFlight) -> void:
 	var run: CoopRun = flight.coop_run
 	if run == null or flight.end_reason != "" or flight.coop == null:
 		return
 	if flight.is_host():
-		_take_joiner_picks(run, flight.coop.host)
+		_count_votes(run, flight.coop.host)
 		return
 	if flight.coop.client != null:
 		run.own_ship = flight.coop.client.own_ship
 	if run.requested != run.requested_sent and flight.coop.client != null \
 			and flight.coop.client.send_shaft_pick(run.state.level_index, run.requested):
-		run.requested_sent = run.requested  # #2700: the host takes the first valid pick.
+		run.requested_sent = run.requested  # A changed vote goes again (#3151).
 	if flight.next_port >= 0:
 		return
 	if flight.coop == null or flight.coop.client == null or not run.awaits_choice():
 		return
+	var votes: Dictionary = flight.coop.client.shaft_votes
+	if not votes.is_empty() and int(votes["level_index"]) == run.state.level_index:
+		run.vote.hear(votes)
 	var message: Dictionary = flight.coop.client.next_level
 	if message.is_empty():
 		return
 	var problem: String = run.take_host_choice(int(message["level_index"]), str(message["kind"]),
-		int(message["picker"]))
+		int(message["picker"]), bool(message["tied"]))
 	if problem == "" and int(message["level_seed"]) != run.state.current_level_seed():
 		problem = "the host flies seed %d next, this run seed %d" % [message["level_seed"],
 			run.state.current_level_seed()]
@@ -51,10 +54,11 @@ static func follow(flight: CoopFlight) -> void:
 	flight.next_port = int(message["port"])
 
 
-## Host: takes the first valid joiner pick once this host's choice is open
-## (decision record 0019); picks made earlier wait, stale ones are dropped.
-static func _take_joiner_picks(run: CoopRun, host: NetHost) -> void:
-	if host == null or host.shaft_picks.is_empty():
+## Host: counts the votes once this host's choice is open, and tells the joiners
+## each change of the votes and of the seconds left. Votes sent earlier wait, so
+## the time to vote starts when the host's own pilot can vote too.
+static func _count_votes(run: CoopRun, host: NetHost) -> void:
+	if host == null:
 		return
 	if run.chose != "":
 		host.shaft_picks.clear()
@@ -62,9 +66,19 @@ static func _take_joiner_picks(run: CoopRun, host: NetHost) -> void:
 	if not run.awaits_choice():
 		return
 	for pick: Dictionary in host.shaft_picks:
-		if run.take_pick(int(pick["ship"]), int(pick["level_index"]), str(pick["kind"])):
-			break
+		run.take_vote(int(pick["ship"]), int(pick["level_index"]), str(pick["kind"]))
 	host.shaft_picks.clear()
+	run.count_votes(host.present_ships(), host.time_msec)
+	if run.vote.votes.is_empty() and run.votes_told.is_empty():
+		return
+	var told: PackedByteArray = NetSessionMessages.encode_shaft_votes(run.state.level_index, run.vote.votes,
+		maxi(run.vote.seconds_left, 0))
+	if told == run.votes_told:
+		return
+	run.votes_told = told
+	for ship: int in run.pilots:
+		if ship != run.own_ship:
+			host.send_to_ship(ship, told)
 
 
 ## The flight of the run's next level, once its shaft is chosen (and, on a
