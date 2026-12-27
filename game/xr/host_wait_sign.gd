@@ -2,16 +2,17 @@ class_name HostWaitSign
 extends Node3D
 
 ## The small line a co-op pilot reads while nothing comes from the host
-## (#2930, MP-8) or the level waits for its players (#3010). It is fixed in the cockpit above the line of sight, clear of the targets, like
-## the break prompt below it, so the head turns past it, and it never touches
-## the camera (CMF-3, CMF-8). No preset hides or changes it. It shows what it
+## (#2930, MP-8) or the level waits for its players (#3010). It is fixed in the
+## cockpit above the line of sight, clear of the targets and of the meltdown's
+## large countdown (#3107), so the head turns past it, and it never touches the
+## camera (CMF-3, CMF-8). No preset hides or changes it. It shows what it
 ## is told; the words and the times are `HostSilence`'s and `CoopStartSign`'s, the look is
 ## `res://xr/host_wait_sign.json` (ARC-4).
 
 const NODE_NAME: String = "HostWaitSign"
 const LOOK_FILE: String = "res://xr/host_wait_sign.json"
 ## Used whole when the file is rejected, so the sign still shows.
-const FALLBACK: Dictionary = {"position_m": [0.0, 0.12, -0.55], "pixel_size": 0.0004,
+const FALLBACK: Dictionary = {"position_m": [0.0, 0.15, -0.55], "pixel_size": 0.0004,
 	"font_size": 36.0, "color": [1.0, 0.8, 0.45]}
 ## Inside the ship's 1 m collision sphere, so no wall comes between.
 const MAX_DISTANCE_M: float = 0.9
