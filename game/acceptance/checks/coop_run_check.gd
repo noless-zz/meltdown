@@ -5,7 +5,7 @@ extends RefCounted
 ## In `suites/m5.json`:
 ##
 ##     {"id": "coop_run", "run": 12345, "replay": "res://...craft_and_fit_idle.replay",
-##      "checks": ["no_script_errors", "coop_escape_board", "coop_run", "coop_run_counts"]}
+##      "checks": ["no_script_errors", "coop_escape_board", "coop_votes_look", "coop_run", "coop_run_counts"]}
 ##
 ## After the replay a host and a bot joiner (`AcceptanceCoopRunPair`) launch
 ## the team's run at the step's run seed and fly level 1 in-process. Both
@@ -14,10 +14,10 @@ extends RefCounted
 ## scene's shaft panel on the host's run, which plays its
 ## dig and must list the offer the bot was given; one screenshot is saved of
 ## the shared offer. A pressed through the panel votes for the highlighted shaft
-## (#3151): the panel stays open, saying that it waits for the team, and takes
-## nothing for `ALONE_FRAMES`. The bot then votes for another shaft, so the shaft
-## taken must be the one drawn by lot, and the panel says whose pilot picked it
-## (#2921), over the start of level 2 and no longer than its time; both fly level 2 with the run's level seed, its depth and the shaft's
+## (#3151): the panel stays open, with "P1" on that card and the seconds left
+## (#3155), and takes nothing for `ALONE_FRAMES`. The bot then votes for another
+## shaft, so the shaft taken must be the one drawn by lot, and the panel says so
+## with both votes on their cards (`coop_votes_look` takes the pictures), over the start of level 2 and no longer than its time; both fly level 2 with the run's level seed, its depth and the shaft's
 ## robot scale (#2933) and its robots for two ships (#3019), the bot on the ship it flew before and each game with both
 ## ships' own utility modules (#2994). The escape screen of level 2 must also list
 ## what the team kept from level 1. Screenshots are
@@ -122,7 +122,7 @@ static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, destroyed
 	for i: int in ceili(float(picks["taken_seconds"]) / ShipState.TICK_DT) + 1:
 		_frame(choice, pair.host.coop_run, head, false, pair)
 	if choice.is_open():
-		return [AcceptanceReport.RESULT_FAIL, "the panel still says who picked after %s s" % picks["taken_seconds"]]
+		return [AcceptanceReport.RESULT_FAIL, "the panel still says how it was taken after %s s" % picks["taken_seconds"]]
 	wrong = _escape_words(runner, destroyed, pair.host.coop_run, _escaped(), "escape_words_level_two", measurements)
 	if wrong != "":
 		return [AcceptanceReport.RESULT_FAIL, wrong]
@@ -131,7 +131,7 @@ static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, destroyed
 
 
 ## The host votes on the panel and then the bot for another shaft of `offered`; ""
-## once the one drawn between them is taken and named, or what is wrong (#3151).
+## once the one drawn between them is taken and the panel shows it, or what is wrong (#3151).
 static func _vote(choice: ShaftChoiceWiring, team: CoopRun, head: Transform3D, pair: AcceptanceCoopRunPair,
 		offered: Array[String], measurements: Dictionary) -> String:
 	var own: String = choice.model.selected()
@@ -139,9 +139,15 @@ static func _vote(choice: ShaftChoiceWiring, team: CoopRun, head: Transform3D, p
 	for i: int in ALONE_FRAMES:
 		taken = _frame(choice, team, head, false, pair) or taken
 	var picks: Dictionary = choice.look["picks"]
+	var votes: ShaftPanelVotes = choice.panel.votes()
 	measurements["voted_text"] = choice.panel.pick_text()
-	if taken or team.chose != "" or team.requested != own or measurements["voted_text"] != picks["waiting_text"]:
+	measurements["seconds_text"] = votes.seconds_text()
+	if taken or team.chose != "" or team.requested != own or measurements["voted_text"] != picks["own_text"]:
 		return "after A on %s the panel says \"%s\" and the team's shaft is \"%s\"" % [own, measurements["voted_text"], team.chose]
+	if votes.texts_on(offered.find(own)) != PackedStringArray(["P1"]) or team.vote.seconds_left < 1 \
+			or votes.seconds_text() != str(picks["seconds_text"]).replace(ShaftPanelPicks.SECONDS, str(team.vote.seconds_left)):
+		return "after A on %s its card reads %s and the time \"%s\", with %d s left" % [own, votes.texts_on(offered.find(own)),
+			votes.seconds_text(), team.vote.seconds_left]
 	var other: String = offered[1] if own == offered[0] else offered[0]
 	pair.bot.coop_run.choose(other)
 	var waited: int = 0
@@ -157,9 +163,12 @@ static func _vote(choice: ShaftChoiceWiring, team: CoopRun, head: Transform3D, p
 		return "the votes %s took \"%s\", the lot is %s" % [measurements["votes"], team.chose, drawn]
 	var said: String = choice.panel.pick_text()
 	measurements["picked_text"] = said
-	if said == "" or said != ShaftPanelPicks.taken_text(picks, 0 if drawn == own else 1, 0) \
-			or choice.model.selected() != team.chose:
+	if said != picks["lot_text"] or choice.model.selected() != team.chose:
 		return "the panel says \"%s\" on %s after %s was drawn" % [said, choice.model.selected(), team.chose]
+	var on_cards: Array[PackedStringArray] = [votes.texts_on(offered.find(own)), votes.texts_on(offered.find(other))]
+	measurements["votes_on_cards"] = str(on_cards)
+	if on_cards != [PackedStringArray(["P1"]), PackedStringArray(["P2"])] or votes.seconds_text() != "":
+		return "after both votes the cards read %s and the time \"%s\"" % [on_cards, votes.seconds_text()]
 	return ""
 
 

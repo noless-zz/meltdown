@@ -21,8 +21,8 @@ extends RefCounted
 ## The title sits at `title_position_m` (from the eye point, forward as -z);
 ## each shaft and then the prompt sit `entry_step_m` lower than the line above.
 ## `progress` places and words the run's level marks over the title (#2371,
-## `ShaftPanelProgress.parse`), and `picks` words who picked in a co-op team
-## (#2921, `ShaftPanelPicks.parse`).
+## `ShaftPanelProgress.parse`), and `picks` words and places the votes of a co-op
+## team (#2921, #3155, `ShaftPanelPicks.parse`).
 
 const DEFAULT_FILE: String = "res://xr/shaft_panel.json"
 const TEXT_KEYS: Array[String] = ["title_text", "prompt_xr", "prompt_flat", "mark_text"]

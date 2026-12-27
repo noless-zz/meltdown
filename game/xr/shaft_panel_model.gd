@@ -37,11 +37,16 @@ var highlight: int = 0
 ## The level that comes next, the run's level count and its depth
 ## (`ShaftPanelProgress.place_of`, #2371); zero shows no marks.
 var place: Vector3i = Vector3i.ZERO
-## What a co-op team's panel says of a pick (#2921, `ShaftPanelPicks`) and the
-## index of the shaft it is about; "" and -1 for nothing.
+## What a co-op team's panel says on top of a card (#2921, #3155, `ShaftPanelPicks`)
+## and the index of the shaft it is about; "" and -1 for nothing.
 var note: String = ""
 var noted: int = -1
-## True once a pick was taken and only its name still shows: nothing can be
+## Each co-op pilot's vote by ship, the ship this pilot flies, and the whole
+## seconds left to vote, -1 for no time (#3155, `ShaftPanelVotes`).
+var votes: Dictionary[int, String] = {}
+var own_ship: int = -1
+var seconds_left: int = -1
+## True once the team's shaft was taken and only how still shows: nothing can be
 ## chosen any more, so the panel shows no prompt.
 var settled: bool = false
 
@@ -118,6 +123,16 @@ func point(kind: String) -> void:
 func put_note(kind: String, text: String) -> void:
 	noted = kinds.find(kind) if text != "" else -1
 	note = text if noted >= 0 else ""
+
+
+## The ships whose pilots voted for entry `index`, lowest first.
+func voters(index: int) -> Array[int]:
+	var ships: Array[int] = []
+	for ship: int in votes:
+		if votes[ship] == kinds[index]:
+			ships.append(ship)
+	ships.sort()
+	return ships
 
 
 ## The highlighted kind, or "" with nothing offered.

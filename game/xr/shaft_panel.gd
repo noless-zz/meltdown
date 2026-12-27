@@ -28,9 +28,10 @@ extends Node3D
 ## prompt, so a "Suspend run" row never runs into it, and it stays clear of the
 ## dig scene's own marks and readout above the title.
 ##
-## In a co-op team a `ShaftPanelPicks` strip on top of a card says that this
-## pilot's pick waits for the host, or who picked the shaft that was taken
-## (#2921): the model's `note`. A text row carries the words after its label.
+## In a co-op team `ShaftPanelVotes` shows on each card who voted for it, and the
+## seconds left beside the title (#3155); a `ShaftPanelPicks` strip on top of a
+## card says that it is this pilot's vote, or how it was taken (#2921): the
+## model's `note`. A text row carries both after its label.
 
 const NODE_NAME: String = "ShaftPanel"
 ## Gap between the cards' plates and the key line under them, metres.
@@ -48,6 +49,7 @@ var _cards: Array[ShaftPanelCard] = []
 var _progress: ShaftPanelProgress = null
 ## Null without the shapes file, whose cards it stands on.
 var _picks: ShaftPanelPicks = null
+var _votes: ShaftPanelVotes = null
 ## Where each shown entry can be pointed at, by kind, in the panel's space.
 var _points: Dictionary[String, Vector3] = {}
 
@@ -68,6 +70,8 @@ func _init(look: Dictionary = ShaftPanelLook.FALLBACK, shapes: ShaftPanelShapes 
 	if _shapes != null:
 		_picks = ShaftPanelPicks.new(look["picks"], _shapes.plate_size_m.x, look["pixel_size"])
 		add_child(_picks)
+	_votes = ShaftPanelVotes.new(look["picks"], look["pixel_size"])
+	add_child(_votes)
 	visible = false
 
 
@@ -84,6 +88,10 @@ func show_model(model: ShaftPanelModel, xr_running: bool) -> void:
 	var below: float = _show_cards(model) if as_cards else 0.0
 	if _picks != null:
 		_picks.show_note(model.note if as_cards else "", _card_top(model.noted))
+	var tops: Array[Vector3] = []
+	for card: int in first_row:
+		tops.append(_card_top(card))
+	_votes.show_votes(model, tops)
 	_key.visible = as_cards
 	for card: int in range(first_row, _cards.size()):
 		_cards[card].visible = false
@@ -102,7 +110,7 @@ func show_model(model: ShaftPanelModel, xr_running: bool) -> void:
 		var lit: bool = i == model.highlight
 		var color: Color = _look["highlight_color"] if lit else _look["text_color"]
 		var row: int = i - first_row
-		var after: String = " - " + model.note if i == model.noted else ""
+		var after: String = ShaftPanelVotes.row_words(_look["picks"], model, i)
 		_put_line(_labels[i], (_look["mark_text"] if lit else "") + model.labels[i] + after, row_top + step * (row + 1), color)
 		_put_line(_details[i], model.details[i], row_top + step * (row + 1.45), color)
 		_points[model.kinds[i]] = _labels[i].position
@@ -137,14 +145,19 @@ func progress() -> ShaftPanelProgress:
 	return _progress
 
 
-## What the panel says of a co-op pick, or "", for tests and checks.
+## What the strip on top of a card says, or "", for tests and checks.
 func pick_text() -> String:
 	return _picks.text() if _picks != null and visible else ""
 
 
-## The co-op pick's strip, or null without the shapes file, for tests.
+## The strip on top of a card, or null without the shapes file, for tests.
 func picks() -> ShaftPanelPicks:
 	return _picks
+
+
+## The co-op team's votes and the seconds left, for tests and checks.
+func votes() -> ShaftPanelVotes:
+	return _votes
 
 
 ## The shown cards, left to right, for tests.

@@ -1,9 +1,9 @@
 extends RefCounted
 
-## Every co-op player's shaft panel says who picked (#2921, RUN-1, MP-1, MP-2,
-## CMF-8): a vote reads as waiting on its card, and the shaft taken names the
-## pilot who first voted for it on every headset for a moment, while the level is built no later
-## than before. The flows run a host and a joiner over 127.0.0.1.
+## Every co-op player's shaft panel says what the vote did (#2921, #3155, RUN-1,
+## MP-1, MP-2, CMF-8): this pilot's vote is marked on its card, and the shaft taken
+## says how on every headset for a moment, while the level is built no later
+## than before. How the votes look is in `test_shaft_panel_votes.gd`. The flows run a host and a joiner over 127.0.0.1.
 
 const RUN_SEED: int = 2921
 const FRAME: float = 1.0 / 60.0
@@ -37,16 +37,16 @@ static func _press(wiring: ShaftChoiceWiring, run: RunWiring, row: int) -> bool:
 	return _frame(wiring, run, true)
 
 
-func test_a_joiners_pick_waits_on_its_card_until_one_is_taken() -> String:
+func test_a_joiners_vote_is_marked_on_its_card_until_one_is_taken() -> String:
 	var joiner: CoopRun = CoopRun.new(RUN_SEED, false)
 	joiner.own_ship = 1
 	var wiring: ShaftChoiceWiring = _panel(joiner)
-	var problem: String = _waits_then_names(wiring, joiner)
+	var problem: String = _marks_then_says_how(wiring, joiner)
 	_free(wiring)
 	return problem
 
 
-static func _waits_then_names(wiring: ShaftChoiceWiring, joiner: CoopRun) -> String:
+static func _marks_then_says_how(wiring: ShaftChoiceWiring, joiner: CoopRun) -> String:
 	_frame(wiring, joiner)
 	if wiring.panel.pick_text() != "":
 		return "the panel says \"%s\" before any pick" % wiring.panel.pick_text()
@@ -55,26 +55,31 @@ static func _waits_then_names(wiring: ShaftChoiceWiring, joiner: CoopRun) -> Str
 			return "a pick that waits closed the panel"
 		wiring.model.highlight = 1 - row  # Pointing elsewhere leaves them.
 		_frame(wiring, joiner)
-		if wiring.panel.pick_text() != "Waiting for the team" or wiring.model.noted != row:
+		if wiring.panel.pick_text() != "Your vote" or wiring.model.noted != row:
 			return "after picking row %d the panel says \"%s\" on row %d" % [row, wiring.panel.pick_text(), wiring.model.noted]
 		if not is_equal_approx(wiring.panel.picks().position.x, wiring.panel.cards()[row].position.x):
 			return "the words are not on the picked card"
 	var other: String = wiring.model.kinds[1]
+	joiner.vote.hear({"votes": {0: other, 1: other} as Dictionary[int, String], "seconds_left": 0})
 	joiner.take_host_choice(joiner.state.level_index, other, 0)
 	if not _frame(wiring, joiner) or not wiring.naming():
 		return "the panel did not answer the host's choice at once"
-	if wiring.panel.pick_text() != "Pilot 1 picked this" or wiring.model.selected() != other or wiring.panel.prompt_text() != "":
+	if wiring.panel.pick_text() != "Taken: 2 votes" or wiring.model.selected() != other or wiring.panel.prompt_text() != "":
 		return "the panel says \"%s\" on %s with the prompt \"%s\"" % [wiring.panel.pick_text(), wiring.model.selected(),
 			wiring.panel.prompt_text()]
 	return ""
 
 
-func test_the_name_shows_for_its_time_and_takes_no_press() -> String:
+func test_how_it_was_taken_shows_for_its_time_and_takes_no_press() -> String:
 	var host: CoopRun = CoopRun.new(RUN_SEED, true)
 	var wiring: ShaftChoiceWiring = _panel(host)
-	var taken: bool = _press(wiring, host, 1)
+	host.count_votes([0, 1], 0)
+	_press(wiring, host, 1)
+	host.count_votes([0, 1], 0)
+	host.count_votes([0, 1], host.vote.wait.wait_msec)  # The other pilot never votes.
+	var taken: bool = _frame(wiring, host)
 	var said: String = wiring.panel.pick_text()
-	host.begin_level()  # The next level is flown from here on; the name stays up over it.
+	host.begin_level()  # The next level is flown from here on; the words stay up over it.
 	var seconds: float = float(wiring.look["picks"]["taken_seconds"])
 	var shown: float = 0.0
 	var pressed_again: bool = false
@@ -84,14 +89,14 @@ func test_the_name_shows_for_its_time_and_takes_no_press() -> String:
 	wiring.open(CoopRun.new(RUN_SEED, true), {})
 	var fresh: bool = wiring.choosing() and not wiring.naming() and wiring.model.note == ""
 	_free(wiring)
-	if not taken or said != "You picked this":
+	if not taken or said != "Taken: 1 vote":
 		return "the host's own pick (taken: %s) reads \"%s\"" % [taken, said]
 	if pressed_again or absf(shown - seconds) > FRAME * 2.0:
-		return "the name showed %.2f s of %.2f, a press taken meanwhile: %s" % [shown, seconds, pressed_again]
-	return "" if fresh else "the next choice opened with the last one's name"
+		return "the words showed %.2f s of %.2f, a press taken meanwhile: %s" % [shown, seconds, pressed_again]
+	return "" if fresh else "the next choice opened with the last one's words"
 
 
-func test_a_solo_pick_closes_at_once_without_a_name() -> String:
+func test_a_solo_pick_closes_at_once_without_words() -> String:
 	var run: RunWiring = RunWiring.new(RUN_SEED)
 	var wiring: ShaftChoiceWiring = _panel(run)
 	var taken: bool = _press(wiring, run, 0)
@@ -107,7 +112,8 @@ func test_the_words_stay_over_their_card_and_clear_of_the_title() -> String:
 	_frame(wiring, host)
 	var picks: Dictionary = wiring.look["picks"]
 	var problem: String = ""
-	for words: String in [picks["waiting_text"], ShaftPanelPicks.taken_text(picks, 3, 0), ShaftPanelPicks.taken_text(picks, 0, 0)]:
+	for words: String in [picks["own_text"], ShaftPanelPicks.taken_text(picks, 1, false), ShaftPanelPicks.taken_text(picks, 4, false),
+			ShaftPanelPicks.taken_text(picks, 2, true)]:
 		for kind: String in wiring.model.kinds:
 			wiring.model.put_note(kind, words)
 			wiring.panel.show_model(wiring.model, true)
@@ -125,17 +131,19 @@ func test_a_text_row_carries_the_words_too() -> String:
 	var run: CoopRun = CoopRun.new(RUN_SEED, true)
 	var model: ShaftPanelModel = ShaftPanelModel.build(run.escape_for_choice({}), run.shafts, ShaftPanelLook.FALLBACK)
 	var panel: ShaftPanel = ShaftPanel.new()
-	model.put_note(model.kinds[1], "Pilot 2 picked this")
+	model.put_note(model.kinds[1], "Your vote")
+	model.votes = {2: model.kinds[1], 1: model.kinds[1]}
 	panel.show_model(model, true)
 	var texts: PackedStringArray = panel.shaft_texts()
 	panel.free()
-	return "" if texts[1].ends_with(" - Pilot 2 picked this") and not texts[0].contains("picked") else "the rows read %s" % texts
+	return "" if texts[1].ends_with(" - votes: P2, P3 - Your vote") and not texts[0].contains("vote") else "the rows read %s" % texts
 
 
 func test_the_picks_block_is_checked_and_matches_the_fallback() -> String:
 	if ShaftPanelLook.load_file()["picks"] != ShaftPanelPicks.FALLBACK:
 		return "the shipped block differs from the fallback: %s" % [ShaftPanelLook.load_file()["picks"]]
-	var bad: Dictionary[String, Variant] = {"waiting_text": "", "taken_text": "picked", "pilot_text": "Pilot",
+	var bad: Dictionary[String, Variant] = {"own_text": "", "taken_many_text": "Taken", "chip_text": "P", "row_text": "votes", "seconds_text": "left",
+		"chip_size_m": [0.07], "chip_position_m": [true, 0], "seconds_position_m": [0, 0, -9], "chip_color": "red",
 		"taken_seconds": true, "font_size": 400, "strip_color": [2, 0, 0], "extra": 1}
 	for key: String in bad:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ShaftPanelLook.DEFAULT_FILE))
@@ -146,16 +154,16 @@ func test_the_picks_block_is_checked_and_matches_the_fallback() -> String:
 	return ""
 
 
-func test_both_panels_name_the_joiner_after_the_joiners_pick() -> String:
+func test_both_panels_say_two_votes_when_the_joiner_votes_first() -> String:
 	return _flow(true)
 
 
-func test_both_panels_name_the_host_after_the_hosts_pick() -> String:
+func test_both_panels_say_two_votes_when_the_host_votes_first() -> String:
 	return _flow(false)
 
 
 ## Flow: both players escape level 1 and their panels open; one votes through
-## their own panel, then the other for the same shaft; both panels name the first
+## their own panel, then the other for the same shaft; both panels say two votes
 ## while both go on to level 2.
 static func _flow(joiner_picks: bool) -> String:
 	var pair: AcceptanceCoopRunPair = AcceptanceCoopRunPair.new()
@@ -176,7 +184,7 @@ static func _pick_and_move_on(pair: AcceptanceCoopRunPair, panels: Array[ShaftCh
 	var first: int = 1 if joiner_picks else 0
 	var runs: Array[CoopRun] = [host_run, bot_run]
 	CoopNextLevel.follow(pair.host)
-	if _press(panels[first], runs[first], 1) or panels[first].panel.pick_text() != "Waiting for the team":
+	if _press(panels[first], runs[first], 1) or panels[first].panel.pick_text() != "Your vote":
 		return "the first voter's panel says \"%s\"" % panels[first].panel.pick_text()
 	if _host_answers(pair, panels[0], func() -> bool: return host_run.vote.votes.size() == 1) or host_run.vote.votes.size() != 1:
 		return "the host has the votes %s and chose \"%s\"" % [host_run.vote.votes, host_run.chose]
@@ -193,12 +201,12 @@ static func _pick_and_move_on(pair: AcceptanceCoopRunPair, panels: Array[ShaftCh
 	if problem != "":
 		return problem
 	if not bot_answered[0] or not panels[0].naming() or not panels[1].naming():
-		return "level 2 started with the names gone (host %s, joiner %s)" % [panels[0].naming(), panels[1].naming()]
+		return "level 2 started with the words gone (host %s, joiner %s)" % [panels[0].naming(), panels[1].naming()]
 	var said: Array[String] = [panels[0].panel.pick_text(), panels[1].panel.pick_text()]
-	var expected: Array[String] = ["You picked this", "Pilot 1 picked this"]
-	if joiner_picks:
-		expected = ["Pilot 2 picked this", "You picked this"]
-	if said != expected or panels[0].model.selected() != kind or panels[1].model.selected() != kind:
+	var both: PackedStringArray = PackedStringArray(["P1", "P2"])
+	if panels[0].panel.votes().texts_on(1) != both or panels[1].panel.votes().texts_on(1) != both:
+		return "the cards read %s and %s" % [panels[0].panel.votes().texts_on(1), panels[1].panel.votes().texts_on(1)]
+	if said != ["Taken: 2 votes", "Taken: 2 votes"] or panels[0].model.selected() != kind or panels[1].model.selected() != kind:
 		return "the panels say %s on %s and %s" % [said, panels[0].model.selected(), panels[1].model.selected()]
 	return ""
 
@@ -217,19 +225,19 @@ static func _host_answers(pair: AcceptanceCoopRunPair, panel: ShaftChoiceWiring,
 	return false
 
 
-## In the main scene the level is built on the frame after the press, as in a
+## In the main scene the level is built on the frame after the choice, as in a
 ## solo run (#1980), with only the still panel up over the dark; the fade in
-## starts once the name's time is over.
-func test_the_level_is_built_on_the_next_frame_behind_the_name() -> String:
+## starts once the words' time is over.
+func test_the_level_is_built_on_the_next_frame_behind_the_words() -> String:
 	var main: Node = (load("res://main.tscn") as PackedScene).instantiate()
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
-	var problem: String = _build_behind_the_name(main)
+	var problem: String = _build_behind_the_words(main)
 	main.free()
 	return problem
 
 
-static func _build_behind_the_name(main: Node) -> String:
+static func _build_behind_the_words(main: Node) -> String:
 	var level_start: LevelStart = main.get("level_start")
 	var escape: EscapeEndWiring = (main.get("destroyed") as DestroyedWiring).escape
 	level_start.choose("run:12345")
@@ -248,9 +256,14 @@ static func _build_behind_the_name(main: Node) -> String:
 	_main_frame(main, false)
 	var fade: FadeOverlay = main.get("fade_overlay")
 	var before: LocalSession = main.get("session")
+	run.count_votes([0, 1], 0)
 	_main_frame(main, true)
+	run.vote.cast(1, run.requested)
+	if main.get("session") != before or not choice.choosing() or not run.count_votes([0, 1], 0):
+		return "the host's own vote did not wait for the other pilot's"
+	_main_frame(main, false)
 	if main.get("session") != before or not bool(main.get("level_build_held")) or choice.dig.visible or not choice.panel.visible:
-		return "the press's frame: built %s, held %s, dig %s, panel %s" % [main.get("session") != before,
+		return "the choice's frame: built %s, held %s, dig %s, panel %s" % [main.get("session") != before,
 			main.get("level_build_held"), choice.dig.visible, choice.panel.visible]
 	_main_frame(main, false)
 	if main.get("session") == before:
@@ -258,12 +271,12 @@ static func _build_behind_the_name(main: Node) -> String:
 	var shown: float = 0.0
 	while choice.is_open() and shown < 10.0:
 		if fade.get_alpha() < 1.0 or not choice.panel.visible or choice.dig.visible:
-			return "after %.2f s the name shows over a fade of %.2f" % [shown, fade.get_alpha()]
+			return "after %.2f s the words show over a fade of %.2f" % [shown, fade.get_alpha()]
 		_main_frame(main, false)
 		shown += FRAME
 	_main_frame(main, false)
 	if absf(shown - float(choice.look["picks"]["taken_seconds"])) > FRAME * 2.0 or fade.get_alpha() >= 1.0:
-		return "the name showed %.2f s and left the fade at %.2f" % [shown, fade.get_alpha()]
+		return "the words showed %.2f s and left the fade at %.2f" % [shown, fade.get_alpha()]
 	return ""
 
 
