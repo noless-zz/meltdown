@@ -12,17 +12,17 @@ extends RefCounted
 ## build the first weapon the Workbench offers, take the Fitting Bay into use,
 ## choose Primary 1 and mount the weapon there. With the pin chosen the weapon
 ## must float at it, ringed and named, each choice's pick target at least the
-## station template's `min_target_deg` from the bay's place, and the card beside
-## the ship must say the weapon. Mounted, the card must say what the pin holds
-## beside the ship's numbers: its rows in order inside the template's card box
-## (#1649) and no list written. The bay is photographed after a few drawn frames
-## (#2717): the card, its title and its words must not be one flat colour in the
-## picture (`AcceptanceStationShot`); a headless display takes and judges none.
-## Whether fitting on the ship reads well stays a headset check.
+## station template's `min_target_deg` from the bay's place, and the dialog over
+## the pin (#3089) must name the slot, what it holds and the weapon, compare them
+## by at least one number, and read from the bay's place with every word on its
+## plate. Mounted, the dialog must say what the pin holds now. No screen may show
+## at the bay. The dialog is photographed comparing and once mounted, after a few
+## drawn frames (#2717): its plate and its words must not be one flat colour
+## (`AcceptanceStationShot`); a headless display takes and judges none. Whether
+## fitting on the ship reads well stays a headset check.
 ##
-## Then the confirm and back cues (#1663): in right- and left-handed mode both
-## stand in the template's one cue place, naming A and then X
-## (`AcceptanceStationCuesLook`).
+## The dialog's foot names the confirm button of each hand mode, A and then X
+## (#1663).
 
 const CHECK: String = "fitting_look"
 const SHOT_FOLDER: String = "fitting_ship"
@@ -41,14 +41,15 @@ static func frame_work() -> Dictionary[String, Callable]:
 
 static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
 	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
-	base.run(frames, [_look.bind(base), _shoot.bind(base, step.id)] as Array[Callable])
+	base.run(frames, [_look.bind(base), _shoot.bind(base, step.id, "compare"), _mount.bind(base),
+		_shoot.bind(base, step.id, "ship")] as Array[Callable])
 
 
 static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
 	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
 
 
-## The weapon built and mounted, and what the pilot sees measured on the way.
+## The weapon built, Primary 1 chosen and what the pilot sees there measured.
 static func _look(base: AcceptanceDrawnBase) -> String:
 	var main: Node = base.runner.main
 	var hub: HubWiring = base.hub
@@ -65,63 +66,86 @@ static func _look(base: AcceptanceDrawnBase) -> String:
 		return "the stick and A did not choose %s" % SLOT
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
 	var named: String = model.tree.get_upgrade(weapon).display_name
-	var problem: String = choices_problem(hub.room, hub.stations, weapon, named, measurements)
-	if problem != "":
-		return problem
-	if not AcceptanceCraftAndFitCheck.press_in_station(main, hub, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}):
+	measurements["weapon"] = weapon
+	var held: String = HubFitRows.fitted(model, HubFitBay.slot_of(model, SLOT))
+	var problem: String = choices_problem(hub.room, weapon, named, measurements)
+	if problem == "":
+		problem = dialog_problem(hub.room, hub.stations, ["Primary 1", held, named] as Array[String])
+	if problem == "" and hub.stations.dialog().lay.marked.is_empty():
+		problem = "the dialog compares %s and %s by no number" % [held, named]
+	measurements["compare"] = hub.stations.texts()
+	return problem if problem != "" else _cues_problem(main, hub.stations, measurements)
+
+
+## The weapon mounted, and the dialog saying so.
+static func _mount(base: AcceptanceDrawnBase) -> String:
+	var hub: HubWiring = base.hub
+	var weapon: String = base.measured["weapon"]
+	if not AcceptanceCraftAndFitCheck.press_in_station(base.runner.main, hub, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}):
 		return "the stick and A did not mount %s in %s" % [weapon, SLOT]
-	hub.stations.advance(HubStations.SETTLE_SECONDS)
-	problem = screen_problem(hub.stations, named)
-	var card: HubItemCardView = HubStationList.card_of(hub.stations.view(HubFitBay.STATION))
-	measurements["card"] = card.words() if card != null else []
-	measurements["bars"] = hub.stations.view(HubFitBay.STATION).board.fills.size()
-	if problem == "":
-		problem = AcceptanceStationCuesLook.problem(main, hub.stations, HubFitBay.STATION, measurements)  # #1663, both hands.
-	if problem == "":
-		base.summary = "%s floated at %s, mounted, card %s" % [weapon, SLOT, measurements["card"]]
+	base.measured["dialog"] = hub.stations.texts()
+	base.summary = "%s floated at %s, compared as %s, mounted" % [weapon, SLOT, base.measured["compare"]]
+	return dialog_problem(hub.room, hub.stations, ["Primary 1", hub.text.model.tree.get_upgrade(weapon).display_name] as Array[String])
+
+
+## Photographs the dialog as `what`; the problem with the picture, or "".
+static func _shoot(base: AcceptanceDrawnBase, step_id: String, what: String) -> String:
+	return AcceptanceStationShot.shoot_dialog(base, SHOT_FOLDER, "%s_%s.png" % [step_id, what], what)
+
+
+## What is wrong with the button words at the dialog's foot in right- and then
+## left-handed mode under `main`, or ""; the hand mode is put back as it was.
+static func _cues_problem(main: Node, stations: HubStations, measurements: Dictionary) -> String:
+	var mapping: ThumbstickMapping = main.get("mapping") as ThumbstickMapping
+	if mapping == null:
+		return "the scene has no thumbstick mapping to switch hands with"
+	var was: bool = mapping.left_handed
+	var template: Dictionary = HubStationTemplate.load_file()
+	var read: Array[String] = []
+	var problem: String = ""
+	for left: bool in [false, true]:
+		mapping.left_handed = left
+		stations.redraw()
+		var foot: String = stations.texts()[-1]
+		read.append(foot)
+		var confirm: String = HubStationCues.confirm_words(template, AimHand.LEFT if left else AimHand.RIGHT)
+		if problem == "" and not (foot.begins_with(confirm) and foot.ends_with(str(template["cue_back_text"]))):
+			problem = "%s-handed the dialog's foot says \"%s\"" % ["left" if left else "right", foot]
+	mapping.left_handed = was
+	stations.redraw()
+	measurements["cues"] = read
 	return problem
 
 
-## Photographs the bay's picture; the problem with the picture, or "".
-static func _shoot(base: AcceptanceDrawnBase, step_id: String) -> String:
-	return AcceptanceStationShot.shoot(base, SHOT_FOLDER, "%s_picture.png" % step_id, HubFitBay.STATION, "ship")
-
-
 ## What is wrong with what floats at the pin chosen, or "": no choice for `item`,
-## it not the one ringed and named `named`, a card that says another, or a pick
+## it not the one ringed and named `named`, or a pick
 ## target under the template's `min_target_deg` from the bay's place.
-static func choices_problem(room: HubRoom, stations: HubStations, item: String, named: String,
+static func choices_problem(room: HubRoom, item: String, named: String,
 		measurements: Dictionary) -> String:
 	var choices: HubFitFloat = HubFitFloat.of(room)
 	if choices == null or not choices.visible or not choices.spots.has(item):
 		return "%s does not float at the pin chosen" % item
-	var words: Array[String] = HubStationList.card_of(stations.view(HubFitBay.STATION)).words()
 	var target: float = target_deg(room, HubFitFloat.PICK_M * 2.0)
 	var wanted: float = HubStationTemplate.load_file()["min_target_deg"]
 	measurements["choices"] = choices.spots.size()
-	measurements["choice_card"] = words
 	measurements["target_deg"] = snappedf(target, 0.01)
 	if choices.selected != item or choices.name_shown() != named:
 		return "\"%s\" is ringed and named \"%s\", not %s" % [choices.selected, choices.name_shown(), named]
-	if words.is_empty() or words[0] != named:
-		return "the card reads %s, the choice is %s" % [words, named]
 	return "" if target >= wanted else "a choice's pick target is %.2f° from the bay, the template asks %.2f°" % [target, wanted]
 
 
-## What is wrong with the card beside the ship while a pin is picked, or "": no
-## numbers of the ship, the card's rows out of order or of the template's box or
-## not saying `named` first, or a list of words beside its title.
-static func screen_problem(stations: HubStations, named: String) -> String:
-	var view: HubFittingView = stations.view(HubFitBay.STATION)
-	if view == null or not view.visible or not view.board.visible:
-		return "the card beside the ship shows no numbers"
-	var card: HubItemCardView = HubStationList.card_of(view)
-	var problem: String = HubListMeasure.card_problem(card, HubStationTemplate.load_file())
-	if problem != "":
-		return problem
-	if card.words().is_empty() or card.words()[0] != named:
-		return "the card reads %s, the pin holds %s" % [card.words(), named]
-	return "" if stations.texts().size() == 1 else "a list is written beside the ship: %s" % [stations.texts()]
+## What is wrong with the dialog on the ship, or "": it hidden, its first words
+## not `said`, one that does not read or runs off, or a screen at the bay as well.
+static func dialog_problem(room: HubRoom, stations: HubStations, said: Array[String]) -> String:
+	var dialog: HubFitDialog = stations.dialog()
+	if dialog == null or not dialog.visible:
+		return "no dialog shows over the pin"
+	if stations.screen(HubFitBay.STATION) != null:
+		return "a screen stands at the Fitting Bay"
+	if dialog.texts().slice(0, said.size()) != said:
+		return "the dialog says %s, not %s first" % [dialog.texts(), said]
+	var problem: String = dialog.problem(room, HubScreenLook.load_file())
+	return problem if problem != "" else dialog.lay.problem()
 
 
 ## The least angle a pick target `across` metres wide round a shown choice takes

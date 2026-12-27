@@ -8,11 +8,11 @@ extends Node3D
 ## (`HubShipGuns`, #2565), anything else as the ship look's piece for it (#2532),
 ## and a ring for the choice that empties the slot. The one selected, by the aim
 ## or the stick, wears a ring in the stations' frame colour and its name under it;
-## what it changes is on the card beside the ship.
+## what it changes is in the dialog over the pin (`HubFitDialog`, #3089).
 ##
 ## The choices stand at one distance from the bay's eye, nearer than the ship, so
-## they are all one size and nothing of the hull hides them: in rows over a pin
-## below the eye and under a pin above it, clear of the card, which stands low.
+## they are all one size and nothing of the hull hides them: in rows under the
+## pin, whose dialog stands over it, so the three read as one group.
 ##
 ## It hangs on `HubShipMounts`, whose materials and models it shares, and draws
 ## the hub text's `fit_options()` and nothing else: it reads no profile, writes no
@@ -21,17 +21,15 @@ extends Node3D
 ## slot's under the arrival fade.
 
 const NODE_NAME: String = "Choices"
-## How far from the bay's eye the choices stand, and at least how far in front of
-## the pin, metres.
-const AHEAD_M: float = 1.2
+## How far from the bay's eye the choices stand, short of the near engine, which
+## the rows under a far pin cross, and at least how far in front of the pin, metres.
+const AHEAD_M: float = 1.05
 const BEFORE_PIN_M: float = 0.25
 ## Between two choices in a row and between two rows, degrees from the bay's eye.
-const STEP_DEG: Vector2 = Vector2(7.0, 8.0)
+const STEP_DEG: Vector2 = Vector2(8.0, 8.0)
 const COLUMNS: int = 4
-## The nearest row's middle off the pin, degrees, and the lowest a row may stand:
-## the card's top edge is about 19 degrees under the eye.
+## The nearest row's middle under the pin, degrees.
 const FIRST_DEG: float = 8.0
-const LOWEST_DEG: float = -11.0
 ## A choice's size and how far the aim may pass it, metres.
 const SIZE_M: float = 0.1
 const PICK_M: float = 0.075
@@ -133,10 +131,9 @@ static func place(index: int, count: int, eye: Vector3, pin: Vector3, metre: flo
 	@warning_ignore("integer_division")
 	var row: int = index / COLUMNS
 	var in_row: int = mini(COLUMNS, count - row * COLUMNS)
-	var across: float = (float(index % COLUMNS) - float(in_row - 1) * 0.5) * STEP_DEG.x
-	var above: float = float(ceili(float(count) / float(COLUMNS)) - 1) * STEP_DEG.y  # The first row over the last.
-	var last: float = maxf(pitch + FIRST_DEG if pitch <= 0.0 else pitch - FIRST_DEG - above, LOWEST_DEG)
-	var up: float = last + above - STEP_DEG.y * float(row)
+	var up: float = pitch - FIRST_DEG - STEP_DEG.y * float(row)
+	# Looking down, a turn moves less across: the row keeps its spacing at every pitch.
+	var across: float = (float(index % COLUMNS) - float(in_row - 1) * 0.5) * STEP_DEG.x / cos(deg_to_rad(up))
 	var turned: Basis = Basis.looking_at(flat) * Basis(Vector3.UP, deg_to_rad(-across)) * Basis(Vector3.RIGHT, deg_to_rad(up))
 	var away: float = minf(AHEAD_M * metre, to_pin.length() - BEFORE_PIN_M * metre)
 	return Transform3D(turned.scaled(Vector3.ONE * metre), eye + turned * Vector3.FORWARD * away)

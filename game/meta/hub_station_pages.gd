@@ -73,14 +73,8 @@ static func page_rows(model: HubModel, id: String) -> Array[Dictionary]:
 
 
 ## Rows a screen shows at once (`max_rows_visible` in the hub file): fewer
-## where a drawing takes the rest of the face: the Fitting Bay's ship summary
-## while a pin on the ship is picked (`fit_slot` ""), a mount's bars (#1385),
-## the Workbench's `tree` (#1367) or `locker` (#1413), a board (#1368).
-static func rows_shown(model: HubModel, station: String, fit_slot: String, tree: bool, locker: bool) -> int:
-	if station == HubFitBay.STATION and fit_slot == "" and HubFitBoard.shows(model):
-		return model.config.boards.rows_visible
-	if station == HubFitBay.STATION and HubFitBoard.rows_shown(model, fit_slot) > 0:
-		return HubFitBoard.rows_shown(model, fit_slot)
+## where a drawing takes the rest of the face: the Workbench's `tree` (#1367) or `locker` (#1413), a board (#1368).
+static func rows_shown(model: HubModel, station: String, tree: bool, locker: bool) -> int:
 	if locker:
 		return model.config.locker.rows_visible
 	if tree:

@@ -2,8 +2,8 @@ extends RefCounted
 
 ## The confirm and back cues in one place on every home base station (#1663,
 ## part of playtest #1641, CRW-2, CRF-3, ARC-4, CMF-6): the template has one
-## cue place; the Workbench, Fitting Bay, Parts Locker and Crew Quarters (the
-## Logbook's station went in #2529) each show both cues in it and nowhere else, with nothing else drawn
+## cue place; the Workbench, Parts Locker and Crew Quarters (the
+## Logbook's station went in #2529, the Fitting Bay's screen in #3089) each show both cues in it and nowhere else, with nothing else drawn
 ## over it; the confirm cue names A right-handed and X left-handed (#1573's
 ## `ConfirmPrompt`, read through `AimHand`); and a template without a cue key
 ## is refused naming the key.
@@ -13,9 +13,8 @@ const Lists: GDScript = preload("res://tests/test_hub_template_lists.gd")
 const Bay: GDScript = preload("res://tests/test_hub_fit_bay.gd")
 const CUE_KEYS: Array[String] = ["cue_left_m", "cue_right_m", "cue_top_m", "cue_bottom_m", "cue_font_size",
 	"cue_confirm_text", "cue_back_text"]
-## The stations the owner named, as [station id, face to switch to or ""];
-## the Logbook's station went in #2529.
-const PLACES: Array = [["craft", ""], ["fit", ""], ["craft", "locker"], ["crew", ""]]
+## The stations the owner named that have a screen, as [station id, face to switch to or ""].
+const PLACES: Array = [["craft", ""], ["craft", "locker"], ["crew", ""]]
 const EDGE_M: float = 0.0005
 
 

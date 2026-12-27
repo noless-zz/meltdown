@@ -32,8 +32,6 @@ const PLACEHOLDERS: Dictionary[String, Array] = {
 	"locked_needs": ["name"],
 	"locked_short": ["count", "name"],
 	"card_ready": [],
-	"card_slot": ["slot"],
-	"card_fitted": ["fitted"],
 	"card_source": ["name", "level"],
 	"card_reactor": [],
 	"card_no_source": [],
@@ -61,6 +59,10 @@ const PLACEHOLDERS: Dictionary[String, Array] = {
 	"summary_crew": ["role", "count", "change"],
 	"summary_stock_note": [],
 	"change_value": ["before", "after"],
+	# The dialog over a pin of the ship (#3089).
+	"dialog_after": ["after", "change"],
+	"dialog_none": [],
+	"dialog_none_fits": [],
 	"compare_value": ["before", "after", "change"],
 	"compare_new": ["after"],
 	"compare_same": [],
@@ -172,6 +174,12 @@ func stat_name(stat: String) -> String:
 ## does not name, so no raw key reaches a screen.
 func effect(key: String, value: String) -> String:
 	return effect_names[key].format({"value": value}) if effect_names.has(key) else ""
+
+
+## Number `key` named without a value ("Damage", "shots/s"), for a table whose
+## columns hold the values; "" for a key the file does not name.
+func effect_label(key: String) -> String:
+	return effect(key, "").replace("  ", " ").strip_edges()
 
 
 ## Reads object `key` of strings into `into`; `required` keys must all be there.

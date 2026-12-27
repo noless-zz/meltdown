@@ -110,7 +110,7 @@ func turn_page(delta: int) -> void:
 
 ## Rows a screen shows at once (`HubStationPages.rows_shown`).
 func rows_shown() -> int:
-	return HubStationPages.rows_shown(model, station, fit_slot, shows_tree(), shows_locker())
+	return HubStationPages.rows_shown(model, station, shows_tree(), shows_locker())
 
 
 ## Index into the rows (`lines()` without the title) of the first one shown;

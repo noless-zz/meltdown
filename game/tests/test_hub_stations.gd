@@ -227,18 +227,17 @@ func test_only_the_station_in_use_shows_rows() -> String:
 	_use(stations, "fit")
 	var room: Node = stations.get_parent()
 	for id: String in ORDER:
-		if id == HubDoorPanel.STATION:
-			continue  # The wall always shows its buttons.
+		if id in [HubDoorPanel.STATION, HubFitBay.STATION]:
+			continue  # The wall always shows its buttons; the bay has no screen (#3089).
 		var words: Node = room.get_node("Station_%s/Screen/%s" % [id, HubStationScreen.NODE_NAME])
 		var shown: int = 0
 		for label: Node in words.get_children():
 			shown += 1 if label is Label3D and (label as Label3D).visible else 0
-		if result == "" and id != "fit" and shown != (2 if id == HubBoard.CREW_STATION else 1):
+		if result == "" and shown != (2 if id == HubBoard.CREW_STATION else 1):
 			result = "%s shows %d lines while fit is in use" % [id, shown]
-	# The selected pin's card stands for the row (#1555, #1649, #3039).
-	var card: HubItemCardView = HubStationList.card_of(stations.view("fit"))
-	if result == "" and (card == null or card.words().is_empty()):
-		result = "the fit station shows no card"
+	# The dialog over the selected pin stands for the row (#3089).
+	if result == "" and stations.texts().size() < 2:
+		result = "the dialog over the pin says %s" % [stations.texts()]
 	_free(stations)
 	return result
 

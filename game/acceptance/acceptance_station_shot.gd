@@ -2,8 +2,9 @@ class_name AcceptanceStationShot
 extends RefCounted
 
 ## Photographs a home base station's screen with the item's card under it, for
-## the checks behind the Workbench's, the Fitting Bay's and the Locker's
-## pictures (#2717, DEV-6, DEV-8, CRW-2). Gate G6 asks the owner to approve
+## the checks behind the Workbench's and the Locker's
+## pictures, and the dialog over the cradle ship's pins (`shoot_dialog`, #3089),
+## for the Fitting Bay's (#2717, DEV-6, DEV-8, CRW-2). Gate G6 asks the owner to approve
 ## these pictures, so they have to show the words and the place the pilot sees.
 ##
 ## A step of a check that opened the base with `AcceptanceDrawnBase` calls
@@ -28,6 +29,20 @@ static func shoot(base: AcceptanceDrawnBase, folder: String, file: String, id: S
 	var seen: String = base.note_shot(what, AcceptanceBoardShot.take(base.runner, room,
 		base.runner.screenshots.dir.path_join(folder).path_join(file), room.pilot_eye.origin, screen, screen.face_size(),
 		screen.get_node("Title") as Label3D, FOV_DEG, card, aim(screen.face_size(), HubStationTemplate.load_file())))
+	return "" if seen == "" else "in the picture of the %s, %s" % [what, seen]
+
+
+## Saves the dialog on the cradle ship (#3089), as `shoot` does a screen: from the
+## pilot's eye, looking a little under it, where its pin and what fits it are.
+## Its plate and its words must not be one flat colour.
+static func shoot_dialog(base: AcceptanceDrawnBase, folder: String, file: String, what: String) -> String:
+	var dialog: HubFitDialog = base.hub.stations.dialog()
+	if dialog == null or not dialog.visible:
+		return "no dialog shows on the ship"
+	var room: HubRoom = base.hub.room
+	var seen: String = base.note_shot(what, AcceptanceBoardShot.take(base.runner, room,
+		base.runner.screenshots.dir.path_join(folder).path_join(file), room.pilot_eye.origin, dialog.lay, dialog.lay.size_m, null,
+		FOV_DEG, dialog.lay, Vector2(0.0, -dialog.lay.size_m.y)))
 	return "" if seen == "" else "in the picture of the %s, %s" % [what, seen]
 
 

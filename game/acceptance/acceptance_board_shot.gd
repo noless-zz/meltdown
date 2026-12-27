@@ -21,9 +21,10 @@ const CARD: String = "card"
 ## `measure` of `face_m` metres of board and of `title`)}. With `card`, an
 ## item's card standing beside the board, its words are measured too
 ## (`measure_card`); `aim` is then the point of the face to look at, in its
-## metres, so that both are in the picture (#2717).
+## metres, so that both are in the picture (#2717). A board whose words are all
+## its card's (the dialog on the ship, #3089) has no `title`.
 static func take(runner: AcceptanceRunner, room: HubRoom, path: String, eye: Vector3, face: Node3D, face_m: Vector2,
-		title: Label3D, fov: float, card: HubItemCardView = null, aim: Vector2 = Vector2.ZERO) -> Dictionary:
+		title: Label3D, fov: float, card: Node3D = null, aim: Vector2 = Vector2.ZERO) -> Dictionary:
 	if not AcceptanceFrameHook.draws_here():
 		return {"shot": "skipped: headless display, nothing is drawn"}
 	var camera: Camera3D = room.get_viewport().get_camera_3d() if room.is_inside_tree() else null
@@ -50,13 +51,13 @@ static func take(runner: AcceptanceRunner, room: HubRoom, path: String, eye: Vec
 
 
 ## `image`'s board and title, each `AcceptanceBoardPicture.measure`'s, as drawn
-## by `view` (`AcceptanceWallView.drawn_with`). `title` is a child of `face`.
+## by `view` (`AcceptanceWallView.drawn_with`). `title` is a child of `face`, or null.
 static func measure(image: Image, view: Dictionary, face: Node3D, face_m: Vector2, title: Label3D) -> Dictionary:
-	var line: Vector3 = title.get_aabb().size
 	var limits: AcceptanceViewFlatCheck = AcceptanceViewFlatCheck.from_file()
-	var areas: Dictionary[String, Rect2] = {
-		BOARD: Rect2(-face_m * 0.5, face_m),
-		TITLE: Rect2(Vector2(title.position.x - line.x * 0.5, title.position.y - line.y * 0.5), Vector2(line.x, line.y))}
+	var areas: Dictionary[String, Rect2] = {BOARD: Rect2(-face_m * 0.5, face_m)}
+	if title != null:
+		var line: Vector3 = title.get_aabb().size
+		areas[TITLE] = Rect2(Vector2(title.position.x - line.x * 0.5, title.position.y - line.y * 0.5), Vector2(line.x, line.y))
 	var parts: Dictionary = {}
 	for part: String in areas:
 		parts[part] = AcceptanceBoardPicture.measure(
@@ -107,7 +108,7 @@ static func plainest(measured: Array[Dictionary]) -> Dictionary:
 ## not judge it.
 static func problem(parts: Dictionary) -> String:
 	var found: String = AcceptanceBoardPicture.problem("the board", parts[BOARD])
-	if found == "" and (parts[TITLE] as Dictionary).has("flat"):
+	if found == "" and (parts.get(TITLE, {}) as Dictionary).has("flat"):
 		found = AcceptanceBoardPicture.problem("the board's title", parts[TITLE])
 	if found == "" and parts.has(CARD):
 		found = AcceptanceBoardPicture.problem("\"%s\" on the card" % parts[CARD]["words"], parts[CARD])

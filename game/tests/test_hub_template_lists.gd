@@ -1,34 +1,17 @@
 extends RefCounted
 
-## The Fitting Bay's item card and the Parts Locker on the one station
-## template (#1669, part 2 of playtest #1641, CRW-2, CRF-4, ARC-4, DEV-1,
-## decision record 0012): with a list on the template the station screen's
+## The Parts Locker on the one station template (#1669, part 2 of playtest
+## #1641, CRW-2, CRF-4, ARC-4, DEV-1, decision record 0012): with a list on the
+## template the station screen's
 ## rows wrap at the template's picture side, from the drawing's data with no
 ## branch for a station; the rows, their icons and the drawing under them keep
-## to that side; the highlighted item's card stands in the card box (the bay:
-## what it does, the slot it takes, what is fitted now; the Locker: the
+## to that side; the highlighted item's card stands in the card box (the
 ## component's name and count, where it comes from, what spends it); every
 ## selectable thing meets the template's `min_target_deg`; and a bare hub text
 ## and the drawn station get the same presses.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 const Bay: GDScript = preload("res://tests/test_hub_fit_bay.gd")
-const SLOT: String = "primary[0]"
-
-
-## The bay on the built hub with slot `SLOT` chosen and the first item that
-## mounts something highlighted: [hub, stations].
-static func _on_the_list() -> Array:
-	var hub: HubText = Bay._built_hub()
-	hub.leave_station()
-	var stations: HubStations = Stations._open(hub)
-	Stations._use(stations, HubFitBay.STATION)
-	Stations._press(stations, hub, {"action": HubFitBay.ACTION_SLOT, "slot": SLOT})
-	for i: int in 20:
-		if str(hub.selected().get("id", "")) != "":
-			break
-		Stations._tap(stations, DevMenuModel.DOWN)
-	return [hub, stations]
 
 
 ## The Workbench on the built hub switched to its Parts Locker, on its first
@@ -80,33 +63,6 @@ static func _lines(label: Label3D) -> int:
 	return roundi(size.y / font.get_height(label.font_size))
 
 
-func test_the_bays_card_keeps_to_its_box_and_says_the_item() -> String:
-	var opened: Array = _on_the_list()
-	var hub: HubText = opened[0]
-	var stations: HubStations = opened[1]
-	var view: HubFittingView = stations.view(HubFitBay.STATION)
-	var words: HubWords = hub.model.config.words
-	var result: String = HubListMeasure.problem(stations.screen(HubFitBay.STATION), view, HubStationTemplate.load_file())
-	var card: HubItemCardView = HubStationList.card_of(view)
-	var id: String = str(hub.selected().get("id", ""))
-	if result == "" and (id == "" or not HubListMeasure.rows(stations.screen(HubFitBay.STATION)).is_empty()):
-		result = "\"%s\" is selected and rows are written: %s" % [id, stations.texts()]
-	if result == "":
-		var shown: Array[String] = card.words()
-		var held: String = HubFitRows.fitted(hub.model, HubFitBay.slot_of(hub.model, SLOT))
-		if shown[0] != hub.model.tree.get_upgrade(id).display_name \
-				or not shown.has(words.row("card_slot", {"slot": words.slot_name("primary", 0)})) \
-				or not shown.has(words.row("card_fitted", {"fitted": held})):
-			result = "the card of %s reads %s" % [id, shown]
-	if result == "":
-		var before: String = card.words()[0]
-		Stations._tap(stations, DevMenuModel.DOWN)
-		if card.words()[0] == before and str(hub.selected().get("id", "")) != id:
-			result = "the card still reads %s on %s" % [before, hub.selected()]
-	Stations._free(stations)
-	return result
-
-
 func test_the_parts_locker_keeps_to_the_picture_side_with_the_components_card() -> String:
 	var opened: Array = _in_the_locker()
 	var hub: HubText = opened[0]
@@ -134,7 +90,7 @@ func test_the_parts_locker_keeps_to_the_picture_side_with_the_components_card() 
 func test_every_selectable_thing_on_the_locker_meets_the_least_target_angle() -> String:
 	var wanted: float = HubStationTemplate.load_file()["min_target_deg"]
 	var result: String = ""
-	for opened: Array in [_in_the_locker()]:  # The bay's choices float round the pins (`test_hub_template_stations.gd`).
+	for opened: Array in [_in_the_locker()]:  # The bay's choices float under the pins (`test_hub_template_stations.gd`).
 		var stations: HubStations = opened[1]
 		var id: String = stations.in_use
 		stations.advance(HubStations.SETTLE_SECONDS)
@@ -197,7 +153,7 @@ func test_a_bare_hub_text_and_the_drawn_station_get_the_same_presses() -> String
 			var got: Dictionary = Stations._tap(stations, script[i])
 			var reason: String = str(got.get("reason", ""))
 			if bare.lines() != drawn.lines() or bare.selected() != drawn.selected() or said != reason \
-					or bare.drawing().get("card", {}) != drawn.drawing().get("card", {}):
+					or bare.drawing() != drawn.drawing():
 				result = "on %s press %d (%s): bare %s \"%s\", drawn %s \"%s\"" % [station, i, script[i], bare.selected(), said,
 					drawn.selected(), reason]
 				break
@@ -208,25 +164,6 @@ func test_a_bare_hub_text_and_the_drawn_station_get_the_same_presses() -> String
 		result = "the same presses left a different profile or fitting"
 	Stations._free(stations)
 	return result
-
-
-func test_an_items_card_says_what_it_does_the_slot_and_what_is_fitted() -> String:
-	var hub: HubText = Bay._built_hub()
-	var weapon: String = Bay._weapon(hub)
-	var words: HubWords = hub.model.config.words
-	var card: Dictionary = HubFitCaption.item_card(hub.model, SLOT, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": weapon}, "")
-	var upgrade: UpgradeDef = hub.model.tree.get_upgrade(weapon)
-	if card.is_empty() or card["name"] != upgrade.display_name or (card["numbers"] as Array).is_empty() \
-			or card["needs_text"] != words.row("card_slot", {"slot": words.slot_name("primary", 0)}) \
-			or card["have_text"] != words.row("card_fitted", {"fitted": HubFitRows.fitted(hub.model, HubFitBay.slot_of(hub.model, SLOT))}):
-		return "the card of %s reads %s" % [weapon, card]
-	var clear: Dictionary = HubFitCaption.item_card(hub.model, SLOT, {"action": HubText.ACTION_FIT, "slot": SLOT, "id": ""}, "Empty it")
-	if clear.get("name", "") != "Empty it" or not (clear.get("numbers", [1]) as Array).is_empty():
-		return "the emptying row's card reads %s" % clear
-	if not HubFitCaption.item_card(hub.model, SLOT, {}, "Primary 1").is_empty() \
-			or not HubFitCaption.item_card(hub.model, "no_slot", {"action": HubText.ACTION_FIT, "id": weapon}, "").is_empty():
-		return "a header row or an unknown slot has a card"
-	return ""
 
 
 func test_a_components_card_says_its_count_where_it_comes_from_and_what_spends_it() -> String:

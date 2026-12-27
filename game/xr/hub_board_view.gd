@@ -4,8 +4,7 @@ extends Node3D
 ## The Crew Quarters' board on its station screen (#1368, CRW-1, CRW-2): crew
 ## figures (`HubCrewFigure`, #1557) and attribute bars (a fill for the current value,
 ## a tick at stock, the number beside them); the Logbook's gauges left its
-## console for the wall billboard (#1827); on the Fitting Bay, a
-## mount's before and after as two bars on one scale (#1385). The selected item gets a
+## console for the wall billboard (#1827). The selected item gets a
 ## frame in the selected colour, so the choice is a shape, not only a colour.
 ##
 ## It draws the hub text's `drawing()` data and nothing else: it reads no
@@ -15,16 +14,14 @@ extends Node3D
 ##
 ## Each item is made once for what it shows and kept (`HubKept`, #1537): a
 ## stick step shows the kept card, bar or tile for the new selection and
-## hides the old, so it costs no frame. What goes inside an item, a bar strip,
-## a pair or a tile, is drawn by `HubBoardStrips` (#2192).
+## hides the old, so it costs no frame. What goes inside an item, a bar strip
+## or a tile, is drawn by `HubBoardStrips` (#2192).
 
 const NODE_NAME: String = "BoardView"
 ## The item types the drawing names (the hub text's; `xr/` names no meta class).
 ## A crew role's figure (#1557).
 const FIGURE: String = "figure"
 const BAR: String = "bar"
-## A mount's before and after on the Fitting Bay (#1385).
-const PAIR: String = "pair"
 ## A Parts Locker component: its icon and count (#1413).
 const PART: String = "part"
 ## A tile of words, a colour or both: the Co-op station's player slots and
@@ -45,12 +42,9 @@ const TICK_HEIGHT: float = HubBoardStrips.TICK_HEIGHT
 var items: Dictionary[String, Node3D] = {}
 ## The item framed as selected, or "".
 var selected_item: String = ""
-## Bar item id to its drawn fill and stock mark, as fractions of its length;
-## a pair's fill is its after bar's.
+## Bar item id to its drawn fill and stock mark, as fractions of its length.
 var fills: Dictionary[String, float] = {}
 var marks: Dictionary[String, float] = {}
-## Pair item id to its before bar's fill.
-var befores: Dictionary[String, float] = {}
 ## A Parts Locker tile's size in metres, for the aim (#1771); zero without tiles.
 var tile_size_m: Vector2 = Vector2.ZERO
 
@@ -109,8 +103,6 @@ func _make_item(item: Dictionary, drawing: Dictionary, width: float) -> Node3D:
 				_layers)
 		BAR:
 			_strips.bar(spot, item, drawing, width)
-		PAIR:
-			_strips.pair(spot, item, drawing, width)
 		PART:
 			_strips.part(spot, item, drawing, width / float(item["columns"]))
 		TILE:
@@ -125,11 +117,6 @@ func _note(item: Dictionary) -> void:
 		BAR:
 			fills[id] = float(item["fill"])
 			marks[id] = float(item["mark"])
-		PAIR:
-			befores[id] = float(item["before"])
-			fills[id] = float(item["after"])
-			if float(item["mark"]) >= 0.0:
-				marks[id] = float(item["mark"])
 
 
 ## Pointing picks nothing on a board; the stick chooses.
@@ -165,6 +152,5 @@ func _begin() -> void:
 	items.clear()
 	fills.clear()
 	marks.clear()
-	befores.clear()
 	tile_size_m = Vector2.ZERO
 	selected_item = ""

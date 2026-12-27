@@ -5,8 +5,8 @@ extends RefCounted
 ## station's place and from the edge of the reach in front, left and right
 ## (`hub_station_sight_spots.gd`), no piece of the hull, under each preset's
 ## canopy, and no gun or part that can stand in a slot is inside the station's
-## screen or card, or between them and the eye. `test_hub_fit_bay_sight.gd`
-## judges the ship from the Fitting Bay's own place only, and
+## screen or card, or between them and the eye. The Fitting Bay has no screen
+## (#3089): `test_hub_fit_bay_sight.gd` judges the ship before its dialog, and
 ## `test_hub_station_sight.gd` the room and the stations' own parts.
 ##
 ## The screen is judged on its whole way forward: it grows round a point seen
@@ -18,11 +18,13 @@ const SPOTS: GDScript = preload("res://tests/hub_station_sight_spots.gd")
 const PLACES_TEST: GDScript = preload("res://tests/test_hub_places.gd")
 const STATIONS_TEST: GDScript = preload("res://tests/test_hub_stations.gd")
 const WALKING_PRESETS: Array[int] = [2, 3, 4]
-const GUN: String = "primary[0]: pulse_cannon"
-## A middle for that gun between the Fitting Bay's screen and the edge of the
-## reach on the pilot's left: in front of the screen from there only, not from
-## the bay's own place or its other edges.
-const GUN_LEFT: Vector3 = Vector3(2.25, -0.35, -3.8)
+## A small piece of the ship to put in the way.
+const PIECE: String = "utility[0]: mine_scanner"
+## A middle for it just before the Workbench's screen, and one between that
+## screen and the edge of the reach on the pilot's left: in front of the screen
+## from there only, not from the place itself or its other edges.
+const BEFORE_SCREEN: Vector3 = Vector3(2.9, -0.52, -0.9)
+const LEFT_ONLY: Vector3 = Vector3(2.52, -0.28, -1.24)
 
 
 ## The ship's pieces in room space: "hull, preset n" under each walking preset's
@@ -45,15 +47,13 @@ static func _middle(triangles: PackedVector3Array) -> Vector3:
 
 ## What of the ship is in the way at the stations with a screen, each as
 ## "station, where the eye stood: piece, sheet", once however far forward the
-## screen is; `place` replaces fields of the Fitting Bay's shipped place, and
-## the middle of each piece named in `moved` is put there, in room space, first.
-static func _in_the_way(place: Dictionary = {}, moved: Dictionary[String, Vector3] = {}) -> Array[String]:
+## screen is; the middle of each piece named in `moved` is put there, in room
+## space, first.
+static func _in_the_way(moved: Dictionary[String, Vector3] = {}) -> Array[String]:
 	var opened: Array = PLACES_TEST._open_placed()
 	var room: HubRoom = opened[0]
 	var stations: HubStations = opened[1]
 	var hop: HubHop = opened[2]
-	(hop.places.places[hop.places.index_of(HubFitBay.STATION)] as Dictionary).merge(place, true)
-	hop.places.place_stations(room)
 	var pieces: Dictionary[String, PackedVector3Array] = _ship(room, stations.hub as HubText)
 	var found: Array[String] = []
 	for id: String in pieces:
@@ -62,7 +62,7 @@ static func _in_the_way(place: Dictionary = {}, moved: Dictionary[String, Vector
 		elif moved.has(id):
 			pieces[id] = Transform3D(Basis.IDENTITY, moved[id] - _middle(pieces[id])) * pieces[id]
 	for id: String in stations.ids:
-		if stations.screen(id) != null:  # The launch station's screen is the hangar door's wall (#2753).
+		if stations.screen(id) != null:  # The launch station's is the hangar door's wall (#2753), the bay's the ship (#3089).
 			STATIONS_TEST._use(stations, id)
 			hop.open_at(id)
 			_judge(id, stations, room, SPOTS.eyes(hop, WALKING_PRESETS[0]), pieces, found)
@@ -94,18 +94,18 @@ func test_nothing_of_the_ship_is_in_front_of_a_station_in_use_from_a_walking_pil
 	return "" if found.is_empty() else "%d in the way: %s" % [found.size(), found.slice(0, 4)]
 
 
-func test_the_bay_where_it_stood_is_found_behind_primary_ones_gun_from_every_spot() -> String:
-	var found: Array[String] = _in_the_way(FIT_BAY.BEFORE)
+func test_a_piece_before_the_workbenchs_screen_is_found_from_every_spot() -> String:
+	var found: Array[String] = _in_the_way({PIECE: BEFORE_SCREEN})
 	for where: String in [SPOTS.AT_SPOT, "front ", "left ", "right "]:
 		var seen: bool = found.any(func(problem: String) -> bool:
-			return problem.begins_with("%s, %s" % [HubFitBay.STATION, where]) and problem.ends_with(": %s, %s" % [GUN, SIGHT.SCREEN]))
+			return problem.begins_with("%s, %s" % [HubCraftTree.STATION, where]) and problem.ends_with(": %s, %s" % [PIECE, SIGHT.SCREEN]))
 		if not seen:
-			return "from \"%s\" the gun was not found in front of the screen: %s" % [where, found]
+			return "from \"%s\" the piece was not found in front of the screen: %s" % [where, found]
 	return ""
 
 
-func test_a_gun_seen_only_from_the_left_spot_is_found_there_and_nowhere_else() -> String:
-	var found: Array[String] = _in_the_way({}, {GUN: GUN_LEFT})
+func test_a_piece_seen_only_from_the_left_spot_is_found_there_and_nowhere_else() -> String:
+	var found: Array[String] = _in_the_way({PIECE: LEFT_ONLY})
 	var others: Array[String] = found.filter(func(problem: String) -> bool:
-		return not problem.begins_with("%s, left " % HubFitBay.STATION) or not problem.contains(": %s, " % GUN))
-	return "" if not found.is_empty() and others.is_empty() else "the gun at %s gave %s" % [GUN_LEFT, found]
+		return not problem.begins_with("%s, left " % HubCraftTree.STATION) or not problem.contains(": %s, " % PIECE))
+	return "" if not found.is_empty() and others.is_empty() else "the piece at %s gave %s" % [LEFT_ONLY, found]

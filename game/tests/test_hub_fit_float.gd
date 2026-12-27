@@ -2,15 +2,15 @@ extends RefCounted
 
 ## What fits the pin chosen, floating at it on the cradle ship (#3039, CRF-4,
 ## CRW-2, PLT-5, ARC-3, MP-2), through the real `HubStations` and `HubRoom`: at
-## every pin each choice shows as a model in front of the ship, clear of the card,
-## of the hull and of the other choices, the aim from the bay's place picks it,
+## every pin each choice shows as a model in front of the ship, clear of the hull
+## and of the other choices, the aim from the bay's place picks it,
 ## and A fits it; the other pins are gone meanwhile. What the choices are is
-## `test_hub_fit_options.gd`'s.
+## `test_hub_fit_options.gd`'s, the dialog over the pin `test_hub_fit_dialog.gd`'s.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 const Sight: GDScript = preload("res://tests/test_hub_fit_bay_sight.gd")
 const Bay: GDScript = preload("res://tests/test_hub_fit_bay.gd")
-const View: GDScript = preload("res://tests/test_hub_fitting_view.gd")
+const View: GDScript = preload("res://tests/test_hub_fit_dialog.gd")
 
 
 ## Chooses the pin of `slot` with the bay in use; false when it was not.
@@ -27,7 +27,7 @@ static func _eye(stations: HubStations) -> Vector3:
 
 
 func test_at_every_pin_each_choice_is_seen_and_picked_from_the_bays_place() -> String:
-	var opened: Array = Sight._at_the_bay()  # The card where the places put it, fully forward.
+	var opened: Array = Sight._at_the_bay()
 	var room: HubRoom = opened[0]
 	var stations: HubStations = opened[1]
 	var hub: HubText = stations.hub as HubText
@@ -46,7 +46,6 @@ func test_at_every_pin_each_choice_is_seen_and_picked_from_the_bays_place() -> S
 		var choices: HubFitFloat = HubFitFloat.of(room)
 		if choices.spots.size() != (hub.fit_options()["options"] as Array).size() or choices.spots.is_empty():
 			problem = "%s floats %s for %s" % [slot["slot"], choices.spots.keys(), hub.fit_options()["options"]]
-		var sheets: Dictionary[String, PackedVector3Array] = Sight._sheets(stations, room)
 		for key: String in choices.spots:
 			var at: Vector3 = choices.at(key, room)
 			var named: String = "%s at %s" % [key, slot["slot"]]
@@ -59,10 +58,6 @@ func test_at_every_pin_each_choice_is_seen_and_picked_from_the_bays_place() -> S
 				problem = "the hull hides %s" % named
 			elif choices.pick(eye, at - eye, room) != key:
 				problem = "the aim at %s picks \"%s\"" % [named, choices.pick(eye, at - eye, room)]
-			for sheet: String in sheets:
-				for down: float in [-HubFitFloat.SIZE_M * 0.5, 0.0, HubFitFloat.NAME_DROP_M + 0.02]:
-					if problem == "" and Sight._behind(eye, eye + (at + Vector3.DOWN * down - eye) * 4.0, sheets[sheet]):
-						problem = "%s and its name are over the %s" % [named, sheet]
 			for other: String in choices.spots:
 				if problem == "" and other != key and choices.at(other, room).distance_to(at) < HubFitFloat.SIZE_M * 1.1:
 					problem = "%s touches %s" % [named, other]
@@ -110,18 +105,19 @@ func test_pointing_at_a_choice_rings_and_names_it_and_a_puts_it_on_the_ship() ->
 	return problem
 
 
-## Rows stand over a pin below the eye and under one above it, never lower than the card allows.
-func test_the_rows_keep_off_the_pin_and_over_the_card() -> String:
+## Rows stand under the pin, the first one nearest it, all at one distance.
+func test_the_rows_stand_under_the_pin() -> String:
 	for pitch: float in [-18.0, -6.0, 1.0, 12.0]:
 		var pin: Vector3 = Basis(Vector3.RIGHT, deg_to_rad(pitch)) * Vector3(0.0, 0.0, -2.5)
 		var seen: Array[float] = []
 		for index: int in 8:
 			var at: Vector3 = HubFitFloat.place(index, 8, Vector3.ZERO, pin, 1.0).origin
 			seen.append(rad_to_deg(asin(at.normalized().y)))
+			var beside: Vector3 = HubFitFloat.place(index ^ 1, 8, Vector3.ZERO, pin, 1.0).origin
+			if beside.distance_to(at) < HubFitFloat.SIZE_M * 1.3:
+				return "at %.0f degrees choice %d stands %.3f m from the next" % [pitch, index, beside.distance_to(at)]
 			if absf(at.length() - HubFitFloat.AHEAD_M) > 0.001:
 				return "choice %d stands %.2f m away" % [index, at.length()]
-		if not is_equal_approx(snappedf(seen[0] - seen[4], 0.01), HubFitFloat.STEP_DEG.y):
-			return "for a pin at %.0f degrees the rows stand at %.1f and %.1f" % [pitch, seen[0], seen[4]]
-		if seen[4] < HubFitFloat.LOWEST_DEG - 0.01 or absf(seen[4] - pitch) < 5.0 and absf(seen[0] - pitch) < 5.0:
+		if absf(pitch - seen[0] - HubFitFloat.FIRST_DEG) > 0.1 or absf(seen[0] - seen[4] - HubFitFloat.STEP_DEG.y) > 0.1:
 			return "for a pin at %.0f degrees the rows stand at %.1f and %.1f" % [pitch, seen[0], seen[4]]
 	return ""

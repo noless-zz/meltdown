@@ -1,34 +1,29 @@
 extends RefCounted
 
-## Nothing fitted on the cradle ship stands in front of the Fitting Bay in use
-## (#2777, CRW-2, CRF-4, DEV-7): from the pilot's eye at the bay's place, on
-## every comfort preset's canopy, no drawn piece of the ship is inside the
-## station's screen (its title is on it) or its card, or between them and the
-## eye, whichever gun or part each slot holds. The gun in Primary 1 covered
-## the title while the bay stood beside the wing. Every mark on the ship is
-## still seen past the hull and the screen, and the aim there picks it.
+## Nothing of the cradle ship stands in front of the dialog over its pins
+## (#2777, #3089, CRW-2, CRF-4, DEV-7): from the pilot's eye at the bay's place,
+## with every pin picked and chosen in turn, no drawn piece of the ship, under
+## every comfort preset's canopy, is between the dialog and the eye, whichever
+## gun or part each slot holds. Every mark on the ship is still seen past the
+## hull and the dialog, and the aim there picks it.
 ##
 ## The ship is judged triangle by triangle, as the room's pieces are in
-## `test_hub_station_sight.gd`, with the screen fully grown: at rest it and
-## its card are smaller round the same point, inside the same view.
+## `test_hub_station_sight.gd`; a piece whose every corner is farther from the
+## eye than the dialog cannot be in front of it and is passed over.
 
 const SIGHT: GDScript = preload("res://tests/test_hub_station_sight.gd")
 const PLACES_TEST: GDScript = preload("res://tests/test_hub_places.gd")
 const STATIONS_TEST: GDScript = preload("res://tests/test_hub_stations.gd")
 const PRESETS: Array[int] = [1, 2, 3, 4]
-## Where the bay stood when Primary 1's gun hung in front of its screen.
-const BEFORE: Dictionary = {"spot": Vector2(2.4, -3.3), "facing_deg": 90.0, "console": Vector2(1.6, -3.3)}
 ## Points of a mark's rim looked at, beside its middle.
 const RIM: int = 8
 
 
-## [room, stations, hop] with the bay in use, its screen fully forward; `place`
-## replaces the shipped place's fields.
-static func _at_the_bay(place: Dictionary = {}) -> Array:
+## [room, stations, hop] with the bay in use and the pilot at its place.
+static func _at_the_bay() -> Array:
 	var opened: Array = PLACES_TEST._open_placed()
 	var room: HubRoom = opened[0]
 	var hop: HubHop = opened[2]
-	(hop.places.places[hop.places.index_of(HubFitBay.STATION)] as Dictionary).merge(place, true)
 	hop.places.place_stations(room)
 	STATIONS_TEST._use(opened[1], HubFitBay.STATION)
 	hop.open_at(HubFitBay.STATION)
@@ -84,36 +79,83 @@ static func _fitted(room: HubRoom, hub: HubText) -> Dictionary[String, PackedVec
 
 
 ## The corners of the screen and the card of station `id` in room space.
-static func _sheets(stations: HubStations, room: HubRoom,
-		id: String = HubFitBay.STATION) -> Dictionary[String, PackedVector3Array]:
+static func _sheets(stations: HubStations, room: HubRoom, id: String) -> Dictionary[String, PackedVector3Array]:
 	var screen: HubStationScreen = stations.screen(id)
 	var box: Vector2 = Vector2(HubRoomParts.SCREEN_SIZE_M.x, HubRoomParts.SCREEN_SIZE_M.y)
 	return {SIGHT.SCREEN: SIGHT._corners(screen, room, Rect2(-box * 0.5, box)),
 		SIGHT.CARD: SIGHT._corners(screen, room, HubStationTemplate.panel_rect(HubStationTemplate.load_file()))}
 
 
-## What of the ship stands before the bay's screen or card, each as
-## "preset n: piece, sheet", with the bay at `place` (the shipped one for {}).
-static func _in_the_way(place: Dictionary = {}) -> Array[String]:
-	var opened: Array = _at_the_bay(place)
+## The corners of the dialog's plate in room space.
+static func _plate(stations: HubStations, room: HubRoom) -> PackedVector3Array:
+	var lay: HubFitDialogLay = stations.dialog().lay
+	var at: Transform3D = HubScreenMeasure.in_space_of(lay, room)
+	var half: Vector2 = lay.size_m * 0.5
+	var corners: PackedVector3Array = PackedVector3Array()
+	for corner: Vector2 in [-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]:
+		corners.append(at * Vector3(corner.x, corner.y, 0.0))
+	return corners
+
+
+## The dialog's plate with each slot picked, and with it chosen, by "slot: picked" or "slot: chosen".
+static func _plates(stations: HubStations, room: HubRoom) -> Dictionary[String, PackedVector3Array]:
+	var hub: HubText = stations.hub as HubText
+	var plates: Dictionary[String, PackedVector3Array] = {}
+	for slot: Dictionary in hub.model.fit_slots():
+		hub.point_mount(slot["slot"])
+		stations.redraw()
+		plates["%s: picked" % slot["slot"]] = _plate(stations, room)
+		hub.press()
+		stations.redraw()
+		if hub.fit_slot == slot["slot"]:
+			plates["%s: chosen" % slot["slot"]] = _plate(stations, room)
+			hub.back()
+	stations.redraw()
+	return plates
+
+
+## What of the ship stands before the dialog, each as "piece, slot: picked or
+## chosen"; the piece named in `moved` is first put with its first corner at the
+## point given.
+static func _in_the_way(moved: Dictionary[String, Vector3] = {}) -> Array[String]:
+	var opened: Array = _at_the_bay()
 	var room: HubRoom = opened[0]
 	var stations: HubStations = opened[1]
 	var eye: Vector3 = (opened[2] as HubHop).eye().origin
-	var sheets: Dictionary[String, PackedVector3Array] = _sheets(stations, room)
-	var found: Array[String] = []
-	var fitted: Dictionary[String, PackedVector3Array] = _fitted(room, stations.hub as HubText)
-	for number: int in PRESETS:
-		# Only the canopy differs between presets; what is fitted is the same.
+	var pieces: Dictionary[String, PackedVector3Array] = _fitted(room, stations.hub as HubText)
+	for number: int in PRESETS:  # Only the canopy differs between presets; what is fitted is the same.
 		HubRoomShip.follow(room.ship(), ComfortPresetFiles.load_number(number).cockpit_file, HubRoom.LAYER_BIT)
-		var pieces: Dictionary[String, PackedVector3Array] = {"hull": _drawn(room.ship(), room, HubShipMounts.of(room))}
-		if number == PRESETS[0]:
-			pieces.merge(fitted)
-		for id: String in pieces:
-			for sheet: String in sheets:
-				if pieces[id].is_empty() or SIGHT._crosses(pieces[id], eye, sheets[sheet]):
-					found.append("preset %d: %s, %s" % [number, id if not pieces[id].is_empty() else id + " draws nothing", sheet])
+		pieces["hull, preset %d" % number] = _drawn(room.ship(), room, HubShipMounts.of(room))
+	var plates: Dictionary[String, PackedVector3Array] = _plates(stations, room)
+	var found: Array[String] = []
+	for id: String in pieces:
+		if pieces[id].is_empty():
+			found.append("%s draws nothing" % id)
+			continue
+		if moved.has(id):
+			pieces[id] = Transform3D(Basis.IDENTITY, moved[id] - pieces[id][0]) * pieces[id]
+		var near: float = _nearest(pieces[id], eye)
+		for plate: String in plates:
+			if not id.ends_with(": mark") and near < _farthest(plates[plate], eye) and SIGHT._crosses(pieces[id], eye, plates[plate]):
+				found.append("%s, %s" % [id, plate])
 	room.free()
 	return found
+
+
+## The least distance from `eye` that a triangle of `triangles` can have.
+static func _nearest(triangles: PackedVector3Array, eye: Vector3) -> float:
+	var least: float = INF
+	for i: int in range(0, triangles.size(), 3):
+		var reach: float = maxf(triangles[i].distance_to(triangles[i + 1]), triangles[i].distance_to(triangles[i + 2]))
+		least = minf(least, eye.distance_to(triangles[i]) - reach)
+	return least
+
+
+static func _farthest(corners: PackedVector3Array, eye: Vector3) -> float:
+	var most: float = 0.0
+	for corner: Vector3 in corners:
+		most = maxf(most, eye.distance_to(corner))
+	return most
 
 
 ## Whether the straight line from `eye` to `at` meets the sheet `corners`.
@@ -122,20 +164,22 @@ static func _behind(eye: Vector3, at: Vector3, corners: PackedVector3Array) -> b
 		or Geometry3D.segment_intersects_triangle(eye, at, corners[0], corners[2], corners[3]) != null
 
 
-func test_nothing_of_the_ship_is_in_front_of_the_bays_screen_or_card() -> String:
+func test_nothing_of_the_ship_is_in_front_of_the_dialog() -> String:
 	var found: Array[String] = _in_the_way()
 	return "" if found.is_empty() else "%d in the way: %s" % [found.size(), found.slice(0, 4)]
 
 
-func test_the_bay_where_it_stood_is_found_behind_primary_ones_guns() -> String:
-	var found: Array[String] = _in_the_way(BEFORE)
-	for gun: String in ["pulse_cannon", "needle_gun"]:
-		if not found.has("preset 1: primary[0]: %s, %s" % [gun, SIGHT.SCREEN]):
-			return "from %s the %s was not found in front of the screen: %s" % [BEFORE["spot"], gun, found]
-	return ""
+func test_a_gun_put_before_the_dialog_is_found() -> String:
+	var opened: Array = _at_the_bay()
+	var eye: Vector3 = (opened[2] as HubHop).eye().origin
+	var plate: PackedVector3Array = _plates(opened[1], opened[0])["hull: picked"]
+	(opened[0] as HubRoom).free()
+	var gun: String = "primary[0]: pulse_cannon"
+	var found: Array[String] = _in_the_way({gun: eye.lerp((plate[0] + plate[2]) * 0.5, 0.6)})
+	return "" if found.has("%s, hull: picked" % gun) else "the gun before the dialog was not found: %s" % [found]
 
 
-func test_every_mark_is_seen_past_the_hull_and_the_screen_and_picked_from_the_place() -> String:
+func test_every_mark_is_seen_past_the_hull_and_the_dialog_and_picked_from_the_place() -> String:
 	var opened: Array = _at_the_bay()
 	var room: HubRoom = opened[0]
 	var stations: HubStations = opened[1]
@@ -143,7 +187,7 @@ func test_every_mark_is_seen_past_the_hull_and_the_screen_and_picked_from_the_pl
 	var mounts: HubShipMounts = HubShipMounts.of(room)
 	var to_ship: Transform3D = HubScreenMeasure.in_space_of(mounts, room).affine_inverse()
 	var radius: float = float(ShipLook.load_file().mounts()["mark_m"]) * 0.5
-	var sheets: Dictionary[String, PackedVector3Array] = _sheets(stations, room)
+	var plates: Dictionary[String, PackedVector3Array] = _plates(stations, room)
 	var listed: Array = stations.hub.call("ship_mounts")["mounts"]
 	var problem: String = "the bay lists no slots" if listed.is_empty() else ""
 	for mount: Dictionary in listed:
@@ -162,9 +206,9 @@ func test_every_mark_is_seen_past_the_hull_and_the_screen_and_picked_from_the_pl
 		var rim_m: float = radius * to_ship.affine_inverse().basis.get_scale().x * HubShipMounts.SELECTED_GROW
 		for i: int in RIM + 1:
 			var off: Vector3 = Vector3.ZERO if i == RIM else Vector3(cos(TAU * i / RIM), sin(TAU * i / RIM), 0.0) * rim_m
-			for sheet: String in sheets:
-				if problem == "" and _behind(eye, at + across * off, sheets[sheet]):
-					problem = "the %s hides %s's mark" % [sheet, slot]
+			for plate: String in plates:
+				if problem == "" and plate.ends_with(": picked") and _behind(eye, at + across * off, plates[plate]):
+					problem = "the dialog of %s hides %s's mark" % [plate, slot]
 	room.free()
 	return problem
 

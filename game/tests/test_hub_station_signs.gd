@@ -66,7 +66,7 @@ func test_the_open_station_is_named_once() -> String:
 		if stations.signs.sign_of(id).visible:
 			result = "the sign over %s shows while its panel, which names it, is open" % id
 			break
-		if not stations.texts().has(stations._labels[id]):
+		if id != HubFitBay.STATION and not stations.texts().has(stations._labels[id]):  # The bay's dialog names the pin (#3089).
 			result = "the open panel of %s does not say its name: %s" % [id, stations.texts()]
 			break
 	Stations._free(stations)

@@ -160,11 +160,7 @@ static func station(spec: HubRoomSpec, data: Dictionary, looks: Dictionary, laye
 	if to_eye.length() > 0.001:
 		node.basis = Basis.looking_at(-to_eye)  # Its back to the eye, so +z faces the pilot.
 	var screen_basis: Basis = Basis(Vector3.RIGHT, deg_to_rad(-35.0))  # Tilted up towards a seated eye.
-	if is_free(data):  # Where its card floats, with nothing drawn there until it is used.
-		var card: Node3D = Node3D.new()
-		card.name = "Screen"
-		card.transform = Transform3D(screen_basis, Vector3.ZERO)
-		node.add_child(card)
+	if is_free(data):  # Only its sign stands here (#3089).
 		node.add_child(sign_label(data, layers))
 		return node
 	node.add_child(part("Screen", "box", SCREEN_SIZE_M, Transform3D(screen_basis, Vector3.ZERO),
@@ -181,7 +177,7 @@ static func station(spec: HubRoomSpec, data: Dictionary, looks: Dictionary, laye
 
 ## Whether station `data` (a row of `HubRoomSpec.stations`) has no console: its
 ## work is on something else in the room, as the Fitting Bay's is on the ship
-## (#3039), and only its card floats at its point.
+## (#3039, #3089), and only its sign stands at its point.
 static func is_free(data: Dictionary) -> bool:
 	return bool(data.get("free", false))
 

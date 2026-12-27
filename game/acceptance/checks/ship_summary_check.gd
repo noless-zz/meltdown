@@ -11,19 +11,18 @@ extends RefCounted
 ## profile and fitting in scratch files, and its arrival fade is waited out
 ## (`hub_room_check.gd`, #1425). Scripted stick and A presses build the
 ## engine upgrade the profile's bank pays for, then take the Fitting Bay into
-## use: its screen must show the summary at stock; with the engine slot chosen
-## on the ship (#1366) and the stick on the mount row (not yet pressed) the screen must show each attribute the part changes
-## as before and after; once mounted the summary must read the new value
+## use: the ship's dialog must show the summary at stock; with the
+## engine slot chosen (#1366) and the stick on the mount row (not yet pressed) it
+## must show each attribute the part changes as before and after; once mounted the summary must read the new value
 ## against stock and the fitting file hold the part; the strip row must then
 ## empty the saved fitting and bring the summary back to stock. Whether the
 ## rows read well stays human-checked in the headset.
 ##
-## With the hub file's bars (#1385) the summary row must draw the summary's
-## bars in place of the ship, and the mount row one pair of bars, before and
-## after, per attribute the part changes, its words beside them. Each is
-## photographed after a few drawn frames (#2717): the screen, its title and the
-## mounted part's card must not be one flat colour in a picture
-## (`AcceptanceStationShot`); a headless display takes and judges none.
+## All of it is said by the dialog on the cradle ship (#3089): a summary row over
+## the ship, the mount row over the engine's pin with the number now and then.
+## Each is photographed after a few drawn frames (#2717): the dialog's plate and
+## words must not be one flat colour in a picture (`AcceptanceStationShot`); a
+## headless display takes and judges none.
 
 const CHECK: String = "ship_summary"
 const PROFILE_FILE: String = "user://meltdown_acceptance_ship_summary_profile.json"
@@ -72,12 +71,6 @@ static func _summary(base: AcceptanceDrawnBase) -> String:
 	if not _scroll_to(main, hub, {}, stock):
 		return "the Fitting Bay never shows \"%s\": %s" % [stock, hub.text.lines()]
 	measurements["stock"] = stock
-	if not HubFitBoard.shows(model):
-		return ""
-	var board: HubBoardView = _board(hub)
-	if board == null or not board.visible or board.fills.is_empty() or board.marks.size() != board.fills.size():
-		return "the summary row draws no bars against stock"
-	measurements["summary_bars"] = board.fills.size()
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
 	return ""
 
@@ -93,14 +86,12 @@ static func _offer(base: AcceptanceDrawnBase) -> String:
 	base.measured["changed"] = changes[0]["stat"]
 	base.measured["before_after"] = before_after
 	var slot_row: Dictionary = {"action": HubFitBay.ACTION_SLOT, "slot": SLOT}
-	if not Helper.press_in_station(main, hub, slot_row) or not _scroll_to(main, hub, mount, before_after):
+	var then: String = HubSummaryRows.number(changes[0]["after"])
+	if not Helper.press_in_station(main, hub, slot_row) or not _scroll_to(main, hub, mount, then):
 		return "with the mount row selected the screen does not show \"%s\": %s" % [before_after, hub.stations.texts()]
-	if not HubFitBoard.shows(model):
-		return ""
-	var board: HubBoardView = _board(hub)
-	if board.befores.size() != changes.size() or board.befores.size() != board.fills.size():
-		return "the mount draws %s for %d changes" % [board.items.keys(), changes.size()]
-	base.measured["before_after_pairs"] = board.befores.size()
+	if hub.stations.dialog().lay.marked.size() != changes.size():
+		return "the dialog compares %d numbers for %d changes" % [hub.stations.dialog().lay.marked.size(), changes.size()]
+	base.measured["compared"] = changes.size()
 	hub.stations.advance(HubStations.SETTLE_SECONDS)
 	return ""
 
@@ -125,22 +116,14 @@ static func _fit_and_strip(base: AcceptanceDrawnBase) -> String:
 	if not FittingStore.new(FITTING_FILE).load_fitting().is_empty() or _value_line(model, stat) != stock:
 		return "after the strip the fitting is %s and the summary reads \"%s\"" % [
 			FittingStore.new(FITTING_FILE).load_fitting().to_json(), _value_line(model, stat)]
-	var drawn: String = "; %d summary bars, %d before and after pairs" % [base.measured["summary_bars"],
-		base.measured["before_after_pairs"]] if base.measured.has("summary_bars") else ""
-	base.summary = "summary read \"%s\", mount showed \"%s\", then \"%s\", strip went back to stock%s" % [
-		stock, base.measured["before_after"], fitted, drawn]
+	base.summary = "summary read \"%s\", mount showed \"%s\" by %d numbers, then \"%s\", strip went back to stock" % [
+		stock, base.measured["before_after"], base.measured["compared"], fitted]
 	return ""
 
 
-## Photographs the bay's screen as `what`; the problem with the picture, or "".
-## The summary row selects no item, so no card stands under it.
+## Photographs the dialog as `what`; the problem with the picture, or "".
 static func _shoot(base: AcceptanceDrawnBase, what: String) -> String:
-	return AcceptanceStationShot.shoot(base, CHECK, "%s_%s.png" % [CHECK, what], HubFitBay.STATION, what, what != SUMMARY)
-
-
-## The bay's bars, or null on the flat panel.
-static func _board(hub: HubWiring) -> HubBoardView:
-	return hub.stations.view(HubFitBay.STATION).board if hub.stations != null else null
+	return AcceptanceStationShot.shoot_dialog(base, CHECK, "%s_%s.png" % [CHECK, what], what)
 
 
 ## The first engine upgrade the profile can build now, or "".
@@ -178,13 +161,6 @@ static func _scroll_to(main: Node, hub: HubWiring, want: Dictionary, line: Strin
 	return false
 
 
-## Whether the station's screen shows `line`, plain or as the marked selected
-## row (picking a slot on the bay's ship leaves room for one row, #1366), or
-## beside a bar the bay draws (#1385).
+## Whether the dialog says `line`, alone or with the change after it.
 static func _shows(hub: HubWiring, line: String) -> bool:
-	var texts: Array[String] = hub.stations.texts()
-	var view: HubFittingView = hub.stations.view(HubFitBay.STATION)
-	if view != null and view.board.visible:
-		for id: String in view.board.items:
-			texts.append_array(view.board.item_texts(id))
-	return texts.has(line) or texts.has(str(HubPanelLook.load_file()["mark_text"]) + line)
+	return hub.stations.texts().any(func(text: String) -> bool: return text == line or text.begins_with(line + " ("))

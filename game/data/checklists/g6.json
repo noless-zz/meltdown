@@ -71,13 +71,13 @@
 				},
 				{
 					"id": "station_cards",
-					"do": "Read Workbench, Fitting, Parts Locker, Crew and the Logbook billboard, then look at the miners.",
+					"do": "Read Workbench, Parts Locker, Crew and the Logbook billboard, then look at the miners.",
 					"look_for": "One layout everywhere: big picture, short caption, item card in one place; Crew as figures with role icons, its rank counts read from the station; Logbook as gauges. Miners' jobs told by uniform and badge.",
 					"remarks": ["unclear", "too small", "looks wrong", "broken"]
 				},
 				{
 					"id": "station_screens",
-					"do": "Take Crew, Workbench, Fitting Bay and Co-op into use; on presets 2 to 4, the Workbench also from a step to its left.",
+					"do": "Take Crew, Workbench and Co-op into use; on presets 2 to 4, the Workbench also from a step to its left.",
 					"look_for": "No line, edge or bench end crosses a screen's lower rows, also as it comes forward; the pedestals look like they hold the screens; the bench still reads as one.",
 					"remarks": ["unclear", "looks wrong", "broken"]
 				},
@@ -121,7 +121,7 @@
 				{
 					"id": "fitting_on_ship",
 					"do": "At the ship, use Fitting: pull the trigger on a pin, then on what floats there. Try the far side and the middle pins too. B goes back.",
-					"look_for": "Every pin is easy to hit; what fits floats as models easy to tell apart and point at; the card says what one changes; each part looks different on the ship.",
+					"look_for": "Every pin is easy to hit; what fits floats as models easy to tell apart and point at; the dialog over the pin compares it with what is fitted; each part looks different on the ship.",
 					"action": {"station": "fit"}
 				},
 				{

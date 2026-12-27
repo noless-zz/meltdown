@@ -1,8 +1,8 @@
 class_name HubBoardStrips
 extends RefCounted
 
-## The shapes inside one `HubBoardView` item (#1368, #1385, #1413): a bar strip,
-## a Fitting Bay pair, a Parts Locker tile, and the backs, frames, icons and
+## The shapes inside one `HubBoardView` item (#1368, #1413): a bar strip,
+## a Parts Locker tile, and the backs, frames, icons and
 ## words they are made of. Separate from `HubBoardView` (#2192) so the view keeps
 ## only what it shows and keeps, and stays under the file limit as the station
 ## screens grow; moved unchanged, so the nodes and their names are the same.
@@ -47,34 +47,6 @@ func bar(spot: Node3D, item: Dictionary, drawing: Dictionary, width: float) -> v
 	_text(spot, item["figure"], Vector2(start + length + GAP_M, 0.0), HORIZONTAL_ALIGNMENT_LEFT, item["selected"])
 
 
-## Two bars on one scale, the before over the after, one stock tick across
-## both, so the change is seen as a difference in length (#1385). The words
-## ("Speed 20 to 22") stand on their own line above the bars: since the list
-## keeps to the station template's picture side (#1669) there is no room for
-## them beside the bars, which are as long as the data asks or the strip
-## allows.
-func pair(spot: Node3D, item: Dictionary, drawing: Dictionary, width: float) -> void:
-	var strip: float = float(drawing["strip_height_m"])
-	var back: float = strip * BACK_FILL
-	var icon: float = drawing["icon_size_m"]
-	var thick: float = drawing["pair_bar_height_m"]
-	_back(spot, Vector2(width, back), false)
-	var left: float = -width * 0.5 + GAP_M
-	_put_icon(spot, item["icon"], icon, Vector2(left + icon * 0.5, 0.0))
-	var start: float = left + icon + GAP_M
-	var length: float = minf(float(drawing["pair_bar_length_m"]), width * 0.5 - GAP_M - start)
-	var half: float = thick * 0.5 + FRAME_M * 0.5
-	var bars: float = -back * 0.5 + FRAME_M + half + thick * 0.5  # The middle of the two bars, at the strip's foot.
-	_draw_bar(spot, start, bars + half, length, thick, float(item["before"]), -1.0, drawing["before_color"])
-	_draw_bar(spot, start, bars - half, length, thick, float(item["after"]), -1.0, drawing["after_color"])
-	var mark: float = float(item["mark"])
-	if mark >= 0.0:
-		spot.add_child(HubFlat.box(Vector3(start + length * mark, bars, BAR_Z_M + 0.0004),
-			Vector3(FRAME_M, half * 2.0 + thick, HubIcon.THICK_M), _screen["frame_color"], _layers, "Stock"))
-	# The words' line takes the strip's top; its letters stand on the back, its ascent above.
-	_text(spot, item["figure"], Vector2(start, strip * 0.5 - _line_m() * 0.5), HORIZONTAL_ALIGNMENT_LEFT, false)
-
-
 ## A component's icon with its count beside it, framed when selected.
 func part(spot: Node3D, item: Dictionary, drawing: Dictionary, tile: float) -> void:
 	var icon: float = drawing["icon_size_m"]
@@ -114,15 +86,13 @@ func tile_font(lines: Array, font: int, width_m: float) -> int:
 	return maxi(fitted, 1)
 
 
-## A track from `start` of `length`, filled to `fill` in `color` (the text's
-## when unset), with a tick at `mark` (none below 0).
-func _draw_bar(spot: Node3D, start: float, y: float, length: float, thick: float, fill: float, mark: float,
-		color: Variant = null) -> void:
+## A track from `start` of `length`, filled to `fill`, with a tick at `mark` (none below 0).
+func _draw_bar(spot: Node3D, start: float, y: float, length: float, thick: float, fill: float, mark: float) -> void:
 	spot.add_child(HubFlat.box(Vector3(start + length * 0.5, y, BAR_Z_M), Vector3(length, thick, HubIcon.THICK_M),
 		(_screen["text_color"] as Color).darkened(0.7), _layers, "Track"))
 	if fill > 0.0:
 		spot.add_child(HubFlat.box(Vector3(start + length * fill * 0.5, y, BAR_Z_M + 0.0002),
-			Vector3(length * fill, thick, HubIcon.THICK_M), _screen["text_color"] if color == null else color, _layers, "Fill"))
+			Vector3(length * fill, thick, HubIcon.THICK_M), _screen["text_color"], _layers, "Fill"))
 	if mark >= 0.0:
 		spot.add_child(HubFlat.box(Vector3(start + length * mark, y, BAR_Z_M + 0.0004),
 			Vector3(FRAME_M, thick * TICK_HEIGHT, HubIcon.THICK_M), _screen["frame_color"], _layers, "Stock"))

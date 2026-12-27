@@ -2,14 +2,14 @@ extends RefCounted
 
 ## The m6 `fitting_look` step (#1555, CRW-2, GFX-2, DEV-1, decision record
 ## 0005): run through the acceptance runner on the real scene, the weapon floats
-## at the pin chosen and is named (#3039), and mounted, its card stands in the
-## template's card box beside the ship's numbers (#1649). The pilot's own files
+## at the pin chosen and is named (#3039), and the dialog over the pin compares it
+## with what is fitted and says it once mounted (#3089). The pilot's own files
 ## are never touched.
 
 const StationPictures: GDScript = preload("res://tests/station_picture_checks.gd")
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
 const CHECK: GDScript = preload("res://acceptance/checks/fitting_look_check.gd")
-const View: GDScript = preload("res://tests/test_hub_fitting_view.gd")
+const View: GDScript = preload("res://tests/test_hub_fit_dialog.gd")
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 ## The replay is two seconds of idle input; the runner flies one tick per frame.
 const FRAME_LIMIT: int = 5000
@@ -36,23 +36,27 @@ func test_the_check_is_registered_and_the_step_is_in_the_base_part() -> String:
 	return ""
 
 
-func test_the_check_finds_a_wrong_card_and_a_wrong_choice() -> String:
+func test_the_check_finds_a_wrong_dialog_and_a_wrong_choice() -> String:
 	var opened: Array = View._on_the_bay()
 	var hub: HubText = opened[0]
 	var stations: HubStations = opened[1]
-	var named: String = HubFitCaption.of(hub.model, "primary[0]")["name"]
-	var clean: String = CHECK.screen_problem(stations, named)
-	var misnamed: String = CHECK.screen_problem(stations, "Another Part")
-	var unchosen: String = CHECK.choices_problem(stations.room(), stations, "needle_gun", named, {})
+	var room: HubRoom = stations.room()
+	hub.point_mount("primary[0]")
+	stations.redraw()
+	var held: String = HubFitCaption.of(hub.model, "primary[0]")["name"]
+	var clean: String = CHECK.dialog_problem(room, stations, ["Primary 1", held] as Array[String])
+	var misnamed: String = CHECK.dialog_problem(room, stations, ["Primary 1", "Another Part"] as Array[String])
+	var unchosen: String = CHECK.choices_problem(room, "needle_gun", held, {})
 	Stations._press(stations, hub, {"action": HubFitBay.ACTION_SLOT, "slot": "primary[0]"})
 	var item: String = str(hub.selected()["id"])
-	named = hub.model.tree.get_upgrade(item).display_name
-	var choice: String = CHECK.choices_problem(stations.room(), stations, item, named, {})
-	var other: String = CHECK.choices_problem(stations.room(), stations, item, "Another Part", {})
+	var named: String = hub.model.tree.get_upgrade(item).display_name
+	var compared: String = CHECK.dialog_problem(room, stations, ["Primary 1", held, named] as Array[String])
+	var choice: String = CHECK.choices_problem(room, item, named, {})
+	var other: String = CHECK.choices_problem(room, item, "Another Part", {})
 	Stations._free(stations)
-	if clean != "" or misnamed == "" or unchosen == "" or choice != "" or other == "":
-		return "the check said \"%s\" of the bay, \"%s\" with another name, \"%s\" with no pin chosen, \"%s\" of a choice, \"%s\" of a misnamed one" % [
-			clean, misnamed, unchosen, choice, other]
+	if clean != "" or misnamed == "" or unchosen == "" or compared != "" or choice != "" or other == "":
+		return "the check said \"%s\" of the dialog, \"%s\" with another name, \"%s\" with no pin chosen, \"%s\" comparing, \"%s\" of a choice, \"%s\" of a misnamed one" % [
+			clean, misnamed, unchosen, compared, choice, other]
 	return ""
 
 
@@ -79,12 +83,12 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
-		if (measured.get("card", []) as Array).is_empty() or int(measured.get("bars", 0)) < 1 \
-				or int(measured.get("choices", 0)) < 1 or (measured.get("choice_card", []) as Array).is_empty() \
+		if (measured.get("dialog", []) as Array).is_empty() or (measured.get("compare", []) as Array).size() < 6 \
+				or int(measured.get("choices", 0)) < 1 \
 				or float(measured.get("target_deg", 0.0)) <= 0.0:
 			problem = "the step measured %s" % measured
 		if problem == "":
-			problem = StationPictures.headless_problem(runner.reports[0].steps[0], ["ship"] as Array[String])
+			problem = StationPictures.headless_problem(runner.reports[0].steps[0], ["compare", "ship"] as Array[String])
 	for path: String in [CHECK.PROFILE_FILE, CHECK.FITTING_FILE]:
 		if FileAccess.file_exists(path):
 			problem = "the step left %s behind" % path
