@@ -37,6 +37,7 @@ func _init() -> void:
 	material.render_priority = SHELL_PRIORITY
 	material.albedo_color = Color(0.02, 0.03, 0.05, 0.92)
 	shell.material_override = material
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shell)
 	_label = Label3D.new()
 	_label.text = TEXT

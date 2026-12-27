@@ -19,6 +19,7 @@ func _init(control: String, material: Material) -> void:
 	name = PREFIX + control
 	_material = material
 	mesh = _mesh
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Redraws the strip from `p_start` to `p_end`, `p_width` across, flat to
