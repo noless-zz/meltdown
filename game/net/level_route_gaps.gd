@@ -53,7 +53,8 @@ func points(a: int, b: int) -> Array[Vector3]:
 ## rock can fill two openings of a short box, whose gaps then end on opposite
 ## sides: an end that `clear` (from, to) lets the ship leave straight to `next`
 ## comes first, then the shorter way. Flying towards the end taken only makes
-## its way shorter still, so the ship does not turn back.
+## its way shorter still, so the ship does not turn back. Without this the ship
+## turns off beside the rock and strikes it where the opening's box bends (#3108).
 func way_out(from: Vector3, boxes: Array[int], next: Vector3, clear: Callable) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	if boxes.is_empty():

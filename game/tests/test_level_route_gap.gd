@@ -40,6 +40,25 @@ const SHORT_BOX_LEVEL: String = """{
 	"reactor": {"position": [0, 0, -50], "radius": 2, "hull": 40, "meltdown_seconds": 60},
 	"debris": [{"position": [0.0, 0.0, -10.0], "radius": 2.5, "after_seconds": 0.5}]
 }"""
+## A room of two halves set off sideways (boxes 2 and 3), as the generator lays them,
+## with a rock beside the bend: a ship out of the opening between the halves is level
+## with the rock, and a straight line on to the corridor (1) runs into it. Level
+## seeds 99, 126, 149, 170 and 193 have this place.
+const BENT_ROOM_LEVEL: String = """{
+	"boxes": [
+		{"min": [0.0, -6.0, -38.0], "max": [24.0, 6.0, -17.0]},
+		{"min": [8.0, -4.0, -20.0], "max": [16.0, 4.0, 3.0]},
+		{"min": [2.0, -5.0, 0.0], "max": [17.0, 5.0, 22.0]},
+		{"min": [-5.0, -5.0, 16.0], "max": [10.0, 5.0, 40.0]},
+		{"min": [-35.0, -5.0, 30.0], "max": [-2.0, 5.0, 40.0]}
+	],
+	"start": {"position": [12.0, 0.0, -28.0], "facing": [0.0, 0.0, 1.0]},
+	"robots": [],
+	"reactor": {"position": [-30, 0, 35], "radius": 2, "hull": 40, "meltdown_seconds": 60},
+	"debris": [{"position": [9.5, 0.0, 11.0], "radius": 2.754, "after_seconds": 0.5}]
+}"""
+## The ship passes that rock at 1.4 m; without `LevelRouteGaps.way_out` it strikes it.
+const BENT_ROOM_CLEAR_M: float = 0.5
 const START_ROOM: int = 0
 const CORRIDOR: int = 1
 const REACTOR_ROOM: int = 2
@@ -188,6 +207,20 @@ func test_one_rock_in_both_openings_of_a_short_box_does_not_turn_the_ship_back()
 	if route.gap_between(0, 1) == null or route.gap_between(1, 2) == null:
 		return "the rock should stand in both openings"
 	return _fly(level).escaped()
+
+
+func test_a_ship_in_a_gap_does_not_turn_off_into_the_rock() -> String:
+	var level: LevelDef = LevelDef.parse_json(BENT_ROOM_LEVEL)
+	if level.error != "":
+		return level.error
+	if _route(level).gap_between(2, 3) == null:
+		return "the rock should stand in the way through the bend"
+	var flight: Flight = _fly(level)
+	if flight.escaped() != "":
+		return flight.escaped()
+	if flight.closest == INF or flight.closest < BENT_ROOM_CLEAR_M:
+		return "the ship passed the rock at %.3f m; it turned off before it was clear" % flight.closest
+	return ""
 
 
 func test_the_seeds_that_hung_are_flown_to_the_exit() -> String:
