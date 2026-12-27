@@ -122,6 +122,12 @@ func test_the_module_changes_the_flight() -> String:
 		_done(runner)
 		return failed
 	var session: LocalSession = runner.main.get("session")
+	# The flight's own recording flies the module too (#3103, ARC-2).
+	var recorded: Sim = Replay.from_text(session.replay.to_text()).run()
+	if recorded == null or recorded.state_hash() != session.sim.state_hash():
+		var ended: int = session.sim.state_hash()
+		_done(runner)
+		return "the flight ended on %d, its own replay on %s" % [ended, recorded.state_hash() if recorded != null else "nothing"]
 	var assisted: Dictionary = {"hash": session.sim.state_hash(), "hits": flown["hits"]}
 	_done(runner)
 	# The plain ship's flight, shared with `fitted_flight`'s test (`m4_plain_flight.gd`, #1483).

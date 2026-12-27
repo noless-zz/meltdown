@@ -86,7 +86,7 @@ static func replay_problem(step: AcceptanceStep, source: ReplayInputSource) -> S
 	if step.replay_path == "":
 		return ""
 	if source == null:
-		var replay: Replay = Replay.load_file(step.replay_path)
+		var replay: Replay = SpawnLoader.load_replay(step.replay_path)
 		if replay.error != "":
 			return "replay %s: %s" % [step.replay_path, replay.error]
 		return "replay %s: has %d ships; only a plain replay step flies more than one" % [step.replay_path, replay.ship_count]
