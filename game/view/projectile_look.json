@@ -8,6 +8,8 @@
 	"muzzle_side_m": 0.3,
 	"muzzle_drop_m": 0.25,
 	"muzzle_forward_m": 0.6,
+	"secondary_muzzle_drop_m": 0.35,
+	"secondary_muzzle_forward_m": 0.6,
 	"converge_m": 4.0,
 	"muzzle_flash_radius_m": 0.08,
 	"muzzle_flash_s": 0.06,

@@ -8,7 +8,9 @@ extends RefCounted
 ##
 ## Bolts leave from two muzzles, low left and low right ahead of the eye
 ## (#602): `muzzle_side_m` to each side, `muzzle_drop_m` down and
-## `muzzle_forward_m` ahead, in the ship's own axes. The drawn bolt closes onto
+## `muzzle_forward_m` ahead, in the ship's own axes. Secondaries leave from the
+## middle instead (#3150), `secondary_muzzle_drop_m` down and
+## `secondary_muzzle_forward_m` ahead; there is no key for a side. The drawn bolt closes onto
 ## the simulated line, which starts at the ship's centre, within `converge_m`
 ## of flight. Flashes last `*_flash_s` seconds; 0 turns that flash off. A shot
 ## also lights the cockpit and nearby walls for `muzzle_light_s` from a short
@@ -27,6 +29,7 @@ const WEAPONS_KEY: String = "weapons"
 const KEYS: Array[String] = [
 	"bolt_length_m", "bolt_radius_m", "emission_color", "max_lights", "light_range", "light_energy",
 	"muzzle_side_m", "muzzle_drop_m", "muzzle_forward_m", "converge_m",
+	"secondary_muzzle_drop_m", "secondary_muzzle_forward_m",
 	"muzzle_flash_radius_m", "muzzle_flash_s",
 	"impact_color", "impact_flash_radius_m", "impact_flash_s",
 	"bolt_shape", "trail_length_m", "trail_color",
@@ -65,6 +68,8 @@ const RANGES: Dictionary[String, Array] = {
 	"muzzle_drop_m": [0.0, 1.0],
 	# At least this far ahead, so a bolt never starts at the pilot's eye.
 	"muzzle_forward_m": [0.35, 2.0],
+	"secondary_muzzle_drop_m": [0.0, 1.0],
+	"secondary_muzzle_forward_m": [0.35, 2.0],
 	"converge_m": [0.5, 20.0],
 	"muzzle_flash_radius_m": [0.01, 0.5],
 	"muzzle_flash_s": [0.0, 0.5],
@@ -106,6 +111,8 @@ const DEFAULTS: Dictionary[String, Variant] = {
 	"muzzle_side_m": 0.3,
 	"muzzle_drop_m": 0.25,
 	"muzzle_forward_m": 0.6,
+	"secondary_muzzle_drop_m": 0.35,
+	"secondary_muzzle_forward_m": 0.6,
 	"converge_m": 4.0,
 	"muzzle_flash_radius_m": 0.08,
 	"muzzle_flash_s": 0.06,
