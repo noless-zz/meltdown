@@ -28,17 +28,22 @@ static func update_on(rig: Node3D, session: LocalSession, flight: CoopFlight, at
 ## How many ships are still in the mine for a pilot of `session` who is out of
 ## it; 0 in solo, for a pilot who flies or is lost, and once the level ended.
 static func ships_left(session: LocalSession) -> int:
-	if session.hosted == null or session.hosted.client == null:
-		return 0
-	var agreed: Sim = session.hosted.client.sim
-	var own: int = session.hosted.client.own_ship
-	if own < 0 or not agreed.ships[own].escaped:
+	if not pilot_out(session):
 		return 0
 	var left: int = 0
-	for ship: ShipState in agreed.ships:
+	for ship: ShipState in session.hosted.client.sim.ships:
 		if not ship.escaped and not ship.is_destroyed():
 			left += 1
 	return left
+
+
+## Whether the pilot of `session` has left the mine in the game every headset
+## agrees on; false in solo. `EscapeCueWiring` asks it too (#3107).
+static func pilot_out(session: LocalSession) -> bool:
+	if session.hosted == null or session.hosted.client == null:
+		return false
+	var own: int = session.hosted.client.own_ship
+	return own >= 0 and session.hosted.client.sim.ships[own].escaped
 
 
 ## Whether the host's silence is told in this place, or already ended the level.

@@ -24,6 +24,9 @@ extends RefCounted
 ## session's snapshot, the exit from the replay and the debris through
 ## `MapRouteWiring.debris_copy`. Nothing here writes simulation state (MP-2).
 ##
+## A co-op pilot who is out is not told to escape (#3107). That is read from the
+## agreed game (`CoopOutWiring.pilot_out`), so a guess never hides the way out.
+##
 ## The iris is handed the session's phase and times every frame (#1958): shut
 ## through the level, it opens once the reactor is dead and a ship (a
 ## `SessionSnapshots` copy) comes within the look's `open_distance_m`. From the
@@ -118,6 +121,7 @@ func update(session: LocalSession, panel: StatusPanel) -> void:
 	if panel == null or panel.get_parent() == null:
 		return
 	_place(panel)
+	cue.tells_way_out = not CoopOutWiring.pilot_out(session)
 	var reactor: ReactorState = SessionSnapshots.reactor(session.sim.reactor)
 	var elapsed: float = float(session.sim.tick - _death_tick) / float(ReactorState.TICKS_PER_SECOND)
 	cue.show_countdown(MeltdownWiring.seconds_left(reactor), elapsed)
