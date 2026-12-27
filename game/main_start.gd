@@ -33,6 +33,7 @@ static func wire(main: MainScene) -> void:
 	main.dev_menu.voice = main.voice  # The menu mutes a teammate (#3111).
 	main.remarks.attach(rig, main.build_info.commit)  # Its own microphone player, beside the talk one.
 	main.remarks.clock = func() -> float: return float(main.comfort.clock.call())  # The map click's clock: one press, one timing.
+	main.remarks.still.mapping = main.mapping  # Its dead zone says when a stick is let go (#3154).
 	main.dev_menu.remarks_of = func() -> RemarkStore: return main.remarks.store  # The Remarks page deletes these (#2831).
 	main.away.attach(rig)
 	main.map.attach(rig, main.mapping, main.level_start.crew_totals_for)  # A Surveyor reveals the level (#1393).

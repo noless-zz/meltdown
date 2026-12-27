@@ -19,7 +19,8 @@ extends RefCounted
 ##
 ## The grips are never read or changed, so co-op talk (`VoiceTalkHold`, both
 ## grips) works while a remark records. This only decides what reaches the
-## flight mapping; it never touches the ship's state (ARC-3, MP-2).
+## flight mapping; it never touches the ship's state (ARC-3, MP-2). The sticks and
+## the face buttons are held still by `RemarkStill`, which reads after this.
 
 ## The button name `RemarkWiring` sets while the keyboard key is held. No
 ## mapping binds it, so it flies nothing.
