@@ -72,12 +72,17 @@ var mapping: ThumbstickMapping:
 var pick_seed: Callable:
 	get: return _mine.restarts.pick_seed
 	set(value): _mine.restarts.pick_seed = value
+## Co-op voice, for the Mute rows (#3111); null in tests without it.
+var voice: VoiceWiring:
+	get: return _mute.voice
+	set(value): _mute.voice = value
 var alpha: float:
 	get: return _mine.alpha()
 
 var _comfort: DevMenuComfortEntries = null
 var _controls: DevMenuControlsEntries = null
 var _mine: DevMenuMineEntries = DevMenuMineEntries.new()
+var _mute: DevMenuMute = DevMenuMute.new()  # The Team section's one helper.
 var _top: DevMenuTopEntries = DevMenuTopEntries.new()
 var _update: UpdateWiring = null  # The frame's; acceptance checks swap in a waiting one.
 var _level_start: LevelStart = null
@@ -95,7 +100,7 @@ func _init(p_scheme: ControlSchemeSwitch = null, p_mapping: ThumbstickMapping = 
 	_controls = DevMenuControlsEntries.new(p_scheme, p_mapping)
 	_comfort = DevMenuComfortEntries.new(p_comfort, p_break_prompt, p_rate, p_foveation)
 	for section: Array[DevMenuEntry] in [_top.first, _comfort.entries, _controls.entries, _mine.entries,
-			DevMenuDisplayEntries.new().entries, _top.last]:
+			DevMenuDisplayEntries.new().entries, [_mute] as Array[DevMenuEntry], _top.last]:
 		entries.append_array(section)
 
 
@@ -116,6 +121,7 @@ func attach(rig: Node3D, update: UpdateWiring, level_start: LevelStart, restart:
 	_top.update.update = update
 	_top.check.update = update
 	_mine.attach(rig, level_start, restart, flight_test, destroyed, hub_open)
+	_mute.level_start = level_start
 	_controls.attach(rig)
 	menu = p_menu if p_menu != null else DevMenu.new()
 	menu.remarks.store_of = remarks_of

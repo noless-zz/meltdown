@@ -3,7 +3,7 @@ extends RefCounted
 ## The co-op flow for #2933 (RUN-1, COOP-1, MP-1, MP-2): a host and a joiner over
 ## 127.0.0.1 escape level 1, take the ore chute and fly level 2. Both build the
 ## level with the chute's robots, no state hash differs, and what each headset
-## draws (its session's level) has the walls and robots its sim has.
+## draws (its session's level) is the one its sims fly (`CoopLevelMatch`).
 
 const RUN_SEED: int = 2391
 const KIND: String = "chute"
@@ -31,23 +31,9 @@ func test_a_team_flies_on_through_the_chute_in_step() -> String:
 ## Each side's level, drawn from `level_path`, against each sim of its game.
 static func _drawn_as_flown(pair: AcceptanceCoopRunPair) -> String:
 	for flight: CoopFlight in [pair.host, pair.bot]:
-		var side: String = "host" if flight.is_host() else "joiner"
-		var path: String = flight.level_path()
-		if path != flight.coop_run.level_source():
-			return "the %s flies %s, the run %s" % [side, path, flight.coop_run.level_source()]
-		var drawn: LevelDef = LevelSwitch.load_level(path)
-		var sims: Array[Sim] = [flight.coop.client.sim, flight.coop.sim()]
-		if flight.is_host():
-			sims.append(flight.coop.host.sim)
-		for sim: Sim in sims:
-			if sim.robots.size() != drawn.robots.spawns.size():
-				return "the %s draws %d robots, its sim has %d" % [side, drawn.robots.spawns.size(), sim.robots.size()]
-			if sim.walls.boxes.size() != drawn.union.boxes.size():
-				return "the %s draws other walls than its sim has" % side
-			for index: int in sim.walls.boxes.size():
-				if not sim.walls.boxes[index].min_corner.is_equal_approx(drawn.union.boxes[index].min_corner) \
-						or not sim.walls.boxes[index].max_corner.is_equal_approx(drawn.union.boxes[index].max_corner):
-					return "the %s draws wall box %d elsewhere than its sim has it" % [side, index]
+		var problem: String = CoopLevelMatch.of(flight)
+		if problem != "":
+			return problem
 	return ""
 
 

@@ -41,17 +41,24 @@ func test_the_screenshots_catch_two_ships_in_and_then_one() -> String:
 	return "" if left == [2, 1] else "the screenshots catch %s ships in the mine, expected 2 and then 1" % [left]
 
 
-func test_the_check_fails_a_pilot_who_is_told_nothing() -> String:
+func test_the_check_fails_a_pilot_who_is_told_nothing_or_told_to_escape() -> String:
 	var sim: Sim = Sim.new(3000, 3)
 	sim.ships[0].escaped = true
 	sim.ships[1].escaped = true
 	var sign: EscapedSign = EscapedSign.new()
-	var silent: Array = OutFirstCheck.judge(sim, "", sign, {})
+	var cue: MeltdownCue = MeltdownCue.new()
+	cue.tells_way_out = false
+	var silent: Array = OutFirstCheck.judge(sim, "", sign, cue, {})
 	sign.show_left(1, Transform3D.IDENTITY)
-	var told: Array = OutFirstCheck.judge(sim, "", sign, {})
+	var told: Array = OutFirstCheck.judge(sim, "", sign, cue, {})
+	cue.tells_way_out = true
+	var sent: Array = OutFirstCheck.judge(sim, "", sign, cue, {})
 	sign.free()
-	return "" if silent[0] == AcceptanceReport.RESULT_FAIL and told[0] == AcceptanceReport.RESULT_PASS \
-		else "no sign gave %s, the right one %s" % [silent, told]
+	cue.free()
+	if silent[0] != AcceptanceReport.RESULT_FAIL or told[0] != AcceptanceReport.RESULT_PASS:
+		return "no sign gave %s, the right one %s" % [silent, told]
+	return "" if sent[0] == AcceptanceReport.RESULT_FAIL \
+		and str(sent[1]).contains("\"Escape through the entrance\" and the arrow") else "told to escape gave %s" % [sent]
 
 
 func test_the_step_passes_in_the_main_scene() -> String:

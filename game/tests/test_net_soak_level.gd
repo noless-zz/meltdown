@@ -8,7 +8,7 @@ extends RefCounted
 const NetSoak := preload("res://tests/net_soak.gd")
 const NetSoakLevel := preload("res://tests/net_soak_level.gd")
 ## A short level in which the bots meet every rule a co-op launch turns on.
-const LEVEL_SEED: int = 20
+const LEVEL_SEED: int = 205
 const LINK_SEED: int = 7
 const LATENCY_MSEC: int = 150
 const LOSS: float = 0.02
@@ -21,6 +21,7 @@ func test_two_clients_match_the_host_through_a_whole_level() -> String:
 	var soak: NetSoak = NetSoak.new(LEVEL_SEED, LINK_SEED, LATENCY_MSEC, LOSS, true, 0, true)
 	var level: NetSoakLevel = NetSoakLevel.new(LEVEL_SEED, PLAYERS)
 	soak.players = PLAYERS
+	soak.start_together = true
 	soak.level = level
 	var problem: String = soak.start(MAX_FRAMES)
 	if problem.is_empty() and not soak.run_until(level.ended, MAX_FRAMES):
@@ -60,6 +61,30 @@ func test_every_peer_starts_the_level_with_the_co_op_rules_on() -> String:
 	return ""
 
 
+## The robots are held to `data/run/coop.json` itself, so a hull scaled twice or
+## not at all fails too (COOP-1, #3105).
+func test_the_level_is_the_one_a_launch_for_that_many_players_builds() -> String:
+	for players: int in range(2, CoopScaling.MAX_SHIPS + 1):
+		var soaked: NetSoakLevel = NetSoakLevel.new(LEVEL_SEED, players)
+		var flight: CoopFlight = CoopFlight.new()
+		flight.run_seed = LEVEL_SEED
+		flight.level_seed = LEVEL_SEED
+		for player: int in players:
+			flight.ships.append(AcceptanceCoopRunPair._ship())
+		var launched: Replay = flight.level_terms().header(CoopLaunch.new(LEVEL_SEED, LEVEL_SEED, flight.ships), [])
+		var sim: Sim = soaked.new_sim()
+		var problem: String = CoopLevelMatch.differs(launched.run(), sim)
+		if problem.is_empty():
+			problem = CoopLevelMatch.robots_problem(flight, sim)
+		if problem.is_empty() and _rules(soaked.header) != _rules(launched):
+			problem = "the soak flies by other rules than the launch"
+		if problem.is_empty() and _spawns(soaked._level) != _spawns(LevelSwitch.load_level(flight.level_path())):
+			problem = "the bots read a level with other robots than they meet"
+		if not problem.is_empty():
+			return "%d players: %s" % [players, problem]
+	return ""
+
+
 func test_a_flight_without_a_drop_a_hit_or_a_meltdown_is_named() -> String:
 	var level: NetSoakLevel = NetSoakLevel.new(LEVEL_SEED, PLAYERS)
 	var said: Array[String] = [level.missing()]
@@ -83,3 +108,15 @@ func test_a_level_that_was_not_built_stops_the_soak_with_the_reason() -> String:
 	var problem: String = soak.start(10)
 	soak.stop()
 	return "" if problem.begins_with("level seed %d: " % LEVEL_SEED) else "started with '%s'" % problem
+
+
+## Every line of `header` but the ships' own, which the soak picks itself.
+static func _rules(header: Replay) -> PackedStringArray:
+	var bare: Replay = Replay.from_text(header.to_text())
+	bare.ship_tunings.clear()
+	bare.ship_loadouts.clear()
+	return bare.to_text().split("\n")
+
+
+static func _spawns(level: LevelDef) -> Array:
+	return level.robots.spawns.map(func(spawn: RobotSpawn) -> Array: return [spawn.id, spawn.position()])

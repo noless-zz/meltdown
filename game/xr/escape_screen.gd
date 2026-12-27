@@ -41,6 +41,7 @@ func _init(look: Dictionary = EscapeScreenLook.FALLBACK, lists: EndScreenLists =
 		look["prompt_font_size"], look["prompt_color"])
 	_rows = lists.make_rows(lists.look["escape_position_m"],
 		EndScreenIconRows.cap_height_m(look["line_font_size"], look["pixel_size"]), look["pixel_size"])
+	_rows.stand_on(_scene.board_at(_rows.position.z))
 	add_child(_rows)
 	visible = false
 

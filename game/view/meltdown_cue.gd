@@ -16,6 +16,9 @@ extends Node3D
 ## (CMF-8). The arrow only turns. It points at the route's next corner, an
 ## opening between two boxes, never straight through a wall at the exit.
 ##
+## A co-op pilot who is already out keeps the countdown, since the team is still
+## in there, and loses the line and the arrow (#3107, `tells_way_out`).
+##
 ## A view: it is handed seconds, a time since the reactor died and a point,
 ## and reads nothing of the simulation itself (MP-2). Its look and timing come
 ## from `res://view/escape_cue_look.json` (ARC-4).
@@ -37,6 +40,9 @@ var countdown: Label3D
 var line: Label3D
 ## Turns toward the waypoint; its -Z is the direction it points.
 var arrow: Node3D
+## False hides the line and the arrow from the next `show_countdown` and
+## `point_at` on: this pilot has no way out left to take.
+var tells_way_out: bool = true
 
 var _look: Dictionary
 
@@ -81,7 +87,7 @@ static func waypoint(route: PackedVector3Array) -> Array:
 func show_countdown(seconds_left: float, elapsed_s: float) -> void:
 	var shown: bool = large_visible(elapsed_s, seconds_left, _look)
 	countdown.visible = shown
-	line.visible = shown
+	line.visible = shown and tells_way_out
 	if not shown:
 		return
 	var whole: int = floori(seconds_left)
@@ -97,8 +103,8 @@ func show_countdown(seconds_left: float, elapsed_s: float) -> void:
 ## else hides it. `world_from_cue` places this node in the world: the rig's
 ## pose times the cockpit's eye point.
 func point_at(has_target: bool, target: Vector3, world_from_cue: Transform3D) -> void:
-	arrow.visible = has_target
-	if not has_target:
+	arrow.visible = has_target and tells_way_out
+	if not arrow.visible:
 		return
 	var direction: Vector3 = world_from_cue.affine_inverse() * target - arrow.position
 	if direction.length_squared() < 1e-8:

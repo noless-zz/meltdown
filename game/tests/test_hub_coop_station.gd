@@ -40,7 +40,8 @@ func test_the_station_shows_the_co_op_rows_and_its_screens() -> String:
 	hub.press()  # Host.
 	if coop.screen() != CoopStationRows.LOBBY or not coop.hosting:
 		return "host showed %s" % coop.screen()
-	if hub.lines() != ["Co-op", "Players on this network can join", "Pilot (you)  not ready", "I'm ready", "Launch", "Leave"]:
+	if hub.lines() != ["Co-op", "Players on this network can join", "Pilot (you)  not ready", "I'm ready",
+			"Turn friendly fire on", "Launch", "Leave"]:
 		coop.stop()
 		return "the host's lobby reads %s" % [hub.lines()]
 	var on: Dictionary = hub.selected()

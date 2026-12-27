@@ -98,10 +98,7 @@ func _flight(answer: Dictionary) -> CoopFlight:
 		if why != "":
 			_fail(OUT_OF_STEP, why)
 			return null
-		var launch: CoopLaunch = CoopLaunch.new(offer.launch.run_seed, answer["level_seed"], offer.launch.ships,
-			offer.launch.levels)
-		launch.game_port = answer["port"]
-		back = CoopFlight.joining(launch, offer.address, offer.muted)
+		back = CoopFlight.joining(offer.launch.for_level(answer["level_seed"], answer["port"]), offer.address, offer.muted)
 		back.coop_run = offer.run
 		back.level_index = level
 		back.kept_ship = offer.ship  # Their own ship, as a player slow to follow takes it (#2957).
@@ -119,9 +116,7 @@ func _flight(answer: Dictionary) -> CoopFlight:
 
 ## `launch` joined through the new seat: its game is reached at the seat's local port.
 func _through_seat(launch: CoopLaunch) -> CoopLaunch:
-	var copy: CoopLaunch = CoopLaunch.new(launch.run_seed, launch.level_seed, launch.ships, launch.levels)
-	copy.game_port = _relay.local_port()
-	return copy
+	return launch.for_level(launch.level_seed, _relay.local_port())
 
 
 func _fail(reason: String, detail: String) -> void:

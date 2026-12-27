@@ -26,6 +26,11 @@
 			"checks": ["no_script_errors", "headlight_switch"]
 		},
 		{
+			"id": "hands_no_shadow",
+			"replay": "res://acceptance/replays/basic_flight.replay",
+			"checks": ["no_script_errors", "hands_no_shadow"]
+		},
+		{
 			"id": "map_sweep",
 			"level": "g2",
 			"replay": "res://acceptance/replays/bot_g2_level.replay",

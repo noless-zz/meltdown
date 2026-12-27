@@ -106,8 +106,8 @@ func test_a_recorded_run_level_replays_to_the_same_hash() -> String:
 	# Version 20 since the run level's alarm joined it (#1342), 25 since the
 	# catalogue holds secondaries (#1646), 26 since the rules carry the hull
 	# patch's repair (#1601), 28 since dropped primaries roll (#1918), 31 since
-	# drops spread (#2563).
-	if not text.begins_with("meltdown-replay %d\n" % ReplayRulesLine.SPREAD_VERSION) or not text.contains("\ncomponents ") \
+	# drops spread (#2563), 34 since robots hold their first shots (#3098).
+	if not text.begins_with("meltdown-replay %d\n" % ReplayHoldFireLine.VERSION) or not text.contains("\nhold_fire ") or not text.contains("\ncomponents ") \
 			or not text.contains("\nrescue ") or not text.contains("\"components\":[{"):
 		return "the replay does not carry the rules and drop tables"
 	var replay: Replay = Replay.from_text(text)

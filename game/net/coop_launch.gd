@@ -2,8 +2,8 @@ class_name CoopLaunch
 extends RefCounted
 
 ## What the host sends every client when a co-op run starts (#2296): the run
-## seed, the level's seed, how many levels the run has (#2996) and every
-## player's fitted ship, in ship order. Each peer builds the same starting header from it with `header`.
+## seed, the level's seed, how many levels the run has (#2996), whether
+## friendly fire is on (#2744) and every player's fitted ship, in ship order. Each peer builds the same starting header from it with `header`.
 
 var run_seed: int = 0
 var level_seed: int = 0
@@ -14,18 +14,30 @@ var ships: Array[String] = []
 var game_port: int = 0
 ## The levels of the team's run, the host's count (RUN-1); 0 for a level outside a run.
 var levels: int = 0
+## Whether players' shots hit each other, on every level of the run (#2744).
+var friendly_fire: bool = false
 
 
-func _init(p_run_seed: int = 0, p_level_seed: int = 0, p_ships: Array[String] = [], p_levels: int = 0) -> void:
+func _init(p_run_seed: int = 0, p_level_seed: int = 0, p_ships: Array[String] = [], p_levels: int = 0,
+		p_friendly_fire: bool = false) -> void:
 	run_seed = p_run_seed
 	level_seed = p_level_seed
 	ships = p_ships.duplicate()
 	levels = p_levels
+	friendly_fire = p_friendly_fire
+
+
+## This launch for the run's level `p_level_seed`, its game at `p_game_port`:
+## whatever else the host chose holds for the whole run.
+func for_level(p_level_seed: int, p_game_port: int) -> CoopLaunch:
+	var next: CoopLaunch = CoopLaunch.new(run_seed, p_level_seed, ships, levels, friendly_fire)
+	next.game_port = p_game_port
+	return next
 
 
 ## The run's header: `source`, the one-ship header of the level built from
 ## `level_seed`, widened to every ship, each flying its own fitted ship. Null
-## with the reason appended to `problem` when a ship is refused.
+## with the reason appended to `problem` when a ship or the friendly fire file is refused.
 func header(source: Replay, problem: Array[String] = []) -> Replay:
 	var copy: Replay = CoopStart.header(source, ships.size())
 	if copy == null:
@@ -35,6 +47,10 @@ func header(source: Replay, problem: Array[String] = []) -> Replay:
 	# Every ship brings its own weapons, so none come from the shared loadout:
 	# an unarmed fitting then starts unarmed on every peer and in the replay.
 	copy.loadout = null
+	var rule_problem: String = FriendlyFireFile.add_to(copy) if friendly_fire else ""
+	if rule_problem != "":
+		problem.append("friendly fire could not be turned on: %s" % rule_problem)
+		return null
 	var modules: Array[String] = SpawnLoader.module_ids(ShipLoadout.MODULE_DIRS)
 	for index: int in ships.size():
 		var reason: String = ReplayShipLines.read_ship(copy, index, ships[index], modules)

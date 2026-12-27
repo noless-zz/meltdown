@@ -54,7 +54,7 @@ extends ReplayBoxes
 ##     components {"pickup_reach":2.5}
 ##     rescue {"hold_seconds":2.0,"miners":[...],...}
 ##                              optional (version 18): `ReplayRulesLine`
-##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; pods (30) `ReplayPodsLine`; a reactor grant in `components` is 23, repairs 26, a drop spread 31; friendly_fire (32) `ReplayFriendlyFireLine`; a ship's modules (33) `ReplayUtilityLine`
+##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; pods (30) `ReplayPodsLine`; a reactor grant in `components` is 23, repairs 26, a drop spread 31; friendly_fire (32) `ReplayFriendlyFireLine`; a ship's modules (33) `ReplayUtilityLine`; hold_fire (34) `ReplayHoldFireLine`
 ##     inputs                   end of header
 ##     0 0 -1000 0 250 0 1 0 1 0 0
 ##                              one line per tick: thrust x y z, turn x y z,
@@ -71,11 +71,10 @@ extends ReplayBoxes
 ## The walls' boxes and their setters live in `ReplayBoxes`, which this extends.
 ## A file is written as the oldest version that holds it: 17, or the version of
 ## its newest line (`ReplayRulesLine.format_version`, `ReplayLines.weapons_version`) or column.
-## Numbers are the integers of `ShipInput`, so saving and loading is exact.
-## Blank lines and lines starting with `#` are ignored.
+## Numbers are `ShipInput`'s integers, so a file is exact. Blank and `#` lines are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 33
+const FORMAT_VERSION: int = 34
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1
@@ -118,6 +117,7 @@ var primary_rolls: PrimaryRolls = null  # Rolled primary drops (#1918); null rol
 var pod_rules: EscapePodRules = null  # Co-op escape pods (#2392); null leaves none.
 var repair_point_mm: Vector3i = Vector3i.ZERO  # Where towed pods restore, with `pod_rules`.
 var friendly_fire: FriendlyFire = null  # Shots hit teammates (#2932); null is off.
+var hold_fire: HoldFire = null  # Robots hold their first shots (#3098); null is off.
 ## One entry per tick; each entry is an Array[ShipInput] with one input per ship.
 var frames: Array[Array] = []
 ## Set by `from_text` and `load_file` when the text could not be parsed.

@@ -120,6 +120,18 @@ func destroyed_rows(kept: Dictionary, lost: Dictionary, lost_miners: int) -> Arr
 	return [kept_row(kept), _row(look["lost_heading"], lost, maxi(lost_miners, 0))]
 
 
+## `destroyed_text` for a pilot whose co-op team flies on (#3078): what the team
+## `found` on this level is not lost yet. No miners: those a lost ship carried
+## are gone, and a teammate's are not known until they are out.
+func waiting_text(kept: Dictionary, found: Dictionary) -> String:
+	return "\n".join([kept_text(kept), (look["waiting_text"] as String).replace(EndScreenListsLook.ITEMS_TAG, items(found))])
+
+
+## `waiting_text` as the screen's rows.
+func waiting_rows(kept: Dictionary, found: Dictionary) -> Array[Dictionary]:
+	return [kept_row(kept), _row(look["waiting_heading"], found, -1)]
+
+
 ## The line for the components `kept` from the run's earlier escapes; a co-op
 ## escape screen lists it too (#2999).
 func kept_text(kept: Dictionary) -> String:

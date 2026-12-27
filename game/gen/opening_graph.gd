@@ -40,6 +40,10 @@ var lips: LevelLips = null
 static var _split_memo: Dictionary = {}
 const MEMO_LIMIT: int = 4096
 
+## Each opening's shared region, longer along its crossing axis by the ship's way
+## in and out (`OpeningWay`): where debris counts.
+var _way_lows: Array[Vector3i] = []
+var _way_highs: Array[Vector3i] = []
 ## Each box's own points, which a split must separate to count.
 var _own: Array[Array] = []
 ## Each box's `_lips_near`, filled the first time it is asked for.
@@ -68,6 +72,7 @@ func _init(level: LevelDef, ship_radius: float) -> void:
 				_firsts.append(i)
 				_seconds.append(j)
 				_centres.append((low + high) / 2)
+				_add_way(i, j, low, high)
 	# The points are rounded to millimetres first, as `KnownRoute` does.
 	_from_mm = EscapePath.to_mm(level.reactor.position())
 	_to_mm = EscapePath.to_mm(ExitIrisPoint.of_level(level))
@@ -87,28 +92,37 @@ func _init(level: LevelDef, ship_radius: float) -> void:
 		_own.append(own)
 
 
+func _add_way(i: int, j: int, low: Vector3i, high: Vector3i) -> void:
+	var depth: int = OpeningClearance.crossing_axis(_mins[i], _maxs[i], _mins[j], _maxs[j])
+	var way: Vector2i = OpeningWay.span(_mins[i], _maxs[i], _mins[j], _maxs[j], depth, _radius_mm)
+	low[depth] = way.x
+	high[depth] = way.y
+	_way_lows.append(low)
+	_way_highs.append(high)
+
+
 ## How many openings the level has.
 func opening_count() -> int:
 	return _firsts.size()
 
 
 ## The openings entry `index` of `debris` could narrow, lowest first: those
-## whose shared region its bounding box, grown by the ship's radius, meets.
-## That is `OpeningClearance`'s reach made coarser: a sphere's disc on the
-## opening's plane reaches at most its radius plus the ship's, a box's
-## cross-section grows by at most the ship's radius, and each must come within
-## that of the region along the crossing axis too. An entry near no opening
-## can never block one.
+## whose shared region, with the ship's way in and out, its bounding box grown by
+## the ship's radius and the room it needs to spare meets. That is
+## `OpeningClearance`'s reach made coarser: a sphere's disc on the opening's
+## plane reaches at most its radius plus those, a box's cross-section grows by
+## at most those, and each must come within that of the way along the crossing
+## axis too. An entry near no opening can never block one.
 func openings_near(debris: MeltdownDebris, index: int) -> Array[int]:
 	var half: Vector3i = debris.sizes_mm[index] / 2 if debris.is_box(index) \
 			else Vector3i.ONE * debris.radii_mm[index]
 	# One millimetre more covers the rounding of an odd size's half.
-	var reach: Vector3i = half + Vector3i.ONE * (_radius_mm + 1)
+	var reach: Vector3i = half + Vector3i.ONE * (_radius_mm + OpeningClearance.LEAST_ROOM_MM + 1)
 	var at: Vector3i = debris.positions_mm[index]
 	var found: Array[int] = []
 	for k: int in _firsts.size():
-		var low: Vector3i = _mins[_firsts[k]].max(_mins[_seconds[k]]) - reach
-		var high: Vector3i = _maxs[_firsts[k]].min(_maxs[_seconds[k]]) + reach
+		var low: Vector3i = _way_lows[k] - reach
+		var high: Vector3i = _way_highs[k] + reach
 		if at.x >= low.x and at.x <= high.x and at.y >= low.y and at.y <= high.y \
 				and at.z >= low.z and at.z <= high.z:
 			found.append(k)
@@ -169,15 +183,15 @@ func _box_splits(box: int, one: MeltdownDebris) -> Array[Vector3i]:
 
 
 ## The corners of every lip `BoxSplit` could count for box `box` (those whose
-## grid cubes meet the box grown by the ship's radius), in lip order: with the
-## box and the entry they decide its answer, so two levels that share them share
-## it.
+## grid cubes meet the box grown by the ship's radius and its room to spare), in
+## lip order: with the box and the entry they decide its answer, so two levels
+## that share them share it.
 func _lips_near(box: int) -> PackedVector3Array:
 	if _lip_keyed[box]:
 		return _lip_keys[box]
 	var corners: PackedVector3Array = []
 	var scale: float = float(RobotSpawn.SCALE)
-	var reach: Vector3 = Vector3.ONE * (float(_radius_mm) / scale)
+	var reach: Vector3 = Vector3.ONE * (float(_radius_mm + OpeningClearance.LEAST_ROOM_MM) / scale)
 	for index: int in lips.near(Vector3(_mins[box]) / scale - reach, Vector3(_maxs[box]) / scale + reach):
 		corners.append_array([lips.lows[index], lips.highs[index]])
 	_lip_keys[box] = corners
@@ -189,14 +203,14 @@ func _lips_near(box: int) -> PackedVector3Array:
 ## spanning `box_low`..`box_high` (doubled mm); `BoxSplit` decides the rest. That
 ## is `BoxSplit`'s reach made coarser, as `openings_near` coarsens
 ## `OpeningClearance`'s: the entry must share volume with the box, and on some
-## axis come within a ship's diameter (one millimetre more for rounding) of the
-## box's walls on both sides across both other axes, since the ship's line
-## keeps a radius from the walls and from the entry.
+## axis come within a ship's diameter (with the room it needs to spare, and one
+## millimetre more for rounding) of the box's walls on both sides across both
+## other axes, since the ship's line keeps a radius from the walls and the entry.
 func _may_split(low: Vector3i, high: Vector3i, box_low: Vector3i, box_high: Vector3i) -> bool:
 	for axis: int in 3:
 		if high[axis] <= box_low[axis] or low[axis] >= box_high[axis]:
 			return false
-	var gap: int = 2 * (2 * _radius_mm + 1)
+	var gap: int = 2 * (2 * (_radius_mm + OpeningClearance.LEAST_ROOM_MM) + 1)
 	for axis: int in 3:
 		var spans: bool = true
 		for across: int in 3:

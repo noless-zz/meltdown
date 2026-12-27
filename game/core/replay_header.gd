@@ -4,7 +4,7 @@ extends RefCounted
 ## Reads one header line of a replay (everything before `inputs`) into the
 ## replay. Split out of `Replay` to keep it short; the format is documented
 ## there. Data lines go to `ReplayLines`, `ReplayBoxLine`, `ReplayPartLines`,
-## `ReplayReactorLine`, `ReplayDebrisLine`, `ReplaySalvageLine`, `ReplayAimLine`, `ReplayRulesLine`, `ReplayAlarmLine`, `ReplayCrewLine`, `ReplayRollsLine`, `ReplayFriendlyFireLine` and
+## `ReplayReactorLine`, `ReplayDebrisLine`, `ReplaySalvageLine`, `ReplayAimLine`, `ReplayRulesLine`, `ReplayAlarmLine`, `ReplayCrewLine`, `ReplayRollsLine`, `ReplayFriendlyFireLine`, `ReplayHoldFireLine` and
 ## `ReplayStartLine`.
 ##
 ## Version 1 has no afterburner column: six numbers per ship, read with the
@@ -16,7 +16,7 @@ extends RefCounted
 ## to 9 no part lines, versions 1 to 12 no reactor line, versions 1 to 13 no
 ## start line, versions 1 to 14 no debris line, versions 1 to 15 no salvage
 ## line, versions 1 to 16 no aim line and no aim columns, versions 1 to 17 no
-## components or rescue line, versions 1 to 18 no slot choice in the slot column, versions 1 to 19 no alarm line, versions 1 to 20 no crew line, versions 1 to 21 no secondary fire column, versions 1 to 23 no secondary weapon on a weapon line, versions 1 to 26 no headlight column, versions 1 to 27 no rolls line, versions 1 to 28 no ship lines, versions 1 to 29 no pods line, versions 1 to 30 no drop spread in the components line, versions 1 to 31 no friendly fire line, versions 1 to 32 no modules on a ship line. Version 8 robot lines hold the robot's data file alone, with no
+## components or rescue line, versions 1 to 18 no slot choice in the slot column, versions 1 to 19 no alarm line, versions 1 to 20 no crew line, versions 1 to 21 no secondary fire column, versions 1 to 23 no secondary weapon on a weapon line, versions 1 to 26 no headlight column, versions 1 to 27 no rolls line, versions 1 to 28 no ship lines, versions 1 to 29 no pods line, versions 1 to 30 no drop spread in the components line, versions 1 to 31 no friendly fire line, versions 1 to 32 no modules on a ship line, versions 1 to 33 no hold fire line. Version 8 robot lines hold the robot's data file alone, with no
 ## "robot" or "weapon" key, and read as unarmed.
 
 
@@ -53,6 +53,8 @@ static func parse_line(replay: Replay, line: String, seen: Dictionary[String, bo
 		return ReplayPodsLine.parse(replay, line.substr(5), seen, replay.parse_version)
 	if line.begins_with("friendly_fire "):
 		return ReplayFriendlyFireLine.parse(replay, line.substr(14), seen, replay.parse_version)
+	if line.begins_with("hold_fire "):
+		return ReplayHoldFireLine.parse(replay, line.substr(10), seen, replay.parse_version)
 	if line.begins_with("part "):
 		return ReplayPartLines.parse_part_line(replay, line, seen, replay.parse_version)
 	var words: PackedStringArray = line.split(" ", false)

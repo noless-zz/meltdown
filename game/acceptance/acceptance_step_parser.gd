@@ -45,6 +45,7 @@ extends RefCounted
 ## `time_limit_seconds` (#1444) replaces the suite's default time limit (`AcceptanceTimeLimit`).
 ## `map_place` (#1712) flies the step with the map open in that place (`AcceptanceMapPlace`).
 ## `coop_host` (#2311) hosts the replay's ships as co-op with bot players (`AcceptanceCoopHost`).
+## `coop_join` (#3024) has the scene join such a game and fly ship 1 (`AcceptanceCoopJoiner`).
 ## `rock_soften` (#2274) flies the step with the rock soften test on (`AcceptanceRockSoften`).
 ## `skin` (#2788) flies the step with that skin pack on (`AcceptanceStepSkin`).
 ##
@@ -65,7 +66,7 @@ const STEP_KEYS: Array[String] = ["id", "replay", "preset", "checks", "expected_
 	AcceptanceShaftStep.KEY_NEXT_REPLAY, AcceptanceCollectedCheck.KEY, AcceptanceFittedStart.KEY_PROFILE,
 	AcceptanceFittedStart.KEY_FITTING,
 	AcceptanceCrewJoinsCheck.KEY, AcceptanceTimeLimit.KEY, AcceptanceMapPlace.KEY, AcceptanceCoopHost.KEY,
-	AcceptanceCoopHost.KEY_LINK, AcceptanceRockSoften.KEY, AcceptanceStepSkin.KEY]
+	AcceptanceCoopHost.KEY_LINK, AcceptanceCoopJoiner.KEY, AcceptanceRockSoften.KEY, AcceptanceStepSkin.KEY]
 ## Largest whole number a JSON double holds exactly; a hash above it could not
 ## be compared reliably.
 const MAX_EXACT_INT: float = 9007199254740992.0
@@ -168,6 +169,8 @@ static func parse(raw: Variant, field: String, step: AcceptanceStep) -> String:
 		problem = AcceptanceTimeLimit.parse_step(data, field, step)  # #1444.
 	if problem == "":
 		problem = AcceptanceCoopHost.parse_step(data, field, step)  # #2311.
+	if problem == "":
+		problem = AcceptanceCoopJoiner.parse_step(data, field, step)  # #3024.
 	return problem if problem != "" else _parse_expected_outcome(data, field, step)
 
 

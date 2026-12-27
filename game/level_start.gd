@@ -35,7 +35,8 @@ var comfort: ComfortWiring = null
 ## A co-op level the base's Co-op station launched (#2297 part 4), flown by
 ## the next `fresh_session`; null otherwise.
 var coop: CoopFlight = null
-## The co-op level flying now; null when this headset flies alone.
+## The co-op level flying now, or one whose game never opened, for the one frame
+## until the base does (#3100); null when this headset flies alone.
 var coop_flown: CoopFlight = null
 var _crew_session: LocalSession = null
 var _crew_totals: Dictionary = {}
@@ -100,11 +101,11 @@ func run_crew(path: String) -> Dictionary:
 
 ## A copy of the crew totals of `session` when `session_for` built it for the
 ## run's level, else `{}`: the map's Surveyor reveal reads it (#1393, MP-2).
-## In a co-op game it is this pilot's `coop_crew` (#2995).
+## In a co-op game it is this pilot's `coop_crew` (#2995), once the game is open.
 func crew_totals_for(session: LocalSession) -> Dictionary:
 	if session == null or session != _crew_session:
 		return {}
-	return coop_crew() if coop_flown != null else _crew_totals.duplicate(true)
+	return coop_crew() if coop_flown != null and session.hosted != null else _crew_totals.duplicate(true)
 
 
 ## What this pilot's own crew, kept with the run at their base, gives them in a
@@ -230,25 +231,29 @@ func fresh_session(world: Node3D, input: ShipInputSource, ended: LocalSession = 
 
 
 ## The co-op level `coop` from its start: the level built from its seed for
-## this player alone, then turned into the co-op game. When the game cannot
-## be opened or joined, the level is flown alone and the reason logged.
+## this player alone, then turned into the co-op game. When the game cannot be
+## opened or joined the flight ends with the reason and stays `coop_flown`: the
+## view is dark now, and `LevelChange.due` opens the base in that dark on the next
+## frame, as after a lost host (#3100, MP-8, CMF-8).
 func _fly_coop(world: Node3D, input: ShipInputSource) -> LocalSession:
 	var flight: CoopFlight = coop
 	coop = null
+	coop_flown = flight
 	source = flight.level_path()
+	var problem: String = "the co-op level could not be built"
 	var session: LocalSession = session_for(world, source, input)
 	if session == null:
 		flight.stop()
-		print("%s the co-op level could not be built" % CoopFlight.LOG_PREFIX)
 		LevelSwitch.show_tunnel(world, TUNNEL_OFFSET)
-		return hand_loadout(tunnel_session(input))
-	var problem: String = flight.fly(session, input)
-	if problem != "":
-		print("%s flying alone: %s" % [CoopFlight.LOG_PREFIX, problem])
+		session = hand_loadout(tunnel_session(input))
 	else:
-		coop_flown = flight
-		flight.coop.welcomed = hand_coop_loadout
-		hand_coop_loadout()
+		problem = flight.fly(session, input)
+	if problem != "":
+		flight.end_reason = problem
+		print("%s no game, going home: %s" % [CoopFlight.LOG_PREFIX, problem])
+		return session
+	flight.coop.welcomed = hand_coop_loadout
+	hand_coop_loadout()
 	return session
 
 

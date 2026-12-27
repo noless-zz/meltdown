@@ -7,6 +7,7 @@ extends Node3D
 ## A robot gets the hit flash and a burst of hit sparks every way, in other
 ## colours, so a hit reads apart from a miss. A robot's bolt on the pilot's
 ## ship gets only hit sparks, thrown away from the pilot: no flash in the face.
+## A teammate's bolt does the same with friendly fire on (#2744).
 ##
 ## Where the bolt ended is worked out from the walls (`LineOfSight`, read
 ## only), the robots and the ship poses the view is given, so it never asks the
@@ -18,8 +19,8 @@ const HIT_FLASHES_NAME: String = "HitFlashes"
 const WALL_SPARKS_NAME: String = "WallSparks"
 const HIT_SPARKS_NAME: String = "HitSparks"
 const SCORCHES_NAME: String = "Scorches"
-## A robot's bolt ending this close to a ship (radius 1 m, plus room for its
-## move) hit the pilot.
+## A bolt that can hit ships and ends this close to one (radius 1 m, plus room
+## for its move) hit it.
 const SHIP_HIT_RADIUS_M: float = 1.5
 ## Robots are tested a little wider than their radius: the robots given are
 ## where they were a tick before the bolt ended.
@@ -81,10 +82,11 @@ func strike(kind: Kind, at: Vector3, normal: Vector3, spark_color: Color) -> voi
 ## Where and on what `gone` ended, in the tick after it was last seen:
 ## [Kind, point, outward normal there]. `ship_poses` are the ships' poses,
 ## `robots` the robots a tick before and `walls` the level (null for open
-## space). An end on nothing else (debris, the reactor) counts as a wall,
+## space). With `friendly_fire` on a ship's bolt may have ended on another ship
+## (#2744): `ship_poses` are then in ship order. An end on nothing else (debris, the reactor) counts as a wall,
 ## half a tick on, facing back along the bolt.
 static func classify(gone: Projectile, ship_poses: Array[Transform3D], robots: Array[RobotState],
-		walls: BoxUnion) -> Array:
+		walls: BoxUnion, friendly_fire: bool = false) -> Array:
 	var from: Vector3 = gone.position
 	var step: Vector3 = gone.velocity * ShipState.TICK_DT
 	var to: Vector3 = from + step
@@ -92,14 +94,7 @@ static func classify(gone: Projectile, ship_poses: Array[Transform3D], robots: A
 	var best: float = -1.0
 	var centre: Vector3 = Vector3.ZERO
 	var kind: Kind = Kind.ROBOT
-	if gone.is_robot_owned():
-		kind = Kind.SHIP
-		for pose: Transform3D in ship_poses:
-			var t: float = Projectile.segment_entry(from, to, pose.origin, SHIP_HIT_RADIUS_M)
-			if t >= 0.0 and (best < 0.0 or t < best):
-				best = t
-				centre = pose.origin
-	else:
+	if not gone.is_robot_owned():
 		for robot: RobotState in robots:
 			if robot == null or robot.def == null:
 				continue
@@ -107,9 +102,19 @@ static func classify(gone: Projectile, ship_poses: Array[Transform3D], robots: A
 			if t >= 0.0 and (best < 0.0 or t < best):
 				best = t
 				centre = robot.position
+	if gone.is_robot_owned() or friendly_fire:
+		for ship: int in ship_poses.size():
+			if ship == gone.owner_index:
+				continue
+			var t: float = Projectile.segment_entry(from, to, ship_poses[ship].origin, SHIP_HIT_RADIUS_M)
+			if t >= 0.0 and (best < 0.0 or t < best):
+				best = t
+				centre = ship_poses[ship].origin
+				kind = Kind.SHIP
 	var wall: float = LineOfSight.exit_fraction(walls, from, to)
-	# A robot's shot on the ship counts first: the ship is never past a wall.
-	if best >= 0.0 and (kind == Kind.SHIP or wall < 0.0 or best <= wall):
+	# A robot's shot on the ship counts first: the ship is never past a wall. A
+	# teammate's may have struck a wall just before a ship it was not going to hit.
+	if best >= 0.0 and (gone.is_robot_owned() or wall < 0.0 or best <= wall):
 		var at: Vector3 = from.lerp(to, best)
 		var out: Vector3 = at - centre
 		return [kind, at, out.normalized() if out.length_squared() > 1e-12 else back]

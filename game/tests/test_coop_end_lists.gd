@@ -81,6 +81,29 @@ func test_no_prompt_names_the_base_while_the_team_flies_on() -> String:
 	return problem
 
 
+## What the team can still bring out is not called lost until every ship is (#3078).
+func test_the_teams_components_are_lost_only_when_every_ship_is() -> String:
+	var wiring: DestroyedWiring = _wiring(_team_run(1))
+	var session: LocalSession = _session()
+	var lists: EndScreenLists = wiring.escape.lists
+	session.sim.ships[0].hull = 0.0
+	_frames(wiring, session)
+	var problem: String = ""
+	if wiring.screen.lists_text() != lists.waiting_text(TEAM_BANKED, LEVEL_TOOK) \
+			or wiring.screen.lists_text().contains("Lost on this level"):
+		problem = "while the team flies on the pilot reads \"%s\"" % wiring.screen.lists_text()
+	elif _drawn(wiring.screen.list_rows()) != {"Kept from earlier escapes": ["component/scrap_alloy 4"],
+			"Still counts if a teammate escapes": ["component/core_glass 2"]}:
+		problem = "while the team flies on the screen draws %s" % _drawn(wiring.screen.list_rows())
+	session.sim.ships[1].hull = 0.0
+	_frame(wiring, session, false)
+	if problem == "" and (wiring.screen.lists_text() != lists.destroyed_text(TEAM_BANKED, LEVEL_TOOK, 0)
+			or not _drawn(wiring.screen.list_rows()).has("Lost on this level")):
+		problem = "with every ship lost the pilot reads \"%s\"" % wiring.screen.lists_text()
+	_free(wiring)
+	return problem
+
+
 ## A co-op level of no run lists nothing and always ends at the base.
 func test_a_co_op_level_of_no_run_leads_to_the_base() -> String:
 	var wiring: DestroyedWiring = _wiring(null)

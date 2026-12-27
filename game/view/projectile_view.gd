@@ -63,7 +63,8 @@ func load_look(path: String = DEFAULT_LOOK_FILE) -> String:
 ## tick to the current one; one fired this tick, not yet moved, is drawn where
 ## it is. Never writes to `projectiles` (MP-2). `ship_poses[i]`, when given, is
 ## ship `i`'s pose (eye at its origin): its bolts start at the muzzle of the
-## slot that fired them (slot 1 right, slot 2 left, #1261), and close onto the simulated line within `converge_m` (#602).
+## slot that fired them (slot 1 right, slot 2 left, #1261; a secondary in the middle,
+## #3150), and close onto the simulated line within `converge_m` (#602).
 ## A bolt that vanishes with range left ended on something: an impact flash.
 func show_projectiles(projectiles: Array[Projectile], alpha: float,
 		ship_poses: Array[Transform3D] = []) -> void:
@@ -192,14 +193,14 @@ func _show_trail(index: int, bolt_node: MeshInstance3D, weapon: String, flown_m:
 		trail_node.transform = placed
 
 
-## The muzzle offset of a bolt shown for the first time: the muzzle of the
-## slot that fired it, turned by that ship's pose, or none. Starts that
+## The muzzle offset of a bolt shown for the first time: the muzzle it left
+## from (`BoltMuzzles.for_shot`), turned by that ship's pose, or none. Starts that
 ## muzzle's flash and the ship's muzzle light (#2367).
 func _new_bolt_offset(projectile: Projectile, ship_poses: Array[Transform3D]) -> Vector3:
 	var ship: int = projectile.owner_index
 	if projectile.is_robot_owned() or ship >= ship_poses.size():
 		return Vector3.ZERO
-	var local: Vector3 = muzzles.for_slot(projectile.slot)
+	var local: Vector3 = muzzles.for_shot(projectile)
 	var look: Dictionary = meshes.look(_weapons.get(projectile, ProjectileWeaponLooks.NO_WEAPON))
 	muzzle_flashes.flash(ship_poses[ship] * local, ship, local, look["muzzle_flash_radius_m"])
 	_lamps.fire_muzzle(ship, ship_poses[ship] * local, local, look)
@@ -213,7 +214,7 @@ func _new_bolt_offset(projectile: Projectile, ship_poses: Array[Transform3D]) ->
 func _on_bolt_gone(gone: Projectile, ship_poses: Array[Transform3D]) -> void:
 	if gone.ticks_left <= 1:
 		return  # Its range ran out in open space.
-	var end: Array = BoltImpacts.classify(gone, ship_poses, _robots, _walls)
+	var end: Array = BoltImpacts.classify(gone, ship_poses, _robots, _walls, friendly_fire)
 	var look: Dictionary = meshes.look(_weapons.get(gone, ProjectileWeaponLooks.NO_WEAPON))
 	# A blast bursts on whatever it struck, at its weapon's own size (#1683).
 	if end[0] == BoltImpacts.Kind.WALL or gone.blast_radius > 0.0:

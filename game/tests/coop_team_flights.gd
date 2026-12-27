@@ -20,6 +20,22 @@ var _old: Array[CoopFlight] = []
 
 ## Launches a run at `run_seed` for `players` and flies level 1 until all are in.
 func start(players: int, run_seed: int) -> String:
+	var problem: Array[String] = [launch(players, run_seed)]
+	if problem[0] != "":
+		return problem[0]
+	var all_in: bool = _until(func() -> bool:
+		problem[0] = take_launches()
+		return problem[0] != "" or (not flights.has(null) and everyone_flies()))
+	if problem[0] != "" or not all_in:
+		return problem[0] if problem[0] != "" else "the team never reached level 1"
+	for player: int in players:
+		if flights[player].coop.client.own_ship != player:
+			return "player %d flies ship %d on level 1" % [player, flights[player].coop.client.own_ship]
+	return ""
+
+
+## Fills the lobby with `players` and launches; the host waits in level 1.
+func launch(players: int, run_seed: int) -> String:
 	for player: int in players:
 		stations.append(_station(player))
 		flights.append(null)
@@ -39,21 +55,17 @@ func start(players: int, run_seed: int) -> String:
 	stations[0].press(CoopStationRows.LAUNCH)
 	flights[0] = stations[0].take_flight()
 	flights[0].start_run(run_seed)
-	var problem: Array[String] = [_fly(0, flights[0])]
-	if problem[0] != "":
-		return problem[0]
-	var all_in: bool = _until(func() -> bool:
-		for player: int in range(1, players):
-			if flights[player] == null and stations[player].flight != null:
-				flights[player] = stations[player].take_flight()
-				problem[0] += _fly(player, flights[player])
-		return problem[0] != "" or (not flights.has(null) and everyone_flies()))
-	if problem[0] != "" or not all_in:
-		return problem[0] if problem[0] != "" else "the team never reached level 1"
-	for player: int in players:
-		if flights[player].coop.client.own_ship != player:
-			return "player %d flies ship %d on level 1" % [player, flights[player].coop.client.own_ship]
-	return ""
+	return _fly(0, flights[0])
+
+
+## Every joiner whose launch has come flies to the game; "" or why one could not.
+func take_launches() -> String:
+	var problem: String = ""
+	for player: int in range(1, stations.size()):
+		if flights[player] == null and stations[player].flight != null:
+			flights[player] = stations[player].take_flight()
+			problem += _fly(player, flights[player])
+	return problem
 
 
 ## Player `player`'s headset is gone, and the host has seen it go.

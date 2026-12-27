@@ -48,8 +48,9 @@ func reset() -> void:
 ## missing from it places that ship's cues at the origin). Shots come first,
 ## then the events in their order, then the bolts that struck walls.
 ## `claims` are SHIP_HITs heard elsewhere (#2742: a teammate's hit, heard from
-## the agreed game): each takes the robot bolt it ended without a sound, so
-## that bolt does not knock as if it struck a wall.
+## the agreed game): each takes the bolt it ended without a sound, so that bolt
+## does not knock as if it struck a wall. They take theirs after the events, so a
+## blast that burst on a robot is still heard at the robot.
 func feed(events: Array[SimEvent], projectiles: Array[Projectile],
 		ships: Array[ShipState], claims: Array[SimEvent] = []) -> Array[SoundCueHit]:
 	var hits: Array[SoundCueHit] = []
@@ -69,13 +70,13 @@ func feed(events: Array[SimEvent], projectiles: Array[Projectile],
 			ended.append([int(record[0]), (record[1] as Vector3) + velocity * ShipState.TICK_DT * 0.5,
 				velocity.normalized(), record[4]])
 	_seen = current
-	for claim: SimEvent in claims:
-		if claim.kind == SimEvent.Kind.SHIP_HIT:
-			_take_end(ended, false, -1, claim.vector)
 	var robot_hit_at: Dictionary[int, Vector3] = {}
 	for event: SimEvent in events:
 		var at: Vector3 = _place(event, ships, ended, robot_hit_at)
 		hits.append(SoundCueHit.new(SoundCueTable.kind_cue(event.kind), at, event.magnitude))
+	for claim: SimEvent in claims:
+		if claim.kind == SimEvent.Kind.SHIP_HIT:
+			_take_ship_end(ended, claim, ships)
 	for end: Array in ended:
 		hits.append(SoundCueHit.new(SoundCueTable.impact_cue(end[3]), end[1]))
 	return hits
@@ -84,18 +85,17 @@ func feed(events: Array[SimEvent], projectiles: Array[Projectile],
 ## Where `event` sounds. Removes the bolt end it matched from `ended`.
 func _place(event: SimEvent, ships: Array[ShipState], ended: Array[Array],
 		robot_hit_at: Dictionary[int, Vector3]) -> Vector3:
-	var ship_at: Vector3 = ships[event.ship].position \
-		if event.ship >= 0 and event.ship < ships.size() and ships[event.ship] != null else Vector3.ZERO
+	var ship_at: Vector3 = _ship_at(event.ship, ships)
 	if AT_VECTOR.has(event.kind):
 		return event.vector
 	match event.kind:
 		SimEvent.Kind.WALL_IMPACT:
 			return ship_at - event.vector * WALL_OFFSET_M
 		SimEvent.Kind.SHIP_HIT:
-			_take_end(ended, false, -1, event.vector)
+			_take_ship_end(ended, event, ships)
 			return ship_at - event.vector * SHOT_FROM_M
 		SimEvent.Kind.ROBOT_HIT:
-			var end: Array = _take_end(ended, true, event.ship, event.vector)
+			var end: Array = _take_robot_end(ended, event.ship, event.vector)
 			var at: Vector3 = end[1] if not end.is_empty() else ship_at + event.vector * ROBOT_FALLBACK_M
 			robot_hit_at[event.ship] = at
 			return at
@@ -104,18 +104,41 @@ func _place(event: SimEvent, ships: Array[ShipState], ended: Array[Array],
 	return ship_at
 
 
-## The first end in `ended` from a ship's bolt (`by_ship`, fired by ship
-## `owner`) or a robot's, flying along `direction`; removed from `ended`.
-## Empty when none matches.
-static func _take_end(ended: Array[Array], by_ship: bool, owner: int, direction: Vector3) -> Array:
+## The first end in `ended` of a bolt ship `shooter` fired along `direction`;
+## removed from `ended`. Empty when none matches.
+static func _take_robot_end(ended: Array[Array], shooter: int, direction: Vector3) -> Array:
 	for index: int in ended.size():
 		var end: Array = ended[index]
-		var end_owner: int = end[0]
-		var owner_matches: bool = end_owner == owner if by_ship else end_owner < 0
-		if owner_matches and (end[2] as Vector3).dot(direction.normalized()) >= HIT_DIRECTION_DOT:
+		if int(end[0]) == shooter and _flew_along(end, direction):
 			ended.remove_at(index)
 			return end
 	return []
+
+
+## Removes from `ended` the bolt that made the SHIP_HIT `hit`: a robot's or, with
+## friendly fire on, a teammate's (#2744). `hit` does not say who fired, so it is
+## the end nearest the ship hit of those flying along its direction, never one of
+## that ship's own.
+static func _take_ship_end(ended: Array[Array], hit: SimEvent, ships: Array[ShipState]) -> void:
+	var at: Vector3 = _ship_at(hit.ship, ships)
+	var best: int = -1
+	for index: int in ended.size():
+		var end: Array = ended[index]
+		if int(end[0]) == hit.ship or not _flew_along(end, hit.vector):
+			continue
+		if best < 0 or at.distance_squared_to(end[1]) < at.distance_squared_to(ended[best][1]):
+			best = index
+	if best >= 0:
+		ended.remove_at(best)
+
+
+static func _flew_along(end: Array, direction: Vector3) -> bool:
+	return (end[2] as Vector3).dot(direction.normalized()) >= HIT_DIRECTION_DOT
+
+
+## Where ship `index` is; the origin when `ships` has no such ship.
+static func _ship_at(index: int, ships: Array[ShipState]) -> Vector3:
+	return ships[index].position if index >= 0 and index < ships.size() and ships[index] != null else Vector3.ZERO
 
 
 ## `SHOT_FIRED:<weapon id>` for the slot that fired `projectile`,

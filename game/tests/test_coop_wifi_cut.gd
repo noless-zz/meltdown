@@ -25,6 +25,9 @@ const FLY_ON_MSEC: int = 3000
 const START_LIMIT_MSEC: int = 10000
 ## Less than the host waits for a player before it goes on without them (`QuietPlayers`).
 const MOST_STALL_MSEC: int = 600
+## Ticks over a round trip a headset may be ahead of the agreed game, two more
+## than in `test_coop_lead.gd`: here a slow machine's frames are late.
+const LEAD_OVER: int = 8
 const BEFORE_FRAMES: int = 60
 const FRAME_USEC: int = 1000000 / 60
 
@@ -208,6 +211,13 @@ static func _check(game: Game) -> String:
 		return "%s: the joiner's return held the game for %d ms" % [game.name(), game.longest_stall_msec]
 	if game.more_cuts > 0:
 		return "%s: the second cut never came" % game.name()
+	# The real connection's part of #3095: the lead the cut left is gone at the end.
+	for end: HostedCoop in [game.host, game.joiner]:
+		var most: int = LEAD_OVER + (2 * game.relay.latency_msec * 60 / 1000 if end == game.joiner else 0)
+		var lead: int = end.sim().tick - end.client.sim.tick
+		if lead > most:
+			return "%s: the %s is %d ticks ahead of the agreed game, at most %d allowed" % [game.name(),
+					"host" if end == game.host else "joiner", lead, most]
 	return ""
 
 

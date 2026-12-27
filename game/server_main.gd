@@ -8,8 +8,9 @@ extends RefCounted
 ##   meltdown-server.x86_64 --headless -- --host --port 24750 --seed 7 --players 2
 ##   meltdown-server.x86_64 --headless -- --rooms --port 24760
 ##
-## For `--host` it builds the seed's level as `--seed=<n>` flies it (`SeedLevel`), widens
-## it to every player's ship (`CoopStart`) and hands it to a `DedicatedServer`.
+## For `--host` it builds the seed's level as `--seed=<n>` flies it (`SeedLevel`), with
+## the robots `--players` ships meet (COOP-1, #3019), widens it to every player's
+## ship (`CoopStart`) and hands it to a `DedicatedServer`.
 ## The level has the shipped drops, miner rescue and alarm at depth 1, as one
 ## a headset hosts outside a run has (`CoopLevelTerms`, #3020).
 ## Nothing of the scene starts: no XR, rig, view or sound, only what the main
@@ -72,19 +73,22 @@ static func launch_args(args: PackedStringArray, server_build: bool) -> PackedSt
 
 
 ## The co-op header for `level_seed` with `players` ships, or null with the
-## reason in `problem[0]`. `rules`, when given, turns drops, miner rescue and
-## the alarm on, written into the header so every peer flies them (#2297).
+## reason in `problem[0]`, its robots as many and as tough as `players` ships
+## meet (`CoopScaling`, COOP-1, #3019). `rules`, when given, turns drops, miner
+## rescue and the alarm on, written into the header so every peer flies them (#2297).
 ## Every co-op header carries the escape pods and the level's repair point (#2392).
 static func header_for(level_seed: int, players: int, problem: Array[String] = [],
 		rules: RunLevelRules = null) -> Replay:
-	return _header_of(SeedLevel.load_level(level_seed), level_seed, players, problem, rules)
+	var level: LevelDef = SeedLevel.load_level(level_seed, LevelSwitch.DEFAULTS_FILE, "", {}, 1.0, 1, players)
+	return _header_of(level, level_seed, players, problem, rules)
 
 
-## `header_for` for a run's level, `source` naming its run depth and robot
-## scale too (`SeedSource`, #2933).
-static func header_from(source: String, players: int, problem: Array[String] = [],
+## The one-ship header of a run's level, for `CoopLevelTerms.header` to widen:
+## `source` names its run depth, robot scale and the team's ships too
+## (`SeedSource`, #2933, #3019), so the robot count is the team's already.
+static func header_from(source: String, problem: Array[String] = [],
 		rules: RunLevelRules = null) -> Replay:
-	return _header_of(LevelSwitch.load_level(source), SeedSource.seed_of(source), players, problem, rules)
+	return _header_of(LevelSwitch.load_level(source), SeedSource.seed_of(source), 1, problem, rules)
 
 
 static func _header_of(level: LevelDef, level_seed: int, players: int, problem: Array[String],
@@ -101,7 +105,16 @@ static func _header_of(level: LevelDef, level_seed: int, players: int, problem: 
 	var header: Replay = CoopStart.header(session.replay, players)
 	if header == null:
 		problem.append("seed %d's level could not be widened to %d ships" % [level_seed, players])
+		return null
+	scale_hulls(header)
 	return header
+
+
+## Scales the robots' hulls in `header`, just widened to its ships, for that many
+## (COOP-1). The level's session was built for one ship and scaled nothing, so
+## call this once per header.
+static func scale_hulls(header: Replay) -> void:
+	header.robots = SpawnLoader.load_coop().scaled_spawns(header.robots, header.ship_count)
 
 
 ## Starts the server for `options`, or logs why it cannot.

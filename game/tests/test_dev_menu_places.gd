@@ -40,8 +40,8 @@ func test_the_shipped_base_shaft_and_end_lists() -> String:
 			if not DevMenuPlaces.shows(_entry(spec, kind), place):
 				return "%s does not show at %s" % [kind, place]
 		for kind: String in MINE_ONLY:
-			if kind == DevMenuSpec.KIND_RETURN and place == DevMenuPlaces.END:
-				continue  # A lost co-op pilot's way home, hidden in solo (#3001, `test_coop_return_to_base`).
+			if kind == DevMenuSpec.KIND_RETURN and place != DevMenuPlaces.BASE:
+				continue  # A co-op pilot's way home, hidden in solo (#3001, #3110, `test_coop_return_to_base`).
 			if DevMenuPlaces.shows(_entry(spec, kind), place):
 				return "%s shows at %s" % [kind, place]
 	for entry: Dictionary in spec.entries:

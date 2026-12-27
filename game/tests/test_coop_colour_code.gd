@@ -112,7 +112,7 @@ func test_the_board_draws_the_tiles() -> String:
 	var view: HubBoardView = HubBoardView.new(HubIcons.load_file(), HubScreenLook.load_file(), HubRoom.LAYER_BIT)
 	view.show_drawing(drawn, [], 0, Vector2(0.34, 0.22))
 	var result: String = ""
-	if view.items.size() != CoopLobby.MAX_PLAYERS + RoomColours.LENGTH:
+	if view.items.size() != CoopLobby.MAX_PLAYERS + RoomColours.LENGTH + 1:  # The one is friendly fire's (#2744).
 		result = "the board drew %d items" % view.items.size()
 	elif view.item_texts("slot:0") != ["You", "Pulse Cannon", "not ready", "Host"] \
 			or view.item_texts("slot:3") != ["Free"]:

@@ -14,7 +14,7 @@ const DEFAULT_LOOK_FILE: String = ProjectileLook.DEFAULT_FILE
 const MUZZLE_FLASHES_NAME: String = "MuzzleFlashes"
 const IMPACT_FLASHES_NAME: String = "ImpactFlashes"
 const TRAIL_NAME: String = "Trail"
-## A robot's bolt ending this close to a ship hit the pilot, whose hit the
+## A bolt that can hit ships and ends this close to one hit the pilot, whose hit the
 ## cockpit shake shows: no flash in the face.
 const SHIP_HIT_RADIUS_M: float = BoltImpacts.SHIP_HIT_RADIUS_M
 
@@ -39,6 +39,8 @@ var impacts: BoltImpacts = BoltImpacts.new()
 ## Each weapon's bolt meshes.
 var meshes: BoltMeshes = BoltMeshes.new()
 
+## Whether the level flies with friendly fire (#2744), so a ship's bolt may end on a ship.
+var friendly_fire: bool = false
 ## The boxes drawn this frame (#1382); null draws everything.
 var boxes: VisibleBoxes = null
 ## Where the eye looks this frame, in this node's space (#2411); null draws

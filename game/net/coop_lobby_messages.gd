@@ -7,12 +7,13 @@ extends RefCounted
 ##
 ##   JOIN (client)   name length u8, name UTF-8, ship length u32, ship text
 ##   READY (client)  ready u8
-##   STATE (host)    your id u8 (0 on the host), count u8, then per player:
+##   STATE (host)    your id u8 (0 on the host), friendly fire u8 (#2744),
+##                   count u8, then per player:
 ##                   id u8, ready u8, link u8, name length u8, name UTF-8,
 ##                   guns length u8, guns UTF-8 (#2702)
 ##   REFUSED (host)  length u16, reason UTF-8
-##   LAUNCH (host)   run seed s64, level seed s64, levels u8 (#2996), count
-##                   u8, then per ship: ship length u32, ship text; then
+##   LAUNCH (host)   run seed s64, level seed s64, levels u8 (#2996), friendly
+##                   fire u8 (#2744), count u8, then per ship: ship length u32, ship text; then
 ##                   the game's port u16
 ##   SHAFT (host)    level index u8, kind length u8, kind (#2298)
 ##   RESULTS (host)  run seed s64, escape count u8, then per escape: level
@@ -28,8 +29,9 @@ extends RefCounted
 ## link and guns for the slot tiles (#2702). 4: no layout changed, but a ship's
 ## text can hold its utility modules (#2994), which an older build refuses.
 ## 5: the launch carries the run's levels (#2996). 6: WHERE and RUN_AT, the run's
-## door for a dropped player on the lobby's port (#2963).
-const VERSION: int = 6
+## door for a dropped player on the lobby's port (#2963). 7: the state and the
+## launch carry the host's friendly fire choice (#2744).
+const VERSION: int = 7
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -61,9 +63,11 @@ static func encode_ready(ready: bool) -> PackedByteArray:
 	return bytes
 
 
-static func encode_state(players: Array[CoopLobbyPlayer], your_id: int) -> PackedByteArray:
+static func encode_state(players: Array[CoopLobbyPlayer], your_id: int,
+		friendly_fire: bool = false) -> PackedByteArray:
 	var bytes: PackedByteArray = _head(STATE)
 	bytes.append(your_id)
+	bytes.append(1 if friendly_fire else 0)
 	bytes.append(players.size())
 	for player: CoopLobbyPlayer in players:
 		bytes.append(player.id)
@@ -83,11 +87,12 @@ static func encode_refused(reason: String) -> PackedByteArray:
 static func encode_launch(launch: CoopLaunch) -> PackedByteArray:
 	var bytes: PackedByteArray = _head(LAUNCH)
 	var at: int = bytes.size()
-	bytes.resize(at + 18)
+	bytes.resize(at + 19)
 	bytes.encode_s64(at, launch.run_seed)
 	bytes.encode_s64(at + 8, launch.level_seed)
 	bytes[at + 16] = launch.levels
-	bytes[at + 17] = launch.ships.size()
+	bytes[at + 17] = 1 if launch.friendly_fire else 0
+	bytes[at + 18] = launch.ships.size()
 	for ship: String in launch.ships:
 		_put_text(bytes, ship, 4)
 	var port_at: int = bytes.size()
@@ -141,6 +146,7 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			message["ready"] = _byte(reader) == 1
 		STATE:
 			message["your_id"] = _byte(reader)
+			message["friendly_fire"] = _byte(reader) == 1
 			var players: Array[CoopLobbyPlayer] = []
 			for _player: int in _byte(reader):
 				var id: int = _byte(reader)
@@ -159,10 +165,11 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			var run_seed: int = _s64(reader)
 			var level_seed: int = _s64(reader)
 			var levels: int = _byte(reader)
+			var friendly_fire: bool = _byte(reader) == 1
 			var ships: Array[String] = []
 			for _ship: int in _byte(reader):
 				ships.append(_text(reader, 4, MAX_SHIP_BYTES))
-			var launch: CoopLaunch = CoopLaunch.new(run_seed, level_seed, ships, levels)
+			var launch: CoopLaunch = CoopLaunch.new(run_seed, level_seed, ships, levels, friendly_fire)
 			launch.game_port = _byte(reader) | (_byte(reader) << 8)
 			message["launch"] = launch
 		SHAFT:

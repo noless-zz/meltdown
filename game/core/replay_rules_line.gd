@@ -41,7 +41,7 @@ const REPAIRS_VERSION: int = 26
 const SPREAD_VERSION: int = 31
 
 
-## The format version `replay.to_text()` writes; an alarm line (#1342), a crew line (#1386) a pods line (#2392) or a friendly fire line (#2932) needs a later one.
+## The format version `replay.to_text()` writes; an alarm line (#1342), a crew line (#1386) a pods line (#2392), a friendly fire line (#2932) or a hold fire line (#3098) needs a later one.
 static func format_version(replay: Replay) -> int:
 	var version: int = VERSION if replay.component_rules != null or replay.rescue_rules != null else PLAIN_VERSION
 	if _grants(replay.component_rules):
@@ -50,6 +50,7 @@ static func format_version(replay: Replay) -> int:
 		version = REPAIRS_VERSION
 	if replay.component_rules != null and replay.component_rules.spreads():
 		version = SPREAD_VERSION
+	version = maxi(version, ReplayHoldFireLine.format_version(replay))
 	return maxi(maxi(version, ReplayAlarmLine.format_version(replay)),
 		maxi(maxi(ReplayCrewLine.format_version(replay), ReplayRollsLine.format_version(replay)),
 			maxi(ReplayPodsLine.format_version(replay), ReplayFriendlyFireLine.format_version(replay))))
@@ -81,6 +82,7 @@ static func lines(replay: Replay) -> PackedStringArray:
 	out.append_array(ReplayRollsLine.lines(replay))
 	out.append_array(ReplayPodsLine.lines(replay))
 	out.append_array(ReplayFriendlyFireLine.lines(replay))
+	out.append_array(ReplayHoldFireLine.lines(replay))
 	return out
 
 
@@ -95,6 +97,7 @@ static func apply(replay: Replay, sim: Sim) -> void:
 	ReplayRollsLine.apply(replay, sim)
 	ReplayPodsLine.apply(replay, sim)
 	ReplayFriendlyFireLine.apply(replay, sim)
+	ReplayHoldFireLine.apply(replay, sim)
 
 
 ## A robot type's drop table as its data file writes it, for the robot line.

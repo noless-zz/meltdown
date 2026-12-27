@@ -43,4 +43,6 @@ static func confirm(model: DevMenuModel) -> String:
 	if kind == DevMenuSpec.KIND_RETURN:
 		model.return_armed = not model.return_armed
 		return "" if model.return_armed else DevMenuModel.RETURN
+	if DevMenuSpecTeam.ship_of(kind) >= 0:
+		return DevMenuModel.MUTE_PREFIX + str(DevMenuSpecTeam.ship_of(kind))
 	return str(DevMenuModel.ACTION_RESULTS.get(kind, DevMenuModel.CLOSE))

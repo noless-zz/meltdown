@@ -40,8 +40,8 @@ var projectiles: Array[Projectile] = []
 var flares: Array[Flare] = []
 ## Every robot, in spawn order (CMB-3). Part of the hash while there are any.
 var robots: Array[RobotState] = []
-## Parts dropped by destroyed robots, in drop order (SLV-1), until a ship
-## takes one (`SalvagePickup`). Part of the hash while there are any; they do not expire.
+var fire_drawn_by: int = 0  # A bit per ship that hit a robot while `HoldFire` was on (#3098); hashed.
+## Parts destroyed robots dropped, in drop order (SLV-1), until a ship takes one. Hashed while any.
 var salvage: Array[SalvageItem] = []
 ## Component drops (CRF-1), all hashed only while `component_rules` is set
 ## (see `set_component_rules`; null means nothing drops): heaps in drop order

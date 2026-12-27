@@ -24,9 +24,15 @@ static func _list(events: Array = []) -> Array[SimEvent]:
 	return typed
 
 
+## What is shown of a tick with `guessed` in it; `earlier` is what the guess still
+## holds of the ticks before.
+static func _show(late: LateEvents, guessed: Array[SimEvent], tick: int, earlier: Array[SimEvent] = []) -> Array[SimEvent]:
+	return late.shown_with(guessed, OWN, tick, earlier + guessed)
+
+
 ## How many late events come with a tick in which the guess had none.
 static func _late_count(late: LateEvents, tick: int) -> int:
-	return late.shown_with(_list(), OWN, tick).size()
+	return _show(late, _list(), tick).size()
 
 
 func test_the_shipped_file_is_read_and_bad_ones_are_rejected() -> String:
@@ -43,7 +49,7 @@ func test_an_agreed_event_never_shown_is_handed_over_once() -> String:
 	for kind: SimEvent.Kind in LateEvents.KINDS:
 		var late: LateEvents = LateEvents.new()
 		late.agree(_list([_event(kind)]), OWN, 100)
-		var shown: Array[SimEvent] = late.shown_with(_list([_event(SimEvent.Kind.WALL_IMPACT)]), OWN, 120)
+		var shown: Array[SimEvent] = _show(late, _list([_event(SimEvent.Kind.WALL_IMPACT)]), 120)
 		if shown.size() != 2 or shown[0].kind != kind:
 			return "%s was handed over as %s" % [SimEvent.Kind.keys()[kind], shown]
 		if _late_count(late, 121) != 0:
@@ -55,13 +61,13 @@ func test_one_shown_inside_the_window_is_not_shown_again() -> String:
 	var window: int = LateEvents.new().window_ticks
 	for apart: int in [-window, -3, 0, 3, window]:
 		var late: LateEvents = LateEvents.new()
-		late.shown_with(_list([_event(HIT)]), OWN, 200)
+		_show(late, _list([_event(HIT)]), 200)
 		late.agree(_list([_event(HIT)]), OWN, 200 + apart)
 		if _late_count(late, 300) != 0:
 			return "agreed %d ticks from the guess, it was shown again" % apart
 	for apart: int in [-window - 1, window + 1]:
 		var late: LateEvents = LateEvents.new()
-		late.shown_with(_list([_event(HIT)]), OWN, 200)
+		_show(late, _list([_event(HIT)]), 200)
 		late.agree(_list([_event(HIT)]), OWN, 200 + apart)
 		if _late_count(late, 300) != 1:
 			return "agreed %d ticks from the guess, it was taken for the same" % apart
@@ -70,13 +76,13 @@ func test_one_shown_inside_the_window_is_not_shown_again() -> String:
 
 func test_a_shown_event_answers_for_one_agreed_event_of_its_own_kind() -> String:
 	var late: LateEvents = LateEvents.new()
-	late.shown_with(_list([_event(HIT)]), OWN, 100)
+	_show(late, _list([_event(HIT)]), 100)
 	late.agree(_list([_event(HIT), _event(HIT), _event(KILL)]), OWN, 101)
 	if _late_count(late, 120) != 2:
 		return "one shown hit answered for two hits or for a kill"
-	late.shown_with(_list([_heap("iron")]), OWN, 121)
+	_show(late, _list([_heap("iron")]), 121)
 	late.agree(_list([_heap("iron"), _heap("glass")]), OWN, 121)
-	var shown: Array[SimEvent] = late.shown_with(_list(), OWN, 140)
+	var shown: Array[SimEvent] = _show(late, _list(), 140)
 	if shown.size() != 1 or shown[0].component != "glass":
 		return "after iron was shown, %d components came late" % shown.size()
 	return ""
@@ -86,14 +92,14 @@ func test_a_shown_event_answers_for_one_agreed_event_of_its_own_kind() -> String
 ## it would take the shown one's place and the wrong one would come late (#2980, #3006).
 func test_the_other_event_agreed_first_does_not_take_the_shown_ones_place() -> String:
 	var late: LateEvents = LateEvents.new()
-	late.shown_with(_list([_event(HIT)]), OWN, 100)
+	_show(late, _list([_event(HIT)]), 100)
 	late.agree(_list([_event(KILL), _event(HIT)]), OWN, 101)
-	var shown: Array[SimEvent] = late.shown_with(_list(), OWN, 120)
+	var shown: Array[SimEvent] = _show(late, _list(), 120)
 	if shown.size() != 1 or shown[0].kind != KILL:
 		return "with the hit shown, not only the kill came late: %d events" % shown.size()
-	late.shown_with(_list([_heap("iron")]), OWN, 121)
+	_show(late, _list([_heap("iron")]), 121)
 	late.agree(_list([_heap("glass"), _heap("iron")]), OWN, 121)
-	shown = late.shown_with(_list(), OWN, 140)
+	shown = _show(late, _list(), 140)
 	if shown.size() != 1 or shown[0].component != "glass":
 		return "with iron shown, not only glass came late: %d components" % shown.size()
 	return ""
@@ -101,11 +107,37 @@ func test_the_other_event_agreed_first_does_not_take_the_shown_ones_place() -> S
 
 func test_a_wrong_guess_is_forgotten_after_the_window() -> String:
 	var late: LateEvents = LateEvents.new()
-	late.shown_with(_list([_event(KILL)]), OWN, 100)
+	_show(late, _list([_event(KILL)]), 100)
 	late.agree(_list(), OWN, 101 + late.window_ticks)
 	if not late._shown.is_empty() or not late._shown_ticks.is_empty():
 		return "a guess the host never agreed to is kept for ever"
 	return ""
+
+
+## The guess was put right, and the hit it had shown comes a few ticks later (#3104).
+func test_a_guess_that_moved_is_not_shown_twice() -> String:
+	var late: LateEvents = LateEvents.new()
+	_show(late, _list([_event(HIT)]), 100)
+	if not _show(late, _list([_event(HIT)]), 104).is_empty():
+		return "the hit was shown at tick 100 and again at tick 104"
+	if _show(late, _list([_event(KILL)]), 105).size() != 1:
+		return "a kill was taken for the hit"
+	late.agree(_list([_event(HIT)]), OWN, 104)
+	if _late_count(late, 125) != 0:
+		return "the moved hit was shown again once it was agreed"
+	late.agree(_list([_event(HIT)]), OWN, 108)
+	return "" if _late_count(late, 126) == 1 else "a second agreed hit was never shown"
+
+
+func test_a_second_hit_is_shown_while_the_guess_holds_the_first() -> String:
+	var late: LateEvents = LateEvents.new()
+	_show(late, _list([_event(HIT)]), 100)
+	if _show(late, _list([_event(HIT), _event(HIT)]), 104, _list([_event(HIT)])).size() != 2:
+		return "of three hits not all were shown"
+	late = LateEvents.new()
+	_show(late, _list([_event(HIT)]), 100)
+	return "" if _show(late, _list([_event(HIT)]), 101 + late.window_ticks).size() == 1 \
+			else "a hit was taken for one from before the window"
 
 
 func test_bumps_wall_hits_and_other_ships_are_left_as_they_are() -> String:
@@ -121,7 +153,7 @@ func test_a_late_kill_takes_the_direction_of_the_shot() -> String:
 	var kill: SimEvent = _event(KILL)
 	late.agree(_list([_event(SimEvent.Kind.ROBOT_HIT, OWN, Vector3.LEFT),
 			_event(SimEvent.Kind.ROBOT_HIT, 0, Vector3.UP), kill]), OWN, 100)
-	var shown: Array[SimEvent] = late.shown_with(_list(), OWN, 120)
+	var shown: Array[SimEvent] = _show(late, _list(), 120)
 	if shown.size() != 1 or shown[0].vector != Vector3.LEFT:
 		return "the kill came as %s" % [shown]
 	return "" if kill.vector == Vector3.ZERO else "the agreed sim's own event was written"

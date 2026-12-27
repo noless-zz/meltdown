@@ -121,6 +121,13 @@ func take_host_choice(level_index: int, kind: String, picker: int) -> String:
 	return problem
 
 
+## Not while the choice into the last level is still due: a pilot who left at the
+## shaft choice and came back (#3110) sees the level before it end again, and that
+## escape leads to the shafts, not to a won run.
+func on_last_level() -> bool:
+	return super() and not state.needs_choice()
+
+
 ## Host: takes a joiner's pick of `kind`, sent from `ship` for the choice after
 ## level `level_index`, if this choice is open, not yet made and offers it.
 func take_pick(ship: int, level_index: int, kind: String) -> bool:

@@ -119,7 +119,8 @@ static func _fly(sessions: Array[LocalSession]) -> String:
 		for session: LocalSession in sessions:
 			session.advance(ShipState.TICK_DT)
 		if sessions.all(func(session: LocalSession) -> bool:
-				return session.sim.outcome() == ExitRule.Outcome.ESCAPED and session.sim.ships.all(
+				var agreed: Sim = session.hosted.client.sim  # What the screens read (#3025).
+				return agreed.outcome() == ExitRule.Outcome.ESCAPED and agreed.ships.all(
 					func(ship: ShipState) -> bool: return ship.escaped)):
 			return ""
 		OS.delay_msec(1)

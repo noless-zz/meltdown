@@ -13,7 +13,7 @@ const MAX_TICK: int = 216000
 ## The checks that ask for named screenshots (`take_named`); a step listing one
 ## gets a mirror in an XR session, as a step with screenshot ticks does.
 const NAMED_SHOT_CHECKS: Array[String] = ["control_label_poses", "end_summary_scene", "end_screen_lists",
-	"exit_iris", "checklist_board", "hazards_look"]
+	"exit_iris", "checklist_board", "hazards_look", "coop_joiner"]
 
 
 ## Reads the step's screenshot keys. Ticks count into the replay: 0 is before

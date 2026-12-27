@@ -10,7 +10,8 @@ extends RefCounted
 ## An agreed event counts as shown when the guess had one of its kind within
 ## `match_seconds` of it, before or after. Each shown event answers for one
 ## agreed event, so a kind is shown as often as it is agreed, or more often
-## where a guess was wrong: that has been seen and cannot be taken back.
+## where a guess was wrong: that has been seen and cannot be taken back. A guess that
+## only moved by some ticks when it was put right is not shown a second time (#3104).
 ##
 ## It only reads the two sims (MP-2), and counts in ticks, not by a clock (ARC-1).
 
@@ -71,15 +72,18 @@ static func parse(text: String) -> float:
 
 
 ## What the view is shown for a tick flown ahead: the late events, then
-## `guessed`, the events of that tick, which ended at `tick`.
-func shown_with(guessed: Array[SimEvent], own_ship: int, tick: int) -> Array[SimEvent]:
+## `guessed`, the events of that tick, which ended at `tick`. `expected` is all the
+## guess now holds of the own ship in the window up to it, `guessed` too.
+func shown_with(guessed: Array[SimEvent], own_ship: int, tick: int, expected: Array[SimEvent]) -> Array[SimEvent]:
 	var events: Array[SimEvent] = _late
 	_late = []
 	for event: SimEvent in guessed:
 		if _is_own(event, own_ship):
+			if _shown_already(event, tick, expected):
+				continue
 			_shown.append(event)
 			_shown_ticks.append(tick)
-	events.append_array(guessed)
+		events.append(event)
 	return events
 
 
@@ -107,6 +111,23 @@ func agree(agreed: Array[SimEvent], own_ship: int, tick: int) -> void:
 			_forget(index)
 
 
+## Whether as many of the kind of `event` were shown in the window up to `tick` as
+## the guess now holds there. Then one shown before was taken back when the guess was
+## put right, and `event` is most likely that one, a few ticks on (#3104).
+func _shown_already(event: SimEvent, tick: int, expected: Array[SimEvent]) -> bool:
+	var left: int = 0
+	for other: SimEvent in expected:
+		left += int(_alike(other, event))
+	for index: int in _shown.size():
+		if _shown_ticks[index] >= tick - window_ticks:
+			left -= int(_alike(_shown[index], event))
+	return left <= 0
+
+
+static func _alike(one: SimEvent, other: SimEvent) -> bool:
+	return one.kind == other.kind and one.component == other.component
+
+
 static func _is_own(event: SimEvent, own_ship: int) -> bool:
 	return event.ship == own_ship and KINDS.has(event.kind)
 
@@ -118,8 +139,7 @@ func _nearest_shown(event: SimEvent, tick: int) -> int:
 	var best_apart: int = window_ticks + 1
 	for index: int in _shown.size():
 		var apart: int = absi(_shown_ticks[index] - tick)
-		if apart < best_apart and _shown[index].kind == event.kind \
-				and _shown[index].component == event.component:
+		if apart < best_apart and _alike(_shown[index], event):
 			best = index
 			best_apart = apart
 	return best

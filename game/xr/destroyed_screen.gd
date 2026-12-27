@@ -52,6 +52,7 @@ func _init(lists: EndScreenLists = EndScreenLists.new()) -> void:
 	_prompt = _label(PROMPT_NAME, ConfirmPrompt.fill(PROMPT_XR, AimHand.RIGHT), PROMPT_POSITION, PROMPT_FONT, PROMPT_COLOR)
 	_rows = lists.make_rows(lists.look["destroyed_position_m"],
 		EndScreenIconRows.cap_height_m(LINE_FONT, PIXEL_SIZE), PIXEL_SIZE)
+	_rows.stand_on(_scene.board_at(_rows.position.z))
 	add_child(_rows)
 	visible = false
 

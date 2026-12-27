@@ -5,8 +5,8 @@ extends RefCounted
 ## shows and what its rows do, for the hub text (`HubOutside`), which calls it
 ## by method name. Its first screen hosts, opens the letter pad or joins a
 ## game heard on this network; the lobby shows each player with their ready
-## mark and a mute toggle for their voice, the host's room code, ready, launch
-## and leave.
+## mark and a mute toggle for their voice, the host's room code, ready, the
+## host's friendly fire switch (#2744), launch and leave.
 ##
 ## Hosting opens the lobby to this network (`CoopLobbyHost`, announced so
 ## other headsets list it); joining a listed game connects to its lobby
@@ -143,22 +143,11 @@ func press(action: String) -> String:
 		CoopStationRows.BACK:
 			_screen = CoopStationRows.MENU
 		CoopStationRows.READY:
-			var me: CoopLobbyPlayer = lobby.find(lobby.my_id) if lobby != null else null
-			if me != null and lobby_host != null:
-				lobby_host.set_ready(not me.ready)
-			elif me != null and guest != null:
-				guest.set_ready(not me.ready)  # Shown once the host answers.
-			elif me != null:
-				lobby.set_ready(me.id, not me.ready)
+			CoopStationLobby.ready(self)
+		CoopStationRows.FRIENDLY_FIRE:
+			CoopStationLobby.friendly_fire(self)
 		CoopStationRows.LAUNCH:
-			if lobby_host == null:
-				return ""
-			var problem: String = lobby.launch_problem()
-			if problem != "":
-				return problem
-			flight = CoopFlight.hosting(lobby_host, muted_ships())
-			hand_relay_to_flight()
-			lobby_host = null  # The flight keeps the lobby open until the launch is sent.
+			return CoopStationLobby.launch(self)
 		CoopStationRows.LEAVE:
 			stop_lobby()
 	return ""

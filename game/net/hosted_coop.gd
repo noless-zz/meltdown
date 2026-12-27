@@ -16,6 +16,11 @@ var bots: Array[NetBot] = []
 var others: NetOthers = NetOthers.new()
 ## Local ticks that could not be flown because the agreed sim lagged.
 var stalls: int = 0
+## Sets how fast this player's ticks are flown, so that it stays no further ahead of
+## the agreed game than it must (#3095).
+var lead: LeadKeeper = LeadKeeper.new()
+## True when the latest `tick` flew nothing because none was due at `lead.pace`.
+var rested: bool = false
 ## Links holding packets back into host and player (`condition`); empty for a clean 127.0.0.1.
 var links: Array[NetLink] = []
 ## The lobby the game was launched from (`CoopLobbyHost`, #2297 part 4): it hands the
@@ -130,7 +135,8 @@ func sim() -> Sim:
 
 
 ## Handles the network for host, player and bots and flies one local tick.
-## False when the tick could not be flown because the host is too far behind.
+## False when none was flown: the game has not started, the host is too far
+## behind, or none was due yet (`rested`).
 func tick() -> bool:
 	# The host's voice budget runs on this time (#2310): net/ reads no clock.
 	_poll(_advance_links())
@@ -138,19 +144,26 @@ func tick() -> bool:
 		_others_due = false
 		others.take(client.sim, client.own_ship, client.heads)
 		welcomed.call()
+	rested = not lead.pass_tick(client)
+	if rested:
+		return false
 	if not fly_tick():
 		_poll()
 		if not fly_tick():
-			stalls += 1
+			stalls += 0 if lead.holds(client) else 1
 			return false
 	return true
 
 
 ## Flies the player's ship one tick ahead, and draws the others with it (#2964).
 func fly_tick() -> bool:
+	if lead.holds(client):
+		return false
 	others.before_tick(client)
+	var next: int = client.prediction.local_tick
 	if not client.tick_local():
 		return false
+	lead.flew(next)
 	others.after_tick(client)
 	return true
 

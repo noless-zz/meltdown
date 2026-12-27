@@ -16,6 +16,9 @@ const MAX_PLAYERS: int = 4
 var players: Array[CoopLobbyPlayer] = []
 ## Set by a host's `launch`, or a client's `apply` of the launch.
 var launched: CoopLaunch = null
+## Whether players' shots hit each other on the run to launch: the host's
+## choice (#2744), off until they turn it on.
+var friendly_fire: bool = false
 ## On a client, the host's id for this player (0 until the host says).
 var my_id: int = 0
 ## Why the most recent change was refused; empty after one that worked.
@@ -76,6 +79,14 @@ func set_ready(id: int, ready: bool) -> bool:
 	return true
 
 
+## Host: turns friendly fire on or off; false when it changes nothing or the run has started.
+func set_friendly_fire(on: bool) -> bool:
+	if launched != null or friendly_fire == on:
+		return false
+	friendly_fire = on
+	return true
+
+
 ## Why the host cannot launch now, or "".
 func launch_problem() -> String:
 	if launched != null:
@@ -97,13 +108,13 @@ func launch(run_seed: int, level_seed: int, levels: int = 0) -> CoopLaunch:
 	var ships: Array[String] = []
 	for player: CoopLobbyPlayer in players:
 		ships.append(player.ship)
-	launched = CoopLaunch.new(run_seed, level_seed, ships, levels)
+	launched = CoopLaunch.new(run_seed, level_seed, ships, levels, friendly_fire)
 	return launched
 
 
 ## Host: the players as a client with id `your_id` should see them.
 func state_message(your_id: int = 0) -> PackedByteArray:
-	return CoopLobbyMessages.encode_state(players, your_id)
+	return CoopLobbyMessages.encode_state(players, your_id, friendly_fire)
 
 
 ## Host: the launch for every client; empty before `launch`.
@@ -121,6 +132,7 @@ func apply(bytes: PackedByteArray) -> String:
 		CoopLobbyMessages.STATE:
 			players.assign(message["players"])
 			my_id = message["your_id"]
+			friendly_fire = message["friendly_fire"]
 			refusal = ""
 		CoopLobbyMessages.REFUSED:
 			refusal = message["reason"]
@@ -147,9 +159,10 @@ func describe() -> String:
 
 
 ## `describe` with what the slot tiles add, each player's link and guns
-## (#2702), so a poll sees a change the screen must draw.
+## (#2702), and the friendly fire choice (#2744), so a poll sees a change the
+## screen must draw.
 func shown() -> String:
-	var lines: PackedStringArray = PackedStringArray([describe()])
+	var lines: PackedStringArray = PackedStringArray([describe(), "friendly fire: %s" % friendly_fire])
 	for player: CoopLobbyPlayer in players:
 		lines.append("%d %d %s" % [player.id, player.link, player.guns])
 	return "\n".join(lines)

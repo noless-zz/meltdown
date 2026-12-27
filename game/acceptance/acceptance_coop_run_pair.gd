@@ -10,6 +10,9 @@ extends RefCounted
 ## and no profile or fitting is written: a co-op run keeps its profile in
 ## memory.
 ##
+## The host may be the scene itself (#3112): `coop_run_counts` hands in the
+## scene's own Co-op station and `fly_host`, which flies its launch.
+##
 ## The co-op flow checker (#2697) gives each side its own scripted pilot and
 ## reads each side's session, the one the scene would draw and feel.
 
@@ -27,6 +30,9 @@ var bot_input: ShipInputSource = ShipInputSource.new()
 ## The utility modules on each side's ship; set before `start` (#2994).
 var host_modules: Array[String] = []
 var bot_modules: Array[String] = []
+## Flies the host station's launch in place of this pair and sets `host` and
+## `host_session`; returns "" or what went wrong. Unset, the pair flies it.
+var fly_host: Callable = Callable()
 ## Each side's session on the current level, as the scene holds it.
 var host_session: LocalSession = null
 var bot_session: LocalSession = null
@@ -40,7 +46,8 @@ var _old: Array[CoopFlight] = []
 ## Launches the team's run at `run_seed` and flies level 1 on both until the
 ## bot is in. Empty, or what went wrong.
 func start(run_seed: int) -> String:
-	host_station = _station(host_modules)
+	if host_station == null:
+		host_station = _station(host_modules)
 	bot_station = _station(bot_modules)
 	if host_station.press(CoopStationRows.HOST) != "":
 		return "the host could not open its lobby"
@@ -51,14 +58,7 @@ func start(run_seed: int) -> String:
 	host_station.press(CoopStationRows.READY)
 	_until_stations(func() -> bool: return host_station.lobby.launch_problem() == "")
 	host_station.press(CoopStationRows.LAUNCH)
-	host = host_station.take_flight()
-	if host == null:
-		return "the host's launch left no flight"
-	host.start_run(run_seed)
-	if host.coop_run == null:
-		return "the host's flight has no run"
-	host_session = _session(host)
-	var problem: String = host.fly(host_session, host_input)
+	var problem: String = fly_host.call() if fly_host.is_valid() else _fly_host(run_seed)
 	if problem != "":
 		return problem
 	var flown: bool = _until(func() -> bool:
@@ -77,19 +77,37 @@ func start(run_seed: int) -> String:
 	return ""
 
 
+func _fly_host(run_seed: int) -> String:
+	host = host_station.take_flight()
+	if host == null:
+		return "the host's launch left no flight"
+	host.start_run(run_seed)
+	if host.coop_run == null:
+		return "the host's flight has no run"
+	host_session = _session(host)
+	return host.fly(host_session, host_input)
+
+
 ## Both fly the next level once the host has chosen its shaft. Empty, or what went wrong.
 func move_on() -> String:
 	var next: CoopFlight = CoopNextLevel.of(host)
 	if next == null:
 		return "the host has no next level to fly"
-	_old = [host, bot]
-	CoopNextLevel.hand_on(host, next)
-	host.stop()
+	var ended: CoopFlight = host
+	CoopNextLevel.hand_on(ended, next)
+	ended.stop()
 	host = next
 	host_session = _session(host)
 	var problem: String = host.fly(host_session, host_input)
-	if problem != "":
-		return problem
+	return problem if problem != "" else follow_on(ended)
+
+
+## The bot follows the host to the level `host` flies now, and both wait until it
+## starts; `ended` is the host's flight before, null when the scene flew it.
+## Empty, or what went wrong.
+func follow_on(ended: CoopFlight = null) -> String:
+	_old = [ended, bot]
+	var problem: String = ""
 	var first_bot: CoopFlight = bot
 	var flown: bool = _until(func() -> bool:
 		if bot == first_bot:

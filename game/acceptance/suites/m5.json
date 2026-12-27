@@ -49,6 +49,12 @@
 			"screenshot_at_ticks": [300, 500]
 		},
 		{
+			"id": "coop_joiner",
+			"replay": "res://acceptance/replays/m5_joiner.replay",
+			"coop_join": true,
+			"checks": ["coop_joiner", "no_script_errors"]
+		},
+		{
 			"id": "coop_station",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
@@ -58,7 +64,7 @@
 			"id": "coop_run",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
-			"checks": ["no_script_errors", "coop_run"]
+			"checks": ["no_script_errors", "coop_escape_board", "coop_run", "coop_run_counts"]
 		},
 		{
 			"id": "coop_rejoin",
@@ -71,6 +77,18 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "coop_leave"]
+		},
+		{
+			"id": "coop_leave_shaft",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "coop_leave_shaft"]
+		},
+		{
+			"id": "coop_mute",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "coop_mute"]
 		}
 	]
 }
