@@ -1,38 +1,69 @@
 class_name ShaftPanelPicks
 extends Node3D
 
-## Who picked, on the shaft panel of a co-op team (#2921, RUN-1, MP-1): a strip
-## on top of one shaft's card, saying that this pilot's vote waits for the team,
-## or whose pick was taken: "You picked this", "Pilot 2 picked this". Every
-## lobby name is "Pilot" today, so another pilot is named by number, counted
-## from the host's 1 as in the lobby.
+## The strip on top of one shaft's card on a co-op team's panel (#2921, #3155,
+## RUN-1, MP-1): "Your vote" over the shaft this pilot voted for, and once the
+## team's shaft is taken, how: the number of votes, or that equal votes were
+## drawn by lot (decision record 0024).
 ##
-## Words, size, colours and how long a taken pick shows are the `picks` block of
-## `res://xr/shaft_panel.json` (ARC-4). It shows what the `ShaftPanelModel` holds
-## (`note`, `noted`) and reads no run. It never moves (CMF-3, CMF-8), and draws
-## as the cards do: unshaded, without the depth test, over the fade.
+## Its words, size, colours and how long a taken shaft shows are in the `picks`
+## block of `res://xr/shaft_panel.json` (ARC-4), beside those of the votes on
+## the cards and the seconds left (`ShaftPanelVotes`); this class checks them all.
+## It shows what the `ShaftPanelModel` holds (`note`, `noted`) and reads no run.
+## It never moves (CMF-3, CMF-8), and draws as the cards do: unshaded, without
+## the depth test, over the fade.
 
-const TEXT_KEYS: Array[String] = ["waiting_text", "taken_text", "you_text", "pilot_text"]
-const COLOR_KEYS: Array[String] = ["text_color", "strip_color"]
+const VOTES: String = "{votes}"
+const NUMBER: String = "{number}"
+const PILOTS: String = "{pilots}"
+const SECONDS: String = "{seconds}"
+## Each text and the mark it must hold, "" for none.
+const TEXT_MARKS: Dictionary[String, String] = {
+	"own_text": "", "taken_one_text": "", "taken_many_text": VOTES, "lot_text": "", "chip_text": NUMBER,
+	"row_text": PILOTS, "seconds_text": SECONDS,
+}
+const COLOR_KEYS: Array[String] = ["text_color", "strip_color", "chip_color", "chip_text_color",
+	"own_chip_color", "own_chip_text_color", "seconds_color"]
 const RANGES: Dictionary[String, Array] = {
 	"font_size": [16.0, 64.0],
 	"strip_height_m": [0.02, 0.09],
 	"taken_seconds": [0.0, 10.0],
+	"chip_font_size": [16.0, 64.0],
+	"chip_step_m": [0.02, 0.2],
+	"seconds_font_size": [16.0, 128.0],
 }
-const WHO: String = "{who}"
-const NUMBER: String = "{number}"
+## Places and sizes: how many numbers each has, and the least and most of any.
+const PLACES: Dictionary[String, Array] = {
+	"chip_size_m": [2, 0.01, 0.2],
+	"chip_position_m": [2, -0.6, 0.6],
+	"seconds_position_m": [3, -3.0, 1.0],
+}
 
 ## Matches the shipped file.
 const FALLBACK: Dictionary = {
-	"waiting_text": "Waiting for the team",
-	"taken_text": "{who} picked this",
-	"you_text": "You",
-	"pilot_text": "Pilot {number}",
+	"own_text": "Your vote",
+	"taken_one_text": "Taken: 1 vote",
+	"taken_many_text": "Taken: {votes} votes",
+	"lot_text": "Tie: drawn by lot",
+	"chip_text": "P{number}",
+	"row_text": "votes: {pilots}",
+	"seconds_text": "{seconds} s left",
 	"font_size": 40.0,
 	"strip_height_m": 0.06,
 	"taken_seconds": 1.5,
 	"text_color": Color(1.0, 0.85, 0.3),
 	"strip_color": Color(0.1, 0.3, 0.14),
+	"chip_font_size": 38.0,
+	"chip_size_m": Vector2(0.07, 0.054),
+	"chip_step_m": 0.058,
+	"chip_position_m": Vector2(-0.157, -0.032),
+	"chip_color": Color(0.24, 0.28, 0.36),
+	"chip_text_color": Color(0.85, 0.95, 1.0),
+	"own_chip_color": Color(1.0, 0.85, 0.3),
+	"own_chip_text_color": Color(0.05, 0.05, 0.06),
+	"seconds_font_size": 48.0,
+	"seconds_position_m": Vector3(0.42, 0.3, -1.5),
+	"seconds_color": Color(0.85, 0.95, 1.0),
 }
 
 var _look: Dictionary
@@ -81,15 +112,18 @@ func boxes() -> Array[Rect2]:
 	return [Rect2(words.position + at, words.size), Rect2(strip.position + at, strip.size)]
 
 
-## What the panel says of a pick by `ship` that was taken, on the headset that flies `own_ship`.
-static func taken_text(look: Dictionary, ship: int, own_ship: int) -> String:
-	var who: String = look["you_text"] if ship == own_ship \
-		else str(look["pilot_text"]).replace(NUMBER, str(ship + 1))
-	return str(look["taken_text"]).replace(WHO, who)
+## How the team's shaft was taken: with `votes` votes, or by lot when `tied`; ""
+## when neither is known.
+static func taken_text(look: Dictionary, votes: int, tied: bool) -> String:
+	if tied:
+		return look["lot_text"]
+	if votes <= 0:
+		return ""
+	return look["taken_one_text"] if votes == 1 else str(look["taken_many_text"]).replace(VOTES, str(votes))
 
 
-## The `picks` block `value` with colours as `Color` and numbers as floats, or a
-## dictionary holding only `"error"`, naming the field.
+## The `picks` block `value` with colours as `Color`, places as vectors and
+## numbers as floats, or a dictionary holding only `"error"`, naming the field.
 static func parse(value: Variant) -> Dictionary:
 	if not value is Dictionary:
 		return {"error": "\"picks\" must be an object"}
@@ -98,23 +132,42 @@ static func parse(value: Variant) -> Dictionary:
 		if not FALLBACK.has(key):
 			return {"error": "unknown key picks.%s" % str(key)}
 	var parsed: Dictionary = {}
-	for key: String in TEXT_KEYS:
+	for key: String in TEXT_MARKS:
 		if not data.get(key) is String or str(data[key]).strip_edges() == "":
 			return {"error": "picks.%s must be a text that is not empty" % key}
+		var mark: String = TEXT_MARKS[key]
+		if mark != "" and not str(data[key]).contains(mark):
+			return {"error": "picks.%s must hold %s" % [key, mark]}
 		parsed[key] = data[key]
-	if not str(data["taken_text"]).contains(WHO) or not str(data["pilot_text"]).contains(NUMBER):
-		return {"error": "picks.taken_text must hold %s and picks.pilot_text %s" % [WHO, NUMBER]}
 	for key: String in RANGES:
-		var number: Variant = data.get(key)
-		if typeof(number) != TYPE_FLOAT and typeof(number) != TYPE_INT:  # A bool must not pass as 0 or 1.
-			return {"error": "picks.%s must be a number" % key}
 		var bounds: Array = RANGES[key]
-		if float(number) < float(bounds[0]) or float(number) > float(bounds[1]):
-			return {"error": "picks.%s is %s, must be within %s..%s" % [key, number, bounds[0], bounds[1]]}
-		parsed[key] = float(number)
+		var number: Array = _numbers([data.get(key)], 1, bounds[0], bounds[1])
+		if number.is_empty():
+			return {"error": "picks.%s must be a number within %s..%s" % [key, bounds[0], bounds[1]]}
+		parsed[key] = number[0]
+	for key: String in PLACES:
+		var bounds: Array = PLACES[key]
+		var parts: Array = _numbers(data.get(key), bounds[0], bounds[1], bounds[2])
+		if parts.is_empty():
+			return {"error": "picks.%s must be %d numbers, each within %s..%s" % [key, bounds[0], bounds[1], bounds[2]]}
+		parsed[key] = Vector2(parts[0], parts[1]) if parts.size() == 2 else Vector3(parts[0], parts[1], parts[2])
 	for key: String in COLOR_KEYS:
-		var parts: Array = ShaftPanelLook._three_numbers(data.get(key))
-		if parts.is_empty() or parts.min() < 0.0 or parts.max() > 1.0:
+		var parts: Array = _numbers(data.get(key), 3, 0.0, 1.0)
+		if parts.is_empty():
 			return {"error": "picks.%s must be [red, green, blue], each within 0..1" % key}
 		parsed[key] = Color(parts[0], parts[1], parts[2])
 	return parsed
+
+
+## The `count` numbers of `value` as floats, or none when it is not exactly that many within the bounds.
+static func _numbers(value: Variant, count: int, least: float, most: float) -> Array:
+	if not value is Array or (value as Array).size() != count:
+		return []
+	var numbers: Array = []
+	for part: Variant in value:
+		if typeof(part) != TYPE_FLOAT and typeof(part) != TYPE_INT:  # A bool must not pass as 0 or 1.
+			return []
+		if float(part) < least or float(part) > most:
+			return []
+		numbers.append(float(part))
+	return numbers
