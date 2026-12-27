@@ -4,7 +4,7 @@ extends RefCounted
 ## MP-2): two pilots launch from their bases over 127.0.0.1, one with a Surveyor
 ## and one without, and on the run's first and second level one map is revealed
 ## and the other is not. The crew's benefits that act in the simulation stay
-## off, and a level flown alone because the game would not open gives nothing.
+## off, and a level whose game would not open gives nothing.
 
 const HOST_SEED: int = 2413
 const JOINER_SEED: int = 12345
@@ -29,7 +29,7 @@ func test_only_the_joiners_surveyor_reveals_only_the_joiners_map() -> String:
 	return _fly_two_levels([WITHOUT, WITH])
 
 
-func test_a_level_flown_alone_when_the_game_would_not_open_reveals_nothing() -> String:
+func test_a_level_whose_game_would_not_open_reveals_nothing() -> String:
 	_seat([WITH])
 	var pilot: CoopBasePilot = _pilots[0]
 	var level_seed: int = RunWiring.new(TEAM_SEED).state.current_level_seed()
@@ -38,10 +38,10 @@ func test_a_level_flown_alone_when_the_game_would_not_open_reveals_nothing() -> 
 	var session: LocalSession = pilot.level_start.fresh_session(pilot.world, ShipInputSource.new())
 	_maps[0].update(session, ShipState.TICK_DT)
 	var problem: String = ""
-	if pilot.flight() != null or session.hosted != null:
-		problem = "the game opened, so nothing was flown alone"
+	if pilot.flight() == null or pilot.flight().end_reason == "" or session.hosted != null:
+		problem = "the game opened, or did not end with its reason"
 	elif _maps[0].revealed or not pilot.level_start.crew_totals_for(session).is_empty():
-		problem = "a level flown alone outside a run was handed %s" % [pilot.level_start.crew_totals_for(session)]
+		problem = "a level with no game was handed %s" % [pilot.level_start.crew_totals_for(session)]
 	_stop()
 	return problem
 
