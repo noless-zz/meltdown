@@ -83,8 +83,8 @@ var next_port: int = -1
 ## same ship in this one (#2957); -1 on a first level.
 var kept_ship: int = -1
 var kept_token: int = 0
-## When `ended_early` first saw the game waiting for its players; -1 before.
-var _wait_from_msec: int = -1
+## Why the game, waiting for its players, will not start.
+var _start_wait: CoopStartWait = CoopStartWait.new()
 
 
 static func hosting(lobby: CoopLobbyHost, muted: Array[int]) -> CoopFlight:
@@ -152,6 +152,7 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 		return problem[0] if not problem.is_empty() else "the co-op level could not be built"
 	coop = HostedCoop.new()
 	coop.relay = relay
+	_start_wait.count_seats(relay)
 	if rejoin != null:
 		coop.rejoin_ship = rejoin.ship
 		coop.rejoin_token = rejoin.token
@@ -209,8 +210,8 @@ func bank(profile: Profile, roles: CrewRoles, sim: Sim) -> String:
 
 ## True from the frame the level ends early for this pilot, with the reason
 ## in `end_reason`. Before the game starts: on the host, a launched player
-## left or never reached the first level within `START_WAIT_MSEC` (a next level
-## starts without them, `CoopHandoff`); on a joiner, it
+## left or never reached the first level within `START_WAIT_MSEC`, or its room-code
+## relay failed (a next level starts without them, `CoopHandoff`); on a joiner, it
 ## was refused, or the host closed the game or never started it. Once the
 ## game is under way, only a joiner's host can be lost (MP-8): its connection
 ## dropped or it went silent (`CoopHostWatch`). There is no host migration,
@@ -221,9 +222,7 @@ func ended_early(now_msec: int) -> bool:
 	if coop == null or coop.client == null:
 		return false
 	if coop.waiting():
-		if _wait_from_msec < 0:
-			_wait_from_msec = now_msec
-		end_reason = CoopStartWait.problem(self, now_msec - _wait_from_msec)
+		end_reason = _start_wait.problem(self, now_msec)
 	elif not is_host() and coop.client.next_level.is_empty():  # Once the host moved on, its new game answers.
 		if _watch == null:
 			_watch = CoopHostWatch.new()
