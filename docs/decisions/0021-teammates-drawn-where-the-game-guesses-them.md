@@ -38,5 +38,6 @@ round trip and then glides back.
   0.3 m a tick). A slower glide near the own ship left one bump in six drawn over 3 m away at 150 ms.
 - **More than 8 m is taken at once,** the size used for the own ship (#2959). At 5 m the bumps came out as
   well, but teammates jumped three times as often.
+  *Now 10 m, and a ship that touches yours is drawn near its place: decision record 0025 (#3131).*
 - **A wall comes first.** A gliding ship slides along a wall. Where rock lies between the drawn place and
   the true one, it crosses in one step and is never drawn inside it.

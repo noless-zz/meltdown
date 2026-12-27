@@ -8,9 +8,13 @@ extends RefCounted
 
 const NetSoakOthers := preload("res://tests/net_soak_others.gd")
 const NetSoakLevel := preload("res://tests/net_soak_level.gd")
-## A short level in which the bots bump twelve times.
+## A short level in which the bots bump often.
 const LEVEL_SEED: int = 205
 const LINK_SEED: int = 7
+## Of level seeds 20, 22, 139 and 200 to 230 with link seeds 7, 11 and 13, the
+## flight that drew a teammate furthest off at a bump: 8.1 m before #3131.
+const WORST_LEVEL_SEED: int = 214
+const WORST_LINK_SEED: int = 11
 const LATENCY_MSEC: int = 150
 const LOSS: float = 0.02
 const PLAYERS: int = 2
@@ -19,14 +23,26 @@ const MAX_FRAMES: int = 16000
 ## The issue's numbers. Two ships that touch are 2 m apart.
 const DRAWN_WITHIN_M: float = 3.0
 const SHARE: float = 0.9
+## No bump is drawn further off than this (#3131).
+const FURTHEST_M: float = 5.0
 ## Fewer bumps than this show nothing.
 const FEWEST_BUMPS: int = 5
 const WALL_MARGIN_M: float = 0.85
 
 
 func test_a_teammate_is_drawn_where_the_own_ship_bumps_into_them() -> String:
-	var soak: NetSoakOthers = NetSoakOthers.new(LEVEL_SEED, LINK_SEED, LATENCY_MSEC, LOSS, true, 0, true)
-	var level: NetSoakLevel = NetSoakLevel.new(LEVEL_SEED, PLAYERS)
+	return _fly(LEVEL_SEED, LINK_SEED, SHARE)
+
+
+## This flight alone has 34 bumps, more of them hard to guess than most: over all
+## the flights 95% are within 3 m, here fewer, so only the furthest is judged.
+func test_no_bump_is_drawn_far_off_on_the_worst_level_found() -> String:
+	return _fly(WORST_LEVEL_SEED, WORST_LINK_SEED, 0.0)
+
+
+static func _fly(level_seed: int, link_seed: int, share: float) -> String:
+	var soak: NetSoakOthers = NetSoakOthers.new(level_seed, link_seed, LATENCY_MSEC, LOSS, true, 0, true)
+	var level: NetSoakLevel = NetSoakLevel.new(level_seed, PLAYERS)
 	soak.players = PLAYERS
 	soak.start_together = true
 	soak.level = level
@@ -39,7 +55,7 @@ func test_a_teammate_is_drawn_where_the_own_ship_bumps_into_them() -> String:
 	for seen: NetSoakOthers.WatchingClient in soak.watching:
 		bumps.append_array(seen.bumps)
 	if problem.is_empty():
-		problem = _judge_bumps(bumps)
+		problem = _judge_bumps(bumps, share)
 	for seen: NetSoakOthers.WatchingClient in soak.watching:
 		if problem.is_empty():
 			problem = _judge(seen)
@@ -49,14 +65,17 @@ func test_a_teammate_is_drawn_where_the_own_ship_bumps_into_them() -> String:
 	return problem
 
 
-static func _judge_bumps(bumps: PackedFloat32Array) -> String:
+static func _judge_bumps(bumps: PackedFloat32Array, share: float) -> String:
 	if bumps.size() < FEWEST_BUMPS:
 		return "only %d bumps, so nothing was shown" % bumps.size()
 	var near: int = 0
+	var furthest: float = 0.0
 	for metres: float in bumps:
 		near += 1 if metres <= DRAWN_WITHIN_M else 0
-	print("  %d of %d bumps drew the teammate within %.0f m" % [near, bumps.size(), DRAWN_WITHIN_M])
-	return "" if near >= SHARE * bumps.size() else "at the bumps the teammate was drawn %s m away" % [bumps]
+		furthest = maxf(furthest, metres)
+	print("  %d of %d bumps drew the teammate within %.0f m, the furthest %.2f m" % [
+			near, bumps.size(), DRAWN_WITHIN_M, furthest])
+	return "" if near >= share * bumps.size() and furthest <= FURTHEST_M else "at the bumps the teammate was drawn %s m away" % [bumps]
 
 
 ## Every tick one pilot was shown of the other.

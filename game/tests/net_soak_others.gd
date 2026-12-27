@@ -30,8 +30,9 @@ class WatchingClient:
 	var drawn: PackedVector3Array = []
 	## Per bump over `BUMP_MPS` this pilot was shown: how far away the teammate was drawn.
 	var bumps: PackedFloat32Array = []
-	## Ticks that took the ship to its place at once, or across rock to the open space
-	## nearest to its glide, and so may move it further than a glide does.
+	## Ticks that took the ship to its place at once, across rock to the open space
+	## nearest to its glide, or nearer to a place that touches the own ship (#3131),
+	## and so may move it further than a glide does.
 	var jumps: Dictionary[int, bool] = {}
 	## Ticks that took the ship to its place and its facing at once, or had nothing
 	## left to take, and so may turn it further than a glide does.
@@ -74,7 +75,7 @@ class WatchingClient:
 			beyond.append((now.origin - last.origin).distance_to(guess.origin - _before.origin))
 			off.append(now.origin.distance_to(guess.origin))
 			drawn.append(now.origin)
-			if now.origin == guess.origin or not LineOfSight.clear(_room(), last.origin, now.origin):
+			if now.origin == guess.origin or _pulled_to_touch(last.origin, guess.origin) or not LineOfSight.clear(_room(), last.origin, now.origin):
 				jumps[beyond.size() - 1] = true
 			if now.origin == guess.origin and now.basis == guess.basis:
 				settled[turned.size()] = true
@@ -91,6 +92,11 @@ class WatchingClient:
 		if _inner == null and sim().walls != null:
 			_inner = OtherShipGlide.room_in(sim().walls, OtherShipGlide.DEFAULTS["wall_margin_m"])
 		return _inner
+
+	func _pulled_to_touch(last: Vector3, guess: Vector3) -> bool:
+		var numbers: Dictionary[String, float] = OtherShipGlide.DEFAULTS
+		return last.distance_to(_before.origin) > numbers["touch_off_m"] \
+				and sim().ships[client.own_ship].position.distance_to(guess) <= numbers["touch_m"]
 
 	func _watch_bump(shown: Vector3, guess: Vector3) -> void:
 		if sim().ships[client.own_ship].position.distance_to(guess) > TOUCH_M:
