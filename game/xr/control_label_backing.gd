@@ -18,6 +18,7 @@ func _init(control: String, material: Material) -> void:
 	name = PREFIX + control
 	_quad.material = material
 	mesh = _quad
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Puts the plate's middle at `middle` (its parent's frame), `size` metres.
