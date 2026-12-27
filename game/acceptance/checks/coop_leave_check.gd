@@ -8,7 +8,8 @@ extends RefCounted
 ##      "checks": ["no_script_errors", "coop_leave"]}
 ##
 ## After the replay a host and a joiner (`AcceptanceCoopRunPair`) fly the team's
-## run in-process and the scene takes the joiner's seat. The menu button, the
+## run in-process and the scene takes the joiner's seat. A test checklist step that
+## flies a level must leave its page open and say why (#3113). The menu button, the
 ## stick and A choose the row, which no row that flies alone may stand beside
 ## (#3002: Level, Restart level, Flight test); the armed row must say that this leaves the team
 ## (one screenshot), and the second press must open the base with the reason and
@@ -75,6 +76,9 @@ static func _leave(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCo
 	main.set("session", pair.bot_session)
 	CoopRunStats.follow(level_start)  # The team's run counts as started (#2997); leaving it must count no loss.
 	var solo: String = _solo(level_start.run)
+	var refused: String = _checklist_refuses(main, measurements)
+	if refused != "":
+		return refused
 	MENU_CHECK.tap(main)
 	if not menu.is_open() or not _to_row(main, menu.menu.model):
 		return "the menu shows no Return to base in the co-op level"
@@ -109,6 +113,33 @@ static func _leave(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCo
 			and pair.host.coop.host.sim.tick > tick + 60):
 		return "the host did not fly on with the pilot marked as gone"
 	return ""
+
+
+## Presses A on the shipped checklist's first step that flies a level: the page must
+## stay open with the reason and nothing else fly. A release build has no checklist.
+static func _checklist_refuses(main: Node, measurements: Dictionary) -> String:
+	var checklist: ChecklistWiring = main.get("checklist") as ChecklistWiring
+	if checklist == null or checklist.page == null:
+		return ""
+	var steps: Array[ChecklistStep] = checklist.checklist.steps
+	var index: int = steps.find_custom(func(each: ChecklistStep) -> bool:
+		return ChecklistWiring.menu_choice(each).begins_with(DevMenuModel.LEVEL_PREFIX))
+	if index < 0:
+		return "the shipped checklist has no step that flies a level"
+	checklist.open()
+	MENU_CHECK.frame(main, {})  # The press that opened it is let go.
+	checklist.model.show_step(index)
+	checklist.model.choice = checklist.model.choices().find(ChecklistPageModel.DO)
+	_press(main, {"buttons": {MENU_CHECK.A: true}})
+	var shown: String = checklist.page.text()
+	var stayed: bool = checklist.is_open()
+	checklist.close()
+	MENU_CHECK.frame(main, {})  # Lets go of the page's pause.
+	measurements["checklist_step"] = steps[index].id
+	var reason: String = "Only when flying alone: %s" % steps[index].action_text()
+	if stayed and shown.contains(reason):
+		return ""
+	return "checklist step %s left the page %s, without \"%s\"" % [steps[index].id, "open" if stayed else "pinned", reason]
 
 
 ## What must not change in the solo run waiting at the base.
