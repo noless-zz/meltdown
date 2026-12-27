@@ -56,7 +56,7 @@ var banked: bool = false
 var banked_miners: int = 0
 var banked_components: Dictionary = {}
 ## Why the level ended early for this pilot: a joiner's host was lost
-## (MP-8), or the game never started; empty while it goes on.
+## (MP-8), or the game never opened or started; empty while it goes on.
 var end_reason: String = ""
 ## Set on a dropped joiner's way back (#2393): it takes back its ship.
 var rejoin: CoopRejoin = null
@@ -72,6 +72,8 @@ var ships: Array[String] = []
 var friendly_fire: bool = false
 ## Host: the game of the level before, until `fly` hands its players on.
 var previous: HostedCoop = null
+## Host: the port its game listens on, 0 for any free one. Only tests set it, to one in use.
+var listen_port: int = 0
 var _watch: CoopHostWatch = null
 ## The flight of the run's next level once it is chosen; null before.
 var chosen_next: CoopFlight = null
@@ -140,7 +142,8 @@ func level_terms() -> CoopLevelTerms:
 
 ## Turns `session`, built from `level_path` for this player alone, into the
 ## co-op game, `input` flying this player's ship. Returns "" or why not; on a
-## problem nothing is left open and `session` flies alone.
+## problem nothing is left open, the team's game before included, so its players
+## read that the host closed it, and the caller brings the pilot home (#3100).
 func fly(session: LocalSession, input: ShipInputSource) -> String:
 	var problem: Array[String] = []
 	var header: Replay = level_terms().header(_host_launch() if is_host() else launched, problem)
@@ -154,7 +157,7 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 		coop.rejoin_token = rejoin.token
 	elif kept_ship >= 0:
 		coop.take_ship(kept_ship, kept_token)
-	var why: String = coop.open(header, input, "*", 0, previous) if is_host() else \
+	var why: String = coop.open(header, input, "*", listen_port, previous) if is_host() else \
 		coop.join(header, input, address, launched.game_port)
 	if why == "" and is_host():
 		coop.where = CoopRunCatchUp.where(self)  # What the run's door tells a dropped player (#2963).
