@@ -216,6 +216,26 @@ report lists the names under `skipped_checks`, and the totals count such steps a
 3 of them with a check skipped`. The results and exit codes are unchanged, and a report from an
 older build, which lacks the field, reads as a plain pass.
 
+## The simulator job: one folder, its media and its log
+
+The workflow's two jobs run one after the other on the same runner and **share one checkout
+folder**. The headset job installs a finished build, so it checks out without Git LFS and leaves
+the sounds and pictures as pointer files of about 130 bytes. The simulator job's checkout then
+fetches the objects, but git sees unchanged files and leaves the pointers. The run of 26 December
+flew all seven suites that way (#3158). What follows from it:
+
+- `tools/simulator_acceptance.ps1` runs `git lfs checkout` before the import, and `git lfs pull` if
+  that leaves a pointer. So a run by hand in a folder cloned without LFS works too.
+- If a media file under `-ProjectDir` is still a pointer after that, the run **fails** without starting the
+  game. The reason says how many are and names the first. The PC then needs `git lfs` installed,
+  or the network.
+- Whatever one job leaves in the folder, the other finds. A new step that needs real media must
+  put them in place itself and not count on the checkout.
+
+The script reads the game's log line by line and keeps only the reports and the exit line. A log
+over 50 MB (`-LargeLogMegabytes`) is named in the reason with its size and its most frequent error
+line, whether the run passed or failed: such a log means something fails every frame.
+
 ## Unattended runs and the controllers
 
 A scheduled workflow run, `-Suite nightly` or `-Unattended` starts the game with the intent
