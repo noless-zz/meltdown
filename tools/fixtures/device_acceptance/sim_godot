@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Stands in for Godot under simulator_acceptance.ps1 (#3158). It notes each call in
+# $STUB_SIM_CALLS, with the size of $STUB_SIM_MEDIA at that moment, and as the game
+# writes the log $STUB_SIM_LOG.
+set -euo pipefail
+if [ "${2:-}" = "--version" ]; then
+	echo "4.7.2.stable.official"
+	exit 0
+fi
+echo "$(wc -c < "$STUB_SIM_MEDIA") $*" >> "$STUB_SIM_CALLS"
+while [ $# -gt 0 ]; do
+	if [ "$1" = "--log-file" ]; then
+		cat "$STUB_SIM_LOG" > "$2"
+	fi
+	shift
+done
