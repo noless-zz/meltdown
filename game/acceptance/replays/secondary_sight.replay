@@ -1,0 +1,74 @@
+# Hovering in the test tunnel, look-aim to the right, secondaries unfired (#3157).
+# Re-record from the repository root, then copy the printed hash into m6/look.json:
+#     MELTDOWN_RECORD_M6=secondary_sight godot --headless --path game -s res://tests/run_tests.gd
+meltdown-replay 24
+seed 0
+ships 1
+hash 913762738
+box -2000 -1000 -28000 2000 3000 2000
+tuning {"max_speed":20.0,"acceleration":40.0,"damping":2.0,"max_energy":100.0,"afterburner_max_speed":35.0,"afterburner_acceleration":80.0,"afterburner_drain":25.0,"energy_recharge":12.5,"afterburner_restart_energy":25.0,"max_hull":100.0,"radius":1.0,"wall_restitution":0.5,"wall_damage_per_speed":0.5,"wall_damage_min_speed":4.0,"max_shield":50.0,"shield_recharge":5.0,"shield_energy_cost":1.0}
+weapon primary 1 pulse_cannon {"fire_interval_ticks":15,"projectile_speed":120.0,"lifetime":1.5,"damage":8.0,"energy_cost":5.5}
+weapon secondary 1 breaker_charge {"fire_interval_ticks":90,"projectile_speed":60.0,"lifetime":2.5,"damage":80.0,"energy_cost":0.0,"slot_kind":"secondary","ammo_max":5,"ammo_start":5,"seek_turn_rate":0.0,"seek_cone_degrees":0.0,"blast_radius":3.0}
+weapon secondary 2 wisp_seeker {"fire_interval_ticks":30,"projectile_speed":45.0,"lifetime":4.0,"damage":18.0,"energy_cost":0.0,"slot_kind":"secondary","ammo_max":8,"ammo_start":8,"seek_turn_rate":120.0,"seek_cone_degrees":40.0,"blast_radius":0.0}
+aim {"cone_degrees":35.0,"cone_vertical_degrees":64.0,"gimbal_degrees_per_second":180.0}
+inputs
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966
+0 0 0 0 0 0 0 0 0 0 0 259 0 -966

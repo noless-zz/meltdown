@@ -1,0 +1,8 @@
+{
+	"shape": "diamond",
+	"distance_m": 25.0,
+	"radius_m": 0.8,
+	"thickness_m": 0.05,
+	"dim_alpha": 0.35,
+	"color": [1.0, 0.4, 0.9, 0.85]
+}

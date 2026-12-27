@@ -5,8 +5,8 @@ extends RefCounted
 ## The plate is opaque and drawn without a depth test after the scene, so it
 ## covers whatever is drawn the usual way. What it cannot cover is drawn the
 ## same way it is, over everything at a top render priority: the shaft panel,
-## the end screens, the flat hub panel, control labels, the aim reticle. Those
-## would draw on top of the menu wherever they fall behind it.
+## the end screens, the flat hub panel, control labels, the aim reticle, the
+## secondaries' sight. Those would draw on top of the menu wherever they fall behind it.
 ##
 ## So while the menu shows outside the mine (base, shaft choice, end screens),
 ## each such node that is farther from the eye than the plate and whose box,
