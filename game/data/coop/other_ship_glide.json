@@ -4,7 +4,9 @@
 	"near_m": 8.0,
 	"near_seconds": 0.1,
 	"near_step_m": 1.0,
+	"touch_m": 2.1,
+	"touch_off_m": 2.5,
 	"max_turn_deg": 6.0,
-	"at_once_m": 8.0,
+	"at_once_m": 10.0,
 	"wall_margin_m": 0.9
 }

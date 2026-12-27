@@ -67,12 +67,51 @@ func test_a_correction_is_taken_smoothly_and_faster_near_the_own_ship() -> Strin
 	return ""
 
 
+## A guess this far wrong used to be put right in one jump (#3131).
+func test_a_wrong_guess_of_nine_metres_glides() -> String:
+	var ticks: int = _ticks_to_take(9.0, FAR, OtherShipGlide.DEFAULTS["max_step_m"])
+	return "" if ticks > 1 and ticks <= 31 else "9 m took %d ticks (-1: it jumped)" % ticks
+
+
 func test_a_repair_is_taken_at_once() -> String:
 	var ship: ShipState = _ship(Vector3.ZERO)
 	var glide: OtherShipGlide = _corrected(_ship(Vector3(0.0, 0.0, 40.0), Basis(Vector3.UP, 1.0)), ship)
 	glide.advance(ship, null)
 	if glide.position != ship.position or glide.orientation != ship.orientation:
 		return "after 40 m the ship is drawn at %s" % glide.position
+	return ""
+
+
+## The host's answer puts the teammate up against the own ship (#3131): it is drawn
+## near its place on that very tick, and glides the rest. Not touching, it glides.
+func test_a_ship_that_touches_the_own_ship_is_drawn_near_its_place() -> String:
+	var numbers: Dictionary[String, float] = OtherShipGlide.DEFAULTS
+	var ship: ShipState = _ship(Vector3.ZERO)
+	var from: Vector3 = Vector3(0.0, 0.0, 7.0)
+	var touching: OtherShipGlide = _corrected(_ship(from), ship)
+	touching.advance(ship, null, Vector3(0.0, 0.0, -2.0))
+	if not is_equal_approx(touching.position.z, numbers["touch_off_m"]):
+		return "touching, the ship is drawn %s off its place" % touching.position
+	touching.advance(ship, null, Vector3(0.0, 0.0, -2.0))
+	if not is_equal_approx(touching.position.z, numbers["touch_off_m"] - numbers["near_step_m"]):
+		return "a tick later the ship is drawn %s off its place" % touching.position
+	var beside: OtherShipGlide = _corrected(_ship(from), ship)
+	beside.advance(ship, null, Vector3(0.0, 0.0, -numbers["touch_m"] - 0.1))
+	if not is_equal_approx(beside.position.z, from.z - numbers["near_step_m"]):
+		return "not touching, the ship is drawn %s off its place" % beside.position
+	return ""
+
+
+## Nor is it drawn in rock when it is taken there.
+func test_a_ship_that_touches_the_own_ship_at_a_wall_stays_inside() -> String:
+	var walls: BoxUnion = BoxUnion.new([BoxBounds.new(Vector3(-5, -5, -5), Vector3(5, 5, 5)),
+			BoxBounds.new(Vector3(3, -5, -5), Vector3(5, 5, 20))] as Array[BoxBounds])
+	var margin: float = OtherShipGlide.DEFAULTS["wall_margin_m"]
+	var ship: ShipState = _ship(Vector3(0.0, 0.0, 3.8))
+	var glide: OtherShipGlide = _corrected(_ship(Vector3(4.0, 0.0, 9.0)), ship)
+	glide.advance(ship, OtherShipGlide.room_in(walls, margin), Vector3(-2.0, 0.0, 3.8))
+	if not walls.holds(glide.position, margin - 0.001):
+		return "the ship is drawn at %s, in or at a wall" % glide.position
 	return ""
 
 

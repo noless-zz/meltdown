@@ -17,6 +17,10 @@ extends RefCounted
 ## along the wall and does not jump from it. Only where rock lies between the two
 ## places, at a corner or a wall, does it cross that in one step: being drawn
 ## inside the level comes first.
+##
+## A glide cannot keep up when the answer moves the teammate right up to the own
+## ship: the bump is felt on that tick or one of the next (#3131, record 0025). So while
+## the two touch, a ship is drawn at most `touch_off_m` from its place.
 
 const FILE: String = "res://data/coop/other_ship_glide.json"
 ## Used when the file is rejected, so a bad file never stops a game. The keys:
@@ -25,15 +29,20 @@ const FILE: String = "res://data/coop/other_ship_glide.json"
 ##   before the time;
 ## - `near_m`: a teammate this near the own ship may be bumped into next, so it
 ##   glides faster, in `near_seconds` and `near_step_m` at most a tick;
+## - `touch_m`: nearer than this the two ships touch (their centres are 2 m apart
+##   then), and the teammate is drawn at most `touch_off_m` from its place,
+##   however far that takes it in one tick;
 ## - `at_once_m`: a ship drawn further off than this is put right in one step (a
 ##   repair, a rejoin);
 ## - `wall_margin_m`: how near a wall a gliding ship is drawn. Under the ship's
 ##   radius, or one that touches a wall could not glide along it.
 const DEFAULTS: Dictionary[String, float] = {"take_seconds": 0.3, "max_step_m": 0.3,
 	"near_m": 8.0, "near_seconds": 0.1, "near_step_m": 1.0,
-	"max_turn_deg": 6.0, "at_once_m": 8.0, "wall_margin_m": 0.9}
+	"touch_m": 2.1, "touch_off_m": 2.5,
+	"max_turn_deg": 6.0, "at_once_m": 10.0, "wall_margin_m": 0.9}
 const LIMITS: Dictionary[String, float] = {"take_seconds": 0.5, "max_step_m": 0.5,
 	"near_m": 30.0, "near_seconds": 0.5, "near_step_m": 1.5,
+	"touch_m": 3.0, "touch_off_m": 5.0,
 	"max_turn_deg": 15.0, "at_once_m": 20.0, "wall_margin_m": 0.95}
 
 ## The numbers in use, by the keys of `DEFAULTS`.
@@ -112,11 +121,12 @@ func correct(ship: ShipState) -> void:
 
 
 ## After a tick flown in the level `room` (`room_in`; null for open space) with
-## the own ship at `own`: takes a step off what is left. Nothing left draws
-## exactly the guess.
+## the own ship at `own`: takes a step off what is left, and more while the two
+## touch. Nothing left draws exactly the guess.
 func advance(ship: ShipState, room: BoxUnion, own: Vector3 = Vector3.INF) -> void:
 	_look_at(ship)
-	var near: bool = own.is_finite() and own.distance_to(ship.position) <= numbers["near_m"]
+	var apart: float = own.distance_to(ship.position) if own.is_finite() else INF
+	var near: bool = apart <= numbers["near_m"]
 	var seconds: float = numbers["near_seconds" if near else "take_seconds"]
 	var most_m: float = numbers["near_step_m" if near else "max_step_m"]
 	var ticks: float = maxf(floorf(seconds / ShipState.TICK_DT), 1.0)
@@ -138,6 +148,8 @@ func advance(ship: ShipState, room: BoxUnion, own: Vector3 = Vector3.INF) -> voi
 			_step_rad = 0.0
 		else:
 			_off_turn = _off_turn.slerp(Quaternion.IDENTITY, _step_rad / turn)
+	if apart <= numbers["touch_m"]:
+		_off_m = _off_m.limit_length(numbers["touch_off_m"])
 	position = ship.position
 	if _off_m != Vector3.ZERO:
 		position = nearest_in(room, ship.position + _off_m)
