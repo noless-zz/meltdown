@@ -43,8 +43,10 @@ var hit_flash: HitFlash = load_hit_flash(HitFlash.DEFAULT_FILE)
 var hit_haptics: HitHaptics = HitHaptics.load_shipped()
 ## The edge strips under the rig's camera, once `attach` found one.
 var hit_overlay: HitFlashOverlay = null
-## Where the guns point, on every preset (#923, #1211), beside the bolts once `attach` has run.
-var aim_reticle: AimReticle = null
+## The primaries' ring and the secondaries' sight (#3157), beside the bolts once `attach` has run.
+var sights: CombatSights = CombatSights.new()
+var aim_reticle: AimReticle:
+	get: return sights.aim_reticle
 ## The console's comparison of a nearby dropped gun with the fitted one (#1919).
 var drop_compare: DropCompare = DropCompare.new()
 ## The slot popup's input step (#1263): the stick chooses while it is open.
@@ -88,8 +90,7 @@ func attach(world: Node3D) -> void:
 	world.add_child(pod_view)
 	ships_view = OtherShipsView.new()
 	world.add_child(ships_view)
-	aim_reticle = AimReticle.new()
-	world.add_child(aim_reticle)
+	sights.attach(world)
 	_world = world
 	_place_slot_popup("right")
 
@@ -101,8 +102,8 @@ func attach(world: Node3D) -> void:
 ## dropped gun against the fitted one (#1919). `panel`, if given,
 ## shows them too (#1216), and the weapon slots and the part in its
 ## hold, and what just happened to the hold. The hit flashes run by `delta`.
-## The aim reticle shows along the ship's gun direction on every preset
-## (#1211); look-aim reaches it only through that simulated direction (#1239).
+## The aim reticle shows along the ship's gun direction on every preset (#1211)
+## and the secondaries' sight along its nose (#3157); look-aim reaches it only through that simulated direction (#1239).
 ## The music follows the session, or the hub while `hub_open` (#1303). The
 ## panel's tally counts this level's pickups and rescues, and `run`'s bank (#1356).
 func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, delta: float = 0.0,
@@ -174,8 +175,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	projectile_view.show_projectiles(session.current_projectiles(), session.interpolation_fraction,
 		shooters.poses)
 	ViewPartTimes.lap(&"projectiles")
-	aim_reticle.show_aim(pose, session.current_ship().gun_direction, session.current_robots(),
-		weapon_range(session.current_ship()))
+	sights.feed(session, pose)
 	ViewPartTimes.lap(&"aim_reticle")
 	robot_view.show_robots(session.previous_robots(), session.current_robots(),
 		session.interpolation_fraction)
