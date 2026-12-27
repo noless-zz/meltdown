@@ -26,14 +26,14 @@ extends RefCounted
 ## stick still steps and its lower button still confirms (A, or X when left-handed, #1496). It is
 ## presentation only: the shafts' rules and data are not read from here.
 ##
-## In co-op (#2391, `CoopRun`) any player may pick (decision record 0019,
-## #2700): the host's confirm is taken at once; a client's is held for the host
-## (`RunWiring.holds`), so it plays the select sound, not the refusal, and the
-## panel stays open. Every panel closes as on a confirm once the host takes a
-## pick, its own or a joiner's (`chosen_elsewhere`).
+## In co-op (#2391, `CoopRun`) the team votes (decision record 0024, #3151): a
+## confirm is this pilot's vote, held for the team (`RunWiring.holds`), so it
+## plays the select sound, not the refusal, and the panel stays open, so the vote
+## can be changed. Every panel closes as on a confirm once the team's choice is
+## made (`chosen_elsewhere`).
 ##
-## A co-op panel says on the card who picked (#2921, `ShaftPanelPicks`). A pick
-## held for the host reads as waiting. A taken one is named for `taken_seconds`,
+## A co-op panel says on the card who picked (#2921, `ShaftPanelPicks`). A vote
+## held for the team reads as waiting. A taken one is named for `taken_seconds`,
 ## and nothing waits for that: the restart is answered at once, the dig is put
 ## away as before, and the still panel stays up over the dark while the level is
 ## built (`naming`). Whatever of the time the build has not used runs after it;
@@ -184,7 +184,7 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 		if kind != "" and run != null:
 			taken = RunLevelEnd.suspend(run) if kind == RunSuspend.ROW_KIND else run.choose(kind)
 	if not taken and run != null and run.chosen_elsewhere():
-		taken = true  # Another co-op player's pick was taken (#2391, #2700): this panel closes as on a confirm.
+		taken = true  # The co-op team's choice is made (#2391, #3151): this panel closes as on a confirm.
 	if not taken and panel != null:
 		panel.transform = head_point
 		if not paused:
@@ -192,7 +192,7 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 	if not revealed:
 		_show_dig(0.0 if paused else delta_seconds)
 	if sounds != null:
-		if not taken and run != null and run.holds(kind):  # Sent to the host (#2700): a select, not a refusal.
+		if not taken and run != null and run.holds(kind):  # A vote (#3151): a select, not a refusal.
 			sounds.hear(before, model.highlight, "", false, delta_seconds)
 			sounds.play(ShaftSoundTable.SELECT)
 		else:

@@ -2,8 +2,8 @@ extends RefCounted
 
 ## A co-op run's shaft choice between levels (#2391, RUN-1, MP-1, MP-2): every
 ## peer builds the same `CoopRun` from the run seed, so after an escape every
-## peer offers the same shafts. Any player may pick, and the host takes the first
-## valid pick it hears (decision record 0019). A client's own `choose` changes
+## peer offers the same shafts. The team votes and the host counts (decision
+## record 0024, `test_coop_shaft_vote`). A client's own `choose` changes
 ## nothing: it takes the choice from the host's next-level message, and its panel
 ## then closes.
 
@@ -35,7 +35,7 @@ func test_a_clients_pick_is_ignored_and_only_the_hosts_is_taken() -> String:
 		return "a client's own pick changed its run"
 	if not client.awaits_choice() or client.chosen_elsewhere():
 		return "the client does not wait for the host"
-	if not host.choose(kind) or host.chose != kind or host.chosen_elsewhere():
+	if not host.choose(kind) or host.chose != kind:
 		return "the host's pick was not taken"
 	if client.take_host_choice(host.state.level_index, "no-such-shaft", 0) == "" or client.chose != "":
 		return "a client took a shaft its run does not offer"

@@ -81,6 +81,9 @@ var agreed_tick: Callable = Callable()
 ## The host's last next-level message after a co-op shaft choice (#2391), as
 ## `NetSessionMessages.decode` gives it; empty until one comes.
 var next_level: Dictionary = {}
+## What the host last said of the team's vote for the next shaft (#3151), decoded
+## likewise; empty until a vote is in.
+var shaft_votes: Dictionary = {}
 ## Sends to the host; it shares `meter` and `heads`, so neither is replaced.
 var outbox: NetClientOutbox = NetClientOutbox.new(meter, heads)
 ## For `NetClientInbox`: the protocol this client speaks, the ship `rejoin_as`
@@ -225,7 +228,7 @@ func speak(opus: PackedByteArray) -> bool:
 	return voice.speak(_host, meter, opus)
 
 
-## Sends this player's shaft pick to the host (#2700); false when it cannot.
+## Sends this player's vote for a shaft to the host (#2700, #3151); false when it cannot.
 func send_shaft_pick(level_index: int, kind: String) -> bool:
 	var bytes: PackedByteArray = NetSessionMessages.encode_shaft_pick(level_index, kind)
 	if bytes.is_empty() or _host == null or disconnected:

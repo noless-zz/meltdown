@@ -82,7 +82,8 @@ func test_a_host_whose_second_level_cannot_open_keeps_what_level_one_banked() ->
 	if problem == "":
 		var flight: CoopFlight = team.pilots[0].flight()
 		var run: CoopRun = flight.coop_run
-		run.take_pick(1, run.state.level_index, run.state.offer()[0])  # As the joiner's pick reaches the host.
+		run.take_vote(1, run.state.level_index, run.state.offer()[0])  # As the joiner's vote reaches the host.
+		run.count_votes([1], 0)
 		var next: CoopFlight = CoopNextLevel.of(flight)
 		next.listen_port = taken.get_local_port()
 		for frame: int in SOON:

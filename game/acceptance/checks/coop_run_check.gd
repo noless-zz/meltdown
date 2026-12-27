@@ -13,10 +13,11 @@ extends RefCounted
 ## each pilot's haul, with no word of the base (#2999), and its press opens the
 ## scene's shaft panel on the host's run, which plays its
 ## dig and must list the offer the bot was given; one screenshot is saved of
-## the shared offer. The bot's pick must be refused. A pressed through the
-## panel takes the highlighted shaft for the team and the panel says that the
-## host's pilot picked it (#2921), over the start of level 2 and no longer than
-## its time; both fly level 2 with the run's level seed, its depth and the shaft's
+## the shared offer. A pressed through the panel votes for the highlighted shaft
+## (#3151): the panel stays open, saying that it waits for the team, and takes
+## nothing for `ALONE_FRAMES`. The bot then votes for another shaft, so the shaft
+## taken must be the one drawn by lot, and the panel says whose pilot picked it
+## (#2921), over the start of level 2 and no longer than its time; both fly level 2 with the run's level seed, its depth and the shaft's
 ## robot scale (#2933) and its robots for two ships (#3019), the bot on the ship it flew before and each game with both
 ## ships' own utility modules (#2994). The escape screen of level 2 must also list
 ## what the team kept from level 1. Screenshots are
@@ -29,6 +30,8 @@ const SHIP_CHECK: GDScript = preload("res://acceptance/checks/fitting_ship_check
 const WAIT_FRAMES: int = 1800
 ## Frames each scripted press or release is held.
 const HOLD_FRAMES: int = 3
+## Half a second in which the host's vote alone must take nothing.
+const ALONE_FRAMES: int = 30
 ## What each pilot has fitted (#2994).
 const HOST_MODULES: Array[String] = ["wide_radar", "aim_assist"]
 const BOT_MODULES: Array[String] = ["mine_scanner"]
@@ -86,20 +89,12 @@ static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, destroyed
 	measurements["screenshot_offer"] = SHIP_CHECK._screenshot(runner, step_id, "coop_offer")
 	if offered.is_empty() or offered != bot_offer:
 		return [AcceptanceReport.RESULT_FAIL, "the host's panel lists %s, the bot was offered %s" % [offered, bot_offer]]
-	if pair.bot.coop_run.choose(offered[0]):
-		return [AcceptanceReport.RESULT_FAIL, "the bot's pick was taken"]
 	for i: int in HOLD_FRAMES:
 		_frame(choice, team, head, false, pair)
-	var taken: bool = _frame(choice, team, head, true, pair)
-	if not taken or choice.choosing() or team.chose == "":
-		return [AcceptanceReport.RESULT_FAIL, "A on the panel did not take a shaft for the team"]
-	measurements["chosen"] = team.chose
+	wrong = _vote(choice, team, head, pair, offered, measurements)
+	if wrong != "":
+		return [AcceptanceReport.RESULT_FAIL, wrong]
 	var picks: Dictionary = choice.look["picks"]
-	var said: String = choice.panel.pick_text()
-	measurements["picked_text"] = said
-	if said == "" or said != ShaftPanelPicks.taken_text(picks, 0, 0) or choice.model.selected() != team.chose:
-		return [AcceptanceReport.RESULT_FAIL, "the panel says \"%s\" on %s after the host's own pick of %s" % [said,
-			choice.model.selected(), team.chose]]
 	var problem: String = pair.move_on()
 	if problem != "":
 		return [AcceptanceReport.RESULT_FAIL, problem]
@@ -131,8 +126,41 @@ static func _choose_and_fly(runner: AcceptanceRunner, step_id: String, destroyed
 	wrong = _escape_words(runner, destroyed, pair.host.coop_run, _escaped(), "escape_words_level_two", measurements)
 	if wrong != "":
 		return [AcceptanceReport.RESULT_FAIL, wrong]
-	return [AcceptanceReport.RESULT_PASS, "both chose from %s, the host took %s, and both fly level 2 at seed %d" % [
+	return [AcceptanceReport.RESULT_PASS, "both voted from %s, the team took %s by lot, and both fly level 2 at seed %d" % [
 		offered, measurements["chosen"], seed]]
+
+
+## The host votes on the panel and then the bot for another shaft of `offered`; ""
+## once the one drawn between them is taken and named, or what is wrong (#3151).
+static func _vote(choice: ShaftChoiceWiring, team: CoopRun, head: Transform3D, pair: AcceptanceCoopRunPair,
+		offered: Array[String], measurements: Dictionary) -> String:
+	var own: String = choice.model.selected()
+	var taken: bool = _frame(choice, team, head, true, pair)
+	for i: int in ALONE_FRAMES:
+		taken = _frame(choice, team, head, false, pair) or taken
+	var picks: Dictionary = choice.look["picks"]
+	measurements["voted_text"] = choice.panel.pick_text()
+	if taken or team.chose != "" or team.requested != own or measurements["voted_text"] != picks["waiting_text"]:
+		return "after A on %s the panel says \"%s\" and the team's shaft is \"%s\"" % [own, measurements["voted_text"], team.chose]
+	var other: String = offered[1] if own == offered[0] else offered[0]
+	pair.bot.coop_run.choose(other)
+	var waited: int = 0
+	while not taken and waited < WAIT_FRAMES:
+		taken = _frame(choice, team, head, false, pair)
+		waited += 1
+		OS.delay_msec(1)
+	var equal: Array[String] = offered.filter(func(kind: String) -> bool: return kind == own or kind == other)
+	var drawn: String = CoopShaftVote.draw(equal, team.state.plan.run_seed, team.state.level_index)
+	measurements["votes"] = "%s, %s" % [own, other]
+	measurements["chosen"] = team.chose
+	if not taken or choice.choosing() or team.chose != drawn or not team.vote.tied:
+		return "the votes %s took \"%s\", the lot is %s" % [measurements["votes"], team.chose, drawn]
+	var said: String = choice.panel.pick_text()
+	measurements["picked_text"] = said
+	if said == "" or said != ShaftPanelPicks.taken_text(picks, 0 if drawn == own else 1, 0) \
+			or choice.model.selected() != team.chose:
+		return "the panel says \"%s\" on %s after %s was drawn" % [said, choice.model.selected(), team.chose]
+	return ""
 
 
 ## Shows the scene's escape screen for `ended`, a level of `team`'s run that is
@@ -180,13 +208,15 @@ static func _escaped() -> LocalSession:
 	return session
 
 
-## One frame of the open panel with A `pressed` or not; true when it took a shaft.
+## One frame of both pilots, with A `pressed` on the open panel or not; true when it took a shaft.
 static func _frame(choice: ShaftChoiceWiring, team: CoopRun, head: Transform3D, pressed: bool,
 		pair: AcceptanceCoopRunPair) -> bool:
 	var values: Dictionary = ControllerSampler.idle_values()
 	if pressed:
 		values["buttons"] = {DestroyedWiring.RESTART_BUTTON: true}
 	choice.read(values)
+	CoopNextLevel.follow(pair.host)
+	CoopNextLevel.follow(pair.bot)
 	var taken: bool = choice.update(team, false, head, false, ShipState.TICK_DT)
 	pair.tick()
 	return taken

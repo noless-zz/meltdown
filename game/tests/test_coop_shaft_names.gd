@@ -1,8 +1,8 @@
 extends RefCounted
 
 ## Every co-op player's shaft panel says who picked (#2921, RUN-1, MP-1, MP-2,
-## CMF-8): a joiner's pick reads as waiting on its card, and a taken one names
-## its pilot on every headset for a moment, while the level is built no later
+## CMF-8): a vote reads as waiting on its card, and the shaft taken names the
+## pilot who first voted for it on every headset for a moment, while the level is built no later
 ## than before. The flows run a host and a joiner over 127.0.0.1.
 
 const RUN_SEED: int = 2921
@@ -55,7 +55,7 @@ static func _waits_then_names(wiring: ShaftChoiceWiring, joiner: CoopRun) -> Str
 			return "a pick that waits closed the panel"
 		wiring.model.highlight = 1 - row  # Pointing elsewhere leaves them.
 		_frame(wiring, joiner)
-		if wiring.panel.pick_text() != "Waiting for the host" or wiring.model.noted != row:
+		if wiring.panel.pick_text() != "Waiting for the team" or wiring.model.noted != row:
 			return "after picking row %d the panel says \"%s\" on row %d" % [row, wiring.panel.pick_text(), wiring.model.noted]
 		if not is_equal_approx(wiring.panel.picks().position.x, wiring.panel.cards()[row].position.x):
 			return "the words are not on the picked card"
@@ -154,8 +154,9 @@ func test_both_panels_name_the_host_after_the_hosts_pick() -> String:
 	return _flow(false)
 
 
-## Flow: both players escape level 1 and their panels open; one picks through
-## their own panel; both panels name that player while both go on to level 2.
+## Flow: both players escape level 1 and their panels open; one votes through
+## their own panel, then the other for the same shaft; both panels name the first
+## while both go on to level 2.
 static func _flow(joiner_picks: bool) -> String:
 	var pair: AcceptanceCoopRunPair = AcceptanceCoopRunPair.new()
 	var problem: String = pair.start(RUN_SEED)
@@ -172,22 +173,16 @@ static func _pick_and_move_on(pair: AcceptanceCoopRunPair, panels: Array[ShaftCh
 	var host_run: CoopRun = pair.host.coop_run
 	var bot_run: CoopRun = pair.bot.coop_run
 	var kind: String = panels[0].model.kinds[1]
-	var host_answered: bool = false
-	if joiner_picks:
-		_press(panels[1], bot_run, 1)
-		for tries: int in TRIES:
-			CoopNextLevel.follow(pair.bot)
-			pair.tick()
-			CoopNextLevel.follow(pair.host)
-			host_answered = _frame(panels[0], host_run)
-			if host_answered:
-				break
-			OS.delay_msec(1)
-		if panels[1].panel.pick_text() != "Waiting for the host":
-			return "the joiner's panel says \"%s\" while its pick is on the way" % panels[1].panel.pick_text()
-	else:
-		host_answered = _press(panels[0], host_run, 1)
-	if not host_answered or host_run.chose != kind:
+	var first: int = 1 if joiner_picks else 0
+	var runs: Array[CoopRun] = [host_run, bot_run]
+	CoopNextLevel.follow(pair.host)
+	if _press(panels[first], runs[first], 1) or panels[first].panel.pick_text() != "Waiting for the team":
+		return "the first voter's panel says \"%s\"" % panels[first].panel.pick_text()
+	if _host_answers(pair, panels[0], func() -> bool: return host_run.vote.votes.size() == 1) or host_run.vote.votes.size() != 1:
+		return "the host has the votes %s and chose \"%s\"" % [host_run.vote.votes, host_run.chose]
+	if _press(panels[1 - first], runs[1 - first], 1):
+		return "the last vote closed its own panel before the count"
+	if not _host_answers(pair, panels[0], func() -> bool: return false) or host_run.chose != kind:
 		return "the host's panel did not take %s" % kind
 	# The scene builds the next level on the frame after the answer: no wait for the name.
 	var bot_answered: Array[bool] = [false]
@@ -206,6 +201,20 @@ static func _pick_and_move_on(pair: AcceptanceCoopRunPair, panels: Array[ShaftCh
 	if said != expected or panels[0].model.selected() != kind or panels[1].model.selected() != kind:
 		return "the panels say %s on %s and %s" % [said, panels[0].model.selected(), panels[1].model.selected()]
 	return ""
+
+
+## Frames of both players until the host's panel closes on the team's choice (true) or `done`.
+static func _host_answers(pair: AcceptanceCoopRunPair, panel: ShaftChoiceWiring, done: Callable) -> bool:
+	for tries: int in TRIES:
+		CoopNextLevel.follow(pair.bot)
+		pair.tick()
+		CoopNextLevel.follow(pair.host)
+		if _frame(panel, pair.host.coop_run):
+			return true
+		if done.call():
+			return false
+		OS.delay_msec(1)
+	return false
 
 
 ## In the main scene the level is built on the frame after the press, as in a

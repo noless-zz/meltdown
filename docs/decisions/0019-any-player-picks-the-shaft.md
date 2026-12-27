@@ -5,6 +5,8 @@ and his go-ahead on issue #2700 on 22 Dec ("Start #2700"), which proposed this r
 Recorded by a Duet (team-2) run for #2700 (RUN-1, MP-1, MP-2). Replaces choice 5 of
 decision record 0016 ("The host chooses the shaft").
 
+Points 2 and 4 are replaced by decision record 0024: the team votes (#3151).
+
 ## The owner's words
 
 18 Dec, after a two-headset session: "co-op, cant have input on next level select".

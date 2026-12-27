@@ -2,8 +2,8 @@ extends RefCounted
 
 ## The m5 `coop_run` step (#2391, RUN-1, MP-1, decision record 0005): it is
 ## in the m5 suite, the runner flies it headless and it passes with a host
-## and a bot joiner reaching one shaft offer, the host's choice taken, both
-## flying level 2 on one seed, the panel naming the host's pilot, the screenshot skipped and the panel closed.
+## and a bot joiner reaching one shaft offer, their two votes settled by lot,
+## both flying level 2 on one seed, the panel naming the pilot who voted for it, the screenshot skipped and the panel closed.
 ## Before that the escape screen of level 2 has its rows on the board (#3078). Last,
 ## the scene hosts the run from its base (#3112): its length, what the profile
 ## counts and the Surveyor's map are read, and nothing is left on disk.
@@ -60,7 +60,9 @@ func test_the_runner_passes_the_step_with_one_offer_and_one_seed() -> String:
 			problem = "the offers were %s" % measured
 		elif str(measured.get("chosen", "")) == "":
 			problem = "no shaft was chosen: %s" % measured
-		elif str(measured.get("picked_text", "")) != "You picked this":
+		elif str(measured.get("voted_text", "")) != "Waiting for the team" or not str(measured.get("votes", "")).contains(", "):
+			problem = "the two votes were not cast: %s" % measured
+		elif not str(measured.get("picked_text", "")).ends_with(" picked this"):
 			problem = "the host's panel did not say who picked: %s" % measured
 		elif destroyed.escape.choice.is_open():
 			problem = "the step left the shaft panel open"

@@ -2,7 +2,7 @@ class_name NetHostInbox
 extends RefCounted
 
 ## What a `NetHost` does with each message from a client: the door's hello and
-## rejoin, a head direction, a shaft pick, a call for the agreed state or for what
+## rejoin, a head direction, a vote for a shaft, a call for the agreed state or for what
 ## was missed, and the inputs to step with (MP-2, MP-8, MP-11). It keeps nothing
 ## itself, as `NetClientInbox`; what a message changes is the host's.
 

@@ -1,13 +1,11 @@
 extends RefCounted
 
-## Any co-op player picks the next shaft (#2700, decision record 0019, RUN-1,
-## MP-1, MP-2): a joiner's pick is held and sent to the host, the host takes
-## the first valid pick for an open choice, and the whole team flies it. The
-## last test is a co-op flow checker flow: a host and a joiner over 127.0.0.1,
-## where the joiner picks and both go on to level 2 on its shaft.
+## Every co-op player votes for the next shaft (#2700, #3151, decision record
+## 0024, RUN-1, MP-1, MP-2): the messages, a vote held for the team, and the
+## host's count in `CoopRun`. The rule alone is in `test_coop_shaft_vote`, the
+## team over a network in `test_coop_flow_shaft_vote`.
 
 const RUN_SEED: int = 2700
-const TRIES: int = 3000
 
 
 func test_a_shaft_pick_message_reads_back() -> String:
@@ -27,49 +25,76 @@ func test_a_shaft_pick_message_reads_back() -> String:
 	return ""
 
 
-func test_a_joiners_pick_is_held_and_the_host_takes_it() -> String:
+func test_the_votes_message_reads_back() -> String:
+	var votes: Dictionary[int, String] = {2: "chute", 0: "deep_shaft"}
+	var bytes: PackedByteArray = NetSessionMessages.encode_shaft_votes(3, votes, 10)
+	var message: Dictionary = NetMessages.decode(bytes)
+	if message.get("type", -1) != NetSessionMessages.TYPE_SHAFT_VOTES or message["level_index"] != 3 \
+			or message["votes"] != votes or message["seconds_left"] != 10:
+		return "read back as %s" % message
+	var none: Dictionary[int, String] = {}
+	if NetMessages.decode(NetSessionMessages.encode_shaft_votes(3, none, 0)).get("votes", votes) != none:
+		return "a vote with nobody left did not read back"
+	for size: int in bytes.size():
+		if size > 0 and not NetMessages.decode(bytes.slice(0, size)).has("error"):
+			return "the votes cut to %d bytes were read" % size
+	bytes.append(0)
+	if not NetMessages.decode(bytes).has("error"):
+		return "votes with a byte too many were read"
+	var nameless: Dictionary[int, String] = {1: ""}
+	if not NetSessionMessages.encode_shaft_votes(3, nameless, 1).is_empty() \
+			or not NetSessionMessages.encode_shaft_votes(256, votes, 1).is_empty() \
+			or not NetSessionMessages.encode_shaft_votes(3, votes, 256).is_empty():
+		return "votes with a field that does not fit were encoded"
+	return ""
+
+
+func test_the_host_counts_the_votes_and_the_joiner_follows() -> String:
 	var host: CoopRun = CoopRun.new(RUN_SEED, true)
 	var joiner: CoopRun = CoopRun.new(RUN_SEED, false)
 	var offered: Array[String] = host.escape_for_choice({})
 	joiner.escape_for_choice({})
+	var level_index: int = host.state.level_index
 	if offered.size() < 2:
 		return "only %d shafts offered" % offered.size()
-	var kind: String = offered[1]
-	if joiner.choose(kind) or joiner.requested != kind or joiner.chose != "":
-		return "the joiner's pick was not held for the host (requested '%s')" % joiner.requested
-	if joiner.choose("no-such-shaft") or joiner.requested != kind:
-		return "a shaft not on offer replaced the joiner's pick"
-	if host.take_pick(1, host.state.level_index + 1, kind):
-		return "the host took a pick for another level"
-	if host.take_pick(1, host.state.level_index, "no-such-shaft"):
-		return "the host took a shaft not on offer"
-	var level_index: int = host.state.level_index
-	if not host.take_pick(1, level_index, kind) or host.chose != kind or host.chosen_by != 1:
-		return "the host did not take the joiner's pick"
-	if not host.chosen_elsewhere():
-		return "the host's panel would not close on the joiner's pick"
-	if host.choose(offered[0]) or host.take_pick(2, level_index, offered[0]) or host.chose != kind:
-		return "a later pick replaced the first one"
-	if joiner.take_host_choice(level_index, kind, 1) != "" or joiner.state.current_level_seed() \
-			!= host.state.current_level_seed():
-		return "the joiner did not follow the host to the picked shaft"
-	if joiner.chosen_by != 1:
-		return "the joiner keeps ship %d as the picker" % joiner.chosen_by
-	return ""
+	host.count_votes([0, 1, 2], 0)
+	for kind: String in [offered[0], offered[1]]:
+		if joiner.choose(kind) or not joiner.holds(kind) or joiner.chose != "":
+			return "the joiner's vote was not held (requested '%s')" % joiner.requested
+	if joiner.choose("no-such-shaft") or joiner.requested != offered[1]:
+		return "a shaft not on offer replaced the joiner's vote"
+	if host.take_vote(1, level_index + 1, offered[1]) or host.take_vote(1, level_index, "no-such-shaft"):
+		return "the host took a vote for another level or for a shaft not on offer"
+	if host.choose(offered[0]) or not host.holds(offered[0]) or host.chosen_elsewhere():
+		return "the host's own vote chose for the team"
+	if not host.take_vote(1, level_index, offered[1]) or host.count_votes([0, 1, 2], 100) or host.chose != "":
+		return "two votes of three chose"
+	host.take_vote(2, level_index, offered[1])
+	if not host.count_votes([0, 1, 2], 200) or host.chose != offered[1] or host.chosen_by != 1 or host.vote.tied:
+		return "two votes to one took \"%s\", ship %d's" % [host.chose, host.chosen_by]
+	if not host.chosen_elsewhere() or host.holds(offered[0]):
+		return "the host's panel would not close on the team's choice"
+	if host.choose(offered[0]) or host.take_vote(2, level_index, offered[0]) or host.count_votes([0, 1, 2], 300):
+		return "a vote was taken after the choice"
+	if joiner.take_host_choice(level_index, host.chose, 1, true) != "" or not joiner.vote.tied \
+			or joiner.state.current_level_seed() != host.state.current_level_seed():
+		return "the joiner did not follow the host to the chosen shaft"
+	return "" if joiner.chosen_by == 1 else "the joiner keeps ship %d as the picker" % joiner.chosen_by
 
 
-func test_the_host_takes_no_pick_before_its_choice_opens() -> String:
+func test_the_host_takes_no_vote_before_its_choice_opens() -> String:
 	var host: CoopRun = CoopRun.new(RUN_SEED, true)
-	if host.take_pick(1, host.state.level_index, "any") or host.chose != "":
-		return "the host took a pick before its escape"
+	if host.take_vote(1, host.state.level_index, "any") or host.choose("any") or host.count_votes([0], 0) or host.chose != "":
+		return "the host took a vote before its escape"
 	return ""
 
 
-func test_the_host_closing_its_own_panel_is_not_chosen_elsewhere() -> String:
+func test_a_host_alone_takes_its_shaft_on_the_press() -> String:
 	var host: CoopRun = CoopRun.new(RUN_SEED, true)
 	var offered: Array[String] = host.escape_for_choice({})
-	if not host.choose(offered[0]) or host.chosen_elsewhere() or host.chosen_by != 0:
-		return "the host's own pick read as chosen elsewhere"
+	host.count_votes([0], 0)
+	if not host.choose(offered[1]) or host.chose != offered[1] or host.chosen_by != 0 or host.vote.tied:
+		return "alone, the press took \"%s\"" % host.chose
 	return ""
 
 
@@ -111,45 +136,3 @@ static func _confirm(wiring: ShaftChoiceWiring, run: CoopRun, row: int) -> Array
 	wiring.set("_actions", {DevMenuModel.CONFIRM: true})
 	wiring.update(run, false, Transform3D.IDENTITY, false, 0.3)
 	return wiring.sounds.requested.duplicate()
-
-
-## Flow: both reach the shaft choice, the joiner picks the second shaft, the
-## host takes it as its next-level message goes out, and both fly level 2 on
-## the joiner's shaft with matching seeds.
-func test_a_joiners_pick_takes_both_players_to_its_shaft() -> String:
-	var pair: AcceptanceCoopRunPair = AcceptanceCoopRunPair.new()
-	var problem: String = pair.start(RUN_SEED)
-	if problem == "":
-		problem = _joiner_picks(pair)
-	pair.stop()
-	return problem
-
-
-func _joiner_picks(pair: AcceptanceCoopRunPair) -> String:
-	var offered: Array[String] = pair.host.coop_run.escape_for_choice({})
-	if offered.size() < 2 or pair.bot.coop_run.escape_for_choice({}) != offered:
-		return "host and joiner were not offered the same two or more shafts"
-	var kind: String = offered[1]
-	pair.bot.coop_run.choose(kind)
-	var taken: bool = false
-	for tries: int in TRIES:
-		CoopNextLevel.follow(pair.bot)
-		pair.tick()
-		CoopNextLevel.follow(pair.host)
-		if pair.host.coop_run.chose != "":
-			taken = true
-			break
-		OS.delay_msec(1)
-	if not taken:
-		return "the host never took the joiner's pick"
-	if pair.host.coop_run.chose != kind or pair.host.coop_run.chosen_by != pair.bot.coop.client.own_ship:
-		return "the host took %s from ship %d, the joiner picked %s" % [pair.host.coop_run.chose,
-			pair.host.coop_run.chosen_by, kind]
-	var seed: int = pair.host.coop_run.state.current_level_seed()
-	var problem: String = pair.move_on()
-	if problem != "":
-		return problem
-	if pair.host.level_seed != seed or pair.bot.level_seed != seed or pair.bot.level_index != 1:
-		return "level 2 flies seed %d on the host and %d on the joiner, the picked shaft's is %d" % [
-			pair.host.level_seed, pair.bot.level_seed, seed]
-	return ""
