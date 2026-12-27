@@ -9,6 +9,10 @@ windowed with --acceptance=<suite> while Meta XR Simulator is the active OpenXR
 runtime, waits for it to quit, and writes the report, screenshots and log to
 -OutDir with a result.json (see acceptance_common.ps1).
 
+Before the import it puts the real Git LFS files in place, and fails without
+starting the game when a media file is still a pointer (acceptance_media.ps1,
+#3158).
+
 It skips cleanly (exit 0, with the reason) when the simulator cannot run
 unattended: not on Windows, the runner is a service with no desktop, another
 OpenXR runtime is active, or Godot is missing. Frame timing from the simulator
@@ -19,6 +23,10 @@ How long to wait for the game to quit. 0 (the default) works it out from the
 suites asked for, as device_acceptance.ps1 does: the sum of their steps' time
 limits plus a margin (acceptance_wait.ps1, #1504, #1517). Any other value is
 used as given.
+
+.PARAMETER LargeLogMegabytes
+A log over this size is named in the reason, with its most frequent error line
+(#3158). The size alone does not fail the run.
 
 .PARAMETER Godot
 The Godot 4.7.2 executable. Defaults to $env:GODOT_PATH, then `godot` on PATH.
@@ -32,12 +40,15 @@ param(
 	# 0: the sum of the suites' step time limits plus a margin (#1517).
 	[int]$TimeoutSeconds = 0,
 	[int]$ScreenshotEverySeconds = 30,
-	[int]$MaxScreenshots = 10
+	[int]$MaxScreenshots = 10,
+	[int]$LargeLogMegabytes = 50
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'acceptance_common.ps1')
 . (Join-Path $PSScriptRoot 'acceptance_wait.ps1')
+. (Join-Path $PSScriptRoot 'acceptance_media.ps1')
+. (Join-Path $PSScriptRoot 'acceptance_log_read.ps1')
 
 $godotVersion = '4.7.2'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -145,7 +156,11 @@ if ($version -notmatch [regex]::Escape($godotVersion)) {
 	Stop-Run 'skipped' "Godot on the runner reports '$version', not $godotVersion." -Runtime $runtime
 }
 
-# 2. Import, then the game in a window with the acceptance switch.
+# 2. The media, the import, then the game in a window with the acceptance switch.
+$missing = Restore-MediaFiles $ProjectDir
+if ($missing) {
+	Stop-Run 'failed' $missing -Runtime $runtime
+}
 Write-Host 'Importing the project...'
 $import = Start-Process -FilePath $Godot -ArgumentList @('--headless', '--path', "`"$ProjectDir`"", '--import') -NoNewWindow -Wait -PassThru
 if ($import.ExitCode -ne 0) {
@@ -179,8 +194,11 @@ while (-not $game.HasExited) {
 
 # 3. The verdict, from the log the game wrote.
 $lines = @()
+$note = ''
 if (Test-Path -LiteralPath $logPath) {
-	$lines = Get-Content -Encoding UTF8 -LiteralPath $logPath
+	$logged = Read-AcceptanceLog -Path $logPath -LargeBytes ($LargeLogMegabytes * 1MB)
+	$lines = $logged.Lines
+	$note = $logged.Note
 }
 $problems = New-Object System.Collections.Generic.List[string]
 $reports = ConvertFrom-ReportBlocks -Lines $lines -Problems $problems
@@ -191,9 +209,13 @@ if ($timedOut) {
 	$problems.Add("the game quit with $($game.ExitCode) before it printed a report (see godot.log)")
 }
 $verdict = Get-RunVerdict -Reports $reports -ExitCode $exitCode -Problems $problems.ToArray()
+$reason = $verdict.Reason
+if ($note) {
+	$reason += "; $note"
+}
 $table = $null
 if ($reports.Count -gt 0) {
-	$table = Format-ResultTable @([pscustomobject]@{ target = 'simulator'; status = $verdict.Status; reason = $verdict.Reason; suites = $reports })
+	$table = Format-ResultTable @([pscustomobject]@{ target = 'simulator'; status = $verdict.Status; reason = $reason; suites = $reports })
 }
 Write-Host "Screenshots: $shots"
-Stop-Run $verdict.Status $verdict.Reason $reports $table -Runtime $runtime
+Stop-Run $verdict.Status $reason $reports $table -Runtime $runtime
