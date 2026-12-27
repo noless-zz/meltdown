@@ -12,6 +12,7 @@ const SOLO_BANKED: Dictionary = {"cell_salts": 7}
 const TEAM_BANKED: Dictionary = {"scrap_alloy": 4}
 const LEVEL_TOOK: Dictionary = {"core_glass": 2}
 const BASE_PROMPT: String = "Press Enter: return to base"
+const SHAFT_PROMPT: String = "Press Enter: choose the next shaft"
 ## Longer than either end screen's hold.
 const HOLD_SECONDS: float = 6.0
 
@@ -41,7 +42,7 @@ func test_an_escape_in_the_middle_lists_the_teams_run_and_leads_to_the_shafts() 
 	var wiring: DestroyedWiring = _wiring(_team_run(1))
 	var session: LocalSession = _escaped()
 	_frames(wiring, session)
-	var problem: String = _escape_problem(wiring, EscapeScreenLook.FALLBACK["prompt_flat"])
+	var problem: String = _escape_problem(wiring, SHAFT_PROMPT)
 	if problem == "" and (_press(wiring, session) or not wiring.escape.choice.is_open()):
 		problem = "the press did not lead to the shaft choice"
 	_free(wiring)

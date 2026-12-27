@@ -5,7 +5,8 @@ extends RefCounted
 ## escapes, the escape screen must list what the level banks, by kind, and the
 ## miners brought out, worded from the sim's final counts; and the prompt a
 ## press that ends the run shows must say "return to base", while this level,
-## which does not end the run, keeps its own prompt. Since #1810 the screen
+## which does not end the run, keeps its own prompt; the step's run is given no
+## shafts, and `AcceptanceShaftChoiceCheck` reads the prompt of one that is. Since #1810 the screen
 ## draws those lists as icon rows (`EndScreenIconRows`), and the check judges
 ## the rows drawn as well as the words, then saves a named screenshot of the
 ## escape screen (`<step>_escape_screen.png`) for the device report. It reads

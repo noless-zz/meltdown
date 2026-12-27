@@ -103,6 +103,8 @@ func test_a_joiner_back_before_the_pick_chooses_with_the_team() -> String:
 		problem = "the joiner back never saw the escape again"
 	if problem == "" and (end.run_won() or end.to_base):
 		problem = "the joiner back reads that the run is won, or that the press leads home"
+	if problem == "" and end.next_prompt(false) != end.lists.shaft_prompt(false):
+		problem = "the joiner back reads \"%s\"" % end.next_prompt(false)
 	if problem == "" and EscapeEndWiring.escaped_index(end.flown()) != 1:
 		problem = "the escape shown counts as level index %d's" % EscapeEndWiring.escaped_index(end.flown())
 	if problem == "" and end.lists_shown.contains(end.lists.kept_text({"scrap_alloy": 4})):

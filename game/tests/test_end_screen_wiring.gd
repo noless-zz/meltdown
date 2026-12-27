@@ -3,7 +3,8 @@ extends RefCounted
 ## The end screens' lists and base prompt in the real main scene (#1376,
 ## CRF-2, RUN-7, SLV-3, MP-2): a lost run lists what earlier escapes kept and
 ## what the level lost and says "return to base"; an escape before the last
-## level lists what it banks and keeps its own prompt; a won run's escape says
+## level lists what it banks and, as this run is given no shafts to choose from
+## (`test_escape_prompt` has those), keeps its own prompt; a won run's escape says
 ## "return to base"; a single level lists nothing and still says "restart".
 ## The flat build runs headless, so the prompts name Enter.
 

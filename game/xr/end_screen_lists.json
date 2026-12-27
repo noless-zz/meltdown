@@ -7,6 +7,8 @@
 	"none_text": "nothing",
 	"base_prompt_xr": "Press {confirm}: return to base",
 	"base_prompt_flat": "Press Enter: return to base",
+	"shaft_prompt_xr": "Press {confirm}: choose the next shaft",
+	"shaft_prompt_flat": "Press Enter: choose the next shaft",
 	"banked_heading": "Banked",
 	"brought_out_heading": "Miners brought out",
 	"kept_heading": "Kept from earlier escapes",

@@ -159,6 +159,12 @@ func base_prompt(xr_running: bool, hand: String = AimHand.RIGHT) -> String:
 	return ConfirmPrompt.fill(look["base_prompt_xr"], hand) if xr_running else look["base_prompt_flat"]
 
 
+## The escape screen's prompt when the press opens the choice of the next shaft
+## (#3114), for the build and hand as in `base_prompt`.
+func shaft_prompt(xr_running: bool, hand: String = AimHand.RIGHT) -> String:
+	return ConfirmPrompt.fill(look["shaft_prompt_xr"], hand) if xr_running else look["shaft_prompt_flat"]
+
+
 ## `counts` worded by kind, or the look's `none_text`.
 func items(counts: Dictionary) -> String:
 	return _tally.items_text(StatusPanelTally.counts_of(counts))

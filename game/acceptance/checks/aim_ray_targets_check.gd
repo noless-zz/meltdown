@@ -103,7 +103,7 @@ static func _at_the_shaft_choice(main: Node, rig: Node, mapping: ThumbstickMappi
 	var screen: EscapeScreen = destroyed.escape.screen
 	if screen == null:
 		return [AcceptanceReport.RESULT_FAIL, "the escape screen has no node"]
-	screen.show_state(true, true, 0.0, true)
+	screen.show_state(true, true, 0.0, true, false, "", destroyed.escape.next_prompt(true))
 	var problem: String = _prompt_problem(screen.prompt_text(), AimHand.RIGHT)
 	if problem != "":
 		return [AcceptanceReport.RESULT_FAIL, "on the escape screen, right hand: %s" % problem]
