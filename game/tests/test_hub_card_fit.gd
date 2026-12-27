@@ -2,8 +2,8 @@ extends RefCounted
 
 ## Every item card's words keep inside the template's card box (#1713, CRW-2,
 ## DEV-1, DEV-7): on every station that shows a card (the Workbench's tree
-## and its Parts Locker, the Fitting Bay's slots and each slot's items, and the
-## Crew Quarters; the Logbook's console has no card since #1827), each row is stepped onto and every shown line of
+## and its Parts Locker, and the Crew Quarters; the Logbook's console has no card
+## since #1827 nor the Fitting Bay since #3089, `test_hub_fit_dialog.gd`), each row is stepped onto and every shown line of
 ## its card is measured as its label draws it (`HubListMeasure`), with a
 ## profile that has built everything and one that has nothing, so both the
 ## "Built" and the longer "Needs ..." cards are met. Lines wrap at the card's
@@ -72,21 +72,6 @@ static func _measure(stations: HubStations, where: String, problems: Array[Strin
 	return measured
 
 
-## The slot rows of the Fitting Bay in use, as `selected()` gives them.
-static func _slot_rows(stations: HubStations, hub: HubText) -> Array[Dictionary]:
-	var slots: Array[Dictionary] = []
-	hub.move(-1000)
-	for i: int in MOST_ROWS:
-		var row: Dictionary = hub.selected()
-		if str(row.get("action", "")) == HubFitBay.ACTION_SLOT and not slots.has(row):
-			slots.append(row)
-		var before: int = hub.selected_line()
-		Stations._tap(stations, DevMenuModel.DOWN)
-		if hub.selected_line() == before:
-			break
-	return slots
-
-
 ## Walks every card-showing station of `hub`; problems first, then a line
 ## per station giving how many cards it measured.
 static func _walk_all(hub: HubText) -> Array[String]:
@@ -97,15 +82,6 @@ static func _walk_all(hub: HubText) -> Array[String]:
 	counts.append("tree %d" % _walk(stations, hub, "Workbench", problems))
 	Stations._press(stations, hub, HubLocker.switch_row(hub.model, HubLocker.TREE)["action"])
 	counts.append("locker %d" % _walk(stations, hub, "Parts Locker", problems))
-	Stations._use(stations, HubFitBay.STATION)
-	var on_slots: int = _walk(stations, hub, "Fitting Bay", problems)
-	var on_items: int = 0
-	for slot: Dictionary in _slot_rows(stations, hub):
-		Stations._press(stations, hub, slot)
-		on_items += _walk(stations, hub, "Fitting Bay, %s" % slot.get("slot", ""), problems)
-		Stations._tap(stations, DevMenuModel.LEFT)  # Back to the ship's slots.
-	counts.append("slots %d" % on_slots)
-	counts.append("items %d" % on_items)
 	Stations._use(stations, HubBoard.CREW_STATION)
 	counts.append("crew %d" % _walk(stations, hub, "Crew Quarters", problems))
 	Stations._free(stations)
@@ -124,7 +100,7 @@ static func _verdict(walked: Array[String], must_show: Array[String]) -> String:
 
 
 func test_every_card_line_keeps_inside_the_card_box_with_everything_built() -> String:
-	return _verdict(_walk_all(_full_hub()), ["tree", "locker", "items", "crew"])
+	return _verdict(_walk_all(_full_hub()), ["tree", "locker", "crew"])
 
 
 func test_every_card_line_keeps_inside_the_card_box_on_a_new_profile() -> String:

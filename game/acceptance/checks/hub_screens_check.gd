@@ -142,6 +142,8 @@ static func judge_view(room: HubRoom, stations: HubStations, look: Dictionary, w
 		if problem == "" and (float(sized["deg"]) < float(look["min_text_deg"]) or float(sized["px"]) < float(look["min_text_px"])):
 			problem = "\"%s\" (%s) is %.2f deg, %.1f px at the seat; the least is %s deg, %s px" % [sized["text"], where,
 				sized["deg"], sized["px"], look["min_text_deg"], look["min_text_px"]]
+	if problem == "" and stations.in_use == HubFitBay.STATION:
+		problem = stations.dialog().problem(room, look)  # Read from the bay's place, wherever he stands (#3089).
 	if problem == "" and stations.in_use == HubDoorPanel.STATION:
 		problem = _wall_problem(room, stations)
 	for id: String in stations.ids:
@@ -175,9 +177,9 @@ static func _on_a_wall(room: HubRoom, node: Node) -> bool:
 	return false
 
 
-## Whether station `id` is framed: its screen, or the hangar door's wall (#2753).
+## Whether station `id` is framed: its screen, the hangar door's wall (#2753) or the ship's dialog (#3089).
 static func framed(stations: HubStations, id: String) -> bool:
-	return stations.screen(id).framed() if stations.screen(id) != null else stations.door.marks().framed()
+	return stations.framed(id)
 
 
 ## What is wrong with the hangar door's wall read from the launch place, or "".

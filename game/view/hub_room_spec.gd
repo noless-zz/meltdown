@@ -25,7 +25,7 @@ extends HubRoomSpecFields
 ## `max_station_distance_m` and `max_station_yaw_deg` of straight ahead, so
 ## nothing needs the body turned (CMF-11). A station with "on" is a prop's own
 ## face instead (`HubRoomWallStation`, #2753); one with `"free": true` has no
-## console, only a card floating at its point (`HubRoomParts.is_free`, #3039).
+## console or screen, only its sign (`HubRoomParts.is_free`, #3039, #3089).
 ## Only primitives, no image files.
 ## A prop may also be a "frame" (#1767): two posts and a head, a doorway.
 ## `side_rooms` are `HubRoomSide`'s (the tavern, whose named layout

@@ -51,8 +51,6 @@ static func aim_for(stations: HubStations, id: String) -> Array[Vector3]:
 	if stations == null or stations.in_use == "" or stations.room() == null:
 		return none
 	var drawn: Node3D = stations.tree_view(stations.in_use)
-	if drawn == null:
-		drawn = stations.view(stations.in_use)
 	if drawn == null or not drawn.visible or not HubStationPoint.spots(drawn).has(id):
 		return none
 	var origin: Vector3 = stations.room().pilot_eye.origin  # The seat, or the station's place (#1772).

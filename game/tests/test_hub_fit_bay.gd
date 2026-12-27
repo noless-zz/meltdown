@@ -5,7 +5,7 @@ extends RefCounted
 ## fitted in one slot offered again for the other of its kind, a module offered
 ## elsewhere as a move, and the same `HubModel` calls as the flat panel. The pins
 ## are `test_hub_fit_mounts.gd`'s, what floats round them
-## `test_hub_fit_options.gd`'s, the card `test_hub_fitting_view.gd`'s.
+## `test_hub_fit_options.gd`'s, the dialog over the pin `test_hub_fit_compare.gd`'s.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 
@@ -105,10 +105,6 @@ func test_a_module_fitted_in_one_slot_is_offered_elsewhere_as_a_move() -> String
 		return "a fitted module is offered as a second mount"
 	hub.choose_station(HubFitBay.STATION)
 	var move: Dictionary = {"action": HubText.ACTION_MOVE, "slot": "utility[1]", "id": "look_aim"}
-	var words: HubWords = hub.model.config.words
-	var card: Dictionary = HubFitCaption.item_card(hub.model, "utility[1]", move, "")
-	if card["status"] != words.row("move_note", {"from": words.slot_name("utility", 0)}):
-		return "the card of a move says \"%s\" of where it is now" % card["status"]
 	var reason: String = _fit(hub, "utility[1]", move)
 	if reason != "" or hub.model.fitting.utility != (["", "look_aim"] as Array[String]):
 		return "the move gave \"%s\", leaving %s" % [reason, hub.model.fitting.utility]
@@ -170,7 +166,6 @@ func test_the_highlighted_item_shows_its_before_and_after() -> String:
 	var mount: Dictionary = {"action": HubText.ACTION_FIT, "slot": "engine", "id": engine}
 	if engine == "" or changes.is_empty():
 		return "no engine part changes anything"
-	hub.model.config.fit_bars = HubFitBars.new()  # As words; the bars are `test_hub_fit_board.gd`'s (#1385).
 	_select(hub, {"action": HubFitBay.ACTION_SLOT, "slot": "engine"})
 	hub.press()
 	_select(hub, mount)

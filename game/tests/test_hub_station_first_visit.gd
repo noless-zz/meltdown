@@ -88,7 +88,7 @@ func test_after_the_walk_a_first_visit_builds_nothing_and_costs_as_a_later_one()
 	var hub: HubText = Keep._hub()
 	var stations: HubStations = _walked(hub)
 	var result: String = ""
-	if stations.opening() or stations._views.size() < 3:
+	if stations.opening() or stations._views.size() < 2:
 		result = "the walk did not finish with the stations drawn (%d drawings)" % stations._views.size()
 	for id: String in stations.ids:
 		if result != "":
@@ -112,7 +112,8 @@ func test_every_word_the_stations_and_the_room_pictures_write_is_at_a_warmed_siz
 	var warmed: Array[int] = stations.keep.warm.warmed_sizes
 	var holders: Array[Node] = []
 	for id: String in stations.ids:
-		holders.append(stations.front(id))
+		# The Fitting Bay writes on the ship's mounts (#3089).
+		holders.append(stations.front(id) if id != HubFitBay.STATION else HubShipMounts.of(stations.room()))
 	if stations.billboard != null:
 		holders.append(stations.billboard)
 	var result: String = ""

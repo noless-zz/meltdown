@@ -30,12 +30,10 @@ const KEYS: Array[String] = [KEY_PAGES, KEY_EMPTY_CREW, KEY_EMPTY_STORE, KEY_TEX
 const KEY_CRAFT_TREE: String = "craft_tree"
 ## The Crew Quarters' and Logbook's boards (#1368, `HubBoardLayout`).
 const KEY_BOARDS: String = "boards"
-## The Fitting Bay's before and after bars (#1385, `HubFitBars`).
-const KEY_FIT_BARS: String = "fit_bars"
 ## The Workbench's Parts Locker face (#1413, `HubLockerLayout`).
 const KEY_LOCKER: String = "locker"
 const OPTIONAL_KEYS: Array[String] = [KEY_MAX_ROWS, KEY_MAX_CHARS, KEY_CRAFT_TREE, KEY_BOARDS,
-	KEY_FIT_BARS, KEY_LOCKER]
+	KEY_LOCKER]
 const PAGE_KEYS: Array[String] = ["id", "title"]
 const TEXT_MAX_LENGTH: int = 120
 
@@ -53,8 +51,6 @@ var words: HubWords = HubWords.new()
 var craft_tree: HubTreeLayout = HubTreeLayout.new()
 ## How the Crew Quarters and Logbook draw; `has_boards()` is false without it (#1368).
 var boards: HubBoardLayout = HubBoardLayout.new()
-## How the Fitting Bay draws a mount's before and after; `has_bars()` is false without it (#1385).
-var fit_bars: HubFitBars = HubFitBars.new()
 ## How the Workbench draws its Parts Locker face; `has_locker()` is false without it (#1413).
 var locker: HubLockerLayout = HubLockerLayout.new()
 ## Set by `parse_json` when the text was rejected; the config is then empty.
@@ -100,9 +96,6 @@ static func parse_json(text: String) -> HubConfig:
 	if message == "" and data.has(KEY_BOARDS):
 		config.boards = HubBoardLayout.parse(data[KEY_BOARDS])
 		message = config.boards.error
-	if message == "" and data.has(KEY_FIT_BARS):
-		config.fit_bars = HubFitBars.parse(data[KEY_FIT_BARS])
-		message = config.fit_bars.error
 	if message == "" and data.has(KEY_LOCKER):
 		config.locker = HubLockerLayout.parse(data[KEY_LOCKER])
 		message = config.locker.error

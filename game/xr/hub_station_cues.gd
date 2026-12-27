@@ -3,8 +3,8 @@ extends Node3D
 
 ## The confirm and back cues on a home base station in use (#1663, part of
 ## playtest #1641, CRW-2, CRF-3, ARC-4): in the one place the station template
-## gives (`HubStationTemplate.cue_rect`), the same on the Workbench, Fitting
-## Bay, Parts Locker, Crew Quarters and Logbook, so the pilot learns once where
+## gives (`HubStationTemplate.cue_rect`), the same on the Workbench, Parts
+## Locker and Crew Quarters (the Fitting Bay's dialog has them at its foot, #3089), so the pilot learns once where
 ## to look. The confirm cue names the button the hand mode confirms with
 ## (`ConfirmPrompt`, #1573: A, or X left-handed); the back cue (stick left)
 ## is on the line under it.

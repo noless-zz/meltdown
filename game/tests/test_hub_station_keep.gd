@@ -58,8 +58,8 @@ func test_ten_rounds_of_every_station_make_nothing() -> String:
 	var built: Dictionary = HubCensus.take(room)
 	var views: int = stations._views.size()
 	var result: String = ""
-	# The Workbench, the Fitting Bay and the Crew Quarters; the Logbook's console draws nothing (#1827).
-	if views < 3 or stations.keep.drawn < stations.ids.size():
+	# The Workbench and the Crew Quarters; the Fitting Bay draws on the ship (#3089).
+	if views < 2 or stations.keep.drawn < stations.ids.size():
 		result = "opening drew %d station drawings in %d walked rows" % [views, stations.keep.drawn]
 	for turn: int in ROUNDS:
 		if result != "":
