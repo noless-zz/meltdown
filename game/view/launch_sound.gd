@@ -27,7 +27,7 @@ func _init() -> void:
 	volume_db = VOLUME_DB
 	attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 	attenuation_filter_cutoff_hz = 20500.0
-	stream = load(SOUND) as AudioStream if ResourceLoader.exists(SOUND) else null
+	stream = SoundFile.read(SOUND)
 
 
 ## Sounds the launch once from the start.
