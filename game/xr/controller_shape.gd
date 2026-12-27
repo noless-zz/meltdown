@@ -44,6 +44,7 @@ static func _part(model: Node3D, part_name: String, mesh: Mesh, material: Materi
 	node.mesh = mesh
 	node.material_override = material
 	node.position = offset
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	model.add_child(node)
 	return node
 
