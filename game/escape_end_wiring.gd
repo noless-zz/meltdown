@@ -22,7 +22,8 @@ extends RefCounted
 ## the team's banked row, what each pilot took and brought out (#3017), and from
 ## the second level on what the team's earlier escapes kept (#2999). When the press
 ## ends the run (its last level won) the prompt names the base, as
-## `DestroyedWiring` tells it through `to_base`.
+## `DestroyedWiring` tells it through `to_base`; when it opens the shaft panel
+## the prompt says that (#3114). Any other press flies again, as its words say.
 ##
 ## In co-op all of it is read from the game every headset agrees on (#3025,
 ## `PodWait.agreed`), never the one flown ahead by guess: an escape the host
@@ -83,9 +84,9 @@ func update(session: LocalSession, delta_seconds: float, restart_held: bool, hea
 			rows = banked_rows(session)
 		screen.transform = head_point
 		screen.show_state(sequence.line_shown(), sequence.prompt_shown(), seconds_left(session), xr_running,
-			run_won(), lists_shown, lists.base_prompt(xr_running, choice.aiming.hand()) if to_base else "", rows,
+			run_won(), lists_shown, next_prompt(xr_running), rows,
 			sequence.fade_alpha())
-	if due and escaped and flying != null and flying.choice_due_after_escape() \
+	if due and escaped and leads_to_shafts() \
 			and choice.open(flying, PodWait.agreed(session).collected.duplicate(),
 				RunLevelEnd.rescued_in(PodWait.agreed(session))):
 		return choice.update(flying, session.paused, head_point, xr_running, delta_seconds)
@@ -95,6 +96,19 @@ func update(session: LocalSession, delta_seconds: float, restart_held: bool, hea
 ## The run the level belongs to: the co-op run while a co-op level is flown, else `run`.
 func flown() -> RunWiring:
 	return coop_run if in_coop else run
+
+
+## True when the press on the escape screen opens the choice of the next shaft.
+func leads_to_shafts() -> bool:
+	return flown() != null and flown().choice_due_after_escape()
+
+
+## The prompt that says where the press leads (#3114): the base or the shaft
+## choice; "" when it flies the level again and the screen's own words hold.
+func next_prompt(xr_running: bool) -> String:
+	if to_base:
+		return lists.base_prompt(xr_running, choice.aiming.hand())
+	return lists.shaft_prompt(xr_running, choice.aiming.hand()) if leads_to_shafts() else ""
 
 
 ## True when the escape shown ends the run's last level: the screen says the run is won.

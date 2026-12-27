@@ -50,11 +50,11 @@ func _init(look: Dictionary = EscapeScreenLook.FALLBACK, lists: EndScreenLists =
 ## and the prompt under them when `prompt` is true; `xr_running` picks the
 ## button the prompt names. `won` shows the run's won line in place of the
 ## escape's (#989). `rows` (`EndScreenLists.escape_rows`) are drawn under the
-## prompt and `lists` is their wording, and `base_prompt`, when not empty,
-## replaces the prompt's words (#1376). `fade` is the end screen's fade this
+## prompt and `lists` is their wording, and `next_prompt`, when not empty,
+## replaces the prompt's words with where the press leads (#1376, #3114). `fade` is the end screen's fade this
 ## frame, which the room behind the words follows (#2370).
 func show_state(line: bool, prompt: bool, seconds_left: float, xr_running: bool, won: bool = false,
-		lists: String = "", base_prompt: String = "", rows: Array[Dictionary] = [], fade: float = 1.0) -> void:
+		lists: String = "", next_prompt: String = "", rows: Array[Dictionary] = [], fade: float = 1.0) -> void:
 	visible = line
 	_prompt.visible = line and prompt
 	if not line:
@@ -68,8 +68,8 @@ func show_state(line: bool, prompt: bool, seconds_left: float, xr_running: bool,
 	if _time.text != time:
 		_time.text = time
 	var wanted: String = _look["prompt_xr"] if xr_running else _look["prompt_flat"]
-	if base_prompt != "":
-		wanted = base_prompt
+	if next_prompt != "":
+		wanted = next_prompt
 	# The rig it hangs under holds the hand mode: A, or X left-handed (#1573).
 	wanted = ConfirmPrompt.fill_for_rig(wanted, get_parent())
 	if _prompt.text != wanted:

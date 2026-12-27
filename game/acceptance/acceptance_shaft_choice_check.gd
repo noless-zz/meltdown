@@ -6,7 +6,8 @@ extends RefCounted
 ## controller values go through the scene's own `apply_controls` and
 ## `advance_frame`, one tick per frame, as a pilot's would:
 ##
-## 1. idle until the escape screen's prompt shows, and one frame more;
+## 1. idle until the escape screen's prompt shows, and one frame more: it
+##    must say that the press leads to the shafts (#3114);
 ## 2. A pressed: the shaft panel must open in place of the restart, and show
 ##    once the carrier's dig before it has played (#1959);
 ## 3. A released, then right stick down and released `PICK` times: the shaft
@@ -51,6 +52,13 @@ static func run(step: AcceptanceStep, main: Node, flown: bool, measurements: Dic
 	if not destroyed.escape.sequence.prompt_shown():
 		return [AcceptanceReport.RESULT_FAIL, "the escape screen's prompt never showed"]
 	_frames(main, {}, 1)
+	var screen: EscapeScreen = destroyed.escape.screen
+	var lists: EndScreenLists = destroyed.escape.lists
+	if screen != null:
+		measurements["escape_prompt"] = screen.prompt_text()
+		if not [lists.shaft_prompt(true, destroyed.aiming.hand()), lists.shaft_prompt(false)].has(screen.prompt_text()):
+			return [AcceptanceReport.RESULT_FAIL, "the escape screen says \"%s\" though the press leads to the shafts"
+				% screen.prompt_text()]
 	_frames(main, {DestroyedWiring.RESTART_BUTTON: true}, 1)
 	if not choice.is_open():
 		return [AcceptanceReport.RESULT_FAIL, "A on the escape screen did not open the shaft panel"]
