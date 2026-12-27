@@ -3,7 +3,10 @@ extends RefCounted
 
 ## Where a ship's bolts are drawn from (#602, CMB-1): two muzzles, low left and
 ## low right ahead of the eye, one per primary slot: slot 1 is the right gun
-## and slot 2 the left (decision record 0011, #1261). The simulation fires
+## and slot 2 the left (decision record 0011, #1261). Secondaries leave from a
+## place of their own, in the middle below the eye, whichever slot fired them:
+## they fly along the nose, so a start to one side reads as a shot that goes
+## there (#3150). The simulation fires
 ## every shot from the ship's centre, which is where the pilot's eye sits, so a bolt drawn
 ## there flies out of the pilot's head. The view instead starts it at a muzzle
 ## and closes the gap evenly over the first `converge_m` of flight, after
@@ -17,6 +20,10 @@ var side_m: float = 0.3
 var drop_m: float = 0.25
 ## Metres ahead of the eye.
 var forward_m: float = 0.6
+## Metres below the eye, for a secondary.
+var secondary_drop_m: float = 0.35
+## Metres ahead of the eye, for a secondary.
+var secondary_forward_m: float = 0.6
 ## Metres of flight over which a bolt closes onto the simulated line.
 var converge_m: float = 4.0
 
@@ -26,6 +33,8 @@ func set_look(look: Dictionary) -> void:
 	side_m = look["muzzle_side_m"]
 	drop_m = look["muzzle_drop_m"]
 	forward_m = look["muzzle_forward_m"]
+	secondary_drop_m = look["secondary_muzzle_drop_m"]
+	secondary_forward_m = look["secondary_muzzle_forward_m"]
 	converge_m = look["converge_m"]
 
 
@@ -40,6 +49,17 @@ func point(index: int) -> Vector3:
 ## slot 1 the right gun, slot 2 the left.
 func for_slot(slot: int) -> Vector3:
 	return point(1 if slot % 2 == 0 else 0)
+
+
+## Where every secondary starts in the ship's own axes: never to a side.
+func secondary_point() -> Vector3:
+	return Vector3(0.0, -secondary_drop_m, -secondary_forward_m)
+
+
+## Where `projectile`, fired by a ship, starts in that ship's own axes. A
+## secondary keeps its slot in `secondary_slot`; its `slot` says nothing.
+func for_shot(projectile: Projectile) -> Vector3:
+	return secondary_point() if projectile.secondary_slot >= 0 else for_slot(projectile.slot)
 
 
 ## How much of its muzzle offset a bolt still carries after flying `flown_m`:
