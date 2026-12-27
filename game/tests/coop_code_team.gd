@@ -33,7 +33,7 @@ class TurningPilot:
 		return ShipInput.new(Vector3i.ZERO, Vector3i(0, _turn, 0))
 
 
-func start(players: int, run_seed: int) -> String:
+func launch(players: int, run_seed: int) -> String:
 	if service.start(0, "127.0.0.1") != OK:
 		return "the room server did not start: %s" % service.error
 	return super(players, run_seed)
