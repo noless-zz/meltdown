@@ -8,6 +8,10 @@ extends RefCounted
 ## use with the stick's own presses (`HubStationSelect`). Either way the page
 ## pins itself first. Nothing here writes simulation state (MP-2).
 ##
+## In a co-op level a step that flies elsewhere is refused here, with its reason
+## on the open page (#3113, MP-1): `DevMenuRestart` would drop the choice, since
+## it flies this headset alone, and only the log would say why.
+##
 ## It is separate from `ChecklistWiring` so that file stays under the size
 ## limit (#2365); the wiring keeps `do_action`, `do_station` and `menu_choice`
 ## as its public names and hands them here. It sits beside it because it joins
@@ -15,13 +19,18 @@ extends RefCounted
 
 
 ## Takes `step`'s action through the dev menu's own choice, or a station
-## through the stick's presses, then pins the page.
+## through the stick's presses, then pins the page. A step that flies leaves
+## the page open in a co-op level, saying so.
 static func do_action(wiring: ChecklistWiring, step: ChecklistStep) -> void:
 	if step.action == ChecklistStep.ACTION_STATION:
 		do_station(wiring, step)
 		return
 	var choice: String = menu_choice(step)
 	if choice == "":
+		return
+	if choice.begins_with(DevMenuModel.LEVEL_PREFIX) and wiring.in_coop():
+		wiring.model.notice = "Only when flying alone: %s" % step.action_text()
+		print("%s %s: a co-op level flies" % [ChecklistWiring.LOG_PREFIX, step.id])
 		return
 	print("%s %s does %s" % [ChecklistWiring.LOG_PREFIX, step.id, choice])
 	wiring.pin()

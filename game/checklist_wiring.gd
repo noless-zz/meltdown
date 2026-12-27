@@ -116,6 +116,12 @@ func at_base() -> bool:
 	return hub != null and hub.is_open()
 
 
+## Whether a co-op level flies, also once it has ended: the dev menu then drops
+## any choice of a level, by the same rule (`DevMenuRestart.in_coop`, #3002).
+func in_coop() -> bool:
+	return _level_start != null and _level_start.coop_flown != null
+
+
 ## Shows the whole page on the step to do next, in front of the head.
 func open() -> void:
 	if page == null:
