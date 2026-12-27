@@ -7,7 +7,8 @@ extends RefCounted
 ## Headless, the remark keeps no picture, so the check is skipped for it, and
 ## the step still passes; the base and the shaft choice are closed after. The
 ## recording dot is looked for in a picture (#2901), so headless the check says
-## it was not judged.
+## it was not judged. `remark` in the mine and `remark_at_base` lean on the sticks
+## while the remark records (#3154), and fail when the thumbs get through.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const PART_PATH: String = "res://acceptance/suites/m6/base.json"
@@ -16,6 +17,14 @@ const STEPS: Dictionary[String, String] = {"remark_at_shaft_choice": DevMenuPlac
 ## The remark is held for 1.5 s of wall time (`HOLD_SECONDS`), so the run is
 ## limited by the clock, not by a count of its quick waiting frames.
 const WALL_LIMIT_MSEC: int = 120000
+
+
+## Holds nothing back, as before #3154.
+class LeakyStill:
+	extends RemarkStill
+
+	func read(values: Dictionary, _still: bool) -> Dictionary:
+		return values
 
 
 func test_the_checks_are_registered_and_the_steps_are_in_the_base_part() -> String:
@@ -60,7 +69,22 @@ func test_the_runner_passes_each_step_with_one_remark_at_its_place() -> String:
 	return ""
 
 
-func _run(id: String) -> AcceptanceRunner:
+func test_the_steps_lean_on_the_sticks_and_fail_when_the_thumbs_get_through() -> String:
+	for id: String in ["remark", "remark_at_base"]:
+		for leaky: bool in [false, true]:
+			var runner: AcceptanceRunner = _run(id, leaky)
+			var step: Dictionary = runner.reports[0].steps[0]
+			var pushed: int = int((step["measurements"] as Dictionary).get("thumbs_pushed_frames", 0))
+			var passed: bool = runner.exit_code == AcceptanceRunner.EXIT_PASS
+			_done(runner)
+			if passed == leaky or pushed < 1:
+				return "%s, thumbs let through %s: passed %s, %d frames pushed: %s" % [id, leaky, passed, pushed, step["message"]]
+			if leaky and not str(step["message"]).contains("the thumbs moved something"):
+				return "%s failed for something else: %s" % [id, step["message"]]
+	return ""
+
+
+func _run(id: String, leaky: bool = false) -> AcceptanceRunner:
 	var suite: AcceptanceSuite = AcceptanceSuite.load_file(SUITE_PATH)
 	var kept: Array[AcceptanceStep] = []
 	for found: AcceptanceStep in suite.steps:
@@ -73,6 +97,8 @@ func _run(id: String) -> AcceptanceRunner:
 	var main: Node = (load("res://main.tscn") as PackedScene).instantiate()
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
+	if leaky:
+		(main.get("remarks") as RemarkWiring).still = LeakyStill.new()
 	runner.setup(main, suites, null)
 	var deadline: int = Time.get_ticks_msec() + WALL_LIMIT_MSEC
 	while not runner.finished and Time.get_ticks_msec() < deadline:
