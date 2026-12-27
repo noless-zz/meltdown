@@ -76,7 +76,7 @@ func _make_player(id: String) -> AudioStreamPlayer:
 	var made: AudioStreamPlayer = AudioStreamPlayer.new()
 	made.name = id.to_pascal_case()
 	made.bus = AUDIO_BUS
-	made.stream = load(path) as AudioStream if ResourceLoader.exists(path) else null
+	made.stream = SoundFile.read(path)
 	add_child(made)
 	_players[id] = made
 	return made

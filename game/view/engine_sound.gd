@@ -126,6 +126,6 @@ func _player(player_name: String, path: String) -> AudioStreamPlayer3D:
 	made.position = table.offset
 	made.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 	made.attenuation_filter_cutoff_hz = 20500.0
-	made.stream = load(path) as AudioStream if path != "" and ResourceLoader.exists(path) else null
+	made.stream = SoundFile.read(path)
 	add_child(made)
 	return made
