@@ -15,10 +15,11 @@ extends RefCounted
 ## ship file instead.
 ##
 ## The tuning it returns goes into the session's replay as every tuning does:
-## the replay's `tuning` line carries every feel value and its `weapon` lines
-## every resolved weapon, so a run level's replay rebuilds the same ship
-## (ARC-2) with no new replay line. Utility modules are not in the replay, and
-## need not be: they change the view and aim assistance, never the sim (ARC-3).
+## the replay's `tuning` line carries every feel value, its `weapon` lines every
+## resolved weapon and its `utility` line the fitted modules, so a run level's
+## replay rebuilds the same ship (ARC-2). The modules must be there: aim assist
+## bends the ship's shots in the sim (CMB-7, #3103), and every fitted module is
+## in the ship's state hash.
 ##
 ## It sits beside `main.gd`, as `RunWiring` does, because it reads `meta/` data
 ## and hands a core `ShipTuning` to the `net/` session.

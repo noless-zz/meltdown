@@ -9,9 +9,13 @@ extends RefCounted
 ##   utility <slots> ["wide_radar","aim_assist"]
 ##
 ## with the ship's number of utility slots and the module of each filled slot
-## in slot order. `ReplayShipLines` puts the ship's number before it.
+## in slot order. `ReplayShipLines` puts the ship's number before it. Without a
+## number (version 35, #3103) it is every ship's, as the shared weapon lines
+## are: a solo flight's modules.
 
 const VERSION: int = 33
+## First version that may carry the line without a ship's number.
+const SHARED_VERSION: int = 35
 const PREFIX: String = "utility "
 
 
@@ -22,6 +26,39 @@ static func is_needed(loadout: ShipLoadout) -> bool:
 
 static func text(loadout: ShipLoadout) -> String:
 	return "%s%d %s" % [PREFIX, loadout.utility_slots, JSON.stringify(loadout.utility_ids)]
+
+
+## The format version the shared line of `loadout` needs; 0 when it has none.
+static func shared_version(loadout: ShipLoadout) -> int:
+	return SHARED_VERSION if is_needed(loadout) else 0
+
+
+## The shared line of `loadout`, or none.
+static func shared_lines(loadout: ShipLoadout) -> PackedStringArray:
+	return PackedStringArray([text(loadout)]) if is_needed(loadout) else PackedStringArray()
+
+
+## `line` is a whole `utility ...` line of a replay header, with no ship before it.
+static func parse_shared(replay: Replay, line: String, seen: Dictionary[String, bool], version: int) -> String:
+	if seen.is_empty():
+		return "the first line must be '%s <version>'" % Replay.FORMAT_NAME
+	if version < SHARED_VERSION:
+		return "a utility line without a ship needs format version %d or later" % SHARED_VERSION
+	return parse(replay, line, seen, version)
+
+
+## Empty when every module `replay`'s ships are fitted with is in `known`, the
+## ids with a data file (`ShipLoadout.module_ids`); otherwise names the first
+## that is not. For whoever reads a replay file, since core opens no data files.
+static func check_modules(replay: Replay, known: Array[String]) -> String:
+	var problem: String = replay.loadout.check_modules(known) if replay.loadout != null else ""
+	if problem != "":
+		return problem
+	for index: int in replay.ship_loadouts:
+		problem = replay.ship_loadouts[index].check_modules(known)
+		if problem != "":
+			return "ship %d: %s" % [index, problem]
+	return ""
 
 
 ## `line` is the whole line. Sets the modules on `replay.loadout`, creating it

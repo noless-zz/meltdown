@@ -110,7 +110,7 @@ static func fly_next(main: Node, step: AcceptanceStep) -> Array:
 	choice.close()
 	main.call("restart_level")
 	AcceptanceStepLevel.clear_end_screens(main)
-	var replay: Replay = Replay.load_file(step.next_replay_path)
+	var replay: Replay = SpawnLoader.load_replay(step.next_replay_path)
 	if replay.error != "":
 		return ["%s %s: %s" % [KEY_NEXT_REPLAY, step.next_replay_path, replay.error], null]
 	if replay.ship_count != 1:

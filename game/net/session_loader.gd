@@ -15,8 +15,8 @@ extends RefCounted
 ## inside, or null for open space. `tuning` gives every ship its feel values
 ## before the first tick; null, or a tuning whose `error` is set, flies the
 ## built-in defaults. A tuning whose loadout has been resolved (see
-## `LocalSession.load_tuning`) starts the ship armed, and the weapons are
-## recorded in the replay (CMB-1, ARC-2). `robots` (see
+## `LocalSession.load_tuning`) starts the ship armed, and the weapons and
+## utility modules are recorded in the replay (CMB-1, CRF-5, ARC-2). `robots` (see
 ## `LocalSession.load_spawns`) are spawned before the first tick and recorded in
 ## the replay too, so a replay starts with the same robots (CMB-3); their hull
 ## is first scaled for the sim's ship count (`CoopScaling`, COOP-1, #2288), and
@@ -44,7 +44,8 @@ static func build(session: LocalSession, run_seed: int, bounds: BoxBounds, tunin
 	replay.apply_tuning(sim)
 	if loadout == null and replay.tuning != null:
 		loadout = replay.tuning.loadout
-	if loadout != null and loadout.is_armed():
+	# A ship with modules and no weapon is equipped too: they work without one.
+	if loadout != null and (loadout.is_armed() or ReplayUtilityLine.is_needed(loadout)):
 		replay.loadout = loadout
 		sim.equip(replay.loadout)
 	robots = SpawnLoader.load_coop().scaled_spawns(robots, sim.ships.size())

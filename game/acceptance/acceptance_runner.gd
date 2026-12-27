@@ -168,7 +168,7 @@ func _start_step(step: AcceptanceStep) -> void:
 	if step.level != "" and not main.call("use_level", LevelSwitch.path_for(step.level)):
 		level_problem = "level %s: the scene could not switch to it" % step.level
 		return
-	var replay: Replay = Replay.load_file(step.replay_path)
+	var replay: Replay = SpawnLoader.load_replay(step.replay_path)
 	if replay.error != "" or (replay.ship_count != 1 and not AcceptanceStepLevel.flies_ships(step)):
 		return  # `replay_problem` reports it when the step is recorded.
 	replay_source = AcceptanceCoopJoiner.source_for(step, replay, self)  # Its inputs, scripted controls (#818) or a joiner's (#3024).
