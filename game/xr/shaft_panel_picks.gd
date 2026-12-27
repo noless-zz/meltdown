@@ -2,7 +2,7 @@ class_name ShaftPanelPicks
 extends Node3D
 
 ## Who picked, on the shaft panel of a co-op team (#2921, RUN-1, MP-1): a strip
-## on top of one shaft's card, saying that this pilot's pick waits for the host,
+## on top of one shaft's card, saying that this pilot's vote waits for the team,
 ## or whose pick was taken: "You picked this", "Pilot 2 picked this". Every
 ## lobby name is "Pilot" today, so another pilot is named by number, counted
 ## from the host's 1 as in the lobby.
@@ -24,7 +24,7 @@ const NUMBER: String = "{number}"
 
 ## Matches the shipped file.
 const FALLBACK: Dictionary = {
-	"waiting_text": "Waiting for the host",
+	"waiting_text": "Waiting for the team",
 	"taken_text": "{who} picked this",
 	"you_text": "You",
 	"pilot_text": "Pilot {number}",

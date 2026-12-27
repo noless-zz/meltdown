@@ -79,9 +79,11 @@ var rules: ConnectionRules = ConnectionRules.new()
 var history: NetHistory = null
 ## Voice frames passed between players on their own channel (#2310).
 var voice: NetVoice = NetVoice.new()
-## Joiners' shaft picks not yet taken, oldest first, each {"ship", "level_index",
-## "kind"} (#2700); the co-op run takes the first valid one (`CoopNextLevel`).
+## Joiners' votes for the next shaft not yet counted, oldest first, each {"ship",
+## "level_index", "kind"} (#2700, #3151); the co-op run counts them (`CoopNextLevel`).
 var shaft_picks: Array[Dictionary] = []
+## The time `poll` was given so far, for what the team waits for (`CoopTeamWait`).
+var time_msec: int = 0
 ## Inputs per tick from the clients, null until they arrive: put in by
 ## `NetHostInbox`, taken by `NetHostTicks`.
 var pending: NetInputTable = null
@@ -125,6 +127,7 @@ func start(listen_port: int = 0, address: String = "127.0.0.1") -> Error:
 func poll(elapsed_msec: int) -> int:
 	if _connection == null:
 		return 0
+	time_msec += maxi(elapsed_msec, 0)
 	voice.pass_time(elapsed_msec)
 	history.pass_time(elapsed_msec)
 	while true:
@@ -179,6 +182,15 @@ func client_count() -> int:
 	return door.clients.size() - door.clients.count(null)
 
 
+## The ships whose players are in the game now, in ship order.
+func present_ships() -> Array[int]:
+	var here: Array[int] = []
+	for ship: int in door.clients.size():
+		if door.clients[ship] != null:
+			here.append(ship)
+	return here
+
+
 ## Sends `bytes` reliably to the player flying `ship` (#2391: the next co-op
 ## level, one player at a time). False when that ship has no player now.
 func send_to_ship(ship: int, bytes: PackedByteArray) -> bool:
@@ -207,6 +219,7 @@ func _drop(peer: ENetPacketPeer) -> void:
 		return
 	# Inputs it sent ahead are not used: from the drop on it takes none.
 	pending.clear_ship(ship)
+	shaft_picks = shaft_picks.filter(func(pick: Dictionary) -> bool: return int(pick["ship"]) != ship)
 	quiet.clear(ship)
 
 

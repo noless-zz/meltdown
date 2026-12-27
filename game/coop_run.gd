@@ -5,13 +5,11 @@ extends RunWiring
 ## builds it from the launch's run seed with a profile kept in memory, so the
 ## plan has the same levels on every headset, and as many as the launch names:
 ## the host's next solo run's (#2996, `levels_after`). After each escape every peer
-## computes the same shaft offer. Any player picks (decision record 0019,
-## #2700): the host's panel takes a shaft as a solo run's does; a client's pick
-## is held in `requested` and sent to the host (`CoopNextLevel.follow`), which
-## takes the first valid pick it hears (`take_pick`). Every client takes the
-## choice from the next-level message (`take_host_choice`), which closes its
-## panel (`chosen_elsewhere`); a joiner's pick taken on the host closes the
-## host's panel the same way.
+## computes the same shaft offer, and the team votes (decision record 0024, #3151):
+## a confirm on any panel is held in `requested` as that pilot's vote; a client's
+## goes to the host (`CoopNextLevel.follow`), which counts (`count_votes`). Every
+## client takes the choice from the next-level message (`take_host_choice`). The
+## choice closes every panel, the host's too (`chosen_elsewhere`).
 ##
 ## What a pilot keeps from an escape is banked into their own profile by
 ## `CoopFlight.bank`; this run's own profile is thrown away with it. It sits
@@ -24,13 +22,20 @@ var levels: int = 0
 var chose: String = ""
 ## The host-only choice over `state`; null when the run file was rejected.
 var shaft: CoopShaftChoice = null
-## Client: the shaft this player picked, waiting for the host; "" for none.
+## The shaft this player voted for, waiting for the team; "" for none.
 var requested: String = ""
-## Client: the pick last sent to the host, so it goes once.
+## Client: the vote last sent to the host, so it goes once.
 var requested_sent: String = ""
-## The ship whose pick was taken, 0 for the host's own; -1 before. A client
-## reads it from the next-level message (#2921).
+## The ship that first voted for the shaft chosen; -1 before. A client reads it
+## from the next-level message (#2921).
 var chosen_by: int = -1
+## The team's votes: counted here on the host, as the host told them on a client.
+var vote: CoopShaftVote = CoopShaftVote.new()
+## Host: the ships whose pilots are in the game, from `count_votes`; its own alone
+## until a game says who else is.
+var pilots: Array[int] = [0]
+## Host: the votes last told to the clients, so that each change goes once.
+var votes_told: PackedByteArray = PackedByteArray()
 ## The ship this pilot flies: 0 on the host, -1 on a client until its game says.
 var own_ship: int = -1
 ## Whether this pilot's statistics count the run as started, and the last level
@@ -84,21 +89,17 @@ func escape_for_choice(collected: Dictionary, rescued: int = 0) -> Array[String]
 	return super(collected, rescued)
 
 
-## The host takes `kind` as a solo run would. A client's pick is held for the
-## host and changes nothing here yet, so this returns false and the panel stays
-## open until the host's choice arrives (MP-2).
+## This pilot votes for `kind`. The vote is held and the panel stays open until
+## the team's choice is made (MP-2), so this returns false; only a host with
+## nobody else in the game takes the shaft at once, as a solo run would.
 func choose(kind: String) -> bool:
+	if shaft == null or not awaits_choice() or not state.offer().has(kind):
+		return false
+	requested = kind
 	if not is_host:
-		if awaits_choice() and state.offer().has(kind):
-			requested = kind
 		return false
-	if shaft == null or shaft.pick(kind).is_empty():
-		return false
-	chose = kind
-	chosen_by = 0
-	print("%s %d: co-op shaft %s chosen into level %d (seed %d)" % [LOG_PREFIX, state.plan.run_seed, kind,
-		state.current_depth(), state.current_level_seed()])
-	return true
+	vote.cast(0, kind)
+	return pilots == [0] and _settle(0)
 
 
 ## True once this client's escape has moved the run on and the choice it
@@ -107,16 +108,18 @@ func awaits_choice() -> bool:
 	return active() and escape_taken and chose == "" and state.needs_choice()
 
 
-## Client: takes the shaft `kind`, `picker`'s pick, into level `level_index` as
-## the host did. Returns "" or why not, changing nothing then (`CoopShaftChoice.apply`).
-func take_host_choice(level_index: int, kind: String, picker: int) -> String:
+## Client: takes the shaft `kind`, which `picker` first voted for, into level
+## `level_index` as the host did, by lot when `tied`. Returns "" or why not,
+## changing nothing then (`CoopShaftChoice.apply`).
+func take_host_choice(level_index: int, kind: String, picker: int, tied: bool = false) -> String:
 	if shaft == null:
 		return "the co-op run has no shaft choice"
 	var problem: String = shaft.apply(CoopLobbyMessages.encode_shaft(level_index, kind))
 	if problem == "":
 		chose = kind
 		chosen_by = picker
-		print("%s %d: the host took ship %d's shaft %s into level %d (seed %d)" % [LOG_PREFIX, state.plan.run_seed,
+		vote.tied = tied
+		print("%s %d: the team's shaft, ship %d's %s, taken into level %d (seed %d)" % [LOG_PREFIX, state.plan.run_seed,
 			picker, kind, state.current_depth(), state.current_level_seed()])
 	return problem
 
@@ -128,29 +131,45 @@ func on_last_level() -> bool:
 	return super() and not state.needs_choice()
 
 
-## Host: takes a joiner's pick of `kind`, sent from `ship` for the choice after
+## Host: takes a joiner's vote for `kind`, sent from `ship` for the shaft into
 ## level `level_index`, if this choice is open, not yet made and offers it.
-func take_pick(ship: int, level_index: int, kind: String) -> bool:
-	if not is_host or shaft == null or not awaits_choice() or level_index != state.level_index:
+func take_vote(ship: int, level_index: int, kind: String) -> bool:
+	if not is_host or shaft == null or not awaits_choice() or level_index != state.level_index \
+			or not state.offer().has(kind):
 		return false
-	if shaft.pick(kind).is_empty():
-		return false
-	chose = kind
-	chosen_by = ship
-	print("%s %d: ship %d's shaft %s taken into level %d (seed %d)" % [LOG_PREFIX, state.plan.run_seed,
-		ship, kind, state.current_depth(), state.current_level_seed()])
+	vote.cast(ship, kind)
 	return true
 
 
-## The choice was made elsewhere, so this panel closes as on a confirm: on a
-## client by the host, on the host by a joiner's pick.
+## Host: counts the votes with the ships in `present` in the game at `now_msec`,
+## and takes the shaft once the vote is over. True on the call that takes it.
+func count_votes(present: Array[int], now_msec: int) -> bool:
+	pilots = present
+	return is_host and shaft != null and awaits_choice() and _settle(now_msec)
+
+
+func _settle(now_msec: int) -> bool:
+	var level_index: int = state.level_index
+	var kind: String = vote.count(pilots, now_msec, state.offer(), state.plan.run_seed, level_index)
+	if kind == "" or shaft.pick(kind).is_empty():
+		return false
+	chose = kind
+	chosen_by = vote.first_for(kind)
+	print("%s %d: the team's shaft %s, %d of %d votes%s, into level %d (seed %d)" % [LOG_PREFIX, state.plan.run_seed,
+		kind, vote.votes_for(kind), vote.votes.size(), " by lot" if vote.tied else "", state.current_depth(),
+		state.current_level_seed()])
+	return true
+
+
+## The team's choice is made, by a vote on another headset or by the time
+## running out, so this panel closes as on a confirm.
 func chosen_elsewhere() -> bool:
-	return chose != "" and (not is_host or chosen_by > 0)
+	return chose != ""
 
 
-## Client: true while `kind` is this player's pick waiting for the host.
+## True while `kind` is this player's vote waiting for the team.
 func holds(kind: String) -> bool:
-	return not is_host and kind != "" and requested == kind
+	return chose == "" and kind != "" and requested == kind
 
 
 func _clear_choice() -> void:
@@ -158,6 +177,8 @@ func _clear_choice() -> void:
 	chosen_by = -1
 	requested = ""
 	requested_sent = ""
+	vote.clear()
+	votes_told = PackedByteArray()
 
 
 ## Starts this run's level that a co-op game now flies (#2413): the escape and

@@ -138,8 +138,8 @@ static func _take_scene(main: Node, pair: AcceptanceCoopRunPair) -> String:
 	return "" if pair.host.coop_run != null else "the scene's co-op level has no run"
 
 
-## Both escape level 1; the scene's pilot presses on, picks the first shaft and
-## is on level 2 after one frame of it.
+## Both escape level 1; the scene's pilot presses on and votes for the first shaft,
+## the bot votes for it too (#3151), and the scene is on level 2 one frame later.
 static func _escape_and_choose(main: Node, pair: AcceptanceCoopRunPair, measurements: Dictionary) -> String:
 	var destroyed: DestroyedWiring = main.get("destroyed") as DestroyedWiring
 	var choice: ShaftChoiceWiring = destroyed.escape.choice
@@ -169,7 +169,11 @@ static func _escape_and_choose(main: Node, pair: AcceptanceCoopRunPair, measurem
 	if planned != [levels, levels]:
 		return "the host and the bot plan %s levels, the run file gives the host %d" % [planned, levels]
 	_frame(main, pair, press)
-	if team.chose == "" or not bool(main.get("level_build_held")):
+	if team.chose != "" or team.requested == "":
+		return "A on the panel gave \"%s\" as this pilot's vote and took \"%s\"" % [team.requested, team.chose]
+	pair.bot.coop_run.choose(team.requested)
+	CoopNextLevel.follow(pair.bot)  # Sends the bot's vote.
+	if not _frames_until(main, pair, func() -> bool: return team.chose != "") or not bool(main.get("level_build_held")):
 		return "A on the panel took no shaft"
 	_frame(main, pair)
 	var level_start: LevelStart = main.get("level_start") as LevelStart

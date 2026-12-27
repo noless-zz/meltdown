@@ -41,7 +41,7 @@
 		"text_color": [0.6, 0.7, 0.8]
 	},
 	"picks": {
-		"waiting_text": "Waiting for the host",
+		"waiting_text": "Waiting for the team",
 		"taken_text": "{who} picked this",
 		"you_text": "You",
 		"pilot_text": "Pilot {number}",
