@@ -10,8 +10,8 @@ extends RefCounted
 ## After the replay a host and a bot joiner (`AcceptanceCoopRunPair`) launch
 ## the team's run at the step's run seed and fly level 1 in-process. Both
 ## escape it: the scene's own escape screen must list what the team banks and
-## each pilot's haul, with no word of the base (#2999), and its press opens the
-## scene's shaft panel on the host's run, which plays its
+## each pilot's haul and say that the press leads to the shafts (#2999, #3114).
+## The press opens the scene's shaft panel on the host's run, which plays its
 ## dig and must list the offer the bot was given; one screenshot is saved of
 ## the shared offer. A pressed through the panel votes for the highlighted shaft
 ## (#3151): the panel stays open, with "P1" on that card and the seconds left
@@ -194,7 +194,7 @@ static func _escape_words(runner: AcceptanceRunner, destroyed: DestroyedWiring, 
 		want += "\n" + end.lists.kept_text(HAUL)
 	if read != want:
 		return "on level %d the escape screen lists \"%s\", not \"%s\"" % [team.state.current_depth(), read, want]
-	if prompt == end.lists.base_prompt(true, destroyed.aiming.hand()):
+	if prompt != end.lists.shaft_prompt(true, destroyed.aiming.hand()):
 		return "the escape screen says \"%s\" though the press leads to the shafts" % prompt
 	return ""
 

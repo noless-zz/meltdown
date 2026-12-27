@@ -11,6 +11,7 @@ const LETTER: Dictionary[String, String] = {AimHand.RIGHT: "A", AimHand.LEFT: "X
 ## The headset prompts as they read before #1573, right-handed.
 const ESCAPE_RIGHT: String = "Press A to fly again"
 const BASE_RIGHT: String = "Press A: return to base"
+const NEXT_SHAFT_RIGHT: String = "Press A: choose the next shaft"
 const DESTROYED_RIGHT: String = "Press A to restart"
 const SHAFT_RIGHT: String = "Stick: choose    A: fly"
 const SHAFTS: Array[String] = ["deep", "hot", "steady"]
@@ -57,6 +58,7 @@ func test_the_shipped_prompts_carry_the_tag_and_read_as_before_right_handed() ->
 	var texts: Dictionary[String, Array] = {
 		"escape_screen.json prompt_xr": [EscapeScreenLook.load_file()["prompt_xr"], ESCAPE_RIGHT],
 		"end_screen_lists.json base_prompt_xr": [EndScreenListsLook.load_file()["base_prompt_xr"], BASE_RIGHT],
+		"end_screen_lists.json shaft_prompt_xr": [EndScreenListsLook.load_file()["shaft_prompt_xr"], NEXT_SHAFT_RIGHT],
 		"shaft_panel.json prompt_xr": [ShaftPanelLook.load_file()["prompt_xr"], SHAFT_RIGHT],
 		"DestroyedScreen.PROMPT_XR": [DestroyedScreen.PROMPT_XR, DESTROYED_RIGHT],
 	}

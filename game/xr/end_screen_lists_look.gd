@@ -4,12 +4,14 @@ extends RefCounted
 ## Parses `res://xr/end_screen_lists.json`, the words and placement of what the
 ## end screens list (#1376, CRF-2, RUN-7, SLV-3, ARC-4): the escape screen's
 ## banked components and miners brought out, the destroyed screen's components
-## kept from earlier escapes and lost on this level, and the prompt both show
-## when the press ends the run and the pilot goes to the base:
+## kept from earlier escapes and lost on this level, the prompt both show when
+## the press ends the run and the pilot goes to the base, and the escape
+## screen's when the press opens the choice of the next shaft (#3114):
 ##
 ##     {"banked_text": "... {items} ...", "brought_out_text": "... {miners} ...",
 ##      "kept_text": "... {items} ...", "lost_text": "... {items} ... {miners} ...",
 ##      "none_text": "...", "base_prompt_xr": "...", "base_prompt_flat": "...",
+##      "shaft_prompt_xr": "...", "shaft_prompt_flat": "...",
 ##      "banked_heading": "...", "brought_out_heading": "...",
 ##      "kept_heading": "...", "lost_heading": "...",
 ##      "waiting_text": "... {items} ...", "waiting_heading": "...",
@@ -31,7 +33,8 @@ const ITEMS_TAG: String = StatusPanelTally.ITEMS_TAG
 const MINERS_TAG: String = StatusPanelTally.MINERS_TAG
 
 const TEXT_KEYS: Array[String] = ["banked_text", "brought_out_text", "kept_text", "lost_text", "none_text",
-	"base_prompt_xr", "base_prompt_flat", "banked_heading", "brought_out_heading", "kept_heading", "lost_heading",
+	"base_prompt_xr", "base_prompt_flat", "shaft_prompt_xr", "shaft_prompt_flat",
+	"banked_heading", "brought_out_heading", "kept_heading", "lost_heading",
 	"waiting_text", "waiting_heading", "own_pilot_heading", "pilot_heading"]
 ## The pilot's number in `pilot_heading` (#3017): their slot in the lobby.
 const NUMBER_TAG: String = "{number}"
@@ -43,8 +46,9 @@ const TAGS: Dictionary[String, Array] = {
 	"kept_text": [ITEMS_TAG],
 	"lost_text": [ITEMS_TAG, MINERS_TAG],
 	"waiting_text": [ITEMS_TAG],
-	# The headset prompt names the hand mode's confirm button (#1573).
+	# The headset prompts name the hand mode's confirm button (#1573).
 	"base_prompt_xr": [ConfirmPrompt.TAG],
+	"shaft_prompt_xr": [ConfirmPrompt.TAG],
 	"pilot_heading": [NUMBER_TAG],
 }
 const FONT_RANGE: Vector2 = Vector2(16.0, 256.0)
@@ -65,6 +69,8 @@ const FALLBACK: Dictionary = {
 	"none_text": "nothing",
 	"base_prompt_xr": "Press {confirm}: return to base",
 	"base_prompt_flat": "Press Enter: return to base",
+	"shaft_prompt_xr": "Press {confirm}: choose the next shaft",
+	"shaft_prompt_flat": "Press Enter: choose the next shaft",
 	"banked_heading": "Banked",
 	"brought_out_heading": "Miners brought out",
 	"kept_heading": "Kept from earlier escapes",
