@@ -41,14 +41,28 @@
 		"text_color": [0.6, 0.7, 0.8]
 	},
 	"picks": {
-		"waiting_text": "Waiting for the team",
-		"taken_text": "{who} picked this",
-		"you_text": "You",
-		"pilot_text": "Pilot {number}",
+		"own_text": "Your vote",
+		"taken_one_text": "Taken: 1 vote",
+		"taken_many_text": "Taken: {votes} votes",
+		"lot_text": "Tie: drawn by lot",
+		"chip_text": "P{number}",
+		"row_text": "votes: {pilots}",
+		"seconds_text": "{seconds} s left",
 		"font_size": 40,
 		"strip_height_m": 0.06,
 		"taken_seconds": 1.5,
 		"text_color": [1.0, 0.85, 0.3],
-		"strip_color": [0.1, 0.3, 0.14]
+		"strip_color": [0.1, 0.3, 0.14],
+		"chip_font_size": 38,
+		"chip_size_m": [0.07, 0.054],
+		"chip_step_m": 0.058,
+		"chip_position_m": [-0.157, -0.032],
+		"chip_color": [0.24, 0.28, 0.36],
+		"chip_text_color": [0.85, 0.95, 1.0],
+		"own_chip_color": [1.0, 0.85, 0.3],
+		"own_chip_text_color": [0.05, 0.05, 0.06],
+		"seconds_font_size": 48,
+		"seconds_position_m": [0.42, 0.3, -1.5],
+		"seconds_color": [0.85, 0.95, 1.0]
 	}
 }

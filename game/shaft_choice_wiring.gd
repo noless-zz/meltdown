@@ -32,12 +32,13 @@ extends RefCounted
 ## can be changed. Every panel closes as on a confirm once the team's choice is
 ## made (`chosen_elsewhere`).
 ##
-## A co-op panel says on the card who picked (#2921, `ShaftPanelPicks`). A vote
-## held for the team reads as waiting. A taken one is named for `taken_seconds`,
-## and nothing waits for that: the restart is answered at once, the dig is put
+## A co-op panel shows the votes and the seconds left (#3155, `ShaftVoteShown`).
+## How the shaft was taken shows for `taken_seconds`, and
+## nothing waits for that: the restart is answered at once, the dig is put
 ## away as before, and the still panel stays up over the dark while the level is
 ## built (`naming`). Whatever of the time the build has not used runs after it;
-## then the panel closes and the fade in starts. A solo panel closes at once.
+## then the panel closes and the fade in starts. A solo panel, or that of the
+## last pilot in a co-op game, closes at once.
 ##
 ## A run with a save store gets one more row after the shafts, "Suspend run"
 ## (#1107, RUN-8, `RunSuspend`): confirming it saves the run and answers the
@@ -84,7 +85,7 @@ var _dig_depths: Vector2i = Vector2i.ZERO
 ## True from `open` until the dig has played its least time: the panel is hidden
 ## and takes no press. Never set without a dig.
 var _digging: bool = false
-## Seconds the taken pick's name still shows; 0 while there is none.
+## Seconds it still shows how the shaft was taken; 0 while it does not.
 var _naming_left: float = 0.0
 
 
@@ -111,7 +112,7 @@ func choosing() -> bool:
 	return is_open() and not _digging and not naming()
 
 
-## True while only the name of whoever picked still shows: the choice is made
+## True while only how the shaft was taken still shows: the choice is made
 ## and its level is being built or flown (#2921).
 func naming() -> bool:
 	return _naming_left > 0.0
@@ -199,34 +200,30 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 			sounds.hear(before, model.highlight, kind, taken, delta_seconds)
 	var team: CoopRun = run as CoopRun
 	if taken:
-		if team == null or not _name_the_pick(team, head_point, xr_running):
+		if team == null or not _name_the_taken(team, head_point, xr_running):
 			close()
 		return true
 	if team != null:
-		model.put_note(team.requested, look["picks"]["waiting_text"])
+		ShaftVoteShown.follow(model, team, look["picks"])
 	if panel != null:
 		panel.show_model(model, xr_running)
 		panel.play(0.0 if paused else delta_seconds, preset_number())
 	return false
 
 
-## Marks the shaft `team` took and says who picked it. False, showing nothing,
-## when that is not known or the look gives it no time.
-func _name_the_pick(team: CoopRun, head_point: Transform3D, xr_running: bool) -> bool:
-	var picks: Dictionary = look["picks"]
-	if team.chosen_by < 0 or not model.kinds.has(team.chose) or float(picks["taken_seconds"]) <= 0.0:
+## Marks the shaft `team` took and says how. False, showing nothing, when
+## `ShaftVoteShown.settle` has nothing to say.
+func _name_the_taken(team: CoopRun, head_point: Transform3D, xr_running: bool) -> bool:
+	if not ShaftVoteShown.settle(model, team, look["picks"]):
 		return false
-	model.highlight = model.kinds.find(team.chose)
-	model.put_note(team.chose, ShaftPanelPicks.taken_text(picks, team.chosen_by, team.own_ship))
-	model.settled = true
-	_naming_left = float(picks["taken_seconds"])
+	_naming_left = float(look["picks"]["taken_seconds"])
 	if dig != null:
 		dig.finish()  # It moves, so it would freeze in view while the level is built (#1980).
 	_keep_naming(head_point, xr_running, 0.0)
 	return true
 
 
-## One frame of the panel that only says who picked; closes it once its time is up.
+## One frame of the panel that only says how the shaft was taken; closes it once its time is up.
 func _keep_naming(head_point: Transform3D, xr_running: bool, seconds: float) -> void:
 	_naming_left -= seconds
 	if _naming_left <= 0.0:
