@@ -5,6 +5,7 @@ extends Node
 ## per layer of the `MusicTable`, at the volumes `MusicMix` gives. A layer
 ## starts when its gain leaves 0, at the music clock's place in its loop, so
 ## the layers stay on the beat together, and stops when its gain is back at 0.
+## A layer whose sound does not load stays silent and the others play on (#3161).
 ##
 ## The music plays on Master, not on the effects bus, so the room reverb is
 ## not applied to it (#1291). Pure view: it is handed a mood and an alarm
@@ -61,7 +62,7 @@ func _set_player(layer: MusicLayer, gain: float) -> void:
 			player.stop()
 		return
 	if player == null:
-		var stream: AudioStream = load(layer.sound) as AudioStream if ResourceLoader.exists(layer.sound) else null
+		var stream: AudioStream = SoundFile.read(layer.sound)
 		if stream == null:
 			return
 		player = AudioStreamPlayer.new()
