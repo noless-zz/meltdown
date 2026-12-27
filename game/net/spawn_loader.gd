@@ -62,6 +62,16 @@ static func module_ids(dirs: Array[String]) -> Array[String]:
 	return ShipLoadout.module_ids(names)
 
 
+## The replay in the file at `path`, for whoever flies it. A utility module this
+## build has no data file for in `module_dirs` sets its `error`, naming the
+## module (#3103): the flight would go another way without a word.
+static func load_replay(path: String, module_dirs: Array[String] = ShipLoadout.MODULE_DIRS) -> Replay:
+	var replay: Replay = Replay.load_file(path)
+	if replay.error == "":
+		replay.error = ReplayUtilityLine.check_modules(replay, module_ids(module_dirs))
+	return replay
+
+
 ## The spawns in the file at `path`, with their types read from `robot_dir`
 ## and their weapons from `weapon_dir`. Returns an empty list, after printing
 ## why, when the spawn file or any robot type is missing or rejected: a level

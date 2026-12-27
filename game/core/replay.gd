@@ -54,7 +54,7 @@ extends ReplayBoxes
 ##     components {"pickup_reach":2.5}
 ##     rescue {"hold_seconds":2.0,"miners":[...],...}
 ##                              optional (version 18): `ReplayRulesLine`
-##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; pods (30) `ReplayPodsLine`; a reactor grant in `components` is 23, repairs 26, a drop spread 31; friendly_fire (32) `ReplayFriendlyFireLine`; a ship's modules (33) `ReplayUtilityLine`; hold_fire (34) `ReplayHoldFireLine`
+##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; pods (30) `ReplayPodsLine`; a reactor grant in `components` is 23, repairs 26, a drop spread 31; friendly_fire (32) `ReplayFriendlyFireLine`; a ship's modules (33) `ReplayUtilityLine`; hold_fire (34) `ReplayHoldFireLine`; every ship's modules (35) `ReplayUtilityLine`
 ##     inputs                   end of header
 ##     0 0 -1000 0 250 0 1 0 1 0 0
 ##                              one line per tick: thrust x y z, turn x y z,
@@ -74,7 +74,7 @@ extends ReplayBoxes
 ## Numbers are `ShipInput`'s integers, so a file is exact. Blank and `#` lines are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 34
+const FORMAT_VERSION: int = 35
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1
@@ -95,7 +95,7 @@ var reactor: ReactorState = null
 var debris: MeltdownDebris = null
 ## Feel values of every ship from the first tick, or null for the defaults.
 var tuning: ShipTuning = null
-## Weapons every ship starts with, already resolved, or null for none.
+## Weapons and utility modules every ship starts with, already resolved, or null for none.
 var loadout: ShipLoadout = null
 ## One ship's own tuning and weapons by index, over the shared ones (co-op, #2296; `ReplayShipLines`).
 var ship_tunings: Dictionary[int, ShipTuning] = {}
@@ -207,7 +207,7 @@ func to_text() -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	var version: int = maxi(maxi(ReplayRulesLine.format_version(self), ReplayLines.frames_version(frames)),
 		maxi(maxi(ReplayLines.weapons_version(loadout), ReplayPartLines.parts_version(parts)),
-			ReplayShipLines.format_version(self)))
+			maxi(ReplayShipLines.format_version(self), ReplayUtilityLine.shared_version(loadout))))
 	lines.append("%s %d" % [FORMAT_NAME, version])
 	lines.append("seed %d" % run_seed)
 	lines.append("ships %d" % ship_count)
@@ -223,7 +223,7 @@ func to_text() -> String:
 	if tuning != null:
 		lines.append(ReplayLines.tuning_text(tuning))
 	if loadout != null:
-		lines.append_array(ReplayLines.weapon_lines(loadout))
+		lines.append_array(ReplayLines.weapon_lines(loadout) + ReplayUtilityLine.shared_lines(loadout))
 	lines.append_array(ReplayShipLines.lines(self))
 	for spawn: RobotSpawn in robots:
 		lines.append(ReplayLines.robot_text(spawn, component_rules != null))

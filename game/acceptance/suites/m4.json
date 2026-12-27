@@ -75,7 +75,7 @@
 			"replay": "res://acceptance/replays/run_advances.replay",
 			"profile": "res://acceptance/fittings/aim_assist_profile.json",
 			"fitting": "res://acceptance/fittings/aim_assist_fitting.json",
-			"checks": ["final_hash", "outcome", "no_script_errors"],
+			"checks": ["final_hash", "outcome", "no_script_errors", "replay_modules"],
 			"expected_hash": 1173723275,
 			"expected_outcome": "ESCAPED"
 		},
