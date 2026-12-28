@@ -35,10 +35,8 @@ func fly_to_choice(index: int) -> String:
 		if problem == "" and not until(func() -> bool: return flies(0, level) and flies(1, level)):
 			problem = "the team did not fly level %d" % (level + 1)
 		if problem == "":
-			_escape()
-		for player: int in pilots.size():
-			if problem == "":
-				problem = press_on(player)
+			escape()
+			problem = press_together()
 	return problem
 
 
@@ -49,13 +47,35 @@ func flies(player: int, index: int) -> bool:
 		and not flight.coop.waiting() and flight.agreed_sim().tick >= FLOWN_TICKS
 
 
-## `player` presses on from the escape screen, which opens their shaft panel.
-func press_on(player: int) -> String:
-	var end: EscapeEndWiring = ends[player].escape
-	if not until(func() -> bool: return end.sequence.prompt_shown()):
-		return "player %d never saw the escape screen" % player
+## Everyone presses on from the escape screen (#3152), which opens every shaft panel.
+func press_together() -> String:
+	for player: int in pilots.size():
+		if not until(prompted.bind(player)):
+			return "player %d never saw the escape screen" % player
+	for player: int in pilots.size():
+		press(player)
+	return "" if until(func() -> bool: return ends.all(func(end: DestroyedWiring) -> bool:
+		return end.escape.choice.is_open())) else "the team's presses did not open every shaft panel"
+
+
+## Whether `player`'s escape screen shows its prompt.
+func prompted(player: int) -> bool:
+	return ends[player].escape.sequence.prompt_shown()
+
+
+## `player` lets go of A and presses it.
+func press(player: int) -> void:
 	_frame(player, false)
 	_frame(player, true)
+
+
+## `player`, back once the team has gone on, presses on alone, which opens their
+## shaft panel on that frame.
+func press_on(player: int) -> String:
+	var end: EscapeEndWiring = ends[player].escape
+	if not until(prompted.bind(player)):
+		return "player %d never saw the escape screen" % player
+	press(player)
 	return "" if end.choice.is_open() else "player %d's press opened no shaft panel" % player
 
 
@@ -144,7 +164,7 @@ func _frame(player: int, pressed: bool) -> void:
 		pilot.session = pilot.level_start.fresh_session(pilot.world, ShipInputSource.new(), pilot.session)
 
 
-func _escape() -> void:
+func escape() -> void:
 	var sims: Array[Sim] = [pilots[0].flight().coop.host.sim]
 	for pilot: CoopBasePilot in pilots:
 		sims.append(pilot.flight().agreed_sim())

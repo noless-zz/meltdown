@@ -105,10 +105,8 @@ func test_a_mute_in_level_one_holds_in_level_two_until_it_is_undone() -> String:
 		_rows.choose("mute:0")
 		problem = _hears(false, "in level 1")
 	if problem == "":
-		_team._escape()
-		for player: int in 2:
-			if problem == "":
-				problem = _team.press_on(player)
+		_team.escape()
+		problem = _team.press_together()
 	if problem == "":
 		problem = _team.pick(0)
 	if problem == "" and not _until(func() -> bool: return _team.flies(0, 1) and _team.flies(1, 1)):
@@ -127,10 +125,8 @@ func test_a_mute_in_level_one_holds_in_level_two_until_it_is_undone() -> String:
 func test_a_mute_at_the_shaft_choice_holds_after_a_rejoin() -> String:
 	var problem: String = _launch()
 	if problem == "":
-		_team._escape()
-		for player: int in 2:
-			if problem == "":
-				problem = _team.press_on(player)
+		_team.escape()
+		problem = _team.press_together()
 	if problem == "" and _shown(_team.pilots[1].level_start, DevMenuPlaces.SHAFT) != ["Mute Pilot 1"]:
 		problem = "the shaft choice shows %s" % [_shown(_team.pilots[1].level_start, DevMenuPlaces.SHAFT)]
 	if problem == "":
