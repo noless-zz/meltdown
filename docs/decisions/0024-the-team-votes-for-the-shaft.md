@@ -39,6 +39,13 @@ escape screen and shaft chose also, allow to vote and if equal votes choose rand
 - A vote sent while the host's own pilot still reads the escape screen waits, and is counted, and
   the 10 seconds started, when the host's choice opens. Otherwise the host could find the choice
   over on arrival. Once #3152 is in, everyone reaches the choice together.
+- On the escape screen (#3152) a pilot who drops is not waited for either. One who comes back while
+  the team still waits is waited for again; one who comes back once it has gone presses for
+  themselves, as they have yet to read their screen.
+- The host goes on 0.2 seconds after telling the others, so that the word reaches them before the
+  last level's end closes its game. A pilot alone in the game goes on at once.
+- If the host says nothing for 8 seconds, a joiner who has pressed goes on after the 10 seconds, as
+  they could before.
 
 ## Why
 

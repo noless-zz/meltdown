@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## After the replay a host and a joiner (`AcceptanceCoopRunPair`) fly the team's run
 ## in-process, the scene takes the joiner's seat and both ships escape level 1. A on
-## the scene's escape screen opens the shaft panel, and after the dig the menu button,
+## the scene's escape screen, once the host has pressed too (#3152), opens the shaft panel, and after the dig the menu button,
 ## the stick and A choose the row (`coop_leave`'s own presses). The armed row must say
 ## that this leaves the team (one screenshot, over the shaft panel); the second press
 ## must open the base at once, the panel closed, with the reason and Rejoin on the
@@ -79,7 +79,8 @@ static func _to_the_choice(main: Node, pair: AcceptanceCoopRunPair) -> String:
 		return "the joiner's escape screen never offered its press"
 	MENU_CHECK.frame(main, {})
 	MENU_CHECK.frame(main, {"buttons": {MENU_CHECK.A: true}})
-	if not destroyed.escape.choice.is_open():
+	pair.host.escape_ready.goes_on(true)  # The host presses.
+	if not _frames_until(main, pair, destroyed.escape.choice.is_open):
 		return "A on the escape screen opened no shaft panel"
 	pair.host.coop_run.escape_for_choice(HAUL)
 	if not _frames_until(main, pair, func() -> bool: return destroyed.escape.choice.choosing()):
@@ -132,5 +133,6 @@ static func _frames_until(main: Node, pair: AcceptanceCoopRunPair, done: Callabl
 		if done.call():
 			return true
 		MENU_CHECK.frame(main, {})
+		CoopEscapeTogether.follow(pair.host, 0)
 		pair.tick()
 	return done.call()

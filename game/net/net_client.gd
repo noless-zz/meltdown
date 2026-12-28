@@ -84,6 +84,8 @@ var next_level: Dictionary = {}
 ## What the host last said of the team's vote for the next shaft (#3151), decoded
 ## likewise; empty until a vote is in.
 var shaft_votes: Dictionary = {}
+## What the host last said of the team on the escape screen (#3152), decoded likewise.
+var escape_team: Dictionary = {}
 ## Sends to the host; it shares `meter` and `heads`, so neither is replaced.
 var outbox: NetClientOutbox = NetClientOutbox.new(meter, heads)
 ## For `NetClientInbox`: the protocol this client speaks, the ship `rejoin_as`
@@ -231,6 +233,16 @@ func speak(opus: PackedByteArray) -> bool:
 ## Sends this player's vote for a shaft to the host (#2700, #3151); false when it cannot.
 func send_shaft_pick(level_index: int, kind: String) -> bool:
 	var bytes: PackedByteArray = NetSessionMessages.encode_shaft_pick(level_index, kind)
+	if bytes.is_empty() or _host == null or disconnected:
+		return false
+	outbox.send(bytes)
+	return true
+
+
+## Tells the host that this pilot has pressed on the escape screen of level
+## `level_index` (#3152); false when it cannot.
+func send_escape_press(level_index: int) -> bool:
+	var bytes: PackedByteArray = NetEscapeMessages.encode_press(level_index)
 	if bytes.is_empty() or _host == null or disconnected:
 		return false
 	outbox.send(bytes)
