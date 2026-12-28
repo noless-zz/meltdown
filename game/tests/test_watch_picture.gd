@@ -30,7 +30,18 @@ static func _world() -> Node3D:
 	for mark: Node3D in [RobotBrackets.new(), PickupBrackets.new(), SalvageRing.new(), AimReticle.new(),
 			SecondarySight.new()] as Array[Node3D]:
 		world.add_child(mark)
+	_drop(world, 1)
 	return world
+
+
+## Has `parts` parts floating in the mine, each with its ring; returns the last ring.
+static func _drop(world: Node3D, parts: int) -> MeshInstance3D:
+	var items: Array[SalvageItem] = []
+	for index: int in parts:
+		items.append(SalvageItem.new("pulse_cannon", Vector3(float(index), 0.0, -5.0)))
+	var rings: SalvageRing = world.get_node(SalvageRing.NODE_NAME) as SalvageRing
+	rings.show_rings(items, items, 1.0, ShipState.new(), SalvageRules.new())
+	return rings.node(rings.node_count() - 1)
 
 
 static func _ship(world: Node3D) -> ShipModel:
@@ -183,6 +194,23 @@ func test_what_comes_later_or_sets_its_own_layer_goes_out_too() -> String:
 	picture.stop()
 	if problem == "" and late.layers != 1:
 		problem = "the late sign has layers %d after" % late.layers
+	world.free()
+	return problem
+
+
+func test_a_pickup_ring_is_out_of_the_picture_before_and_after_it_starts() -> String:
+	var world: Node3D = _world()
+	var first: MeshInstance3D = _drop(world, 1)
+	var picture: WatchPicture = _picture(world)
+	var second: MeshInstance3D = _drop(world, 2)
+	picture._on_node_added(second)  # Outside a tree nothing tells it.
+	picture.follow(1, Transform3D.IDENTITY, BEHIND, TICK)
+	var problem: String = ""
+	if _drawn(first, picture) or _drawn(second, picture):
+		problem = "the ring from before the watching, or the one of a part dropped since, is in the picture"
+	picture.stop()
+	if problem == "" and (first == second or first.layers != 1 or second.layers != 1):
+		problem = "the rings have layers %d and %d after" % [first.layers, second.layers]
 	world.free()
 	return problem
 

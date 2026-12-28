@@ -77,7 +77,7 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	ViewPartTimes.begin()
 	var camera: Camera3D = WatchEye.of(self)
-	advance(delta, camera.global_position if camera != null else Vector3.ZERO)
+	advance(delta, WatchEye.point_of(camera) if camera != null else Vector3.ZERO)
 	ViewPartTimes.lap(&"light_budget")
 
 

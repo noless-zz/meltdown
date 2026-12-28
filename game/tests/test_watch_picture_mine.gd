@@ -10,6 +10,15 @@ const LEVEL_SEED: int = 3
 const TICK: float = 1.0 / 90.0
 
 
+## The game's budget, whose `_process` finds the eye itself. Only the lights are
+## handed over: outside a tree there is no group to read them from.
+class HandedBudget extends LightBudget:
+	var lamps: Array[Light3D] = []
+
+	func advance(seconds: float, viewer: Vector3) -> void:
+		step(lamps, seconds, viewer)
+
+
 ## The pilot's mine. Outside a tree no view finds the head camera by itself, so
 ## `frame` hands it over.
 class Mine extends RefCounted:
@@ -17,7 +26,7 @@ class Mine extends RefCounted:
 	var head: Camera3D = Camera3D.new()
 	var view: LevelView = LevelView.new()
 	var combat: CombatWiring = CombatWiring.new()
-	var budget: LightBudget = LightBudget.new()
+	var budget: HandedBudget = HandedBudget.new()
 	var picture: WatchPicture = WatchPicture.new()
 	var session: LocalSession = null
 	var lamps: Array[Light3D] = []
@@ -54,6 +63,7 @@ class Mine extends RefCounted:
 				world.add_child(lamp)
 				LightBudget.want(lamp, 1.0)
 				lamps.append(lamp)
+		budget.lamps = lamps
 		WallDetailFade.reset()
 
 	func there() -> Vector3:
@@ -142,6 +152,59 @@ func test_robots_and_lights_are_chosen_for_the_watching_camera() -> String:
 		problem = "on the first frame the lamps are at %s" % [mine.lit()]
 	mine.done()
 	return problem
+
+
+## The three tests below call what the running game calls, `_process`, which has
+## to find the watching camera itself: `frame` hands the eye over.
+func test_the_level_asks_for_the_watching_camera_itself() -> String:
+	var mine: Mine = Mine.new()
+	mine.frame()
+	var own: Array[bool] = mine.boxes()
+	mine.watch(WatchCameraLook.SEAT)
+	mine.view._process(TICK)
+	var eye: Transform3D = mine.picture.camera.transform
+	var wanted: Array[bool] = LevelVisibility.new(mine.session.sim.walls).visible(eye.origin, eye.basis)
+	var shown: Array[bool] = mine.boxes()
+	mine.done()
+	if wanted == own:
+		return "the camera sees the rooms the pilot sees; the test shows nothing"
+	return "" if shown == wanted else "the level shows %d rooms, the watching camera sees %d" % [
+			shown.count(true), wanted.count(true)]
+
+
+func test_the_light_budget_asks_for_the_watching_camera_itself() -> String:
+	var mine: Mine = Mine.new()
+	for index: int in 60:
+		mine.frame()
+	var half: int = mine.lamps.size() / 2
+	var before: Array[float] = mine.lit()
+	mine.watch(WatchCameraLook.SEAT)
+	mine.budget._process(TICK)
+	var after: Array[float] = mine.lit()
+	var slots: int = mine.budget.slots()
+	mine.done()
+	if before.slice(0, half).count(1.0) != slots or before.slice(half).max() > 0.0:
+		return "the pilot's lamps are not the lit ones to begin with: %s" % [before]
+	return "" if after.slice(half).count(1.0) == slots and after.slice(0, half).max() == 0.0 \
+			else "the lamps by the watching camera are at %s" % [after]
+
+
+func test_the_walls_detail_asks_for_the_watching_camera_itself() -> String:
+	var mine: Mine = Mine.new()
+	mine.frame()
+	var rest: float = mine.walls.get_shader_parameter(WallDetailFade.PARAMETER)
+	# As the pilot's ship at speed leaves them.
+	mine.walls.set_shader_parameter(WallDetailFade.PARAMETER, 0.2)
+	WallDetailFade.speed_mps = 7.0
+	mine.watch(WatchCameraLook.SEAT)
+	mine.view._process(TICK)
+	var detail: float = mine.walls.get_shader_parameter(WallDetailFade.PARAMETER)
+	var eye: Vector3 = WallDetailFade._eye
+	var camera: Vector3 = mine.picture.camera.position
+	mine.done()
+	if rest == 0.2 or not is_equal_approx(detail, rest):
+		return "the walls' detail is %s for the new eye, at rest it is %s" % [detail, rest]
+	return "" if eye.is_equal_approx(camera) else "the walls follow %s, the camera is at %s" % [eye, camera]
 
 
 func test_the_pilots_view_is_as_before_on_the_first_frame_after() -> String:

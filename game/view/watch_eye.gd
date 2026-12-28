@@ -49,6 +49,12 @@ static func of(node: Node) -> Camera3D:
 	return node.get_viewport().get_camera_3d() if node.is_inside_tree() else null
 
 
+## Where `camera` stands. Outside a tree (tests) a global position cannot be read,
+## and the watching camera's own is one: its parent is no 3D node.
+static func point_of(camera: Camera3D) -> Vector3:
+	return camera.global_position if camera.is_inside_tree() else camera.transform.origin
+
+
 ## `own`, the pilot's eye, or the watching camera in its place.
 static func instead_of(own: Node3D) -> Node3D:
 	var watched: Camera3D = watching()

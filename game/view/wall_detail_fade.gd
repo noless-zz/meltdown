@@ -160,8 +160,6 @@ static func follow(eye: Vector3, delta: float, frame: int) -> void:
 
 ## `follow` from the eye the mine is drawn for (`WatchEye`), if there is one.
 static func follow_camera(node: Node, delta: float) -> void:
-	if not node.is_inside_tree():
-		return
 	var camera: Camera3D = WatchEye.of(node)
 	if camera != null:
 		follow_from(camera, delta, Engine.get_process_frames())
@@ -179,7 +177,7 @@ static func follow_from(camera: Camera3D, delta: float, frame: int) -> void:
 			_frame = -1
 			delta = INF
 	_camera_id = camera.get_instance_id()
-	follow(camera.global_position if camera.is_inside_tree() else camera.transform.origin, delta, frame)
+	follow(WatchEye.point_of(camera), delta, frame)
 
 
 ## Forgets the last eye and speed, so the next frame starts from rest; for
