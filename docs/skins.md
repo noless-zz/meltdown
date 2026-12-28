@@ -126,13 +126,14 @@ pack's colour *values* for the base do not reach it, only images. Its ceiling, r
 strips and deck lamps are the game's under every pack.
 
 **The rooms between flights** (#2659) wear them too: the carrier's hangar while it digs
-deeper or docks, and the room the end screens stand in. Walls and roof take `base_walls`,
+deeper or docks, the room the end screens stand in, and the control room a co-op pilot who
+is out watches a teammate from (#3197). Walls and roof take `base_walls`,
 floors `base_floor`, 2 m a repeat from the middle of each wall, floor and roof. The pilot
 looks one way in these rooms, so the images are laid for him: a wall's top is up, the floor's
 points ahead of him, and the roof's back towards him, which stands it upright in his view.
 The rooms are painted, not lit, so only the colour and emission images reach them, dimmed to
-`skin_light` in `game/xr/dig_scene.json` (dig and dock) and `game/xr/end_screen_scene.json`,
-where the pool of light under the lamps has its own `skin_pool_light`. That keeps the signs
+`skin_light` in `game/xr/dig_scene.json` (dig and dock), `game/xr/watch_room.json` (its screen,
+panel, desk and racks stay the game's) and `game/xr/end_screen_scene.json`, where the pool of light under the lamps has its own `skin_pool_light`. That keeps the signs
 readable over a white image. Colour *values* do not reach them. The end screens' room has no
 roof to dress.
 
