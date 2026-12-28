@@ -8,7 +8,9 @@ const NetSoakShown := preload("res://tests/net_soak_shown.gd")
 const NetSoakLevel := preload("res://tests/net_soak_level.gd")
 ## A short level in which the guess misses events and is wrong at most once: a
 ## wrong guess shown before the answer came is no fault, so not every seed fits.
-const LEVEL_SEED: int = 205
+## It was seed 205 until #3159 gave that level 10 robots for two ships where it
+## had 5: no longer short, and one pilot's guess shows two kills too many.
+const LEVEL_SEED: int = 200
 const LINK_SEED: int = 11
 const LATENCY_MSEC: int = 150
 const LOSS: float = 0.02
