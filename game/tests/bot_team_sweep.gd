@@ -32,7 +32,8 @@ const TICK_LIMIT: int = EscapeSweep.TICK_LIMIT
 ## `ships` ships in a shaft of `shaft_scale`.
 static func level_for(levels: Levels, coop: CoopScaling, level_seed: int, ships: int,
 		shaft_scale: float) -> LevelDef:
-	return levels.level_of(levels.generate(level_seed), coop.robot_scale(ships, shaft_scale))
+	return levels.level_of(levels.generate(level_seed), coop.robot_scale(ships, shaft_scale), 1,
+			shaft_scale)
 
 
 ## The start of a flight of `level` by `ships` ships, robot hulls scaled for
