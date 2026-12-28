@@ -42,6 +42,10 @@ var own_ship: int = -1
 ## whose end they count, -1 before (`CoopRunStats`, #2997).
 var start_counted: bool = false
 var ended_level: int = -1
+## Host: where the save this run was rebuilt from still waits, null for a run
+## launched afresh, and the last level it was tried to be let go on (`CoopRunKeep`).
+var kept: CoopRunSaveStore = null
+var kept_tried: int = -1
 
 
 func _init(run_seed: int, p_is_host: bool, p_levels: int = 0) -> void:
@@ -179,6 +183,15 @@ func _clear_choice() -> void:
 	requested_sent = ""
 	vote.clear()
 	votes_told = PackedByteArray()
+
+
+## Puts this run at `resumed`, a state of the same plan (#3206): at the shaft
+## choice still due when it has one, as after the escape that led there.
+func stand_at(resumed: RunState) -> void:
+	state = resumed
+	shaft = CoopShaftChoice.new(state, is_host)
+	escape_taken = state.needs_choice()
+	_clear_choice()
 
 
 ## Starts this run's level that a co-op game now flies (#2413): the escape and
