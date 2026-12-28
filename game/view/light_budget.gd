@@ -45,6 +45,9 @@ var energy_writes: int = 0
 ## viewer changed (#2445); `picker.picks` counts the times it was.
 var picker: LightBudgetPick = LightBudgetPick.new()
 
+## `WatchEye.cuts` at the last step (#3196).
+var _cut: int = WatchEye.cuts
+
 # Each frame's lists, kept between frames and filled in place (#2445).
 var _all: Array[Light3D] = []
 var _visible: Array[bool] = []
@@ -73,7 +76,7 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	ViewPartTimes.begin()
-	var camera: Camera3D = get_viewport().get_camera_3d()
+	var camera: Camera3D = WatchEye.of(self)
 	advance(delta, camera.global_position if camera != null else Vector3.ZERO)
 	ViewPartTimes.lap(&"light_budget")
 
@@ -186,8 +189,12 @@ func advance(seconds: float, viewer: Vector3) -> void:
 ## Each light's parents are walked once a frame, and only an energy that
 ## changed is written: both cost every frame in a lit level (#2324).
 ## The choice is `nearest`'s, made by `picker` and only when it changed; no
-## list is built afresh on a frame (#2445).
+## list is built afresh on a frame (#2445). When the eye jumps (`WatchEye`) the
+## fades jump too: nothing seen before is still in view to pop.
 func step(all: Array[Light3D], seconds: float, viewer: Vector3) -> void:
+	if _cut != WatchEye.cuts:
+		_cut = WatchEye.cuts
+		seconds = maxf(seconds, fade_seconds)
 	_visible.resize(all.size())
 	_wanting.resize(all.size())
 	_points.resize(all.size())
@@ -197,7 +204,8 @@ func step(all: Array[Light3D], seconds: float, viewer: Vector3) -> void:
 		_visible[index] = shown(light)
 		if _visible[index] and wanted_of(light) > 0.0:
 			_wanting[wanted] = light
-			_points[wanted] = where(light)
+			# The watched ship's headlight comes first (#3196).
+			_points[wanted] = where(light) if light.get_instance_id() != WatchEye.lamp_id else viewer
 			wanted += 1
 	picker.pick(_wanting, _points, wanted, viewer, slots())
 	var kept: Array[Light3D] = picker.kept

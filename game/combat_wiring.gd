@@ -148,6 +148,7 @@ func update(session: LocalSession, camera: Node3D, panel: StatusPanel = null, de
 	ViewPartTimes.lap(&"cockpit_readouts")
 	if projectile_view == null:
 		return
+	camera = WatchEye.instead_of(camera)  # The mine as a watched picture needs it (#3196).
 	robot_view.view_cone = ViewCone.of_camera(NodePoints.transform_in(robot_view, camera)) if camera != null else null  # #2237.
 	projectile_view.view_cone = ViewCone.of_camera(NodePoints.transform_in(projectile_view, camera)) if camera != null else null  # #2411.
 	if camera != null:
