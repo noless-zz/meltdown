@@ -41,11 +41,14 @@ static func settle(top: Node) -> void:
 ## Returns {"path"} or {"skipped": why}, with the "image" where one was drawn.
 static func take(runner: AcceptanceRunner, folder: String, file: String) -> Dictionary:
 	settle(runner.main)
-	if DisplayServer.get_name() == "headless":
-		return {"skipped": NO_DISPLAY}
-	RenderingServer.force_draw(true, 0.0)
+	var headless: bool = DisplayServer.get_name() == "headless"
+	if not headless:
+		RenderingServer.force_draw(true, 0.0)
+	# Asked for headless too: it gives the reason, and a test's stand-in for the renderer sees each picture.
 	var grab: Callable = runner.screenshots.grab
 	var got: Variant = grab.call() if grab.is_valid() else NOTHING_TO_TAKE_WITH
+	if headless and got is Image:
+		return {"skipped": NO_DISPLAY}
 	if not got is Image:
 		return {"skipped": str(got)}
 	var to: String = runner.screenshots.dir.path_join(folder)
