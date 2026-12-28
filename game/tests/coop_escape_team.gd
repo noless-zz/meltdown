@@ -87,11 +87,14 @@ func leave_together(home: bool) -> String:
 	return ""
 
 
-## Nobody has left the screen, and no screen has let light in.
+## Nobody has left the screen, and every screen is up and fully dark now. `fade_dropped`
+## alone misses a screen that goes away: it is only set while one is up.
 func still_there() -> String:
 	for player: int in left.size():
 		if left[player] >= 0 or ends[player].fade_dropped:
 			return "player %d left the escape screen (%d), or it let light in" % [player, left[player]]
+		if not ends[player].escape.sequence.line_shown() or ends[player].fade_alpha() < 1.0:
+			return "player %d's escape screen went away while the team waits" % player
 	return ""
 
 
