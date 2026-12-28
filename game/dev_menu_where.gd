@@ -44,7 +44,8 @@ func place() -> String:
 		return DevMenuPlaces.BASE
 	if destroyed != null and destroyed.escape.choice.is_open():
 		return DevMenuPlaces.SHAFT
-	if destroyed != null and (destroyed.sequence.line_shown() or destroyed.escape.sequence.line_shown()):
+	if destroyed != null and (destroyed.sequence.line_shown() or destroyed.escape.sequence.line_shown() \
+			or destroyed.watch.fade.up()):  # The control room is a screen too (#3198).
 		return DevMenuPlaces.END
 	return DevMenuPlaces.MINE
 
