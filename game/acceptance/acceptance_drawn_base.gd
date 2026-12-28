@@ -150,6 +150,16 @@ func note_shot(what: String, shot: Dictionary) -> String:
 	return AcceptanceBoardShot.problem(shot["parts"])
 
 
+## `run` once `other`, a check of the same step whose pictures use the same part of the
+## scene, is through: the frame work of a step's checks runs side by side.
+func run_after(other: String, frames: AcceptanceFrameHook, steps: Array[Callable]) -> void:
+	var before: AcceptanceDrawnBase = frames.results.get(other)
+	if before == null or before.done or before.problem != "":
+		run(frames, steps)
+	else:
+		frames.next_drawn_frame(func(_drawn: bool, _usec: int) -> void: run_after(other, frames, steps))
+
+
 static func remove_scratch(files: Array[String]) -> void:
 	for path: String in files:
 		for each: String in [path, SafeFileWrite.temp_path(path)]:

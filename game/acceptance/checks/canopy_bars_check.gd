@@ -11,9 +11,10 @@ extends RefCounted
 ## the canopy frame, which hang from the cockpit frame and from no camera.
 ## Then on each of the four presets the core's ship is shown, and each bar
 ## must read what the console's gauge for it reads and keep outside the clear
-## middle of the view. Presets 1 and 4 are photographed with the bars full and
-## low: `<step id>_preset<n>_full.png` and `_low.png` under `m6/`. The preset in
-## force before is put back; the simulation never notices (ARC-3; `final_hash`).
+## middle of the view. The preset in force before is put back; the simulation
+## never notices (ARC-3; `final_hash`). Before that presets 1 and 4 are photographed
+## with the bars full and low (`AcceptanceCockpitPictures`): `<step id>_preset<n>_full.png`
+## and `_low.png` under `m6/`.
 
 const CHECK: String = "canopy_bars"
 const SHOT_FOLDER: String = "m6"
@@ -27,6 +28,27 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var views: Array[Dictionary] = []
+	for number: int in SHOT_PRESETS:
+		for shown: Vector3 in [FULL, LOW]:
+			views.append({"file": _file(step, _view(number, shown)), "preset": number,
+				"gauges": ShipGauges.of(shown.x, shown.y, shown.z)})
+	AcceptanceCockpitPictures.start(CHECK, SHOT_FOLDER, views, runner, frames)
+
+
+static func _view(number: int, shown: Vector3) -> String:
+	return "preset%d_%s" % [number, "full" if shown == FULL else "low"]
+
+
+static func _file(step: AcceptanceStep, view: String) -> String:
+	return "%s_%s.png" % [step.id, view]
+
+
 static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
 	if not runner.flown():
 		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
@@ -37,11 +59,12 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 		return [AcceptanceReport.RESULT_FAIL, "the scene has no cockpit frame or no session"]
 	return judge_presets(comfort.cockpit_frame, session, measurements,
 		func(number: int) -> void: main.call("set_comfort_preset", number), comfort.number,
-		func(file: String) -> String: return _shot(runner, "%s_%s.png" % [step.id, file]))
+		func(file: String) -> String: return AcceptanceCockpitPictures.noted(CHECK, runner, _file(step, file)))
 
 
 ## The verdict for the bars of `frame` after a flight of `session`; the
-## callables as in `console_gauges_check.gd`.
+## callables as in `console_gauges_check.gd`, but `shoot` says what came of a
+## picture already taken.
 static func judge_presets(frame: CockpitFrame, session: LocalSession, measurements: Dictionary,
 		set_preset: Callable, before: int, shoot: Callable) -> Array:
 	var flown: CanopyBars = CanopyBars.of_frame(frame)
@@ -66,9 +89,7 @@ static func judge_presets(frame: CockpitFrame, session: LocalSession, measuremen
 		if not SHOT_PRESETS.has(number):
 			continue
 		for shown: Vector3 in [FULL, LOW]:
-			CanopyBars.feed(frame, ShipGauges.of(shown.x, shown.y, shown.z))
-			shots.append(str(shoot.call("preset%d_%s" % [number, "full" if shown == FULL else "low"])))
-		CanopyBars.feed(frame, gauges)
+			shots.append(str(shoot.call(_view(number, shown))))
 	set_preset.call(before)
 	measurements["screenshots"] = ", ".join(PackedStringArray(shots))
 	if problem != "":
@@ -111,15 +132,6 @@ static func under_camera(node: Node) -> bool:
 	return false
 
 
+## The scene as it is now, for the checks beside this one.
 static func _shot(runner: AcceptanceRunner, file: String) -> String:
-	if DisplayServer.get_name() == "headless":
-		return "skipped %s: headless display, nothing is drawn" % file
-	RenderingServer.force_draw(true, 0.0)
-	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
-	if not got is Image:
-		return "skipped %s: %s" % [file, str(got)]
-	var folder: String = runner.screenshots.dir.path_join(SHOT_FOLDER)
-	DirAccess.make_dir_recursive_absolute(folder)
-	var path: String = folder.path_join(file)
-	var error: Error = (got as Image).save_png(path)
-	return path if error == OK else "skipped %s: cannot write %s: %s" % [file, path, error_string(error)]
+	return AcceptancePicture.note(runner, SHOT_FOLDER, file, true)

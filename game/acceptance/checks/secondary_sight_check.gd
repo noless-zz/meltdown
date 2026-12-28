@@ -37,17 +37,7 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	var bars: GDScript = load(BARS_CHECK)
 	return judge_presets(combat.sights, session, measurements,
 		func(number: int) -> void: main.call("set_comfort_preset", number), comfort.number,
-		func(file: String) -> String:
-			settle(main)
-			return str(bars.call("_shot", runner, "%s_%s.png" % [step.id, file])))
-
-
-## Hands every place under `top` to the renderer now. Godot does it at the end
-## of a frame, and these pictures are drawn within one: without this the sights
-## and the cockpit just built are drawn where they last were.
-static func settle(top: Node) -> void:
-	for child: Node in top.find_children("*", "Node3D", true, false):
-		(child as Node3D).force_update_transform()
+		func(file: String) -> String: return str(bars.call("_shot", runner, "%s_%s.png" % [step.id, file])))
 
 
 ## The verdict for `sights` after a flight of `session`; the callables as in
