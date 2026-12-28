@@ -50,8 +50,29 @@ static func problem(rows: EndScreenIconRows, scene: EndScreenScene) -> String:
 	return ""
 
 
+## What is wrong with where the prompt of `screen` stands, one line or two (#3156):
+## it must lie on the board, narrower than it, below the time and above the rows.
+static func prompt_problem(screen: EscapeScreen) -> String:
+	var prompt: Label3D = screen.get_node(EscapeScreen.PROMPT_NAME) as Label3D
+	var time: Rect2 = _cap_box(_label_box(screen.get_node(EscapeScreen.TIME_NAME) as Label3D))
+	var box: Rect2 = _label_box(prompt)
+	var board: Rect2 = screen.scene().board_at(prompt.position.z)
+	if not board.encloses(box):
+		return "the prompt \"%s\" at %s leaves the board %s" % [prompt.text, box, board]
+	if box.end.y > time.position.y:
+		return "the prompt \"%s\" reaches %.3f m, into the time at %.3f m" % [prompt.text, box.end.y, time.position.y]
+	var rows: EndScreenIconRows = screen.list_rows()
+	if rows.row_count() == 0:
+		return ""
+	var heading: Rect2 = _label_box(rows.heading_in(0))
+	if box.position.y < rows.position.y + heading.end.y:
+		return "the prompt \"%s\" reaches down to %.3f m, into the rows at %.3f m" % [prompt.text, box.position.y,
+			rows.position.y + heading.end.y]
+	return ""
+
+
 static func _label_box(label: Label3D) -> Rect2:
-	var size: Vector2 = ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size) \
+	var size: Vector2 = ThemeDB.fallback_font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size) \
 		* label.pixel_size
 	var x: float = label.position.x
 	if label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
