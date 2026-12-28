@@ -133,17 +133,7 @@ static func pointing_problem(main: Node, menu: DevMenu) -> String:
 
 ## Draws the frame and saves it; returns the path, or why there is none.
 static func _screenshot(runner: AcceptanceRunner, step_id: String, what: String) -> String:
-	if DisplayServer.get_name() == "headless":
-		return "skipped: headless display, nothing is drawn"
-	RenderingServer.force_draw(true, 0.0)
-	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
-	if not got is Image:
-		return "skipped: %s" % str(got)
-	var folder: String = runner.screenshots.dir.path_join(CHECK)
-	DirAccess.make_dir_recursive_absolute(folder)
-	var path: String = folder.path_join("%s_%s.png" % [step_id, what])
-	var error: Error = (got as Image).save_png(path)
-	return path if error == OK else "skipped: cannot write %s: %s" % [path, error_string(error)]
+	return AcceptancePicture.note(runner, CHECK, "%s_%s.png" % [step_id, what])
 
 
 static func _remove_scratch() -> void:

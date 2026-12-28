@@ -17,9 +17,9 @@ extends RefCounted
 ## on preset 1. No plate may meet another, and no caption, value or bar may
 ## run off its own plate or meet another part (`ConsoleBoxes.overlap_problem`,
 ## #1684, #1689). No node of the floating status
-## panel may draw. One screenshot
-## per preset, `<step id>_preset<n>.png` under `m6/`. The preset in force
-## before is put back; the simulation never notices (the step's `final_hash`).
+## panel may draw. The preset in force before is put back; the simulation never
+## notices (the step's `final_hash`). Before that each preset is photographed
+## (`AcceptanceCockpitPictures`), as `<step id>_preset<n>.png` under `m6/`.
 
 const CHECK: String = "console_readouts"
 const SHOT_FOLDER: String = "m6"
@@ -28,6 +28,22 @@ const ANGLE_TOLERANCE_DEG: float = 0.2
 
 static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
+
+
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var gauges: ShipGauges = AcceptanceCockpitPictures.flown_gauges(runner)
+	var views: Array[Dictionary] = []
+	for number: int in range(1, ComfortPresetFiles.PATHS.size() + 1):
+		views.append({"file": _file(step, number), "preset": number, "gauges": gauges})
+	AcceptanceCockpitPictures.start(CHECK, SHOT_FOLDER, views, runner, frames)
+
+
+static func _file(step: AcceptanceStep, number: int) -> String:
+	return "%s_preset%d.png" % [step.id, number]
 
 
 static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
@@ -41,11 +57,11 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 		return [AcceptanceReport.RESULT_FAIL, "the scene has no cockpit frame or no session"]
 	return judge_presets(comfort.cockpit_frame, session, panel, measurements,
 		func(number: int) -> void: main.call("set_comfort_preset", number), comfort.number,
-		func(number: int) -> String: return _shot(runner, "%s_preset%d.png" % [step.id, number]))
+		func(number: int) -> String: return AcceptanceCockpitPictures.noted(CHECK, runner, _file(step, number)))
 
 
 ## The verdict for the console of `frame` after a flight of `session` with
-## `panel`; `set_preset`, `before` and `shoot` as in `console_gauges_check.gd`.
+## `panel`; `set_preset`, `before` and `shoot` as in `canopy_bars_check.gd`.
 static func judge_presets(frame: CockpitFrame, session: LocalSession, panel: StatusPanel,
 		measurements: Dictionary, set_preset: Callable, before: int, shoot: Callable) -> Array:
 	var flown: ConsoleReadouts = ConsoleReadouts.of_frame(frame)
@@ -166,15 +182,6 @@ static func place_and_span(console: ConsoleReadouts, index: int) -> Vector3:
 	return Vector3(seen.x, seen.y, readout.seen_rect().size.x)
 
 
+## The scene as it is now, for the checks beside this one.
 static func _shot(runner: AcceptanceRunner, file: String) -> String:
-	if DisplayServer.get_name() == "headless":
-		return "skipped %s: headless display, nothing is drawn" % file
-	RenderingServer.force_draw(true, 0.0)
-	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
-	if not got is Image:
-		return "skipped %s: %s" % [file, str(got)]
-	var folder: String = runner.screenshots.dir.path_join(SHOT_FOLDER)
-	DirAccess.make_dir_recursive_absolute(folder)
-	var path: String = folder.path_join(file)
-	var error: Error = (got as Image).save_png(path)
-	return path if error == OK else "skipped %s: cannot write %s: %s" % [file, path, error_string(error)]
+	return AcceptancePicture.note(runner, SHOT_FOLDER, file, true)

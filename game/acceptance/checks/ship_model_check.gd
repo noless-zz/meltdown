@@ -83,14 +83,4 @@ static func _screenshots(runner: AcceptanceRunner, step_id: String, look: ShipLo
 
 
 static func _shot(runner: AcceptanceRunner, file: String) -> String:
-	if DisplayServer.get_name() == "headless":
-		return "skipped %s: headless display, nothing is drawn" % file
-	RenderingServer.force_draw(true, 0.0)
-	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
-	if not got is Image:
-		return "skipped %s: %s" % [file, str(got)]
-	var folder: String = runner.screenshots.dir.path_join(SHOT_FOLDER)
-	DirAccess.make_dir_recursive_absolute(folder)
-	var path: String = folder.path_join(file)
-	var error: Error = (got as Image).save_png(path)
-	return path if error == OK else "skipped %s: cannot write %s: %s" % [file, path, error_string(error)]
+	return AcceptancePicture.note(runner, SHOT_FOLDER, file, true)
