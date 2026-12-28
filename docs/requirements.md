@@ -64,6 +64,7 @@ can be split with suspend (RUN-8). A run ends in escape or loss of the ship.
 | CRF-5 | A ship has utility slots, separate from the four weapon slots, for modules that are not weapons (for example an extended radar or a mine scanner). The number of slots is ship data. | M |
 | CRF-6 | Upgrades form a tech tree with separate branches (weapons, defence, engines, utility). An upgrade needs the one before it and a component cost. The tree is data. | S |
 | CRF-7 | Higher tiers need components that only deeper levels and riskier shafts drop, so progress in the tree follows progress in depth. | S |
+| CRF-8 | At the Workbench the player crafts (CRF-3) in a short hands-on task. A poor round loses no components; it only takes longer. A perfect round improves one number the crafted item already has, of the kinds a trait may change (LOT-2), by a small margin; an item without such a number is crafted as it is. The margin and the task's timings are data. | S |
 | CRW-1 | Rescued miners join the hub ship as crew with a role that unlocks a permanent benefit. | M |
 | CRW-2 | The hub is a small base, a main room with at most a side room or two off it (such as a tavern for the crew), where the player views crew, unlocks and statistics, crafts and fits upgrades (CRF-3, CRF-4) and launches runs. The base is inside the carrier, a digging ship that bores down the mine from level to level. | S |
 | CRW-3 | Permanent progression widens options and never trivialises early levels. | S |
@@ -264,7 +265,7 @@ M5 starts.
 - **M2 Combat.** Weapons, shields, damage, six robots, salvage pickup, two-client network smoke test. Gate G2.
 - **M3 Mine and escape.** One theme's module kit, generator, validators, reactor, meltdown, map. Gate G3.
 - **M4 Roguelike layer.** Multi-level runs, shaft choice, 30 parts, components, crafting and tech tree, utility slots, miners and crew, hub, profiles, suspend and resume. Gate G4.
-- **M4b Random loot.** Worked after gate G6, before M5 (#1886). The rest of the roguelike loot beyond M6's first slice: makers, elements, traits, the hold, rolls kept after an escape (LOT-1 to LOT-6). No gate of its own: the owner checks it in the headset before M5 starts.
+- **M4b Random loot.** Worked after gate G6, before M5 (#1886). The rest of the roguelike loot beyond M6's first slice: makers, elements, traits, the hold, rolls kept after an escape (LOT-1 to LOT-6); and hands-on crafting at the Workbench (CRF-8). No gate of its own: the owner checks it in the headset before M5 starts.
 - **M5 Co-op.** Worked after M6. Room codes, host and server modes, prediction, voice, pods, rejoin. Gate G5.
 - **M6 Look, sound, speed.** Worked before M5. Materials, lighting, effects, audio, music, optimisation, skins (developer feature). Gate G6.
 - **M7 Content and balance.** Remaining themes, 12 robots, bosses, onboarding, alarm tuning. Gate G7.
