@@ -135,3 +135,26 @@ func test_the_ship_glides_to_where_the_hosts_state_has_it() -> String:
 			return "tick %d moved the drawn ship %.2f m" % [tick, ship.position.distance_to(drawn)]
 		drawn = ship.position
 	return "" if drawn == there else "after half a second the ship is drawn at %s, not %s" % [drawn, there]
+
+
+## The furthest a cut in the connection moves a ship flown flat out (#3160). It glides
+## in the open, but with rock between the two places it is drawn on its own side at once.
+func test_a_correction_after_a_cut_glides_but_never_through_rock() -> String:
+	var ticks: int = _ticks_to_take(OwnShipShift.new(), Vector3(0.0, 0.0, 13.5))
+	if ticks < 0 or ticks > 100:
+		return "13.5 m took %d ticks" % ticks
+	# A corner: along x, then along z. The ship was flown round it and is put back.
+	var walls: BoxUnion = BoxUnion.new([BoxBounds.new(Vector3(-20, -3, -3), Vector3(3, 3, 3)),
+			BoxBounds.new(Vector3(-3, -3, -20), Vector3(3, 3, 3))] as Array[BoxBounds])
+	var at: Vector3 = Vector3(-8.0, 0.0, 0.0)
+	var round_the_corner: Vector3 = Vector3(0.0, 0.0, -9.0)
+	var shift: OwnShipShift = OwnShipShift.new()
+	shift.advance(at - round_the_corner, at, walls)
+	if shift.shift_m == Vector3.ZERO:
+		return "nothing of a shift of 12 m was left at the corner"
+	for tick: int in ticks:
+		var drawn: Vector3 = at + shift.shift_m
+		if not walls.boxes.any(func(box: BoxBounds) -> bool: return box.holds(drawn, 0.45)):
+			return "tick %d draws the ship at %s, in rock or at its wall" % [tick, drawn]
+		shift.advance(Vector3.ZERO, at, walls)
+	return "" if shift.shift_m == Vector3.ZERO else "%s is left" % shift.shift_m

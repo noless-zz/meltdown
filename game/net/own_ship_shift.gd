@@ -17,12 +17,14 @@ const FILE: String = "res://data/coop/own_ship_shift.json"
 ## - `take_seconds`: a correction is fully taken within this time;
 ## - `max_step_m`: the most one tick may take, which comes before the time;
 ## - `at_once_m`: a ship drawn further off than this is put right in one step
-##   (a repair, a rejoin), because gliding that far would be flying blind;
+##   (a repair, a rejoin), because gliding that far would be flying blind. A cut
+##   in the connection moves a ship flown flat out by up to 11.2 m, or 13.5 m
+##   with the fastest engine part, and must still glide (#3160, record 0026);
 ## - `wall_margin_m`: how near a wall, solid debris or a standing reactor (#3009)
 ##   the ship may be drawn by a shift. Below the ship's radius, or a ship
 ##   touching a wall would have no room for one.
 const DEFAULTS: Dictionary[String, float] = {
-	"take_seconds": 0.4, "max_step_m": 0.15, "at_once_m": 8.0, "wall_margin_m": 0.5}
+	"take_seconds": 0.4, "max_step_m": 0.15, "at_once_m": 14.0, "wall_margin_m": 0.5}
 const LIMITS: Dictionary[String, float] = {
 	"take_seconds": 0.5, "max_step_m": 0.15, "at_once_m": 20.0, "wall_margin_m": 0.9}
 
