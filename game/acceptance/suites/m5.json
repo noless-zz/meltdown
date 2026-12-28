@@ -39,7 +39,7 @@
 			"replay": "res://acceptance/replays/m5_out_first.replay",
 			"coop_host": true,
 			"checks": ["coop_out_first", "no_script_errors"],
-			"screenshot_at_ticks": [240, 440]
+			"screenshot_at_ticks": [240, 390]
 		},
 		{
 			"id": "coop_away",
@@ -89,6 +89,12 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "coop_go_on"]
+		},
+		{
+			"id": "coop_watch",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "coop_watch"]
 		},
 		{
 			"id": "coop_mute",

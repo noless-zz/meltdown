@@ -22,7 +22,7 @@ static func update_on(rig: Node3D, session: LocalSession, flight: CoopFlight, at
 			return
 		sign = EscapedSign.new()
 		rig.add_child(sign)
-	sign.show_left(0 if at_base or _host_comes_first(flight) else ships_left(session), cockpit)
+	sign.show_left(0 if at_base or host_comes_first(flight) else ships_left(session), cockpit)
 
 
 ## How many ships are still in the mine for a pilot of `session` who is out of
@@ -47,5 +47,6 @@ static func pilot_out(session: LocalSession) -> bool:
 
 
 ## Whether the host's silence is told in this place, or already ended the level.
-static func _host_comes_first(flight: CoopFlight) -> bool:
+## `CoopWatchWiring` gives way to it too (#3198).
+static func host_comes_first(flight: CoopFlight) -> bool:
 	return flight != null and (flight.end_reason != "" or flight.waiting_words() != "")
