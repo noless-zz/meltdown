@@ -28,6 +28,9 @@ extends RefCounted
 ## In co-op all of it is read from the game every headset agrees on (#3025,
 ## `PodWait.agreed`), never the one flown ahead by guess: an escape the host
 ## takes back starts nothing, and the screen lists what is banked.
+##
+## In co-op the press is one of the team's (#3152, decision record 0024): the screen
+## stays until `team` lets this pilot go on, with the others and also without a press.
 
 var look: Dictionary = EscapeScreenLook.load_file()
 var sequence: DestroyedSequence = DestroyedSequence.new(EscapeScreenLook.times(look))
@@ -42,6 +45,8 @@ var run: RunWiring = null
 ## is flown its run stands in for `run`, which waits as it is.
 var in_coop: bool = false
 var coop_run: RunWiring = null
+## Set likewise: who of the team has pressed (`CoopEscapeTogether`); null outside co-op.
+var team: CoopEscapeReady = null
 var choice: ShaftChoiceWiring = ShaftChoiceWiring.new()
 ## The end screens' list words, shared with the destroyed screen (#1376).
 var lists: EndScreenLists = EndScreenLists.load_shipped()
@@ -77,6 +82,8 @@ func update(session: LocalSession, delta_seconds: float, restart_held: bool, hea
 	var escaped: bool = PodWait.escaped(session)
 	var due: bool = sequence.update(0.0 if escaped else 1.0, 0.0 if session.paused else delta_seconds,
 		restart_held)
+	if escaped and team != null:
+		due = _goes_with_the_team(due)
 	lists_shown = banked_lists(session) if escaped and sequence.line_shown() else ""
 	if screen != null:
 		var rows: Array[Dictionary] = []
@@ -91,6 +98,16 @@ func update(session: LocalSession, delta_seconds: float, restart_held: bool, hea
 				RunLevelEnd.rescued_in(PodWait.agreed(session))):
 		return choice.update(flying, session.paused, head_point, xr_running, delta_seconds)
 	return due
+
+
+## Whether this pilot leaves the escape screen on this frame, `pressing` or not (#3152).
+func _goes_with_the_team(pressing: bool) -> bool:
+	var going: bool = team.goes_on(pressing)
+	if going:
+		sequence.go_on()
+	elif pressing:
+		sequence.stay()
+	return going
 
 
 ## The run the level belongs to: the co-op run while a co-op level is flown, else `run`.
