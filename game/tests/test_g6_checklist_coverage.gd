@@ -167,6 +167,18 @@ func test_the_sending_steps_use_the_pages_own_words() -> String:
 	return ""
 
 
+## The escape screen's words for a press that leads to the shafts are asked for
+## as it shows them (#3114, #3203), so other words later show here.
+func test_the_suspend_step_quotes_the_escape_screens_prompt() -> String:
+	var lists: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://xr/end_screen_lists.json"))
+	var prompt: String = str((lists as Dictionary).get("shaft_prompt_xr", "")) if lists is Dictionary else ""
+	var shown: String = prompt.get_slice(": ", 1)
+	var step: ChecklistStep = _g6().step("suspend_resume")
+	if shown == "" or step == null or not step.look_for.contains(shown):
+		return "suspend_resume does not quote \"%s\"" % shown
+	return ""
+
+
 ## The words area has room for `text_lines` lines: the heading, what to do, what
 ## to look for, the mark and the tally. Anything longer runs into the buttons.
 func test_every_step_fits_the_boards_words_area() -> String:

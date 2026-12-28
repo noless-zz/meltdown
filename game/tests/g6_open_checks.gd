@@ -5,7 +5,7 @@ extends RefCounted
 ## an item of the Planner's "headset checks" comments on gate #1304 (3 to 10 Dec,
 ## the 1 Dec check for #1645, the 4 Dec evening shaping, and those of 17 and 18
 ## Dec that #2646 names), a check in #2712's tables, in #2828's, #2869's or
-## #2909's list, or an open `playtest` parent whose parts have merged. Each maps
+## #2909's or #3203's list, or an open `playtest` parent whose parts have merged. Each maps
 ## to the step id that covers it, or to "dropped: <reason>". The newest list's
 ## table is also in its pull request's body.
 
@@ -151,4 +151,16 @@ const OPEN_CHECKS: Dictionary[String, String] = {
 	"#2909: #2889 a foveation level without the density map is refused": "foveation",
 	"#2909: #2894 / #2899 base pictures after the draw, the tavern stride in the left eye": "device_run",
 	"#3004: #2939 / #3004 the miners' stories, on preset 1 from the place in the tavern and on a walking preset": "tavern_stories",
+	"#3203: #3042 the menu opens in front of the pilot at every station, also near a wall; the update sign": "menu_sections",
+	"#3203: #3043 Co-op on the wall beside the hangar door reads well from its place": "base_stations",
+	"#3203: #3046 fitting on the ship's pins; one gun in both slots of its kind": "one_item_one_slot",
+	"#3203: #3068 the Crew's board in the tavern and its sign over the doorway": "crew_station_sign",
+	"#3203: #3090 the dialog over the pin reads easily and hides no pin": "fitting_on_ship",
+	"#3203: #3098 about three seconds to look round before the first shot": "hangar_door_random",
+	"#3203: #3114 the escape screen says that the press leads to the shafts": "suspend_resume",
+	"#3203: #3150 a secondary leaves from below the middle, from both slots; the Breaker Charge's flash": "secondary_sight",
+	"#3203: #3153 no shadow of a controller on the wall": "headlight_switch",
+	"#3203: #3154 the sticks do nothing while a remark records, at the base": "remark_at_base",
+	"#3203: #3154 the sticks do nothing while a remark records, in the mine": "remark",
+	"#3203: #3157 the secondaries' sight stays ahead with look-aim to the side, told from the ring": "secondary_sight",
 }
