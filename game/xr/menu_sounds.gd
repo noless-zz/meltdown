@@ -61,8 +61,7 @@ func _init(menu: DevMenu = null, p_table: MenuSoundTable = MenuSoundTable.load_f
 		_players.append(player)
 		add_child(player)
 	for sound_name: String in table.sounds:
-		var path: String = table.sounds[sound_name]["sound"]
-		_streams[sound_name] = load(path) as AudioStream if ResourceLoader.exists(path) else null
+		_streams[sound_name] = SoundFile.read(table.sounds[sound_name]["sound"])
 
 
 ## One frame of the menu: `before` is `MenuSoundTable.state` taken before the

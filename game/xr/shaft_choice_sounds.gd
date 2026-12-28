@@ -49,8 +49,7 @@ func _init(p_table: ShaftSoundTable = ShaftSoundTable.load_file()) -> void:
 		_players.append(player)
 		add_child(player)
 	for sound_name: String in table.sounds:
-		var path: String = table.sounds[sound_name]["sound"]
-		_streams[sound_name] = load(path) as AudioStream if ResourceLoader.exists(path) else null
+		_streams[sound_name] = SoundFile.read(table.sounds[sound_name]["sound"])
 
 
 ## Called when the panel opens: the log starts empty and nothing is held back.
