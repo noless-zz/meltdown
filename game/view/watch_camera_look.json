@@ -1,0 +1,11 @@
+{
+	"clearance_m": 0.25,
+	"turn_deg_per_s": 150.0,
+	"turn_ease_s": 0.2,
+	"back_out_m_per_s": 5.0,
+	"views": {
+		"behind": {"offset_m": [0.0, 1.6, 6.0], "yaw_deg": 0.0, "pitch_deg": -8.0, "level": true},
+		"seat": {"offset_m": [0.0, 0.0, 0.0], "yaw_deg": 0.0, "pitch_deg": 0.0, "level": false},
+		"ahead": {"offset_m": [0.0, 1.0, -7.0], "yaw_deg": 180.0, "pitch_deg": -6.0, "level": true}
+	}
+}
