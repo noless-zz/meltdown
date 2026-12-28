@@ -65,12 +65,14 @@ func generate(level_seed: int) -> MineGenerator:
 ## (`SeedLevel.level_of`, `RobotPlan.scaled`, #1011, #1173). A bad scale gives
 ## a level whose `error` says so. `depth` is the run depth, whose robot types
 ## the level gets (`RobotPlan.for_depth`, #1540); 1 for a level flown alone.
-func level_of(generator: MineGenerator, robot_scale: float = 1.0, depth: int = 1) -> LevelDef:
+## `one_ship_scale` is the scale without the team's factor, for a team's level (#3159).
+func level_of(generator: MineGenerator, robot_scale: float = 1.0, depth: int = 1,
+		one_ship_scale: float = robot_scale) -> LevelDef:
 	var robots: RobotPlan = robot_plan
 	if robots != null and depth > 1:
 		robots = robots.for_depth(depth)
 	if robots != null and robot_scale != 1.0:
-		robots = robots.scaled(robot_scale, generator.placements.size())
+		robots = robots.scaled(robot_scale, generator.placements.size(), one_ship_scale)
 		if robots.error != "":
 			var rejected: LevelDef = LevelDef.new()
 			rejected.error = robots.error

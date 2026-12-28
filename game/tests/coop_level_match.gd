@@ -62,7 +62,7 @@ static func robots_of(sim: Sim, level_seed: int, shaft_scale: float, depth: int,
 	var inputs: SeedLevel = SeedLevel.load_inputs()
 	var generator: MineGenerator = inputs.generate(level_seed)
 	var plan: RobotPlan = inputs.robot_plan.for_depth(depth).scaled(
-		shaft_scale * float(file["robot_count"][ships - 1]), generator.placements.size())
+		shaft_scale * float(file["robot_count"][ships - 1]), generator.placements.size(), shaft_scale)
 	var want: Array[RobotSpawn] = generator.to_level_def(inputs.reactor_plan, inputs.tuning.radius, plan,
 		inputs.debris_plan, inputs.miner_plan).robots.spawns
 	if sim.robots.size() != want.size():

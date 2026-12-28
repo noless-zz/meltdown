@@ -13,7 +13,9 @@ extends RefCounted
 ##
 ## The count factor multiplies the shaft's `risk.robot_count` into one robot
 ## scale, which `RobotPlan.scaled` turns into a count range with its own
-## rounding (`roundi` of each end). The health factor multiplies each robot
+## rounding (`roundi` of each end). As long as the count factors do not fall
+## from one ship to the next, one more ship never means fewer robots on the same
+## level (#3159, `RobotPlan.count_for`). The health factor multiplies each robot
 ## type's hull, rounded to a whole hull point with `roundf`, so the same factor
 ## gives the same robots on every machine (ARC-2). Robots are scaled by copying
 ## their `RobotDef`, so a replay, which writes each robot's values, starts with

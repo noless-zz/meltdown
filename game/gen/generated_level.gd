@@ -132,7 +132,9 @@ static func _place_robots(generator: MineGenerator, plan: RobotPlan, ship_radius
 	var start: int = start_placement(generator)
 	var in_module: Array[int] = []
 	in_module.resize(generator.placements.size())
-	var wanted: int = plan.min_per_level + _pick(rng, plan.max_per_level - plan.min_per_level + 1)
+	# One draw whatever the range, so a team's level has the robots of a smaller
+	# team's in the same places and then more (#3159, COOP-1).
+	var wanted: int = plan.count_for(rng.randi())
 	var radii: Array[int] = []
 	for count: int in wanted:
 		var spawn: RobotSpawn = null

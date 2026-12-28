@@ -30,6 +30,12 @@ extends RobotPlanRead
 ## file's range and the same levels. The scale is a number from 0 to
 ## `MAX_ROBOT_SCALE`; anything else is an error on the copy.
 ##
+## A level for a team is scaled further, and must never have fewer robots than
+## the same level with one ship less (#3159, COOP-1). `scaled` is told the
+## scale one ship would have, and `count_for` then stretches that ship's draw
+## over the team's wider range: a level with few robots for one ship has few,
+## but never fewer, for a team.
+##
 ## A type may wait for depth (#1540, CRF-7, CRW-3): the optional key
 ## `first_level` maps a type id to the first run depth it is placed at, e.g.
 ## `"first_level": {"warden": 2}`; a type it leaves out is placed from depth 1.
@@ -42,6 +48,12 @@ extends RobotPlanRead
 
 ## Largest robot scale `scaled` accepts.
 const MAX_ROBOT_SCALE: float = 10.0
+## Largest number `RandomNumberGenerator.randi` gives.
+const MAX_DRAW: int = 0xFFFFFFFF
+
+## How many counts one ship's range has in this level, or 0 when this plan's own
+## range is that range.
+var one_ship_counts: int = 0
 
 
 ## Parses the plan's text. `robot_texts` maps a robot id to its data file's
@@ -93,8 +105,10 @@ func for_depth(p_depth: int) -> RobotPlan:
 
 ## This plan with its robot count range scaled by `robot_scale` for a level of
 ## `placements` modules, as the class comment says. A bad scale gives a copy
-## with `error` set and no types.
-func scaled(robot_scale: float = 1.0, placements: int = 0) -> RobotPlan:
+## with `error` set and no types. `one_ship_scale` is the scale the same level
+## has for one ship; left out, the plan is for one ship.
+func scaled(robot_scale: float = 1.0, placements: int = 0,
+		one_ship_scale: float = robot_scale) -> RobotPlan:
 	var copy: RobotPlan = _copy()
 	if not is_finite(robot_scale) or robot_scale < 0.0 or robot_scale > MAX_ROBOT_SCALE:
 		copy.error = "robot_scale must be a number from 0 to %s" % MAX_ROBOT_SCALE
@@ -104,6 +118,8 @@ func scaled(robot_scale: float = 1.0, placements: int = 0) -> RobotPlan:
 	var range_: Vector2i = count_range(robot_scale, placements)
 	copy.min_per_level = range_.x
 	copy.max_per_level = range_.y
+	var one_ship: Vector2i = count_range(one_ship_scale, placements)
+	copy.one_ship_counts = one_ship.y - one_ship.x + 1
 	return copy
 
 
@@ -119,6 +135,21 @@ func count_range(robot_scale: float, placements: int = 0) -> Vector2i:
 	return Vector2i(low, high)
 
 
+## The robots a level wants for `draw`, a number from 0 to `MAX_DRAW`. For one
+## ship it is the lowest count plus `draw` modulo the size of the range, as it
+## always was, so those levels stay as they are. A team's range is split evenly
+## over the same order of draws, so every count in it can come up and a range
+## whose ends are no lower never gives a lower count for the same draw. In whole
+## numbers, so every device agrees (ARC-2).
+func count_for(draw: int) -> int:
+	var counts: int = max_per_level - min_per_level + 1
+	var drawn_from: int = one_ship_counts if one_ship_counts > 0 else counts
+	# The remainder is one ship's count; the quotient orders the draws within it.
+	var draws_each: int = MAX_DRAW / drawn_from + 1
+	var place: int = (draw % drawn_from) * draws_each + draw / drawn_from
+	return min_per_level + place * counts / (drawn_from * draws_each)
+
+
 ## Everything but the count range, which `scaled` sets and `for_depth` keeps.
 func _copy() -> RobotPlan:
 	var copy: RobotPlan = RobotPlan.new()
@@ -130,6 +161,7 @@ func _copy() -> RobotPlan:
 	copy.first_levels = first_levels.duplicate()
 	copy.min_per_level = min_per_level
 	copy.max_per_level = max_per_level
+	copy.one_ship_counts = one_ship_counts
 	copy.max_per_module = max_per_module
 	copy.min_start_distance_mm = min_start_distance_mm
 	copy.min_reactor_distance_mm = min_reactor_distance_mm

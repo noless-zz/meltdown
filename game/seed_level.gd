@@ -29,7 +29,9 @@ extends RefCounted
 ##
 ## `ship_count` (#2288, COOP-1) multiplies the robot scale by the count factor
 ## `data/run/coop.json` gives for that many ships (`CoopScaling`). One ship is
-## 1.0, so `--seed`, the sweep and single-player runs build the same levels.
+## 1.0, so `--seed`, the sweep and single-player runs build the same levels. The
+## count is drawn as for one ship and stretched, so one more ship never means
+## fewer robots (#3159, `RobotPlan.count_for`).
 
 ## Modules per level, as the validator sweep builds them.
 const MODULE_COUNT: int = 10
@@ -141,11 +143,12 @@ func generate(level_seed: int, module_count: int = MODULE_COUNT) -> MineGenerato
 ## A bad scale gives a level whose `error` says so.
 func level_of(generator: MineGenerator, robot_scale: float = 1.0, depth: int = 1,
 		ship_count: int = 1) -> LevelDef:
+	var one_ship_scale: float = robot_scale
 	if coop != null:
 		robot_scale = coop.robot_scale(ship_count, robot_scale)
 	var robots: RobotPlan = robot_plan if depth <= 1 else robot_plan.for_depth(depth)
 	if robot_scale != 1.0:
-		robots = robots.scaled(robot_scale, generator.placements.size())
+		robots = robots.scaled(robot_scale, generator.placements.size(), one_ship_scale)
 		if robots.error != "":
 			var rejected: LevelDef = LevelDef.new()
 			rejected.error = robots.error

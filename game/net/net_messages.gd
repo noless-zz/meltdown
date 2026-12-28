@@ -65,11 +65,13 @@ extends RefCounted
 ## message whether equal votes were drawn by lot (#3151).
 ## Protocol 29 added the presses with which a team leaves the escape screen together
 ## (#3152, `NetEscapeMessages`).
+## Protocol 30 changed no layout: a team's level has at least the robots it has with
+## one ship less (#3159), and an older build would fly another level.
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 29
+const PROTOCOL_VERSION: int = 30
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
