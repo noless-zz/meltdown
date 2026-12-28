@@ -3,7 +3,8 @@ extends RefCounted
 
 ## What the host sends every client when a co-op run starts (#2296): the run
 ## seed, the level's seed, how many levels the run has (#2996), whether
-## friendly fire is on (#2744) and every player's fitted ship, in ship order. Each peer builds the same starting header from it with `header`.
+## friendly fire is on (#2744), the level the team starts on (#3207) and every player's fitted
+## ship, in ship order. Each peer builds the same starting header from it with `header`.
 
 var run_seed: int = 0
 var level_seed: int = 0
@@ -16,6 +17,10 @@ var game_port: int = 0
 var levels: int = 0
 ## Whether players' shots hit each other, on every level of the run (#2744).
 var friendly_fire: bool = false
+## The index of the run's level the team was launched on, 0 for the first, and past
+## it the shafts chosen into that level and every one before, index 0 first (#3207).
+var start_index: int = 0
+var start_shafts: Array[String] = []
 
 
 func _init(p_run_seed: int = 0, p_level_seed: int = 0, p_ships: Array[String] = [], p_levels: int = 0,
@@ -32,6 +37,8 @@ func _init(p_run_seed: int = 0, p_level_seed: int = 0, p_ships: Array[String] = 
 func for_level(p_level_seed: int, p_game_port: int) -> CoopLaunch:
 	var next: CoopLaunch = CoopLaunch.new(run_seed, p_level_seed, ships, levels, friendly_fire)
 	next.game_port = p_game_port
+	next.start_index = start_index
+	next.start_shafts = start_shafts.duplicate()
 	return next
 
 

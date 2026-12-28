@@ -8,11 +8,11 @@ extends RefCounted
 ## Moves `station` to the lobby once the host lets this player in, leaves the
 ## flight once the host launches, and goes back to the JOINING screen with the
 ## reason when the game refuses them or ends. A launch of a run this build
-## cannot plan is refused the same way (#2996), so the pilot stays at the base.
+## cannot plan, or not from the level it names (#3207), is refused the same way (#2996), so the pilot stays at the base.
 static func follow(station: CoopStation) -> void:
 	var guest: CoopLobbyGuest = station.guest
 	var launch: CoopLaunch = guest.lobby.launched
-	var refused: String = CoopRun.refusal(launch.levels) if launch != null else ""
+	var refused: String = CoopRunRelaunch.refusal(launch) if launch != null else ""
 	if refused != "":
 		var game: String = station.joining
 		station.stop_lobby()  # The launch would come back every frame.

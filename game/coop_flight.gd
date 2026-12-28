@@ -106,6 +106,7 @@ static func joining(launch: CoopLaunch, host_address: String, muted: Array[int])
 	flight.run_seed = launch.run_seed
 	flight.level_seed = launch.level_seed
 	flight.ships = launch.ships.duplicate()
+	flight.level_index = launch.start_index
 	return flight
 
 
@@ -132,13 +133,12 @@ func level_path() -> String:
 
 
 ## The terms of this flight's level, read once, before the run moves on. A
-## joiner follows the host's run from here on when its first level was launched,
-## planning the levels the launch names, never its own count (#2996).
+## joiner follows the host's run from here on when a level of it was launched,
+## the first or a later one (`CoopRunRelaunch`, #3207), planning the levels the launch names, never its own count (#2996).
 func level_terms() -> CoopLevelTerms:
 	if terms == null:
-		if coop_run == null and not is_host() and level_index == 0 and launched.levels > 0:
-			var run: CoopRun = CoopRun.new(run_seed, false, launched.levels)
-			coop_run = run if run.starts_at(level_seed) else null
+		if coop_run == null and not is_host() and level_index == launched.start_index and launched.levels > 0:
+			coop_run = CoopRunRelaunch.joined(launched)
 		terms = CoopLevelTerms.of(self)
 	return terms
 
@@ -176,6 +176,7 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 		elif lobby_host.launch(run_seed, level_seed, coop.port(), _levels()) == null:
 			why = lobby_host.lobby.refusal
 		else:
+			CoopRunRelaunch.name_level(lobby_host.lobby.launched, coop_run)
 			coop.lobby = lobby_host  # Hands the launch to each joiner in turn, then closes.
 			lobby_host = null
 	if why != "":

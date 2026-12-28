@@ -38,6 +38,12 @@ one solo run that is kept, and he agreed.
   file is not read, but the next suspend may replace it.
 - If the headset cannot delete the save when the run starts, the team flies on and it is tried again on the next
   level. The solo run refuses to resume then, but here a whole team is already in the game.
+- (#3207) A launch cannot hold the team's vote for a shaft that is still due: the votes of record 0024 travel in
+  a running game, and before the launch there is only the lobby. So the solo rule holds and the first shaft offered
+  is taken. The host's run may also be given its shaft before the launch, and then keeps it, so a choice in the
+  lobby can be added later without changing the launch.
+- (#3207) The host's start is not counted twice. Everyone else's is counted when the run is flown on, as nobody can
+  know whether they flew its first part.
 
 ## Why
 
@@ -46,5 +52,4 @@ and no two copies can disagree. A cap of one keeps the lobby to a single extra c
 
 ## Not decided here
 
-How a launch names a later level (#3207), what everyone reads when the host suspends (#3209), and the rows on the
-shaft panel (#3210) and in the lobby (#3211).
+What everyone reads when the host suspends (#3209), and the rows on the shaft panel (#3210) and in the lobby (#3211).
