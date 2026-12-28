@@ -164,6 +164,7 @@ static func _view(runner: AcceptanceRunner, room: HubRoom, shot_name: String, to
 		pose = pose.looking_at(room.ship().global_position)
 	elif not towards_ship:
 		camera.fov = WIDE_FOV_DEG
+	AcceptancePicture.settle(runner.main)  # Before the pose, which it could undo.
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), pose)
 	AcceptanceEyeImage.pose_mirror(camera, pose)
 	var shot: String = _screenshot(runner, shot_name)
@@ -175,12 +176,4 @@ static func _view(runner: AcceptanceRunner, room: HubRoom, shot_name: String, to
 
 ## Draws the frame and saves it; returns the path, or why there is none.
 static func _screenshot(runner: AcceptanceRunner, shot_name: String) -> String:
-	RenderingServer.force_draw(true, 0.0)
-	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
-	if not got is Image:
-		return "skipped: %s" % str(got)
-	var folder: String = runner.screenshots.dir.path_join(SHOT_FOLDER)
-	DirAccess.make_dir_recursive_absolute(folder)
-	var path: String = folder.path_join("%s.png" % shot_name)
-	var error: Error = (got as Image).save_png(path)
-	return path if error == OK else "skipped: cannot write %s: %s" % [path, error_string(error)]
+	return AcceptancePicture.note(runner, SHOT_FOLDER, "%s.png" % shot_name)

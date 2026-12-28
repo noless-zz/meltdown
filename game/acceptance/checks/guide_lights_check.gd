@@ -175,25 +175,17 @@ static func _shot_in(runner: AcceptanceRunner, view: LevelView, camera: Camera3D
 	var eye: Vector3 = view.global_transform * (middle - look * size[size.max_axis_index()] * SHOT_BACK_SHARE)
 	var up: Vector3 = Vector3.FORWARD if absf(look.y) > 0.5 else Vector3.UP
 	var wanted: Transform3D = Transform3D(Basis.IDENTITY, eye).looking_at(view.global_transform * middle, up)
-	# The renderer's camera is posed directly: a moved node only reaches the
-	# renderer once the frame's transform notifications are flushed, after
-	# `force_draw`. No node moves, so the rig and the cockpit stay where they are.
+	# The camera is posed on the rendering server alone, so the rig and the cockpit stay where they are.
 	var kept: Transform3D = camera.global_transform
 	_cull_from(view, wanted)
+	AcceptancePicture.settle(runner.main)  # Before the pose, which it could undo.
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), wanted)
 	AcceptanceEyeImage.pose_mirror(camera, wanted)  # The eye mirror sees the same pose (#1935).
-	RenderingServer.force_draw(true, 0.0)
-	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
+	var shot: String = AcceptancePicture.note(runner, SHOT_FOLDER, file, true)
 	RenderingServer.camera_set_transform(camera.get_camera_rid(), kept)
 	AcceptanceEyeImage.pose_mirror(camera, kept)  # The eye mirror sees the same pose (#1935).
 	_cull_from(view, kept)
-	if not got is Image:
-		return "skipped %s: %s" % [file, str(got)]
-	var folder: String = runner.screenshots.dir.path_join(SHOT_FOLDER)
-	DirAccess.make_dir_recursive_absolute(folder)
-	var path: String = folder.path_join(file)
-	var error: Error = (got as Image).save_png(path)
-	return path if error == OK else "skipped %s: cannot write %s: %s" % [file, path, error_string(error)]
+	return shot
 
 
 ## Shows the boxes seen from an eye at `eye` (global); `cull_camera` culls once a frame.

@@ -68,6 +68,9 @@ func test_the_runner_passes_the_step_on_every_preset() -> String:
 				var file: String = "%s_preset%d_%s.png" % [STEP_ID, number, shot]
 				if problem == "" and not str(measured.get("screenshots", "")).contains(file):
 					problem = "no %s among the screenshots %s" % [file, measured.get("screenshots", "")]
+		var flown: CockpitFrame = (main.get("comfort") as ComfortWiring).cockpit_frame
+		if problem == "" and (not flown.visible or flown.get_parent().has_node(AcceptanceCockpitPictures.NODE_NAME)):
+			problem = "the photographed cockpit was left in the place of the flown one"
 	for path: String in runner.report_paths:
 		DirAccess.remove_absolute(path)
 	main.free()

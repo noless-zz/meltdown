@@ -37,18 +37,9 @@ static func _start(_step: AcceptanceStep, runner: AcceptanceRunner, frames: Acce
 	var team: CoopRun = CoopRun.new(RUN_SEED, true)
 	var destroyed: DestroyedWiring = runner.main.get("destroyed") as DestroyedWiring
 	frames.on_end(func() -> void: _put_back(destroyed))
-	_when_free(frames, base, [_vote.bind(base, team), _look.bind(base, "votes_open"), _run_out.bind(base, team),
+	# Both checks show something on the scene's one set of end screens.
+	base.run_after(BOARD_CHECK.CHECK, frames, [_vote.bind(base, team), _look.bind(base, "votes_open"), _run_out.bind(base, team),
 		_look.bind(base, "votes_taken")] as Array[Callable])
-
-
-## Starts `steps` once `coop_escape_board` is through: a step's frame work runs side
-## by side, and both checks show something on the scene's one set of end screens.
-static func _when_free(frames: AcceptanceFrameHook, base: AcceptanceDrawnBase, steps: Array[Callable]) -> void:
-	var other: AcceptanceDrawnBase = frames.results.get(BOARD_CHECK.CHECK)
-	if other == null or other.done or other.problem != "":
-		base.run(frames, steps)
-	else:
-		frames.next_drawn_frame(func(_drawn: bool, _usec: int) -> void: _when_free(frames, base, steps))
 
 
 static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:

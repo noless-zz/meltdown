@@ -125,17 +125,11 @@ static func judge_open(choice: ShaftChoiceWiring, measurements: Dictionary) -> A
 ## Draws the frame and saves it as `file`.png: {"shot" (the path, or why there
 ## is none), "image" (only when there is one)}.
 static func photograph(runner: AcceptanceRunner, file: String) -> Dictionary:
-	if DisplayServer.get_name() == "headless":
-		return {"shot": "skipped: headless display, nothing is drawn"}
-	RenderingServer.force_draw(true, 0.0)
-	var got: Variant = runner.screenshots.grab.call() if runner.screenshots.grab.is_valid() else "nothing to take it with"
-	if not got is Image:
-		return {"shot": "skipped: %s" % str(got)}
-	var folder: String = runner.screenshots.dir.path_join(SHOT_FOLDER)
-	DirAccess.make_dir_recursive_absolute(folder)
-	var path: String = folder.path_join("%s.png" % file)
-	var error: Error = (got as Image).save_png(path)
-	return {"shot": path if error == OK else "skipped: cannot write %s: %s" % [path, error_string(error)], "image": got}
+	var taken: Dictionary = AcceptancePicture.take(runner, SHOT_FOLDER, "%s.png" % file)
+	var shot: Dictionary = {"shot": AcceptancePicture.said(taken)}
+	if taken.has("image"):
+		shot["image"] = taken["image"]
+	return shot
 
 
 ## `words_problem` of `choice`'s cards in the picture `shot` (`photograph`).
