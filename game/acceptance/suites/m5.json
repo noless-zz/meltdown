@@ -97,6 +97,11 @@
 			"checks": ["no_script_errors", "coop_watch"]
 		},
 		{
+			"id": "coop_watch_frames",
+			"checks": ["no_script_errors", "coop_watch_frames"],
+			"time_limit_seconds": 420.0
+		},
+		{
 			"id": "coop_mute",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

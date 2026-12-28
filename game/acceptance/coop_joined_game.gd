@@ -44,6 +44,9 @@ var frames_stale: int = 0
 ## How many ticks the scene flew ahead of the agreed game, before the silence and at the latest tick.
 var lead_before: int = 0
 var lead_now: int = 0
+## Microseconds the host's end has taken in `tick`: another headset's work, which a step
+## that times frames takes out of this one's (#3199).
+var hosting_usec: int = 0
 
 var _silent: bool = false
 var _host_ran_msec: int = 0
@@ -81,7 +84,9 @@ func tick() -> bool:
 	_turn_silence(now)
 	if not _silent:
 		_host_ran_msec = now
+		var begun: int = Time.get_ticks_usec()
 		hosting.tick()
+		hosting_usec += Time.get_ticks_usec() - begun
 	var flown: bool = super.tick()
 	lead_now = sim().tick - client.sim.tick
 	if silent_msec == NEVER and not _silent:
