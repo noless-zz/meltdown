@@ -60,6 +60,9 @@ static var _tracked: Array[WeakRef] = []
 static var _frame: int = -1
 static var _eye: Vector3 = Vector3.ZERO
 static var _has_eye: bool = false
+## `WatchEye.cuts` and the camera of the last `follow_from` (#3196).
+static var _cut: int = 0
+static var _camera_id: int = 0
 
 
 ## How much of the fine detail shows at `speed` metres a second under
@@ -155,13 +158,26 @@ static func follow(eye: Vector3, delta: float, frame: int) -> void:
 		ease_material(entry.get_ref() as ShaderMaterial, speed_mps, delta)
 
 
-## `follow` from the camera of `node`'s viewport, if it has one.
+## `follow` from the eye the mine is drawn for (`WatchEye`), if there is one.
 static func follow_camera(node: Node, delta: float) -> void:
-	if not node.is_inside_tree():
-		return
-	var camera: Camera3D = node.get_viewport().get_camera_3d()
+	var camera: Camera3D = WatchEye.of(node)
 	if camera != null:
-		follow(camera.global_position, delta, Engine.get_process_frames())
+		follow_from(camera, delta, Engine.get_process_frames())
+
+
+## `follow` from `camera`. The way to a place the picture cuts to is no speed
+## (#3196). When the watching starts or ends the walls are at once as at rest,
+## which is how a pilot who is out left them.
+static func follow_from(camera: Camera3D, delta: float, frame: int) -> void:
+	if _cut != WatchEye.cuts:
+		_cut = WatchEye.cuts
+		_has_eye = false
+		if camera.get_instance_id() != _camera_id:
+			speed_mps = 0.0
+			_frame = -1
+			delta = INF
+	_camera_id = camera.get_instance_id()
+	follow(WatchEye.point_of(camera), delta, frame)
 
 
 ## Forgets the last eye and speed, so the next frame starts from rest; for

@@ -66,6 +66,8 @@ var meltdown_walls: MeltdownWalls = MeltdownWalls.new()
 var _settings: Dictionary = LevelVisibility.DEFAULTS
 ## The process frame of the last `cull_camera`, so a frame is culled once.
 var _culled_frame: int = -1
+## `WatchEye.cuts` at that cull: another eye in the same frame culls again (#3196).
+var _culled_cut: int = 0
 ## Set when the visibility file was rejected; empty otherwise.
 var visibility_error: String = ""
 ## Boxes and draw calls shown in the last culled frame, and totals over frames.
@@ -225,17 +227,21 @@ func cull(eye: Vector3, basis: Basis) -> void:
 	drawn_surfaces_total += drawn_surfaces
 
 
-## Culls from the viewport's camera, once per process frame. The combat
-## wiring calls it once the rig is placed, before the item views draw, so they
-## ask this frame's boxes; `_process` covers a frame it did not.
+## Culls from the eye the mine is drawn for (`WatchEye`), once per process
+## frame. The combat wiring calls it once the rig is placed, before the item
+## views draw, so they ask this frame's boxes; `_process` covers a frame it did not.
 func cull_camera() -> void:
-	if not bool(_settings["enabled"]) or _boxes.is_empty() or _culled_frame == Engine.get_process_frames():
-		return
-	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera == null:
+	cull_from(WatchEye.of(self))
+
+
+## `cull_camera` from `camera`; null leaves the boxes as they are.
+func cull_from(camera: Camera3D) -> void:
+	if camera == null or not bool(_settings["enabled"]) or _boxes.is_empty() \
+			or (_culled_frame == Engine.get_process_frames() and _culled_cut == WatchEye.cuts):
 		return
 	_culled_frame = Engine.get_process_frames()
-	var to_level: Transform3D = global_transform.affine_inverse() * camera.global_transform
+	_culled_cut = WatchEye.cuts
+	var to_level: Transform3D = NodePoints.transform_in(self, camera)
 	cull(to_level.origin, to_level.basis)
 
 
