@@ -15,7 +15,8 @@ const CodeTest := preload("res://tests/test_coop_relay_wifi_cut.gd")
 const CUTS_MSEC: Array[int] = [1000, 3000, 5000]
 const LATENCIES_MSEC: Array[int] = [5, 75, 150]
 const CODE_CUT_MSEC: int = 3000
-## What `torsion_drive`, the engine part that makes a ship cruise fastest, adds to thrust and top speed.
+## What `torsion_drive` adds to thrust and top speed: the fastest cruise the glide always covers.
+## `coldfire_nozzle` cruises faster since #3202 and can be off by more (record 0026).
 const FASTEST: float = 1.2
 ## Flown on after the longest cut, and how much longer a slow machine may take to
 ## fly the ticks of the last glide.

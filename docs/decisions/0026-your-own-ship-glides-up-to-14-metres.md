@@ -32,3 +32,10 @@ With 8 m, nearly every cut in full flight made the view jump. With 14 m none doe
   reactor between the two places still ends the glide at once (#2959, #3009).
 - A pilot who holds the afterburner into the cut can still see one jump. Covering that takes a glide of over two
   seconds with the ship drawn up to 20 m from its place.
+
+## Added on 2026-12-28 (#3202)
+
+The Coldfire Nozzle has the thrust for its top speed now and cruises fastest, at 25.1 m/s. Worked out as in the
+table, a ship with it can be 14.6 m off after a cut, 0.6 m more than the glide covers, and 23.5 m with the
+afterburner on. So in the worst cut its pilot can see one jump without the afterburner. The size stays 14 m here;
+covering it takes 15 m.
