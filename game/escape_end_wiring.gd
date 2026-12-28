@@ -31,6 +31,7 @@ extends RefCounted
 ##
 ## In co-op the press is one of the team's (#3152, decision record 0024): the screen
 ## stays until `team` lets this pilot go on, with the others and also without a press.
+## Meanwhile the prompt says who is ready, who is waited for and how long (#3156).
 
 var look: Dictionary = EscapeScreenLook.load_file()
 var sequence: DestroyedSequence = DestroyedSequence.new(EscapeScreenLook.times(look))
@@ -47,6 +48,8 @@ var in_coop: bool = false
 var coop_run: RunWiring = null
 ## Set likewise: who of the team has pressed (`CoopEscapeTogether`); null outside co-op.
 var team: CoopEscapeReady = null
+## The prompt's words while the team gets ready.
+var team_words: EscapeScreenTeam = EscapeScreenTeam.load_file()
 var choice: ShaftChoiceWiring = ShaftChoiceWiring.new()
 ## The end screens' list words, shared with the destroyed screen (#1376).
 var lists: EndScreenLists = EndScreenLists.load_shipped()
@@ -90,8 +93,11 @@ func update(session: LocalSession, delta_seconds: float, restart_held: bool, hea
 		if lists_shown != "":
 			rows = banked_rows(session)
 		screen.transform = head_point
+		var press: String = next_prompt(xr_running)
+		var prompt: String = team_prompt(session, press, xr_running)
+		screen.size_prompt(0.0 if prompt == press else float(team_words.look[EscapeScreenTeam.FONT_SIZE]))
 		screen.show_state(sequence.line_shown(), sequence.prompt_shown(), seconds_left(session), xr_running,
-			run_won(), lists_shown, next_prompt(xr_running), rows,
+			run_won(), lists_shown, prompt, rows,
 			sequence.fade_alpha())
 	if due and escaped and leads_to_shafts() \
 			and choice.open(flying, PodWait.agreed(session).collected.duplicate(),
@@ -126,6 +132,21 @@ func next_prompt(xr_running: bool) -> String:
 	if to_base:
 		return lists.base_prompt(xr_running, choice.aiming.hand())
 	return lists.shaft_prompt(xr_running, choice.aiming.hand()) if leads_to_shafts() else ""
+
+
+## `press`, the prompt that says where a press leads, or in its place how the co-op
+## team stands once one of its pilots has pressed (#3156). A pilot whose press
+## concerns nobody else, alone in the game or left behind, keeps `press`.
+func team_prompt(session: LocalSession, press: String, xr_running: bool) -> String:
+	if team == null or team.stand == CoopEscapeReady.Stand.ALONE or team.pilots.size() == 1:
+		return press
+	var own_ready: bool = team.pressed or team.ready.has(session.own_ship)
+	if not own_ready and team.ready.is_empty():
+		return press
+	var leads: String = press
+	if leads == "":
+		leads = look["prompt_xr"] if xr_running else look["prompt_flat"]
+	return team_words.prompt(team.pilots, team.ready, session.own_ship, own_ready, team.seconds_to_show(), leads)
 
 
 ## True when the escape shown ends the run's last level: the screen says the run is won.

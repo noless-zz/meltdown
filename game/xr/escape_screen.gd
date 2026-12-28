@@ -78,6 +78,14 @@ func show_state(line: bool, prompt: bool, seconds_left: float, xr_running: bool,
 	_rows.show_rows(rows)
 
 
+## Draws the prompt's letters at `font_size`, or at the look's own size when 0:
+## two lines (`EscapeScreenTeam`) are drawn smaller, to stand between the time and the lists.
+func size_prompt(font_size: float) -> void:
+	var wanted: int = roundi(font_size if font_size > 0.0 else float(_look["prompt_font_size"]))
+	if _prompt.font_size != wanted:
+		_prompt.font_size = wanted
+
+
 func line_visible() -> bool:
 	return visible and _line.visible
 

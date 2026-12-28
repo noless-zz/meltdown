@@ -88,6 +88,12 @@ func hear(message: Dictionary) -> void:
 	stand = message["stand"]
 
 
+## The seconds the screen shows once someone has pressed: the whole wait until the
+## press has been counted, which for a joiner takes the way to the host and back.
+func seconds_to_show() -> int:
+	return seconds_left if seconds_left >= 0 else ceili(wait.wait_msec / 1000.0)
+
+
 ## Whether this headset's pilot leaves the escape screen on this frame; `pressing` on
 ## the frame of their press.
 func goes_on(pressing: bool) -> bool:

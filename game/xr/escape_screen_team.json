@@ -1,0 +1,10 @@
+{
+	"waiting_text": "Ready. Waiting for {pilots}",
+	"waiting_team_text": "Ready. Waiting for the team",
+	"all_ready_text": "Everyone is ready",
+	"seconds_text": "Going on in {seconds} s",
+	"others_text": "Ready: {pilots}. Going on in {seconds} s",
+	"pilot_text": "Pilot {number}",
+	"between_pilots_text": ", ",
+	"font_size": 40
+}
