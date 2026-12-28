@@ -28,6 +28,10 @@ extends RefCounted
 ## (#3025, `PodWait.agreed`), so a loss the host takes back darkens nothing. The
 ## pulses and the tone follow the ship flown ahead, as a hit is felt at once.
 ##
+## A pilot who is out may watch the others fly from a control room (#3198,
+## `CoopWatchWiring`). Its dark is one with the end screens', and while it is up
+## their words step back.
+##
 ## The low-hull tone (#1456) runs here on the same copy of the hull as the
 ## pulses, silenced whenever an end screen or the shaft choice is up; `main.gd`
 ## does not call `update` while the base is open, so it never sounds there.
@@ -50,6 +54,8 @@ var escape: EscapeEndWiring = EscapeEndWiring.new()
 var cover: EndScreenCover = EndScreenCover.new()
 ## Draws the controllers over the dark fade while an end screen is up (#1468).
 var hands: HandsOverFade = HandsOverFade.new()
+## The control room a pilot who is out watches the others from (#3198).
+var watch: CoopWatchWiring = CoopWatchWiring.new()
 ## Whether the fade went down on some frame while an end screen was up, since
 ## the last `reset`; the acceptance check reads it (#1228, CMF-8).
 var fade_dropped: bool = false
@@ -181,20 +187,34 @@ func end_screen_up() -> bool:
 	return sequence.line_shown() or escape.sequence.line_shown() or escape.choice.is_open()
 
 
-## Hides the panel and map and raises the hands while an end screen is up, and
-## notes a fade that went down.
+## Hides both end screens' words this frame; called after `update`, which shows them again.
+func stand_back() -> void:
+	if screen != null:
+		screen.visible = false
+	if escape.screen != null:
+		escape.screen.visible = false
+
+
+## Hides the panel and map and raises the hands while an end screen or the
+## control room is up, and notes a fade that went down.
 func _watch_fade() -> void:
 	var up: bool = end_screen_up()
-	cover.update(up)
-	hands.update(up)
+	var covered: bool = up or watch.fade.dark >= 1.0
+	cover.update(covered)
+	hands.update(covered)
 	var alpha: float = fade_alpha()
 	if up and alpha < _last_alpha:
 		fade_dropped = true
 	_last_alpha = alpha if up else 0.0
 
 
-## The fade's opacity this frame from either end screen, 0..1.
+## The fade's opacity this frame from either end screen or the control room, 0..1.
 func fade_alpha() -> float:
+	return maxf(screens_alpha(), watch.fade.dark)
+
+
+## The end screens' part of it.
+func screens_alpha() -> float:
 	return maxf(sequence.fade_alpha(), escape.fade_alpha())
 
 
@@ -209,6 +229,7 @@ func reset() -> void:
 	if screen != null:
 		screen.visible = false
 	escape.reset()
+	watch.drop()
 	lists_shown = ""
 	cover.restore()
 	hands.update(false)

@@ -44,6 +44,12 @@ func set_alpha(value: float) -> void:
 	visible = clamped > 0.0
 
 
+## Draws the quad at `priority`, or at its own with none given: under a menu that is
+## open while the view is held dark, which it would hide (#3198).
+func draw_at(priority: int = RENDER_PRIORITY) -> void:
+	(material_override as StandardMaterial3D).render_priority = priority
+
+
 ## Makes the quad `value`'s colour, keeping the opacity shown; the launch
 ## fade's colour is data (#1396), every other fade is black.
 func set_color(value: Color) -> void:

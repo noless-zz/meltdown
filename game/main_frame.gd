@@ -19,6 +19,7 @@ static func apply_controls(main: MainScene, values: Dictionary) -> void:
 	# remark records everywhere; its clicks reach none of them, nor flying (#2548, #2830).
 	values = main.remarks.read(values)
 	values = main.hub.read(destroyed.escape.read(main.checklist.read(dev_menu.read(values))))  # An open menu or panel takes the controls.
+	values = destroyed.watch.read(values, destroyed.aiming.hand())  # A co-op pilot who is out (#3198).
 	values = main.voice.hold(values, main.scheme.is_gripped())  # Grips held to talk in co-op fly nothing (#2310).
 	var buttons: Dictionary = flight_test.read_buttons(values.get("buttons", {}), ResetHold.is_held(values))
 	if main.comfort.read_label_button(buttons):
@@ -64,6 +65,7 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 	if held and main.level_build_hook.is_valid(): main.level_build_hook.call()
 	if change != LevelChange.NONE: main.restart_level(change == LevelChange.LAUNCH)  # The hub's launch moved the run on.
 	if main.fade_overlay != null: main.fade_overlay.set_alpha(LevelChange.fade_alpha(main.reset_hold, destroyed, dev_menu, hub, main.level_build_held))
+	if main.fade_overlay != null: main.fade_overlay.draw_at(DevMenuLook.PLATE_PRIORITY - 1 if dev_menu.is_open() else FadeOverlay.RENDER_PRIORITY)  # A menu opened in the dark shows (#3198).
 	# Read after a restart, which replaces the session.
 	var session: LocalSession = main.session
 	ViewPartTimes.lap(&"level_change")
@@ -75,6 +77,8 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 	flight_test.update(delta_seconds, session.holds_still())
 	main.break_prompt.update(delta_seconds, BreakPromptWiring.is_flying(session, flight_test, destroyed), main._xr_running)
 	ViewPartTimes.lap(&"comfort_views")
+	destroyed.watch.update(main, session, main.level_start.coop_flown, destroyed, main.combat.ships_view,
+		RigViews.head_point(main.head_recentre), hub.is_open(), dev_menu.is_open(), delta_seconds)  # Before anything asks what is in view (#3198).
 	main.combat.update(session, main.get_node_or_null("XRRig/Camera") as Node3D, main.status_panel, delta_seconds, hub.is_open(), main.level_start.run)
 	ViewPartTimes.begin()  # `combat.update` laps its own parts.
 	main.voice.update(session)
