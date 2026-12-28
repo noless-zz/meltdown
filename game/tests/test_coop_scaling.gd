@@ -27,10 +27,12 @@ static func _shipped() -> CoopScaling:
 	return CoopScaling.parse_json(FileAccess.get_file_as_string(SeedLevel.COOP_FILE))
 
 
-## The level `level_of` builds with the plan scaled directly by `scale`.
-static func _direct(inputs: SeedLevel, generator: MineGenerator, scale: float) -> LevelDef:
+## The level `level_of` builds with the plan scaled directly by `scale`, for a
+## shaft that gives one ship `one_ship_scale` (#3159).
+static func _direct(inputs: SeedLevel, generator: MineGenerator, scale: float,
+		one_ship_scale: float = scale) -> LevelDef:
 	var robots: RobotPlan = inputs.robot_plan if scale == 1.0 \
-			else inputs.robot_plan.scaled(scale, generator.placements.size())
+			else inputs.robot_plan.scaled(scale, generator.placements.size(), one_ship_scale)
 	return generator.to_level_def(inputs.reactor_plan, inputs.tuning.radius, robots,
 			inputs.debris_plan, inputs.miner_plan)
 
@@ -120,7 +122,7 @@ func test_two_and_four_ships_follow_the_file_the_same_way_every_time() -> String
 			var second: LevelDef = inputs.level_of(inputs.generate(level_seed), 1.0, 1, ships)
 			if SeedLevelCache.fingerprint(first) != SeedLevelCache.fingerprint(second):
 				return "seed %d with %d ships built two different levels" % [level_seed, ships]
-			var expected: LevelDef = _direct(inputs, generator, factor)
+			var expected: LevelDef = _direct(inputs, generator, factor, 1.0)
 			if _robots(first) != _robots(expected):
 				return "seed %d with %d ships: robots differ from scale %s" % [level_seed, ships, factor]
 			var range_: Vector2i = inputs.robot_plan.count_range(factor, generator.placements.size())
@@ -176,7 +178,7 @@ func test_factors_come_from_the_file() -> String:
 	var doubled: LevelDef = edited.level_of(edited.generate(level_seed), 1.0, 1, 2)
 	if _robots(doubled) == _robots(shipped):
 		return "a count factor of 2 in the file placed the same robots"
-	if _robots(doubled) != _robots(_direct(plain, plain.generate(level_seed), 2.0)):
+	if _robots(doubled) != _robots(_direct(plain, plain.generate(level_seed), 2.0, 1.0)):
 		return "a count factor of 2 in the file did not place the robots of scale 2"
 	var hull: float = edited.coop.scaled_spawns(_drone_spawns(), 2)[0].def.hull
 	if hull != roundf(_drone_spawns()[0].def.hull * 3.0):

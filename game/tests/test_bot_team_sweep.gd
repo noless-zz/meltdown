@@ -73,7 +73,7 @@ func test_a_teams_level_has_the_robots_coop_1_asks_for() -> String:
 	for ships: int in range(1, CoopScaling.MAX_SHIPS + 1):
 		var level: LevelDef = TeamSweep.level_for(levels, coop, SCALED_SEED, ships, SHAFT_SCALE)
 		var direct: LevelDef = levels.level_of(levels.generate(SCALED_SEED),
-				SHAFT_SCALE * coop.count_factor(ships))
+				SHAFT_SCALE * coop.count_factor(ships), 1, SHAFT_SCALE)
 		if level.robots.spawns.size() != direct.robots.spawns.size():
 			return "%d ships: %d robots, expected %d" % [ships, level.robots.spawns.size(),
 					direct.robots.spawns.size()]
