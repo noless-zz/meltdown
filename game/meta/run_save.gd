@@ -118,7 +118,7 @@ static func parse_json(text: String) -> RunSave:
 	var data: Dictionary = json.data
 	# The version decides how the rest is read, so it is checked before the keys:
 	# a newer build may have added keys this one does not know.
-	if not data.has(KEY_VERSION) or not _whole_number(data[KEY_VERSION]):
+	if not data.has(KEY_VERSION) or not whole_number(data[KEY_VERSION]):
 		return _rejected("key \"%s\" must be a whole number" % KEY_VERSION)
 	var file_version: int = int(data[KEY_VERSION])
 	if file_version > VERSION:
@@ -136,15 +136,15 @@ static func parse_json(text: String) -> RunSave:
 	for key: String in keys:
 		if not data.has(key):
 			return _rejected("missing key \"%s\"" % key)
-	if typeof(data[KEY_RUN_SEED]) != TYPE_STRING or not _exact_int_text(data[KEY_RUN_SEED]):
+	if typeof(data[KEY_RUN_SEED]) != TYPE_STRING or not exact_int_text(data[KEY_RUN_SEED]):
 		return _rejected("key \"%s\" must be a whole number written as a string" % KEY_RUN_SEED)
-	if not _whole_number(data[KEY_NEXT_LEVEL]):
+	if not whole_number(data[KEY_NEXT_LEVEL]):
 		return _rejected("key \"%s\" must be a whole number" % KEY_NEXT_LEVEL)
 	if typeof(data[KEY_SHIP]) != TYPE_STRING:
 		return _rejected("key \"%s\" must be a string" % KEY_SHIP)
 	if typeof(data[KEY_LOADOUT]) != TYPE_DICTIONARY:
 		return _rejected("key \"%s\" must be an object" % KEY_LOADOUT)
-	if file_version >= 3 and not _whole_number(data[KEY_LEVELS]):
+	if file_version >= 3 and not whole_number(data[KEY_LEVELS]):
 		return _rejected("key \"%s\" must be a whole number" % KEY_LEVELS)
 	if file_version >= 4 and typeof(data[KEY_FIRST]) != TYPE_STRING:
 		return _rejected("key \"%s\" must be a shaft kind or \"\"" % KEY_FIRST)
@@ -173,7 +173,7 @@ static func parse_json(text: String) -> RunSave:
 
 ## True for the digits `str(int)` writes: an optional minus and no leading
 ## zeros, within 64 bits. Anything else would not read back as the same seed.
-static func _exact_int_text(text: String) -> bool:
+static func exact_int_text(text: String) -> bool:
 	if not text.is_valid_int():
 		return false
 	# `to_int` reports an engine error past 64 bits, so compare the digits first.
@@ -185,7 +185,7 @@ static func _exact_int_text(text: String) -> bool:
 
 
 ## JSON gives every number as a float; a bool must not pass as 0 or 1.
-static func _whole_number(value: Variant) -> bool:
+static func whole_number(value: Variant) -> bool:
 	if typeof(value) == TYPE_INT:
 		return true
 	if typeof(value) != TYPE_FLOAT:

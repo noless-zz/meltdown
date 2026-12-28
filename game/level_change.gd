@@ -53,6 +53,7 @@ static func due(hub: HubWiring, destroyed: DestroyedWiring, level_start: LevelSt
 		CoopEscapeTogether.follow(flight, Time.get_ticks_msec())
 		CoopNextLevel.follow(flight)
 		CoopRunStats.follow(level_start)
+		CoopRunKeep.follow(flight)
 	if flight != null and not hub.is_open() and flight.ended_early(Time.get_ticks_msec()):
 		destroyed.reset()
 		if hub.open_after(level_start, session):  # Back to the base with the reason (MP-8).
