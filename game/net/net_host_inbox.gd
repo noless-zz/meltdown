@@ -2,7 +2,7 @@ class_name NetHostInbox
 extends RefCounted
 
 ## What a `NetHost` does with each message from a client: the door's hello and
-## rejoin, a head direction, a vote for a shaft, a call for the agreed state or for what
+## rejoin, a head direction, a vote for a shaft, a press on the escape screen, a call for the agreed state or for what
 ## was missed, and the inputs to step with (MP-2, MP-8, MP-11). It keeps nothing
 ## itself, as `NetClientInbox`; what a message changes is the host's.
 
@@ -22,6 +22,8 @@ static func receive(host: NetHost, peer: ENetPacketPeer, bytes: PackedByteArray)
 		_relay_head(host, peer, ship, message)
 	if message["type"] == NetSessionMessages.TYPE_SHAFT_PICK and ship >= 0:
 		host.shaft_picks.append({"ship": ship, "level_index": message["level_index"], "kind": message["kind"]})
+	if message["type"] == NetEscapeMessages.TYPE_PRESS and ship >= 0:
+		host.escape_presses[ship] = message["level_index"]
 	if message["type"] == NetSessionMessages.TYPE_RESYNC and ship >= 0:
 		host.door.send_state(peer)  # Only to a player in the game: it is large (#2931).
 	if message["type"] == NetSessionMessages.TYPE_CATCH_UP and ship >= 0:

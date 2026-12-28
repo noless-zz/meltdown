@@ -129,6 +129,17 @@ func update(hull: float, delta: float, restart_held: bool, waiting: bool = false
 	return false
 
 
+## Takes back the restart `update` has just asked for: a co-op pilot who pressed
+## stays on the escape screen until the team goes on (#3152).
+func stay() -> void:
+	_enter(State.CAN_RESTART)
+
+
+## Leaves the screen as a press does, whatever it shows: the co-op team goes on (#3152).
+func go_on() -> void:
+	_enter(State.RESTARTED)
+
+
 ## Starts this end screen in place of `other`'s, which goes: as dark as `other`
 ## left the view, so the change from one to the other shows no light (#2998,
 ## CMF-8). The hold starts afresh, so a press meant for `other` leads nowhere.

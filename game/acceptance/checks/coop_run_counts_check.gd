@@ -7,7 +7,9 @@ extends RefCounted
 ## The scene's pilot has `FINISHED` finished runs and a Surveyor. They host from
 ## the base's Co-op station and launch; a bot (`AcceptanceCoopRunPair`), who
 ## brings no profile and so no finished runs, joins. Scripted buttons then take
-## the scene through level 1's escape and the shaft panel to level 2.
+## the scene through level 1's escape and the shaft panel to level 2. The press on
+## the escape screen must leave nobody behind (#3152): the screen stays until the bot
+## has pressed too.
 ##
 ## - The panel's place in the run and both plans must have the levels the run file
 ##   gives the host's next solo run (#2996).
@@ -26,6 +28,8 @@ const PROFILE_FILE: String = "user://meltdown_acceptance_coop_run_counts_profile
 const FITTING_FILE: String = "user://meltdown_acceptance_coop_run_counts_fitting.json"
 ## The escape screen, the dig and the launch's fade take a few seconds each.
 const WAIT_FRAMES: int = 1800
+## Half a second in which the scene's press alone must lead nowhere.
+const ALONE_FRAMES: int = 30
 const FINISHED: int = 4
 const SURVEYOR: String = "surveyor"
 ## The ids of the miners the pilot starts with; one rescued gets another.
@@ -153,8 +157,15 @@ static func _escape_and_choose(main: Node, pair: AcceptanceCoopRunPair, measurem
 		return "the escape screen never offered its press"
 	_frame(main, pair)
 	_frame(main, pair, press)
-	if not choice.is_open():
-		return "the press on the escape screen opened no shaft panel"
+	for waited: int in ALONE_FRAMES:
+		_frame(main, pair)
+	var told: Array[int] = pair.bot.escape_ready.ready
+	measurements["pressed_first"] = "ships %s, %d s left" % [told, pair.bot.escape_ready.seconds_left]
+	if choice.is_open() or told != [0]:
+		return "one press alone went on (%s), or the bot was told that ships %s pressed" % [choice.is_open(), told]
+	pair.bot.escape_ready.goes_on(true)  # The bot presses.
+	if not _frames_until(main, pair, choice.is_open):
+		return "the presses on the escape screen opened no shaft panel"
 	if not _frames_until(main, pair, choice.choosing):
 		return "the shaft panel never showed after the dig"
 	_frame(main, pair)
@@ -241,6 +252,7 @@ static func _frames_until(main: Node, pair: AcceptanceCoopRunPair, done: Callabl
 static func _frame(main: Node, pair: AcceptanceCoopRunPair, changes: Dictionary = {}) -> void:
 	MENU_CHECK.frame(main, changes)
 	if pair.bot != null and pair.bot.coop != null:
+		CoopEscapeTogether.follow(pair.bot, 0)
 		pair.bot.coop.tick()
 
 

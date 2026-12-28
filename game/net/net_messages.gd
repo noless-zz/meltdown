@@ -63,11 +63,13 @@ extends RefCounted
 ## seconds (#3098), and an older build would refuse the level's header.
 ## Protocol 28 added the team's votes for the next shaft, and to the next-level
 ## message whether equal votes were drawn by lot (#3151).
+## Protocol 29 added the presses with which a team leaves the escape screen together
+## (#3152, `NetEscapeMessages`).
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 28
+const PROTOCOL_VERSION: int = 29
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
@@ -205,6 +207,8 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 				NetSessionMessages.TYPE_SHAFT_PICK, NetSessionMessages.TYPE_RESYNC, \
 				NetSessionMessages.TYPE_CATCH_UP, NetSessionMessages.TYPE_SHAFT_VOTES:
 			return NetSessionMessages.decode(bytes)
+		NetEscapeMessages.TYPE_PRESS, NetEscapeMessages.TYPE_TEAM:
+			return NetEscapeMessages.decode(bytes)
 	return _error("unknown message type %d" % type)
 
 

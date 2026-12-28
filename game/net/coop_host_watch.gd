@@ -75,6 +75,12 @@ func sign_due() -> bool:
 	return _watching and not lost and not ended and not _level_ended and _quiet_msec >= silence.sign_msec
 
 
+## Whether the host has been quiet for as long as loses it in flight, though the
+## level has ended and it is still given time (#3152).
+func silent() -> bool:
+	return _watching and _quiet_msec >= silence.lost_msec
+
+
 ## Takes a RESULTS message from the host. Returns "" or why it was not taken:
 ## after the end, from another run, or with fewer escapes than already held.
 func take_results(bytes: PackedByteArray) -> String:

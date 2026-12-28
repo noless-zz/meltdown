@@ -82,6 +82,9 @@ var voice: NetVoice = NetVoice.new()
 ## Joiners' votes for the next shaft not yet counted, oldest first, each {"ship",
 ## "level_index", "kind"} (#2700, #3151); the co-op run counts them (`CoopNextLevel`).
 var shaft_picks: Array[Dictionary] = []
+## Joiners' presses on the escape screen not yet counted: the index of the level
+## escaped by ship (#3152, `CoopEscapeTogether`).
+var escape_presses: Dictionary[int, int] = {}
 ## The time `poll` was given so far, for what the team waits for (`CoopTeamWait`).
 var time_msec: int = 0
 ## Inputs per tick from the clients, null until they arrive: put in by

@@ -74,7 +74,10 @@ var friendly_fire: bool = false
 var previous: HostedCoop = null
 ## Host: the port its game listens on, 0 for any free one. Only tests set it, to one in use.
 var listen_port: int = 0
-var _watch: CoopHostWatch = null
+## Joiner: the watch on the host once the game flies (MP-8); null before.
+var watch: CoopHostWatch = null
+## Who has pressed on this level's escape screen (`CoopEscapeTogether`, #3152).
+var escape_ready: CoopEscapeReady = CoopEscapeReady.new()
 ## The flight of the run's next level once it is chosen; null before.
 var chosen_next: CoopFlight = null
 ## Joiner: the port the host's next-level message named; -1 before.
@@ -223,21 +226,22 @@ func ended_early(now_msec: int) -> bool:
 		return false
 	if coop.waiting():
 		end_reason = _start_wait.problem(self, now_msec)
-	elif not is_host() and coop.client.next_level.is_empty():  # Once the host moved on, its new game answers.
-		if _watch == null:
-			_watch = CoopHostWatch.new()
-			_watch.start(coop.client, now_msec)
-		elif _watch.observe(coop.client, now_msec, _level_ended()):
-			end_reason = _watch.reason
+	elif not is_host() and coop.client.next_level.is_empty() and not CoopEscapeTogether.leaving(self):
+		# Once the host moved on, its new game answers.
+		if watch == null:
+			watch = CoopHostWatch.new()
+			watch.start(coop.client, now_msec)
+		elif watch.observe(coop.client, now_msec, _level_ended()):
+			end_reason = watch.reason
 	return end_reason != ""
 
 
 ## What a joiner reads while the host is quiet in flight (#2930), or "": the
 ## host itself, a game that has not started and one that has ended wait for no one.
 func waiting_words() -> String:
-	if _watch == null or end_reason != "" or coop == null or not coop.client.next_level.is_empty():
+	if watch == null or end_reason != "" or coop == null or not coop.client.next_level.is_empty():
 		return ""
-	return _watch.silence.sign_text if _watch.sign_due() else ""
+	return watch.silence.sign_text if watch.sign_due() else ""
 
 
 ## Whether the agreed level has ended: from then on the host may be choosing
