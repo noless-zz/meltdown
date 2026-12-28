@@ -154,5 +154,5 @@ func _silence(index: int) -> void:
 ## The loop at `path` (its import repeats it), or null when it cannot be read.
 func _stream(path: String) -> AudioStream:
 	if not _streams.has(path):
-		_streams[path] = load(path) as AudioStream if ResourceLoader.exists(path) else null
+		_streams[path] = SoundFile.read(path)
 	return _streams[path]

@@ -126,5 +126,5 @@ func _on_finished(index: int) -> void:
 
 func _stream(path: String) -> AudioStream:
 	if not _streams.has(path):
-		_streams[path] = load(path) as AudioStream if ResourceLoader.exists(path) else null
+		_streams[path] = SoundFile.read(path)
 	return _streams[path]

@@ -1,10 +1,11 @@
 class_name SoundFile
 extends RefCounted
 
-## Reads the sound files of the looping players (#3161, PRF-1): a file that does
-## not load is tried once, named in one log line and silent from then on.
-## Without this a player that asks every frame loads a damaged file every frame,
-## about 20 ms each time, for as long as it should be heard.
+## Reads the sound files of the looping players (#3161, PRF-1) and of the short
+## sounds and robots' voices (#3205): a file that does not load is tried once,
+## named in one log line and silent from then on. Without this a player that asks
+## every frame loads a damaged file every frame, about 20 ms each time, for as
+## long as it should be heard.
 ##
 ## What failed is remembered for the whole game, not for each player: the files
 ## come with the build and cannot mend while it runs, and in co-op every ship's
