@@ -15,8 +15,8 @@
 				},
 				{
 					"id": "remark_at_base",
-					"do": "At the base, hold both stick clicks, speak, let go: once in the seat, once walking (presets 2 to 4).",
-					"look_for": "A red dot shows low on the left each time; nothing opens, moves or is picked; dev menu, Remarks then lists both.",
+					"do": "At the base, hold both stick clicks, speak and push the sticks, let go: once in the seat, once walking (presets 2 to 4).",
+					"look_for": "A red dot shows low on the left each time; you stay where you are until it ends, and nothing opens or is picked; dev menu, Remarks then lists both.",
 					"remarks": ["unclear", "looks wrong", "broken"]
 				},
 				{
@@ -78,7 +78,7 @@
 				{
 					"id": "station_screens",
 					"do": "Take Crew, Workbench and Co-op into use; on presets 2 to 4, the Workbench also from a step to its left.",
-					"look_for": "No line, edge or bench end crosses a screen's lower rows, also as it comes forward; the pedestals look like they hold the screens; the bench still reads as one.",
+					"look_for": "No line, edge or bench end crosses a screen's lower rows, also as it comes forward; the Workbench's pedestal looks like it holds its screen; the bench still reads as one.",
 					"remarks": ["unclear", "looks wrong", "broken"]
 				},
 				{
@@ -96,7 +96,7 @@
 				{
 					"id": "base_stations",
 					"do": "Craft and fit at the stations by pointing, then launch from the hangar door's wall.",
-					"look_for": "The aim ray points where the hand points; each station is read at a glance; no Launch or Resume console is left or missed.",
+					"look_for": "The aim ray points where the hand points; each station is read at a glance; no Launch or Resume console is left or missed. Co-op, right of the hangar door, is found at once and reads well from its place.",
 					"action": {"station": "craft"},
 					"remarks": ["unclear", "looks wrong", "broken"]
 				},
@@ -121,7 +121,7 @@
 				{
 					"id": "fitting_on_ship",
 					"do": "At the ship, use Fitting: pull the trigger on a pin, then on what floats there. Try the far side and the middle pins too. B goes back.",
-					"look_for": "Every pin is easy to hit; what fits floats as models easy to tell apart and point at; the dialog over the pin compares it with what is fitted; each part looks different on the ship.",
+					"look_for": "Pins and the models that float there are easy to point at and tell apart; the dialog compares each with what is fitted, reads easily and hides no pin; each part looks different on the ship.",
 					"action": {"station": "fit"}
 				},
 				{
@@ -149,7 +149,7 @@
 				{
 					"id": "hangar_door_random",
 					"do": "At the hangar door, point at the Random card across the bottom and press A.",
-					"look_for": "The card is easy to find and comfortable to aim at, low on the door; it launches at once, and the door names the shaft during the fade.",
+					"look_for": "The card is easy to find and aim at; it launches at once, and the door names the shaft during the fade. In the mine you have about 3 s to look round before the first shot; say if it then feels like an ambush.",
 					"action": {"station": "launch"}
 				}
 			]
@@ -159,8 +159,8 @@
 			"steps": [
 				{
 					"id": "menu_sections",
-					"do": "Tap the menu and scroll inside Comfort.",
-					"look_for": "A short list read at a glance; scrolling is easy to follow; #31 reads as a seed."
+					"do": "Tap the menu in the mine and scroll inside Comfort; at the base, open it at each station and, on presets 2 to 4, mid-room.",
+					"look_for": "A short list read at a glance; scrolling is easy to follow; #31 reads as a seed. At the base it opens in front of you, comfortable near a wall too; an update sign, if any, stays low on your right."
 				},
 				{
 					"id": "controller_labels",
@@ -169,8 +169,8 @@
 				},
 				{
 					"id": "headlight_switch",
-					"do": "Switch the headlight off and on with Y (B when left-handed).",
-					"look_for": "It switches at once; its label does not crowd the boost label."
+					"do": "Switch the headlight off and on with Y (B when left-handed); with it on, hold a controller up in front of you near a wall.",
+					"look_for": "It switches at once; its label does not crowd the boost label; the controller throws no shadow on the wall."
 				},
 				{
 					"id": "haptics",
@@ -190,8 +190,8 @@
 				},
 				{
 					"id": "remark",
-					"do": "In a run, hold both stick clicks, speak, let go; three times.",
-					"look_for": "A red dot shows low on the left while it records. The ship does not jerk, the map and the labels do not toggle, no part slots; one click of a stick still does its own job.",
+					"do": "In a run, hold both stick clicks, speak and push the sticks, let go; three times.",
+					"look_for": "A red dot shows low on the left while it records. The ship does not jerk or follow the sticks until it ends, the map and the labels do not toggle, no part slots; one click of a stick still does its own job.",
 					"remarks": ["unclear", "looks wrong", "broken"]
 				}
 			]
@@ -254,6 +254,12 @@
 					"id": "secondary_pickup_fire",
 					"do": "Pick up a secondary a robot drops, slot it and fire it with the left trigger until it runs out.",
 					"look_for": "The slot popup offers the secondary slots; the shot looks and sounds like itself, not a primary; its rounds count down on the console."
+				},
+				{
+					"id": "secondary_sight",
+					"do": "On preset 1, with a secondary in both slots, look ahead and fire; then turn your head aside and fire again.",
+					"look_for": "They leave from below the middle and go to the centre. Then the magenta diamond stays ahead, unlike the green ring, and they go there. Say if it or the Breaker Charge's flash is in the way.",
+					"action": {"comfort": 1}
 				},
 				{
 					"id": "pickups_miners",
@@ -343,8 +349,8 @@
 				},
 				{
 					"id": "suspend_resume",
-					"do": "Suspend at a shaft choice, quit the game completely, start it and resume.",
-					"look_for": "The same guns and hull as when suspended."
+					"do": "Escape a level, press as the escape screen says, and suspend at the shaft choice; quit the game completely, start it and resume.",
+					"look_for": "The escape screen says \"choose the next shaft\", and the press leads there. After resuming, the same guns and hull as when suspended."
 				},
 				{
 					"id": "return_to_base",
