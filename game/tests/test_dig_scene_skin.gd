@@ -15,12 +15,13 @@ const WORN: Dictionary[String, String] = {
 	"Side": Skins.BASE_WALLS_TARGET, "Front": Skins.BASE_WALLS_TARGET, "Back": Skins.BASE_WALLS_TARGET,
 }
 ## How many boxes each scene must dress: floor, roof, two sides and four round
-## the port; and back, two sides, pool and two floor strips (no roof is built).
-const DRESSED: Dictionary[String, int] = {"dig": 8, "dock": 8, "end": 6}
+## the port; and back, two sides, pool and two floor strips (no roof is built);
+## and the control room's floor, roof and four walls (#3197).
+const DRESSED: Dictionary[String, int] = {"dig": 8, "dock": 8, "end": 6, "watch": 6}
 
 
 func _scenes() -> Dictionary[String, Node3D]:
-	return {"dig": DigScene.new(), "dock": DockScene.new(), "end": EndScreenScene.new()}
+	return {"dig": DigScene.new(), "dock": DockScene.new(), "end": EndScreenScene.new(), "watch": WatchRoom.new()}
 
 
 ## Plays a frame of `scene` at full opacity, as its owner does.
@@ -29,6 +30,8 @@ func _frame(scene: Node3D) -> void:
 		(scene as DigScene).show_frame()
 	elif scene is DockScene:
 		(scene as DockScene).show_at(1.0)
+	elif scene is WatchRoom:
+		(scene as WatchRoom).show_room(null, WatchRoomState.new(), 1.0)
 	else:
 		(scene as EndScreenScene).show_scene(EndScreenScene.BANNER_WON, 1.0)
 
@@ -131,6 +134,8 @@ func test_without_base_pictures_every_box_is_plain_in_its_own_colour() -> String
 
 func _plain_problem(id: String, scene: Node3D, pack: String) -> String:
 	var look: Dictionary = EndScreenSceneLook.load_file() if id == "end" else DigScene.load_file()
+	if id == "watch":
+		look = WatchRoomLook.load_file()
 	var count: int = 0
 	for node: Node in _drawn(scene):
 		var kind: String = _kind(node)
@@ -140,6 +145,8 @@ func _plain_problem(id: String, scene: Node3D, pack: String) -> String:
 		var key: String = "wall_color"
 		if id == "end" and WORN[kind] == Skins.BASE_FLOOR_TARGET:
 			key = "pool_color" if kind == "Pool" else "floor_color"
+		if id == "watch":
+			key = {"Floor": "floor_color", "Roof": "roof_color", "Back": "end_wall_color", "Side": "wall_color"}[kind]
 		var plain: StandardMaterial3D = _material_of(node) as StandardMaterial3D
 		if plain == null:
 			return "under %s the %s scene's %s is not drawn with its plain material" % [pack, id, kind]
@@ -200,7 +207,9 @@ func test_the_dressed_walls_follow_the_scenes_fade() -> String:
 	var end: EndScreenScene = EndScreenScene.new()
 	dock.show_at(0.4)
 	end.show_scene(EndScreenScene.BANNER_LOST, 0.4)
-	for scene: Node3D in [dock, end]:
+	var watch: WatchRoom = WatchRoom.new()
+	watch.show_room(null, WatchRoomState.new(), 0.4)
+	for scene: Node3D in [dock, end, watch]:
 		for node: Node in _drawn(scene):
 			var material: ShaderMaterial = _material_of(node) as ShaderMaterial
 			if material == null or problem != "":
@@ -211,6 +220,7 @@ func test_the_dressed_walls_follow_the_scenes_fade() -> String:
 				problem = "%s is drawn at another priority than the scene" % node.name
 	dock.free()
 	end.free()
+	watch.free()
 	Skins.apply(Skins.DEFAULT_ID)
 	return problem
 
