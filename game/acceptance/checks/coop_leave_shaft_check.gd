@@ -32,45 +32,30 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	var pair: AcceptanceCoopRunPair = AcceptanceCoopRunPair.new()
-	var problem: String = pair.start(step.run_seed)
-	if problem == "":
-		STATION_CHECK._remove_scratch()
-		level_start.run.store = ProfileStore.new(STATION_CHECK.PROFILE_FILE)
-		level_start.run.ship.fittings = FittingStore.new(STATION_CHECK.FITTING_FILE)
-		problem = _to_the_choice(main, pair)
-		if problem == "":
-			problem = _leave(runner, step.id, pair, measurements)
-		STATION_CHECK._remove_scratch()
-	(main.get("destroyed") as DestroyedWiring).reset()
-	if hub.coop != null:
-		hub.coop.offer_rejoin(null)
-	if hub.is_open():
-		hub.close()
-	level_start.coop_flown = null
-	pair.stop()
-	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, problem]
-	return [AcceptanceReport.RESULT_PASS, "the joiner left at the shaft choice, keeps the escape and is offered Rejoin"]
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
 
 
-## Seats the scene as the joiner, ends level 1 and opens the scene's shaft panel.
-static func _to_the_choice(main: Node, pair: AcceptanceCoopRunPair) -> String:
+## In steps with drawn frames between, so the picture has its words (#3232).
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var seat: AcceptanceCoopSeat = AcceptanceCoopSeat.take(CHECK, runner, frames, STATION_CHECK.PROFILE_FILE,
+		STATION_CHECK.FITTING_FILE)
+	var steps: Array[Callable] = AcceptancePicture.show_and_take(seat.base, SHIP_CHECK.SHOT_FOLDER,
+		"%s_coop_leave_shaft.png" % step.id, "screenshot_asked", seat.in_game(_ask.bind(seat, step.run_seed)))
+	steps.append(seat.in_game(_go_home.bind(seat)))
+	seat.base.run(frames, steps)
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## Ends level 1 for both and opens the scene's shaft panel.
+static func _to_the_choice(seat: AcceptanceCoopSeat) -> String:
+	var main: Node = seat.main
+	var pair: AcceptanceCoopRunPair = seat.pair
 	var destroyed: DestroyedWiring = main.get("destroyed") as DestroyedWiring
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	destroyed.reset()
-	level_start.coop_flown = pair.bot
-	level_start.source = pair.bot.level_path()
-	main.set("session", pair.bot_session)
-	CoopRunStats.follow(level_start)  # The team's run counts as started (#2997) before `_leave` reads the counts.
+	CoopRunStats.follow(seat.level_start)  # The team's run counts as started (#2997) before `_ask` reads the counts.
 	for sim: Sim in [pair.host.coop.host.sim, pair.host.agreed_sim(), pair.bot.agreed_sim()]:
 		sim.collected.assign(HAUL)
 		for ship: ShipState in sim.ships:
@@ -88,27 +73,40 @@ static func _to_the_choice(main: Node, pair: AcceptanceCoopRunPair) -> String:
 	return ""
 
 
-static func _leave(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCoopRunPair,
-		measurements: Dictionary) -> String:
-	var main: Node = runner.main
-	var hub: HubWiring = main.get("hub") as HubWiring
+## The first press on the row, over the shaft panel.
+static func _ask(seat: AcceptanceCoopSeat, run_seed: int) -> String:
+	var problem: String = seat.sit(run_seed)
+	if problem == "":
+		problem = _to_the_choice(seat)
+	if problem != "":
+		return problem
+	var main: Node = seat.main
 	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
-	var own: RunWiring = (main.get("level_start") as LevelStart).run
-	var choice: ShaftChoiceWiring = (main.get("destroyed") as DestroyedWiring).escape.choice
+	var own: RunWiring = seat.level_start.run
 	var want: Dictionary = own.profile.stats.to_dict()
 	want["levels_escaped"] += 1
 	want["deepest_level"] = maxi(want["deepest_level"], 1)
 	want["components_banked"] += int(HAUL["scrap_alloy"])
-	var source: String = own.level_source()
+	seat.kept["stats"] = want
+	seat.kept["source"] = own.level_source()
 	MENU_CHECK.tap(main)
 	if not menu.is_open() or menu.menu.model.place != DevMenuPlaces.SHAFT or not LEAVE_CHECK._to_row(main, menu.menu.model):
 		return "the menu shows no Return to base at the shaft choice"
 	LEAVE_CHECK._press(main, {"buttons": {MENU_CHECK.A: true}})
-	var asked: String = menu.menu.model.return_text("")
-	measurements["asked"] = asked
-	measurements["screenshot_asked"] = SHIP_CHECK._screenshot(runner, step_id, "coop_leave_shaft")
-	if not menu.is_open() or asked != menu.menu.model.spec.confirm_leave_team_text:
-		return "the first press asked \"%s\"" % asked
+	seat.base.measured["asked"] = menu.menu.model.return_text("")
+	return ""
+
+
+## Judges what the row asks; the second press must bring the pilot home at once.
+static func _go_home(seat: AcceptanceCoopSeat) -> String:
+	var main: Node = seat.main
+	var pair: AcceptanceCoopRunPair = seat.pair
+	var hub: HubWiring = seat.base.hub
+	var own: RunWiring = seat.level_start.run
+	var choice: ShaftChoiceWiring = (main.get("destroyed") as DestroyedWiring).escape.choice
+	var problem: String = LEAVE_CHECK.asked_problem(seat)
+	if problem != "":
+		return problem
 	MENU_CHECK.frame(main, {"buttons": {MENU_CHECK.A: true}})
 	if not hub.is_open() or choice.is_open():
 		return "the second press left the base %s and the shaft panel %s" % ["open" if hub.is_open() else "shut",
@@ -116,17 +114,20 @@ static func _leave(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCo
 	pair.bot = null  # The base closed its game.
 	MENU_CHECK.frame(main, {})
 	var rows: Array[Dictionary] = hub.coop.rows()
-	measurements["station"] = rows.map(func(row: Dictionary) -> String: return str(row["text"]))
+	var station: Array = rows.map(func(row: Dictionary) -> String: return str(row["text"]))
+	seat.base.measured["station"] = station
 	if not str(rows[0]["text"]).contains(RunAbandon.LEFT_REASON) or rows[1].get("action", "") != CoopStationRows.REJOIN:
-		return "the Co-op station shows %s" % [measurements["station"]]
+		return "the Co-op station shows %s" % [station]
 	if str(rows[0]["text"]) != LEAVE_CHECK.says(hub, CoopStationRows.ENDED_KEPT):
 		return "the level was banked, and the station says \"%s\"" % rows[0]["text"]
-	measurements["stats"] = own.profile.stats.to_dict()
-	if own.profile.stats.to_dict() != want or own.level_source() != source:
-		return "the pilot's statistics are %s, expected %s; their run is %s, was %s" % [own.profile.stats.to_dict(), want,
-			own.level_source(), source]
+	var stats: Dictionary = own.profile.stats.to_dict()
+	seat.base.measured["stats"] = stats
+	if stats != seat.kept["stats"] or own.level_source() != seat.kept["source"]:
+		return "the pilot's statistics are %s, expected %s; their run is %s, was %s" % [stats, seat.kept["stats"],
+			own.level_source(), seat.kept["source"]]
 	if not pair._until(func() -> bool: return pair.host.coop.others.dropped() == [true]):
 		return "the host does not see the joiner as gone"
+	seat.base.summary = "the joiner left at the shaft choice, keeps the escape and is offered Rejoin"
 	return "" if pair.host.coop_run.awaits_choice() else "the host's own choice closed"
 
 

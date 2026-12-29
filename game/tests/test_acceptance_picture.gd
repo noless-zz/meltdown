@@ -11,7 +11,8 @@ const Probe: GDScript = preload("res://tests/picture_place_probe.gd")
 const CHECKS_DIR: String = "res://acceptance/checks"
 ## The checks whose pictures were stale: they change the scene in one step and
 ## photograph it in a later one.
-const OVER_FRAMES: Array[String] = ["canopy_bars", "console_readouts", "coop_run"]
+const OVER_FRAMES: Array[String] = ["canopy_bars", "console_readouts", "coop_run", "coop_station", "coop_rejoin",
+	"coop_leave", "coop_leave_shaft", "coop_mute", "menu_look", "menu_plate", "menu_skin"]
 
 
 static func _runner(main: Node) -> AcceptanceRunner:
@@ -89,7 +90,7 @@ func test_frames_are_drawn_between_the_change_and_its_picture() -> String:
 	return "" if between >= AcceptanceDrawnBase.SETTLE_FRAMES else "the picture came %d frames after the change" % between
 
 
-func test_the_three_stale_pictures_are_taken_over_drawn_frames() -> String:
+func test_the_stale_pictures_are_taken_over_drawn_frames() -> String:
 	for check: String in OVER_FRAMES:
 		if not AcceptanceCheckFiles.frame_work().has(check):
 			return "%s photographs in the frame that changes the scene: %s" % [check, AcceptanceCheckFiles.problem()]

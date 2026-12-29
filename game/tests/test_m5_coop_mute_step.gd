@@ -35,9 +35,11 @@ func test_the_runner_passes_the_step_with_the_host_muted_and_heard_again() -> St
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
 	runner.setup(main, suites, null)
+	var words: PictureWordsStood = PictureWordsStood.new(runner)
 	var frames: int = 0
 	while not runner.finished and frames < TreeStep.FRAME_LIMIT * 4:
 		runner.process_frame()
+		words.frame_ended()
 		frames += 1
 	var problem: String = ""
 	if not runner.finished or runner.exit_code != AcceptanceRunner.EXIT_PASS:
@@ -49,6 +51,8 @@ func test_the_runner_passes_the_step_with_the_host_muted_and_heard_again() -> St
 		elif (measured["heard"] as Dictionary).get("muted", -1) != 0 or (main.get("dev_menu") as DevMenuWiring).is_open():
 			problem = "the step heard %s and left the menu open: %s" % [measured["heard"],
 				(main.get("dev_menu") as DevMenuWiring).is_open()]
+	if problem == "":
+		problem = words.problem(1)
 	for path: String in runner.report_paths:
 		DirAccess.remove_absolute(path)
 	if runner.main != null:

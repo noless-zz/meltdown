@@ -19,7 +19,6 @@ extends RefCounted
 ## glance with fewer words stays a headset check.
 
 const CHECK: String = "menu_look"
-const HubRoomCheck := preload("res://acceptance/checks/hub_room_check.gd")
 const MenuAtBase := preload("res://acceptance/checks/menu_at_base_check.gd")
 const PROFILE_FILE: String = "user://meltdown_acceptance_menu_look_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_menu_look_fitting.json"
@@ -31,63 +30,85 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+## In steps with drawn frames between, so each picture has its words (#3232).
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var menu: DevMenuWiring = runner.main.get("dev_menu") as DevMenuWiring
+	frames.on_end(func() -> void:
+		if menu != null and menu.is_open():
+			menu.menu.close()
+			MenuAtBase.frame(runner.main, {}))
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin_lost(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
+	if base.problem == "" and menu == null:
+		base.problem = "the scene has no dev menu"
+	var steps: Array[Callable] = _looks(base, step.id, DevMenuPlaces.MINE, "mine")
+	steps.append_array([base.lose_run, base.arrive] as Array[Callable])
+	steps.append_array(_looks(base, step.id, DevMenuPlaces.BASE, "base"))
+	base.run(frames, steps)
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## The steps that open the menu at `place`, check and photograph the top list and the first section, and close it.
+static func _looks(base: AcceptanceDrawnBase, step_id: String, place: String, where: String) -> Array[Callable]:
+	var steps: Array[Callable] = AcceptancePicture.show_and_take(base, CHECK, "%s_%s_top.png" % [step_id, where],
+		"screenshot_%s_top" % where, _open.bind(base, place, where))
+	steps.append_array(AcceptancePicture.show_and_take(base, CHECK, "%s_%s_section.png" % [step_id, where],
+		"screenshot_%s_section" % where, _open_section.bind(base, where)))
+	steps.append(_point_and_close.bind(base, where))
+	return steps
+
+
+static func _open(base: AcceptanceDrawnBase, place: String, where: String) -> String:
+	var main: Node = base.runner.main
 	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
-	var hub: HubWiring = main.get("hub") as HubWiring
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	if menu == null or hub == null or level_start == null or level_start.run == null:
-		return [AcceptanceReport.RESULT_FAIL, "the scene has no dev menu, hub or run"]
-	_remove_scratch()
-	level_start.run.store = ProfileStore.new(PROFILE_FILE)
-	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
-	var verdict: Array = _look(runner, step.id, menu, DevMenuPlaces.MINE, "mine", measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		verdict = HubRoomCheck.judge_open_room(main, hub, measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		verdict = _look(runner, step.id, menu, DevMenuPlaces.BASE, "base", measurements)
-	if menu.is_open():
-		menu.menu.close()
-		MenuAtBase.frame(main, {})
-	hub.close()
-	_remove_scratch()
-	if verdict[0] != AcceptanceReport.RESULT_PASS:
-		return verdict
-	return [AcceptanceReport.RESULT_PASS, "in the mine and at the base every row drew its icon and value: %s rows" %
-		measurements.get("rows_checked", 0)]
-
-
-## Opens the menu at `place`, checks the top list and the first section, saves both, closes it.
-static func _look(runner: AcceptanceRunner, step_id: String, menu: DevMenuWiring, place: String,
-		where: String, measurements: Dictionary) -> Array:
-	var main: Node = runner.main
 	MenuAtBase.frame(main, {})
 	MenuAtBase.tap(main)
 	if not menu.is_open() or menu.menu.model.place != place:
-		return [AcceptanceReport.RESULT_FAIL, "a tap did not open the menu in the %s" % where]
-	for list: String in ["top", "section"]:
-		var problem: String = rows_problem(menu.menu)
-		measurements["rows_%s_%s" % [where, list]] = " | ".join(menu.menu.texts())
-		measurements["rows_checked"] = int(measurements.get("rows_checked", 0)) + menu.menu.shown_rows().size()
-		measurements["screenshot_%s_%s" % [where, list]] = _screenshot(runner, step_id, "%s_%s" % [where, list])
-		if problem != "":
-			return [AcceptanceReport.RESULT_FAIL, "in the %s's %s list %s" % [where, list, problem]]
-		if list == "top":
-			MenuAtBase.frame(main, {"buttons": {A: true}})  # The first row is the Comfort section.
-			MenuAtBase.frame(main, {})
-			if menu.menu.model.rows.section == DevMenuRows.TOP:
-				return [AcceptanceReport.RESULT_FAIL, "A on the first row in the %s opened no section" % where]
-		else:
-			problem = pointing_problem(main, menu.menu)
-			measurements["pointed_%s" % where] = problem if problem != "" else "the highlight followed the aim over %d rows" % menu.menu.shown_rows().size()
-			if problem != "" and not problem.begins_with(SKIPPED):
-				return [AcceptanceReport.RESULT_FAIL, "in the %s %s" % [where, problem]]
+		return "a tap did not open the menu in the %s" % where
+	return ""
+
+
+static func _open_section(base: AcceptanceDrawnBase, where: String) -> String:
+	var main: Node = base.runner.main
+	var menu: DevMenu = (main.get("dev_menu") as DevMenuWiring).menu
+	var problem: String = _list_problem(base, menu, where, "top")
+	if problem != "":
+		return problem
+	MenuAtBase.frame(main, {"buttons": {A: true}})  # The first row is the Comfort section.
+	MenuAtBase.frame(main, {})
+	return "A on the first row in the %s opened no section" % where if menu.model.rows.section == DevMenuRows.TOP else ""
+
+
+static func _point_and_close(base: AcceptanceDrawnBase, where: String) -> String:
+	var main: Node = base.runner.main
+	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
+	var problem: String = _list_problem(base, menu.menu, where, "section")
+	if problem != "":
+		return problem
+	problem = pointing_problem(main, menu.menu)
+	base.measured["pointed_%s" % where] = problem if problem != "" \
+		else "the highlight followed the aim over %d rows" % menu.menu.shown_rows().size()
+	if problem != "" and not problem.begins_with(SKIPPED):
+		return "in the %s %s" % [where, problem]
 	MenuAtBase.tap(main)
 	if menu.is_open():
-		return [AcceptanceReport.RESULT_FAIL, "the second tap left the menu open in the %s" % where]
-	return [AcceptanceReport.RESULT_PASS, ""]
+		return "the second tap left the menu open in the %s" % where
+	base.summary = "in the mine and at the base every row drew its icon and value: %s rows" % base.measured["rows_checked"]
+	return ""
+
+
+## Notes the rows of the `list` just photographed; what is wrong with them, or "".
+static func _list_problem(base: AcceptanceDrawnBase, menu: DevMenu, where: String, list: String) -> String:
+	base.measured["rows_%s_%s" % [where, list]] = " | ".join(menu.texts())
+	base.measured["rows_checked"] = int(base.measured.get("rows_checked", 0)) + menu.shown_rows().size()
+	var problem: String = rows_problem(menu)
+	return "in the %s's %s list %s" % [where, list, problem] if problem != "" else ""
 
 
 ## Why the rows `menu` shows do not each draw an icon and, for a value, its drawing; "" when they do.
@@ -129,15 +150,3 @@ static func pointing_problem(main: Node, menu: DevMenu) -> String:
 			problem = "pointing at line %d highlighted row %d, not %d" % [line, menu.model.selected, want]
 	AimHand.clear_scripted(rig)
 	return problem
-
-
-## Draws the frame and saves it; returns the path, or why there is none.
-static func _screenshot(runner: AcceptanceRunner, step_id: String, what: String) -> String:
-	return AcceptancePicture.note(runner, CHECK, "%s_%s.png" % [step_id, what])
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		for each: String in [path, SafeFileWrite.temp_path(path)]:
-			if FileAccess.file_exists(each):
-				DirAccess.remove_absolute(each)

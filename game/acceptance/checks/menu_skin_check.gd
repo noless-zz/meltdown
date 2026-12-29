@@ -36,21 +36,36 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring if main != null else null
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+## In steps with drawn frames between, so the picture has its words (#3232).
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin(CHECK, runner, frames)
+	var menu: DevMenuWiring = runner.main.get("dev_menu") as DevMenuWiring if runner.main != null else null
 	var entry: DevMenuSkin = menu.entry_for(DevMenuSpec.KIND_SKIN) as DevMenuSkin if menu != null else null
-	if entry == null:
-		return [AcceptanceReport.RESULT_FAIL, "the scene's dev menu has no Skin entry"]
-	var kept_store: SkinChoice = entry.store
-	entry.store = SkinChoice.new(CHOICE_FILE)
+	if base.problem == "" and entry == null:
+		base.problem = "the scene's dev menu has no Skin entry"
+	if base.problem != "":
+		return
 	var dir: String = SkinRoots.storage.path_join(SkinFromStorage.PACK_ID)
+	frames.on_end(_put_back.bind(runner.main, menu, entry, entry.store, dir))
+	entry.store = SkinChoice.new(CHOICE_FILE)
 	var written: String = SkinFromStorage.write_pack(dir)
-	var verdict: Array = [AcceptanceReport.RESULT_FAIL, "cannot write the pack: %s" % written]
-	if written == "":
-		verdict = judge_switch(runner, step.id, menu, measurements)
+	if written != "":
+		base.problem = "cannot write the pack: %s" % written
+	var steps: Array[Callable] = AcceptancePicture.show_and_take(base, SkinFromStorage.SHOT_FOLDER, "%s_pack.png" % step.id,
+		"screenshot", _choose_pack.bind(base, menu))
+	steps.append(_back_to_default.bind(base, menu))
+	base.run(frames, steps)
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+static func _put_back(main: Node, menu: DevMenuWiring, entry: DevMenuSkin, kept_store: SkinChoice, dir: String) -> void:
 	if menu.is_open():
 		menu.menu.close()
 		_frame(main, {})
@@ -59,56 +74,57 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	entry.store = kept_store
 	if FileAccess.file_exists(CHOICE_FILE):
 		DirAccess.remove_absolute(CHOICE_FILE)
-	return verdict
 
 
-## Opens the menu, chooses the fixture pack and then `default` with the controls.
-static func judge_switch(runner: AcceptanceRunner, step_id: String, menu: DevMenuWiring,
-		measurements: Dictionary) -> Array:
-	var main: Node = runner.main
+## Opens the menu and chooses the fixture pack with the controls.
+static func _choose_pack(base: AcceptanceDrawnBase, menu: DevMenuWiring) -> String:
+	var main: Node = base.runner.main
 	_frame(main, {})
 	_tap(main)
 	if not menu.is_open() or menu.menu.model.place != DevMenuPlaces.MINE:
-		return [AcceptanceReport.RESULT_FAIL, "a tap after the flight did not open the menu in the mine"]
+		return "a tap after the flight did not open the menu in the mine"
 	var model: DevMenuModel = menu.menu.model
 	var section: int = _skin_section(model.spec)
 	if section == -1:
-		return [AcceptanceReport.RESULT_FAIL, "no section of dev_menu.json holds the Skin row"]
+		return "no section of dev_menu.json holds the Skin row"
 	var down: Dictionary = {"right_stick": Vector2(0.0, -1.0)}
 	if not _press_until(main, down, func() -> bool: return model.selected == DevMenuRows.section_row(section)):
-		return [AcceptanceReport.RESULT_FAIL, "the stick never reached the %s section" % model.spec.sections[section]["label"]]
+		return "the stick never reached the %s section" % model.spec.sections[section]["label"]
 	_press(main, {"buttons": {A: true}})
 	if not _press_until(main, down, func() -> bool: return model.kind() == DevMenuSpec.KIND_SKIN):
-		return [AcceptanceReport.RESULT_FAIL, "the stick never reached the Skin row"]
+		return "the stick never reached the Skin row"
 	var listed: Array[String] = []
 	for pack: Dictionary in model.values.skin.packs:
 		listed.append(str(pack["id"]))
-	measurements["menu_skin_list"] = ",".join(listed)
-	var verdict: Array = _choose(main, model, SkinFromStorage.PACK_ID, Vector2(1.0, 0.0))
-	if verdict[0] != AcceptanceReport.RESULT_PASS:
-		return verdict
+	base.measured["menu_skin_list"] = ",".join(listed)
+	var problem: String = _choose(main, model, SkinFromStorage.PACK_ID, Vector2(1.0, 0.0))
+	if problem != "":
+		return problem
 	if Skins.texture(SkinFromStorage.SLOT) == null:
-		return [AcceptanceReport.RESULT_FAIL, "the pack's %s texture did not load" % SkinFromStorage.SLOT]
+		return "the pack's %s texture did not load" % SkinFromStorage.SLOT
 	var row: String = model.value_text(DevMenuSpec.KIND_SKIN)
-	measurements["menu_skin_row"] = row
-	if not row.contains(model.spec.skin_in_use_text):
-		return [AcceptanceReport.RESULT_FAIL, "the chosen pack's row reads \"%s\", not in use" % row]
-	measurements["screenshot"] = SkinFromStorage._shot(runner, "%s_pack.png" % step_id)
-	verdict = _choose(main, model, Skins.DEFAULT_ID, Vector2(-1.0, 0.0))
-	if verdict[0] != AcceptanceReport.RESULT_PASS:
-		return verdict
+	base.measured["menu_skin_row"] = row
+	return "" if row.contains(model.spec.skin_in_use_text) else "the chosen pack's row reads \"%s\", not in use" % row
+
+
+static func _back_to_default(base: AcceptanceDrawnBase, menu: DevMenuWiring) -> String:
+	var main: Node = base.runner.main
+	var problem: String = _choose(main, menu.menu.model, Skins.DEFAULT_ID, Vector2(-1.0, 0.0))
+	if problem != "":
+		return problem
 	_tap(main)
 	if menu.is_open():
-		return [AcceptanceReport.RESULT_FAIL, "the closing tap left the menu open"]
-	return [AcceptanceReport.RESULT_PASS, "listed %s; chose %s and back to default from the menu; screenshot: %s" % [
-		listed, SkinFromStorage.PACK_ID, measurements["screenshot"]]]
+		return "the closing tap left the menu open"
+	base.summary = "listed %s; chose %s and back to default from the menu; screenshot: %s" % [
+		base.measured["menu_skin_list"], SkinFromStorage.PACK_ID, base.measured["screenshot"]]
+	return ""
 
 
 ## Steps the Skin row by `stick` to pack `id` and confirms it; it must then come into use.
-static func _choose(main: Node, model: DevMenuModel, id: String, stick: Vector2) -> Array:
+static func _choose(main: Node, model: DevMenuModel, id: String, stick: Vector2) -> String:
 	if not _press_until(main, {"right_stick": stick},
 			func() -> bool: return model.values.skin.current().get("id", "") == id):
-		return [AcceptanceReport.RESULT_FAIL, "the Skin row never showed %s" % id]
+		return "the Skin row never showed %s" % id
 	_press(main, {"buttons": {A: true}})
 	for i: int in MAX_LOAD_FRAMES:
 		if Skins.active_id() == id:
@@ -117,8 +133,8 @@ static func _choose(main: Node, model: DevMenuModel, id: String, stick: Vector2)
 		_frame(main, {})
 	_frame(main, {})  # The row's note follows a frame later.
 	if Skins.active_id() != id:
-		return [AcceptanceReport.RESULT_FAIL, "choosing %s left %s in use" % [id, Skins.active_id()]]
-	return [AcceptanceReport.RESULT_PASS, ""]
+		return "choosing %s left %s in use" % [id, Skins.active_id()]
+	return ""
 
 
 ## The index of the section listing the Skin row, or -1.

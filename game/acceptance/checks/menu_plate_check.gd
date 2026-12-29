@@ -23,7 +23,6 @@ extends RefCounted
 ## kept in scratch files and the starting preset is put back.
 
 const CHECK: String = "menu_plate"
-const HubRoomCheck := preload("res://acceptance/checks/hub_room_check.gd")
 const MenuAtBase := preload("res://acceptance/checks/menu_at_base_check.gd")
 const PROFILE_FILE: String = "user://meltdown_acceptance_menu_plate_profile.json"
 const FITTING_FILE: String = "user://meltdown_acceptance_menu_plate_fitting.json"
@@ -31,72 +30,89 @@ const A: String = "right_button_lower"
 const PRESETS: Array[int] = [1, 2, 3, 4]
 
 
+## The nodes drawn over everything, with their layers, and the head's, room's and screens' poses before the menu opened.
+var _layers_before: Dictionary[GeometryInstance3D, int] = {}
+var _poses_before: Array[Transform3D] = []
+
+
 static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+## In steps with drawn frames between, so the picture has its words (#3232).
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
 	var main: Node = runner.main
 	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
-	var hub: HubWiring = main.get("hub") as HubWiring
 	var comfort: ComfortWiring = main.get("comfort") as ComfortWiring
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	if menu == null or hub == null or comfort == null or level_start == null or level_start.run == null:
-		return [AcceptanceReport.RESULT_FAIL, "the scene has no dev menu, hub, comfort or run"]
-	_remove_scratch()
-	level_start.run.store = ProfileStore.new(PROFILE_FILE)
-	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
-	var kept_preset: int = comfort.number
-	var verdict: Array = HubRoomCheck.judge_open_room(main, hub, measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS and (hub.stations == null or hub.room == null):
-		verdict = [AcceptanceReport.RESULT_FAIL, "the hub opened without its room and stations"]
+	if menu != null and comfort != null:
+		frames.on_end(_put_back.bind(main, menu, comfort.number))
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin_lost(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
+	if base.problem == "" and (menu == null or comfort == null):
+		base.problem = "the scene has no dev menu or comfort"
+	var check: RefCounted = new()
+	frames.results[CHECK + "_work"] = check  # A Callable of a RefCounted does not keep it.
+	var steps: Array[Callable] = [base.lose_run, base.arrive]
 	for preset: int in PRESETS:
-		if verdict[0] != AcceptanceReport.RESULT_PASS:
-			break
-		main.call("set_comfort_preset", preset)
-		MenuAtBase.frame(main, {})
-		verdict = judge_preset(runner, step.id, menu, hub, preset, measurements)
+		var open: Callable = check._open.bind(base, preset)
+		if preset == PRESETS[0]:
+			steps.append_array(AcceptancePicture.show_and_take(base, CHECK, "%s_base.png" % step.id, "screenshot_menu_plate", open))
+		else:
+			steps.append(open)
+		steps.append(check._close.bind(base, preset))
+	base.run(frames, steps)
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+static func _put_back(main: Node, menu: DevMenuWiring, preset: int) -> void:
 	if menu.is_open():
 		menu.menu.close()
-	main.call("set_comfort_preset", kept_preset)
+	main.call("set_comfort_preset", preset)
 	MenuAtBase.frame(main, {})
-	hub.close()
-	_remove_scratch()
-	if verdict[0] != AcceptanceReport.RESULT_PASS:
-		return verdict
-	return [AcceptanceReport.RESULT_PASS, "at presets %s the plate stood clear of the stations, %s" %
-		[PRESETS, measurements.get("menu_plate_%d" % PRESETS[-1], "")]]
 
 
-## With the hub open in its room: opens the menu at the base, measures it, closes it.
-static func judge_preset(runner: AcceptanceRunner, step_id: String, menu: DevMenuWiring, hub: HubWiring,
-		preset: int, measurements: Dictionary) -> Array:
-	var main: Node = runner.main
-	var top: Node = DevMenuCover.top_of(menu.menu)
-	var layers_before: Dictionary[GeometryInstance3D, int] = _over_layers(top, menu.menu)
-	var poses_before: Array[Transform3D] = _poses(menu.menu, hub)
+## With the hub open in its room: opens the menu's first section at the base on `preset`.
+func _open(base: AcceptanceDrawnBase, preset: int) -> String:
+	var main: Node = base.runner.main
+	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
+	if base.hub.stations == null or base.hub.room == null:
+		return "the hub opened without its room and stations"
+	main.call("set_comfort_preset", preset)
+	MenuAtBase.frame(main, {})
+	_layers_before = _over_layers(DevMenuCover.top_of(menu.menu), menu.menu)
+	_poses_before = _poses(menu.menu, base.hub)
 	MenuAtBase.tap(main)
 	if not menu.is_open() or menu.menu.model.place != DevMenuPlaces.BASE:
-		return [AcceptanceReport.RESULT_FAIL, "preset %d: a tap at the base did not open the menu there" % preset]
+		return "preset %d: a tap at the base did not open the menu there" % preset
 	MenuAtBase.frame(main, {"buttons": {A: true}})  # The first row is the Comfort section, the tallest list.
 	MenuAtBase.frame(main, {})
-	var problem: String = _look_problem(menu.menu, hub, top)
-	measurements["menu_plate_%d" % preset] = problem if problem != "" else _summary(menu.menu)
-	if preset == PRESETS[0]:
-		measurements["screenshot_menu_plate"] = _screenshot(runner, step_id)
+	return ""
+
+
+## Measures the open menu, closes it and sees that everything is as it was.
+func _close(base: AcceptanceDrawnBase, preset: int) -> String:
+	var main: Node = base.runner.main
+	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
+	var problem: String = _look_problem(menu.menu, base.hub, DevMenuCover.top_of(menu.menu))
+	base.measured["menu_plate_%d" % preset] = problem if problem != "" else _summary(menu.menu)
 	MenuAtBase.tap(main)
 	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, "preset %d: %s" % [preset, problem]]
+		return "preset %d: %s" % [preset, problem]
 	if menu.is_open():
-		return [AcceptanceReport.RESULT_FAIL, "preset %d: the second tap left the menu open" % preset]
-	for node: GeometryInstance3D in layers_before:
-		if is_instance_valid(node) and node.layers != layers_before[node]:
-			return [AcceptanceReport.RESULT_FAIL, "preset %d: %s did not get its layers back" % [preset, node.name]]
-	if _poses(menu.menu, hub) != poses_before:
-		return [AcceptanceReport.RESULT_FAIL, "preset %d: opening and closing the menu moved the head, room or a screen" % preset]
-	return [AcceptanceReport.RESULT_PASS, ""]
+		return "preset %d: the second tap left the menu open" % preset
+	for node: GeometryInstance3D in _layers_before:
+		if is_instance_valid(node) and node.layers != _layers_before[node]:
+			return "preset %d: %s did not get its layers back" % [preset, node.name]
+	if _poses(menu.menu, base.hub) != _poses_before:
+		return "preset %d: opening and closing the menu moved the head, room or a screen" % preset
+	base.summary = "at presets %s the plate stood clear of the stations, %s" % [PRESETS, base.measured["menu_plate_%d" % preset]]
+	return ""
 
 
 ## Why the open menu at the base does not stand clear and read; "" when it does.
@@ -153,15 +169,3 @@ static func _poses(menu: DevMenu, hub: HubWiring) -> Array[Transform3D]:
 	for id: String in hub.stations.ids:
 		poses.append(HubScreenMeasure.in_space_of(hub.stations.front(id), rig))
 	return poses
-
-
-## Draws the frame and saves it; returns the path, or why there is none.
-static func _screenshot(runner: AcceptanceRunner, step_id: String) -> String:
-	return AcceptancePicture.note(runner, CHECK, "%s_base.png" % step_id)
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		for each: String in [path, SafeFileWrite.temp_path(path)]:
-			if FileAccess.file_exists(each):
-				DirAccess.remove_absolute(each)
