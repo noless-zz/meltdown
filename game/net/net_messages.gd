@@ -18,7 +18,8 @@ extends RefCounted
 ##   secondary fire. More flags: bit 0 the headlight switch, bit 1 the wide
 ##   turn; the other bits must be 0.
 ## - tick: type, tick u32, ship count u8, then each ship's applied input in
-##   ship order, laid out as above. The host sends every player one after each
+##   ship order, laid out as above, then for each ship a u8: how many ticks its
+##   newest input waited (#3162). The host sends every player one after each
 ##   step in place of one input per ship (#2350, MP-7), so the per-message
 ##   overhead is paid once a tick, not once a ship.
 ## - state_hash: type, tick u32, hash s64.
@@ -67,11 +68,12 @@ extends RefCounted
 ## (#3152, `NetEscapeMessages`).
 ## Protocol 30 changed no layout: a team's level has at least the robots it has with
 ## one ship less (#3159), and an older build would fly another level.
+## Protocol 31 added to the tick message how long each ship's inputs wait (#3162).
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 30
+const PROTOCOL_VERSION: int = 31
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
@@ -89,6 +91,9 @@ const MORE_FLAGS_OFFSET: int = INPUT_HEADER_SIZE + 1
 const INPUT_AIM_SIZE: int = INPUT_SIZE + NetInputWire.AIM_BYTES
 ## A tick message's type, tick and ship count, before the inputs.
 const TICK_HEADER_SIZE: int = 6
+## What each ship adds to it after the inputs: how long its newest one waited.
+const TICK_WAIT_SIZE: int = 1
+const MAX_WAIT: int = 0xFF
 const STATE_HASH_SIZE: int = 13
 const MAX_TICK: int = 0xFFFFFFFF
 const MAX_SHIP_INDEX: int = 255
@@ -150,13 +155,15 @@ static func encode_input(tick: int, ship: int, input: ShipInput) -> PackedByteAr
 	return bytes
 
 
-## Every ship's applied input for `tick`, in ship order (#2350). Empty array
-## if the tick, the count or any input does not fit.
-static func encode_tick(tick: int, inputs: Array[ShipInput]) -> PackedByteArray:
-	if tick < 0 or tick > MAX_TICK or inputs.is_empty() or inputs.size() > MAX_SHIP_INDEX + 1:
+## Every ship's applied input for `tick`, in ship order (#2350), and the ticks each
+## ship's newest input waited (`waits`, #3162). Empty array if the tick, a count or
+## any input does not fit.
+static func encode_tick(tick: int, inputs: Array[ShipInput], waits: Array[int]) -> PackedByteArray:
+	if tick < 0 or tick > MAX_TICK or inputs.is_empty() or inputs.size() > MAX_SHIP_INDEX + 1 \
+			or waits.size() != inputs.size():
 		return PackedByteArray()
 	var sizes: Array[int] = []
-	var total: int = TICK_HEADER_SIZE
+	var total: int = TICK_HEADER_SIZE + inputs.size() * TICK_WAIT_SIZE
 	for input: ShipInput in inputs:
 		var size: int = NetInputWire.size_of(input)
 		if size < 0:
@@ -172,6 +179,9 @@ static func encode_tick(tick: int, inputs: Array[ShipInput]) -> PackedByteArray:
 	for index: int in inputs.size():
 		NetInputWire.write(bytes, offset, inputs[index])
 		offset += sizes[index]
+	for wait: int in waits:
+		bytes.encode_u8(offset, clampi(wait, 0, MAX_WAIT))
+		offset += TICK_WAIT_SIZE
 	return bytes
 
 
@@ -256,10 +266,13 @@ static func _decode_tick(bytes: PackedByteArray) -> Dictionary:
 			return _error("tick ship %d: %s" % [index, read["error"]])
 		inputs.append(read["input"])
 		offset += int(read["size"])
-	var size_error: String = _size_error("tick", bytes.size(), offset)
+	var size_error: String = _size_error("tick", bytes.size(), offset + count * TICK_WAIT_SIZE)
 	if not size_error.is_empty():
 		return _error(size_error)
-	return {"type": TYPE_TICK, "tick": bytes.decode_u32(1), "inputs": inputs}
+	var waits: Array[int] = []
+	for index: int in count:
+		waits.append(bytes.decode_u8(offset + index * TICK_WAIT_SIZE))
+	return {"type": TYPE_TICK, "tick": bytes.decode_u32(1), "inputs": inputs, "waits": waits}
 
 
 static func _decode_state_hash(bytes: PackedByteArray) -> Dictionary:

@@ -97,8 +97,9 @@ func test_the_history_covers_the_longest_silence_and_no_more() -> String:
 func test_repeats_of_ticks_already_flown_change_nothing() -> String:
 	var client: NetClient = NetClient.new(Sim.new(3005, 2))
 	var idle: Array[ShipInput] = [ShipInput.new(), ShipInput.new()]
+	var waits: Array[int] = [0, 0]
 	for tick: int in NetHost.HASH_INTERVAL:
-		NetClientInbox.receive(client, NetMessages.encode_tick(tick, idle))
+		NetClientInbox.receive(client, NetMessages.encode_tick(tick, idle, waits))
 	client.lockstep.step_ready()
 	var state_hash: int = client.sim.state_hash()
 	var hash_message: PackedByteArray = NetMessages.encode_state_hash(client.sim.tick, state_hash)
@@ -106,7 +107,7 @@ func test_repeats_of_ticks_already_flown_change_nothing() -> String:
 	for repeat: int in 2:
 		NetClientInbox.receive(client, hash_message)
 		NetClientInbox.receive(client, NetSessionMessages.encode_ship_lost(5, 1))
-		NetClientInbox.receive(client, NetMessages.encode_tick(5, idle))
+		NetClientInbox.receive(client, NetMessages.encode_tick(5, idle, waits))
 	if client.lockstep.step_ready() != 0 or client.sim.state_hash() != state_hash or client.error != "":
 		return "the repeats moved the game: '%s'" % client.error
 	if client.hash_checks != 1 or not client.desyncs.is_empty():
@@ -141,7 +142,7 @@ func test_single_ticks_do_not_put_the_request_off_and_short_stops_are_forgotten(
 func test_a_state_older_than_the_game_is_left_alone() -> String:
 	var client: NetClient = NetClient.new(Sim.new(3005, 1))
 	var old_state: PackedByteArray = NetSessionMessages.encode_state(0, SimWire.encode(client.sim))
-	NetClientInbox.receive(client, NetMessages.encode_tick(0, [ShipInput.new()] as Array[ShipInput]))
+	NetClientInbox.receive(client, NetMessages.encode_tick(0, [ShipInput.new()] as Array[ShipInput], [0] as Array[int]))
 	client.lockstep.step_ready()
 	client.resync.awaiting = true
 	NetClientInbox.receive(client, old_state)

@@ -44,6 +44,20 @@ func test_missing_ships_are_named_fly_idle_and_a_cleared_ship_loses_its_inputs()
 	return ""
 
 
+func test_a_wait_is_how_far_the_newest_input_is_ahead() -> String:
+	var table: NetInputTable = NetInputTable.new(3)
+	for tick: int in range(4, 10):
+		table.put(tick, 0, _input(1.0))
+	table.put(4, 1, _input(1.0))
+	if table.waits(4) != [5, 0, 0]:
+		return "with inputs up to 9, up to 4 and none the waits at 4 were %s" % [table.waits(4)]
+	table.take(4)
+	if table.waits(7) != [2, 0, 0]:
+		return "at 7 they were %s" % [table.waits(7)]
+	table.clear_ship(0)
+	return "" if table.waits(7) == [0, 0, 0] else "a cleared ship's inputs still wait: %s" % [table.waits(7)]
+
+
 func test_losses_come_back_once_for_their_tick() -> String:
 	var table: NetInputTable = NetInputTable.new(4)
 	table.lose(9, 3)

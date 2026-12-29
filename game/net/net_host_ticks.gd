@@ -3,7 +3,7 @@ extends RefCounted
 
 ## How a `NetHost` steps its sim in lockstep with its players' inputs (MP-2): which
 ## ticks are due, whom it waits for (#2928), which ships are lost first (#2303), and
-## what every player is sent after a step (#2350). It keeps nothing itself; the
+## what every player is sent after a step (#2350, #3162). It keeps nothing itself; the
 ## inputs, the players and the sim are the host's.
 
 
@@ -29,7 +29,7 @@ static func step_ready(host: NetHost) -> int:
 		stepped += 1
 		host.quiet.stepped(missing)
 		# One message per tick to each player, every ship's input in it (#2350).
-		host.send_all(applied, NetMessages.encode_tick(applied, inputs))
+		host.send_all(applied, NetMessages.encode_tick(applied, inputs, host.pending.waits(applied)))
 		if host.sim.tick % NetHost.HASH_INTERVAL == 0:
 			host.send_all(host.sim.tick, NetMessages.encode_state_hash(host.sim.tick, host.sim.state_hash()))
 	return stepped
