@@ -57,11 +57,13 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
 	runner.setup(main, suites, null)
+	var words: PictureWordsStood = PictureWordsStood.new(runner)
 	var frames: int = 0
 	while not runner.finished and frames < FRAME_LIMIT:
 		runner.process_frame()
+		words.frame_ended()
 		frames += 1
-	var problem: String = ""
+	var problem: String = words.problem(3)
 	if not runner.finished or runner.exit_code != AcceptanceRunner.EXIT_PASS:
 		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
 	else:

@@ -19,11 +19,12 @@ extends RefCounted
 ## yaw and pitch and span the same angle as on preset 1 (fixed to the
 ## cockpit, the same place everywhere), and show the low state exactly when
 ## its value is under the console look data's threshold (#1685). Then each
-## preset is shown full and then low (`FULL`, `LOW`), each must draw what its
-## shape draws for that value, and each is photographed:
-## `<step id>_preset<n>_full.png` and `_low.png` under `m6/`. The core's frame
-## is shown again after. The preset in force before is put back; the
-## simulation never notices (ARC-3; the step's `final_hash`).
+## preset is shown full and then low (`FULL`, `LOW`), and each must draw what its
+## shape draws for that value. The core's frame is shown again after. The preset
+## in force before is put back; the simulation never notices (ARC-3; the step's
+## `final_hash`). Before all that each preset is photographed full and low
+## (`AcceptanceCockpitPictures`, #3248): `<step id>_preset<n>_full.png` and
+## `_low.png` under `m6/`.
 
 const CHECK: String = "console_gauges"
 const SHOT_FOLDER: String = "m6"
@@ -41,6 +42,27 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var views: Array[Dictionary] = []
+	for number: int in range(1, ComfortPresetFiles.PATHS.size() + 1):
+		for shown: Vector3 in [FULL, LOW]:
+			views.append({"file": _file(step, _view(number, shown)), "preset": number,
+				"gauges": ShipGauges.of(shown.x, shown.y, shown.z)})
+	AcceptanceCockpitPictures.start(CHECK, SHOT_FOLDER, views, runner, frames)
+
+
+static func _view(number: int, shown: Vector3) -> String:
+	return "preset%d_%s" % [number, "full" if shown == FULL else "low"]
+
+
+static func _file(step: AcceptanceStep, view: String) -> String:
+	return "%s_%s.png" % [step.id, view]
+
+
 static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
 	if not runner.flown():
 		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
@@ -51,13 +73,13 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 		return [AcceptanceReport.RESULT_FAIL, "the scene has no cockpit frame or no session"]
 	return judge_presets(comfort.cockpit_frame, session, measurements,
 		func(number: int) -> void: main.call("set_comfort_preset", number), comfort.number,
-		func(file: String) -> String: return _shot(runner, "%s_%s.png" % [step.id, file]))
+		func(file: String) -> String: return AcceptanceCockpitPictures.noted(CHECK, runner, _file(step, file)))
 
 
 ## The verdict for the console of `frame` after a flight of `session`:
 ## `set_preset` builds preset n on `frame`, `before` is put back at the end,
-## and `shoot` takes a file name ("preset3_low") and returns the screenshot's
-## path or why none was taken.
+## and `shoot` takes a view ("preset3_low") and says what came of its picture,
+## already taken: the path or why there is none.
 static func judge_presets(frame: CockpitFrame, session: LocalSession, measurements: Dictionary,
 		set_preset: Callable, before: int, shoot: Callable) -> Array:
 	var flown: ConsoleGauges = ConsoleGauges.of_frame(frame)
@@ -91,7 +113,7 @@ static func judge_presets(frame: CockpitFrame, session: LocalSession, measuremen
 		if problem == "" and found != "":
 			problem = "preset %d: %s" % [number, found]
 		for shown: Vector3 in [FULL, LOW]:
-			var name: String = "preset%d_%s" % [number, "full" if shown == FULL else "low"]
+			var name: String = _view(number, shown)
 			ConsoleGauges.feed(frame, ShipGauges.of(shown.x, shown.y, shown.z), 0.0)
 			found = _drawn_problem(console, shown)
 			if problem == "" and found != "":
@@ -167,7 +189,3 @@ static func _for_gauge(console: ConsoleGauges, gauge: String) -> CockpitInstrume
 		if instrument.gauge == gauge:
 			return instrument
 	return null
-
-
-static func _shot(runner: AcceptanceRunner, file: String) -> String:
-	return AcceptancePicture.note(runner, SHOT_FOLDER, file, true)

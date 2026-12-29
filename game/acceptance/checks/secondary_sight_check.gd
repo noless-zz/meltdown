@@ -6,16 +6,19 @@ extends RefCounted
 ## guns turned to the side by look-aim.
 ##
 ## The scene's own frames (`CombatWiring.update`) must have shown the sight on
-## the nose while the ring stood to the side; that is photographed first. Then on
+## the nose while the ring stood to the side. Then on
 ## each of the four presets, with the guns back on the nose, both must stand
 ## there, the sight where `SecondarySightLine` says the shot strikes; and when
 ## the guns turn again the ring must move and the sight must not. The guns are
 ## turned on the session's copy of the ship, which is put back: the simulation
 ## never notices (`final_hash`).
-## Pictures under `m6/`: `<step id>_preset<n>.png` and `<step id>_look_aim_side.png`.
+## Before that the pictures are taken (`AcceptanceCockpitPictures`, #3248), under `m6/`:
+## `<step id>_look_aim_side.png`, as the flight left the sights, and `<step id>_preset<n>.png`,
+## with both on the nose. Those are a second pair, so the flown one is judged untouched.
 
 const CHECK: String = "secondary_sight"
-const BARS_CHECK: String = "res://acceptance/checks/canopy_bars_check.gd"
+const SHOT_FOLDER: String = "m6"
+const SIDE: String = "look_aim_side"
 ## How far the guns are turned to the right, degrees, as the replay leaves them.
 const SIDE_DEG: float = 15.0
 const TOLERANCE_DEG: float = 0.1
@@ -23,6 +26,54 @@ const TOLERANCE_DEG: float = 0.1
 
 static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
+
+
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var gauges: ShipGauges = AcceptanceCockpitPictures.flown_gauges(runner)
+	var session: LocalSession = runner.main.get("session") as LocalSession
+	var combat: CombatWiring = runner.main.get("combat") as CombatWiring
+	var flown: CombatSights = combat.sights if combat != null else null
+	if session == null or flown == null or flown.secondary_sight == null:
+		return  # The judge says what is missing.
+	var ahead: CombatSights = CombatSights.new()
+	var in_sight: Array[bool] = [flown.aim_reticle.visible, flown.secondary_sight.visible]
+	var views: Array[Dictionary] = [{"file": _file(step, SIDE), "gauges": gauges}]
+	for number: int in range(1, ComfortPresetFiles.PATHS.size() + 1):
+		views.append({"file": _file(step, "preset%d" % number), "preset": number, "gauges": gauges,
+			"also": _show_ahead.bind(ahead, flown, session)})
+	AcceptanceCockpitPictures.start(CHECK, SHOT_FOLDER, views, runner, frames, _put_back.bind(ahead, flown, in_sight))
+
+
+static func _file(step: AcceptanceStep, view: String) -> String:
+	return "%s_%s.png" % [step.id, view]
+
+
+## Shows the pair `ahead` in place of the `flown` one, with the guns on the nose.
+static func _show_ahead(ahead: CombatSights, flown: CombatSights, session: LocalSession) -> void:
+	if ahead.aim_reticle == null:
+		ahead.attach(flown.aim_reticle.get_parent() as Node3D)
+	flown.aim_reticle.visible = false
+	flown.secondary_sight.visible = false
+	var ship: ShipState = session.current_ship()
+	var gun: Vector3 = ship.gun_direction
+	ship.gun_direction = LookAim.NOSE
+	ahead.feed(session, ComfortWiring.interpolated_pose(session.previous_ship(), ship, session.interpolation_fraction))
+	ship.gun_direction = gun
+
+
+static func _put_back(ahead: CombatSights, flown: CombatSights, in_sight: Array[bool]) -> void:
+	if not is_instance_valid(ahead.aim_reticle):
+		return
+	ahead.aim_reticle.free()
+	ahead.secondary_sight.free()
+	ahead.aim_reticle = null
+	ahead.secondary_sight = null
+	flown.aim_reticle.visible = in_sight[0]
+	flown.secondary_sight.visible = in_sight[1]
 
 
 static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
@@ -34,10 +85,9 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	var combat: CombatWiring = main.get("combat") as CombatWiring
 	if comfort == null or session == null or combat == null or combat.sights.secondary_sight == null:
 		return [AcceptanceReport.RESULT_FAIL, "the scene has no session or no sight for the secondaries"]
-	var bars: GDScript = load(BARS_CHECK)
 	return judge_presets(combat.sights, session, measurements,
 		func(number: int) -> void: main.call("set_comfort_preset", number), comfort.number,
-		func(file: String) -> String: return str(bars.call("_shot", runner, "%s_%s.png" % [step.id, file])))
+		func(file: String) -> String: return AcceptanceCockpitPictures.noted(CHECK, runner, _file(step, file)))
 
 
 ## The verdict for `sights` after a flight of `session`; the callables as in
@@ -49,7 +99,7 @@ static func judge_presets(sights: CombatSights, session: LocalSession, measureme
 	var ship: ShipState = session.current_ship()
 	var gun: Vector3 = ship.gun_direction
 	var pose: Transform3D = ComfortWiring.interpolated_pose(session.previous_ship(), ship, session.interpolation_fraction)
-	var shots: Array[String] = [str(shoot.call("look_aim_side"))]
+	var shots: Array[String] = [str(shoot.call(SIDE))]
 	var problem: String = place_problem(sights, session, pose, SIDE_DEG)
 	if problem != "":
 		problem = "in flight: %s" % problem
