@@ -187,8 +187,9 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 	session.fly_hosted(coop)
 	if coop_run != null:
 		coop_run.begin_level()  # The handoff above read the shaft; this level's end starts fresh (#2413).
-	print("%s %s seed %d for %d players" % [LOG_PREFIX, "hosting" if launched == null else "joined",
-		level_seed, header.ship_count])
+	coop.client.resync.level_source = level_terms().source  # Named when out of step (#3028).
+	print("%s %s level %s for %d players, drop stream %d" % [LOG_PREFIX, "hosting" if launched == null else
+		"joined", level_terms().source, header.ship_count, header.run_seed])
 	return ""
 
 

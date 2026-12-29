@@ -196,11 +196,17 @@ func test_an_unanswered_request_is_not_repeated_and_every_difference_counts_once
 	return "" if resync.should_ask(desyncs, 910 + NetResync.QUIET_TICKS, SEED) else "never asked again"
 
 
-func test_the_log_line_names_the_tick_both_hashes_and_the_seed() -> String:
-	var line: String = NetResync.line({"tick": 180, "host_hash": -12345, "client_hash": 67890}, 2931)
-	for part: String in ["tick 180", "-12345", "67890", "seed 2931"]:
+## The level's source and the drop stream, each under its own name (#3028).
+func test_the_log_line_names_the_tick_both_hashes_the_level_and_the_drops() -> String:
+	var source: String = "seed:2931:depth=2:robots=1.3"
+	var line: String = NetResync.line({"tick": 180, "host_hash": -12345, "client_hash": 67890}, source, 77)
+	for part: String in ["tick 180", "-12345", "67890", "level " + source, "drop stream 77"]:
 		if not line.contains(part):
 			return "'%s' does not say %s" % [line, part]
+	if NetResync.source_in(line) != source:
+		return "'%s' reads back as level %s" % [line, NetResync.source_in(line)]
+	if NetResync.source_in(NetResync.line({"tick": 1, "host_hash": 1, "client_hash": 2}, "", 77)) != "":
+		return "a line with no source reads back as one"
 	return "" if not line.contains("\n") else "the line is more than one"
 
 
@@ -215,7 +221,9 @@ func test_each_difference_is_logged_once_also_one_that_is_not_asked_about() -> S
 	resync.should_ask(desyncs, 120, SEED)
 	resync.should_ask(desyncs, 121, SEED)
 	OS.remove_logger(printed)
-	var wanted: Array[String] = [NetResync.line(desyncs[0], SEED), NetResync.line(desyncs[1], SEED)]
+	var wanted: Array[String] = [NetResync.line(desyncs[0], "", SEED), NetResync.line(desyncs[1], "", SEED)]
+	if resync.last_line != wanted[1]:
+		return "the last line kept is '%s'" % resync.last_line
 	return "" if printed.lines == wanted else "the log has %s, not %s" % [printed.lines, wanted]
 
 
