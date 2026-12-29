@@ -12,8 +12,8 @@ extends RefCounted
 ## flies a level must leave its page open and say why (#3113). The menu button, the
 ## stick and A choose the row, which no row that flies alone may stand beside
 ## (#3002: Level, Restart level, Flight test); the armed row must say that this leaves the team
-## (one screenshot), and the second press must open the base with the reason and
-## Rejoin on the Co-op station, the solo run as it was, no loss recorded, and the
+## (one screenshot), and the second press must open the base with the reason, that
+## nothing was banked (#3208) and Rejoin on the Co-op station, the solo run as it was, no loss recorded, and the
 ## host flying on with the pilot marked as dropped. No profile or fitting is
 ## written over the player's. Screenshots are skipped on a headless display.
 
@@ -106,6 +106,8 @@ static func _leave(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCo
 	measurements["station"] = rows.map(func(row: Dictionary) -> String: return str(row["text"]))
 	if not str(rows[0]["text"]).contains(RunAbandon.LEFT_REASON) or rows[1].get("action", "") != CoopStationRows.REJOIN:
 		return "the Co-op station shows %s" % [measurements["station"]]
+	if str(rows[0]["text"]) != says(hub, CoopStationRows.ENDED_EARLY):
+		return "the level was not banked, and the station says \"%s\"" % rows[0]["text"]
 	if _solo(level_start.run) != solo:
 		return "the solo run was %s and is %s" % [solo, _solo(level_start.run)]
 	var tick: int = pair.host.coop.host.sim.tick
@@ -140,6 +142,11 @@ static func _checklist_refuses(main: Node, measurements: Dictionary) -> String:
 	if stayed and shown.contains(reason):
 		return ""
 	return "checklist step %s left the page %s, without \"%s\"" % [steps[index].id, "open" if stayed else "pinned", reason]
+
+
+## The Co-op station's words of the key `words` for a pilot who left the team (#3208).
+static func says(hub: HubWiring, words: String) -> String:
+	return str(hub.coop.rows_maker.labels[words]).replace("{reason}", RunAbandon.LEFT_REASON)
 
 
 ## What must not change in the solo run waiting at the base.

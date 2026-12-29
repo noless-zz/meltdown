@@ -37,6 +37,11 @@ const READY: String = "ready"
 const FRIENDLY_FIRE: String = "friendly_fire"
 const LAUNCH: String = "launch"
 const LEAVE: String = "leave"
+## The words for a co-op game that ended early (`CoopHomeWords`, #3208): the level
+## was not banked, what the team brought out is kept, or it never started.
+const ENDED_EARLY: String = "ended_early"
+const ENDED_KEPT: String = "ended_kept"
+const NOT_STARTED: String = "not_started"
 ## A colour pad key's row carries the key after KEY; a player's mute toggle
 ## their lobby id after MUTE.
 const KEY: String = "key:"
@@ -64,10 +69,11 @@ func _init(path: String = LABELS_PATH) -> void:
 ## `joining` names the game asked for while JOINING, and `join_problem` why
 ## it could not be joined or ended. `rejoin_seconds` above 0 offers Rejoin
 ## with that much time left (#2393); `rejoin_gone` says why the offer went (#2963).
+## `ended` is why the last game ended early, told in the words `ended_words`.
 func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, lobby: CoopLobby = null,
 		hosting: bool = false, room_code: String = "", muted: Dictionary = {}, no_server: bool = false,
 		joining: String = "", join_problem: String = "", ended: String = "",
-		rejoin_seconds: int = 0, rejoin_gone: String = "") -> Array[Dictionary]:
+		rejoin_seconds: int = 0, rejoin_gone: String = "", ended_words: String = ENDED_EARLY) -> Array[Dictionary]:
 	match screen:
 		MENU:
 			var menu: Array[Dictionary] = _menu(lan)
@@ -77,7 +83,7 @@ func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, 
 			if rejoin_gone != "":
 				menu.push_front(_row("rejoin_gone", "", false, {"reason": rejoin_gone}))
 			if ended != "":
-				menu.push_front(_row("ended_early", "", false, {"reason": ended}))
+				menu.push_front(_row(ended_words, "", false, {"reason": ended}))
 			return menu
 		TYPING:
 			return _typing(pad if pad != null else CoopCodePad.new())

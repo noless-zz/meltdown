@@ -62,6 +62,8 @@ var rejoin_gone: String = ""
 ## Why the last co-op level ended early, shown at the top of the first screen
 ## until the pilot does something else here (MP-8); empty otherwise.
 var ended: String = ""
+## Which of the station's words tell it (`CoopHomeWords`, #3208).
+var ended_words: String = CoopStationRows.ENDED_EARLY
 ## Set when the network changed what the station shows (`poll`); the caller
 ## redraws and clears it. A press is drawn by the press itself.
 var changed: bool = false
@@ -108,7 +110,7 @@ func rows() -> Array[Dictionary]:
 	var local_only: bool = server_address == "" or (hosting and relay == null)
 	var left: int = ceili(rejoin.seconds_left(_seconds)) if rejoin != null else 0
 	return rows_maker.rows(_screen, heard, pad, lobby, hosting, room_code, muted, local_only, joining,
-		join_problem, ended, left, rejoin_gone)
+		join_problem, ended, left, rejoin_gone, ended_words)
 
 
 ## The tiles under the rows (#2702, `CoopStationTiles`): the lobby's slots and
@@ -172,9 +174,10 @@ func poll(seconds: float) -> void:
 		changed = true
 
 
-## Shows why the last co-op level ended early (MP-8) on the first screen.
-func show_ended(reason: String) -> void:
+## Shows why the last co-op level ended early (MP-8) on the first screen, in `words`.
+func show_ended(reason: String, words: String = CoopStationRows.ENDED_EARLY) -> void:
 	ended = reason
+	ended_words = words
 	changed = true
 
 
