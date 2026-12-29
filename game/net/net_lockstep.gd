@@ -16,6 +16,9 @@ var last_applied: Array[ShipInput] = []
 ## Called with no arguments after each tick `sim` steps.
 var after_step: Callable = Callable()
 
+## Per tick message since `take_waits`: its tick, and how many ticks the newest input
+## of this player waited then.
+var _waits: Array[Vector2i] = []
 ## Inputs per tick as relayed by the host, and the ships it lost (#2303).
 var _relayed: NetInputTable = null
 
@@ -38,6 +41,20 @@ func store_tick(message: Dictionary) -> String:
 	for ship: int in inputs.size():
 		_relayed.put(tick, ship, inputs[ship])
 	return ""
+
+
+## The host says this player's newest input waited `ticks` when it stepped `tick` (#3162).
+func hear_wait(tick: int, ticks: int) -> void:
+	_waits.append(Vector2i(tick, ticks))
+	if _waits.size() > NetHost.MAX_INPUT_LEAD:
+		_waits.pop_front()  # Nobody takes them, as in a client without a `LeadKeeper`.
+
+
+## What `hear_wait` was told since the last call, oldest first.
+func take_waits() -> Array[Vector2i]:
+	var waits: Array[Vector2i] = _waits
+	_waits = []
+	return waits
 
 
 ## The host lost `ship` at `tick`: its hull goes to zero before that tick steps.

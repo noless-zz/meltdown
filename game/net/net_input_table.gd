@@ -10,12 +10,16 @@ var ship_count: int = 0
 
 ## Tick to one input per ship, null until it arrives.
 var _ticks: Dictionary[int, Array] = {}
+## Per ship the newest tick with an input, -1 for none.
+var _newest: Array[int] = []
 ## Tick to the ships lost just before it.
 var _losses: Dictionary[int, Array] = {}
 
 
 func _init(ships: int) -> void:
 	ship_count = ships
+	_newest.resize(ships)
+	_newest.fill(-1)
 
 
 ## Keeps `input` for `ship` at `tick`; the first one for a slot wins.
@@ -26,6 +30,7 @@ func put(tick: int, ship: int, input: ShipInput) -> void:
 		_ticks[tick] = slots
 	if _ticks[tick][ship] == null:
 		_ticks[tick][ship] = input
+		_newest[ship] = maxi(_newest[ship], tick)
 
 
 ## The ships without input for `tick`, in ship order.
@@ -42,6 +47,15 @@ func is_complete(tick: int) -> bool:
 	return _ticks.has(tick) and not _ticks[tick].has(null)
 
 
+## How many ticks the newest input of each ship waits when `tick` is stepped; 0 for
+## a ship whose input is only just in time, or missing (#3162).
+func waits(tick: int) -> Array[int]:
+	var ticks: Array[int] = []
+	for newest: int in _newest:
+		ticks.append(maxi(newest - tick, 0))
+	return ticks
+
+
 ## Removes and returns the inputs for `tick`, an idle input in each empty slot;
 ## empty when nothing came for it.
 func take(tick: int) -> Array[ShipInput]:
@@ -56,6 +70,7 @@ func take(tick: int) -> Array[ShipInput]:
 func clear_ship(ship: int) -> void:
 	for tick: int in _ticks:
 		_ticks[tick][ship] = null
+	_newest[ship] = -1
 
 
 ## Forgets what the state at `tick` already holds: inputs of the ticks before it,

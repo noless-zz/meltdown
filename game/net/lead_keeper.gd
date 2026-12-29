@@ -11,11 +11,14 @@ extends RefCounted
 ## then wait at the host, so the pilot can be flown a little slower, at `pace`,
 ## until that wait is used up, and the agreed game never notices.
 ##
-## The host does not say how long an input waited. What is known is the least a
-## round trip took: the answer to the hello, and the quickest answer to an input.
-## A connection that has become slower looks like a lead too long. Slowing down
-## then only slows the game, and the lead comes back; that is seen, and the lead
-## is left alone for a while (`_needed`).
+## With every tick the host says how long this pilot's newest input waited
+## (`NetLockstep.take_waits`, #3162). Only that is ever taken: on a connection that
+## has become slower the lead is longer too, but nothing waits, and it stays.
+##
+## An answer is about an input flown a round trip ago. What an input flown now will
+## wait differs by the ticks flown more or fewer than one per 60 Hz tick since
+## then. So each answer is kept as a slack, the wait of an input flown in step
+## with the 60 Hz ticks, which stays true while the lead comes down.
 ##
 ## Counts in the 60 Hz ticks of `HostedCoop.tick` and reads no clock (ARC-1).
 
@@ -26,60 +29,36 @@ const EASE: float = 0.04
 ## Slower by this for each tick still to take, down to the last at `LAST`.
 const PER_TICK: float = 0.05
 const LAST: float = 0.1
-## Ticks over a round trip the lead is brought down to, and from which it is.
-const TARGET_OVER: int = 1
-const START_OVER: int = 2
-## A lead this far over is plain after `FEW` answers. Less may be jitter, and
-## takes `MANY`.
-const PLAIN_OVER: int = 8
+## Ticks an input is left waiting, and the wait from which it is brought down.
+const KEPT: int = 1
+const TOO_LONG: int = 3
+## A wait this long is plain after `FEW` answers. Less may be jitter, and takes `MANY`.
+const PLAIN: int = 9
 const FEW: int = 10
 const MANY: int = 45
 ## Ticks flown before the game starts, over a round trip.
 const WAIT_OVER: int = 2
-## How long a lead that came back is left alone, at first and at most; doubled
-## each time.
-const LEAVE_TICKS: int = 600
-const LEAVE_MOST: int = 9600
-## In a cut the host flies ticks without this player, and its answers to those say
-## nothing of a round trip. So a quicker one counts once this many ticks have
-## passed without a cut, and after a cut none does for as long.
-const SURE_TICKS: int = 60
 ## Fractions of a tick added up land a hair short of a whole one.
 const EPSILON: float = 1.0e-6
 
-## The least ticks a round trip took so far; -1 before the host's welcome.
+## Ticks from the hello to the host's welcome; -1 before it.
 var round_trip: int = -1
 ## Local ticks to fly per 60 Hz tick from now to the next.
 var pace: float = 1.0
 ## How far the next local tick is due: 0 just after one was, 1 when the next is.
 var flight: float = 0.0
-## Times a lead was brought down, and times it came back because it was needed.
+## Times a lead was brought down.
 var lowered: int = 0
-var came_back: int = 0
 
 var _now: int = 0
 var _hello_ticks: int = 0
-## When each own input not yet agreed was flown, by its tick.
+## When each own input the host has not answered was flown, by its tick.
 var _flown_at: Dictionary[int, int] = {}
-var _agreed: int = 0
-## The lead at the latest ticks in which the agreed game moved, newest last.
-var _leads: Array[int] = []
-var _cut_until: int = 0
-## A quicker round trip than `round_trip`, and when it was first seen; 0 for none.
-var _quicker: int = 0
-var _quicker_at: int = 0
-## The lead being brought down: its size, the ticks to take, and the time and
-## local tick it began at. `_take` is 0 when none is.
-var _take: int = 0
-var _from_lead: int = 0
-var _from_now: int = 0
-var _from_local: int = 0
-var _taken: int = 0
-## When to look whether the lead stayed down; -1 when there is nothing to see.
-var _look_at: int = -1
-var _needed: int = 0
-var _needed_until: int = 0
-var _leave: int = LEAVE_TICKS
+## The slack in the latest answers, newest last.
+var _slacks: Array[int] = []
+## A lead is being brought down, and the least slack known since it began.
+var _lowering: bool = false
+var _slack: int = 0
 
 
 ## One 60 Hz tick has passed and the network was handled. True when a local tick is due.
@@ -94,9 +73,9 @@ func pass_tick(client: NetClient) -> bool:
 			_hello_ticks += 1 if client.greeted else 0
 			return due
 		round_trip = maxi(_hello_ticks, 1)
-	_read(client)
-	_settle(client.prediction.local_tick)
-	_ease(_wanted_pace(client.prediction.local_tick))
+	for answer: Vector2i in client.lockstep.take_waits():
+		_read(answer.x + answer.y, answer.y)
+	pace = maxf(_wanted_pace(client.prediction.local_tick - _now), pace - EASE)
 	return due
 
 
@@ -120,99 +99,30 @@ func flew(tick: int) -> void:
 	_flown_at[tick] = _now
 
 
-func _read(client: NetClient) -> void:
-	var agreed: int = client.sim.tick
-	if agreed == _agreed:
+## The input for `newest`, the host's latest from this pilot, waited `wait` ticks.
+## Tells nothing new when an answer before was about the same input: it came earlier
+## than this wait began, as when the pilot had to stand still.
+func _read(newest: int, wait: int) -> void:
+	if not _flown_at.has(newest):
 		return
-	var newest: int = agreed - 1
-	if not _flown_at.has(newest) and not _flown_at.is_empty():
-		_cut_until = _now + SURE_TICKS
-		_forget()
-	elif _flown_at.has(newest) and _now >= _cut_until:
-		_time_trip(maxi(_now - _flown_at[newest], 1))
+	var slack: int = wait - (newest - _flown_at[newest])
 	for tick: int in _flown_at.keys():
-		if tick < agreed:
+		if tick <= newest:
 			_flown_at.erase(tick)
-	_agreed = agreed
-	_leads.append(client.prediction.local_tick - agreed)
-	if _leads.size() > MANY:
-		_leads.pop_front()
+	_slack = mini(_slack, slack)
+	_slacks.append(slack)
+	if _slacks.size() > MANY:
+		_slacks.pop_front()
 
 
-func _time_trip(ticks: int) -> void:
-	if ticks < round_trip and (_quicker == 0 or ticks < _quicker):
-		_quicker_at = _now if _quicker == 0 else _quicker_at
-		_quicker = ticks
-	if _quicker > 0 and _now - _quicker_at >= SURE_TICKS:
-		round_trip = _quicker
-		_quicker = 0
-
-
-## Nothing known of the lead holds any more.
-func _forget() -> void:
-	_quicker = 0
-	_leads.clear()
-	_take = 0
-	_look_at = -1
-
-
-## Once the ticks are taken, waits until the host's answers show it, and then
-## looks whether the lead stayed down.
-func _settle(local: int) -> void:
-	if _take > 0:
-		# Ticks the agreed game was too late for are not taken by the pace alone,
-		# but shorten the lead as well.
-		_taken = (_now - _from_now) - (local - _from_local)
-		if _taken >= _take:
-			_take = 0
-			_look_at = _now + _from_lead
-			_leads.clear()
-		return
-	if _look_at < 0:
-		return
-	if _now < _look_at:
-		_leads.clear()
-		return
-	if _leads.size() < FEW:
-		return
-	_look_at = -1
-	var lead: int = _least(FEW)
-	# More than before means the agreed game stood still again: that is a new lead.
-	if lead > _from_lead + START_OVER or lead * 2 <= _from_lead * 2 - _taken:
-		return
-	came_back += 1
-	_needed = lead
-	_needed_until = _now + _leave
-	_leave = mini(_leave * 2, LEAVE_MOST)
-
-
-func _wanted_pace(local: int) -> float:
-	if _take == 0 and _look_at < 0:
-		var least: int = round_trip
-		if _now < _needed_until:
-			least = maxi(least, _needed)
-		if _least(FEW) > least + PLAIN_OVER:
-			_lower(_least(FEW), least, local)
-		elif _least(MANY) > least + START_OVER:
-			_lower(_least(MANY), least, local)
-	if _take == 0:
-		return 1.0
-	return clampf(1.0 - (_take - _taken) * PER_TICK, SLOWEST, 1.0 - LAST)
-
-
-func _lower(lead: int, least: int, local: int) -> void:
-	lowered += 1
-	_take = lead - least - TARGET_OVER
-	_taken = 0
-	_from_lead = lead
-	_from_now = _now
-	_from_local = local
-
-
-## The smallest of the last `count` leads, or 0 while there are fewer.
-func _least(count: int) -> int:
-	return _leads.slice(-count).min() if _leads.size() >= count else 0
-
-
-func _ease(wanted: float) -> void:
-	pace = maxf(wanted, pace - EASE)
+## `ahead` is how many ticks more than 60 Hz ticks were flown.
+func _wanted_pace(ahead: int) -> float:
+	if not _lowering:
+		for answers: int in [FEW, MANY]:
+			if not _lowering and _slacks.size() >= answers:
+				_slack = _slacks.slice(-answers).min()
+				_lowering = _slack + ahead >= (PLAIN if answers == FEW else TOO_LONG)
+		lowered += 1 if _lowering else 0
+	var spare: int = _slack + ahead - KEPT
+	_lowering = _lowering and spare > 0
+	return clampf(1.0 - spare * PER_TICK, SLOWEST, 1.0 - LAST) if _lowering else 1.0

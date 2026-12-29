@@ -12,6 +12,8 @@ const LONGEST_WAIT_SECONDS: float = 20.0
 const SHORT_WAIT_SECONDS: float = 4.0
 const SETTLED_SECONDS: float = 3.0
 const WATCHED_SECONDS: float = 3.0
+## Longer than a lead given up by mistake took to show: it was tried after 10 s.
+const SLOWER_SECONDS: int = 15
 const CUT_MSEC: int = 3000
 const FROZEN_SECONDS: float = 2.0
 ## Criterion 3: metres a tick beyond the flight itself, here even for a frame.
@@ -58,26 +60,62 @@ func test_a_ship_that_waits_for_the_others_is_drawn_still() -> String:
 	return problem
 
 
-## A connection that got slower needs its longer lead: slowing down for it slows the
-## game for all, and must not go on.
-func test_a_slower_connection_keeps_the_lead_it_needs() -> String:
+## A connection that got slower needs its longer lead. The game waits once for the
+## longer way, and is never held up again by a pilot who gives up that lead (#3162).
+func test_a_slower_connection_holds_the_game_up_only_once() -> String:
+	for change: Array[int] in [[5, 75], [75, 150]] as Array[Array]:
+		var flight: CoopLeadFlight = CoopLeadFlight.new()
+		var problem: String = _changed(flight, change[0], change[1])
+		flight.fly(SETTLED_SECONDS)
+		var held: int = 0
+		for second: int in SLOWER_SECONDS:
+			held += _held_ticks(flight, 1.0)
+		if problem == "" and held > 0:
+			problem = "the game was held up for %d ticks after it had settled" % held
+		if problem == "" and flight.games[1].lead.lowered > 0:
+			problem = "the joiner gave up a lead of which nothing waited"
+		problem = problem if problem != "" else flight.problems()
+		flight.stop()
+		if problem != "":
+			return "from %d to %d ms: %s" % [change[0], change[1], problem]
+	return ""
+
+
+## The other way the inputs come sooner than they are used, so the lead follows.
+func test_a_faster_connection_brings_the_lead_down() -> String:
 	var flight: CoopLeadFlight = CoopLeadFlight.new()
-	var problem: String = flight.open(2, 5)
-	if problem == "":
-		problem = flight.join()
+	var problem: String = _changed(flight, 150, 75)
 	flight.fly(SETTLED_SECONDS)
-	var from: int = flight.games[0].host.sim.tick
-	for link: NetLink in [flight.games[0].host.link, flight.games[1].client.link]:
-		link.latency_msec = 150
-	flight.fly(20.0)
-	var flown: int = flight.games[0].host.sim.tick - from
-	# 18 ticks for the longer way, and as many each time it is tried.
-	if problem == "" and flown < 20 * 60 - 80:
-		problem = "the game flew %d ticks in 20 s" % flown
-	if problem == "" and flight.games[1].lead.came_back == 0:
-		problem = "the joiner never saw that its lead was needed"
+	var most: int = 2 * 75 * 60 / 1000 + LEAD_OVER
+	if problem == "" and (flight.lead(1) > most or flight.games[1].lead.lowered != 1):
+		problem = "the joiner is %d ticks ahead, at most %d are needed; brought down %d times" % [
+			flight.lead(1), most, flight.games[1].lead.lowered]
 	flight.stop()
 	return problem
+
+
+## A lead that comes down after a freeze takes only ticks that wait: the game is not
+## held up by it, not on a connection that swings, nor when it becomes slower meanwhile.
+func test_bringing_a_lead_down_never_holds_the_game_up() -> String:
+	# One way before and after the change, and how much each packet may take longer.
+	for case: Array[int] in [[75, 75, 40], [75, 150, 0]] as Array[Array]:
+		var flight: CoopLeadFlight = CoopLeadFlight.new()
+		var problem: String = _changed(flight, case[0], case[0], case[2])
+		flight.host_frozen = FROZEN_SECONDS
+		flight.fly(FROZEN_SECONDS + 1.0)
+		for link: NetLink in [flight.games[0].host.link, flight.games[1].client.link]:
+			link.latency_msec = case[1]
+		var held: int = _held_ticks(flight, 1.0 + SETTLED_SECONDS)
+		if problem == "" and held > 0:
+			problem = "the game was held up for %d ticks" % held
+		var lowered: Array = flight.games.map(func(game: HostedCoop) -> int: return game.lead.lowered)
+		if problem == "" and lowered != [0, 1]:
+			problem = "the leads came down %s times, not once for the joiner alone" % [lowered]
+		problem = problem if problem != "" else flight.problems()
+		flight.stop()
+		if problem != "":
+			return "%s ms: %s" % [case, problem]
+	return ""
 
 
 ## Criterion 4. Before #3095 the host stalled 127 ticks of this and the joiner 30, most
@@ -97,6 +135,25 @@ func test_a_lossy_connection_stalls_no_more_ticks_than_before() -> String:
 	print("  150 ms, 2%% loss, a minute: %s ticks stalled" % [stalls])
 	flight.stop()
 	return problem
+
+
+## A game of two in even flight at `from_msec` one way, whose connection has just gone to `to_msec`.
+static func _changed(flight: CoopLeadFlight, from_msec: int, to_msec: int,
+		jitter_msec: int = 0) -> String:
+	var problem: String = flight.open(2, from_msec, 0.0, jitter_msec)
+	if problem == "":
+		problem = flight.join()
+	flight.fly(SETTLED_SECONDS)
+	for link: NetLink in [flight.games[0].host.link, flight.games[1].client.link]:
+		link.latency_msec = to_msec
+	return problem
+
+
+## How many ticks fewer than 60 a second the agreed game flies in the next `seconds`.
+static func _held_ticks(flight: CoopLeadFlight, seconds: float) -> int:
+	var from: int = flight.games[0].host.sim.tick
+	flight.fly(seconds)
+	return roundi(seconds * 60.0) - (flight.games[0].host.sim.tick - from)
 
 
 ## `judge` on a game of three at each latency, right after its agreed game has started. The
