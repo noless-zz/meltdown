@@ -21,6 +21,10 @@ var speakers: VoiceSpeakers = null
 var frames_sent: int = 0
 ## Ship -> frames heard from it and handed to the speakers.
 var heard: Dictionary[int, int] = {}
+## What the log says of the microphone, for this game.
+var mic_log: VoiceMicLog = VoiceMicLog.new()
+## Steady seconds; tests pass their own clock.
+var clock: Callable = Callable(ClickHold, "steady_seconds")
 ## Ship -> where its voice was placed last, in the world's space.
 var places: Dictionary[int, Vector3] = {}
 
@@ -113,17 +117,37 @@ func _send_own_voice() -> void:
 	if _was_talking and not talking and permission != null:
 		permission.released()
 	_was_talking = talking
-	if capture == null or not capture.available:
+	if capture == null:
 		return
+	if _microphone_runs(talking):
+		capture.keep_on()
+		capture.talking = talking
+		for frame: Array in capture.take_frames():
+			if _coop.client.speak(frame[1]):
+				frames_sent += 1
+	mic_log.read(talking, capture.encoded, _why_silent(), float(clock.call()))
+
+
+## Whether the microphone plays into the encoder; starts it once it is allowed.
+func _microphone_runs(talking: bool) -> bool:
+	if not capture.available:
+		return false
 	if _microphone.stream == null:
 		if permission == null or not permission.allows(talking):
-			return
+			return false
 		_microphone.stream = AudioStreamMicrophone.new()
 		capture.start(_microphone)
-	capture.talking = talking
-	for frame: Array in capture.take_frames():
-		if _coop.client.speak(frame[1]):
-			frames_sent += 1
+		mic_log.started()
+	return true
+
+
+## Why no frame may come, for the log.
+func _why_silent() -> String:
+	if not capture.available:
+		return "this build has no voice"
+	if _microphone.stream == null:
+		return "microphone permission: %s" % (permission.state if permission != null else "unknown")
+	return "the microphone runs, but nothing reaches the encoder"
 
 
 func _switch_to(coop: HostedCoop) -> void:
@@ -133,7 +157,10 @@ func _switch_to(coop: HostedCoop) -> void:
 	if _microphone != null:
 		_microphone.queue_free()
 		_microphone = null
+	if capture != null:
+		capture.stop()
 	capture = null
+	mic_log = VoiceMicLog.new()
 	heard.clear()
 	places.clear()
 	_coop = coop

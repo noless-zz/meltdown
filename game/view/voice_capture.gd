@@ -7,6 +7,9 @@ extends RefCounted
 ## themself; `take_frames` drains what it has encoded. While `talking` is off
 ## the encoded audio is thrown away, so nothing is sent.
 ##
+## Every game has its own capture and all share the one bus, so `start` takes the
+## bus over from the last encoder and `stop` gives it back (#3270).
+##
 ## Without the TwoVoIP extension `available` is false and no frames are made.
 
 const ENCODER_CLASS: String = "AudioEffectOpusChunked"
@@ -20,6 +23,10 @@ var available: bool = ClassDB.class_exists(ENCODER_CLASS)
 var talking: bool = false
 ## The encoder; tests push audio into it directly.
 var encoder: Object = null
+## Frames encoded while talking, whether or not the connection took them.
+var encoded: int = 0
+## `(on: bool)`: switches the microphone itself on; tests set their own.
+var input_switch: Callable = AudioServer.set_input_device_active
 
 var _sequence: int = 0
 
@@ -31,8 +38,8 @@ func _init() -> void:
 		encoder.call("set_opusoptimizeforvoice", true)
 
 
-## Puts the encoder on a muted bus and starts `microphone`, an
-## `AudioStreamPlayer` whose stream is an `AudioStreamMicrophone`, on it.
+## Puts the encoder on the muted bus, as its only effect, and starts `microphone`,
+## an `AudioStreamPlayer` whose stream is an `AudioStreamMicrophone`, on it.
 func start(microphone: AudioStreamPlayer) -> void:
 	if not available:
 		return
@@ -42,9 +49,32 @@ func start(microphone: AudioStreamPlayer) -> void:
 		bus = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(bus, BUS_NAME)
 		AudioServer.set_bus_mute(bus, true)
-		AudioServer.add_bus_effect(bus, encoder)
+	while AudioServer.get_bus_effect_count(bus) > 0:
+		AudioServer.remove_bus_effect(bus, 0)
+	AudioServer.add_bus_effect(bus, encoder)
 	microphone.bus = BUS_NAME
 	microphone.play()
+
+
+## Takes the encoder off the bus, so that it is let go with this capture.
+func stop() -> void:
+	var bus: int = AudioServer.get_bus_index(BUS_NAME)
+	if bus < 0:
+		return
+	for index: int in range(AudioServer.get_bus_effect_count(bus) - 1, -1, -1):
+		if AudioServer.get_bus_effect(bus, index) == encoder:
+			AudioServer.remove_bus_effect(bus, index)
+
+
+## Keeps the microphone itself on; call every frame once started. The engine has
+## one switch for all microphone players and does not count them: a remark or a
+## checklist note that ends, or the last level's player being freed, switches it
+## off for this one too, some frames later. This player then repeats the last
+## moment it heard for ever and still counts as playing, so the switch is set
+## again rather than asked about. It does nothing while the microphone is on.
+func keep_on() -> void:
+	if available:
+		input_switch.call(true)
 
 
 ## Every frame encoded since the last call, as `[sequence, opus]` pairs, while
@@ -56,6 +86,7 @@ func take_frames() -> Array[Array]:
 	while encoder.call("chunk_available"):
 		if talking:
 			frames.append([_sequence, encoder.call("read_opus_packet", PackedByteArray())])
+			encoded += 1
 			_sequence = (_sequence + 1) % VoiceMessages.SEQUENCE_RANGE
 		encoder.call("drop_chunk")
 	return frames
