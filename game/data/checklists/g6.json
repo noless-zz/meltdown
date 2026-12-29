@@ -189,6 +189,12 @@
 					"action": {"tunnel": true}
 				},
 				{
+					"id": "engine_nozzle",
+					"do": "Craft the Coldfire Nozzle (it needs Vectored Thrusters) and fit it as the ship's engine; launch and fly without the afterburner.",
+					"look_for": "Clearly faster than with no engine part, and still easy to steer in a tunnel and round a corner. If you are short of components, mark it TBD.",
+					"action": {"station": "craft"}
+				},
+				{
 					"id": "remark",
 					"do": "In a run, hold both stick clicks, speak and push the sticks, let go; three times.",
 					"look_for": "A red dot shows low on the left while it records. The ship does not jerk or follow the sticks until it ends, the map and the labels do not toggle, no part slots; one click of a stick still does its own job.",
@@ -247,8 +253,8 @@
 				},
 				{
 					"id": "weapon_effects",
-					"do": "Fire each gun at walls and robots, and kill one close.",
-					"look_for": "Each shot known half-way with eyes closed; wall, robot and ship hits differ; a close blast never fills the view."
+					"do": "Fire each gun at walls and robots, a Drift Mortar crafted at the base among them, and kill one close.",
+					"look_for": "Each shot known half-way with eyes closed; wall, robot and ship hits differ; a close blast never fills the view. The Drift Mortar is worth its slow shell."
 				},
 				{
 					"id": "secondary_pickup_fire",
@@ -354,8 +360,8 @@
 				},
 				{
 					"id": "return_to_base",
-					"do": "In a run, choose Return to base from the menu.",
-					"look_for": "It counts as a lost ship."
+					"do": "In a run, choose Return to base from the menu. Another time lose the ship: on SHIP DESTROYED tap the menu, look in Comfort, close it.",
+					"look_for": "The first counts as a lost ship. On the dark screen the menu shows and works; flying alone it has no Return to base, a press goes home."
 				}
 			]
 		},
