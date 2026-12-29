@@ -37,9 +37,11 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
 	runner.setup(main, suites, null)
+	var words: PictureWordsStood = PictureWordsStood.new(runner)
 	var frames: int = 0
 	while not runner.finished and frames < TreeStep.FRAME_LIMIT * 4:
 		runner.process_frame()
+		words.frame_ended()
 		frames += 1
 	var problem: String = ""
 	var hub: HubWiring = main.get("hub") as HubWiring
@@ -59,6 +61,8 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 	for path: String in [Check.PROFILE_FILE, Check.FITTING_FILE]:
 		if FileAccess.file_exists(path):
 			problem = "the step left %s behind" % path
+	if problem == "":
+		problem = words.problem(2)
 	for path: String in runner.report_paths:
 		DirAccess.remove_absolute(path)
 	if runner.main != null:

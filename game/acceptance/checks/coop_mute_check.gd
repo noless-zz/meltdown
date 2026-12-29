@@ -31,41 +31,34 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	if level_start == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	var pair: AcceptanceCoopRunPair = AcceptanceCoopRunPair.new()
-	var problem: String = pair.start(step.run_seed)
-	if problem == "":
-		STATION_CHECK._remove_scratch()
-		level_start.run.store = ProfileStore.new(STATION_CHECK.PROFILE_FILE)
-		level_start.run.ship.fittings = FittingStore.new(STATION_CHECK.FITTING_FILE)
-		(main.get("destroyed") as DestroyedWiring).reset()
-		level_start.coop_flown = pair.bot
-		level_start.source = pair.bot.level_path()
-		main.set("session", pair.bot_session)
-		problem = _mute(runner, step.id, pair, measurements)
-		(main.get("dev_menu") as DevMenuWiring).menu.close()
-		STATION_CHECK._remove_scratch()
-	level_start.coop_flown = null
-	pair.stop()
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+## In steps with drawn frames between, so the picture has its words (#3232).
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var seat: AcceptanceCoopSeat = AcceptanceCoopSeat.take(CHECK, runner, frames, STATION_CHECK.PROFILE_FILE,
+		STATION_CHECK.FITTING_FILE)
+	var steps: Array[Callable] = AcceptancePicture.show_and_take(seat.base, SHIP_CHECK.SHOT_FOLDER, "%s_coop_mute.png" % step.id,
+		"screenshot_muted", seat.in_game(_mute.bind(seat, step.run_seed)))
+	steps.append(seat.in_game(_mute_and_back.bind(seat)))
+	seat.base.run(frames, steps)
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## The host is heard, and the first press mutes him.
+static func _mute(seat: AcceptanceCoopSeat, run_seed: int) -> String:
+	var problem: String = seat.sit(run_seed)
 	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, problem]
-	return [AcceptanceReport.RESULT_PASS, "the host was muted from the menu and is heard again: %s" % measurements["heard"]]
-
-
-static func _mute(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCoopRunPair,
-		measurements: Dictionary) -> String:
-	var main: Node = runner.main
+		return problem
+	var main: Node = seat.main
 	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
-	var heard: Dictionary = {}
-	measurements["heard"] = heard
-	heard["before"] = _talk(main, pair)
-	if heard["before"] <= 0:
+	var before: int = _talk(main, seat.pair)
+	seat.base.measured["heard"] = {"before": before}
+	if before <= 0:
 		return "the scene does not hear the host before the mute"
 	MENU_CHECK.tap(main)
 	if not menu.is_open():
@@ -73,21 +66,37 @@ static func _mute(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCoo
 	var model: DevMenuModel = menu.menu.model
 	var rows: Array = MENU_CHECK.shown_kinds(model).filter(func(kind: String) -> bool:
 		return DevMenuSpecTeam.ship_of(kind) >= 0)
-	measurements["mute_rows"] = rows
+	seat.base.measured["mute_rows"] = rows
 	if rows != [ROW] or not _to_row(main, model):
 		return "the menu's Mute rows are %s" % [rows]
-	for muted: bool in [true, false]:
-		LEAVE_CHECK._press(main, {"buttons": {MENU_CHECK.A: true}})
-		var reads: String = DevMenu.row_text(model, model.selected, false)
-		if not menu.is_open() or reads != ("Unmute Pilot 1" if muted else "Mute Pilot 1"):
-			return "the press left the row reading \"%s\"" % reads
-		if muted:
-			measurements["screenshot_muted"] = SHIP_CHECK._screenshot(runner, step_id, "coop_mute")
-		var got: int = _talk(main, pair)
-		heard["muted" if muted else "after"] = got
-		if got < 0 or (got > 0) == muted:
-			return "with the row reading \"%s\" the scene heard %d frames" % [reads, got]
+	return _press_row(main, "Unmute Pilot 1")
+
+
+## He is not heard until the second press.
+static func _mute_and_back(seat: AcceptanceCoopSeat) -> String:
+	var heard: Dictionary = seat.base.measured["heard"]
+	var got: int = _talk(seat.main, seat.pair)
+	heard["muted"] = got
+	if got != 0:
+		return "with the row reading \"Unmute Pilot 1\" the scene heard %d frames" % got
+	var problem: String = _press_row(seat.main, "Mute Pilot 1")
+	if problem != "":
+		return problem
+	got = _talk(seat.main, seat.pair)
+	heard["after"] = got
+	if got <= 0:
+		return "with the row reading \"Mute Pilot 1\" the scene heard %d frames" % got
+	(seat.main.get("dev_menu") as DevMenuWiring).menu.close()
+	seat.base.summary = "the host was muted from the menu and is heard again: %s" % heard
 	return ""
+
+
+## Presses A on the row chosen, which must then read `wanted`.
+static func _press_row(main: Node, wanted: String) -> String:
+	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
+	LEAVE_CHECK._press(main, {"buttons": {MENU_CHECK.A: true}})
+	var reads: String = DevMenu.row_text(menu.menu.model, menu.menu.model.selected, false)
+	return "" if menu.is_open() and reads == wanted else "the press left the row reading \"%s\"" % reads
 
 
 ## The host talks until `SPOKEN` of its frames reached the scene's client; how many of

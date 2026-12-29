@@ -32,51 +32,40 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	var pair: AcceptanceCoopRunPair = AcceptanceCoopRunPair.new()
-	var problem: String = pair.start(step.run_seed)
-	if problem == "":
-		STATION_CHECK._remove_scratch()
-		level_start.run.store = ProfileStore.new(STATION_CHECK.PROFILE_FILE)
-		level_start.run.ship.fittings = FittingStore.new(STATION_CHECK.FITTING_FILE)
-		problem = _leave(runner, step.id, pair, measurements)
-		STATION_CHECK._remove_scratch()
-	if hub.coop != null:
-		hub.coop.offer_rejoin(null)
-	if hub.is_open():
-		hub.close()
-	level_start.coop_flown = null
-	pair.stop()
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+## In steps with drawn frames between, so the picture has its words (#3232).
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var seat: AcceptanceCoopSeat = AcceptanceCoopSeat.take(CHECK, runner, frames, STATION_CHECK.PROFILE_FILE,
+		STATION_CHECK.FITTING_FILE)
+	var steps: Array[Callable] = AcceptancePicture.show_and_take(seat.base, SHIP_CHECK.SHOT_FOLDER, "%s_coop_leave.png" % step.id,
+		"screenshot_asked", seat.in_game(_ask.bind(seat, step.run_seed)))
+	steps.append(seat.in_game(_go_home.bind(seat)))
+	seat.base.run(frames, steps)
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## The first press on the row, in the level.
+static func _ask(seat: AcceptanceCoopSeat, run_seed: int) -> String:
+	var problem: String = seat.sit(run_seed)
 	if problem != "":
-		return [AcceptanceReport.RESULT_FAIL, problem]
-	return [AcceptanceReport.RESULT_PASS, "the joiner left from the menu, is offered Rejoin and the solo run is as it was"]
-
-
-static func _leave(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCoopRunPair,
-		measurements: Dictionary) -> String:
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
+		return problem
+	var main: Node = seat.main
+	var pair: AcceptanceCoopRunPair = seat.pair
 	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
 	for flight: CoopFlight in [pair.host, pair.bot]:
 		flight.coop.client.heads.source = func() -> Vector3: return Vector3.FORWARD
 	if not pair._until(func() -> bool: return pair.host.coop.others.dropped() == [false] \
 			and pair.host.coop.client.heads.directions.has(1)):
 		return "the host never heard the joiner's head"
-	(main.get("destroyed") as DestroyedWiring).reset()
-	level_start.coop_flown = pair.bot
-	level_start.source = pair.bot.level_path()
-	main.set("session", pair.bot_session)
-	CoopRunStats.follow(level_start)  # The team's run counts as started (#2997); leaving it must count no loss.
-	var solo: String = _solo(level_start.run)
-	var refused: String = _checklist_refuses(main, measurements)
+	CoopRunStats.follow(seat.level_start)  # The team's run counts as started (#2997); leaving it must count no loss.
+	seat.kept["solo"] = _solo(seat.level_start.run)
+	var refused: String = _checklist_refuses(main, seat.base.measured)
 	if refused != "":
 		return refused
 	MENU_CHECK.tap(main)
@@ -84,15 +73,23 @@ static func _leave(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCo
 		return "the menu shows no Return to base in the co-op level"
 	var listed: Array = menu.menu.model.rows.rows().map(func(row: int) -> String:
 		return "back" if row < 0 else str(menu.menu.model.spec.entries[row]["kind"]))
-	measurements["mine_rows"] = listed
+	seat.base.measured["mine_rows"] = listed
 	if listed != ["back", DevMenuSpec.KIND_RETURN]:
 		return "the Mine section lists %s in the co-op level" % [listed]
 	_press(main, {"buttons": {MENU_CHECK.A: true}})
-	var asked: String = menu.menu.model.return_text("")
-	measurements["asked"] = asked
-	measurements["screenshot_asked"] = SHIP_CHECK._screenshot(runner, step_id, "coop_leave")
-	if not menu.is_open() or asked != menu.menu.model.spec.confirm_leave_team_text:
-		return "the first press asked \"%s\"" % asked
+	seat.base.measured["asked"] = menu.menu.model.return_text("")
+	return ""
+
+
+## Judges what the row asks; the second press must bring the pilot home.
+static func _go_home(seat: AcceptanceCoopSeat) -> String:
+	var main: Node = seat.main
+	var pair: AcceptanceCoopRunPair = seat.pair
+	var hub: HubWiring = seat.base.hub
+	var run: RunWiring = seat.level_start.run
+	var problem: String = asked_problem(seat)
+	if problem != "":
+		return problem
 	_press(main, {"buttons": {MENU_CHECK.A: true}})
 	var until: int = Time.get_ticks_msec() + HOME_MSEC
 	while not hub.is_open() and Time.get_ticks_msec() < until:
@@ -100,21 +97,32 @@ static func _leave(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCo
 		pair.tick()
 		OS.delay_msec(1)
 	pair.bot = null  # The base closed its game.
-	if not hub.is_open() or level_start.coop_flown != null:
+	if not hub.is_open() or seat.level_start.coop_flown != null:
 		return "the second press did not bring the pilot home"
 	var rows: Array[Dictionary] = hub.coop.rows()
-	measurements["station"] = rows.map(func(row: Dictionary) -> String: return str(row["text"]))
+	var station: Array = rows.map(func(row: Dictionary) -> String: return str(row["text"]))
+	seat.base.measured["station"] = station
 	if not str(rows[0]["text"]).contains(RunAbandon.LEFT_REASON) or rows[1].get("action", "") != CoopStationRows.REJOIN:
-		return "the Co-op station shows %s" % [measurements["station"]]
+		return "the Co-op station shows %s" % [station]
 	if str(rows[0]["text"]) != says(hub, CoopStationRows.ENDED_EARLY):
 		return "the level was not banked, and the station says \"%s\"" % rows[0]["text"]
-	if _solo(level_start.run) != solo:
-		return "the solo run was %s and is %s" % [solo, _solo(level_start.run)]
+	if _solo(run) != seat.kept["solo"]:
+		return "the solo run was %s and is %s" % [seat.kept["solo"], _solo(run)]
 	var tick: int = pair.host.coop.host.sim.tick
 	if not pair._until(func() -> bool: return pair.host.coop.others.dropped() == [true] \
 			and pair.host.coop.host.sim.tick > tick + 60):
 		return "the host did not fly on with the pilot marked as gone"
+	seat.base.summary = "the joiner left from the menu, is offered Rejoin and the solo run is as it was"
 	return ""
+
+
+## What is wrong with the open menu's armed row, which must say that this leaves the team, or "".
+static func asked_problem(seat: AcceptanceCoopSeat) -> String:
+	var menu: DevMenuWiring = seat.main.get("dev_menu") as DevMenuWiring
+	var asked: String = seat.base.measured["asked"]
+	if menu.is_open() and asked == menu.menu.model.spec.confirm_leave_team_text:
+		return ""
+	return "the first press asked \"%s\"" % asked
 
 
 ## Presses A on the shipped checklist's first step that flies a level: the page must
