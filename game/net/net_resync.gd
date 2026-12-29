@@ -16,8 +16,8 @@ const QUIET_TICKS: int = 300
 const LOG_PREFIX: String = "Meltdown: co-op:"
 
 ## The level's source (`SeedSource`: its seed with the run depth, the ships and
-## the shaft's robot scale), which the log names so that a difference seen on a
-## headset can be flown again (#3028); "" when the game was not told it.
+## the shaft's robot scale), which the log names so that the level a difference
+## was seen on can be built again (#3028); "" when the game was not told it.
 var level_source: String = ""
 ## The last line logged about a difference; "" until one is seen.
 var last_line: String = ""
@@ -57,9 +57,11 @@ func answered(tick: int) -> void:
 	_next_ask_tick = tick + QUIET_TICKS
 
 
-## What the log says about one difference: the level's `source`, which
-## `--seed` flies again, and the drop stream under its own name. Since #2933 the
-## simulation's run seed is the drop stream, not the level's seed.
+## What the log says about one difference: the level's `source`, from which
+## `ServerMain.header_from` builds the level as it was flown, and the drop stream
+## under its own name. `--seed` takes only the source's seed number, which leaves
+## out the depth, the ships and the robot scale. Since #2933 the simulation's run
+## seed is the drop stream, not the level's seed.
 static func line(desync: Dictionary, source: String, drop_seed: int) -> String:
 	return "%s out of step with the host at tick %d: host hash %d, own hash %d, level %s, drop stream %d" % [
 			LOG_PREFIX, desync["tick"], desync["host_hash"], desync["client_hash"],
