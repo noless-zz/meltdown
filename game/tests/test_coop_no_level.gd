@@ -105,8 +105,8 @@ static func _second_level(team: CoopShaftPilots, player: int) -> String:
 	for frame: int in SOON:
 		if not team.pilots[player].hub.is_open():
 			team._frame(player, false)
-	return _home(team, player, next)
+	return _home(team, player, next, NoGame.KEPT)
 
 
-static func _home(team: CoopShaftPilots, player: int, flight: CoopFlight) -> String:
-	return NoGame._home(team, player, flight, NOT_BUILT)
+static func _home(team: CoopShaftPilots, player: int, flight: CoopFlight, words: String = NoGame.NEVER) -> String:
+	return NoGame._home(team, player, flight, NOT_BUILT, words)

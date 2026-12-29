@@ -12,8 +12,8 @@ extends RefCounted
 ## the scene's escape screen, once the host has pressed too (#3152), opens the shaft panel, and after the dig the menu button,
 ## the stick and A choose the row (`coop_leave`'s own presses). The armed row must say
 ## that this leaves the team (one screenshot, over the shaft panel); the second press
-## must open the base at once, the panel closed, with the reason and Rejoin on the
-## Co-op station, and the escape banked and counted once with no win and no loss. The
+## must open the base at once, the panel closed, with the reason, that the
+## haul is kept (#3208) and Rejoin on the Co-op station, and the escape banked and counted once with no win and no loss. The
 ## host's choice must stay open. Only scratch profiles are written. Screenshots are
 ## skipped on a headless display.
 
@@ -119,6 +119,8 @@ static func _leave(runner: AcceptanceRunner, step_id: String, pair: AcceptanceCo
 	measurements["station"] = rows.map(func(row: Dictionary) -> String: return str(row["text"]))
 	if not str(rows[0]["text"]).contains(RunAbandon.LEFT_REASON) or rows[1].get("action", "") != CoopStationRows.REJOIN:
 		return "the Co-op station shows %s" % [measurements["station"]]
+	if str(rows[0]["text"]) != LEAVE_CHECK.says(hub, CoopStationRows.ENDED_KEPT):
+		return "the level was banked, and the station says \"%s\"" % rows[0]["text"]
 	measurements["stats"] = own.profile.stats.to_dict()
 	if own.profile.stats.to_dict() != want or own.level_source() != source:
 		return "the pilot's statistics are %s, expected %s; their run is %s, was %s" % [own.profile.stats.to_dict(), want,

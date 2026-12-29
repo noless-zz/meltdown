@@ -48,6 +48,9 @@ func test_a_lost_host_brings_the_pilot_home_with_the_reason() -> String:
 	level_start.run = RunWiring.new(RUN_SEED, ProfileStore.new(PROFILE_PATH))
 	var flight: CoopFlight = CoopFlight.joining(CoopLaunch.new(2297, 7, []), "127.0.0.1", [])
 	flight.end_reason = "the host left the game"
+	flight.coop = HostedCoop.new()  # The game was under way.
+	flight.coop.client = NetClient.new(Sim.new(2297, 1))
+	flight.coop.client.sim.tick = 1
 	level_start.coop_flown = flight
 	var session: LocalSession = LocalSession.for_level(LevelSwitch.load_level(flight.level_path()))
 	session.sim.collected = {"scrap_alloy": 4}

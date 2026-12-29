@@ -11,6 +11,9 @@ const TEAM_SEED: int = 3100
 const NOWHERE: String = "256.0.0.1"
 const PORT_TAKEN: String = "the host could not open a port"
 const NO_WAY: String = "could not connect"
+## What the station says around the reason: on the first level, and once one was banked (#3208).
+const NEVER: String = "The co-op game did not start: "
+const KEPT: String = "The co-op game ended early: "
 ## Frames the other pilot may take to read why: a second, far under any wait of theirs.
 const SOON: int = 60
 const TRIES: int = 6000
@@ -89,7 +92,7 @@ func test_a_host_whose_second_level_cannot_open_keeps_what_level_one_banked() ->
 		for frame: int in SOON:
 			if not team.pilots[0].hub.is_open():
 				team._frame(0, false)
-		problem = _home(team, 0, next, PORT_TAKEN)
+		problem = _home(team, 0, next, PORT_TAKEN, KEPT)
 	if problem == "" and not _until(func() -> bool: return team.pilots[1].hub.is_open(),
 			func() -> void: team._frame(1, false), SOON):
 		problem = "the joiner still waits at the shaft choice"
@@ -112,7 +115,7 @@ func test_a_joiner_who_cannot_join_the_second_level_keeps_what_level_one_banked(
 	if problem == "" and not team.until(func() -> bool: return team.pilots[1].hub.is_open()):
 		problem = "the joiner's base did not open"
 	if problem == "":
-		problem = _home(team, 1, null, NO_WAY)
+		problem = _home(team, 1, null, NO_WAY, KEPT)
 	if problem == "":
 		problem = team.counted_once(1, 1)
 	team.stop()
@@ -202,14 +205,16 @@ static func _launch_by_code(team: CoopShaftPilots, port: int, frame: Callable) -
 
 ## "" when `player` is at the dark base, out of the game, with one line that names
 ## `reason` first on the Co-op station; and `flight`, when given, left nothing open.
-static func _home(team: CoopShaftPilots, player: int, flight: CoopFlight, reason: String) -> String:
+static func _home(team: CoopShaftPilots, player: int, flight: CoopFlight, reason: String,
+		words: String = NEVER) -> String:
 	var pilot: CoopBasePilot = team.pilots[player]
 	if not pilot.hub.is_open() or pilot.flight() != null or pilot.level_start.coop != null:
 		return "player %d is not home" % player
 	if pilot.hub.alpha() != 1.0 or team.ends[player].end_screen_up():
 		return "player %d's base opened in view" % player
 	var text: String = team.station_text(player)
-	if not text.begins_with("The co-op level ended early: %s" % reason) or text.contains("\n"):
+	if not text.begins_with(words + reason) or text.contains("\n") or text.contains("banked") \
+			or text.contains("is kept") != (words == KEPT):
 		return "player %d reads \"%s\"" % [player, text]
 	if pilot.hub.coop.rejoin != null:
 		return "player %d is offered Rejoin to a game that never was" % player
