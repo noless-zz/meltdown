@@ -4,13 +4,15 @@ extends RefCounted
 ## decision record 0005): on preset 1 a lost run opens the hub in the home
 ## base room, and the stick alone hops the pilot through every station's place
 ## in the places' order and back to the first, the view moving only under a
-## full cover, with a picture at each. Headless, the pictures are noted as
-## skipped and never fail the step.
+## full cover, with a picture at each, whose words stood before it was taken
+## (#3248). Headless, the pictures are noted as skipped and never fail the step.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const STEP_ID: String = "base_hops"
 ## The idle replay, the destroyed screen's fade, the restart and the hops.
 const FRAME_LIMIT: int = 20000
+
+var _words: PictureWordsStood = null
 
 
 func test_the_step_hops_through_every_place_on_preset_1() -> String:
@@ -27,9 +29,12 @@ func test_the_step_hops_through_every_place_on_preset_1() -> String:
 		var wanted: Array = Array(order) + [order[0]]
 		if JSON.stringify(visited) != JSON.stringify(wanted):
 			problem = "visited %s, the places are %s" % [visited, order]
-		for shot: Variant in (step["measurements"].get("screenshots", {}) as Dictionary).values():
-			if problem == "" and DisplayServer.get_name() == "headless" and not str(shot).begins_with("skipped"):
-				problem = "a headless run claims a screenshot: %s" % shot
+		if problem == "":
+			problem = _words.problem(order.size())
+		for id: String in order:
+			var shot: String = str(step["measurements"].get("screenshot_%s" % id, "none"))
+			if problem == "" and DisplayServer.get_name() == "headless" and not shot.begins_with("skipped base_hops_%s.png" % id):
+				problem = "a headless run says of the picture at %s: %s" % [id, shot]
 		if problem == "" and (runner.main.get("hub") as HubWiring).is_open():
 			problem = "the check left the hub open"
 	_done(runner)
@@ -58,9 +63,11 @@ func _run() -> AcceptanceRunner:
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
 	runner.setup(main, suites, null)
+	_words = PictureWordsStood.new(runner)
 	var frames: int = 0
 	while not runner.finished and frames < FRAME_LIMIT:
 		runner.process_frame()
+		_words.frame_ended()
 		frames += 1
 	return runner
 
