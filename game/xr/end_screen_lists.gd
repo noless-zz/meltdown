@@ -28,6 +28,10 @@ const MINERS_ID: String = "miners_rescued"
 ## The key of the miners' rank in their entry; left out when none shows.
 const RANK: String = "rank"
 
+## What an end screen says of the haul kept before its level: that of the run's earlier
+## escapes, only that since the launch, or nothing (#3237).
+enum Kept { EARLIER, SINCE_LAUNCH, LEFT_OUT }
+
 var look: Dictionary
 var icons: HubIcons
 ## The tavern's crowd file, read only for how a rank looks.
@@ -61,13 +65,10 @@ func escape_text(collected: Dictionary, rescued: int) -> String:
 
 
 ## The destroyed screen's lines: the run's `kept` banked components, and this
-## level's `lost` components and `lost_miners`.
-func destroyed_text(kept: Dictionary, lost: Dictionary, lost_miners: int) -> String:
-	return "\n".join([
-		kept_text(kept),
-		(look["lost_text"] as String).replace(EndScreenListsLook.ITEMS_TAG, items(lost))
-			.replace(EndScreenListsLook.MINERS_TAG, str(maxi(lost_miners, 0))),
-	])
+## level's `lost` components and `lost_miners`. `which` says how `kept` is told.
+func destroyed_text(kept: Dictionary, lost: Dictionary, lost_miners: int, which: Kept = Kept.EARLIER) -> String:
+	return _after_kept(kept, which, (look["lost_text"] as String).replace(EndScreenListsLook.ITEMS_TAG, items(lost))
+		.replace(EndScreenListsLook.MINERS_TAG, str(maxi(lost_miners, 0))))
 
 
 ## The escape screen's rows: the `collected` components banked, and the
@@ -116,31 +117,33 @@ func pilot_heading(ship: int, own_ship: int) -> String:
 
 ## The destroyed screen's rows: the run's `kept` components, and this level's
 ## `lost` components with its `lost_miners`.
-func destroyed_rows(kept: Dictionary, lost: Dictionary, lost_miners: int) -> Array[Dictionary]:
-	return [kept_row(kept), _row(look["lost_heading"], lost, maxi(lost_miners, 0))]
+func destroyed_rows(kept: Dictionary, lost: Dictionary, lost_miners: int,
+		which: Kept = Kept.EARLIER) -> Array[Dictionary]:
+	return _below_kept(kept, which, _row(look["lost_heading"], lost, maxi(lost_miners, 0)))
 
 
 ## `destroyed_text` for a pilot whose co-op team flies on (#3078): what the team
 ## `found` on this level is not lost yet. No miners: those a lost ship carried
 ## are gone, and a teammate's are not known until they are out.
-func waiting_text(kept: Dictionary, found: Dictionary) -> String:
-	return "\n".join([kept_text(kept), (look["waiting_text"] as String).replace(EndScreenListsLook.ITEMS_TAG, items(found))])
+func waiting_text(kept: Dictionary, found: Dictionary, which: Kept = Kept.EARLIER) -> String:
+	return _after_kept(kept, which, (look["waiting_text"] as String).replace(EndScreenListsLook.ITEMS_TAG, items(found)))
 
 
 ## `waiting_text` as the screen's rows.
-func waiting_rows(kept: Dictionary, found: Dictionary) -> Array[Dictionary]:
-	return [kept_row(kept), _row(look["waiting_heading"], found, -1)]
+func waiting_rows(kept: Dictionary, found: Dictionary, which: Kept = Kept.EARLIER) -> Array[Dictionary]:
+	return _below_kept(kept, which, _row(look["waiting_heading"], found, -1))
 
 
 ## The line for the components `kept` from the run's earlier escapes; a co-op
-## escape screen lists it too (#2999).
-func kept_text(kept: Dictionary) -> String:
-	return (look["kept_text"] as String).replace(EndScreenListsLook.ITEMS_TAG, items(kept))
+## escape screen lists it too (#2999). Who leaves it out does not ask for it.
+func kept_text(kept: Dictionary, which: Kept = Kept.EARLIER) -> String:
+	var words: String = look["since_launch_text"] if which == Kept.SINCE_LAUNCH else look["kept_text"]
+	return words.replace(EndScreenListsLook.ITEMS_TAG, items(kept))
 
 
 ## `kept_text` as an icon row.
-func kept_row(kept: Dictionary) -> Dictionary:
-	return _row(look["kept_heading"], kept, -1)
+func kept_row(kept: Dictionary, which: Kept = Kept.EARLIER) -> Dictionary:
+	return _row(look["since_launch_heading"] if which == Kept.SINCE_LAUNCH else look["kept_heading"], kept, -1)
 
 
 ## The icon group `id` is drawn from: the first of `ITEM_GROUPS` that has it,
@@ -174,6 +177,19 @@ func items(counts: Dictionary) -> String:
 ## screen title's `title_cap_m` and drawn at `pixel_size` like its words.
 func make_rows(at: Vector3, title_cap_m: float, pixel_size: float) -> EndScreenIconRows:
 	return EndScreenIconRows.new(self, at, title_cap_m, pixel_size)
+
+
+## `line` below the line for `kept`, or alone when that is left out.
+func _after_kept(kept: Dictionary, which: Kept, line: String) -> String:
+	return line if which == Kept.LEFT_OUT else "\n".join([kept_text(kept, which), line])
+
+
+## `_after_kept` for rows.
+func _below_kept(kept: Dictionary, which: Kept, row: Dictionary) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = [row]
+	if which != Kept.LEFT_OUT:
+		rows.push_front(kept_row(kept, which))
+	return rows
 
 
 ## One row: `counts` by kind in id order, then `miners` when 0 or more.

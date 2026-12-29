@@ -52,10 +52,12 @@ func test_the_runner_passes_the_step_with_one_offer_and_one_seed() -> String:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
 		if not str(measured.get("screenshot_offer", "")).begins_with("skipped"):
 			problem = "a headless run saved a screenshot: %s" % measured
-		elif measured.get("rows_2_pilots") != 4 or measured.get("rows_4_pilots") != 6:
-			problem = "the escapes of level 2 were not measured: %s" % measured
+		elif measured.get("rows_2_pilots") != 4 or measured.get("rows_4_pilots") != 6 \
+				or measured.get("rows_flown_on") != 6:
+			problem = "the escapes of level 2 and of a run flown on were not measured: %s" % measured
 		elif not str(measured.get("escape_two_pilots_screenshot", "")).begins_with("no frame was drawn") \
-				or not str(measured.get("escape_four_pilots_screenshot", "")).begins_with("no frame was drawn"):
+				or not str(measured.get("escape_four_pilots_screenshot", "")).begins_with("no frame was drawn") \
+				or not str(measured.get("escape_flown_on_screenshot", "")).begins_with("no frame was drawn"):
 			problem = "a headless run claims a picture of the escape: %s" % measured
 		elif not str(measured.get("votes_open_screenshot", "")).begins_with("no frame was drawn") \
 				or not str(measured.get("votes_open", "")).contains("7 s left") \

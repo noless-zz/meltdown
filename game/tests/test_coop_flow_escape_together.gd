@@ -128,6 +128,29 @@ static func _one_fades(team: CoopEscapeTeam, last: bool) -> String:
 	return problem
 
 
+func test_a_pilot_who_goes_along_leaves_the_screen_as_one_who_pressed() -> String:
+	for last: bool in [false, true]:
+		var problem: String = _with(3, last, _along_as_pressed.bind(last))
+		if problem != "":
+			return problem
+	return ""
+
+
+## Player 0 presses; player 1 sees the prompt but never presses, and player 2's screen
+## still fades in. Left standing, the screen would come back up over what follows.
+static func _along_as_pressed(team: CoopEscapeTeam, last: bool) -> String:
+	team.ends[2].escape.sequence = DestroyedSequence.new({"fade_seconds": 60.0, "hold_seconds": 60.0})
+	if not team.all_prompted([2]):
+		return "the prompt never showed"
+	team.press(0)
+	var problem: String = team.leave_together(last)
+	for player: int in team.ends.size():
+		var sequence: DestroyedSequence = team.ends[player].escape.sequence
+		if problem == "" and (sequence.line_shown() or sequence.state != team.ends[0].escape.sequence.state):
+			problem = "player %d's end screen stands at %s" % [player, DestroyedSequence.State.find_key(sequence.state)]
+	return problem
+
+
 ## The two who stay do not wait for the third, who had not pressed.
 func test_a_pilot_who_drops_is_not_waited_for() -> String:
 	return _with(3, false, func(team: CoopEscapeTeam) -> String:

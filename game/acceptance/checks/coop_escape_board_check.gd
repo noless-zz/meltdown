@@ -5,7 +5,8 @@ extends RefCounted
 ## level, for a team of two and then of four pilots, is the longest the end
 ## screens show. Every row must stand on the board behind it
 ## (`AcceptanceRowsOnBoard`), and each screen is photographed once it has been
-## drawn, as `<step>_escape_two_pilots.png` and `<step>_escape_four_pilots.png`
+## drawn, as `<step>_escape_two_pilots.png` and `<step>_escape_four_pilots.png`, and
+## one more of a kept run flown on, `<step>_escape_flown_on.png` (#3237)
 ## (`AcceptanceDrawnBase`). Headless there is no picture and the step says "not
 ## judged". The team's run is one of its own, kept in memory; no profile is
 ## written. Whether the list is read without bending the head stays a headset check.
@@ -21,6 +22,9 @@ const MINERS: Array[int] = [1, 0, 0, 1]
 ## What the team banked on level 1.
 const KEPT: Dictionary = {"scrap_alloy": 21, "cell_salts": 8, "circuit_shards": 6}
 const TEAMS: Dictionary[int, String] = {2: "escape_two_pilots", 4: "escape_four_pilots"}
+## A kept run flown on from level 2 (#3237), at the end of level 3.
+const FLOWN_ON: String = "escape_flown_on"
+const FLOWN_ON_PILOTS: int = 4
 
 
 static func judges() -> Dictionary[String, Callable]:
@@ -36,7 +40,9 @@ static func _start(_step: AcceptanceStep, runner: AcceptanceRunner, frames: Acce
 	var steps: Array[Callable] = []
 	for pilots: int in TEAMS:
 		steps.append(_show.bind(base, pilots))
-		steps.append(_look.bind(base, pilots))
+		steps.append(_look.bind(base, pilots, TEAMS[pilots]))
+	steps.append(_show.bind(base, FLOWN_ON_PILOTS, true))
+	steps.append(_look.bind(base, FLOWN_ON_PILOTS, FLOWN_ON))
 	var destroyed: DestroyedWiring = runner.main.get("destroyed") as DestroyedWiring
 	frames.on_end(func() -> void: _put_back(destroyed))
 	base.run(frames, steps)
@@ -57,13 +63,14 @@ static func _put_back(destroyed: DestroyedWiring) -> void:
 
 
 ## Plays the scene's escape screen for `pilots` ships out of level 2 until its prompt shows.
-static func _show(base: AcceptanceDrawnBase, pilots: int) -> String:
+## `flown_on`: out of level 3 of a kept run launched again at level 2.
+static func _show(base: AcceptanceDrawnBase, pilots: int, flown_on: bool = false) -> String:
 	var destroyed: DestroyedWiring = base.runner.main.get("destroyed") as DestroyedWiring
 	if destroyed == null or destroyed.escape.screen == null:
 		return "the scene has no escape screen"
 	destroyed.reset()
 	destroyed.escape.in_coop = true
-	destroyed.escape.coop_run = _second_level()
+	destroyed.escape.coop_run = _flown_on() if flown_on else _second_level()
 	var ended: LocalSession = _escaped(pilots)
 	for frame: int in RUN_CHECK.WAIT_FRAMES:
 		RUN_CHECK._end_frame(base.runner, destroyed, ended, false)
@@ -72,23 +79,35 @@ static func _show(base: AcceptanceDrawnBase, pilots: int) -> String:
 	return "the escape screen of %d pilots never offered its press" % pilots
 
 
-static func _look(base: AcceptanceDrawnBase, pilots: int) -> String:
-	var screen: EscapeScreen = (base.runner.main.get("destroyed") as DestroyedWiring).escape.screen
+static func _look(base: AcceptanceDrawnBase, pilots: int, shot_name: String) -> String:
+	var end: EscapeEndWiring = (base.runner.main.get("destroyed") as DestroyedWiring).escape
+	var screen: EscapeScreen = end.screen
 	var rows: EndScreenIconRows = screen.list_rows()
 	var problem: String = AcceptanceRowsOnBoard.problem(rows, screen.scene())
-	base.measured["rows_%d_pilots" % pilots] = rows.row_count()
+	base.measured["rows_flown_on" if shot_name == FLOWN_ON else "rows_%d_pilots" % pilots] = rows.row_count()
 	if rows.row_count() != pilots + 2:
 		problem = "%d rows, not the team's, one for each pilot and what was kept" % rows.row_count()
+	elif rows.heading_text(pilots + 1) != end.lists.look["since_launch_heading" if shot_name == FLOWN_ON else "kept_heading"]:
+		problem = "what was kept is headed \"%s\"" % rows.heading_text(pilots + 1)
 	if problem != "":
 		return "the escape of %d pilots: %s" % [pilots, problem]
 	base.summary = "the rows of two and of four pilots stand on the board"
-	return SCENE_CHECK._shoot(base, TEAMS[pilots], screen)
+	return SCENE_CHECK._shoot(base, shot_name, screen)
 
 
 static func _second_level() -> CoopRun:
 	var team: CoopRun = CoopRun.new(RUN_SEED, true)
 	team.choose(team.escape_for_choice(KEPT.duplicate())[0])
 	team.begin_level()
+	return team
+
+
+static func _flown_on() -> CoopRun:
+	var team: CoopRun = CoopRun.new(RUN_SEED, true)
+	for haul: Dictionary in [{}, KEPT] as Array[Dictionary]:
+		team.launched_at = team.state.level_index
+		team.choose(team.escape_for_choice(haul.duplicate())[0])
+		team.begin_level()
 	return team
 
 

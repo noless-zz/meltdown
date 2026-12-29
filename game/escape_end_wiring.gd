@@ -20,7 +20,8 @@ extends RefCounted
 ## In a run the screen lists what the level banks on the press and the miners
 ## brought out, from copies of the sim's counts (#1376, MP-2); in co-op, after
 ## the team's banked row, what each pilot took and brought out (#3017), and from
-## the second level on what the team's earlier escapes kept (#2999). When the press
+## the second level on what the team's earlier escapes kept (#2999), or has kept since
+## the launch when a kept run is flown on (#3237). When the press
 ## ends the run (its last level won) the prompt names the base, as
 ## `DestroyedWiring` tells it through `to_base`; when it opens the shaft panel
 ## the prompt says that (#3114). Any other press flies again, as its words say.
@@ -170,7 +171,7 @@ func banked_lists(session: LocalSession) -> String:
 	if flying == null or flying.state == null:
 		return ""
 	var level: String = _level_lists(session)
-	return "\n".join([level, lists.kept_text(flying.state.banked.duplicate())]) if _lists_kept() else level
+	return "\n".join([level, lists.kept_text(flying.state.banked.duplicate(), kept_told())]) if _lists_kept() else level
 
 
 func _level_lists(session: LocalSession) -> String:
@@ -187,7 +188,7 @@ func banked_rows(session: LocalSession) -> Array[Dictionary]:
 		return []
 	var rows: Array[Dictionary] = _level_rows(session, flying)
 	if _lists_kept():
-		rows.append(lists.kept_row(flying.state.banked.duplicate()))
+		rows.append(lists.kept_row(flying.state.banked.duplicate(), kept_told()))
 	return rows
 
 
@@ -232,7 +233,19 @@ func _by_pilot(session: LocalSession) -> bool:
 ## first level. A solo escape lists its own level only. Not for a pilot back from a
 ## leave at the shaft choice (#3110): what the run banked then holds this level too.
 func _lists_kept() -> bool:
-	return in_coop and coop_run.state.level_index > 0 and not coop_run.state.needs_choice()
+	return in_coop and coop_run.state.level_index > 0 and not coop_run.state.needs_choice() \
+		and kept_told() != EndScreenLists.Kept.LEFT_OUT
+
+
+## What the end screens call the haul the flown run kept before this level (#3237). A team
+## run flown on from a later level counts from its launch: what it kept before is in the
+## profiles of those who flew then, so on the level launched on there is nothing to tell.
+func kept_told() -> EndScreenLists.Kept:
+	var run_on: CoopRun = coop_run as CoopRun if in_coop else null
+	if run_on == null or run_on.state == null or run_on.launched_at == 0:
+		return EndScreenLists.Kept.EARLIER
+	return EndScreenLists.Kept.SINCE_LAUNCH if escaped_index(run_on) > run_on.launched_at \
+		else EndScreenLists.Kept.LEFT_OUT
 
 
 ## The rank `CrewRoster` gives a miner brought out of level `level_index` (from
