@@ -9,7 +9,7 @@ extends Node3D
 ## below and behind the seat, so the sound stays put in the cockpit as the
 ## head turns, as the ship around the pilot does. Distance attenuation is off:
 ## the pilot never moves away from his own engine, so the table's levels are
-## the levels heard. The players use the effects bus, so the room reverb
+## the levels heard. The players use the mine's bus, so the room reverb
 ## (#1291) is on the engine too.
 ##
 ## Another co-op pilot's engine is the same node heard from afar (#2742,
@@ -21,7 +21,7 @@ extends Node3D
 ## Pure view: it is handed session copies and writes nothing back (ARC-1,
 ## MP-2). Without an audio device it follows the mix but plays nothing.
 
-const BUS: StringName = RoomReverb.BUS
+const BUS: StringName = RoomReverb.MINE_BUS
 
 ## The sim's number of the ship this engine belongs to.
 var ship: int = 0
@@ -77,6 +77,14 @@ func hear_from_afar() -> void:
 		player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		player.unit_size = table.others_unit_size_m
 		player.max_distance = table.others_max_distance_m
+
+
+## Makes it as loud as the pilot's own again, for a watcher who hears the mine
+## from this very ship (#3200): with distance on, it would be louder than that
+## from so near.
+func hear_from_aboard() -> void:
+	for player: AudioStreamPlayer3D in [_idle, _thrust, _burst]:
+		player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 
 
 ## Silences the engine at once, for a new level; it fades back in as it flies.

@@ -72,6 +72,7 @@ func update(session: LocalSession) -> void:
 			speakers.feed(ship, packets)
 	places = voice_places(_coop.others.ships, session.previous_others(), session.current_others(),
 			session.interpolation_fraction)
+	_sit_with_the_watcher(session.current_others())
 	if speakers != null:
 		for ship: int in places:
 			speakers.place(ship, places[ship])
@@ -94,6 +95,17 @@ static func voice_places(ships: Array[int], previous: Array[ShipState], current:
 	for index: int in mini(ships.size(), mini(previous.size(), current.size())):
 		found[ships[index]] = OtherShipsView.pose_between(previous[index], current[index], fraction).origin
 	return found
+
+
+## While a teammate is watched the ears are at that ship (#3200), which may be
+## farther than a voice carries from where the others who are out left the mine.
+## They sit out the level as the watcher does, so they are heard close by.
+func _sit_with_the_watcher(others: Array[ShipState]) -> void:
+	if WatchEye.heard_ship() < 0:
+		return
+	for index: int in mini(_coop.others.ships.size(), others.size()):
+		if others[index].escaped or others[index].is_destroyed():
+			places[_coop.others.ships[index]] = WatchEye.heard_at(Vector3.ZERO)
 
 
 func _send_own_voice() -> void:

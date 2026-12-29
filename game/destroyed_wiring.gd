@@ -33,7 +33,8 @@ extends RefCounted
 ## their words step back.
 ##
 ## The low-hull tone (#1456) runs here on the same copy of the hull as the
-## pulses, silenced whenever an end screen or the shaft choice is up; `main.gd`
+## pulses, silenced once the ship is out of the mine (#3200) and whenever an end
+## screen or the shaft choice is up; `main.gd`
 ## does not call `update` while the base is open, so it never sounds there.
 
 ## The A button: the restart press in right-handed mode. Left-handed, the
@@ -123,7 +124,7 @@ func update(session: LocalSession, delta_seconds: float, recentre: HeadRecentre,
 	if due:
 		haptics.reset()
 	hull_warning.update(hull, 0.0 if session.holds_still() else delta_seconds,
-		end_screen_up() or hull <= 0.0 or session.sim.outcome() != ExitRule.Outcome.RUNNING,
+		end_screen_up() or hull <= 0.0 or ship.escaped or session.sim.outcome() != ExitRule.Outcome.RUNNING,
 		RigViews.head_point(recentre))
 	escape.to_base = ends_run(session)
 	lists_shown = lost_lists(session) if sequence.line_shown() else ""

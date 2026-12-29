@@ -2,14 +2,18 @@ class_name WatchRules
 extends RefCounted
 
 ## Parses `res://data/coop/watch.json`: when a co-op pilot who is out comes to the
-## control room and how the stick is read there (#3198, MP-1, ARC-4).
+## control room, how the stick is read there (#3198, MP-1, ARC-4) and how loud the
+## mine is (#3200).
 ##
-##     {"after_seconds": 1..30, "fade_seconds": 0..3, "stick_on": 0.3..1, "stick_off": 0..0.9}
+##     {"after_seconds": 1..30, "fade_seconds": 0..3, "stick_on": 0.3..1, "stick_off": 0..0.9,
+##      "mine_quieter_db": 1..40}
 ##
 ## `after_seconds` is how long "You are out", or the pod's words, stand before the
 ## room comes by itself; `fade_seconds` how long the view takes to go dark and as
 ## long again for the room to come up. The stick chooses once it is pushed past
 ## `stick_on` and again only after it came back inside `stick_off`, which is less.
+## The mine is heard from the watched ship by `mine_quieter_db` less than in the
+## pilot's own flight, so voices come first.
 
 const DEFAULT_FILE: String = "res://data/coop/watch.json"
 ## Inclusive.
@@ -18,9 +22,11 @@ const RANGES: Dictionary[String, Vector2] = {
 	"fade_seconds": Vector2(0.0, 3.0),
 	"stick_on": Vector2(0.3, 1.0),
 	"stick_off": Vector2(0.0, 0.9),
+	"mine_quieter_db": Vector2(1.0, 40.0),
 }
 ## Used when the file is missing or rejected; matches the shipped file.
-const FALLBACK: Dictionary = {"after_seconds": 5.0, "fade_seconds": 0.5, "stick_on": 0.7, "stick_off": 0.3}
+const FALLBACK: Dictionary = {"after_seconds": 5.0, "fade_seconds": 0.5, "stick_on": 0.7, "stick_off": 0.3,
+	"mine_quieter_db": 8.0}
 
 
 static func load_file(path: String = DEFAULT_FILE) -> Dictionary:

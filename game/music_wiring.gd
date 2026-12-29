@@ -17,6 +17,7 @@ extends RefCounted
 ## the base; keeping it here leaves `CombatWiring` at its size. The room
 ## tones (#1399, AUD-1) follow the same moods: the space the ship is in while
 ## flying, the meltdown rumble once the reactor is gone, the hangar at the base.
+## While a teammate is watched (#3200) the space is the one that ship is in.
 ## The other co-op ships' engines (#2742, `OtherEngines`) follow the same
 ## moods, each from its own ship.
 
@@ -63,19 +64,23 @@ func update(session: LocalSession, hub_open: bool, seconds: float,
 	follow_engine(engine, session, now, seconds)
 	if ships != null:
 		follow_others(other_engines, ships, session.interpolation_fraction, now, seconds)
-	room_tones.follow(now, session.sim.walls, session.current_ship().position,
+	room_tones.follow(now, session.sim.walls, WatchEye.heard_at(session.current_ship().position),
 		SessionSnapshots.reactor(session.sim.reactor), seconds)
 	return player.follow(now, alarm_level(session), seconds)
 
 
 ## Moves `engine` `seconds` on with `session`'s local ship in `now`'s mood:
-## heard while flying and in the meltdown, faded out otherwise. Reads
+## heard while flying and in the meltdown, faded out otherwise, as when that ship
+## is lost or out while the team flies on, and for as long as the pilot watches
+## a teammate: a towed ship is back in the guess before the room goes (#3200). Reads
 ## session copies only (MP-2).
 static func follow_engine(engine_sound: EngineSound, session: LocalSession, now: MusicMix.Mood,
 		seconds: float) -> void:
 	if engine_sound == null:
 		return
-	var flying: bool = now == MusicMix.Mood.RUN or now == MusicMix.Mood.MELTDOWN
+	var own: ShipState = session.current_ship()
+	var flying: bool = (now == MusicMix.Mood.RUN or now == MusicMix.Mood.MELTDOWN) \
+		and not own.is_destroyed() and not own.escaped and WatchEye.heard_ship() < 0
 	var pose: Transform3D = ComfortWiring.interpolated_pose(session.previous_ship(),
 		session.current_ship(), session.interpolation_fraction)
 	engine_sound.ship = session.own_ship  # A joiner's own ship is not 0 (#2742).
