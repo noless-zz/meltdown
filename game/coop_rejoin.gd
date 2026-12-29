@@ -42,8 +42,8 @@ var room_code: String = ""
 
 
 ## The offer after `flight` ended early, at the station's clock `now_seconds`;
-## null when there is nothing to rejoin: the host's own flight, or a level that
-## ended for another reason or never started.
+## null when there is nothing to rejoin: the host's own flight, a level that ended
+## for another reason or never started, or a run the host suspended (#3209).
 static func after(flight: CoopFlight, now_seconds: float) -> CoopRejoin:
 	if flight == null or flight.is_host() or flight.end_reason == "":
 		return null
@@ -51,7 +51,7 @@ static func after(flight: CoopFlight, now_seconds: float) -> CoopRejoin:
 	if hosted == null or hosted.client == null or hosted.waiting():
 		return null
 	var client: NetClient = hosted.client
-	if client.own_ship < 0 or client.rejoin_token < 0:
+	if client.own_ship < 0 or client.rejoin_token < 0 or client.run_suspended:
 		return null
 	var offer: CoopRejoin = CoopRejoin.new()
 	offer.launch = flight.launched

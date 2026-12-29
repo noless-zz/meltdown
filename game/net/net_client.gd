@@ -86,6 +86,8 @@ var next_level: Dictionary = {}
 var shaft_votes: Dictionary = {}
 ## What the host last said of the team on the escape screen (#3152), decoded likewise.
 var escape_team: Dictionary = {}
+## True once the host has said that it suspended the team's run (#3209).
+var run_suspended: bool = false
 ## Sends to the host; it shares `meter` and `heads`, so neither is replaced.
 var outbox: NetClientOutbox = NetClientOutbox.new(meter, heads)
 ## For `NetClientInbox`: the protocol this client speaks, the ship `rejoin_as`
