@@ -16,9 +16,26 @@ func _mixed_inputs() -> Array[ShipInput]:
 	return [ShipInput.new(), aimed, wide, ShipInput.new(Vector3i(-1000, 0, 0), Vector3i(32767, -32767, 0))]
 
 
+func _idle_waits(ships: int) -> Array[int]:
+	var waits: Array[int] = []
+	waits.resize(ships)
+	return waits
+
+
+## How long each ship's inputs waited (#3162): after the inputs, whatever their sizes.
+func test_each_ships_wait_travels_in_a_tick() -> String:
+	var waits: Array[int] = [0, 7, 119, 300]
+	var decoded: Dictionary = NetMessages.decode(NetMessages.encode_tick(8, _mixed_inputs(), waits))
+	if decoded.has("error"):
+		return "decode failed: %s" % decoded["error"]
+	if decoded["waits"] != [0, 7, 119, NetMessages.MAX_WAIT]:
+		return "the waits %s came back as %s" % [waits, decoded["waits"]]
+	return ""
+
+
 func test_tick_round_trips_mixed_inputs() -> String:
 	var inputs: Array[ShipInput] = _mixed_inputs()
-	var bytes: PackedByteArray = NetMessages.encode_tick(4321, inputs)
+	var bytes: PackedByteArray = NetMessages.encode_tick(4321, inputs, _idle_waits(4))
 	var decoded: Dictionary = NetMessages.decode(bytes)
 	if decoded.has("error"):
 		return "decode failed: %s" % decoded["error"]
@@ -42,13 +59,13 @@ func test_inputs_take_their_smallest_size() -> String:
 		NetInputWire.SIZE,
 	]
 	var inputs: Array[ShipInput] = _mixed_inputs()
-	var total: int = NetMessages.TICK_HEADER_SIZE
+	var total: int = NetMessages.TICK_HEADER_SIZE + inputs.size() * NetMessages.TICK_WAIT_SIZE
 	for index: int in inputs.size():
 		var size: int = NetInputWire.size_of(inputs[index])
 		if size != expected[index]:
 			return "ship %d takes %d bytes, expected %d" % [index, size, expected[index]]
 		total += size
-	var bytes: PackedByteArray = NetMessages.encode_tick(1, inputs)
+	var bytes: PackedByteArray = NetMessages.encode_tick(1, inputs, _idle_waits(4))
 	if bytes.size() != total:
 		return "tick message is %d bytes, expected %d" % [bytes.size(), total]
 	return ""
@@ -61,7 +78,7 @@ func test_every_flag_and_slot_choice_travels_in_a_tick() -> String:
 			var input: ShipInput = ShipInput.new()
 			input.slot_choice = choice
 			input.set(field, true)
-			var decoded: Dictionary = NetMessages.decode(NetMessages.encode_tick(9, [input] as Array[ShipInput]))
+			var decoded: Dictionary = NetMessages.decode(NetMessages.encode_tick(9, [input] as Array[ShipInput], _idle_waits(1)))
 			if decoded.has("error"):
 				return "%s with slot choice %d: %s" % [field, choice, decoded["error"]]
 			var problem: String = _same_input(input, decoded["inputs"][0])
@@ -76,10 +93,11 @@ func test_encode_tick_refuses_bad_bundles() -> String:
 	for index: int in NetMessages.MAX_SHIP_INDEX + 2:
 		too_many.append(ShipInput.new())
 	var cases: Dictionary = {
-		"no ships": NetMessages.encode_tick(1, [] as Array[ShipInput]),
-		"thrust out of range": NetMessages.encode_tick(1, [ShipInput.new(), bad_thrust] as Array[ShipInput]),
-		"too many ships": NetMessages.encode_tick(1, too_many),
-		"negative tick": NetMessages.encode_tick(-1, [ShipInput.new()] as Array[ShipInput]),
+		"no ships": NetMessages.encode_tick(1, [] as Array[ShipInput], _idle_waits(0)),
+		"thrust out of range": NetMessages.encode_tick(1, [ShipInput.new(), bad_thrust] as Array[ShipInput], _idle_waits(2)),
+		"too many ships": NetMessages.encode_tick(1, too_many, _idle_waits(too_many.size())),
+		"negative tick": NetMessages.encode_tick(-1, [ShipInput.new()] as Array[ShipInput], _idle_waits(1)),
+		"a ship without its wait": NetMessages.encode_tick(1, _mixed_inputs(), _idle_waits(3)),
 	}
 	for name: String in cases:
 		if not (cases[name] as PackedByteArray).is_empty():
@@ -88,7 +106,7 @@ func test_encode_tick_refuses_bad_bundles() -> String:
 
 
 func test_decode_tick_refuses_truncated_and_padded() -> String:
-	var bytes: PackedByteArray = NetMessages.encode_tick(5, _mixed_inputs())
+	var bytes: PackedByteArray = NetMessages.encode_tick(5, _mixed_inputs(), _idle_waits(4))
 	var short: PackedByteArray = bytes.slice(0, bytes.size() - 1)
 	var problem: String = _expect_error(short, "truncated")
 	if not problem.is_empty():
@@ -118,7 +136,7 @@ func test_a_narrow_turn_sent_wide_is_refused() -> String:
 func test_an_aim_on_the_nose_is_refused() -> String:
 	var input: ShipInput = ShipInput.new()
 	input.aim_q = Vector3i(100, 0, -900)
-	var bytes: PackedByteArray = NetMessages.encode_tick(2, [input] as Array[ShipInput])
+	var bytes: PackedByteArray = NetMessages.encode_tick(2, [input] as Array[ShipInput], _idle_waits(1))
 	var aim_at: int = NetMessages.TICK_HEADER_SIZE + NetInputWire.SIZE
 	for axis: int in 3:
 		bytes.encode_s16(aim_at + axis * 2, ShipInput.NOSE_AIM_Q[axis])

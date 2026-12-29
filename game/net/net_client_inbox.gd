@@ -30,6 +30,8 @@ static func receive(client: NetClient, bytes: PackedByteArray) -> void:
 			var problem: String = client.lockstep.store_tick(message)
 			if not problem.is_empty():
 				client.error = problem
+			elif client.own_ship >= 0:
+				client.lockstep.hear_wait(message["tick"], message["waits"][client.own_ship])
 		NetSessionMessages.TYPE_WELCOME:
 			client.own_ship = message["ship"]
 			client.rejoin_token = message["token"]
