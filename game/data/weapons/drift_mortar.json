@@ -1,9 +1,10 @@
 {
 	"name": "Drift Mortar",
-	"fire_interval_ticks": 30,
+	"fire_interval_ticks": 60,
 	"projectile_speed": 35.0,
 	"lifetime": 6.0,
-	"damage": 20.0,
-	"energy_cost": 4.5,
+	"damage": 50.0,
+	"energy_cost": 9.0,
+	"shot_radius": 0.4,
 	"crafted_only": true
 }
