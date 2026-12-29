@@ -10,18 +10,30 @@ const LEAST_FRAMES: int = 15
 const LEAST_LOUD: float = 0.2
 
 static var _said: Array[Dictionary] = []
+## What the probe said back at the base, between two games.
+static var _base: Dictionary = {}
 
 
-## What the probe said of each game; it runs once for all tests here.
+## What the probe said of each game; it runs once for all tests here. A game's "log"
+## is what was printed during it, as that is what is read after a headset session.
 static func _games() -> Array[Dictionary]:
 	if not _said.is_empty():
 		return _said
 	var output: Array = []
 	OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
 		"-s", (Probe as GDScript).resource_path], output, true)
+	var printed: Array[String] = []
 	for line: String in "".join(PackedStringArray(output)).split("\n"):
-		if line.begins_with(Probe.GAME_LINE):
-			_said.append(JSON.parse_string(line.trim_prefix(Probe.GAME_LINE)))
+		if line.begins_with(VoiceMicLog.LOG_PREFIX):
+			printed.append(line.strip_edges())
+		elif line.begins_with(Probe.BASE_LINE):
+			_base = JSON.parse_string(line.trim_prefix(Probe.BASE_LINE))
+			print("  ", line.strip_edges())
+		elif line.begins_with(Probe.GAME_LINE):
+			var game: Dictionary = JSON.parse_string(line.trim_prefix(Probe.GAME_LINE))
+			game["log"] = printed.duplicate()
+			printed.clear()
+			_said.append(game)
 			print("  ", line.strip_edges())
 	return _said
 
@@ -52,12 +64,21 @@ func test_the_bus_holds_one_encoder_and_lets_the_old_one_go() -> String:
 		return "" if game["old_encoder_gone"] else "the last game's encoder is still held")
 
 
+func test_at_the_base_the_bus_is_empty_and_the_encoder_let_go() -> String:
+	_games()
+	if _base.is_empty():
+		return "the probe said nothing of the base"
+	if _base["encoders"] != 0:
+		return "%d encoders on the bus after the game" % _base["encoders"]
+	return "" if _base["old_encoder_gone"] else "the last game's encoder is still held"
+
+
 func test_the_microphone_is_on_again_after_a_remark_ends() -> String:
 	return _each(func(game: Dictionary) -> String:
 		return "" if game["off_frames"] == 0 else "off for %d frames of talking" % game["off_frames"])
 
 
-func test_every_game_logs_the_start_once_and_no_silence() -> String:
+func test_every_game_prints_the_start_once_and_no_silence() -> String:
 	return _each(func(game: Dictionary) -> String:
 		return "" if game["log"] == ["Meltdown: talk microphone: started"] else "the log says %s" % [game["log"]])
 

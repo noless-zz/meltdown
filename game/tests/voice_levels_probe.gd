@@ -7,6 +7,7 @@ extends SceneTree
 ## is a stand-in for the engine's one switch: headless there is no input device.
 
 const GAME_LINE: String = "VOICE GAME"
+const BASE_LINE: String = "VOICE BASE"
 const GAMES: Array[String] = ["level 1", "level 2", "second run", "rejoined"]
 ## The game before which the pilot is back at the base, with no co-op game.
 const AFTER_BASE: String = "second run"
@@ -31,6 +32,8 @@ func _initialize() -> void:
 			_session.hosted = null
 			_voice.update(_session)
 			await process_frame
+			print("%s %s" % [BASE_LINE, JSON.stringify({"encoders": _encoders_on_bus(),
+				"old_encoder_gone": before.get_ref() == null})])
 		_session.hosted = HostedCoop.new()
 		_session.hosted.client = NetClient.new(Sim.new(1, 2))
 		_voice.update(_session)
@@ -62,8 +65,11 @@ func _talk() -> Dictionary:
 	_voice.talk.talking = false
 	tone.free()
 	return {"encoded": _voice.capture.encoded, "loudest": loudest, "off_frames": off_frames,
-		"encoders": AudioServer.get_bus_effect_count(AudioServer.get_bus_index(VoiceCapture.BUS_NAME)),
-		"log": _voice.mic_log.lines}
+		"encoders": _encoders_on_bus()}
+
+
+func _encoders_on_bus() -> int:
+	return AudioServer.get_bus_effect_count(AudioServer.get_bus_index(VoiceCapture.BUS_NAME))
 
 
 func _tone() -> AudioStreamPlayer:
