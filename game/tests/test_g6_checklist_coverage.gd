@@ -7,6 +7,7 @@ extends RefCounted
 const NameCheck := preload("res://tests/name_check.gd")
 const PATH: String = "res://data/checklists/g6.json"
 const OpenChecks := preload("res://tests/g6_open_checks.gd")
+const ReturnTest := preload("res://tests/test_return_to_base.gd")
 
 ## Steps kept from the 30 Nov list (#1541) under their ids, so marks already
 ## pulled still load; they carry no new source.
@@ -176,6 +177,45 @@ func test_the_suspend_step_quotes_the_escape_screens_prompt() -> String:
 	var step: ChecklistStep = _g6().step("suspend_resume")
 	if shown == "" or step == null or not step.look_for.contains(shown):
 		return "suspend_resume does not quote \"%s\"" % shown
+	return ""
+
+
+## Crafted parts are asked for by the names on their cards (#3247), so a part
+## renamed later shows here as a step to update.
+func test_crafted_parts_are_asked_by_the_names_on_their_cards() -> String:
+	var parts: Dictionary[String, Array] = {
+		"engine_nozzle": ["coldfire_nozzle", "vectored_thrusters"], "weapon_effects": ["drift_mortar"]}
+	var g6: Checklist = _g6()
+	for id: String in parts:
+		var step: ChecklistStep = g6.step(id)
+		for part: String in parts[id]:
+			var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/upgrades/%s.json" % part))
+			var shown: String = str((data as Dictionary).get("name", "")) if data is Dictionary else ""
+			if shown == "" or step == null or not step.do_text.contains(shown):
+				return "%s does not name the part %s (\"%s\")" % [id, part, shown]
+	return ""
+
+
+## The menu on the lost screen is asked for by the words there (#3227, #3247),
+## and the step says that a pilot alone has no "Return to base" in it: the row
+## shows only in the mine in a solo run, and a missing row would read as a fault.
+func test_the_lost_screens_menu_is_asked_as_the_game_shows_it() -> String:
+	var step: ChecklistStep = _g6().step("return_to_base")
+	if step == null or not step.do_text.contains(DestroyedScreen.LINE_TEXT):
+		return "return_to_base is missing or does not name the lost screen"
+	var solo: RefCounted = ReturnTest.new()
+	var model: DevMenuModel = DevMenuModel.new(DevMenuSpec.load_file(), [])
+	var index: int = solo._return_index(model)
+	var row: String = str(model.spec.entries[index]["label"])
+	if not step.do_text.contains(row) or not step.look_for.contains("no " + row):
+		return "return_to_base does not say where the row \"%s\" is and is not" % row
+	var entry: DevMenuReturn = DevMenuReturn.new()
+	entry.level_start = solo._flying(solo._run())
+	for place: String in [DevMenuPlaces.MINE, DevMenuPlaces.END]:
+		model.place = place
+		entry.show_on(model)
+		if model.is_shown(index) != (place == DevMenuPlaces.MINE):
+			return "alone, the row \"%s\" is not as the step says at \"%s\"" % [row, place]
 	return ""
 
 
