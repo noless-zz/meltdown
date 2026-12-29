@@ -14,11 +14,14 @@ var stations: Array[CoopStation] = []
 var flights: Array[CoopFlight] = []
 ## Players who neither poll nor follow the host now.
 var idle: Array[int] = []
+## Where a kept run waits that the host launches in place of a new one (#3207).
+var kept: CoopRunSaveStore = null
 
 var _old: Array[CoopFlight] = []
 
 
-## Launches a run at `run_seed` for `players` and flies level 1 until all are in.
+## Launches a run at `run_seed`, or the `kept` one, for `players` and flies its
+## first level this evening until all are in.
 func start(players: int, run_seed: int) -> String:
 	var problem: Array[String] = [launch(players, run_seed)]
 	if problem[0] != "":
@@ -54,7 +57,12 @@ func launch(players: int, run_seed: int) -> String:
 		return "the team was never ready"
 	stations[0].press(CoopStationRows.LAUNCH)
 	flights[0] = stations[0].take_flight()
-	flights[0].start_run(run_seed)
+	if kept == null:
+		flights[0].start_run(run_seed)
+	else:
+		var refused: String = CoopRunRelaunch.start(flights[0], CoopRunKeep.rebuild(kept))
+		if refused != "":
+			return refused
 	return _fly(0, flights[0])
 
 

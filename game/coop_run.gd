@@ -46,6 +46,8 @@ var ended_level: int = -1
 ## launched afresh, and the last level it was tried to be let go on (`CoopRunKeep`).
 var kept: CoopRunSaveStore = null
 var kept_tried: int = -1
+## The level the team was launched on: 0, or later for a kept run flown on (`CoopRunRelaunch`, #3207).
+var launched_at: int = 0
 
 
 func _init(run_seed: int, p_is_host: bool, p_levels: int = 0) -> void:
@@ -81,11 +83,11 @@ static func refusal(p_levels: int) -> String:
 	return "the host's run has %d levels, this game allows %d to %d" % [p_levels, plan.first_levels, plan.cap]
 
 
-## Whether a launch for `level_seed` flies this run's first level: a joiner
-## follows the host's run only then, so a launch from a tool or test that
+## Whether a launch for `level_seed` flies the level this run was launched on: a
+## joiner follows the host's run only then, so a launch from a tool or test that
 ## names its own level stays one level, as before #2391.
 func starts_at(level_seed: int) -> bool:
-	return active() and state.level_index == 0 and state.current_level_seed() == level_seed
+	return active() and state.level_index == launched_at and state.current_level_seed() == level_seed
 
 
 func escape_for_choice(collected: Dictionary, rescued: int = 0) -> Array[String]:
