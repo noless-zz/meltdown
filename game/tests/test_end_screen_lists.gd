@@ -25,6 +25,16 @@ func test_the_destroyed_lists_say_what_was_kept_and_what_was_lost() -> String:
 	return ""
 
 
+## What a kept run flown on kept before the launch is left out, what came after says so (#3237).
+func test_a_run_flown_on_says_since_when_it_kept() -> String:
+	var lists: EndScreenLists = EndScreenLists.new(EndScreenListsLook.FALLBACK, NAMES)
+	var since: String = lists.destroyed_text({"cell_salts": 4}, {}, 0, EndScreenLists.Kept.SINCE_LAUNCH)
+	var alone: String = lists.waiting_text({}, {"core_glass": 2}, EndScreenLists.Kept.LEFT_OUT)
+	if since != "Kept since this launch: 4 Cell Salts\nLost on this level: nothing | Miners 0":
+		return "later levels list '%s'" % since
+	return "" if alone == "Still counts if a teammate escapes: 2 Core Glass" else "the level launched on lists '%s'" % alone
+
+
 func test_the_lists_word_copies_and_leave_the_counts_alone() -> String:
 	var lists: EndScreenLists = EndScreenLists.new(EndScreenListsLook.FALLBACK, NAMES)
 	var collected: Dictionary = {"cell_salts": 2, "core_glass": 0}
@@ -65,6 +75,8 @@ func test_bad_files_are_rejected_naming_the_field() -> String:
 		["font_size", 900, "font_size"],
 		["escape_position_m", [0.0, 0.0, 1.0], "escape_position_m"],
 		["kept_heading", "", "kept_heading"],
+		["since_launch_text", "Kept since this launch", "since_launch_text"],
+		["since_launch_heading", " ", "since_launch_heading"],
 		["icon_cap_factor", 0.2, "icon_cap_factor"],
 		["icon_cap_factor", "big", "icon_cap_factor"],
 		["row_gap_m", -0.01, "row_gap_m"],

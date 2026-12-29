@@ -9,18 +9,20 @@ extends RefCounted
 ## screen's when the press opens the choice of the next shaft (#3114):
 ##
 ##     {"banked_text": "... {items} ...", "brought_out_text": "... {miners} ...",
-##      "kept_text": "... {items} ...", "lost_text": "... {items} ... {miners} ...",
+##      "kept_text": "... {items} ...", "since_launch_text": "... {items} ...",
+##      "lost_text": "... {items} ... {miners} ...",
 ##      "none_text": "...", "base_prompt_xr": "...", "base_prompt_flat": "...",
 ##      "shaft_prompt_xr": "...", "shaft_prompt_flat": "...",
 ##      "banked_heading": "...", "brought_out_heading": "...",
-##      "kept_heading": "...", "lost_heading": "...",
+##      "kept_heading": "...", "since_launch_heading": "...", "lost_heading": "...",
 ##      "waiting_text": "... {items} ...", "waiting_heading": "...",
 ##      "own_pilot_heading": "...", "pilot_heading": "... {number} ...",
 ##      "color": [r, g, b], "font_size": 16..256, "icon_cap_factor": 0.5..2,
 ##      "row_gap_m": 0..0.1, "icon_gap_m": 0..0.1,
 ##      "escape_position_m": [x, y, z], "destroyed_position_m": [x, y, z]}
 ##
-## The two `waiting` words take the lost ones' place while a co-op team flies on
+## The two `since_launch` words take the kept ones' place in a kept team run flown on
+## (#3237). The two `waiting` words take the lost ones' place while a co-op team flies on
 ## without this pilot (#3078). The texts word the lists for checks and logs; the screens draw them as rows
 ## of component icons with counts under the headings (#1810, the owner's note
 ## in #1547 that the lines were tiny). `icon_cap_factor` sets the icons' and
@@ -32,9 +34,9 @@ const DEFAULT_FILE: String = "res://xr/end_screen_lists.json"
 const ITEMS_TAG: String = StatusPanelTally.ITEMS_TAG
 const MINERS_TAG: String = StatusPanelTally.MINERS_TAG
 
-const TEXT_KEYS: Array[String] = ["banked_text", "brought_out_text", "kept_text", "lost_text", "none_text",
+const TEXT_KEYS: Array[String] = ["banked_text", "brought_out_text", "kept_text", "since_launch_text", "lost_text", "none_text",
 	"base_prompt_xr", "base_prompt_flat", "shaft_prompt_xr", "shaft_prompt_flat",
-	"banked_heading", "brought_out_heading", "kept_heading", "lost_heading",
+	"banked_heading", "brought_out_heading", "kept_heading", "since_launch_heading", "lost_heading",
 	"waiting_text", "waiting_heading", "own_pilot_heading", "pilot_heading"]
 ## The pilot's number in `pilot_heading` (#3017): their slot in the lobby.
 const NUMBER_TAG: String = "{number}"
@@ -44,6 +46,7 @@ const TAGS: Dictionary[String, Array] = {
 	"banked_text": [ITEMS_TAG],
 	"brought_out_text": [MINERS_TAG],
 	"kept_text": [ITEMS_TAG],
+	"since_launch_text": [ITEMS_TAG],
 	"lost_text": [ITEMS_TAG, MINERS_TAG],
 	"waiting_text": [ITEMS_TAG],
 	# The headset prompts name the hand mode's confirm button (#1573).
@@ -64,6 +67,7 @@ const FALLBACK: Dictionary = {
 	"banked_text": "Banked: {items}",
 	"brought_out_text": "Miners brought out: {miners}",
 	"kept_text": "Kept from earlier escapes: {items}",
+	"since_launch_text": "Kept since this launch: {items}",
 	"lost_text": "Lost on this level: {items} | Miners {miners}",
 	"waiting_text": "Still counts if a teammate escapes: {items}",
 	"none_text": "nothing",
@@ -74,6 +78,7 @@ const FALLBACK: Dictionary = {
 	"banked_heading": "Banked",
 	"brought_out_heading": "Miners brought out",
 	"kept_heading": "Kept from earlier escapes",
+	"since_launch_heading": "Kept since this launch",
 	"lost_heading": "Lost on this level",
 	"waiting_heading": "Still counts if a teammate escapes",
 	"own_pilot_heading": "You brought out",

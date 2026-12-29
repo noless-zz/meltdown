@@ -16,7 +16,8 @@ extends RefCounted
 ## lost, from copies (#1376, RUN-7, MP-2). When the press ends the run and
 ## opens the base (`HubOpening.ends_run`), both end screens' prompts say so.
 ## In a co-op level both read the team's run, not the solo run that waits at the
-## base (#2999, `EscapeEndWiring.flown`, `coop_ends_run`).
+## base (#2999, `EscapeEndWiring.flown`, `coop_ends_run`), and tell what was kept before the
+## level as `EscapeEndWiring.kept_told` says (#3237).
 ##
 ## In co-op a lost pilot stays with the team while the level goes on (#2998,
 ## COOP-4, `PodWait`): the screen says that the escape pod waits for a tow, or,
@@ -155,26 +156,26 @@ func ends_run(session: LocalSession) -> bool:
 func lost_lists(session: LocalSession) -> String:
 	if _team_flies_on(session):
 		return escape.lists.waiting_text(escape.coop_run.state.banked.duplicate(),
-			PodWait.agreed(session).collected.duplicate())
+			PodWait.agreed(session).collected.duplicate(), escape.kept_told())
 	var run: RunWiring = escape.flown()
 	if run == null or run.state == null:
 		return ""
 	var sim: Sim = PodWait.agreed(session)
 	return escape.lists.destroyed_text(run.state.banked.duplicate(), sim.collected.duplicate(),
-		RunLevelEnd.rescued_in(sim))
+		RunLevelEnd.rescued_in(sim), escape.kept_told())
 
 
 ## `lost_lists` as the screen's icon rows (#1810); empty outside a run.
 func lost_rows(session: LocalSession) -> Array[Dictionary]:
 	if _team_flies_on(session):
 		return escape.lists.waiting_rows(escape.coop_run.state.banked.duplicate(),
-			PodWait.agreed(session).collected.duplicate())
+			PodWait.agreed(session).collected.duplicate(), escape.kept_told())
 	var run: RunWiring = escape.flown()
 	if run == null or run.state == null:
 		return []
 	var sim: Sim = PodWait.agreed(session)
 	return escape.lists.destroyed_rows(run.state.banked.duplicate(), sim.collected.duplicate(),
-		RunLevelEnd.rescued_in(sim))
+		RunLevelEnd.rescued_in(sim), escape.kept_told())
 
 
 ## Whether a teammate can still bring out what the level gave (#3078).
