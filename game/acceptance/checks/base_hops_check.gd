@@ -15,7 +15,8 @@ extends RefCounted
 ## view moved, its cover must have been full (no smooth motion or turn,
 ## CMF-3), each hop must end at the next place in the places file's order with
 ## that station the one A would use, and a screenshot `<step id>_<station>.png`
-## is saved at each. A screenshot that cannot be taken is noted and never fails
+## is saved at each, in the step after the hop so that it has its words
+## (`AcceptanceDrawnBase`, #3248). A screenshot that cannot be taken is noted and never fails
 ## the step. Whether hopping round the base is comfortable stays human-checked.
 
 const CHECK: String = "base_hops"
@@ -31,57 +32,66 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	_remove_scratch()
-	level_start.run.store = ProfileStore.new(PROFILE_FILE)
-	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
-	var verdict: Array = ROOM_CHECK.judge_open_room(main, hub, measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		var arrival: String = ROOM_CHECK.wait_for_arrival(main, hub)
-		if arrival != "":
-			verdict = [AcceptanceReport.RESULT_FAIL, arrival]
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		verdict = judge_hops(main, hub, measurements, func(id: String) -> String:
-			return LAYOUT_CHECK._screenshot(runner, "%s_%s" % [step.id, id]))
-	if hub.is_open():
-		hub.close()
-	_remove_scratch()
-	return verdict
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
 
 
-## Hops right through every place and back to the first, with the stick as
-## the pilot pushes it; `shoot` takes station id's picture. [result, message].
-static func judge_hops(main: Node, hub: HubWiring, measurements: Dictionary, shoot: Callable) -> Array:
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin_lost(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
+	# From the file: the base has no places before it opens, and they say how many steps there are.
+	var stops: Array[String] = stops_of(HubPlaces.load_for(HubRoomSpec.load_shipped()))
+	var steps: Array[Callable] = [base.lose_run]
+	steps.append_array(_shown_and_taken(base, step.id, stops[0], _arrive.bind(base, stops)))
+	for i: int in range(1, stops.size()):
+		steps.append_array(_shown_and_taken(base, step.id, stops[i], _hop.bind(base, i, stops[i])))
+	steps.append(_hop.bind(base, stops.size(), stops[0]))
+	base.run(frames, steps)
+
+
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## Where the stick stops, in order: every station, then the stand (#3004). Never empty.
+static func stops_of(places: HubPlaces) -> Array[String]:
+	var stops: Array[String] = places.order()
+	if places.stand != null:
+		stops.append(places.stand.id)
+	return stops if not stops.is_empty() else ["nowhere"] as Array[String]
+
+
+static func _shown_and_taken(base: AcceptanceDrawnBase, step_id: String, stop: String, show: Callable) -> Array[Callable]:
+	return AcceptancePicture.show_and_take(base, LAYOUT_CHECK.SHOT_FOLDER, "%s_%s.png" % [step_id, stop],
+		"screenshot_%s" % stop, show)
+
+
+## Waits out the arrival fade; the stick must step the places the file has.
+static func _arrive(base: AcceptanceDrawnBase, stops: Array[String]) -> String:
+	var hub: HubWiring = base.hub
+	var problem: String = base.arrive()
+	if problem != "":
+		return problem
 	if hub.hop == null or hub.stations == null:
-		return [AcceptanceReport.RESULT_FAIL, "the base has no places to hop between"]
-	var order: Array[String] = hub.hop.places.order()
-	if hub.stations.ids != order:
-		return [AcceptanceReport.RESULT_FAIL, "the stick steps %s, the places are %s" % [hub.stations.ids, order]]
-	if hub.hop.places.stand != null:
-		order.append(hub.hop.places.stand.id)  # The stop after the last station (#3004).
-	var visited: Array[String] = [hub.stations.chosen_id()]
-	var shots: Dictionary = {visited[0]: shoot.call(visited[0])}
-	for i: int in order.size():
-		var problem: String = _hop_right(main, hub)
-		var id: String = hub.stations.chosen_id()
-		if problem == "" and (hub.hop.at != hub.hop.places.index_of(id) or id != order[(i + 1) % order.size()]):
-			problem = "hop %d ended at place %d choosing %s, expected %s" % [i + 1, hub.hop.at, id, order[(i + 1) % order.size()]]
-		if problem != "":
-			measurements["visited"] = visited
-			return [AcceptanceReport.RESULT_FAIL, problem]
-		visited.append(id)
-		if not shots.has(id):
-			shots[id] = shoot.call(id)
-	measurements["visited"] = visited
-	measurements["screenshots"] = shots
-	return [AcceptanceReport.RESULT_PASS, "hopped %s, each under a full cover" % " > ".join(visited)]
+		return "the base has no places to hop between"
+	if hub.stations.ids != hub.hop.places.order() or stops_of(hub.hop.places) != stops:
+		return "the stick steps %s, the places are %s" % [hub.stations.ids, stops]
+	base.measured["visited"] = [hub.stations.chosen_id()] as Array[String]
+	return ""
+
+
+## Hop number `count`, with the stick as the pilot pushes it, which must end at `expected`.
+static func _hop(base: AcceptanceDrawnBase, count: int, expected: String) -> String:
+	var hub: HubWiring = base.hub
+	var problem: String = _hop_right(base.runner.main, hub)
+	if problem != "":
+		return problem
+	var id: String = hub.stations.chosen_id()
+	if hub.hop.at != hub.hop.places.index_of(id) or id != expected:
+		return "hop %d ended at place %d choosing %s, expected %s" % [count, hub.hop.at, id, expected]
+	var visited: Array[String] = base.measured["visited"]
+	visited.append(id)
+	base.summary = "hopped %s, each under a full cover" % " > ".join(visited)
+	return ""
 
 
 ## One push of the stick right and its release, then frames until the hop is
@@ -100,10 +110,3 @@ static func _hop_right(main: Node, hub: HubWiring) -> String:
 		if not hub.hop.hopping() and ROOM_CHECK.room_fade(hub.launching) <= 0.0:
 			return ""
 	return "a hop took over %d frames" % HOP_FRAMES_MAX
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		for each: String in [path, SafeFileWrite.temp_path(path)]:
-			if FileAccess.file_exists(each):
-				DirAccess.remove_absolute(each)

@@ -20,7 +20,8 @@ extends RefCounted
 ## - with the last chime's line up, nothing on the console meets anything else
 ##   (`ConsoleBoxes.overlap_problem`).
 ##
-## One screenshot, `<step id>.png` under `m6/`, with the last chime's line up.
+## One screenshot, `<step id>.png` under `m6/`, of the cockpit in force with the
+## last chime's line up, taken before that is judged (`AcceptanceCockpitPictures`, #3248).
 
 const CHECK: String = "console_alarm"
 const SHOT_FOLDER: String = "m6"
@@ -29,6 +30,37 @@ const ALARM_PREFIX: String = "alarm: "
 
 static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
+
+
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var session: LocalSession = runner.main.get("session") as LocalSession
+	var combat: CombatWiring = runner.main.get("combat") as CombatWiring
+	var views: Array[Dictionary] = []
+	if session != null and combat != null:
+		var gauges: ShipGauges = AcceptanceCockpitPictures.flown_gauges(runner)
+		var values: ConsoleReadoutValues = ConsoleReadoutValues.take(session.current_ship(),
+			runner.main.get("status_panel") as StatusPanel, gauges, combat.console_cues, session.sim.alarm)
+		var lines: Array[String] = _lines_due(session.sim.alarm, combat.console_cues)
+		if not lines.is_empty():
+			values.cued[CockpitReadout.ALARM] = lines[-1]
+		views.append({"file": _file(step), "gauges": gauges, "values": values})
+	AcceptanceCockpitPictures.start(CHECK, SHOT_FOLDER, views, runner, frames)
+
+
+static func _file(step: AcceptanceStep) -> String:
+	return "%s.png" % step.id
+
+
+## The console's line for each step `alarm` (null for none) has passed, in order.
+static func _lines_due(alarm: Alarm, cues: ConsoleCues) -> Array[String]:
+	var lines: Array[String] = []
+	for step: int in alarm.steps_passed if alarm != null else 0:
+		lines.append(cues.look.alarm.line_for(alarm.steps[step]))
+	return lines
 
 
 static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
@@ -43,11 +75,12 @@ static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements:
 	var values: ConsoleReadoutValues = ConsoleReadoutValues.take(session.current_ship(),
 		main.get("status_panel") as StatusPanel, null, combat.console_cues, session.sim.alarm)
 	return judge(comfort.cockpit_frame, session.sim.alarm, combat.console_cues, values, measurements,
-		func() -> String: return _shot(runner, "%s.png" % step.id))
+		func() -> String: return AcceptanceCockpitPictures.noted(CHECK, runner, _file(step)))
 
 
 ## The verdict for `frame`'s console after a flight whose alarm is `alarm`
-## (null for none), with the scene's `cues` and this frame's `values`.
+## (null for none), with the scene's `cues` and this frame's `values`; `shoot`
+## says what came of the picture, already taken.
 static func judge(frame: Node3D, alarm: Alarm, cues: ConsoleCues, values: ConsoleReadoutValues,
 		measurements: Dictionary, shoot: Callable) -> Array:
 	var console: ConsoleReadouts = ConsoleReadouts.of_frame(frame)
@@ -67,9 +100,7 @@ static func judge(frame: Node3D, alarm: Alarm, cues: ConsoleCues, values: Consol
 	measurements["frames_shown_in_flight"] = console.updates
 	if passed == 0:
 		return [AcceptanceReport.RESULT_FAIL, "the alarm passed no step in the flight"]
-	var want: Array[String] = []
-	for step: int in passed:
-		want.append(cues.look.alarm.line_for(alarm.steps[step]))
+	var want: Array[String] = _lines_due(alarm, cues)
 	if lines != want:
 		return [AcceptanceReport.RESULT_FAIL, "%d steps passed, the console lined %s, not %s" % [passed, lines, want]]
 	if console.updates == 0:
@@ -85,7 +116,3 @@ static func judge(frame: Node3D, alarm: Alarm, cues: ConsoleCues, values: Consol
 		return [AcceptanceReport.RESULT_FAIL, "with the chime's line up: %s" % overlap]
 	return [AcceptanceReport.RESULT_PASS, "the alarm passed %d steps; the console lined %s and reads \"%s\"" % [
 		passed, lines, measurements["alarm_shown"]]]
-
-
-static func _shot(runner: AcceptanceRunner, file: String) -> String:
-	return AcceptancePicture.note(runner, SHOT_FOLDER, file, true)

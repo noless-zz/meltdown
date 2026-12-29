@@ -105,10 +105,3 @@ static func _mount(base: AcceptanceDrawnBase) -> String:
 ## Photographs the bay as `what`; the problem with the picture, or "".
 static func _shoot(base: AcceptanceDrawnBase, step_id: String, what: String) -> String:
 	return AcceptanceStationShot.shoot_dialog(base, SHOT_FOLDER, "%s_%s.png" % [step_id, what], what)
-
-
-## Draws the frame and saves it; returns the path, or why there is none. Kept
-## for `crew_look` (#2718), `fit_on_ship` and the co-op checks, which do not wait
-## for drawn frames yet.
-static func _screenshot(runner: AcceptanceRunner, step_id: String, what: String) -> String:
-	return AcceptancePicture.note(runner, SHOT_FOLDER, "%s_%s.png" % [step_id, what])
