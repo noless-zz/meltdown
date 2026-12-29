@@ -69,11 +69,12 @@ extends RefCounted
 ## Protocol 30 changed no layout: a team's level has at least the robots it has with
 ## one ship less (#3159), and an older build would fly another level.
 ## Protocol 31 added to the tick message how long each ship's inputs wait (#3162).
+## Protocol 32 added the host's word that it suspended the team's run (#3209).
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 31
+const PROTOCOL_VERSION: int = 32
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2
@@ -217,7 +218,8 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 				NetSessionMessages.TYPE_STATE, NetSessionMessages.TYPE_SHIP_LOST, \
 				NetSessionMessages.TYPE_HEAD, NetSessionMessages.TYPE_NEXT, \
 				NetSessionMessages.TYPE_SHAFT_PICK, NetSessionMessages.TYPE_RESYNC, \
-				NetSessionMessages.TYPE_CATCH_UP, NetSessionMessages.TYPE_SHAFT_VOTES:
+				NetSessionMessages.TYPE_CATCH_UP, NetSessionMessages.TYPE_SHAFT_VOTES, \
+				NetSessionMessages.TYPE_SUSPENDED:
 			return NetSessionMessages.decode(bytes)
 		NetEscapeMessages.TYPE_PRESS, NetEscapeMessages.TYPE_TEAM:
 			return NetEscapeMessages.decode(bytes)

@@ -27,6 +27,7 @@ extends RefCounted
 ## catch_up, client to host, unreliable, when its game stands still (#3005): type,
 ## request number (u16), its tick (u32). The host's answer is the same with its own
 ## tick, reliable, first on the channel the game uses from then on (`NetCatchUp`).
+## suspended, host to clients (#3209): type alone. The team's run is kept for another day.
 
 const TYPE_WELCOME: int = 4
 const TYPE_REJOIN: int = 5
@@ -38,12 +39,14 @@ const TYPE_SHAFT_PICK: int = 12
 const TYPE_RESYNC: int = 13
 const TYPE_CATCH_UP: int = 14
 const TYPE_SHAFT_VOTES: int = 15
+const TYPE_SUSPENDED: int = 18  # 16 and 17 are `NetEscapeMessages`'.
 
 const WELCOME_SIZE: int = 6
 const REJOIN_SIZE: int = 6
 const STATE_HEADER_SIZE: int = 5
 const SHIP_LOST_SIZE: int = 6
 const RESYNC_SIZE: int = 1
+const SUSPENDED_SIZE: int = 1
 const CATCH_UP_SIZE: int = 7
 const HEAD_SIZE: int = 13
 const HEAD_MAP_HELD: int = 1
@@ -82,6 +85,10 @@ static func encode_state(tick: int, state: PackedByteArray) -> PackedByteArray:
 
 static func encode_resync() -> PackedByteArray:
 	return PackedByteArray([TYPE_RESYNC])
+
+
+static func encode_suspended() -> PackedByteArray:
+	return PackedByteArray([TYPE_SUSPENDED])
 
 
 ## Empty if the number or the tick does not fit.
@@ -150,7 +157,7 @@ static func encode_next(level_index: int, kind: String, level_seed: int, port: i
 ## welcome and rejoin: `type`, `ship`, `token`. state: `type`, `tick`,
 ## `state`. ship_lost: `type`, `tick`, `ship`. head: `type`, `ship`, `sequence`,
 ## `direction` (a unit `Vector3`), `map_held`. next: `type`, `level_index`,
-## `kind`, `level_seed`, `port`, `picker`, `tied`. resync: `type`. catch_up: `type`,
+## `kind`, `level_seed`, `port`, `picker`, `tied`. resync, suspended: `type`. catch_up: `type`,
 ## `attempt`, `tick`. shaft_votes: `type`, `level_index`, `seconds_left`, `votes`
 ## (kind by ship). Otherwise `error`.
 static func decode(bytes: PackedByteArray) -> Dictionary:
@@ -192,6 +199,9 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			return _decode_shaft_votes(bytes)
 		TYPE_RESYNC:
 			var size_error: String = NetMessages._size_error("resync", bytes.size(), RESYNC_SIZE)
+			return {"type": type} if size_error.is_empty() else {"error": size_error}
+		TYPE_SUSPENDED:
+			var size_error: String = NetMessages._size_error("suspended", bytes.size(), SUSPENDED_SIZE)
 			return {"type": type} if size_error.is_empty() else {"error": size_error}
 		TYPE_CATCH_UP:
 			var size_error: String = NetMessages._size_error("catch_up", bytes.size(), CATCH_UP_SIZE)
