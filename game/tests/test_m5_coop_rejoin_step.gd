@@ -36,9 +36,11 @@ func test_the_runner_passes_the_step_with_rejoin_shown_and_taken() -> String:
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
 	runner.setup(main, suites, null)
+	var words: PictureWordsStood = PictureWordsStood.new(runner)
 	var frames: int = 0
 	while not runner.finished and frames < TreeStep.FRAME_LIMIT * 4:
 		runner.process_frame()
+		words.frame_ended()
 		frames += 1
 	var problem: String = ""
 	var hub: HubWiring = main.get("hub") as HubWiring
@@ -52,6 +54,8 @@ func test_the_runner_passes_the_step_with_rejoin_shown_and_taken() -> String:
 			problem = "the station's screen was not measured: %s" % measured
 		elif hub.is_open() or hub.coop.rejoin != null:
 			problem = "the step left the hub open or the Rejoin offer up"
+	if problem == "":
+		problem = words.problem(1)
 	for path: String in runner.report_paths:
 		DirAccess.remove_absolute(path)
 	if runner.main != null:

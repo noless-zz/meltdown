@@ -12,6 +12,9 @@ const PART_PATH: String = "res://acceptance/suites/m6/menu.json"
 const CHECK: GDScript = preload("res://acceptance/checks/menu_plate_check.gd")
 const FRAME_LIMIT: int = 20000
 
+## Watches the pictures of the step `_runner` flies (#3232).
+static var _words: PictureWordsStood = null
+
 
 static func _runner() -> AcceptanceRunner:
 	var suite: AcceptanceSuite = AcceptanceSuite.load_file(SUITE_PATH)
@@ -27,9 +30,11 @@ static func _runner() -> AcceptanceRunner:
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
 	runner.setup(main, suites, null)
+	_words = PictureWordsStood.new(runner)
 	var frames: int = 0
 	while not runner.finished and frames < FRAME_LIMIT:
 		runner.process_frame()
+		_words.frame_ended()
 		frames += 1
 	return runner
 
@@ -68,6 +73,9 @@ func test_the_runner_passes_the_step_at_every_preset() -> String:
 			if not str(measured.get("menu_plate_%d" % each, "")).begins_with("text "):
 				problem = "preset %d measured %s" % [each, measured.get("menu_plate_%d" % each, "nothing")]
 		preset = ((runner.main.get("comfort") as ComfortWiring).number)
+	if problem == "":
+		problem = _words.problem(1)
+	_words = null
 	for path: String in [CHECK.PROFILE_FILE, CHECK.FITTING_FILE]:
 		if FileAccess.file_exists(path):
 			problem = "the step left %s behind" % path
