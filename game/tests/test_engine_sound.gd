@@ -32,7 +32,7 @@ func test_headless_plays_nothing_and_follows_the_mix() -> String:
 	return result
 
 
-func test_players_sit_behind_the_seat_on_the_effects_bus() -> String:
+func test_players_sit_behind_the_seat_on_the_mines_bus() -> String:
 	var reverb: RoomReverb = RoomReverb.new()
 	reverb.ensure_bus()  # As `CombatWiring.attach` does before the music and engine.
 	reverb.free()
@@ -43,7 +43,7 @@ func test_players_sit_behind_the_seat_on_the_effects_bus() -> String:
 		var player: AudioStreamPlayer3D = engine.player(which)
 		if player == null or player.stream == null:
 			result = "the %s player has no sound" % which
-		elif player.bus != RoomReverb.BUS or player.position != engine.table.offset:
+		elif player.bus != RoomReverb.MINE_BUS or player.position != engine.table.offset:
 			result = "the %s player is on %s at %s" % [which, player.bus, player.position]
 		elif player.attenuation_model != AudioStreamPlayer3D.ATTENUATION_DISABLED:
 			result = "the %s player fades with distance from its own pilot" % which

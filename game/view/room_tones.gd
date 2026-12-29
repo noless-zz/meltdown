@@ -17,6 +17,8 @@ const AUDIO_BUS: StringName = &"Master"
 var enabled: bool = SoundCues.audio_available()
 var table: RoomToneTable = null
 var mix: RoomToneMix = null
+## How much quieter than in the pilot's own flight the tones play, dB (#3200).
+var quieter_db: float = 0.0
 
 var _players: Dictionary[String, AudioStreamPlayer] = {}
 
@@ -66,7 +68,7 @@ func _set_player(id: String) -> void:
 		return
 	if player == null:
 		player = _make_player(id)
-	player.volume_db = mix.db(id)
+	player.volume_db = mix.db(id) - quieter_db
 	if not player.playing and player.stream != null and player.is_inside_tree():
 		player.play()
 

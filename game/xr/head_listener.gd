@@ -9,6 +9,9 @@ extends AudioListener3D
 ## notice. An explicit listener, made current, keeps every `AudioStreamPlayer3D`
 ## cue heard from the head in flight and at the home base, which draws through
 ## the same camera (`HubRoom.show_for`). View only: it reads no simulation state.
+##
+## While a pilot who is out watches a teammate, the ears are at that ship (#3200,
+## `hear_from`). The one listener moves there and stays current throughout.
 
 const NODE_NAME: String = "HeadListener"
 
@@ -36,3 +39,17 @@ static func on(camera: Node3D) -> HeadListener:
 	if camera == null:
 		return null
 	return camera.get_node_or_null(NODE_NAME) as HeadListener
+
+
+## Puts the ears at `place` in the scene, whatever the head does.
+func hear_from(place: Transform3D) -> void:
+	top_level = true
+	transform = place
+
+
+## Puts the ears back on the head; nothing when they are there.
+func hear_from_head() -> void:
+	if not top_level:
+		return
+	top_level = false
+	transform = Transform3D.IDENTITY

@@ -18,6 +18,8 @@ const NODE_NAME: String = "OtherEngines"
 
 var _table: EngineSoundTable = null
 var _engines: Array[EngineSound] = []
+## The ship the mine is heard from while a teammate is watched (#3200), or -1.
+var _aboard: int = -1
 
 
 ## Engines for `engine_table`, null meaning the shipped table.
@@ -42,6 +44,7 @@ func follow(previous: Array[ShipState], current: Array[ShipState], ships: Array[
 		engine.hear_from_afar()
 		_engines.append(engine)
 		add_child(engine)
+	_hear_aboard(ships)
 	for index: int in _engines.size():
 		var engine: EngineSound = _engines[index]
 		var ship: ShipState = current[index] if index < current.size() else null
@@ -50,6 +53,18 @@ func follow(previous: Array[ShipState], current: Array[ShipState], ships: Array[
 		var before: ShipState = previous[index] if index < previous.size() and previous[index] != null else ship
 		var pose: Transform3D = engine.transform if gone else OtherShipsView.pose_between(before, ship, fraction)
 		engine.follow(before, null if gone else ship, pose, events, flying and not gone, seconds)
+
+
+## The watched ship's engine sounds as from its seat, the others from afar.
+func _hear_aboard(ships: Array[int]) -> void:
+	if _aboard == WatchEye.heard_ship():
+		return
+	_aboard = WatchEye.heard_ship()
+	for index: int in _engines.size():
+		if index < ships.size() and ships[index] == _aboard:
+			_engines[index].hear_from_aboard()
+		else:
+			_engines[index].hear_from_afar()
 
 
 ## Silences every engine at once, for a new level.

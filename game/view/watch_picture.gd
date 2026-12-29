@@ -103,6 +103,8 @@ func follow(ship: int, pose: Transform3D, view: String, delta: float, model: Nod
 	var to_world: Transform3D = _world.global_transform if _world.is_inside_tree() else _world.transform
 	# The camera's parent is the viewport, not a 3D node, so its transform is global.
 	camera.transform = to_world * _place.follow(_room, ship, pose, view, delta)
+	# At the ship and not at the camera, which stands metres off (#3200).
+	WatchEye.hear_from(ship, pose.origin, Transform3D(camera.transform.basis, to_world * pose.origin))
 	_show_ship(model, view != WatchCameraLook.SEAT and _place.distance() >= float(look["hide_ship_within_m"]))
 	_since += 1
 	if cut or _since >= int(look[WatchPictureLook.EVERY_KEY]):

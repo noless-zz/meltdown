@@ -140,3 +140,18 @@ func test_the_acceptance_check_names_a_missing_listener() -> String:
 	main.free()
 	return "" if problem.contains("no listener") else "the check said '%s' for a camera without a listener" % problem
 
+
+func test_the_ears_leave_the_head_and_come_back() -> String:
+	var rig: Node3D = _rig()
+	var listener: HeadListener = HeadListener.on(_camera(rig))
+	var away: Transform3D = Transform3D(Basis(Vector3.UP, 1.0), Vector3(40.0, -3.0, 9.0))
+	var problem: String = ""
+	listener.hear_from(away)
+	_camera(rig).transform = Transform3D(Basis(Vector3.UP, 2.0), Vector3.ONE)
+	if not listener.top_level or listener.transform != away or not listener.is_current():
+		problem = "away from the head the ears are at %s, top level %s" % [listener.transform, listener.top_level]
+	listener.hear_from_head()
+	if problem == "" and (listener.top_level or listener.transform != Transform3D.IDENTITY or not listener.is_current()):
+		problem = "back on the head the ears are at %s, top level %s" % [listener.transform, listener.top_level]
+	rig.free()
+	return problem

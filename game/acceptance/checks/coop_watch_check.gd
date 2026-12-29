@@ -12,7 +12,8 @@ extends RefCounted
 ## stand first, the control room come by itself with the bot's ship on its screen, the
 ## stick change to each view and back round to the first, a tap open the menu over the
 ## room, and the room end with the level, its dark handed on to the escape screen with the
-## mine never seen in between.
+## mine never seen in between. In each view the scene hears the mine from the bot's ship, with
+## the picture's left and right, and afterwards from the pilot's head again (#3200).
 ##
 ## Each view and the menu are photographed once drawn, as `<step>_behind.png` and so on;
 ## headless they are skipped. Only scratch profiles are written. Whether a view is
@@ -27,6 +28,8 @@ const WAIT_FRAMES: int = 1800
 ## Polls until every sim of the game stands at one tick.
 const LEVEL_TRIES: int = 2000
 const OWN_SHIP: int = 1
+## The bot's ship is drawn after the ears were placed by it, in the same place.
+const EARS_OFF_M: float = 0.01
 
 
 ## The host's bot: flies ahead, gently turning.
@@ -129,6 +132,11 @@ func _look(view: String) -> String:
 		return "the screen shows view \"%s\", not \"%s\"" % [watch.view, view]
 	if watch.picture.pictures == 0 or (AcceptanceFrameHook.draws_here() and watch.room.picture() == null):
 		return "the screen has no picture"
+	var ears: AudioListener3D = _ears()
+	var ship: Vector3 = (_main.get("combat") as CombatWiring).ships_view.models()[0].transform.origin
+	if ears == null or ears.transform.origin.distance_to(ship) > EARS_OFF_M \
+			or not ears.transform.basis.is_equal_approx(watch.picture.camera.transform.basis):
+		return "in view \"%s\" the mine is not heard from the bot's ship" % view
 	_base.measured["pictures_%s" % view] = watch.picture.pictures
 	_base.measured["camera_m_%s" % view] = snappedf(watch.picture.distance(), 0.01)
 	_shoot(view)
@@ -187,6 +195,8 @@ func _level_ends() -> String:
 			break
 	if _watch().fade.up() or _watch().room.visible or not destroyed.escape.screen.visible:
 		return "the escape screen did not follow the room"
+	if _ears() == null or not _ears().transform.is_equal_approx(Transform3D.IDENTITY) or _ears().top_level:
+		return "after the room the ears are not on the pilot's head"
 	_base.summary = "out first, the pilot reads \"%s\", %s s later watches the bot in %d views, and the escape screen follows in one dark" % [
 		_base.measured["words"], _base.measured["words_seconds"], WatchCameraLook.VIEWS.size()]
 	return ""
@@ -212,6 +222,12 @@ func _put_out(ship: int) -> String:
 		_pair.tick()
 		OS.delay_usec(500)
 	return "the game's sims never stood at one tick"
+
+
+## The listener the scene is heard through now: the viewport's own answer where there is one.
+func _ears() -> AudioListener3D:
+	var ears: HeadListener = HeadListener.on(_main.get_node_or_null("XRRig/Camera") as Node3D)
+	return ears if not _main.is_inside_tree() else _main.get_viewport().get_audio_listener_3d()
 
 
 func _watch() -> CoopWatchWiring:

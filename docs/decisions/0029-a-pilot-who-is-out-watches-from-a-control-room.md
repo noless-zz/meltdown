@@ -38,4 +38,12 @@ person of him". 26 Dec: "Yes file 3rd person or control room view so escaped pil
 
 ## Not decided here
 
-What the picture costs on the headset (#3199) and what the watcher hears (#3200).
+What the picture costs on the headset (#3199).
+
+## Added for #3200 (2026-12-29): what the watcher hears
+
+While the screen shows a ship, the mine is heard from that ship, with left and right as the picture has them. From
+ahead they are therefore the other way round than for the watched pilot. The mine plays `mine_quieter_db` (8 dB,
+`data/coop/watch.json`) quieter than in flight, so voices come first; music and the menu are as loud as ever. The
+watcher's own ship is silent. A teammate who is out too is heard close by, wherever they left the mine. This part is
+the Planner's addition and the number the Builder's guess, both the owner's to overrule.
