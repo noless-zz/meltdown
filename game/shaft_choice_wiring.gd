@@ -32,13 +32,8 @@ extends RefCounted
 ## can be changed. Every panel closes as on a confirm once the team's choice is
 ## made (`chosen_elsewhere`).
 ##
-## A co-op panel shows the votes and the seconds left (#3155, `ShaftVoteShown`).
-## How the shaft was taken shows for `taken_seconds`, and
-## nothing waits for that: the restart is answered at once, the dig is put
-## away as before, and the still panel stays up over the dark while the level is
-## built (`naming`). Whatever of the time the build has not used runs after it;
-## then the panel closes and the fade in starts. A solo panel, or that of the
-## last pilot in a co-op game, closes at once.
+## A co-op panel shows the votes and the seconds left (#3155, `ShaftVoteShown`),
+## and then how the shaft was taken for a moment (`naming`, `ShaftTakenShown`).
 ##
 ## A run with a save store gets one more row after the shafts, "Suspend run"
 ## (#1107, RUN-8, `RunSuspend`): confirming it saves the run and answers the
@@ -47,18 +42,8 @@ extends RefCounted
 ## Pointing, choosing, a refused press and leaving play sounds from the panel
 ## (`ShaftChoiceSounds`, #1455), presentation only like the panel itself.
 ##
-## Between the escape and the shaft choice the carrier drills down to the
-## next section (#1959, `DigScene`): the escape screen's press starts the dig,
-## with the depth of the level escaped and of the next one, and the panel
-## stays hidden and takes no press until `DigMotion.done` says the dig has
-## played its least time (`min_seconds` in `xr/dig_scene.json`). Nothing is
-## loading while the dig plays: the confirm closes the panel and the dig and
-## the next level is built a frame later, behind a dark frame
-## (`LevelChange.CONFIRMED`, #1980). The panel
-## then appears in front of the still-digging hangar, and the dig ends when
-## the panel closes. On the presets in its `still_presets` the hangar holds
-## still and only the rock moves; the camera is never moved (CMF-3, ARC-3).
-## It reads the run's depth and writes nothing (MP-2).
+## The carrier's dig plays before the panel shows and behind it (#1959,
+## `ShaftChoiceDig`); until it has played its least time no press is taken.
 
 var look: Dictionary = ShaftPanelLook.load_file()
 ## How the shafts are drawn; a refused file leaves today's text rows.
@@ -75,18 +60,17 @@ var sounds: ShaftChoiceSounds = null
 ## The hand whose aim picks the shaft (#1470); its rig is set by `attach`.
 var aiming: AimHand = AimHand.new()
 ## The carrier's dig before and behind the panel (#1959); under the rig once `attach` has run.
-var dig: DigScene = null
+var dig: DigScene:
+	get:
+		return _dig.scene
+	set(value):
+		_dig.scene = value
 ## Read for the preset's number only; null counts as preset 1, the still one.
 var comfort: ComfortWiring = null
 
 var _actions: Dictionary = {}
-## Set by `open`, so the dig starts on the first update.
-var _dig_depths: Vector2i = Vector2i.ZERO
-## True from `open` until the dig has played its least time: the panel is hidden
-## and takes no press. Never set without a dig.
-var _digging: bool = false
-## Seconds it still shows how the shaft was taken; 0 while it does not.
-var _naming_left: float = 0.0
+var _dig: ShaftChoiceDig = ShaftChoiceDig.new()
+var _taken: ShaftTakenShown = ShaftTakenShown.new()
 
 
 ## Hangs the panel under `rig`. Calling it again adds nothing.
@@ -97,8 +81,7 @@ func attach(rig: Node3D) -> void:
 	rig.add_child(panel)
 	sounds = ShaftChoiceSounds.new()
 	panel.add_child(sounds)
-	dig = DigScene.new()
-	rig.add_child(dig)  # Beside the panel, so it shows while the panel is still hidden.
+	_dig.attach(rig)
 	aiming.rig = rig
 
 
@@ -109,13 +92,13 @@ func is_open() -> bool:
 ## True once the panel is open and the dig before it has played its least
 ## time, so the shafts show and a press is taken.
 func choosing() -> bool:
-	return is_open() and not _digging and not naming()
+	return is_open() and not _dig.before_panel and not naming()
 
 
 ## True while only how the shaft was taken still shows: the choice is made
 ## and its level is being built or flown (#2921).
 func naming() -> bool:
-	return _naming_left > 0.0
+	return _taken.showing()
 
 
 ## Opens the panel on `run`'s offer after an escape with `collected` picked up
@@ -130,21 +113,10 @@ func open(run: RunWiring, collected: Dictionary, rescued: int = 0) -> bool:
 	if run.saves != null:
 		model.add_row(RunSuspend.ROW_KIND, suspend_words["row_text"], suspend_words["detail_text"])
 	_actions = {}
-	_dig_depths = depths(run)
-	_digging = dig != null
-	if sounds != null and not _digging:
+	_dig.open(run)
+	if sounds != null and not _dig.before_panel:
 		sounds.opened()
 	return true
-
-
-## The depth of the level `run` just escaped and of the one the dig goes down
-## to, as `Vector2i(from, to)`; 1 to 2 without a run. Called after the escape
-## moved the run on, so its current level is already the next one.
-static func depths(run: RunWiring) -> Vector2i:
-	if run == null or run.state == null:
-		return Vector2i(1, 2)
-	var next: int = run.state.current_depth()
-	return Vector2i(maxi(next - 1, 1), next)
 
 
 ## The comfort preset's number, 1 without a comfort wiring.
@@ -172,9 +144,9 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 		_keep_naming(head_point, xr_running, 0.0 if paused else delta_seconds)
 		return false
 	var revealed: bool = false
-	if _digging:
+	if _dig.before_panel:
 		_dig_first(paused, head_point, delta_seconds)
-		if _digging:
+		if _dig.before_panel:
 			return false
 		revealed = true  # The dig has played: the panel shows this frame and takes presses from the next.
 	var before: int = model.highlight
@@ -191,7 +163,7 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 		if not paused:
 			_point()
 	if not revealed:
-		_show_dig(0.0 if paused else delta_seconds)
+		_dig.show(0.0 if paused else delta_seconds, preset_number(), model.place)
 	if sounds != null:
 		if not taken and run != null and run.holds(kind):  # A vote (#3151): a select, not a refusal.
 			sounds.hear(before, model.highlight, "", false, delta_seconds)
@@ -214,23 +186,17 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 ## Marks the shaft `team` took and says how. False, showing nothing, when
 ## `ShaftVoteShown.settle` has nothing to say.
 func _name_the_taken(team: CoopRun, head_point: Transform3D, xr_running: bool) -> bool:
-	if not ShaftVoteShown.settle(model, team, look["picks"]):
+	if not _taken.start(model, team, look["picks"]):
 		return false
-	_naming_left = float(look["picks"]["taken_seconds"])
-	if dig != null:
-		dig.finish()  # It moves, so it would freeze in view while the level is built (#1980).
+	_dig.finish()  # It moves, so it would freeze in view while the level is built (#1980).
 	_keep_naming(head_point, xr_running, 0.0)
 	return true
 
 
 ## One frame of the panel that only says how the shaft was taken; closes it once its time is up.
 func _keep_naming(head_point: Transform3D, xr_running: bool, seconds: float) -> void:
-	_naming_left -= seconds
-	if _naming_left <= 0.0:
+	if not _taken.keep(model, panel, head_point, xr_running, seconds):
 		close()
-	elif panel != null:
-		panel.transform = head_point
-		panel.show_model(model, xr_running)
 
 
 ## Hands the model the entry the aiming hand points at, in the panel's space;
@@ -251,39 +217,22 @@ static func point_in(shown: ShaftPanel, aim: Transform3D, radius: float) -> Stri
 
 
 ## One frame of the dig before the panel shows: the panel stays hidden and
-## every press is dropped. Once the dig has played its least time `_digging`
-## clears; the panel takes the next frame's controls, and a button held
-## through the dig is not taken as a confirm.
+## every press is dropped. Once the dig has played its least time the panel takes
+## the next frame's controls, and a button held through the dig is not taken as
+## a confirm.
 func _dig_first(paused: bool, head_point: Transform3D, delta_seconds: float) -> void:
-	_show_dig(0.0 if paused else delta_seconds, head_point)
+	_dig.show(0.0 if paused else delta_seconds, preset_number(), model.place, head_point)
 	_actions = {}
 	if panel != null:
 		panel.show_model(null, false)
-	if dig.motion.done(false):  # The level is built after the dig has closed, behind the dark (#1980).
-		_digging = false
-		if sounds != null:
-			sounds.opened()
-
-
-## Starts the dig on the first update after `open`, at the head point, then moves it on.
-func _show_dig(seconds: float, head_point: Transform3D = Transform3D.IDENTITY) -> void:
-	if dig == null:
-		return
-	if _dig_depths != Vector2i.ZERO:
-		dig.start(preset_number(), head_point, _dig_depths.x, _dig_depths.y, model.place if model != null else Vector3i.ZERO)
-		_dig_depths = Vector2i.ZERO
-	else:
-		dig.advance(seconds)
-	dig.show_frame()
+	if _dig.played() and sounds != null:
+		sounds.opened()
 
 
 func close() -> void:
 	model = null
 	_actions = {}
-	_dig_depths = Vector2i.ZERO
-	_digging = false
-	_naming_left = 0.0
-	if dig != null:
-		dig.finish()
+	_taken.stop()
+	_dig.close()
 	if panel != null:
 		panel.show_model(null, false)
