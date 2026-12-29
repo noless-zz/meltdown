@@ -7,27 +7,49 @@ extends RefCounted
 ## (`AcceptanceRowsOnBoard`).
 ## Screens of two rows, all that solo has, keep the places they had.
 
+const KEPT: Array[EndScreenLists.Kept] = [EndScreenLists.Kept.LEFT_OUT, EndScreenLists.Kept.EARLIER,
+	EndScreenLists.Kept.SINCE_LAUNCH]
+
+
 func test_every_row_stands_on_the_board_for_one_to_four_pilots() -> String:
 	for pilots: int in range(1, 5):
-		for kept: bool in [false, true] as Array[bool]:
+		for kept: EndScreenLists.Kept in KEPT:
 			var screen: EscapeScreen = _escape(_rows(pilots, kept, true))
 			var problem: String = AcceptanceRowsOnBoard.problem(screen.list_rows(), screen.scene())
 			screen.free()
 			if problem != "":
-				return "%d pilots, %s earlier escapes: %s" % [pilots, "with" if kept else "without", problem]
+				return "%d pilots, kept %s: %s" % [pilots, EndScreenLists.Kept.find_key(kept), problem]
+	return ""
+
+
+## The lost screen of a run flown on, on the level launched on and after it, while the
+## team flies and once every ship is lost (#3237): one row or two.
+func test_the_lost_screens_of_a_run_flown_on_stand_on_the_board() -> String:
+	var lists: EndScreenLists = EndScreenLists.load_shipped()
+	var kept: Dictionary = _haul(most_of_a_kind() * (_cap() - 1))
+	var haul: Dictionary = _haul(most_of_a_kind())
+	for which: EndScreenLists.Kept in KEPT:
+		for rows: Array[Dictionary] in [lists.waiting_rows(kept, haul, which),
+				lists.destroyed_rows(kept, haul, _miners(), which)] as Array[Array]:
+			var screen: DestroyedScreen = DestroyedScreen.new(lists)
+			screen.show_state(true, true, true, "x", "", rows)
+			var problem: String = AcceptanceRowsOnBoard.problem(screen.list_rows(), screen.scene())
+			screen.free()
+			if problem != "":
+				return "kept %s: %s" % [EndScreenLists.Kept.find_key(which), problem]
 	return ""
 
 
 ## Empty hauls draw a word in place of icons; it stays on the board too.
 func test_rows_with_nothing_in_them_stand_on_the_board() -> String:
-	var screen: EscapeScreen = _escape(_rows(4, true, false))
+	var screen: EscapeScreen = _escape(_rows(4, EndScreenLists.Kept.EARLIER, false))
 	var problem: String = AcceptanceRowsOnBoard.problem(screen.list_rows(), screen.scene())
 	screen.free()
 	return problem
 
 
 func test_no_letter_is_smaller_than_the_headings() -> String:
-	var screen: EscapeScreen = _escape(_rows(4, true, true))
+	var screen: EscapeScreen = _escape(_rows(4, EndScreenLists.Kept.EARLIER, true))
 	var rows: EndScreenIconRows = screen.list_rows()
 	var least: int = roundi(float(EndScreenListsLook.load_file()["font_size"]))
 	var problem: String = "" if rows.is_table() else "six rows are stacked"
@@ -42,7 +64,7 @@ func test_no_letter_is_smaller_than_the_headings() -> String:
 func test_fewer_rows_have_larger_icons() -> String:
 	var sizes: Array[float] = []
 	for pilots: int in [4, 2] as Array[int]:
-		var screen: EscapeScreen = _escape(_rows(pilots, false, false))
+		var screen: EscapeScreen = _escape(_rows(pilots, EndScreenLists.Kept.LEFT_OUT, false))
 		sizes.append(screen.list_rows().icon_size_m)
 		screen.free()
 	return "" if sizes[1] > sizes[0] else "icons of %.4f m in 3 rows, %.4f m in 5" % [sizes[1], sizes[0]]
@@ -68,16 +90,16 @@ func test_two_rows_stay_stacked_as_in_solo() -> String:
 
 ## The rows go back to their full size when a shorter list follows a long one.
 func test_a_short_list_after_a_long_one_is_full_size() -> String:
-	var screen: EscapeScreen = _escape(_rows(4, true, true))
+	var screen: EscapeScreen = _escape(_rows(4, EndScreenLists.Kept.EARLIER, true))
 	var small: float = screen.list_rows().icon_size_m
-	screen.show_state(true, true, 30.0, true, false, "x", "", _rows(1, false, true))
+	screen.show_state(true, true, 30.0, true, false, "x", "", _rows(1, EndScreenLists.Kept.LEFT_OUT, true))
 	var large: float = screen.list_rows().icon_size_m
 	screen.free()
 	return "" if large > small * 1.5 else "icons of %.4f m after icons of %.4f m" % [large, small]
 
 
 ## The escape screen's rows as `EscapeEndWiring` hands them for `pilots` ships.
-static func _rows(pilots: int, kept: bool, full: bool) -> Array[Dictionary]:
+static func _rows(pilots: int, kept: EndScreenLists.Kept, full: bool) -> Array[Dictionary]:
 	var lists: EndScreenLists = EndScreenLists.load_shipped()
 	var most: int = most_of_a_kind()
 	var haul: Dictionary = _haul(most) if full else {}
@@ -93,8 +115,8 @@ static func _rows(pilots: int, kept: bool, full: bool) -> Array[Dictionary]:
 			miners.append(_miners() if full else 0)
 		# Ship 0 is the reader, so the other headings carry the largest numbers.
 		rows = lists.pilot_rows(haul, taken, miners, 0, rank)
-	if kept:
-		rows.append(lists.kept_row(_haul(most * (_cap() - 1)) if full else {}))
+	if kept != EndScreenLists.Kept.LEFT_OUT:
+		rows.append(lists.kept_row(_haul(most * (_cap() - 1)) if full else {}, kept))
 	return rows
 
 
