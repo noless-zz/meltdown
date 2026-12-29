@@ -34,6 +34,9 @@ extends HubWiringBase
 ##
 ## Its fields and its read, close and save helpers are `HubWiringBase`'s (#2070).
 
+## What the Co-op station tells a pilot whose game ended early (#3208).
+var coop_words: CoopHomeWords = CoopHomeWords.new()
+
 
 ## Hangs the panel, the room and its stations under `rig`; once only, with `p_walking`.
 func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
@@ -102,7 +105,7 @@ func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
 		return false
 	if flight.end_reason != "":
 		print("%s co-op level ended early: %s" % [LOG_PREFIX, flight.end_reason])
-		coop.show_ended(flight.end_reason)
+		coop.show_ended(flight.end_reason, coop_words.key())
 		coop.offer_rejoin(back)
 	return true
 
@@ -120,6 +123,7 @@ func _bank_coop(p_level_start: LevelStart, session: LocalSession) -> void:
 	var problem: String = CoopRunStats.end_level(flight, flown, agreed if agreed != null else session.sim)
 	if problem != "":
 		print("%s co-op banking: %s" % [LOG_PREFIX, problem])
+	coop_words.follow(flight)  # Before the game closes (#3208).
 	run = flown  # A base that never opened knows no run to save yet.
 	save_profile()
 
