@@ -17,6 +17,10 @@ const LATENCIES_MSEC: Array[int] = [5, 75]
 const BACK_WITHIN_MSEC: int = 2000
 const GONE_WITHIN_MSEC: int = 10000
 const FLY_ON_MSEC: int = 3000
+## The host sends a state hash once in 60 ticks, and a busy machine flies fewer than
+## that in `FLY_ON_MSEC`. So a game that is back flies on until one has been compared,
+## or for this long after its cut (#3116).
+const HASH_LIMIT_MSEC: int = 15000
 const START_LIMIT_MSEC: int = 15000
 const BEFORE_TICKS: int = 60
 const FRAME_USEC: int = 1000000 / 60
@@ -105,7 +109,12 @@ class Game:
 		watch.start(joiner.client, now)
 
 	func done(now: int) -> bool:
-		return lost_msec >= 0 or now - cut_from >= cut_msec + FLY_ON_MSEC
+		var since_cut: int = now - cut_from - cut_msec
+		return lost_msec >= 0 or since_cut >= FLY_ON_MSEC and (back_msec < 0 or compared() or since_cut >= HASH_LIMIT_MSEC)
+
+	## Whether a state hash was compared since the joiner's game moved again.
+	func compared() -> bool:
+		return joiner.client.hash_checks > checks_when_back or not joiner.client.desyncs.is_empty()
 
 	func problems() -> String:
 		return " ".join([host.problems(), joiner.problems(), room.refusal, host_bridge.error if host_bridge else "",
@@ -181,8 +190,11 @@ static func _fly(games: Array[Game]) -> String:
 		_frame(games)
 	for game: Game in games:
 		game.cut(Time.get_ticks_msec())
-	while not games.all(func(game: Game) -> bool: return game.done(Time.get_ticks_msec())):
-		_frame(games)
+	# A game that is done is flown no further, which leaves its time to the longer cuts.
+	var flying: Array[Game] = games.duplicate()
+	while not flying.is_empty():
+		_frame(flying)
+		flying = flying.filter(func(game: Game) -> bool: return not game.done(Time.get_ticks_msec()))
 	return ""
 
 
