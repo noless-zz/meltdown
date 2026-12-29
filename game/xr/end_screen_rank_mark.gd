@@ -72,7 +72,7 @@ func _add(piece_name: String, at: Rect2, color: Color, layer: int) -> MeshInstan
 	quad.size = at.size
 	piece.mesh = quad
 	piece.position = Vector3(at.get_center().x, at.get_center().y, LAYER_STEP_M * layer)
-	piece.material_override = EndScreenIconRows.over_fade_material(color)
+	piece.material_override = EndScreenRowInk.over_fade_material(color)
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# With no depth test the sorting alone keeps a bar over the plate, and a
 	# turned head can put a bar's middle farther away than the plate's.

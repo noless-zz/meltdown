@@ -14,9 +14,7 @@ extends Node3D
 ## times the look's `icon_cap_factor`, so they grow with the title they sit
 ## under. The icons' boxes are `ICON_BOX` times that, because a drawing fills
 ## only about the middle 70% of its box and should look as tall as its digits.
-## Like the screen's words they draw over the fade quad: no depth test and the
-## screen's render priority, on alpha materials so they sort with the fade
-## instead of drawing before it as opaque meshes would. It only shows the rows
+## `EndScreenRowInk` draws both over the fade quad. It only shows the rows
 ## it is handed (`EndScreenLists`); nothing here reads the session (MP-2), and
 ## nothing moves (CMF-3, CMF-8).
 
@@ -41,12 +39,11 @@ const RANK_GAP_SHARE: float = 0.3
 ## A hair in front of the icon's parts, as the hub's counts are (`HubIconCount`).
 const COUNT_Z_M: float = 0.004
 
-static var _materials: Dictionary[Color, StandardMaterial3D] = {}
-
 var count_height_m: float = 0.0
 var icon_size_m: float = 0.0
 var count_font_size: int = 0
 var _lists: EndScreenLists
+var _ink: EndScreenRowInk
 ## The sizes of stacked rows, which `show_rows` starts from.
 var _full_count_m: float = 0.0
 ## The board behind the rows, in their own plane; empty when they stand on none.
@@ -64,6 +61,7 @@ func _init(lists: EndScreenLists, at: Vector3, title_cap_m: float, pixel_size: f
 	position = at
 	_lists = lists
 	_pixel_size = pixel_size
+	_ink = EndScreenRowInk.new(pixel_size, lists.look["color"])
 	_full_count_m = title_cap_m * float(lists.look["icon_cap_factor"])
 	_size_by(1.0)
 
@@ -166,14 +164,14 @@ func _draw_table() -> void:
 	var headings_m: float = 0.0
 	var entries_m: float = 0.0
 	for row: Dictionary in _rows:
-		headings_m = maxf(headings_m, _text_width(row["heading"], _heading_size()))
+		headings_m = maxf(headings_m, _ink.text_width(row["heading"], _heading_size()))
 		entries_m = maxf(entries_m, _row_width(row["entries"]))
 	var table: EndScreenRowTable = EndScreenRowTable.new(_rows.size(), _board, headings_m, entries_m, icon_size_m,
 		cap_height_m(_heading_size(), _pixel_size) / _full_count_m)
 	_size_by(table.scale)
 	for i: int in _rows.size():
 		var middle: float = table.middle_m(i)
-		var heading: Label3D = _label(HEADING_NAME, _rows[i]["heading"], Vector3(table.left_m, middle, 0.0),
+		var heading: Label3D = _ink.add_label(self, HEADING_NAME, _rows[i]["heading"], Vector3(table.left_m, middle, 0.0),
 			_heading_size(), HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
 		var drawn: Dictionary = _start_row(heading)
 		if (_rows[i]["entries"] as Array).is_empty():
@@ -184,7 +182,7 @@ func _draw_table() -> void:
 
 ## Draws `row` with its heading's top at `top`; returns the next row's top.
 func _draw_row(row: Dictionary, top: float) -> float:
-	var heading: Label3D = _label(HEADING_NAME, row["heading"], Vector3(0.0, top, 0.0), _heading_size(),
+	var heading: Label3D = _ink.add_label(self, HEADING_NAME, row["heading"], Vector3(0.0, top, 0.0), _heading_size(),
 		HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_TOP)
 	var middle: float = top - _heading_line_m() - icon_size_m * 0.5
 	var drawn: Dictionary = _start_row(heading)
@@ -203,7 +201,7 @@ func _start_row(heading: Label3D) -> Dictionary:
 
 ## The look's word for a row with nothing in it.
 func _draw_none(x: float, middle: float, align: HorizontalAlignment) -> void:
-	_label(NONE_NAME, _lists.look["none_text"], Vector3(x, middle, 0.0), count_font_size, align,
+	_ink.add_label(self, NONE_NAME, _lists.look["none_text"], Vector3(x, middle, 0.0), count_font_size, align,
 		VERTICAL_ALIGNMENT_CENTER)
 
 
@@ -214,9 +212,9 @@ func _draw_entries(entries: Array, x: float, middle: float, drawn: Dictionary) -
 		var icon: HubIcon = HubIcon.new(_lists.icons.icon(entry["group"], entry["id"]), icon_size_m)
 		icon.name = "%s%d" % [ENTRY_NAME, i]
 		icon.position = Vector3(x + icon_size_m * 0.5, middle, 0.0)
-		_over_fade(icon)
+		EndScreenRowInk.over_fade(icon)
 		add_child(icon)
-		var count: Label3D = _label("%s%d" % [COUNT_NAME, i], str(entry["count"]),
+		var count: Label3D = _ink.add_label(self, "%s%d" % [COUNT_NAME, i], str(entry["count"]),
 			Vector3(x + icon_size_m * (1.0 + COUNT_GAP_SHARE), middle, COUNT_Z_M), count_font_size,
 			HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_CENTER)
 		(drawn["icons"] as Array).append(icon)
@@ -241,57 +239,8 @@ func _entry_width(entry: Dictionary) -> float:
 
 func _row_width(entries: Array) -> float:
 	if entries.is_empty():
-		return _text_width(_lists.look["none_text"], count_font_size)
+		return _ink.text_width(_lists.look["none_text"], count_font_size)
 	var width: float = _gap_m * (entries.size() - 1)
 	for entry: Dictionary in entries:
 		width += _entry_width(entry)
 	return width
-
-
-## The width of `text` as a Label3D without a font of its own draws it.
-func _text_width(text: String, font_size: int) -> float:
-	return ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x * _pixel_size
-
-
-## Gives the icon's parts copies of their colours that draw over the fade.
-func _over_fade(icon: HubIcon) -> void:
-	for child: Node in icon.get_children():
-		var mesh: MeshInstance3D = child as MeshInstance3D
-		if mesh != null:
-			mesh.material_override = over_fade_material((mesh.material_override as StandardMaterial3D).albedo_color)
-
-
-## The one unshaded material of `color` that draws over the fade.
-static func over_fade_material(color: Color) -> StandardMaterial3D:
-	if _materials.has(color):
-		return _materials[color]
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = color
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.no_depth_test = true
-	material.render_priority = DestroyedScreen.RENDER_PRIORITY
-	_materials[color] = material
-	return material
-
-
-func _label(label_name: String, text: String, at: Vector3, font_size: int, h_align: HorizontalAlignment,
-		v_align: VerticalAlignment) -> Label3D:
-	var label: Label3D = Label3D.new()
-	label.name = label_name
-	label.text = text
-	label.position = at
-	label.pixel_size = _pixel_size
-	label.font_size = font_size
-	label.outline_size = 0
-	label.shaded = false
-	label.double_sided = false
-	label.horizontal_alignment = h_align
-	label.vertical_alignment = v_align
-	label.modulate = _lists.look["color"]
-	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	label.no_depth_test = true
-	label.render_priority = DestroyedScreen.RENDER_PRIORITY
-	add_child(label)
-	return label

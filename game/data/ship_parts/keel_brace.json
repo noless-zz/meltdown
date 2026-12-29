@@ -3,7 +3,7 @@
 	"name": "Keel Brace",
 	"kind": "hull",
 	"stats": {
-		"max_hull": 1.15,
-		"wall_damage_per_speed": 0.85
+		"max_hull": 1.2,
+		"wall_damage_per_speed": 0.75
 	}
 }
