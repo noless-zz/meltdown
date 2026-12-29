@@ -5,7 +5,7 @@ extends RefCounted
 ## an item of the Planner's "headset checks" comments on gate #1304 (3 to 10 Dec,
 ## the 1 Dec check for #1645, the 4 Dec evening shaping, and those of 17 and 18
 ## Dec that #2646 names), a check in #2712's tables, in #2828's, #2869's or
-## #2909's or #3203's list, or an open `playtest` parent whose parts have merged. Each maps
+## #2909's, #3203's or #3247's list, or an open `playtest` parent whose parts have merged. Each maps
 ## to the step id that covers it, or to "dropped: <reason>". The newest list's
 ## table is also in its pull request's body.
 
@@ -163,4 +163,8 @@ const OPEN_CHECKS: Dictionary[String, String] = {
 	"#3203: #3154 the sticks do nothing while a remark records, at the base": "remark_at_base",
 	"#3203: #3154 the sticks do nothing while a remark records, in the mine": "remark",
 	"#3203: #3157 the secondaries' sight stays ahead with look-aim to the side, told from the ring": "secondary_sight",
+	"#3247: #3222 the Coldfire Nozzle is faster without the afterburner, and still easy to steer": "engine_nozzle",
+	"#3247: #3227 the menu shows on the lost screen and can be used": "return_to_base",
+	"#3247: #3269 the Drift Mortar is worth its slow shell": "weapon_effects",
+	"#3247: #3234 what watching a teammate costs, m5/coop_watch_frames": "device_run",
 }
