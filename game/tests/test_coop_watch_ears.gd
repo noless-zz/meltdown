@@ -148,6 +148,11 @@ func test_a_pilot_towed_home_hears_their_own_ship_again_at_once() -> String:
 func test_the_pilots_own_ship_is_silent_and_the_watched_one_is_not_felt() -> String:
 	return _watch(func(watching: RefCounted, hearing: Hearing) -> String:
 		var seat: CoopWatchSeat = watching.seat
+		for waited: int in 60:
+			watching.frame()
+			hearing.frame()
+		if seat.watch.fade.up() or hearing.sound.music.engine.mix.sounding():
+			return "the engine hums while the pilot reads that they are out"
 		var problem: String = _until(watching, hearing, func() -> bool: return seat.watch.fade.room >= 1.0)
 		if problem != "":
 			return problem
