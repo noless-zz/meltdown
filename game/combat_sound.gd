@@ -8,6 +8,10 @@ extends RefCounted
 ## Like `CombatWiring` it sits beside `main.gd`, because it reads the `net/`
 ## session, and it reads only `LocalSession`'s copies: it never writes
 ## simulation state (MP-2).
+##
+## While a pilot who is out watches a teammate, the mine is heard from that ship
+## (#3200, AUD-1, record 0029): `WatchEye` says so, asked afresh each frame, so
+## however the watching ends the ears are on the pilot's head on that same frame.
 
 ## The positional sound cues (#1290), under the world once `attach` has run.
 var sound_cues: SoundCues = null
@@ -22,6 +26,11 @@ var ships: ShipSoundFeed = ShipSoundFeed.new()
 ## True from `update_music` taking this frame's `ships` until `feed` hears them.
 var _ships_taken: bool = false
 var _sound_sim: Sim = null
+## The ship the mine was heard from last frame, -1 for the pilot's own.
+var _heard_ship: int = -1
+var _camera: Node3D = null
+## How much quieter the mine is while a teammate is watched, dB; read when first needed.
+var _watched_quieter_db: float = -1.0
 ## The tick last heard, so a frame with no new tick does nothing (#2411).
 var _heard_tick: int = -1
 ## Times the cues, reverb and voices were fed; read by tests.
@@ -31,6 +40,7 @@ var fed: int = 0
 ## Puts the reverb, the cues, the voices and the music under `world`, in that
 ## order, as `CombatWiring.attach` always did.
 func attach(world: Node3D) -> void:
+	_camera = world.get_node_or_null("XRRig/Camera") as Node3D
 	room_reverb = RoomReverb.new()
 	room_reverb.ensure_bus()
 	world.add_child(room_reverb)
@@ -45,6 +55,7 @@ func attach(world: Node3D) -> void:
 ## Takes this frame's ships and events (#2742), then moves the music, the
 ## engines and the room tones on (#1303). Call it once a frame, before `feed`.
 func update_music(session: LocalSession, hub_open: bool, seconds: float) -> void:
+	place_ears()
 	if session != null:
 		ships.take(session)
 		_ships_taken = true
@@ -74,6 +85,31 @@ func feed(session: LocalSession) -> void:
 		return
 	_heard_tick = session.sim.tick
 	fed += 1
-	room_reverb.follow(session.sim.walls, session.current_ship().position, session.sim.tick)
+	var ears: Vector3 = WatchEye.heard_at(session.current_ship().position)
+	room_reverb.follow(session.sim.walls, ears, session.sim.tick)
 	sound_cues.feed(ships.cue_events(), session.current_projectiles(), ships.fleet, ships.cue_claims())
-	robot_voices.follow(session.current_robots(), session.current_ship().position, session.sim.walls)
+	robot_voices.follow(session.current_robots(), ears, session.sim.walls)
+
+
+## Puts the ears on the watched ship, or back on the pilot's head, and the mine as
+## loud as it is heard there. In another ship its room's echo is heard at once.
+func place_ears() -> void:
+	var ship: int = WatchEye.heard_ship()
+	var listener: HeadListener = HeadListener.on(_camera) if is_instance_valid(_camera) else null
+	if listener != null:
+		if ship >= 0:
+			listener.hear_from(WatchEye.ears())
+		else:
+			listener.hear_from_head()
+	if ship >= 0 and _watched_quieter_db < 0.0:
+		_watched_quieter_db = WatchRules.load_file()["mine_quieter_db"]
+	var quieter_db: float = _watched_quieter_db if ship >= 0 else 0.0
+	RoomReverb.quieten_mine(quieter_db)
+	if music.room_tones != null:
+		music.room_tones.quieter_db = quieter_db
+	if ship == _heard_ship:
+		return
+	_heard_ship = ship
+	_heard_tick = -1  # Heard from there on this frame, also between two ticks.
+	if room_reverb != null:
+		room_reverb.reset()

@@ -9,13 +9,13 @@ extends Node3D
 ## low-pass), higher as it speeds up, and stopped once the robot is gone.
 ##
 ## A voice heard through a wall plays quieter by its row's `muffle_db` on the
-## muffled bus, whose low-pass dulls it; that bus sends to the effects bus, so
+## muffled bus, whose low-pass dulls it; that bus sends to the mine's bus, so
 ## the room reverb (#1291) is on every voice.
 ##
 ## Pure view: it reads copies the session hands it and writes nothing back
 ## (ARC-1, MP-2). Without an audio device it chooses voices but plays nothing.
 
-const BUS: StringName = RoomReverb.BUS
+const BUS: StringName = RoomReverb.MINE_BUS
 const MUFFLED_BUS: StringName = &"RobotVoicesMuffled"
 
 ## Plays voices when true; when false, voices are still chosen, for tests and checks.
@@ -40,7 +40,7 @@ func _init(voice_table: RobotVoiceTable = null) -> void:
 
 
 ## The muffled bus's index, adding it (with its low-pass, sending to the
-## effects bus) when it is missing. Call after `RoomReverb.ensure_bus`.
+## mine's bus) when it is missing. Call after `RoomReverb.ensure_bus`.
 func ensure_bus() -> int:
 	var index: int = AudioServer.get_bus_index(MUFFLED_BUS)
 	if index >= 0:

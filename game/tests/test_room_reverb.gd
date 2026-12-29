@@ -64,7 +64,14 @@ func test_reset_hears_the_new_level_at_once() -> String:
 
 
 func test_cues_play_on_the_reverb_bus() -> String:
-	return "" if SoundCues.AUDIO_BUS == RoomReverb.BUS else "cues play on %s" % SoundCues.AUDIO_BUS
+	var reverb: RoomReverb = RoomReverb.new()
+	reverb.ensure_bus()
+	reverb.free()
+	for bus: StringName in [SoundCues.AUDIO_BUS, EngineSound.BUS, RobotVoices.BUS]:
+		var index: int = AudioServer.get_bus_index(bus)
+		if index < 0 or bus != RoomReverb.MINE_BUS or AudioServer.get_bus_send(index) != RoomReverb.BUS:
+			return "a sound of the mine plays on %s, which does not lead to the reverb" % bus
+	return ""
 
 
 func test_combat_wiring_adds_it_beside_the_cues() -> String:
