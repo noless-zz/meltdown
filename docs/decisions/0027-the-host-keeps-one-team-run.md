@@ -44,6 +44,9 @@ one solo run that is kept, and he agreed.
   lobby can be added later without changing the launch.
 - (#3207) The host's start is not counted twice. Everyone else's is counted when the run is flown on, as nobody can
   know whether they flew its first part.
+- (#3209) The host comes home once every joiner has left the game, or after two seconds. Closing the game with the
+  word that the run is kept would lose that word on a bad link, and through a room-code relay it would never arrive.
+- (#3209) A joiner reads "the host keeps the run for another day", the host "you kept the run for another day".
 
 ## Why
 
@@ -52,4 +55,4 @@ and no two copies can disagree. A cap of one keeps the lobby to a single extra c
 
 ## Not decided here
 
-What everyone reads when the host suspends (#3209), and the rows on the shaft panel (#3210) and in the lobby (#3211).
+The rows on the shaft panel (#3210) and in the lobby (#3211).

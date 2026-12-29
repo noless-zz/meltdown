@@ -45,12 +45,18 @@ func test_a_request_for_the_state_round_trips() -> String:
 	return "" if message == {"type": NetSessionMessages.TYPE_RESYNC} else "resync came back as %s" % message
 
 
+func test_the_word_that_the_run_is_suspended_round_trips() -> String:
+	var message: Dictionary = NetMessages.decode(NetSessionMessages.encode_suspended())
+	return "" if message == {"type": NetSessionMessages.TYPE_SUSPENDED} else "suspended came back as %s" % message
+
+
 func test_bad_sizes_are_refused() -> String:
 	var cases: Dictionary[String, PackedByteArray] = {
 		"truncated welcome": PackedByteArray([NetSessionMessages.TYPE_WELCOME, 1]),
 		"oversized rejoin": PackedByteArray([NetSessionMessages.TYPE_REJOIN, 1, 0, 0, 0, 0, 0]),
 		"truncated state": PackedByteArray([NetSessionMessages.TYPE_STATE, 0, 0]),
 		"oversized resync": PackedByteArray([NetSessionMessages.TYPE_RESYNC, 0]),
+		"oversized suspended": PackedByteArray([NetSessionMessages.TYPE_SUSPENDED, 0]),
 		"truncated ship_lost": PackedByteArray([NetSessionMessages.TYPE_SHIP_LOST, 0, 0, 0, 0]),
 	}
 	for expected: String in cases:

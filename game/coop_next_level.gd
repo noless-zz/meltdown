@@ -25,6 +25,8 @@ static func follow(flight: CoopFlight) -> void:
 	var run: CoopRun = flight.coop_run
 	if run == null or flight.end_reason != "" or flight.coop == null:
 		return
+	if CoopRunSuspend.follow(flight):
+		return  # The host has put the run by (#3209): no vote and no next level.
 	if flight.is_host():
 		_count_votes(run, flight.coop.host)
 		return

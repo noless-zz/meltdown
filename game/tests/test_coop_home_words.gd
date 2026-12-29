@@ -161,7 +161,8 @@ func test_the_words_fit_the_stations_screen() -> String:
 	var problem: String = ""
 	var screen: HubStationScreen = HubStationScreen.new(HubPanelLook.load_file(), 1)
 	for words: String in [CoopStationRows.ENDED_EARLY, CoopStationRows.ENDED_KEPT, CoopStationRows.NOT_STARTED]:
-		for reason: String in [LEFT, ENDED, HOST_LEFT, LOST, "the host closed the game before it started"]:
+		for reason: String in [LEFT, ENDED, HOST_LEFT, LOST, "the host closed the game before it started",
+				CoopRunSuspend.KEPT_REASON, CoopRunSuspend.HOST_REASON]:
 			var station: CoopStation = CoopStation.new(func() -> String: return "")
 			station.show_ended(reason, words)
 			var offer: CoopRejoin = CoopRejoin.new()

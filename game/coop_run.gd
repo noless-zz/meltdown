@@ -48,6 +48,10 @@ var kept: CoopRunSaveStore = null
 var kept_tried: int = -1
 ## The level the team was launched on: 0, or later for a kept run flown on (`CoopRunRelaunch`, #3207).
 var launched_at: int = 0
+## Host: when the run was suspended, by its game's clock, and the ships whose pilots were
+## told (`CoopRunSuspend`, #3209); -1 and none before.
+var suspended_msec: int = -1
+var suspend_told: Array[int] = []
 
 
 func _init(run_seed: int, p_is_host: bool, p_levels: int = 0) -> void:
@@ -111,7 +115,7 @@ func choose(kind: String) -> bool:
 ## True once this client's escape has moved the run on and the choice it
 ## waits for can be taken.
 func awaits_choice() -> bool:
-	return active() and escape_taken and chose == "" and state.needs_choice()
+	return active() and escape_taken and chose == "" and not suspended and state.needs_choice()
 
 
 ## Client: takes the shaft `kind`, which `picker` first voted for, into level
@@ -176,6 +180,14 @@ func chosen_elsewhere() -> bool:
 ## True while `kind` is this player's vote waiting for the team.
 func holds(kind: String) -> bool:
 	return chose == "" and kind != "" and requested == kind
+
+
+## Host: the run is saved for another day at `now_msec`: its choice closes, and with it
+## the open vote (`CoopRunSuspend`, #3209).
+func put_by(now_msec: int) -> void:
+	suspended = true
+	suspended_msec = now_msec
+	_clear_choice()
 
 
 func _clear_choice() -> void:
