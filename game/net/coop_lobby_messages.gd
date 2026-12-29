@@ -13,8 +13,9 @@ extends RefCounted
 ##                   guns length u8, guns UTF-8 (#2702)
 ##   REFUSED (host)  length u16, reason UTF-8
 ##   LAUNCH (host)   run seed s64, level seed s64, levels u8 (#2996), friendly
-##                   fire u8 (#2744), count u8, then per ship: ship length u32, ship text; then
-##                   the game's port u16
+##                   fire u8 (#2744), the level index to start on u8, count u8, then per level
+##                   so far (none for the first): kind length u8, kind (#3207); count u8, then
+##                   per ship: ship length u32, ship text; then the game's port u16
 ##   SHAFT (host)    level index u8, kind length u8, kind (#2298)
 ##   RESULTS (host)  run seed s64, escape count u8, then per escape: level
 ##                   index u8, rescued u8, player count u8 and ids u8, kind
@@ -30,8 +31,9 @@ extends RefCounted
 ## text can hold its utility modules (#2994), which an older build refuses.
 ## 5: the launch carries the run's levels (#2996). 6: WHERE and RUN_AT, the run's
 ## door for a dropped player on the lobby's port (#2963). 7: the state and the
-## launch carry the host's friendly fire choice (#2744).
-const VERSION: int = 7
+## launch carry the host's friendly fire choice (#2744). 8: the launch names the
+## level to start on and the shafts up to it (#3207).
+const VERSION: int = 8
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -92,7 +94,9 @@ static func encode_launch(launch: CoopLaunch) -> PackedByteArray:
 	bytes.encode_s64(at + 8, launch.level_seed)
 	bytes[at + 16] = launch.levels
 	bytes[at + 17] = 1 if launch.friendly_fire else 0
-	bytes[at + 18] = launch.ships.size()
+	bytes[at + 18] = launch.start_index
+	_put_shafts(bytes, launch.start_shafts)
+	bytes.append(launch.ships.size())
 	for ship: String in launch.ships:
 		_put_text(bytes, ship, 4)
 	var port_at: int = bytes.size()
@@ -124,9 +128,7 @@ static func encode_run_at(level_index: int, shafts: Array[String], level_seed: i
 	bytes.resize(bytes.size() + 10)
 	bytes.encode_s64(bytes.size() - 10, level_seed)
 	bytes.encode_u16(bytes.size() - 2, port)
-	bytes.append(shafts.size())
-	for kind: String in shafts:
-		_put_text(bytes, kind, 1)
+	_put_shafts(bytes, shafts)
 	return bytes
 
 
@@ -166,10 +168,14 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			var level_seed: int = _s64(reader)
 			var levels: int = _byte(reader)
 			var friendly_fire: bool = _byte(reader) == 1
+			var start_index: int = _byte(reader)
+			var start_shafts: Array[String] = _shafts(reader, start_index, start_index + 1 if start_index > 0 else 0)
 			var ships: Array[String] = []
 			for _ship: int in _byte(reader):
 				ships.append(_text(reader, 4, MAX_SHIP_BYTES))
 			var launch: CoopLaunch = CoopLaunch.new(run_seed, level_seed, ships, levels, friendly_fire)
+			launch.start_index = start_index
+			launch.start_shafts = start_shafts
 			launch.game_port = _byte(reader) | (_byte(reader) << 8)
 			message["launch"] = launch
 		SHAFT:
@@ -184,13 +190,7 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			message["level_index"] = _byte(reader)
 			message["level_seed"] = _s64(reader)
 			message["port"] = _byte(reader) | (_byte(reader) << 8)
-			var shafts: Array[String] = []
-			var count: int = _byte(reader)
-			if count > MAX_LEVELS or count != int(message["level_index"]) + 1:
-				reader["error"] = "%d shafts for level index %d" % [count, message["level_index"]]
-			for _level: int in mini(count, MAX_LEVELS):
-				shafts.append(_text(reader, 1, ShaftOffer.LABEL_MAX_LENGTH))
-			message["shafts"] = shafts
+			message["shafts"] = _shafts(reader, message["level_index"], int(message["level_index"]) + 1)
 		_:
 			return {"error": "unknown lobby message type %d" % bytes[0]}
 	if reader["error"] == "" and reader["at"] != bytes.size():
@@ -214,6 +214,12 @@ static func _put_text(bytes: PackedByteArray, text: String, width: int) -> void:
 		2: bytes.encode_u16(at, utf8.size())
 		_: bytes.encode_u32(at, utf8.size())
 	bytes.append_array(utf8)
+
+
+static func _put_shafts(bytes: PackedByteArray, shafts: Array[String]) -> void:
+	bytes.append(shafts.size())
+	for kind: String in shafts:
+		_put_text(bytes, kind, 1)
 
 
 static func encode_results(results: CoopResults) -> PackedByteArray:
@@ -246,6 +252,17 @@ static func _byte(reader: Dictionary) -> int:
 		return 0
 	reader["at"] = int(reader["at"]) + 1
 	return bytes[int(reader["at"]) - 1]
+
+
+## The shaft kinds of a run at `level_index`, which must be `due` many.
+static func _shafts(reader: Dictionary, level_index: int, due: int) -> Array[String]:
+	var shafts: Array[String] = []
+	var count: int = _byte(reader)
+	if reader["error"] == "" and (count > MAX_LEVELS or count != due):
+		reader["error"] = "%d shafts for level index %d" % [count, level_index]
+	for _level: int in mini(count, MAX_LEVELS):
+		shafts.append(_text(reader, 1, ShaftOffer.LABEL_MAX_LENGTH))
+	return shafts
 
 
 static func _s64(reader: Dictionary) -> int:

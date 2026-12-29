@@ -5,7 +5,7 @@ extends RefCounted
 ## out of `CoopFlight` to keep it under 300 lines (#2996). It only reads the
 ## flight, which asks once per frame (`CoopFlight.ended_early`).
 ##
-## On a first level the host is told whom it waited for, by the number
+## On the level the team was launched on the host is told whom it waited for, by the number
 ## `CoopStartSign` showed, and as soon as it is known that they will not come
 ## (#3101). A pilot by room code keeps one relay seat from the lobby into the
 ## game, so a seat gone after the launch means they are gone. On this network
@@ -39,7 +39,7 @@ func problem(flight: CoopFlight, now_msec: int) -> String:
 	var waited_msec: int = now_msec - _from_msec
 	if flight.is_host():
 		return _host_problem(flight, now_msec, waited_msec)
-	var wait_msec: int = CoopFlight.START_WAIT_MSEC if flight.level_index == 0 else CoopFlight.NEXT_WAIT_MSEC
+	var wait_msec: int = CoopFlight.START_WAIT_MSEC if _launched_here(flight) else CoopFlight.NEXT_WAIT_MSEC
 	var why: String = flight.coop.join_problem()
 	if why == "" and flight.coop.client.disconnected:
 		why = "the host closed the game before it started"
@@ -54,7 +54,7 @@ func _host_problem(flight: CoopFlight, now_msec: int, waited_msec: int) -> Strin
 		return "%s left before the level started" % _pilot(_lobby_index(coop.lobby.lobby, coop.lobby.left_before_launch))
 	if coop.host != null and coop.host.error != "":
 		return "%s left before the level started" % _pilot(_dropped(coop.host))
-	if flight.level_index > 0:
+	if not _launched_here(flight):
 		return ""  # A next level starts without them (`CoopHandoff`, #2957).
 	# A room nobody came through may fail: the team on this network flies on.
 	if _seats > 0 and coop.relay != null and coop.relay.problem() != "":
@@ -64,6 +64,12 @@ func _host_problem(flight: CoopFlight, now_msec: int, waited_msec: int) -> Strin
 	if waited_msec >= CoopFlight.START_WAIT_MSEC or _seat_gone(coop, turn, now_msec):
 		return "%s did not reach the game" % _pilot(turn)
 	return ""
+
+
+## Whether the team came to `flight`'s level from the lobby, not from the level
+## before: the run's first, or the one a kept run is flown on from (#3207).
+static func _launched_here(flight: CoopFlight) -> bool:
+	return flight.level_index == (flight.coop_run.launched_at if flight.coop_run != null else 0)
 
 
 ## Whether the pilot of ship `turn`, whose launch was sent, has lost their seat.

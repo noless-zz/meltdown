@@ -133,7 +133,7 @@ func _launch_coop(flight: CoopFlight) -> void:
 		flight.stop()
 		print("%s no level start to fly the co-op level" % LOG_PREFIX)
 		return
-	if flight.is_host():
+	if flight.is_host() and flight.coop_run == null:  # A kept run is on the flight already (#3207).
 		var finished: int = run.profile.stats.runs_won if run != null and run.profile != null else 0
 		flight.start_run(RunOutcome.new_seed(run) if run != null else LevelSwitch.random_seed(), finished)
 	print("%s co-op launch %s: run seed %d, level seed %d" % [LOG_PREFIX,
