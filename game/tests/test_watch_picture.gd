@@ -133,6 +133,30 @@ func test_it_is_drawn_as_often_as_the_data_says_and_at_once_for_another_view() -
 	return ""
 
 
+func test_between_two_pictures_the_screen_keeps_the_last_one() -> String:
+	for every: int in [2, 3]:
+		var world: Node3D = _world()
+		var picture: WatchPicture = _picture(world, every)
+		var problem: String = ""
+		var shown: Texture2D = null
+		for frame: int in 8:
+			picture.follow(1, Transform3D.IDENTITY, BEHIND, TICK, null, frame)
+			var due: bool = frame % every == 0
+			# Asked for again, the picture would be cleared and drawn; nothing else touches it.
+			if problem == "" and picture.viewport.render_target_update_mode != (ONCE if due else OFF):
+				problem = "every %d: frame %d is %s" % [every, frame, "not drawn" if due else "drawn"]
+			if problem == "" and frame > 0 and picture.texture(frame) == null:
+				problem = "every %d: the screen is without a picture in frame %d" % [every, frame]
+			if problem == "" and frame > 1 and picture.texture(frame) != shown:
+				problem = "every %d: the screen gets another texture in frame %d" % [every, frame]
+			shown = picture.texture(frame)
+			picture.viewport.render_target_update_mode = OFF  # As the engine leaves it once drawn.
+		world.free()
+		if problem != "":
+			return problem
+	return ""
+
+
 func test_the_picture_has_the_size_of_the_data_and_the_pose_of_the_camera() -> String:
 	var world: Node3D = _world()
 	world.position = Vector3(0.0, 100.0, 0.0)

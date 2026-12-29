@@ -9,7 +9,8 @@ extends RefCounted
 ##      "hide_ship_within_m": 0..5}
 ##
 ## `every_frames` is 1 for a new picture every frame, 2 for every second, 3 for
-## every third; between two the last one stays. `fov_deg` is from top to bottom.
+## every third; between two the last one stays. The shipped rate and size are a guess
+## until the headset has timed them (the m5 step `coop_watch_frames`, #3199). `fov_deg` is from top to bottom.
 ## The picture may be no wider or higher than the window the rooms are chosen
 ## for (`LevelVisibility`), or rooms at its edge would be missing. `near_m` stays
 ## under the camera's distance from rock. A ship nearer to the camera than
@@ -33,7 +34,7 @@ const RANGES: Dictionary[String, Array] = {
 ## Look used when the file is missing or rejected; matches the shipped file.
 const FALLBACK: Dictionary = {
 	"size_px": Vector2i(1024, 576),
-	"every_frames": 1,
+	"every_frames": 2,
 	"fov_deg": 60.0,
 	"near_m": 0.05,
 	"far_m": 300.0,

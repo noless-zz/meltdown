@@ -38,7 +38,7 @@ const PICTURE_CHECKS: Array[String] = ["view_not_flat", "view_not_magnified", "g
 ## of the scene each frame, so a step listing one never gets it, whatever else
 ## the step lists.
 const FRAME_TIME_CHECKS: Array[String] = ["frame_budget", "base_station_frames", "level_load", "coop_host",
-	"coop_soak"]
+	"coop_soak", "coop_watch_frames"]
 ## Image meta keys for the cost of the picture handed out.
 const META_COST: String = "mirror_cost"
 

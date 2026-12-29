@@ -1,6 +1,6 @@
 {
 	"size_px": [1024, 576],
-	"every_frames": 1,
+	"every_frames": 2,
 	"fov_deg": 60.0,
 	"near_m": 0.05,
 	"far_m": 300.0,
