@@ -43,6 +43,9 @@ var aiming: AimHand = AimHand.new()
 ## The Co-op station's lobby and screens (#2297); made when the hub first opens.
 var coop: CoopStation = null
 
+## Another pilot's base shown in the room (#3293).
+var visit: HubVisit = HubVisit.new()
+
 var _actions: Dictionary = {}
 ## Whether a build waits to be saved: the next `update`, or the close, saves it.
 var _save_due: bool = false
@@ -63,8 +66,15 @@ func alpha() -> float:
 	return 1.0 if is_open() else launching.alpha()
 
 
+## Shows the base of `card` in place of the pilot's own, under a fade; null
+## brings his own back (`HubVisit`, #3293). Returns why it cannot, or "".
+func show_base(card: BaseCard) -> String:
+	return visit.show(self, card)
+
+
 func close() -> void:
 	save_if_due()
+	visit.end(self)
 	text = null
 	if coop != null:
 		coop.stop()  # Leaves its lobby and stops listening on the network.
@@ -119,7 +129,7 @@ func step_coop(seconds: float) -> void:
 	if coop.changed:
 		coop.changed = false
 		text.outside_changed(coop.screen())
-		if stations != null:
+		if stations != null and not visit.working():  # Its last step draws them all.
 			stations.redraw()
 
 

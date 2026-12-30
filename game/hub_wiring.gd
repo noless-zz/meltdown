@@ -30,7 +30,8 @@ extends HubWiringBase
 ## stands at its own place (#1772, `HubPlaces`) and choosing one hops the pilot
 ## there under a fade (`HubHop`). On presets 2 to 4 he also walks and turns
 ## freely (#1774, `HubWalking`). A miner he points at or stands by tells a
-## short story (#2939, `HubStories`).
+## short story (#2939, `HubStories`). `show_base` draws another pilot's base in
+## the same room (#3293, `HubVisit`).
 ##
 ## Its fields and its read, close and save helpers are `HubWiringBase`'s (#2070).
 
@@ -192,10 +193,13 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 	save_if_due()
 	if stations != null and is_open():
 		stations.build_on()  # The stations' pictures, over the arrival fade's frames (#1567).
-	walking.step(hop, stations, seconds, paused or launching.is_launching() or launching.holding() or not is_open())
-	if hop != null:
-		# A launch's fade out only darkens: a hop under it holds its cover.
-		launching.cover = hop.follow(stations, 0.0 if paused or launching.is_launching() else seconds) if is_open() else 0.0
+	walking.step(hop, stations, seconds, paused or launching.is_launching() or launching.holding() or visit.changing()
+		or not is_open())
+	# A launch's fade out only darkens: a hop or a visit's change under it holds its cover.
+	var cover_seconds: float = 0.0 if paused or launching.is_launching() else seconds
+	launching.cover = visit.advance(self, cover_seconds) if is_open() else 0.0
+	if hop != null and is_open():
+		launching.cover = maxf(launching.cover, hop.follow(stations, cover_seconds))
 	var due: bool = launching.advance(0.0 if paused else seconds, stations != null and stations.opening())
 	if not is_open():
 		return false
@@ -208,7 +212,8 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 		HubHop.hang(hop, room, head_point)  # Only a recentre or a hop moves the room.
 		if not room.visible:
 			room.show_for(_camera)  # Placed first, so it never shows a frame at the rig origin.
-	if paused or _actions.is_empty() or launching.is_launching() or launching.holding():  # Not pressed, leaving or docking.
+	if paused or _actions.is_empty() or launching.is_launching() or launching.holding() or visit.changing():
+		# Not pressed, leaving, docking or on the way to another base.
 		tell_story(null, 0.0, false)
 		return false
 	var before: Dictionary = HubSoundTable.state(stations) if stations != null else {}
