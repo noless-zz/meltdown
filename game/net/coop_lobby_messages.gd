@@ -10,13 +10,14 @@ extends RefCounted
 ##   STATE (host)    your id u8 (0 on the host), friendly fire u8 (#2744),
 ##                   the kept run's next level u8 and its levels u8, 0 and 0 for a
 ##                   new run (#3211), count u8, then per player:
-##                   id u8, ready u8, link u8, name length u8, name UTF-8,
+##                   id u8, ready u8, link u8, whose base they are in u8
+##                   (#3296), name length u8, name UTF-8,
 ##                   guns length u8, guns UTF-8 (#2702)
 ##   REFUSED (host)  length u16, reason UTF-8
 ##   CARD (both)     id u8 of the player whose base it shows (0 from a client:
 ##                   their own), length u16, card (`CoopLobbyCards`, #3292)
 ##
-## LAUNCH, SHAFT and RESULTS are in `CoopRunMessages`, WHERE and RUN_AT in
+## POSE is in `CoopLobbyPoseMessages`, LAUNCH, SHAFT and RESULTS are in `CoopRunMessages`, WHERE and RUN_AT in
 ## `CoopRunDoorMessages`; how a value is laid out is in `CoopLobbyWire` (#3080).
 ## Their numbers, the version and `decode` are here, for all of them.
 ##
@@ -30,8 +31,9 @@ extends RefCounted
 ## launch carry the host's friendly fire choice (#2744). 8: the launch names the
 ## level to start on and the shafts up to it (#3207). 9: the state says which run
 ## the host will launch (#3211). 10: a ship's text can hold its salvage slots (#3250).
-## 11: CARD, what each pilot's base shows (#3292).
-const VERSION: int = 11
+## 11: CARD, what each pilot's base shows (#3292). 12: POSE, how a pilot stands, and
+## the state says whose base each is in (#3296).
+const VERSION: int = 12
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -42,6 +44,7 @@ const RESULTS: int = 7
 const WHERE: int = 8
 const RUN_AT: int = 9
 const CARD: int = 10
+const POSE: int = 11
 const MAX_NAME_BYTES: int = 24
 ## A fitted ship's text is a few kilobytes; this keeps a bad length harmless.
 const MAX_SHIP_BYTES: int = 65536
@@ -74,6 +77,7 @@ static func encode_state(players: Array[CoopLobbyPlayer], your_id: int,
 		bytes.append(player.id)
 		bytes.append(1 if player.ready else 0)
 		bytes.append(player.link)
+		bytes.append(player.base)
 		CoopLobbyWire.put_text(bytes, player.name, 1)
 		CoopLobbyWire.put_text(bytes, player.guns.left(MAX_GUNS_BYTES), 1)
 	return bytes
@@ -120,9 +124,11 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 				var link: int = CoopLobbyWire.read_byte(reader)
 				if link > CoopLobbyPlayer.LINK_SLOW and reader["error"] == "":
 					reader["error"] = "a player's link of %d is none" % link
+				var base: int = CoopLobbyWire.read_byte(reader)
 				var player: CoopLobbyPlayer = CoopLobbyPlayer.new(id,
 					CoopLobbyWire.read_text(reader, 1, MAX_NAME_BYTES), ready)
 				player.link = link
+				player.base = base
 				player.guns = CoopLobbyWire.read_text(reader, 1, MAX_GUNS_BYTES)
 				players.append(player)
 			message["players"] = players
@@ -131,6 +137,8 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 		CARD:
 			message["id"] = CoopLobbyWire.read_byte(reader)
 			message["card"] = CoopLobbyWire.read_blob(reader)
+		POSE:
+			CoopLobbyPoseMessages.read(reader, message)
 		LAUNCH, SHAFT, RESULTS:
 			CoopRunMessages.read(reader, message)
 		WHERE, RUN_AT:

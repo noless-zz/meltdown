@@ -30,9 +30,9 @@ func start(address: String, port: int, name: String, ship: String) -> String:
 	_card_sent = false
 	_join = CoopLobbyMessages.encode_join(name, ship)
 	_connection = ENetConnection.new()
-	var result: Error = _connection.create_host(1, 1)
+	var result: Error = _connection.create_host(1, CoopLobbyPoses.CHANNELS)
 	if result == OK:
-		_host = _connection.connect_to_host(address, port, 1)
+		_host = _connection.connect_to_host(address, port, CoopLobbyPoses.CHANNELS)
 		if _host == null:
 			result = ERR_CANT_CONNECT
 	if result != OK:
@@ -46,11 +46,13 @@ func is_in() -> bool:
 	return lobby.my_id != 0 and problem == ""
 
 
-## Handles every waiting network event. Returns true when anything shown
+## Handles every waiting network event at `now` seconds, which only the poses need
+## (`CoopLobbyPoses`). Returns true when anything shown
 ## changed: the players (links and guns too), the launch or `problem`.
-func poll() -> bool:
+func poll(now: float = 0.0) -> bool:
 	if _connection == null:
 		return false
+	lobby.poses.pass_time(now)
 	var before: String = "%s|%s|%d|%s" % [lobby.shown(), problem, lobby.my_id, lobby.launched != null]
 	while _connection != null:
 		var event: Array = _connection.service(0)
@@ -62,6 +64,8 @@ func poll() -> bool:
 		elif type == ENetConnection.EVENT_CONNECT:
 			_connected = true
 			_host.send(0, _join, ENetPacketPeer.FLAG_RELIABLE)
+		elif type == ENetConnection.EVENT_RECEIVE and event[3] == CoopLobbyPoses.CHANNEL:
+			_hear_pose(_host.get_packet())
 		elif type == ENetConnection.EVENT_RECEIVE:
 			var reason: String = lobby.apply(_host.get_packet())
 			if reason != "":
@@ -72,6 +76,7 @@ func poll() -> bool:
 			_end("the host closed the game" if _connected else "the game could not be reached")
 	if _connection != null:
 		_send_card()
+		_send_pose()
 		_connection.flush()
 	return "%s|%s|%d|%s" % [lobby.shown(), problem, lobby.my_id, lobby.launched != null] != before
 
@@ -109,6 +114,19 @@ func _send_card() -> void:
 	_card_sent = true
 	lobby.cards.put(lobby.my_id, _card)
 	_host.send(0, CoopLobbyMessages.encode_card(0, lobby.cards.bytes_of(lobby.my_id)), ENetPacketPeer.FLAG_RELIABLE)
+
+
+## A bad one is dropped: it is no reason to leave the lobby.
+func _hear_pose(bytes: PackedByteArray) -> void:
+	var message: Dictionary = CoopLobbyMessages.decode(bytes)
+	if message.get("type") == CoopLobbyMessages.POSE:
+		lobby.poses.hear(lobby, message["id"], message)
+
+
+func _send_pose() -> void:
+	var pose: PackedByteArray = lobby.poses.take_due(lobby)
+	if not pose.is_empty() and _host.is_active():
+		_host.send(CoopLobbyPoses.CHANNEL, pose, CoopLobbyPoses.FLAGS)
 
 
 func _end(reason: String) -> void:

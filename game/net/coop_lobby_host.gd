@@ -37,6 +37,8 @@ var _ids: Dictionary[ENetPacketPeer, int] = {}
 var _name: String = ""
 ## Lobby ids the launch has been sent to.
 var _launch_sent: Dictionary[int, bool] = {}
+## Whether a player went to another base in this poll (#3296).
+var _moved: bool = false
 
 
 ## Opens the lobby with this player as `name` flying `ship`, on `listen_port`
@@ -53,7 +55,7 @@ func start(name: String, ship: String, listen_port: int = 0, address: String = "
 		return lobby.refusal
 	_name = name
 	_connection = ENetConnection.new()
-	var result: Error = _connection.create_host_bound(address, listen_port, PEERS, 1)
+	var result: Error = _connection.create_host_bound(address, listen_port, PEERS, CoopLobbyPoses.CHANNELS)
 	if result != OK:
 		_connection = null
 		error = "could not open the lobby on port %d (%s)" % [listen_port, error_string(result)]
@@ -78,6 +80,8 @@ func poll(now: float, in_game: int = -1) -> bool:
 		return false
 	var before: String = lobby.describe()
 	var shown_before: String = lobby.shown()
+	_moved = false
+	lobby.poses.pass_time(now)
 	while true:
 		var event: Array = _connection.service(0)
 		var type: int = event[0]
@@ -91,15 +95,17 @@ func poll(now: float, in_game: int = -1) -> bool:
 			_receive(peer, peer.get_packet())
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			_left(peer)
+	_moved = lobby.set_base(lobby.my_id, lobby.poses.here(lobby)) or _moved
 	var changed: bool = lobby.describe() != before
 	if changed:
 		beacon.update(_announcement())
-	if _relink() or changed:
+	if _relink() or changed or _moved:
 		_send_state()
 	if lobby.launched != null:
 		_send_launches(in_game)
 	else:
 		_send_cards()  # After the state, which names their players.
+		_send_poses()
 	beacon.poll(now)
 	_connection.flush()
 	return lobby.shown() != shown_before  # A new link counts too, though the beacon needs no new word.
@@ -217,6 +223,9 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 		CoopLobbyMessages.CARD:
 			if _ids.has(peer):
 				lobby.cards.put(_ids[peer], message["card"])  # Their own, whatever id it names.
+		CoopLobbyMessages.POSE:
+			if _ids.has(peer) and lobby.poses.hear(lobby, _ids[peer], message):
+				_moved = lobby.set_base(_ids[peer], message["base"]) or _moved
 
 
 func _left(peer: ENetPacketPeer) -> void:
@@ -255,6 +264,15 @@ func _send_cards() -> void:
 	for peer: ENetPacketPeer in _ids:
 		for id: int in lobby.cards.take_due(_ids[peer]):
 			_send(peer, CoopLobbyMessages.encode_card(id, lobby.cards.bytes_of(id)))
+
+
+## Each pilot's pose to the others in the same base, and to nobody else.
+func _send_poses() -> void:
+	var due: Dictionary[int, PackedByteArray] = lobby.poses.take_round(lobby)
+	for id: int in due:
+		for peer: ENetPacketPeer in _ids:
+			if _ids[peer] != id and lobby.find(_ids[peer]).base == lobby.find(id).base and peer.is_active():
+				peer.send(CoopLobbyPoses.CHANNEL, due[id], CoopLobbyPoses.FLAGS)
 
 
 func _send_launches(in_game: int) -> void:

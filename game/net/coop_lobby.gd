@@ -25,6 +25,8 @@ var kept_level: int = 0
 var kept_levels: int = 0
 ## What each player's base shows (#3292), as far as it has come.
 var cards: CoopLobbyCards = CoopLobbyCards.new()
+## How the pilots stand in the base they are in (#3296).
+var poses: CoopLobbyPoses = CoopLobbyPoses.new()
 ## On a client, the host's id for this player (0 until the host says).
 var my_id: int = 0
 ## Why the most recent change was refused; empty after one that worked.
@@ -74,6 +76,19 @@ func leave(id: int) -> bool:
 		return false
 	players.erase(player)
 	cards.keep_only(players)
+	poses.keep_only(self)
+	for guest: CoopLobbyPlayer in players:
+		if guest.base == id:
+			guest.base = guest.id  # Their host has gone, so they are home.
+	return true
+
+
+## Host: player `id` is in the base of player `base` (#3296); false when that changes nothing.
+func set_base(id: int, base: int) -> bool:
+	var player: CoopLobbyPlayer = find(id)
+	if player == null or player.base == base or find(base) == null or launched != null:
+		return false
+	player.base = base
 	return true
 
 
@@ -153,6 +168,7 @@ func apply(bytes: PackedByteArray) -> String:
 			kept_level = message["kept_level"]
 			kept_levels = message["kept_levels"]
 			cards.keep_only(players)
+			poses.keep_only(self)
 			refusal = ""
 		CoopLobbyMessages.REFUSED:
 			refusal = message["reason"]
@@ -182,13 +198,13 @@ func describe() -> String:
 
 
 ## `describe` with what the slot tiles add, each player's link and guns
-## (#2702), the friendly fire choice (#2744) and the run to launch (#3211), so a
-## poll sees a change the screen must draw.
+## (#2702), whose base they are in (#3296), the friendly fire choice (#2744) and
+## the run to launch (#3211), so a poll sees a change the screen must draw.
 func shown() -> String:
 	var lines: PackedStringArray = PackedStringArray([describe(), "friendly fire: %s" % friendly_fire,
 		"kept run: %d of %d" % [kept_level, kept_levels]])
 	for player: CoopLobbyPlayer in players:
-		lines.append("%d %d %s" % [player.id, player.link, player.guns])
+		lines.append("%d %d %d %s" % [player.id, player.link, player.base, player.guns])
 	return "\n".join(lines)
 
 
