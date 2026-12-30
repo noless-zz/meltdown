@@ -160,5 +160,7 @@ func test_nothing_in_play_reads_the_seed() -> String:
 			if file.ends_with(".gd") and FileAccess.get_file_as_string(folder.path_join(file)).contains("story_seed"):
 				readers.append(folder.path_join(file))
 	readers.sort()
-	var allowed: Array[String] = ["res://meta/crew_stories.gd", "res://meta/profile.gd", "res://meta/profile_store.gd"]
+	# The base card only carries it to a visitor, whose headset gives out the same stories (#3291).
+	var allowed: Array[String] = ["res://meta/base_card.gd", "res://meta/base_card_bytes.gd",
+		"res://meta/crew_stories.gd", "res://meta/profile.gd", "res://meta/profile_store.gd"]
 	return "" if readers == allowed else "read by %s" % str(readers)
