@@ -92,7 +92,7 @@ func step(hop: HubHop, stations: HubStations, seconds: float, still: bool) -> vo
 	var turn: float = -input.turn().y / ThumbstickMapping.MAX_YAW_RATE
 	hop.walk.step(comfort.preset, move, turn, seconds)
 	var near: String = hop.walk.near_station()
-	if near != _near and near != "" and near != stations.highlighted_id():
+	if near != _near and stations.ids.has(near) and near != stations.highlighted_id():
 		stations.highlighted = stations.ids.find(near)
 		hop.settle(near)
 		stations.redraw()

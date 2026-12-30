@@ -142,6 +142,17 @@ func forget_unseen() -> int:
 	return _kept.forget_unseen()
 
 
+## What is drawn from now on is another pilot's (`HubKept.mark_guests`, #3293).
+func mark_guests() -> void:
+	_kept.mark_guests()
+
+
+## Frees what was made for another pilot's base; the next drawing shows the rest.
+func forget_guests() -> int:
+	_begin()
+	return _kept.forget_guests()
+
+
 func kept_count() -> int:
 	return _kept.count()
 

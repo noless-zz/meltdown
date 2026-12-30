@@ -49,6 +49,12 @@ func say(id: String, text: String) -> void:
 		found.text = text  # Label3D rebuilds its glyphs on every assignment.
 
 
+## Takes the sign over station `id` away until the next `show_for`.
+func hide_sign(id: String) -> void:
+	if sign_of(id) != null:
+		sign_of(id).visible = false
+
+
 ## The sign over station `id`, or null.
 func sign_of(id: String) -> Label3D:
 	return _signs.get(id, null)
