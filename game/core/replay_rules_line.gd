@@ -94,6 +94,7 @@ static func apply(replay: Replay, sim: Sim) -> void:
 		sim.set_rescue_rules(replay.rescue_rules, replay.miners)
 	ReplayAlarmLine.apply(replay, sim)
 	ReplayCrewLine.apply(replay, sim)
+	ReplayHoldSlotsLine.apply(replay, sim)
 	ReplayRollsLine.apply(replay, sim)
 	ReplayPodsLine.apply(replay, sim)
 	ReplayFriendlyFireLine.apply(replay, sim)

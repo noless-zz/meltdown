@@ -99,12 +99,13 @@ func reason_text() -> String:
 
 
 ## This player's fitted ship as a co-op lobby sends it (#2297): the ship the
-## next run would fly, so the host's lobby holds the real fitting.
+## next run would fly, with the salvage slots this pilot's own crew adds (#3250), so
+## the host's lobby holds the real fitting.
 func coop_ship() -> String:
 	if run == null or run.ship == null:
 		return ""
 	var tuning: ShipTuning = run.ship.tuning_for(run.profile, run.roles)
-	return ReplayShipLines.ship_text(tuning, tuning.loadout)
+	return ReplayShipLines.ship_text(tuning, tuning.loadout, RunLevelTerms.crew_bonus(run).hold_slots)
 
 
 ## One frame of the Co-op station: hears the network, and redraws when what

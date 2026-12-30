@@ -94,7 +94,7 @@ var secondary: SecondaryBay = SecondaryBay.new()
 
 ## Salvage hold (SLV-1): parts taken from the mine wait here, by id, until slotted.
 const HOLD_CAPACITY: int = 1
-var hold_capacity: int = HOLD_CAPACITY  # Plus the crew's salvage slots; the sim hashes `CrewBonus` (#1386).
+var hold_capacity: int = HOLD_CAPACITY  # Plus the crew's salvage slots; hashed by `SimHash` (#1386, #3250).
 ## Part ids in the order they were taken, at most `hold_capacity`.
 var hold: Array[String] = []
 ## Whether the slot control was held on the last tick this ship was stepped.
