@@ -30,7 +30,7 @@ func start(address: String, port: int, ship: int, token: int) -> String:
 	answer = {}
 	problem = ""
 	_since = -1.0
-	_question = CoopLobbyMessages.encode_where(ship, token)
+	_question = CoopRunDoorMessages.encode_where(ship, token)
 	_connection = ENetConnection.new()
 	var result: Error = _connection.create_host(1, 1)
 	if result == OK:

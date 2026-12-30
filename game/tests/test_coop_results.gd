@@ -72,7 +72,7 @@ func test_results_round_trip_and_reject_bad_input() -> String:
 	var received: CoopResults = _received()
 	if received.run_seed != RUN_SEED or received.escapes.size() != 2:
 		return "the results came back as seed %d with %d escapes" % [received.run_seed, received.escapes.size()]
-	if CoopLobbyMessages.encode_results(received) != results.message():
+	if CoopRunMessages.encode_results(received) != results.message():
 		return "the results did not round trip"
 	var bytes: PackedByteArray = results.message()
 	if not CoopLobbyMessages.decode(bytes.slice(0, bytes.size() - 2)).has("error"):

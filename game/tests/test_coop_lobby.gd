@@ -131,7 +131,7 @@ func test_messages_round_trip_and_reject_junk() -> String:
 	client.apply(CoopLobbyMessages.encode_refused("the lobby is full: 4 players at most"))
 	if client.refusal != "the lobby is full: 4 players at most":
 		return "a refusal reached the client as \"%s\"" % client.refusal
-	var launch: PackedByteArray = CoopLobbyMessages.encode_launch(CoopLaunch.new(1, 2, ["a", "b"]))
+	var launch: PackedByteArray = CoopRunMessages.encode_launch(CoopLaunch.new(1, 2, ["a", "b"]))
 	var bad: Array[PackedByteArray] = [PackedByteArray(), PackedByteArray([CoopLobbyMessages.STATE, 9]),
 		PackedByteArray([77, CoopLobbyMessages.VERSION]), launch.slice(0, launch.size() - 1),
 		launch + PackedByteArray([0]), CoopLobbyMessages.encode_join("x", "y").slice(0, 5)]

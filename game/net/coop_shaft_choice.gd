@@ -36,7 +36,7 @@ func pick(kind: String) -> PackedByteArray:
 		refusal = "shaft \"%s\" is not on offer" % kind
 		return PackedByteArray()
 	refusal = ""
-	return CoopLobbyMessages.encode_shaft(state.level_index, kind)
+	return CoopRunMessages.encode_shaft(state.level_index, kind)
 
 
 ## Client: takes the host's choice from a SHAFT message. Returns "" or the

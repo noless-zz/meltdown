@@ -60,7 +60,7 @@ func test_the_offer_goes_when_the_run_no_longer_matches_the_teams() -> String:
 	var slots: NetSlots = NetSlots.new(2)
 	slots.drop(1, 0)
 	var shafts: Array[String] = ["nowhere", "nowhere"]
-	var where: PackedByteArray = CoopLobbyMessages.encode_run_at(1, shafts, 77, 4000)
+	var where: PackedByteArray = CoopRunDoorMessages.encode_run_at(1, shafts, 77, 4000)
 	return _press_at_door(slots, slots.token(1), where, CoopRejoinWay.OUT_OF_STEP)
 
 
@@ -68,30 +68,30 @@ func test_the_door_answers_where_the_run_stands_for_a_ship_still_held() -> Strin
 	var slots: NetSlots = NetSlots.new(3)
 	slots.drop(2, 0)
 	var where: PackedByteArray = _where(1, 4321)
-	var asked: Dictionary = CoopLobbyMessages.decode(CoopLobbyMessages.encode_where(2, slots.token(2)))
+	var asked: Dictionary = CoopLobbyMessages.decode(CoopRunDoorMessages.encode_where(2, slots.token(2)))
 	if CoopRunDoor.answer(asked, slots, 3, where) != where:
 		return "the door did not answer with where the run stands"
 	var joined: Dictionary = CoopLobbyMessages.decode(CoopLobbyMessages.encode_join("late", ""))
 	var refused: Dictionary = CoopLobbyMessages.decode(CoopRunDoor.answer(joined, slots, 3, where))
 	if int(refused.get("type", -1)) != CoopLobbyMessages.REFUSED or refused["reason"] != CoopRunDoor.STARTED:
 		return "a JOIN at the door got %s" % refused
-	var stranger: Dictionary = CoopLobbyMessages.decode(CoopLobbyMessages.encode_where(7, 1))
+	var stranger: Dictionary = CoopLobbyMessages.decode(CoopRunDoorMessages.encode_where(7, 1))
 	refused = CoopLobbyMessages.decode(CoopRunDoor.answer(stranger, slots, 3, where))
 	return "" if refused.get("reason", "") == CoopRunDoor.OTHER_GAME else "ship 7 got %s" % refused
 
 
 func test_where_and_run_at_round_trip_and_reject_junk() -> String:
-	var asked: Dictionary = CoopLobbyMessages.decode(CoopLobbyMessages.encode_where(3, 4000000000))
+	var asked: Dictionary = CoopLobbyMessages.decode(CoopRunDoorMessages.encode_where(3, 4000000000))
 	if asked.get("type", -1) != CoopLobbyMessages.WHERE or asked["ship"] != 3 or asked["token"] != 4000000000:
 		return "WHERE came back as %s" % asked
 	var shafts: Array[String] = ["calm", "hot"]
-	var bytes: PackedByteArray = CoopLobbyMessages.encode_run_at(1, shafts, -5, 51234)
+	var bytes: PackedByteArray = CoopRunDoorMessages.encode_run_at(1, shafts, -5, 51234)
 	var at: Dictionary = CoopLobbyMessages.decode(bytes)
 	if at.get("type", -1) != CoopLobbyMessages.RUN_AT or at["level_index"] != 1 or at["level_seed"] != -5 \
 			or at["port"] != 51234 or at["shafts"] != shafts:
 		return "RUN_AT came back as %s" % at
 	var short: Array[String] = ["calm"]
-	if not CoopLobbyMessages.decode(CoopLobbyMessages.encode_run_at(1, short, 5, 1)).has("error"):
+	if not CoopLobbyMessages.decode(CoopRunDoorMessages.encode_run_at(1, short, 5, 1)).has("error"):
 		return "a RUN_AT with too few shafts was taken"
 	if not CoopLobbyMessages.decode(bytes.slice(0, bytes.size() - 1)).has("error"):
 		return "a cut RUN_AT was taken"
@@ -145,7 +145,7 @@ static func _where(level_index: int, port: int) -> PackedByteArray:
 	var shafts: Array[String] = []
 	for index: int in level_index + 1:
 		shafts.append("")
-	return CoopLobbyMessages.encode_run_at(level_index, shafts, 77, port)
+	return CoopRunDoorMessages.encode_run_at(level_index, shafts, 77, port)
 
 
 ## A station presses Rejoin for ship 1 with `token` at a door on this machine

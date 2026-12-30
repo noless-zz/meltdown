@@ -55,7 +55,8 @@ extends RefCounted
 ## headset holds what each ship took (#3017), which an older build refuses.
 ## Protocol 24 changed the room server's framing: a packet too large for one
 ## relayed packet goes as parts (#3047, #3030), which an older headset cannot
-## join again, so builds on either side of it refuse each other at hello.
+## join again. By room code the lobby refuses such a build before the hello can:
+## its own version (`CoopLobbyMessages.VERSION`) rose to 6 the same day.
 ## Protocol 25 changed no layout: a co-op level has the robots of its number of
 ## ships (COOP-1, #3019), and an older build would fly another level.
 ## Protocol 26 changed no layout: a co-op level may fly with friendly fire

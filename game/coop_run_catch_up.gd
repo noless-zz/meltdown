@@ -20,7 +20,7 @@ static func where(flight: CoopFlight) -> PackedByteArray:
 	for index: int in flight.level_index + 1:
 		var chosen: bool = run != null and run.state != null and index < run.state.chosen.size()
 		shafts.append(run.state.chosen[index] if chosen else "")
-	return CoopLobbyMessages.encode_run_at(flight.level_index, shafts, flight.level_seed, flight.coop.port())
+	return CoopRunDoorMessages.encode_run_at(flight.level_index, shafts, flight.level_seed, flight.coop.port())
 
 
 ## Moves `run` on to the door's `answer` (RUN_AT): its level index, the shafts

@@ -133,7 +133,7 @@ func state_message(your_id: int = 0) -> PackedByteArray:
 
 ## Host: the launch for every client; empty before `launch`.
 func launch_message() -> PackedByteArray:
-	return CoopLobbyMessages.encode_launch(launched) if launched != null else PackedByteArray()
+	return CoopRunMessages.encode_launch(launched) if launched != null else PackedByteArray()
 
 
 ## Client: follows a message from the host. Returns "" or the problem; a

@@ -124,7 +124,7 @@ func awaits_choice() -> bool:
 func take_host_choice(level_index: int, kind: String, picker: int, tied: bool = false) -> String:
 	if shaft == null:
 		return "the co-op run has no shaft choice"
-	var problem: String = shaft.apply(CoopLobbyMessages.encode_shaft(level_index, kind))
+	var problem: String = shaft.apply(CoopRunMessages.encode_shaft(level_index, kind))
 	if problem == "":
 		chose = kind
 		chosen_by = picker

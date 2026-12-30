@@ -63,7 +63,7 @@ func test_the_launch_carries_the_choice_and_only_on_sets_the_rule() -> String:
 		return problem[0]
 	for on: bool in [false, true]:
 		var sent: CoopLaunch = CoopLaunch.new(RUN_SEED, 7, _ships(), 3, on)
-		var message: Dictionary = CoopLobbyMessages.decode(CoopLobbyMessages.encode_launch(sent))
+		var message: Dictionary = CoopLobbyMessages.decode(CoopRunMessages.encode_launch(sent))
 		if message.has("error"):
 			return message["error"]
 		var got: CoopLaunch = message["launch"]
