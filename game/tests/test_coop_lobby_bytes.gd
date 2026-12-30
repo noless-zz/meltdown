@@ -1,8 +1,9 @@
 extends RefCounted
 
 ## Every lobby message, byte for byte (#3080, MP-11). `WRITTEN` was printed by
-## `main` before the messages were split over several files. Whoever changes a
-## layout on purpose raises `CoopLobbyMessages.VERSION` and writes its line anew.
+## `main` before the messages were split over several files; the cards came later
+## (#3292). Whoever changes a layout on purpose raises `CoopLobbyMessages.VERSION`
+## and writes its line anew.
 
 ## The second byte is the lobby's version, 10 when these were written; the tests
 ## put today's there, so raising it for another message does not touch these.
@@ -18,6 +19,8 @@ const WRITTEN: Dictionary[String, String] = {
 	"results": "070a63000000000000000200010201030204636f696c701101000b73637261705f706c617465030000000100010100",
 	"where": "080a0300286bee",
 	"run at": "090a02fbffffffffffffff22c8030004646565700477696465",
+	"card": "0a0b030300010002",
+	"no card": "0a0b000000",
 }
 
 
@@ -35,7 +38,7 @@ func test_every_message_type_is_written_down() -> String:
 	var types: Dictionary[int, bool] = {}
 	for name: String in WRITTEN:
 		types[_written(name)[0]] = true
-	for type: int in range(CoopLobbyMessages.JOIN, CoopLobbyMessages.RUN_AT + 1):
+	for type: int in range(CoopLobbyMessages.JOIN, CoopLobbyMessages.CARD + 1):
 		if not types.has(type):
 			return "no bytes of message type %d are written down" % type
 	return ""
@@ -94,6 +97,8 @@ func _messages() -> Dictionary[String, PackedByteArray]:
 		"results": CoopRunMessages.encode_results(results),
 		"where": CoopRunDoorMessages.encode_where(3, 4000000000),
 		"run at": CoopRunDoorMessages.encode_run_at(2, ["", "deep", "wide"], -5, 51234),
+		"card": CoopLobbyMessages.encode_card(3, PackedByteArray([1, 0, 2])),
+		"no card": CoopLobbyMessages.encode_card(0, PackedByteArray()),
 	}
 
 
@@ -120,4 +125,6 @@ func _encoded_again(message: Dictionary) -> PackedByteArray:
 		CoopLobbyMessages.RUN_AT:
 			return CoopRunDoorMessages.encode_run_at(message["level_index"], message["shafts"], message["level_seed"],
 				message["port"])
+		CoopLobbyMessages.CARD:
+			return CoopLobbyMessages.encode_card(message["id"], message["card"])
 	return PackedByteArray()

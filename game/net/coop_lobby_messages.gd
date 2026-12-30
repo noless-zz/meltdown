@@ -13,6 +13,8 @@ extends RefCounted
 ##                   id u8, ready u8, link u8, name length u8, name UTF-8,
 ##                   guns length u8, guns UTF-8 (#2702)
 ##   REFUSED (host)  length u16, reason UTF-8
+##   CARD (both)     id u8 of the player whose base it shows (0 from a client:
+##                   their own), length u16, card (`CoopLobbyCards`, #3292)
 ##
 ## LAUNCH, SHAFT and RESULTS are in `CoopRunMessages`, WHERE and RUN_AT in
 ## `CoopRunDoorMessages`; how a value is laid out is in `CoopLobbyWire` (#3080).
@@ -28,7 +30,8 @@ extends RefCounted
 ## launch carry the host's friendly fire choice (#2744). 8: the launch names the
 ## level to start on and the shafts up to it (#3207). 9: the state says which run
 ## the host will launch (#3211). 10: a ship's text can hold its salvage slots (#3250).
-const VERSION: int = 10
+## 11: CARD, what each pilot's base shows (#3292).
+const VERSION: int = 11
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -38,6 +41,7 @@ const SHAFT: int = 6
 const RESULTS: int = 7
 const WHERE: int = 8
 const RUN_AT: int = 9
+const CARD: int = 10
 const MAX_NAME_BYTES: int = 24
 ## A fitted ship's text is a few kilobytes; this keeps a bad length harmless.
 const MAX_SHIP_BYTES: int = 65536
@@ -81,6 +85,13 @@ static func encode_refused(reason: String) -> PackedByteArray:
 	return bytes
 
 
+static func encode_card(id: int, card: PackedByteArray) -> PackedByteArray:
+	var bytes: PackedByteArray = CoopLobbyWire.head(CARD)
+	bytes.append(id)
+	CoopLobbyWire.put_blob(bytes, card)
+	return bytes
+
+
 ## The message as a dictionary with "type" and its fields, or {"error": ...}.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() < 2:
@@ -117,6 +128,9 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			message["players"] = players
 		REFUSED:
 			message["reason"] = CoopLobbyWire.read_text(reader, 2, 65535)
+		CARD:
+			message["id"] = CoopLobbyWire.read_byte(reader)
+			message["card"] = CoopLobbyWire.read_blob(reader)
 		LAUNCH, SHAFT, RESULTS:
 			CoopRunMessages.read(reader, message)
 		WHERE, RUN_AT:

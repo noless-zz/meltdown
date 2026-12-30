@@ -29,6 +29,8 @@ var error: String = ""
 ## never reach the game; empty while none has.
 var left_before_launch: String = ""
 var beacon: LanBeacon = LanBeacon.new()
+## Whether `offer_card` was called since `start`.
+var card_offered: bool = false
 
 var _connection: ENetConnection = null
 var _ids: Dictionary[ENetPacketPeer, int] = {}
@@ -45,6 +47,7 @@ func start(name: String, ship: String, listen_port: int = 0, address: String = "
 		beacon_address: String = LanBeacon.BROADCAST, beacon_port: int = LanListener.PORT) -> String:
 	stop()
 	lobby = CoopLobby.new()
+	card_offered = false
 	lobby.my_id = lobby.join(name, ship)
 	if lobby.my_id == 0:
 		return lobby.refusal
@@ -95,6 +98,8 @@ func poll(now: float, in_game: int = -1) -> bool:
 		_send_state()
 	if lobby.launched != null:
 		_send_launches(in_game)
+	else:
+		_send_cards()  # After the state, which names their players.
 	beacon.poll(now)
 	_connection.flush()
 	return lobby.shown() != shown_before  # A new link counts too, though the beacon needs no new word.
@@ -131,6 +136,14 @@ func set_friendly_fire(on: bool) -> void:
 func set_kept_run(level: int, levels: int) -> void:
 	if lobby.set_kept_run(level, levels):
 		_send_state()
+
+
+## Gives the lobby this pilot's base `card` (#3292; empty for none), which the next
+## poll sends round; `check` judges the others' (`CoopLobbyCards.check`).
+func offer_card(card: PackedByteArray, check: Callable = Callable()) -> void:
+	lobby.cards.check = check
+	lobby.cards.put(lobby.my_id, card)
+	card_offered = true
 
 
 ## Starts the run once everyone is ready and sends it to every joiner, with
@@ -201,6 +214,9 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 		CoopLobbyMessages.READY:
 			if _ids.has(peer):
 				lobby.set_ready(_ids[peer], message["ready"])
+		CoopLobbyMessages.CARD:
+			if _ids.has(peer):
+				lobby.cards.put(_ids[peer], message["card"])  # Their own, whatever id it names.
 
 
 func _left(peer: ENetPacketPeer) -> void:
@@ -233,6 +249,12 @@ func _free_name(name: String) -> String:
 func _send_state() -> void:
 	for peer: ENetPacketPeer in _ids:
 		_send(peer, lobby.state_message(_ids[peer]))
+
+
+func _send_cards() -> void:
+	for peer: ENetPacketPeer in _ids:
+		for id: int in lobby.cards.take_due(_ids[peer]):
+			_send(peer, CoopLobbyMessages.encode_card(id, lobby.cards.bytes_of(id)))
 
 
 func _send_launches(in_game: int) -> void:

@@ -10,11 +10,15 @@ var lobby: CoopLobby = CoopLobby.new()
 ## Why this player is not in the lobby: refused by the host, the host gone or
 ## never reached. Empty while connecting or in.
 var problem: String = ""
+## Whether `offer_card` was called since `start`.
+var card_offered: bool = false
 
 var _connection: ENetConnection = null
 var _host: ENetPacketPeer = null
 var _join: PackedByteArray = PackedByteArray()
 var _connected: bool = false
+var _card: PackedByteArray = PackedByteArray()
+var _card_sent: bool = false
 
 
 ## Connects to the lobby at `address`:`port` as `name` flying `ship`.
@@ -22,6 +26,8 @@ func start(address: String, port: int, name: String, ship: String) -> String:
 	stop()
 	lobby = CoopLobby.new()
 	problem = ""
+	card_offered = false
+	_card_sent = false
 	_join = CoopLobbyMessages.encode_join(name, ship)
 	_connection = ENetConnection.new()
 	var result: Error = _connection.create_host(1, 1)
@@ -65,6 +71,7 @@ func poll() -> bool:
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			_end("the host closed the game" if _connected else "the game could not be reached")
 	if _connection != null:
+		_send_card()
 		_connection.flush()
 	return "%s|%s|%d|%s" % [lobby.shown(), problem, lobby.my_id, lobby.launched != null] != before
 
@@ -73,6 +80,14 @@ func poll() -> bool:
 func set_ready(ready: bool) -> void:
 	if _connected and _host != null and _host.is_active():
 		_host.send(0, CoopLobbyMessages.encode_ready(ready), ENetPacketPeer.FLAG_RELIABLE)
+
+
+## Gives the lobby this pilot's base `card` (#3292; empty for none), sent once the
+## host has let them in; `check` judges the others' (`CoopLobbyCards.check`).
+func offer_card(card: PackedByteArray, check: Callable = Callable()) -> void:
+	lobby.cards.check = check
+	_card = card
+	card_offered = true
 
 
 func stop() -> void:
@@ -85,6 +100,15 @@ func stop() -> void:
 	_connection = null
 	_host = null
 	_connected = false
+
+
+## Not after the launch: this player is then on the way into the game.
+func _send_card() -> void:
+	if not card_offered or _card_sent or not is_in() or lobby.launched != null or not _host.is_active():
+		return
+	_card_sent = true
+	lobby.cards.put(lobby.my_id, _card)
+	_host.send(0, CoopLobbyMessages.encode_card(0, lobby.cards.bytes_of(lobby.my_id)), ENetPacketPeer.FLAG_RELIABLE)
 
 
 func _end(reason: String) -> void:

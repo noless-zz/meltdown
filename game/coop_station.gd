@@ -69,6 +69,8 @@ var ended: String = ""
 var ended_words: String = CoopStationRows.ENDED_EARLY
 ## Whether this headset may use its microphone, on a row of the lobby (#3271).
 var microphone: CoopStationMicrophone = CoopStationMicrophone.new()
+## This pilot's base card for the lobby, and the others' (#3292).
+var cards: CoopStationCards = CoopStationCards.new()
 ## Set when the network changed what the station shows (`poll`); the caller
 ## redraws and clears it. A press is drawn by the press itself.
 var changed: bool = false
@@ -173,6 +175,7 @@ func poll(seconds: float) -> void:
 	CoopStationRejoin.poll(self, _seconds, seconds)
 	if relay != null and CoopStationRelay.follow(self):
 		_screen = CoopStationRows.JOINING
+	cards.follow(self)
 	if lobby_host != null and lobby_host.poll(_seconds):
 		changed = true
 	if guest != null and guest.poll():

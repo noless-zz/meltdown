@@ -23,6 +23,8 @@ var friendly_fire: bool = false
 ## chose to launch that run (#3211, RUN-8); 0 and 0 for a new run, as a lobby opens.
 var kept_level: int = 0
 var kept_levels: int = 0
+## What each player's base shows (#3292), as far as it has come.
+var cards: CoopLobbyCards = CoopLobbyCards.new()
 ## On a client, the host's id for this player (0 until the host says).
 var my_id: int = 0
 ## Why the most recent change was refused; empty after one that worked.
@@ -71,6 +73,7 @@ func leave(id: int) -> bool:
 	if player == null or launched != null:
 		return false
 	players.erase(player)
+	cards.keep_only(players)
 	return true
 
 
@@ -149,11 +152,15 @@ func apply(bytes: PackedByteArray) -> String:
 			friendly_fire = message["friendly_fire"]
 			kept_level = message["kept_level"]
 			kept_levels = message["kept_levels"]
+			cards.keep_only(players)
 			refusal = ""
 		CoopLobbyMessages.REFUSED:
 			refusal = message["reason"]
 		CoopLobbyMessages.LAUNCH:
 			launched = message["launch"]
+		CoopLobbyMessages.CARD:
+			if find(message["id"]) != null:
+				cards.put(message["id"], message["card"])
 		_:
 			return "a client takes no lobby message of type %d" % message["type"]
 	return ""

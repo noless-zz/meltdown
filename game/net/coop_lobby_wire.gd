@@ -29,6 +29,14 @@ static func put_text(bytes: PackedByteArray, text: String, width: int) -> void:
 	bytes.append_array(utf8)
 
 
+## Appends `blob`, at most 65535 bytes, after its length in two bytes.
+static func put_blob(bytes: PackedByteArray, blob: PackedByteArray) -> void:
+	var at: int = bytes.size()
+	bytes.resize(at + 2)
+	bytes.encode_u16(at, blob.size())
+	bytes.append_array(blob)
+
+
 static func put_shafts(bytes: PackedByteArray, shafts: Array[String]) -> void:
 	bytes.append(shafts.size())
 	for kind: String in shafts:
@@ -66,6 +74,16 @@ static func read_text(reader: Dictionary, width: int, limit: int) -> String:
 		return ""
 	reader["at"] = at + width + size
 	return bytes.slice(at + width, at + width + size).get_string_from_utf8()
+
+
+static func read_blob(reader: Dictionary) -> PackedByteArray:
+	var bytes: PackedByteArray = reader["bytes"]
+	var at: int = reader["at"]
+	if reader["error"] != "" or at + 2 > bytes.size() or at + 2 + bytes.decode_u16(at) > bytes.size():
+		reader["error"] = "it ends early"
+		return PackedByteArray()
+	reader["at"] = at + 2 + bytes.decode_u16(at)
+	return bytes.slice(at + 2, reader["at"])
 
 
 ## The shaft kinds of a run at `level_index`, which must be `due` many.
