@@ -48,6 +48,11 @@ one solo run that is kept, and he agreed.
   word that the run is kept would lose that word on a bad link, and through a room-code relay it would never arrive.
 - (#3209) A joiner reads "the host keeps the run for another day", the host "you kept the run for another day".
 
+- (#3211) A lobby opens set to a new run, and the host chooses the kept one with a row. A new run launched by
+  mistake costs nothing, while a kept run launched by mistake with the wrong players is spent.
+- (#3211) A kept run that this build cannot fly on keeps its row in the host's lobby, which says why and does
+  nothing. Its file stays.
+
 ## Why
 
 A co-op run grows to 8 levels, longer than many evenings. The host owns the launch, so one headset holds the run
@@ -55,4 +60,4 @@ and no two copies can disagree. A cap of one keeps the lobby to a single extra c
 
 ## Not decided here
 
-The rows on the shaft panel (#3210) and in the lobby (#3211).
+The rows on the shaft panel (#3210).

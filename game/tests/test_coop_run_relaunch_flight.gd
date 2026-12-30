@@ -23,6 +23,10 @@ func test_three_stop_and_the_host_flies_on_with_one_other() -> String:
 	return _two_evenings(3, 2)
 
 
+func test_two_stop_and_four_fly_on() -> String:
+	return _two_evenings(2, 4)
+
+
 func test_a_dropped_player_comes_back_to_the_level_flown_on_from() -> String:
 	return _drop_and_return(false)
 
@@ -55,9 +59,8 @@ func test_a_player_who_never_comes_ends_the_launch_and_keeps_the_run() -> String
 func test_the_run_flown_on_counts_once_for_everyone() -> String:
 	var store: CoopRunSaveStore = _kept_store()
 	var team: CoopShaftPilots = CoopShaftPilots.new(1)
-	var problem: String = CoopBasePilot.launch_together(team.pilots[0], team.pilots[1])
-	if problem == "":
-		problem = CoopRunRelaunch.start(team.pilots[0].hub.coop.flight, CoopRunKeep.rebuild(store))
+	team.pilots[0].hub.coop.kept.store = store
+	var problem: String = CoopBasePilot.launch_together(team.pilots[0], team.pilots[1], [CoopStationRows.KEPT_RUN])
 	for index: int in range(1, LEVELS):
 		if problem == "" and index > 1:
 			problem = team.pick(0)

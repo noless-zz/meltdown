@@ -4,7 +4,8 @@ extends RefCounted
 ## The Co-op station's tiles under its rows (#2702, MP-4, CRW-2): in the lobby
 ## a tile for each of the four player slots (who is in it, the guns their ship
 ## carries, ready or not and how well they are connected, or free; slot 1 is
-## the host's), how friendly fire is set (#2744), and the host's room code as
+## the host's), which run will be launched (#3211), how friendly fire is set
+## (#2744), and the host's room code as
 ## its colours; on the pad the
 ## colours typed so far and the sixteen colour keys, the selected one framed.
 ## Every colour tile carries its colour's symbol, so a colour-blind player
@@ -35,16 +36,26 @@ static func drawing(screen: String, labels: Dictionary, colours: RoomColours, pa
 	var lines: Array[Dictionary] = []
 	match screen:
 		CoopStationRows.LOBBY:
-			var rule: Dictionary = _rule(labels, lobby != null and lobby.friendly_fire, int(layout["rule_font_size"]))
-			if hosting and room_code != "":
-				# The code and the rule share a line, so the rows keep their room above.
+			var shared: bool = hosting and room_code != ""
+			var words: int = int(layout["stacked_font_size" if shared else "rule_font_size"])
+			var run: Dictionary = _words_tile("run", _run_words(labels, lobby, shared), words)
+			var rule: Dictionary = _words_tile("friendly_fire", _word(labels,
+				"friendly_fire_on" if lobby != null and lobby.friendly_fire else "friendly_fire_off", {}), words)
+			if shared:
+				# The code, the run and the rule share a line, so the rows keep their room above.
 				var columns: int = int(layout["code_columns"])
 				var items: Array = _swatches("code", RoomColours.of_code(room_code), colours, columns, "", font)
-				rule["columns"] = int(layout["rule_columns"])
-				rule["column"] = int(rule["columns"]) - 1
-				lines.append({"height": swatch, "items": items.slice(0, RoomColours.LENGTH) + [rule]})
+				for tile: Dictionary in [run, rule]:
+					tile["columns"] = int(layout["rule_columns"])
+					tile["column"] = int(layout["rule_columns"]) - 1
+				run["half"] = 1.0
+				rule["half"] = -1.0
+				lines.append({"height": swatch, "items": items.slice(0, RoomColours.LENGTH) + [run, rule]})
 			else:
-				lines.append({"height": float(layout["rule_height_m"]), "items": [rule]})
+				run["columns"] = 2
+				rule["columns"] = 2
+				rule["column"] = 1
+				lines.append({"height": float(layout["rule_height_m"]), "items": [run, rule]})
 			lines.append({"height": float(layout["slot_height_m"]),
 				"items": _slots(labels, lobby if lobby != null else CoopLobby.new(), int(layout["slot_font_size"]))})
 		CoopStationRows.TYPING:
@@ -63,8 +74,8 @@ static func drawing(screen: String, labels: Dictionary, colours: RoomColours, pa
 
 
 ## Stacks `lines` ({"height", "items"}) upward from the layout's bottom, the
-## last line lowest, gives each tile its line's height and says where the rows
-## stop.
+## last line lowest, gives each tile its line's height, or the upper or lower
+## half of it ("half" 1 or -1), and says where the rows stop.
 static func _laid(lines: Array[Dictionary], layout: Dictionary) -> Dictionary:
 	var gap: float = float(layout["gap_m"])
 	var edge: float = float(layout["bottom_m"])
@@ -72,8 +83,9 @@ static func _laid(lines: Array[Dictionary], layout: Dictionary) -> Dictionary:
 	for index: int in range(lines.size() - 1, -1, -1):
 		var height: float = float(lines[index]["height"])
 		for item: Dictionary in lines[index]["items"]:
-			item["at"] = Vector2(0.0, edge + height * 0.5)
-			item["height_m"] = height
+			var half: float = float(item.get("half", 0.0))
+			item["at"] = Vector2(0.0, edge + height * (0.5 + 0.25 * half))
+			item["height_m"] = height if half == 0.0 else height * 0.5
 			items.append(item)
 		edge += height + gap
 	return {"kind": "board", "text_floor_m": edge - gap * 0.5, "tile_height_m": float(layout["swatch_height_m"]),
@@ -101,13 +113,19 @@ static func _swatches(prefix: String, picked: Array[int], colours: RoomColours, 
 	return out
 
 
-## The tile across the face that tells every player, not only the host whose row
-## switches it, whether friendly fire is on (#2744). It is as wide as the face
-## unless the caller gives it a column.
-static func _rule(labels: Dictionary, friendly_fire: bool, font: int) -> Dictionary:
-	var words: Array[String] = [_word(labels, "friendly_fire_on" if friendly_fire else "friendly_fire_off", {})]
-	return {"type": TILE, "id": "friendly_fire", "column": 0, "columns": 1, "lines": words, "selected": false,
+## A tile of one line that tells every player, not only the host whose row changes
+## it, what was chosen: the run to launch (#3211) or friendly fire (#2744). It is as
+## wide as the face unless the caller gives it a column.
+static func _words_tile(id: String, words: String, font: int) -> Dictionary:
+	return {"type": TILE, "id": id, "column": 0, "columns": 1, "lines": [words] as Array[String], "selected": false,
 		"color": null, "dark_ink": true, "font_size": font}
+
+
+## Which run the host will launch: a new one, or the kept one with its next level.
+static func _run_words(labels: Dictionary, lobby: CoopLobby, short: bool) -> String:
+	if lobby == null or lobby.kept_level == 0:
+		return _word(labels, "new_run", {})
+	return _word(labels, "kept_run_short" if short else "kept_run", {"level": lobby.kept_level, "levels": lobby.kept_levels})
 
 
 ## The four slot tiles: each player in the lobby's order (its ship order, the
