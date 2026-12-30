@@ -1,0 +1,31 @@
+{
+	"position_m": [0.17, -0.12, -0.6],
+	"microphone_height_m": 0.022,
+	"level_offset_m": 0.016,
+	"words_offset_m": 0.032,
+	"font_size": 32,
+	"pixel_size": 0.0004,
+	"level_least": 0.12,
+	"quiet_db": -45.0,
+	"loud_db": -8.0,
+	"level_fall_per_second": 4.0,
+	"sending_seconds": 0.25,
+	"silence_peak": 0.003,
+	"silence_seconds": 1.0,
+	"voice_peak": 0.04,
+	"voice_hold_seconds": 0.6,
+	"colors": {
+		"waiting": [0.75, 0.78, 0.8],
+		"sending": [0.35, 0.95, 0.6],
+		"no_sound": [1.0, 0.8, 0.3],
+		"not_sending": [1.0, 0.55, 0.2]
+	},
+	"words": {
+		"no_sound": "No sound",
+		"no_frames": "Not sending",
+		"no_voice": "No voice in\nthis build",
+		"asked": "Asking for\nthe microphone",
+		"refused": "Microphone\nnot allowed",
+		"closed": "Allow the microphone\nin the Quest's\napp settings"
+	}
+}

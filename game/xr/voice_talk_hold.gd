@@ -30,6 +30,8 @@ const KEYBOARD_BUTTON: String = "talk_key"
 var open_mic: bool = false
 ## Whether voice goes out, as of the last `read`.
 var talking: bool = false
+## Whether the microphone is open without a hold, as of the last `read`.
+var always_open: bool = false
 
 ## Hand -> true while that grip talked and has not been let go since.
 var _latched: Dictionary[String, bool] = {"left": false, "right": false}
@@ -39,7 +41,8 @@ var _latched: Dictionary[String, bool] = {"left": false, "right": false}
 ## `KeyboardSampler`), sets `talking`, and returns the values to fly with:
 ## `values` itself, or a copy with the grips that talk released.
 func read(values: Dictionary, gripped: bool) -> Dictionary:
-	if gripped or open_mic:
+	always_open = gripped or open_mic
+	if always_open:
 		talking = true
 		return values
 	var squeezed: bool = true
