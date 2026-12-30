@@ -13,7 +13,7 @@ func test_the_launch_carries_the_level_and_its_shafts() -> String:
 	for depth: int in range(1, LEVELS + 1):
 		var sent: CoopLaunch = _launch(depth)
 		sent.game_port = 40123
-		var message: Dictionary = CoopLobbyMessages.decode(CoopLobbyMessages.encode_launch(sent))
+		var message: Dictionary = CoopLobbyMessages.decode(CoopRunMessages.encode_launch(sent))
 		if message.has("error"):
 			return "level %d: %s" % [depth, message["error"]]
 		var got: CoopLaunch = message["launch"]
@@ -34,7 +34,7 @@ func test_a_launch_with_the_wrong_number_of_shafts_is_not_read() -> String:
 		launch.start_index = wrong[0]
 		launch.start_shafts.resize(wrong[1])
 		launch.start_shafts.fill("steady")
-		if not CoopLobbyMessages.decode(CoopLobbyMessages.encode_launch(launch)).has("error"):
+		if not CoopLobbyMessages.decode(CoopRunMessages.encode_launch(launch)).has("error"):
 			return "index %d with %d shafts was read" % wrong
 	return ""
 

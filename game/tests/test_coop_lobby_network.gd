@@ -133,12 +133,21 @@ func test_anything_else_sent_to_the_lobby_is_ignored() -> String:
 
 
 func test_a_join_from_another_build_is_refused_at_once() -> String:
+	for version: int in [CoopLobbyMessages.VERSION - 1, CoopLobbyMessages.VERSION + 1]:
+		var problem: String = _join_as_version(version)
+		if problem != "":
+			return "lobby version %d: %s" % [version, problem]
+	return ""
+
+
+## "" if a join that speaks lobby version `version` is told so and let go.
+func _join_as_version(version: int) -> String:
 	var host: CoopLobbyHost = _host()
 	var stranger: ENetConnection = ENetConnection.new()
 	stranger.create_host(1, 1)
 	var peer: ENetPacketPeer = stranger.connect_to_host("127.0.0.1", host.port, 1)
 	var join: PackedByteArray = CoopLobbyMessages.encode_join("Tal", _ship())
-	join[1] = CoopLobbyMessages.VERSION + 1
+	join[1] = version
 	var answer: Dictionary = {}
 	var left: bool = false
 	for tries: int in TRIES:

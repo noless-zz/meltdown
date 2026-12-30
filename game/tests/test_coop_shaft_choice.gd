@@ -95,15 +95,15 @@ func test_bad_shaft_messages_are_refused() -> String:
 	var client: CoopShaftChoice = peers[1]
 	var level: int = client.state.level_index
 	var cases: Dictionary[String, PackedByteArray] = {
-		"another level": CoopLobbyMessages.encode_shaft(level + 1, client.offer()[0]),
-		"not offered": CoopLobbyMessages.encode_shaft(level, "no_such_shaft"),
+		"another level": CoopRunMessages.encode_shaft(level + 1, client.offer()[0]),
+		"not offered": CoopRunMessages.encode_shaft(level, "no_such_shaft"),
 		"no shaft choice": CoopLobbyMessages.encode_ready(true),
-		"short": CoopLobbyMessages.encode_shaft(level, "x").slice(0, 3),
+		"short": CoopRunMessages.encode_shaft(level, "x").slice(0, 3),
 	}
 	for name: String in cases:
 		if client.apply(cases[name]) == "":
 			return "a client took a message for %s" % name
-	if peers[0].apply(CoopLobbyMessages.encode_shaft(level, client.offer()[0])) == "":
+	if peers[0].apply(CoopRunMessages.encode_shaft(level, client.offer()[0])) == "":
 		return "the host took a shaft choice from a client"
 	return "" if client.state.needs_choice() else "a refused message changed the client's run"
 

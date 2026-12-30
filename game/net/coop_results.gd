@@ -54,7 +54,7 @@ func for_player(id: int) -> Array[Dictionary]:
 
 ## Host: the RESULTS message for every client.
 func message() -> PackedByteArray:
-	return CoopLobbyMessages.encode_results(self)
+	return CoopRunMessages.encode_results(self)
 
 
 func write(bytes: PackedByteArray) -> void:
@@ -74,27 +74,27 @@ func write(bytes: PackedByteArray) -> void:
 		var ids: Array = counts.keys()
 		ids.sort()
 		for id: String in ids:
-			CoopLobbyMessages.put_text(bytes, id, 1)
+			CoopLobbyWire.put_text(bytes, id, 1)
 			var count_at: int = bytes.size()
 			bytes.resize(count_at + 4)
 			bytes.encode_u32(count_at, counts[id])
 
 
-## Reads what `write` wrote from a `CoopLobbyMessages` reader.
+## Reads what `write` wrote from a `CoopLobbyWire` reader.
 static func read(reader: Dictionary) -> CoopResults:
-	var results: CoopResults = CoopResults.new(CoopLobbyMessages.read_s64(reader))
-	for _escape: int in CoopLobbyMessages.read_byte(reader):
-		var level_index: int = CoopLobbyMessages.read_byte(reader)
-		var rescued: int = CoopLobbyMessages.read_byte(reader)
+	var results: CoopResults = CoopResults.new(CoopLobbyWire.read_s64(reader))
+	for _escape: int in CoopLobbyWire.read_byte(reader):
+		var level_index: int = CoopLobbyWire.read_byte(reader)
+		var rescued: int = CoopLobbyWire.read_byte(reader)
 		var players: Array[int] = []
-		for _player: int in CoopLobbyMessages.read_byte(reader):
-			players.append(CoopLobbyMessages.read_byte(reader))
+		for _player: int in CoopLobbyWire.read_byte(reader):
+			players.append(CoopLobbyWire.read_byte(reader))
 		var counts: Dictionary[String, int] = {}
-		for _kind: int in CoopLobbyMessages.read_byte(reader):
-			var id: String = CoopLobbyMessages.read_text(reader, 1, 255)
+		for _kind: int in CoopLobbyWire.read_byte(reader):
+			var id: String = CoopLobbyWire.read_text(reader, 1, 255)
 			var count_bytes: Array[int] = []
 			for _b: int in 4:
-				count_bytes.append(CoopLobbyMessages.read_byte(reader))
+				count_bytes.append(CoopLobbyWire.read_byte(reader))
 			counts[id] = count_bytes[0] | count_bytes[1] << 8 | count_bytes[2] << 16 | count_bytes[3] << 24
 		if reader["error"] == "":
 			results.escapes.append({"level_index": level_index, "components": counts, "rescued": rescued,
