@@ -1,0 +1,123 @@
+extends RefCounted
+
+## Every lobby message, byte for byte (#3080, MP-11). `WRITTEN` was printed by
+## `main` before the messages were split over several files. Whoever changes a
+## layout on purpose raises `CoopLobbyMessages.VERSION` and writes its line anew.
+
+## The second byte is the lobby's version, 10 when these were written; the tests
+## put today's there, so raising it for another message does not touch these.
+const WRITTEN: Dictionary[String, String] = {
+	"join": "010a04d798d79c0900000074756e696e67207b7d",
+	"ready": "020a01",
+	"not ready": "020a00",
+	"state": "030a0301020502010101034e6f610a70756c73652c7261696c03000204d798d79c00",
+	"refused": "040a040066756c6c",
+	"launch": "050afeffffffffffffffcb04fb711f01000005010102000464656570020900000074756e696e67207b7d010000007822c8",
+	"first launch": "050a01000000000000000200000000000000000000000101000000610000",
+	"shaft": "060a020464656570",
+	"results": "070a63000000000000000200010201030204636f696c701101000b73637261705f706c617465030000000100010100",
+	"where": "080a0300286bee",
+	"run at": "090a02fbffffffffffffff22c8030004646565700477696465",
+}
+
+
+func test_every_message_has_the_bytes_it_had_before_the_split() -> String:
+	var messages: Dictionary[String, PackedByteArray] = _messages()
+	if messages.size() != WRITTEN.size():
+		return "%d messages are built, %d are written down" % [messages.size(), WRITTEN.size()]
+	for name: String in WRITTEN:
+		if messages[name] != _written(name):
+			return "%s is %s, not %s" % [name, messages[name].hex_encode(), _written(name).hex_encode()]
+	return ""
+
+
+func test_every_message_type_is_written_down() -> String:
+	var types: Dictionary[int, bool] = {}
+	for name: String in WRITTEN:
+		types[_written(name)[0]] = true
+	for type: int in range(CoopLobbyMessages.JOIN, CoopLobbyMessages.RUN_AT + 1):
+		if not types.has(type):
+			return "no bytes of message type %d are written down" % type
+	return ""
+
+
+func test_the_written_bytes_are_read_back_whole() -> String:
+	for name: String in WRITTEN:
+		var message: Dictionary = CoopLobbyMessages.decode(_written(name))
+		if message.has("error"):
+			return "%s was refused: %s" % [name, message["error"]]
+		if _encoded_again(message) != _written(name):
+			return "%s was read as %s" % [name, message]
+	return ""
+
+
+func test_a_message_cut_anywhere_or_too_long_is_refused() -> String:
+	for name: String in WRITTEN:
+		var bytes: PackedByteArray = _written(name)
+		for size: int in bytes.size():
+			if not CoopLobbyMessages.decode(bytes.slice(0, size)).has("error"):
+				return "%s was read from its first %d of %d bytes" % [name, size, bytes.size()]
+		if not CoopLobbyMessages.decode(bytes + PackedByteArray([0])).has("error"):
+			return "%s was read with a byte left over" % name
+	return ""
+
+
+func _written(name: String) -> PackedByteArray:
+	var bytes: PackedByteArray = WRITTEN[name].hex_decode()
+	bytes[1] = CoopLobbyMessages.VERSION
+	return bytes
+
+
+## The messages `WRITTEN` holds, built by today's code.
+func _messages() -> Dictionary[String, PackedByteArray]:
+	var first: CoopLobbyPlayer = CoopLobbyPlayer.new(1, "Noa", true)
+	first.guns = "pulse,rail"
+	var second: CoopLobbyPlayer = CoopLobbyPlayer.new(3, "טל", false)
+	second.link = CoopLobbyPlayer.LINK_SLOW
+	var players: Array[CoopLobbyPlayer] = [first, second]
+	var launch: CoopLaunch = CoopLaunch.new(-2, 1234567890123, ["tuning {}", "x"], 5, true)
+	launch.game_port = 51234
+	launch.start_index = 1
+	launch.start_shafts = ["", "deep"]
+	var results: CoopResults = CoopResults.new(99)
+	results.record_escape(0, {"scrap_plate": 3, "coil": 70000}, 1, [1, 3])
+	results.record_escape(1, {}, 0, [1])
+	return {
+		"join": CoopLobbyMessages.encode_join("טל", "tuning {}"),
+		"ready": CoopLobbyMessages.encode_ready(true),
+		"not ready": CoopLobbyMessages.encode_ready(false),
+		"state": CoopLobbyMessages.encode_state(players, 3, true, 2, 5),
+		"refused": CoopLobbyMessages.encode_refused("full"),
+		"launch": CoopRunMessages.encode_launch(launch),
+		"first launch": CoopRunMessages.encode_launch(CoopLaunch.new(1, 2, ["a"])),
+		"shaft": CoopRunMessages.encode_shaft(2, "deep"),
+		"results": CoopRunMessages.encode_results(results),
+		"where": CoopRunDoorMessages.encode_where(3, 4000000000),
+		"run at": CoopRunDoorMessages.encode_run_at(2, ["", "deep", "wide"], -5, 51234),
+	}
+
+
+## The bytes of a decoded `message`, so a field read wrongly shows.
+func _encoded_again(message: Dictionary) -> PackedByteArray:
+	match int(message["type"]):
+		CoopLobbyMessages.JOIN:
+			return CoopLobbyMessages.encode_join(message["name"], message["ship"])
+		CoopLobbyMessages.READY:
+			return CoopLobbyMessages.encode_ready(message["ready"])
+		CoopLobbyMessages.STATE:
+			return CoopLobbyMessages.encode_state(message["players"], message["your_id"], message["friendly_fire"],
+				message["kept_level"], message["kept_levels"])
+		CoopLobbyMessages.REFUSED:
+			return CoopLobbyMessages.encode_refused(message["reason"])
+		CoopLobbyMessages.LAUNCH:
+			return CoopRunMessages.encode_launch(message["launch"])
+		CoopLobbyMessages.SHAFT:
+			return CoopRunMessages.encode_shaft(message["level_index"], message["kind"])
+		CoopLobbyMessages.RESULTS:
+			return CoopRunMessages.encode_results(message["results"])
+		CoopLobbyMessages.WHERE:
+			return CoopRunDoorMessages.encode_where(message["ship"], message["token"])
+		CoopLobbyMessages.RUN_AT:
+			return CoopRunDoorMessages.encode_run_at(message["level_index"], message["shafts"], message["level_seed"],
+				message["port"])
+	return PackedByteArray()

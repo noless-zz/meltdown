@@ -27,7 +27,7 @@ func test_the_launch_carries_the_length() -> String:
 	var ships: Array[String] = ["a", "b"]
 	var sent: CoopLaunch = CoopLaunch.new(-5, 77, ships, 7)
 	sent.game_port = 40123
-	var message: Dictionary = CoopLobbyMessages.decode(CoopLobbyMessages.encode_launch(sent))
+	var message: Dictionary = CoopLobbyMessages.decode(CoopRunMessages.encode_launch(sent))
 	if message.has("error"):
 		return message["error"]
 	var got: CoopLaunch = message["launch"]
