@@ -17,7 +17,8 @@ extends RefCounted
 ## cover, and the base shown must be the teammate's and then the pilot's own.
 ##
 ## Pictures: `<step id>_hatch.png` of the open hatch, `_there.png` as the pilot
-## comes to the teammate's base and `_home.png` as he reads why he is home. A
+## comes to the teammate's base, `_pilots.png` with the teammate before him there
+## (#3298) and `_home.png` as he reads why he is home. A
 ## headless display skips them. No run is launched and the profile and fitting stay.
 
 const CHECK: String = "base_visit"
@@ -49,7 +50,9 @@ static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: Accep
 	var steps: Array[Callable] = [_host.bind(base), _join.bind(base, guest)]
 	steps.append_array(_shown_and_taken(base, step.id, "hatch", _hop_to_the_hatch.bind(base, guest)))
 	steps.append_array(_shown_and_taken(base, step.id, "there", _visit.bind(base, guest)))
-	steps.append_array([_go_home.bind(base, guest), _visit_walking.bind(base, guest), _ready.bind(base, guest)] as Array[Callable])
+	steps.append_array(_shown_and_taken(base, step.id, "pilots", AcceptanceBasePilots.meet.bind(base, guest)))
+	steps.append_array([_go_home.bind(base, guest), AcceptanceBasePilots.parted.bind(base)] as Array[Callable])
+	steps.append_array([_visit_walking.bind(base, guest), _ready.bind(base, guest)] as Array[Callable])
 	steps.append_array(_shown_and_taken(base, step.id, "home", _left_alone.bind(base, guest)))
 	steps.append(_judge_home.bind(base))
 	base.run(frames, steps)

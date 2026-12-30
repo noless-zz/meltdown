@@ -65,6 +65,8 @@ func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 			stories = HubStories.for_room(room)
 			dock.hang(room)
 	_camera = rig.get_node_or_null("Camera") as Camera3D
+	if room.is_built():
+		pilots.hang(room, _camera, rig)
 	aiming.rig = rig
 	launching.attach(_camera, room if room.is_built() else null)
 	HubShipped.warm()  # Read while the scene is built, not on the opening's first frame (#2262).
