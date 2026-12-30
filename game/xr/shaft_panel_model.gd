@@ -46,8 +46,11 @@ var noted: int = -1
 var votes: Dictionary[int, String] = {}
 var own_ship: int = -1
 var seconds_left: int = -1
-## True once the team's shaft was taken and only how still shows: nothing can be
-## chosen any more, so the panel shows no prompt.
+## A line under the shafts that is no entry and cannot be pointed at, "" for none
+## (#3210): what a co-op joiner reads where the host has a row.
+var aside: String = ""
+## True once the team's shaft was taken and only how still shows, or the host has
+## suspended the run: nothing can be chosen any more, so the panel shows no prompt.
 var settled: bool = false
 
 var _pointed: String = ""

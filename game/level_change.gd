@@ -49,6 +49,7 @@ static func due(hub: HubWiring, destroyed: DestroyedWiring, level_start: LevelSt
 	destroyed.escape.in_coop = flight != null  # A co-op level's escape is the co-op run's (#2391).
 	destroyed.escape.coop_run = flight.coop_run if flight != null else null
 	destroyed.escape.team = flight.escape_ready if flight != null else null
+	destroyed.escape.choice.team_row.flight = flight
 	if flight != null:
 		CoopEscapeTogether.follow(flight, Time.get_ticks_msec())
 		CoopNextLevel.follow(flight)

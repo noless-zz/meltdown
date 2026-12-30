@@ -1,4 +1,17 @@
 {
 	"row_text": "Suspend run",
-	"detail_text": "bank, save and leave for the hub"
+	"detail_text": "bank, save and leave for the hub",
+	"coop": {
+		"row_text": "Suspend the team's run",
+		"detail_text": "keep it for another day",
+		"ask_text": "Everyone goes home, you keep the run",
+		"ask_replace_text": "Everyone goes home, the run kept before is replaced",
+		"ask_detail_text": "press again to suspend",
+		"leaving_text": "The run is kept",
+		"leaving_detail_text": "everyone goes home",
+		"refused_text": "Not suspended: the run could not be saved",
+		"refused_newer_text": "Not suspended: a newer version kept a run here",
+		"refused_detail_text": "you can still choose a shaft",
+		"joiner_text": "The host can keep the run for another day"
+	}
 }

@@ -35,7 +35,9 @@ static func words(text: String = "") -> Dictionary:
 	if problem != "":
 		print("%s %s: %s; the suspend row uses built-in words" % [LOG_PREFIX, WORDS_FILE, problem])
 		return FALLBACK
-	return JSON.parse_string(text)
+	var read: Dictionary = JSON.parse_string(text)
+	read.erase(CoopSuspendRow.BLOCK)  # That block is the co-op row's, which checks it.
+	return read
 
 
 ## Writes `run`'s save at its shaft choice. False, with `run.error` set and
@@ -121,7 +123,7 @@ static func _check(text: String) -> String:
 		return "top level must be a JSON object"
 	var data: Dictionary = json.data
 	for key: Variant in data:
-		if not KEYS.has(str(key)):
+		if not KEYS.has(str(key)) and str(key) != CoopSuspendRow.BLOCK:
 			return "unknown key \"%s\"" % str(key)
 	for key: String in KEYS:
 		if typeof(data.get(key)) != TYPE_STRING or String(data[key]).strip_edges() == "":
