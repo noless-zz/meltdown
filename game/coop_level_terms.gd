@@ -33,8 +33,9 @@ static func of(flight: CoopFlight) -> CoopLevelTerms:
 
 
 ## The one-ship level widened to `launch`'s ships, the same on every headset
-## (MP-2), or null with the reason in `problem`. No crew bonus: each pilot's
-## crew is their own and the sim is shared. `source` already has the robots for
+## (MP-2), or null with the reason in `problem`. No shared crew
+## bonus: each pilot's crew is their own, so its salvage slots come with their ship
+## (#3250). `source` already has the robots for
 ## that many ships; their hulls are scaled here, once (COOP-1).
 func header(launch: CoopLaunch, problem: Array[String]) -> Replay:
 	var rules: RunLevelRules = RunLevelRules.load_files(RunLevelRules.COMPONENTS_DIR, RunLevelRules.RESCUE_FILE,

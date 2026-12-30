@@ -5,7 +5,7 @@ extends RefCounted
 ## (ARC-2, MP-2). Split out of `Sim` to keep that file under its size limit.
 ## Projectiles, flares, robots, salvage, the part catalogue, the reactor, with the
 ## run's outcome, debris and components join only while there are any (for
-## components, miner rescue, the alarm and co-op pods (with two ships or more): while their rules are set; the crew bonus: while above zero; who drew fire early: while anyone did), so runs recorded before them keep
+## components, miner rescue, the alarm and co-op pods (with two ships or more): while their rules are set; the crew bonus: while above zero; the ships' own salvage slots: while they differ from the crew's (#3250); who drew fire early: while anyone did), so runs recorded before them keep
 ## their hashes.
 
 
@@ -51,6 +51,10 @@ static func of(sim: Sim) -> int:
 		parts.append(EscapePods.state_hash(sim))
 	if sim.crew != null:
 		parts.append(sim.crew.values_hash())
+	var shared: int = ShipState.HOLD_CAPACITY + (sim.crew.hold_slots if sim.crew != null else 0)
+	for index: int in sim.ships.size():
+		if sim.ships[index].hold_capacity != shared:
+			parts.append(hash(["hold_capacity", index, sim.ships[index].hold_capacity]))
 	if sim.fire_drawn_by != 0:
 		parts.append(hash(["fire_drawn_by", sim.fire_drawn_by]))
 	return hash(parts)

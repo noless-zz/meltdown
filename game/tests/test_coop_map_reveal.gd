@@ -3,8 +3,8 @@ extends RefCounted
 ## A pilot's own Surveyor reveals their own map in co-op (#2995, CRW-1, MAP-1,
 ## MP-2): two pilots launch from their bases over 127.0.0.1, one with a Surveyor
 ## and one without, and on the run's first and second level one map is revealed
-## and the other is not. The crew's benefits that act in the simulation stay
-## off, and a level whose game would not open gives nothing.
+## and the other is not. Of the crew's benefits in the
+## simulation only each ship's own salvage slots are there (#3250), and a level whose game would not open gives nothing.
 
 const HOST_SEED: int = 2413
 const JOINER_SEED: int = 12345
@@ -111,7 +111,7 @@ func _move_on() -> String:
 
 
 ## "" when, `FLOWN_TICKS` into level `index`, each map is revealed exactly when
-## that pilot has a Surveyor, and the game they share knows nothing of any crew.
+## that pilot has a Surveyor, and the game they share has no crew for everybody.
 func _judge(crews: Array, index: int) -> String:
 	if not _until(func() -> bool:
 			return _pilots.all(func(pilot: CoopBasePilot) -> bool:
@@ -131,8 +131,8 @@ func _judge(crews: Array, index: int) -> String:
 		if map.revealed != surveyed or (map.start_boxes == boxes) != surveyed:
 			return "%s: revealed %s, %d of %d boxes drawn at first" % [who, map.revealed, map.start_boxes, boxes]
 		var client: NetClient = pilot.flight().coop.client
-		if client.sim.crew != null or client.sim.ships[player].hold_capacity != ShipState.HOLD_CAPACITY:
-			return "%s: the crew's bonus reached the shared game" % who
+		if client.sim.crew != null or client.sim.ships[player].hold_capacity != ShipState.HOLD_CAPACITY + 1:
+			return "%s: not just the pilot's own Cargo Rigger is in the shared game" % who
 		if client.hash_checks < 1 or not client.desyncs.is_empty():
 			return "%s matched %d hashes, desyncs %s" % [who, client.hash_checks, client.desyncs]
 	return ""
