@@ -20,6 +20,8 @@ var speakers: VoiceSpeakers = null
 ## The microphone sign under the camera and what it says (#3271); no sign without a camera.
 var sign: VoiceSign = null
 var sign_state: VoiceSignState = null
+## The names and marks of the pilots who are talking (#3272).
+var who: VoiceWhoTalks = VoiceWhoTalks.new()
 ## Frames handed to the game connection.
 var frames_sent: int = 0
 ## Ship -> frames heard from it and handed to the speakers.
@@ -38,12 +40,13 @@ var _was_talking: bool = false
 
 
 ## Keeps `world`, the node whose space is the simulation's, for the voices, and
-## hangs the talk sign under `camera`.
+## hangs the talk sign and the names of who talks under `camera`.
 func attach(world: Node3D, p_permission: VoiceMicPermission = null, camera: Node3D = null) -> void:
 	_world = world
 	var look: VoiceSignLook = VoiceSignLook.new()
 	sign_state = VoiceSignState.new(look)
 	sign = VoiceSign.hang_under(camera, look)
+	who.attach(camera)
 	permission = p_permission if p_permission != null else VoiceMicPermission.for_os(
 			world.get_tree() if world.is_inside_tree() else null)
 
@@ -81,13 +84,15 @@ func update(session: LocalSession) -> void:
 		var packets: Array[PackedByteArray] = inbox.pop(ship)
 		heard[ship] = heard.get(ship, 0) + packets.size()
 		if speakers != null:
-			speakers.feed(ship, packets)
+			who.hear(ship, speakers.feed(ship, packets), float(clock.call()))
 	places = voice_places(_coop.others.ships, session.previous_others(), session.current_others(),
 			session.interpolation_fraction)
 	_sit_with_the_watcher(session.current_others())
 	if speakers != null:
 		for ship: int in places:
 			speakers.place(ship, places[ship])
+	who.show(float(clock.call()), places, WatchEye.heard_at(session.current_ship().position), _coop.others.ships,
+			_ships_view())
 
 
 ## Mutes or unmutes `ship`'s voice for this player only (MP-9).
@@ -95,7 +100,10 @@ func mute(ship: int, muted: bool) -> void:
 	if _coop == null or _coop.client == null:
 		return
 	_coop.client.voice.inbox.mute(ship, muted)
-	if muted and speakers != null:
+	if not muted:
+		return
+	who.forget(ship)
+	if speakers != null:
 		speakers.forget(ship)
 
 
@@ -118,6 +126,11 @@ func _sit_with_the_watcher(others: Array[ShipState]) -> void:
 	for index: int in mini(_coop.others.ships.size(), others.size()):
 		if others[index].escaped or others[index].is_destroyed():
 			places[_coop.others.ships[index]] = WatchEye.heard_at(Vector3.ZERO)
+
+
+## What `combat` draws the other ships with, or null in tests without it.
+func _ships_view() -> OtherShipsView:
+	return _world.get_node_or_null(OtherShipsView.NODE_NAME) as OtherShipsView if _world != null else null
 
 
 func _send_own_voice() -> void:
@@ -196,6 +209,8 @@ func _switch_to(coop: HostedCoop) -> void:
 	mic_log = VoiceMicLog.new()
 	heard.clear()
 	places.clear()
+	if _coop != null:
+		who.clear(_coop.others.ships, _ships_view())
 	_coop = coop
 	talk.talking = false
 	if sign_state != null:

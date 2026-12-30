@@ -21,16 +21,22 @@ var available: bool = ClassDB.class_exists(DECODER_CLASS)
 var _players: Dictionary[int, AudioStreamPlayer3D] = {}
 
 
-## Queues `packets` (Opus, oldest first) to play from `ship`.
-func feed(ship: int, packets: Array[PackedByteArray]) -> void:
-	if not available or packets.is_empty():
-		return
+## Queues `packets` (Opus, oldest first) to play from `ship`. Returns the peak of the
+## loudest, from 0 to 1; without the extension nobody can tell, and any packet is 1.
+func feed(ship: int, packets: Array[PackedByteArray]) -> float:
+	if packets.is_empty():
+		return 0.0
+	if not available:
+		return 1.0
 	var player: AudioStreamPlayer3D = _player(ship)
 	var decoder: Object = player.stream
+	var loudest: float = 0.0
 	for packet: PackedByteArray in packets:
 		decoder.call("push_opus_packet", packet, 0, 0)
+		loudest = maxf(loudest, float(decoder.call("last_chunk_max")))
 	if player.is_inside_tree() and not player.playing:
 		player.play()
+	return loudest
 
 
 ## Moves `ship`'s voice to `where`, in this node's space.
