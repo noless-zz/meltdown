@@ -148,6 +148,7 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 		coop.microphone.permission = microphone
 		coop.use_room_server(RoomServerSettings.load_file())  # Room codes, when a server is named (#2297).
 	text.outside["coop"] = coop  # The Co-op station's rows (#2297).
+	coop.cards.use(base_card, run.roles, model.tree)  # What a teammate's visit shows (#3292).
 	if room != null:
 		room.seat_crew(CrewRoster.roles_of(run.profile), CrewRoster.ranks_of(run.profile))  # One figure per rescued miner (#1769).
 	if stories != null:

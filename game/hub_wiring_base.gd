@@ -108,6 +108,14 @@ func coop_ship() -> String:
 	return ReplayShipLines.ship_text(tuning, tuning.loadout, RunLevelTerms.crew_bonus(run).hold_slots)
 
 
+## What this pilot's base shows a visitor (#3292): the crew, the fitting as it is now
+## and the Logbook.
+func base_card() -> BaseCard:
+	if run == null:
+		return BaseCard.failed("no run at the base")
+	return BaseCard.of(run.profile, fitting, run.roles)
+
+
 ## One frame of the Co-op station: hears the network, and redraws when what
 ## it shows changed (`HubText.outside_changed`).
 func step_coop(seconds: float) -> void:
