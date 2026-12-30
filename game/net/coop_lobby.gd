@@ -240,5 +240,5 @@ func _join_problem(name: String, ship: String, read: Replay) -> String:
 	if ship.to_utf8_buffer().size() > CoopLobbyMessages.MAX_SHIP_BYTES:
 		return "the fitted ship is too large to send"
 	var reason: String = ReplayShipLines.read_ship(read, 0, ship, SpawnLoader.module_ids(ShipLoadout.MODULE_DIRS),
-		SpawnLoader.hold_slots_cap())
+		SpawnLoader.hold_slots_cap(), SpawnLoader.meltdown_seconds_cap())
 	return "" if reason == "" else "the fitted ship was refused: %s" % reason

@@ -72,11 +72,12 @@ extends RefCounted
 ## Protocol 31 added to the tick message how long each ship's inputs wait (#3162).
 ## Protocol 32 added the host's word that it suspended the team's run (#3209).
 ## Protocol 33 changed no layout: a ship's own salvage slots are in the game and its hash (#3250).
+## Protocol 34 changed no layout: the team's meltdown has a crew's extra seconds (#3251).
 
 ## Raised whenever any packet layout or a shared rule of the simulation changes,
 ## so mismatched builds refuse each other at hello instead of misreading inputs
 ## or drifting apart (MP-11).
-const PROTOCOL_VERSION: int = 33
+const PROTOCOL_VERSION: int = 34
 
 const TYPE_HELLO: int = 1
 const TYPE_INPUT: int = 2

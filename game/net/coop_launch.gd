@@ -43,7 +43,8 @@ func for_level(p_level_seed: int, p_game_port: int) -> CoopLaunch:
 
 
 ## The run's header: `source`, the one-ship header of the level built from
-## `level_seed`, widened to every ship, each flying its own fitted ship. Null
+## `level_seed`, widened to every ship, each flying its own fitted ship, with the most
+## seconds of meltdown any of their crews gives (#3251). Null
 ## with the reason appended to `problem` when a ship or the friendly fire file is refused.
 func header(source: Replay, problem: Array[String] = []) -> Replay:
 	var copy: Replay = CoopStart.header(source, ships.size())
@@ -60,8 +61,9 @@ func header(source: Replay, problem: Array[String] = []) -> Replay:
 		return null
 	var modules: Array[String] = SpawnLoader.module_ids(ShipLoadout.MODULE_DIRS)
 	var slots_cap: int = SpawnLoader.hold_slots_cap()
+	var seconds_cap: int = SpawnLoader.meltdown_seconds_cap()
 	for index: int in ships.size():
-		var reason: String = ReplayShipLines.read_ship(copy, index, ships[index], modules, slots_cap)
+		var reason: String = ReplayShipLines.read_ship(copy, index, ships[index], modules, slots_cap, seconds_cap)
 		if reason != "":
 			problem.append("ship %d was refused: %s" % [index, reason])
 			return null

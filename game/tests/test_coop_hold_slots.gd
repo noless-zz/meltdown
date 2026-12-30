@@ -85,8 +85,9 @@ func _launch_from_bases(host_crew: Array[String], joiner_crew: Array[String], wa
 	for pilot: CoopBasePilot in pilots:
 		if problem == "":
 			problem = _holds_and_hashes(pilot.flight().coop.client, want)
-		if problem == "" and pilot.flight().coop.client.sim.crew != null:
-			problem = "one pilot's crew became everybody's"
+		var team: CrewBonus = pilot.flight().coop.client.sim.crew if problem == "" else null
+		if team != null and team.hold_slots != 0:  # The seconds alone are everybody's (#3251).
+			problem = "one pilot's slots became everybody's"
 	for pilot: CoopBasePilot in pilots:
 		pilot.stop()
 	return problem
