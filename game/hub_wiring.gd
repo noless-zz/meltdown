@@ -36,6 +36,8 @@ extends HubWiringBase
 
 ## What the Co-op station tells a pilot whose game ended early (#3208).
 var coop_words: CoopHomeWords = CoopHomeWords.new()
+## The talk microphone's permission, which the Co-op station shows and asks for (#3271).
+var microphone: VoiceMicPermission = null
 
 
 ## Hangs the panel, the room and its stations under `rig`; once only, with `p_walking`.
@@ -143,6 +145,7 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 	text = HubText.new(model)
 	if coop == null:
 		coop = CoopStation.new(coop_ship, LanListener.new())
+		coop.microphone.permission = microphone
 		coop.use_room_server(RoomServerSettings.load_file())  # Room codes, when a server is named (#2297).
 	text.outside["coop"] = coop  # The Co-op station's rows (#2297).
 	if room != null:

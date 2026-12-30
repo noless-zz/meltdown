@@ -25,6 +25,8 @@ var talking: bool = false
 var encoder: Object = null
 ## Frames encoded while talking, whether or not the connection took them.
 var encoded: int = 0
+## The peak of what the last `take_frames` gave, from 0 to 1; 0 when it gave none.
+var loudest: float = 0.0
 ## `(on: bool)`: switches the microphone itself on; tests set their own.
 var input_switch: Callable = AudioServer.set_input_device_active
 
@@ -81,10 +83,12 @@ func keep_on() -> void:
 ## talking; none otherwise.
 func take_frames() -> Array[Array]:
 	var frames: Array[Array] = []
+	loudest = 0.0
 	if not available:
 		return frames
 	while encoder.call("chunk_available"):
 		if talking:
+			loudest = maxf(loudest, encoder.call("chunk_max", false, false))
 			frames.append([_sequence, encoder.call("read_opus_packet", PackedByteArray())])
 			encoded += 1
 			_sequence = (_sequence + 1) % VoiceMessages.SEQUENCE_RANGE

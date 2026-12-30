@@ -106,6 +106,12 @@
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
 			"checks": ["no_script_errors", "coop_mute"]
+		},
+		{
+			"id": "coop_talk_sign",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "coop_talk_sign"]
 		}
 	]
 }

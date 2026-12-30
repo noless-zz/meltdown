@@ -17,6 +17,9 @@ var talk: VoiceTalkHold = VoiceTalkHold.new()
 var permission: VoiceMicPermission = null
 var capture: VoiceCapture = null
 var speakers: VoiceSpeakers = null
+## The microphone sign under the camera and what it says (#3271); no sign without a camera.
+var sign: VoiceSign = null
+var sign_state: VoiceSignState = null
 ## Frames handed to the game connection.
 var frames_sent: int = 0
 ## Ship -> frames heard from it and handed to the speakers.
@@ -34,9 +37,13 @@ var _coop: HostedCoop = null
 var _was_talking: bool = false
 
 
-## Keeps `world`, the node whose space is the simulation's, for the voices.
-func attach(world: Node3D, p_permission: VoiceMicPermission = null) -> void:
+## Keeps `world`, the node whose space is the simulation's, for the voices, and
+## hangs the talk sign under `camera`.
+func attach(world: Node3D, p_permission: VoiceMicPermission = null, camera: Node3D = null) -> void:
 	_world = world
+	var look: VoiceSignLook = VoiceSignLook.new()
+	sign_state = VoiceSignState.new(look)
+	sign = VoiceSign.hang_under(camera, look)
 	permission = p_permission if p_permission != null else VoiceMicPermission.for_os(
 			world.get_tree() if world.is_inside_tree() else null)
 
@@ -68,6 +75,7 @@ func update(session: LocalSession) -> void:
 	if _coop == null or _coop.client == null:
 		return
 	_send_own_voice()
+	_show_sign()
 	var inbox: VoiceInbox = _coop.client.voice.inbox
 	for ship: int in inbox.speaking():
 		var packets: Array[PackedByteArray] = inbox.pop(ship)
@@ -128,6 +136,31 @@ func _send_own_voice() -> void:
 	mic_log.read(talking, capture.encoded, _why_silent(), float(clock.call()))
 
 
+## The sign says what became of the voice this frame. Only a co-op game comes here;
+## `_switch_to` clears it as one ends.
+func _show_sign() -> void:
+	if sign_state == null:
+		return
+	sign_state.read(talk.talking, talk.always_open, frames_sent, capture.loudest if capture != null else 0.0,
+			_trouble(), float(clock.call()))
+	if sign != null:
+		sign.show_state(sign_state)
+
+
+## Why no frame can leave at all, for the sign, or "".
+func _trouble() -> String:
+	if capture == null or not capture.available:
+		return VoiceSignState.NO_VOICE
+	if _microphone.stream != null or permission == null:
+		return ""
+	match permission.state:
+		VoiceMicPermission.REFUSED:
+			return VoiceSignState.CLOSED if permission.closed else VoiceSignState.REFUSED
+		VoiceMicPermission.GRANTED:
+			return ""
+	return VoiceSignState.ASKED
+
+
 ## Whether the microphone plays into the encoder; starts it once it is allowed.
 func _microphone_runs(talking: bool) -> bool:
 	if not capture.available:
@@ -165,6 +198,10 @@ func _switch_to(coop: HostedCoop) -> void:
 	places.clear()
 	_coop = coop
 	talk.talking = false
+	if sign_state != null:
+		sign_state.clear()
+		if sign != null:
+			sign.show_state(sign_state)
 	if coop == null or _world == null:
 		return
 	speakers = VoiceSpeakers.new()

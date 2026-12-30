@@ -36,6 +36,8 @@ const READY: String = "ready"
 ## The host's switch: whether players' shots hit each other (#2744).
 const FRIENDLY_FIRE: String = "friendly_fire"
 const LAUNCH: String = "launch"
+## Asks for the talk microphone (#3271).
+const MICROPHONE: String = "microphone"
 const LEAVE: String = "leave"
 ## The words for a co-op game that ended early (`CoopHomeWords`, #3208): the level
 ## was not banked, what the team brought out is kept, or it never started.
@@ -50,6 +52,8 @@ const MUTE: String = "mute:"
 var labels: Dictionary = {}
 ## The room code's colours and their names (#2702).
 var colours: RoomColours = RoomColours.load_file()
+## The label of the lobby's microphone row (`CoopStationMicrophone.words`); "" for no row.
+var microphone: String = ""
 ## Why the labels could not be read; empty when they were.
 var error: String = ""
 
@@ -157,8 +161,27 @@ func _lobby(lobby: CoopLobby, hosting: bool, room_code: String, muted: Dictionar
 		if not launch["enabled"]:
 			launch["detail"] = lobby.launch_problem()
 		out.append(launch)
+	if microphone != "":
+		out.insert(_place_over_ready(out), _microphone_row())
 	out.append(_row("leave", LEAVE))
 	return out
+
+
+## Whether the microphone may be used; a press asks for it unless it may (#3271).
+func _microphone_row() -> Dictionary:
+	var row: Dictionary = _row(microphone, MICROPHONE, microphone != CoopStationMicrophone.ALLOWED)
+	if microphone == CoopStationMicrophone.CLOSED:
+		row["detail"] = _text("microphone_settings", {})
+	return row
+
+
+## Over the ready row: the lobby shows the selected row and the one above it, and
+## every pilot stops on Ready before a launch.
+func _place_over_ready(rows_so_far: Array[Dictionary]) -> int:
+	for index: int in rows_so_far.size():
+		if rows_so_far[index]["action"] == READY:
+			return index
+	return rows_so_far.size()
 
 
 ## The tiles under `screen`'s rows (`CoopStationTiles`); `selected` is the

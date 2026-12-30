@@ -64,6 +64,8 @@ var rejoin_gone: String = ""
 var ended: String = ""
 ## Which of the station's words tell it (`CoopHomeWords`, #3208).
 var ended_words: String = CoopStationRows.ENDED_EARLY
+## Whether this headset may use its microphone, on a row of the lobby (#3271).
+var microphone: CoopStationMicrophone = CoopStationMicrophone.new()
 ## Set when the network changed what the station shows (`poll`); the caller
 ## redraws and clears it. A press is drawn by the press itself.
 var changed: bool = false
@@ -108,6 +110,7 @@ func rows() -> Array[Dictionary]:
 	if lan != null and _screen == CoopStationRows.MENU:
 		heard = lan.hosts()
 	var local_only: bool = server_address == "" or (hosting and relay == null)
+	rows_maker.microphone = microphone.words()
 	var left: int = ceili(rejoin.seconds_left(_seconds)) if rejoin != null else 0
 	return rows_maker.rows(_screen, heard, pad, lobby, hosting, room_code, muted, local_only, joining,
 		join_problem, ended, left, rejoin_gone, ended_words)
@@ -150,6 +153,8 @@ func press(action: String) -> String:
 			CoopStationLobby.friendly_fire(self)
 		CoopStationRows.LAUNCH:
 			return CoopStationLobby.launch(self)
+		CoopStationRows.MICROPHONE:
+			microphone.ask()
 		CoopStationRows.LEAVE:
 			stop_lobby()
 	return ""
@@ -170,6 +175,8 @@ func poll(seconds: float) -> void:
 		CoopStationGuest.follow(self)
 	if guest != null and guest.lobby.launched != null:
 		CoopStationGuest.follow(self)  # The launch can come with no other change.
+	if microphone.poll(_screen == CoopStationRows.LOBBY, _seconds):
+		changed = true
 	if lan_watch.poll(lan, _screen == CoopStationRows.MENU, _seconds):  # #2701.
 		changed = true
 
