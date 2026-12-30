@@ -5,9 +5,9 @@ extends RefCounted
 ## first screen (host, join with a code, the games heard on this network), the
 ## colour pad's screen (#2702: a room code is typed and shown as colours,
 ## `RoomColours`, each row naming its colour) and the lobby (the room code for the host, each player
-## with their ready mark, the ready toggle, the host's friendly fire switch
-## (#2744) and launch, leave). A tile tells every player how friendly fire is set
-## (`CoopStationTiles`), since the screen shows only a few rows at a time. Rows
+## with their ready mark, the ready toggle, the host's choice of run (#3211),
+## friendly fire switch (#2744) and launch, leave). Tiles tell every player which
+## run will be launched and how friendly fire is set (`CoopStationTiles`), since the screen shows only a few rows at a time. Rows
 ## are worked out afresh from the lobby, the network list and the pad on every
 ## call, so a change in any of them shows on the next frame.
 ##
@@ -33,6 +33,8 @@ const JOIN_LAN: String = "join_lan:"
 const JOIN_CODE: String = "join_code"
 const BACK: String = "back"
 const READY: String = "ready"
+## The host's choice between a new run and the kept one (#3211).
+const KEPT_RUN: String = "kept_run"
 ## The host's switch: whether players' shots hit each other (#2744).
 const FRIENDLY_FIRE: String = "friendly_fire"
 const LAUNCH: String = "launch"
@@ -70,10 +72,12 @@ func _init(path: String = LABELS_PATH) -> void:
 ## it could not be joined or ended. `rejoin_seconds` above 0 offers Rejoin
 ## with that much time left (#2393); `rejoin_gone` says why the offer went (#2963).
 ## `ended` is why the last game ended early, told in the words `ended_words`.
+## `kept` is the team run kept on this headset (#3211).
 func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, lobby: CoopLobby = null,
 		hosting: bool = false, room_code: String = "", muted: Dictionary = {}, no_server: bool = false,
 		joining: String = "", join_problem: String = "", ended: String = "",
-		rejoin_seconds: int = 0, rejoin_gone: String = "", ended_words: String = ENDED_EARLY) -> Array[Dictionary]:
+		rejoin_seconds: int = 0, rejoin_gone: String = "", ended_words: String = ENDED_EARLY,
+		kept: CoopStationKept = null) -> Array[Dictionary]:
 	match screen:
 		MENU:
 			var menu: Array[Dictionary] = _menu(lan)
@@ -88,7 +92,7 @@ func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, 
 		TYPING:
 			return _typing(pad if pad != null else CoopCodePad.new())
 		LOBBY:
-			return _lobby(lobby if lobby != null else CoopLobby.new(), hosting, room_code, muted, no_server)
+			return _lobby(lobby if lobby != null else CoopLobby.new(), hosting, room_code, muted, no_server, kept)
 		JOINING:
 			var game: String = joining if joining.contains(":") else colours.names_of(RoomColours.of_code(joining))
 			var asked: Dictionary = _row("joining", "", false, {"game": game})
@@ -133,7 +137,7 @@ func _typing(pad: CoopCodePad) -> Array[Dictionary]:
 
 
 func _lobby(lobby: CoopLobby, hosting: bool, room_code: String, muted: Dictionary,
-		no_server: bool) -> Array[Dictionary]:
+		no_server: bool, kept: CoopStationKept) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if hosting and no_server:
 		out.append(_row("room_code_local", "", false))
@@ -150,6 +154,14 @@ func _lobby(lobby: CoopLobby, hosting: bool, room_code: String, muted: Dictionar
 	var me: CoopLobbyPlayer = lobby.find(lobby.my_id)
 	if me != null:
 		out.append(_row("mark_not_ready" if me.ready else "mark_ready", READY))
+	if hosting and kept != null and kept.offered():
+		out.append(_row("launch_new_run" if lobby.kept_level > 0 else "launch_kept_run", KEPT_RUN, true,
+			{"level": kept.next_level, "levels": kept.levels}))
+	elif hosting and kept != null and kept.problem != "":
+		# Kept on, so that the selection stops on it and its reason shows: the lobby has room for two lines.
+		var refused: Dictionary = _row("kept_refused", KEPT_RUN)
+		refused["detail"] = _text(kept.problem, {})
+		out.append(refused)
 	if hosting:
 		# After Ready, so the selection never starts on it and it is not switched by chance.
 		out.append(_row("turn_friendly_fire_off" if lobby.friendly_fire else "turn_friendly_fire_on", FRIENDLY_FIRE))

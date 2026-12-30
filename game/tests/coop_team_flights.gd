@@ -14,7 +14,7 @@ var stations: Array[CoopStation] = []
 var flights: Array[CoopFlight] = []
 ## Players who neither poll nor follow the host now.
 var idle: Array[int] = []
-## Where a kept run waits that the host launches in place of a new one (#3207).
+## Where a kept run waits that the host chooses in the lobby in place of a new one (#3207, #3211).
 var kept: CoopRunSaveStore = null
 
 var _old: Array[CoopFlight] = []
@@ -42,6 +42,8 @@ func launch(players: int, run_seed: int) -> String:
 	for player: int in players:
 		stations.append(_station(player))
 		flights.append(null)
+	if kept != null:
+		stations[0].kept.store = kept
 	if stations[0].press(CoopStationRows.HOST) != "":
 		return "the host could not open its lobby"
 	for player: int in range(1, players):
@@ -55,14 +57,16 @@ func launch(players: int, run_seed: int) -> String:
 		station.press(CoopStationRows.READY)
 	if not _until(func() -> bool: return stations[0].lobby.launch_problem() == ""):
 		return "the team was never ready"
-	stations[0].press(CoopStationRows.LAUNCH)
+	if kept != null:
+		stations[0].press(CoopStationRows.KEPT_RUN)
+	var problem: String = stations[0].press(CoopStationRows.LAUNCH)
+	if problem != "":
+		return problem
 	flights[0] = stations[0].take_flight()
 	if kept == null:
 		flights[0].start_run(run_seed)
-	else:
-		var refused: String = CoopRunRelaunch.start(flights[0], CoopRunKeep.rebuild(kept))
-		if refused != "":
-			return refused
+	elif flights[0].coop_run == null:
+		return "the lobby launched no kept run"
 	return _fly(0, flights[0])
 
 

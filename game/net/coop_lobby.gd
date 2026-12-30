@@ -19,6 +19,10 @@ var launched: CoopLaunch = null
 ## Whether players' shots hit each other on the run to launch: the host's
 ## choice (#2744), off until they turn it on.
 var friendly_fire: bool = false
+## The level the host's kept team run flies next and how many it has, when the host
+## chose to launch that run (#3211, RUN-8); 0 and 0 for a new run, as a lobby opens.
+var kept_level: int = 0
+var kept_levels: int = 0
 ## On a client, the host's id for this player (0 until the host says).
 var my_id: int = 0
 ## Why the most recent change was refused; empty after one that worked.
@@ -87,6 +91,16 @@ func set_friendly_fire(on: bool) -> bool:
 	return true
 
 
+## Host: has the launch fly the kept run on, its next level `level` of `levels`, or a
+## new run with 0 and 0; false when it changes nothing or the run has started.
+func set_kept_run(level: int, levels: int) -> bool:
+	if launched != null or (kept_level == level and kept_levels == levels):
+		return false
+	kept_level = level
+	kept_levels = levels
+	return true
+
+
 ## Why the host cannot launch now, or "".
 func launch_problem() -> String:
 	if launched != null:
@@ -114,7 +128,7 @@ func launch(run_seed: int, level_seed: int, levels: int = 0) -> CoopLaunch:
 
 ## Host: the players as a client with id `your_id` should see them.
 func state_message(your_id: int = 0) -> PackedByteArray:
-	return CoopLobbyMessages.encode_state(players, your_id, friendly_fire)
+	return CoopLobbyMessages.encode_state(players, your_id, friendly_fire, kept_level, kept_levels)
 
 
 ## Host: the launch for every client; empty before `launch`.
@@ -133,6 +147,8 @@ func apply(bytes: PackedByteArray) -> String:
 			players.assign(message["players"])
 			my_id = message["your_id"]
 			friendly_fire = message["friendly_fire"]
+			kept_level = message["kept_level"]
+			kept_levels = message["kept_levels"]
 			refusal = ""
 		CoopLobbyMessages.REFUSED:
 			refusal = message["reason"]
@@ -159,10 +175,11 @@ func describe() -> String:
 
 
 ## `describe` with what the slot tiles add, each player's link and guns
-## (#2702), and the friendly fire choice (#2744), so a poll sees a change the
-## screen must draw.
+## (#2702), the friendly fire choice (#2744) and the run to launch (#3211), so a
+## poll sees a change the screen must draw.
 func shown() -> String:
-	var lines: PackedStringArray = PackedStringArray([describe(), "friendly fire: %s" % friendly_fire])
+	var lines: PackedStringArray = PackedStringArray([describe(), "friendly fire: %s" % friendly_fire,
+		"kept run: %d of %d" % [kept_level, kept_levels]])
 	for player: CoopLobbyPlayer in players:
 		lines.append("%d %d %s" % [player.id, player.link, player.guns])
 	return "\n".join(lines)

@@ -58,7 +58,7 @@ func test_the_runner_passes_the_step_and_leaves_no_scratch_files() -> String:
 			problem = "the step left the hub open"
 		elif hub.coop == null or hub.coop.lobby != null:
 			problem = "the step left the Co-op station's lobby up"
-	for path: String in [Check.PROFILE_FILE, Check.FITTING_FILE]:
+	for path: String in [Check.PROFILE_FILE, Check.FITTING_FILE, Check.KEPT_FILE]:
 		if FileAccess.file_exists(path):
 			problem = "the step left %s behind" % path
 	if problem == "":

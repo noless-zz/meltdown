@@ -59,8 +59,9 @@ static func fly_together(host: CoopBasePilot, joiner: CoopBasePilot, ticks: int)
 	return "" if flown else "the team did not fly %d ticks" % ticks
 
 
-## Has `host` host, `joiner` join, both ready up and `host` press Launch.
-static func launch_together(host: CoopBasePilot, joiner: CoopBasePilot) -> String:
+## Has `host` host, `joiner` join, both ready up and `host` press Launch, after the
+## lobby rows in `chosen`.
+static func launch_together(host: CoopBasePilot, joiner: CoopBasePilot, chosen: Array[String] = []) -> String:
 	var both: Array[CoopBasePilot] = [host, joiner]
 	if host.hub.coop.press(CoopStationRows.HOST) != "":
 		return "the lobby did not open"
@@ -71,8 +72,9 @@ static func launch_together(host: CoopBasePilot, joiner: CoopBasePilot) -> Strin
 	host.hub.coop.press(CoopStationRows.READY)
 	if not until(both, func() -> bool: return host.hub.coop.lobby.launch_problem() == ""):
 		return "the team was never ready"
-	host.hub.coop.press(CoopStationRows.LAUNCH)
-	return ""
+	for action: String in chosen:
+		host.hub.coop.press(action)
+	return host.hub.coop.press(CoopStationRows.LAUNCH)
 
 
 ## Steps `pilots` until `done` answers true; false when it never does.

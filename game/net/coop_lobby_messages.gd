@@ -8,7 +8,8 @@ extends RefCounted
 ##   JOIN (client)   name length u8, name UTF-8, ship length u32, ship text
 ##   READY (client)  ready u8
 ##   STATE (host)    your id u8 (0 on the host), friendly fire u8 (#2744),
-##                   count u8, then per player:
+##                   the kept run's next level u8 and its levels u8, 0 and 0 for a
+##                   new run (#3211), count u8, then per player:
 ##                   id u8, ready u8, link u8, name length u8, name UTF-8,
 ##                   guns length u8, guns UTF-8 (#2702)
 ##   REFUSED (host)  length u16, reason UTF-8
@@ -32,8 +33,9 @@ extends RefCounted
 ## 5: the launch carries the run's levels (#2996). 6: WHERE and RUN_AT, the run's
 ## door for a dropped player on the lobby's port (#2963). 7: the state and the
 ## launch carry the host's friendly fire choice (#2744). 8: the launch names the
-## level to start on and the shafts up to it (#3207).
-const VERSION: int = 8
+## level to start on and the shafts up to it (#3207). 9: the state says which run
+## the host will launch (#3211).
+const VERSION: int = 9
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -66,10 +68,12 @@ static func encode_ready(ready: bool) -> PackedByteArray:
 
 
 static func encode_state(players: Array[CoopLobbyPlayer], your_id: int,
-		friendly_fire: bool = false) -> PackedByteArray:
+		friendly_fire: bool = false, kept_level: int = 0, kept_levels: int = 0) -> PackedByteArray:
 	var bytes: PackedByteArray = _head(STATE)
 	bytes.append(your_id)
 	bytes.append(1 if friendly_fire else 0)
+	bytes.append(kept_level)
+	bytes.append(kept_levels)
 	bytes.append(players.size())
 	for player: CoopLobbyPlayer in players:
 		bytes.append(player.id)
@@ -149,6 +153,10 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 		STATE:
 			message["your_id"] = _byte(reader)
 			message["friendly_fire"] = _byte(reader) == 1
+			message["kept_level"] = _byte(reader)
+			message["kept_levels"] = _byte(reader)
+			if message["kept_level"] > message["kept_levels"] and reader["error"] == "":
+				reader["error"] = "a kept run at level %d of %d" % [message["kept_level"], message["kept_levels"]]
 			var players: Array[CoopLobbyPlayer] = []
 			for _player: int in _byte(reader):
 				var id: int = _byte(reader)
