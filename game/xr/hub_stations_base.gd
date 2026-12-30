@@ -12,6 +12,8 @@ extends Node3D
 var hub: Object = null
 ## Station ids in the room's order, the order the stick steps through.
 var ids: Array[String] = []
+## Every station of the room while only some are offered (#3293); else empty.
+var _all_ids: Array[String] = []
 ## Index into `ids` of the station that A would use.
 var highlighted: int = 0
 ## The place without a station (#3004), one more stop of the stick after `ids`
@@ -71,7 +73,12 @@ func front(id: String) -> Node3D:
 ## "": the one whose point it passes nearest, else the launch station anywhere
 ## on the hangar door's wall (#2753), so a console in front of the wall wins.
 func aimed(origin: Vector3, direction: Vector3) -> String:
-	var id: String = HubStationAim.pick(origin, direction, _points, HubStations.POINT_RADIUS_M)
+	var points: Dictionary[String, Vector3] = _points
+	if not _all_ids.is_empty():
+		points = {}
+		for offered: String in ids:
+			points[offered] = _points[offered]
+	var id: String = HubStationAim.pick(origin, direction, points, HubStations.POINT_RADIUS_M)
 	if id == "" and stand != null and stand.aimed(origin, direction):
 		return stand.id
 	if id == "" and ids.has(HubDoorPanel.STATION) and HubDoorAim.landing(door, _room, origin, direction) != null:
@@ -82,6 +89,29 @@ func aimed(origin: Vector3, direction: Vector3) -> String:
 ## The room the stations hang in, whose space the aim is given in.
 func room() -> HubRoom:
 	return _room
+
+
+## The look the stations' screens are drawn in.
+func screen_look() -> Dictionary:
+	return _screen_look
+
+
+## Offers only the stations `only` to the stick, the aim and the walk from now
+## on, or every one again when it is empty. The others stay where they are,
+## with their names on.
+func offer_only(only: Array[String]) -> void:
+	if _all_ids.is_empty():
+		_all_ids = ids
+	ids = _all_ids.filter(func(id: String) -> bool: return only.is_empty() or only.has(id))
+	if only.is_empty():
+		_all_ids = []
+
+
+## Frees the pictures drawn for another pilot's base (`HubKept.forget_guests`).
+func forget_guests() -> void:
+	for drawn: Node3D in _views.values():
+		if drawn is HubBoardView:
+			(drawn as HubBoardView).forget_guests()
 
 
 func has_stations() -> bool:

@@ -20,6 +20,9 @@ var _pieces: Dictionary[String, Array] = {}
 var _taken: Dictionary[String, int] = {}
 ## Keys asked for since the last `forget_unseen`.
 var _seen: Dictionary[String, bool] = {}
+## Whether what is made now is for another pilot's base (#3293), and those pieces.
+var _guest: bool = false
+var _guests: Array[Node3D] = []
 
 
 func begin() -> void:
@@ -46,7 +49,34 @@ func keep(key: String, piece: Node3D) -> Node3D:
 	_pieces[key].append(piece)
 	_taken[key] = _pieces[key].size()
 	made += 1
+	if _guest:
+		_guests.append(piece)
 	return piece
+
+
+## From now on pieces are made for another pilot's base; until `forget_guests`.
+func mark_guests() -> void:
+	_guest = true
+
+
+## Frees the pieces made since `mark_guests` and no others, so a visit leaves
+## nothing behind and the pilot's own pictures stay as the opening made them.
+func forget_guests() -> int:
+	_guest = false
+	var freed: int = _guests.size()
+	if freed == 0:
+		return 0
+	for key: String in _pieces.keys():
+		var own: Array = _pieces[key].filter(func(piece: Node3D) -> bool: return not _guests.has(piece))
+		if own.is_empty():
+			_pieces.erase(key)
+		else:
+			_pieces[key] = own
+	for piece: Node3D in _guests:
+		_free(piece)
+	_guests.clear()
+	_taken.clear()
+	return freed
 
 
 ## Hides every piece the drawing since `begin` did not take.
@@ -73,11 +103,16 @@ func forget_unseen() -> int:
 		if _seen.has(key):
 			continue
 		for piece: Node3D in _pieces[key]:
-			if piece.get_parent() != null:
-				piece.get_parent().remove_child(piece)
-			piece.free()
+			_guests.erase(piece)
+			_free(piece)
 			freed += 1
 		_pieces.erase(key)
 		_taken.erase(key)
 	_seen.clear()
 	return freed
+
+
+static func _free(piece: Node3D) -> void:
+	if piece.get_parent() != null:
+		piece.get_parent().remove_child(piece)
+	piece.free()

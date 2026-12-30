@@ -129,6 +129,25 @@ func build_on() -> bool:
 	return true
 
 
+## Shows the hub text of another base, or the pilot's own again, in place of
+## the one shown (#3293): choosing, at the stop `chosen` or the first, among the
+## stations `only` (all when empty). Draws nothing; the caller redraws.
+func change_hub(p_hub: Object, only: Array[String], chosen: String = "") -> void:
+	hub.call("leave_station")
+	hub = p_hub
+	in_use = ""
+	_reason = ""
+	_pointed = ""
+	stepper.hold_all()
+	offer_only(only)
+	var to_stand: bool = stand != null and stand.offered and chosen == stand.id
+	choose_stop(ids.size() if to_stand else maxi(ids.find(chosen), 0))
+	if not only.is_empty():
+		for drawn: Node3D in _views.values():
+			if drawn is HubBoardView:
+				(drawn as HubBoardView).mark_guests()
+
+
 func close() -> void:
 	if keep != null:
 		keep.stop()
@@ -233,6 +252,8 @@ func _draw_door() -> void:
 	if door == null:
 		return
 	signs.say(HubDoorPanel.STATION, door.main_text())
+	if door.main_text() == "":
+		signs.hide_sign(HubDoorPanel.STATION)  # Another pilot's door offers nothing (#3293).
 	var used: bool = in_use == HubDoorPanel.STATION
 	door.marks().show_for(in_use == "" and highlighted_id() == HubDoorPanel.STATION, used, AimHand.hand_on(get_parent()))
 
