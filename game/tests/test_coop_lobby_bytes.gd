@@ -2,7 +2,7 @@ extends RefCounted
 
 ## Every lobby message, byte for byte (#3080, MP-11). `WRITTEN` was printed by
 ## `main` before the messages were split over several files; the cards came later
-## (#3292). Whoever changes a layout on purpose raises `CoopLobbyMessages.VERSION`
+## (#3292), whose base a player is in and the poses last (#3296). Whoever changes a layout on purpose raises `CoopLobbyMessages.VERSION`
 ## and writes its line anew.
 
 ## The second byte is the lobby's version, 10 when these were written; the tests
@@ -11,7 +11,7 @@ const WRITTEN: Dictionary[String, String] = {
 	"join": "010a04d798d79c0900000074756e696e67207b7d",
 	"ready": "020a01",
 	"not ready": "020a00",
-	"state": "030a0301020502010101034e6f610a70756c73652c7261696c03000204d798d79c00",
+	"state": "030a030102050201010101034e6f610a70756c73652c7261696c0300020104d798d79c00",
 	"refused": "040a040066756c6c",
 	"launch": "050afeffffffffffffffcb04fb711f01000005010102000464656570020900000074756e696e67207b7d010000007822c8",
 	"first launch": "050a01000000000000000200000000000000000000000101000000610000",
@@ -21,6 +21,7 @@ const WRITTEN: Dictionary[String, String] = {
 	"run at": "090a02fbffffffffffffff22c8030004646565700477696465",
 	"card": "0a0b030300010002",
 	"no card": "0a0b000000",
+	"pose": "0b0c0201ffffe803fa0030f8fffdf7dfd4fe70fe0cfefefff75f000000000000fffdf7df",
 }
 
 
@@ -38,7 +39,7 @@ func test_every_message_type_is_written_down() -> String:
 	var types: Dictionary[int, bool] = {}
 	for name: String in WRITTEN:
 		types[_written(name)[0]] = true
-	for type: int in range(CoopLobbyMessages.JOIN, CoopLobbyMessages.CARD + 1):
+	for type: int in range(CoopLobbyMessages.JOIN, CoopLobbyMessages.POSE + 1):
 		if not types.has(type):
 			return "no bytes of message type %d are written down" % type
 	return ""
@@ -77,6 +78,7 @@ func _messages() -> Dictionary[String, PackedByteArray]:
 	first.guns = "pulse,rail"
 	var second: CoopLobbyPlayer = CoopLobbyPlayer.new(3, "טל", false)
 	second.link = CoopLobbyPlayer.LINK_SLOW
+	second.base = 1
 	var players: Array[CoopLobbyPlayer] = [first, second]
 	var launch: CoopLaunch = CoopLaunch.new(-2, 1234567890123, ["tuning {}", "x"], 5, true)
 	launch.game_port = 51234
@@ -99,6 +101,8 @@ func _messages() -> Dictionary[String, PackedByteArray]:
 		"run at": CoopRunDoorMessages.encode_run_at(2, ["", "deep", "wide"], -5, 51234),
 		"card": CoopLobbyMessages.encode_card(3, PackedByteArray([1, 0, 2])),
 		"no card": CoopLobbyMessages.encode_card(0, PackedByteArray()),
+		"pose": CoopLobbyPoseMessages.encode(2, 1, -1, CoopLobbyPose.of(Transform3D(Basis(), Vector3(1.0, 0.25, -2.0)),
+			Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.3, -0.4, -0.5)), Transform3D())),
 	}
 
 
@@ -127,4 +131,6 @@ func _encoded_again(message: Dictionary) -> PackedByteArray:
 				message["port"])
 		CoopLobbyMessages.CARD:
 			return CoopLobbyMessages.encode_card(message["id"], message["card"])
+		CoopLobbyMessages.POSE:
+			return CoopLobbyPoseMessages.encode(message["id"], message["base"], message["number"], message["pose"])
 	return PackedByteArray()

@@ -1,7 +1,7 @@
 class_name CoopLobbyParty
 extends RefCounted
 
-## A co-op lobby over 127.0.0.1 for the card tests (#3292): a host and joiners who
+## A co-op lobby over 127.0.0.1 for the card and pose tests (#3292, #3296): a host and joiners who
 ## come in by address or by room code, through a room server in this process.
 
 const SHIP: String = "res://data/ships/default_ship.json"
@@ -13,6 +13,10 @@ var guests: Array[CoopLobbyGuest] = []
 var service: RoomService = RoomService.new(RoomRegistry.new(ROOM_SEED))
 ## The host's relay first, then one for each joiner by code.
 var relays: Array[CoopRelay] = []
+## The time everyone is polled with, and how much each step adds. Standing still
+## the server's budgets never refill: all that passes would also pass at one moment.
+var now: float = 0.0
+var step_s: float = 0.0
 
 
 ## Opens the lobby; `card` empty leaves the host without one to offer.
@@ -79,14 +83,13 @@ func describe() -> String:
 
 
 func step() -> void:
-	# The server's clock stands still, so its budgets never refill: all that
-	# passes here would also pass at one moment.
-	service.poll(0.0)
+	now += step_s
+	service.poll(now)
 	for relay: CoopRelay in relays:
 		relay.poll()
-	host.poll(0.0)
+	host.poll(now)
 	for guest: CoopLobbyGuest in guests:
-		guest.poll()
+		guest.poll(now)
 
 
 ## Steps everyone until `done` holds; false if it never does.

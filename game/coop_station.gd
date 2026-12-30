@@ -178,7 +178,7 @@ func poll(seconds: float) -> void:
 	cards.follow(self)
 	if lobby_host != null and lobby_host.poll(_seconds):
 		changed = true
-	if guest != null and guest.poll():
+	if guest != null and guest.poll(_seconds):
 		changed = true
 		CoopStationGuest.follow(self)
 	if guest != null and guest.lobby.launched != null:
