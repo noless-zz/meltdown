@@ -7,7 +7,8 @@ extends RefCounted
 ## them to the speakers, and the voice sat where that bot's ship is drawn.
 ## Off the headset the tone is a silent placeholder that the speakers skip, so
 ## only the device run plays it; everything up to the speakers is judged the
-## same everywhere. The player never talks in the step, so no microphone
+## same everywhere. The bot must also be named in the view and marked over its ship as
+## talking, and no other pilot (#3272), which the step's screenshots show. The player never talks in the step, so no microphone
 ## permission is asked for.
 
 const CHECK: String = "coop_voice"
@@ -51,10 +52,28 @@ static func _coop_voice(step: AcceptanceStep, runner: AcceptanceRunner, measurem
 	measurements["voice_offset_metres"] = offset
 	if offset > MAX_OFFSET:
 		problems.append("ship %d's voice sat %.2f m from its ship" % [ship, offset])
+	var marks: Array[String] = _marks(runner.main, coop)
+	measurements["voice_names"] = voice.who.sign.texts() if voice.who.sign != null else []
+	measurements["voice_marks"] = marks
+	if voice.who.ships != [ship] or voice.who.sign == null or voice.who.sign.texts().size() != 1:
+		problems.append("ships %s are shown as talking, named %s" % [voice.who.ships, measurements["voice_names"]])
+	for index: int in marks.size():
+		if (marks[index] != "") != (coop.others.ships[index] == ship):
+			problems.append("the marks over the ships are %s" % [marks])
+			break
 	if not problems.is_empty():
 		return [AcceptanceReport.RESULT_FAIL, "; ".join(problems)]
 	return [AcceptanceReport.RESULT_PASS, "heard %d of %d frames from ship %d, placed %.2f m from its ship, none dropped" % [
 		heard, talker.voice_spoken, ship, offset]]
+
+
+## How each other ship is marked as talking, in the order they are drawn.
+static func _marks(main: Node, coop: HostedCoop) -> Array[String]:
+	var found: Array[String] = []
+	var view: OtherShipsView = main.get_node_or_null(OtherShipsView.NODE_NAME) as OtherShipsView
+	for index: int in (mini(coop.others.ships.size(), view.models().size()) if view != null else 0):
+		found.append(view.crew_of(index).mark().talking)
+	return found
 
 
 ## Metres between where `ship`'s voice was placed last and where its ship is

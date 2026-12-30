@@ -3,5 +3,9 @@
 	"away": "Headset off",
 	"height_m": 1.4,
 	"pixel_size": 0.004,
-	"font_size": 48
+	"font_size": 48,
+	"talk_icon_m": 0.3,
+	"talk_gap_m": 0.08,
+	"heard_color": "8cd9ff",
+	"too_far_color": "9ea6b3"
 }
