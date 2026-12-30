@@ -82,6 +82,7 @@ func poll(now: float, in_game: int = -1) -> bool:
 	var shown_before: String = lobby.shown()
 	_moved = false
 	lobby.poses.pass_time(now)
+	lobby.voice.pass_time(now)
 	while true:
 		var event: Array = _connection.service(0)
 		var type: int = event[0]
@@ -92,7 +93,9 @@ func poll(now: float, in_game: int = -1) -> bool:
 			break
 		var peer: ENetPacketPeer = event[1]
 		if type == ENetConnection.EVENT_RECEIVE:
-			_receive(peer, peer.get_packet())
+			var bytes: PackedByteArray = peer.get_packet()
+			if event[3] != NetVoice.CHANNEL or not lobby.voice.pass_on(lobby, _ids, peer, bytes):
+				_receive(peer, bytes)
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			_left(peer)
 	_moved = lobby.set_base(lobby.my_id, lobby.poses.here(lobby)) or _moved
@@ -150,6 +153,12 @@ func offer_card(card: PackedByteArray, check: Callable = Callable()) -> void:
 	lobby.cards.check = check
 	lobby.cards.put(lobby.my_id, card)
 	card_offered = true
+
+
+## Sends one 20 ms Opus frame of this pilot's voice to every joiner (#3297); false when
+## it is no voice frame, nobody is there or the run has started.
+func speak(opus: PackedByteArray) -> bool:
+	return lobby.voice.speak_to_all(lobby, _ids, opus)
 
 
 ## Starts the run once everyone is ready and sends it to every joiner, with
@@ -211,7 +220,7 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 		CoopLobbyMessages.JOIN:
 			if _ids.has(peer):
 				return
-			var id: int = lobby.join(_free_name(str(message["name"]).strip_edges()), message["ship"])
+			var id: int = lobby.join(lobby.free_name(str(message["name"]).strip_edges()), message["ship"])
 			if id == 0:
 				_send(peer, CoopLobbyMessages.encode_refused(lobby.refusal))
 				peer.peer_disconnect_later()
@@ -240,19 +249,6 @@ func _left(peer: ENetPacketPeer) -> void:
 				left_before_launch = player.name
 	lobby.leave(id)
 	_ids.erase(peer)
-
-
-## `name`, or the first of "name 2", "name 3", ... not in the lobby.
-func _free_name(name: String) -> String:
-	var taken: Dictionary[String, bool] = {}
-	for player: CoopLobbyPlayer in lobby.players:
-		taken[player.name] = true
-	if not taken.has(name):
-		return name
-	var number: int = 2
-	while taken.has("%s %d" % [name, number]):
-		number += 1
-	return "%s %d" % [name, number]
 
 
 func _send_state() -> void:
