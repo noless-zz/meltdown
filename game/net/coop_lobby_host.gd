@@ -152,6 +152,13 @@ func offer_card(card: PackedByteArray, check: Callable = Callable()) -> void:
 	card_offered = true
 
 
+## Asks every joiner to this pilot's base before the launch, or calls that off with `why` (#3295).
+func gather(on: bool, why: String = "") -> void:
+	lobby.gather.turn(on, why)
+	for peer: ENetPacketPeer in _ids:
+		_send(peer, lobby.gather.message())
+
+
 ## Starts the run once everyone is ready and sends it to every joiner, with
 ## the port the host's game listens on and the run's `levels`; null with `lobby.refusal` set otherwise.
 func launch(run_seed: int, level_seed: int, game_port: int = 0, levels: int = 0) -> CoopLaunch:
@@ -223,6 +230,9 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 		CoopLobbyMessages.CARD:
 			if _ids.has(peer):
 				lobby.cards.put(_ids[peer], message["card"])  # Their own, whatever id it names.
+		CoopLobbyMessages.GATHER:
+			if _ids.has(peer):
+				lobby.gather.hear(_ids[peer])
 		CoopLobbyMessages.POSE:
 			if _ids.has(peer) and lobby.poses.hear(lobby, _ids[peer], message):
 				_moved = lobby.set_base(_ids[peer], message["base"]) or _moved
