@@ -59,8 +59,9 @@ func header(source: Replay, problem: Array[String] = []) -> Replay:
 		problem.append("friendly fire could not be turned on: %s" % rule_problem)
 		return null
 	var modules: Array[String] = SpawnLoader.module_ids(ShipLoadout.MODULE_DIRS)
+	var slots_cap: int = SpawnLoader.hold_slots_cap()
 	for index: int in ships.size():
-		var reason: String = ReplayShipLines.read_ship(copy, index, ships[index], modules)
+		var reason: String = ReplayShipLines.read_ship(copy, index, ships[index], modules, slots_cap)
 		if reason != "":
 			problem.append("ship %d was refused: %s" % [index, reason])
 			return null

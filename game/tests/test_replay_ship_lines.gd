@@ -46,7 +46,7 @@ func test_bad_ship_lines_are_rejected() -> String:
 	var cases: Dictionary[String, String] = {
 		"ship 2 " + tuning: "not one of the 2 ships",
 		"ship x " + tuning: "needs a ship number",
-		"ship 1 robot 0 0 0": "expected a tuning, weapon or utility line",
+		"ship 1 robot 0 0 0": "expected a tuning, weapon, utility or hold_slots line",
 		"ship 1 %s\nship 1 %s" % [tuning, tuning]: "appears twice",
 	}
 	for lines: String in cases:

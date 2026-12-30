@@ -34,8 +34,8 @@ extends RefCounted
 ## door for a dropped player on the lobby's port (#2963). 7: the state and the
 ## launch carry the host's friendly fire choice (#2744). 8: the launch names the
 ## level to start on and the shafts up to it (#3207). 9: the state says which run
-## the host will launch (#3211).
-const VERSION: int = 9
+## the host will launch (#3211). 10: a ship's text can hold its salvage slots (#3250).
+const VERSION: int = 10
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3

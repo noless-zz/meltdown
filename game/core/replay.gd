@@ -54,7 +54,7 @@ extends ReplayBoxes
 ##     components {"pickup_reach":2.5}
 ##     rescue {"hold_seconds":2.0,"miners":[...],...}
 ##                              optional (version 18): `ReplayRulesLine`
-##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; pods (30) `ReplayPodsLine`; a reactor grant in `components` is 23, repairs 26, a drop spread 31; friendly_fire (32) `ReplayFriendlyFireLine`; a ship's modules (33) `ReplayUtilityLine`; hold_fire (34) `ReplayHoldFireLine`; every ship's modules (35) `ReplayUtilityLine`
+##     alarm {"cap":1.0,...}    optional (version 20): `ReplayAlarmLine`; crew (21) `ReplayCrewLine`; rolls (28) `ReplayRollsLine`; pods (30) `ReplayPodsLine`; a reactor grant in `components` is 23, repairs 26, a drop spread 31; friendly_fire (32) `ReplayFriendlyFireLine`; a ship's modules (33) `ReplayUtilityLine`; hold_fire (34) `ReplayHoldFireLine`; every ship's modules (35) `ReplayUtilityLine`; a ship's salvage slots (36) `ReplayHoldSlotsLine`
 ##     inputs                   end of header
 ##     0 0 -1000 0 250 0 1 0 1 0 0
 ##                              one line per tick: thrust x y z, turn x y z,
@@ -74,7 +74,7 @@ extends ReplayBoxes
 ## Numbers are `ShipInput`'s integers, so a file is exact. Blank and `#` lines are ignored.
 
 const FORMAT_NAME: String = "meltdown-replay"
-const FORMAT_VERSION: int = 35
+const FORMAT_VERSION: int = 36
 ## Oldest version `from_text` still reads.
 const OLDEST_VERSION: int = 1
 const NO_HASH: int = -1
@@ -100,6 +100,7 @@ var loadout: ShipLoadout = null
 ## One ship's own tuning and weapons by index, over the shared ones (co-op, #2296; `ReplayShipLines`).
 var ship_tunings: Dictionary[int, ShipTuning] = {}
 var ship_loadouts: Dictionary[int, ShipLoadout] = {}
+var ship_hold_slots: Dictionary[int, int] = {}  # Its own pilot's crew's extra salvage slots (#3250).
 ## Robots placed before the first tick, in spawn order, each resolved.
 var robots: Array[RobotSpawn] = []
 ## The part catalogue the run starts with: part id to resolved weapon.
@@ -158,8 +159,7 @@ func run() -> Sim:
 	apply_tuning(sim)
 	if loadout != null:
 		sim.equip(loadout)
-	# The sim is new and has not ticked, so arming one ship here is what `Sim.equip`
-	# does for all; done directly to keep `Sim` under its size limit.
+	# In a new sim, arming one ship is what `Sim.equip` does for all; done here to keep `Sim` short.
 	for index: int in ship_loadouts:
 		ship_loadouts[index].equip(sim.ships[index])
 	RobotSpawn.spawn_all(sim, robots)

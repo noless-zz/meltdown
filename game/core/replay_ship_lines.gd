@@ -8,10 +8,11 @@ extends RefCounted
 ##   ship <index> tuning <json>
 ##   ship <index> weapon <kind> <slot> <id> <json>
 ##   ship <index> utility <slots> <json list of module ids>
+##   ship <index> hold_slots <slots>
 ##
 ## where everything after the index is exactly a `tuning` or `weapon` line of
-## `ReplayLines`, or a `ReplayUtilityLine` (version 33, #2994), read the same
-## way. A ship with a line of its own takes that ship's tuning, or weapons and
+## `ReplayLines`, a `ReplayUtilityLine` (version 33, #2994) or a
+## `ReplayHoldSlotsLine` (version 36, #3250), read the same way. A ship with a line of its own takes that ship's tuning, or weapons and
 ## modules, in place of the shared `tuning` and `loadout`.
 
 const VERSION: int = 29
@@ -19,8 +20,10 @@ const PREFIX: String = "ship "
 
 
 ## The format version a replay's ship lines need: `VERSION` when it has any,
-## later once a ship has a module.
+## later once a ship has a module or extra salvage slots.
 static func format_version(replay: Replay) -> int:
+	if not replay.ship_hold_slots.is_empty():
+		return ReplayHoldSlotsLine.VERSION
 	for loadout: ShipLoadout in replay.ship_loadouts.values():
 		if ReplayUtilityLine.is_needed(loadout):
 			return ReplayUtilityLine.VERSION
@@ -31,21 +34,22 @@ static func format_version(replay: Replay) -> int:
 static func lines(replay: Replay) -> PackedStringArray:
 	var written: PackedStringArray = PackedStringArray()
 	var indexes: Array[int] = []
-	for index: int in replay.ship_tunings.keys() + replay.ship_loadouts.keys():
+	for index: int in replay.ship_tunings.keys() + replay.ship_loadouts.keys() + replay.ship_hold_slots.keys():
 		if not indexes.has(index):
 			indexes.append(index)
 	indexes.sort()
 	for index: int in indexes:
 		var tuning: ShipTuning = replay.ship_tunings.get(index, null)
 		var loadout: ShipLoadout = replay.ship_loadouts.get(index, null)
-		for line: String in ship_text(tuning, loadout).split("\n", false):
+		for line: String in ship_text(tuning, loadout, replay.ship_hold_slots.get(index, 0)).split("\n", false):
 			written.append("%s%d %s" % [PREFIX, index, line])
 	return written
 
 
-## One ship's tuning, weapon and module lines without the ship prefix: the text a
-## player's fitted ship travels as (`read_ship` reads it back).
-static func ship_text(tuning: ShipTuning, loadout: ShipLoadout) -> String:
+## One ship's tuning, weapon, module and salvage slot lines without the ship prefix:
+## the text a player's fitted ship travels as (`read_ship` reads it back). `hold_slots`
+## are the slots its pilot's crew adds.
+static func ship_text(tuning: ShipTuning, loadout: ShipLoadout, hold_slots: int = 0) -> String:
 	var written: PackedStringArray = PackedStringArray()
 	if tuning != null:
 		written.append(ReplayLines.tuning_text(tuning))
@@ -53,15 +57,19 @@ static func ship_text(tuning: ShipTuning, loadout: ShipLoadout) -> String:
 		written.append_array(ReplayLines.weapon_lines(loadout))
 		if ReplayUtilityLine.is_needed(loadout):
 			written.append(ReplayUtilityLine.text(loadout))
+	if hold_slots > 0:
+		written.append(ReplayHoldSlotsLine.text(hold_slots))
 	return "\n".join(written)
 
 
-## Reads `text` (from `ship_text`) as ship `index`'s own tuning, weapons and
-## modules. A module that is not in `known_modules`, the ids with a data file
+## Reads `text` (from `ship_text`) as ship `index`'s own tuning, weapons,
+## modules and salvage slots. A module that is not in `known_modules`, the ids with a data file
 ## (`ShipLoadout.module_ids`; core opens no files), is refused, so a caller that
-## names none takes no modules. Returns "" or the problem; on a problem the ship
+## names none takes no modules; nor are more slots than `slots_cap`, the most a crew
+## may give (`SpawnLoader.hold_slots_cap`). Returns "" or the problem; on a problem the ship
 ## keeps what it had.
-static func read_ship(replay: Replay, index: int, text: String, known_modules: Array[String] = []) -> String:
+static func read_ship(replay: Replay, index: int, text: String, known_modules: Array[String] = [],
+		slots_cap: int = 0) -> String:
 	var seen: Dictionary[String, bool] = {Replay.FORMAT_NAME: true}
 	var scratch: Replay = Replay.new()
 	for line: String in text.split("\n", false):
@@ -72,6 +80,9 @@ static func read_ship(replay: Replay, index: int, text: String, known_modules: A
 		var unknown: String = scratch.loadout.check_modules(known_modules)
 		if unknown != "":
 			return unknown
+	var too_many: String = ReplayHoldSlotsLine.check_cap(scratch.ship_hold_slots.get(0, 0), slots_cap)
+	if too_many != "":
+		return too_many
 	_store(replay, index, scratch)
 	return ""
 
@@ -84,7 +95,7 @@ static func parse(replay: Replay, line: String, seen: Dictionary[String, bool], 
 		return "a ship line needs format version %d or later" % VERSION
 	var words: PackedStringArray = line.split(" ", false, 2)
 	if words.size() != 3 or not words[1].is_valid_int():
-		return "a ship line needs a ship number and a tuning, weapon or utility line"
+		return "a ship line needs a ship number and a tuning, weapon, utility or hold_slots line"
 	var index: int = words[1].to_int()
 	if index < 0 or index >= replay.ship_count:
 		return "ship %d is not one of the %d ships" % [index, replay.ship_count]
@@ -113,7 +124,9 @@ static func _read_line(scratch: Replay, line: String, seen: Dictionary[String, b
 		return ReplayLines.parse_weapon_line(scratch, line, seen, version)
 	if line.begins_with(ReplayUtilityLine.PREFIX):
 		return ReplayUtilityLine.parse(scratch, line, seen, version)
-	return "expected a tuning, weapon or utility line, found '%s'" % line.get_slice(" ", 0)
+	if line.begins_with(ReplayHoldSlotsLine.PREFIX):
+		return ReplayHoldSlotsLine.parse(scratch, line, seen, version)
+	return "expected a tuning, weapon, utility or hold_slots line, found '%s'" % line.get_slice(" ", 0)
 
 
 static func _store(replay: Replay, index: int, scratch: Replay) -> void:
@@ -121,3 +134,5 @@ static func _store(replay: Replay, index: int, scratch: Replay) -> void:
 		replay.ship_tunings[index] = scratch.tuning
 	if scratch.loadout != null:
 		replay.ship_loadouts[index] = scratch.loadout
+	if scratch.ship_hold_slots.has(0):
+		replay.ship_hold_slots[index] = scratch.ship_hold_slots[0]

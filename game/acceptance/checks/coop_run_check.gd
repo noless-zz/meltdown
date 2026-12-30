@@ -19,7 +19,7 @@ extends RefCounted
 ## shaft, so the shaft taken must be the one drawn by lot, and the panel says so
 ## with both votes on their cards (`coop_votes_look` takes the pictures), over the start of level 2 and no longer than its time; both fly level 2 with the run's level seed, its depth and the shaft's
 ## robot scale (#2933) and its robots for two ships (#3019), the bot on the ship it flew before and each game with both
-## ships' own utility modules (#2994). The escape screen of level 2 must also list
+## ships' own utility modules (#2994) and salvage slots (#3250). The escape screen of level 2 must also list
 ## what the team kept from level 1. Screenshots are
 ## skipped on a headless display; how the shared panel reads to the joiner stays
 ## a headset check (G5).
@@ -39,6 +39,8 @@ const ALONE_FRAMES: int = 30
 ## What each pilot has fitted (#2994).
 const HOST_MODULES: Array[String] = ["wide_radar", "aim_assist"]
 const BOT_MODULES: Array[String] = ["mine_scanner"]
+## The salvage slots each pilot's own Cargo Riggers add (#3250).
+const SLOTS: Array[int] = [0, 2]
 ## What the host's pilot takes out of each level, for the escape screen (#2999).
 const HAUL: Dictionary = {"scrap_alloy": 3}
 
@@ -62,6 +64,8 @@ static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: Accep
 	var pair: AcceptanceCoopRunPair = AcceptanceCoopRunPair.new()
 	pair.host_modules = HOST_MODULES.duplicate()
 	pair.bot_modules = BOT_MODULES.duplicate()
+	pair.host_slots = SLOTS[0]
+	pair.bot_slots = SLOTS[1]
 	frames.results[PAIR] = pair
 	frames.on_end(func() -> void: _close(runner, frames))
 	var steps: Array[Callable] = AcceptancePicture.show_and_take(base, SHIP_CHECK.SHOT_FOLDER, "%s_coop_offer.png" % step.id,
@@ -154,6 +158,8 @@ static func _vote_and_fly(base: AcceptanceDrawnBase, destroyed: DestroyedWiring,
 			if ships[index].utility_slots.filter(func(id: String) -> bool: return id != "") != fitted:
 				return "ship %d flies level 2 with the modules %s, fitted with %s" % [
 					index, ships[index].utility_slots, fitted]
+			if ships[index].hold_capacity != ShipState.HOLD_CAPACITY + SLOTS[index]:
+				return "ship %d flies level 2 with room for %d parts" % [index, ships[index].hold_capacity]
 	if not choice.naming():
 		return "the panel closed before its time, on level 2's start"
 	for i: int in ceili(float(picks["taken_seconds"]) / ShipState.TICK_DT) + 1:
