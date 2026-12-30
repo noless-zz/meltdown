@@ -12,7 +12,7 @@ const CHECKS_DIR: String = "res://acceptance/checks"
 ## The checks whose pictures were stale: they change the scene in one step and
 ## photograph it in a later one.
 const OVER_FRAMES: Array[String] = ["canopy_bars", "console_readouts", "coop_run", "coop_station", "coop_rejoin",
-	"coop_leave", "coop_leave_shaft", "coop_mute", "menu_look", "menu_plate", "menu_skin", "fit_on_ship", "base_hops",
+	"coop_leave", "coop_leave_shaft", "coop_suspend", "coop_mute", "menu_look", "menu_plate", "menu_skin", "fit_on_ship", "base_hops",
 	"secondary_sight", "console_gauges", "console_alarm"]
 
 

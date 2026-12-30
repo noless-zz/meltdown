@@ -110,7 +110,7 @@ static func _open(base: AcceptanceDrawnBase, destroyed: DestroyedWiring, pair: A
 		waited += 1
 	if not choice.choosing():
 		return "the shaft panel never showed after the dig"
-	var offered: Array[String] = choice.model.kinds.duplicate()
+	var offered: Array[String] = choice.model.kinds.slice(0, choice.model.shaft_count)
 	base.measured["offered"] = ",".join(offered)
 	base.measured["bot_offered"] = ",".join(bot_offer)
 	if offered.is_empty() or offered != bot_offer:
@@ -125,7 +125,7 @@ static func _vote_and_fly(base: AcceptanceDrawnBase, destroyed: DestroyedWiring,
 	var choice: ShaftChoiceWiring = destroyed.escape.choice
 	var head: Transform3D = _head(base)
 	var team: CoopRun = pair.host.coop_run
-	var offered: Array[String] = choice.model.kinds.duplicate()
+	var offered: Array[String] = choice.model.kinds.slice(0, choice.model.shaft_count)
 	for i: int in HOLD_FRAMES:
 		_frame(choice, team, head, false, pair)
 	var wrong: String = _vote(choice, team, head, pair, offered, measurements)

@@ -85,6 +85,12 @@
 			"checks": ["no_script_errors", "coop_leave_shaft"]
 		},
 		{
+			"id": "coop_suspend",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "coop_suspend"]
+		},
+		{
 			"id": "coop_go_on",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",

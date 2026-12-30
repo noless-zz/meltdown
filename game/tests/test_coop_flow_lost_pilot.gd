@@ -79,7 +79,8 @@ static func _to_the_shafts(flight: CoopLostPilotFlight) -> String:
 	if seen != [true, true]:
 		return "the escape screen showed on %s" % [seen]
 	var offers: Array = flight.screens.map(func(wiring: DestroyedWiring) -> Array:
-		return wiring.escape.choice.model.kinds if wiring.escape.choice.is_open() else [])
+		var model: ShaftPanelModel = wiring.escape.choice.model
+		return model.kinds.slice(0, model.shaft_count) if model != null else [])
 	return "" if not offers[0].is_empty() and offers[0] == offers[1] else "the shaft panels offer %s" % [offers]
 
 

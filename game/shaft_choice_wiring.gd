@@ -38,6 +38,7 @@ extends RefCounted
 ## A run with a save store gets one more row after the shafts, "Suspend run"
 ## (#1107, RUN-8, `RunSuspend`): confirming it saves the run and answers the
 ## restart too, and `HubWiring.open_after` then opens the hub instead of a level.
+## A co-op team's panel has a row of its own there (#3210, `CoopSuspendRow`).
 ##
 ## Pointing, choosing, a refused press and leaving play sounds from the panel
 ## (`ShaftChoiceSounds`, #1455), presentation only like the panel itself.
@@ -52,6 +53,8 @@ var shapes: ShaftPanelShapes = ShaftPanelShapes.load_file()
 var suspend_words: Dictionary = RunSuspend.words()
 ## Under the rig origin once `attach` has run, null before.
 var panel: ShaftPanel = null
+## The co-op host's row that suspends the team's run.
+var team_row: CoopSuspendRow = CoopSuspendRow.new()
 ## The open panel's model; null while closed.
 var model: ShaftPanelModel = null
 ## Under the panel once `attach` has run, null before.
@@ -112,6 +115,8 @@ func open(run: RunWiring, collected: Dictionary, rescued: int = 0) -> bool:
 	model.place = ShaftPanelProgress.place_of(run.state)  # Level N of M between flights (#2371).
 	if run.saves != null:
 		model.add_row(RunSuspend.ROW_KIND, suspend_words["row_text"], suspend_words["detail_text"])
+	elif run is CoopRun:
+		team_row.open(model, run as CoopRun)
 	_actions = {}
 	_dig.open(run)
 	if sounds != null and not _dig.before_panel:
@@ -152,25 +157,29 @@ func update(run: RunWiring, paused: bool, head_point: Transform3D, xr_running: b
 	var before: int = model.highlight
 	var kind: String = ""
 	var taken: bool = false
-	if not paused and not _actions.is_empty():  # No frame read since opening: nothing pressed yet.
+	var heard: bool = false  # The co-op row took the press, and the panel stays (#3210).
+	var team: CoopRun = run as CoopRun
+	if not paused and not model.settled and not _actions.is_empty():  # No frame read since opening: nothing pressed yet.
 		kind = model.update(_actions)
-		if kind != "" and run != null:
+		if kind == RunSuspend.ROW_KIND and team != null:
+			heard = team_row.press(model)
+		elif kind != "" and run != null:
 			taken = RunLevelEnd.suspend(run) if kind == RunSuspend.ROW_KIND else run.choose(kind)
 	if not taken and run != null and run.chosen_elsewhere():
 		taken = true  # The co-op team's choice is made (#2391, #3151): this panel closes as on a confirm.
 	if not taken and panel != null:
 		panel.transform = head_point
-		if not paused:
+		if not paused and not model.settled:
 			_point()
+	team_row.follow(model)
 	if not revealed:
 		_dig.show(0.0 if paused else delta_seconds, preset_number(), model.place)
 	if sounds != null:
-		if not taken and run != null and run.holds(kind):  # A vote (#3151): a select, not a refusal.
+		if not taken and run != null and (heard or run.holds(kind)):  # A vote (#3151): a select, not a refusal.
 			sounds.hear(before, model.highlight, "", false, delta_seconds)
 			sounds.play(ShaftSoundTable.SELECT)
 		else:
 			sounds.hear(before, model.highlight, kind, taken, delta_seconds)
-	var team: CoopRun = run as CoopRun
 	if taken:
 		if team == null or not _name_the_taken(team, head_point, xr_running):
 			close()
@@ -233,6 +242,7 @@ func close() -> void:
 	model = null
 	_actions = {}
 	_taken.stop()
+	team_row.close()
 	_dig.close()
 	if panel != null:
 		panel.show_model(null, false)

@@ -31,17 +31,22 @@ extends Node3D
 ## In a co-op team `ShaftPanelVotes` shows on each card who voted for it, and the
 ## seconds left beside the title (#3155); a `ShaftPanelPicks` strip on top of a
 ## card says that it is this pilot's vote, or how it was taken (#2921): the
-## model's `note`. A text row carries both after its label.
+## model's `note`. A text row carries both after its label. A joiner reads the model's
+## `aside` where the host's row stands (#3210).
 
 const NODE_NAME: String = "ShaftPanel"
 ## Gap between the cards' plates and the key line under them, metres.
 const KEY_GAP_M: float = 0.03
+## How much of a row the model's `aside` takes: it has no detail line under it.
+const ASIDE_ROWS: float = 0.6
 
 var _look: Dictionary
 var _shapes: ShaftPanelShapes
 var _title: Label3D
 var _prompt: Label3D
 var _key: Label3D
+## Null until a model has an `aside`, so that other panels draw what they did.
+var _aside: Label3D = null
 var _labels: Array[Label3D] = []
 var _details: Array[Label3D] = []
 var _cards: Array[ShaftPanelCard] = []
@@ -119,8 +124,11 @@ func show_model(model: ShaftPanelModel, xr_running: bool) -> void:
 		else _look["prompt_flat"]
 	if model.settled:
 		prompt = ""
-	_put_line(_prompt, prompt,
-		row_top + step * (model.kinds.size() - first_row + 1.2), _look["title_color"])
+	var rows: float = model.kinds.size() - first_row
+	_show_aside(model.aside, row_top + step * (rows + 1.0))
+	if model.aside != "":
+		rows += ASIDE_ROWS
+	_put_line(_prompt, prompt, row_top + step * (rows + 1.2), _look["title_color"])
 	if _progress != null:
 		_progress.position = _prompt.position - _look["title_position_m"]
 		_progress.show_place(model.place)
@@ -193,6 +201,19 @@ func prompt_text() -> String:
 ## The key line under the cards, "" while it is hidden.
 func key_text() -> String:
 	return _key.text if _key.visible else ""
+
+
+## The words that stand where a row could, "" while there are none.
+func aside_text() -> String:
+	return _aside.text if _aside != null and _aside.visible else ""
+
+
+func _show_aside(text: String, at: Vector3) -> void:
+	if _aside == null and text != "":
+		_aside = _label("Aside", "", at, _look["label_font_size"], _look["text_color"])
+	if _aside != null:
+		_aside.visible = text != ""
+		_put_line(_aside, text, at, _look["text_color"])
 
 
 ## Lays the shafts out side by side, centred under the title; returns how far

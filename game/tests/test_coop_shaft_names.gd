@@ -114,7 +114,7 @@ func test_the_words_stay_over_their_card_and_clear_of_the_title() -> String:
 	var problem: String = ""
 	for words: String in [picks["own_text"], ShaftPanelPicks.taken_text(picks, 1, false), ShaftPanelPicks.taken_text(picks, 4, false),
 			ShaftPanelPicks.taken_text(picks, 2, true)]:
-		for kind: String in wiring.model.kinds:
+		for kind: String in wiring.model.kinds.slice(0, wiring.model.shaft_count):
 			wiring.model.put_note(kind, words)
 			wiring.panel.show_model(wiring.model, true)
 			var boxes: Array[Rect2] = wiring.panel.picks().boxes()
