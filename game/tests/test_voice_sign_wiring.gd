@@ -3,6 +3,8 @@ extends RefCounted
 ## The talk sign and the lobby's microphone row on the real microphone permission
 ## (#3271, MP-9, ARC-3): why nothing goes out, the row's words and what a press of it
 ## does. The step `coop_talk_sign` shows the sign over a real game.
+## The last links are tested joined up: the gripped controls to the sign, and the
+## main scene's permission to the lobby's row.
 
 const Check: GDScript = preload("res://acceptance/checks/coop_talk_sign_check.gd")
 
@@ -24,6 +26,12 @@ class System extends RefCounted:
 		permission.answered(VoiceMicPermission.ANDROID_PERMISSION, yes)
 
 
+## A client whose host takes every frame.
+class Heard extends NetClient:
+	func speak(_opus: PackedByteArray) -> bool:
+		return true
+
+
 ## A voice in a co-op game that no host has let in, on a clock of its own.
 class Game extends RefCounted:
 	var system: System = System.new()
@@ -36,9 +44,9 @@ class Game extends RefCounted:
 		voice.attach(world, system.permission, world)
 		voice.clock = func() -> float: return now
 
-	func join() -> void:
+	func join(client: NetClient = NetClient.new(Sim.new(1, 2))) -> void:
 		session.hosted = HostedCoop.new()
-		session.hosted.client = NetClient.new(Sim.new(1, 2))
+		session.hosted.client = client
 		voice.update(session)
 		voice.capture.stop()
 		voice.capture = Check.Spoken.new()
@@ -48,6 +56,18 @@ class Game extends RefCounted:
 		voice.talk.talking = talking
 		voice.update(session)
 		return voice.sign_state.words if voice.sign.visible else "hidden"
+
+	## `seconds` of the gripped controls with nothing pressed, the microphone hearing
+	## `loudness`. How often the sign was there.
+	func gripped(loudness: float, seconds: float) -> Dictionary[String, int]:
+		(voice.capture as Check.Spoken).loudest_said = loudness
+		var seen: Dictionary[String, int] = {"frames": roundi(seconds / 0.02), "shown": 0}
+		for index: int in seen["frames"]:
+			now += 0.02
+			voice.hold({}, true)
+			voice.update(session)
+			seen["shown"] += int(voice.sign.visible)
+		return seen
 
 
 func _in_game(judge: Callable) -> String:
@@ -108,6 +128,24 @@ func test_the_gripped_controls_leave_the_microphone_open() -> String:
 	return "" if talk.talking and not talk.always_open else "held grips count as an open microphone"
 
 
+## The frames leave all the time there, so only their loudness may bring the sign.
+func test_a_gripped_pilot_sees_the_sign_only_with_a_voice() -> String:
+	return _in_game(func(game: Game) -> String:
+		game.join(Heard.new(Sim.new(1, 2)))
+		game.system.granted = true
+		var quiet: float = game.voice.sign.look.number("voice_peak") * 0.5
+		var before: Dictionary[String, int] = game.gripped(quiet, 2.0)
+		if game.voice.frames_sent != before["frames"]:
+			return "%d of %d quiet frames left" % [game.voice.frames_sent, before["frames"]]
+		if before["shown"] > 0:
+			return "a quiet microphone showed the sign in %d frames" % before["shown"]
+		var spoken: Dictionary[String, int] = game.gripped(Check.LOUD, 1.0)
+		if spoken["shown"] != spoken["frames"] or game.voice.sign_state.state != VoiceSignState.SENDING:
+			return "a voice showed the sign in %d of %d frames" % [spoken["shown"], spoken["frames"]]
+		game.gripped(quiet, 2.0)
+		return "" if not game.voice.sign.visible else "the sign stays after the voice")
+
+
 func test_the_capture_says_how_loud_its_frames_are() -> String:
 	var capture: VoiceCapture = VoiceCapture.new()
 	if not capture.available:
@@ -162,9 +200,35 @@ func test_the_row_is_over_ready_and_only_with_a_permission() -> String:
 	return "" if _row(station) == "" else "a station without a microphone shows \"%s\"" % _row(station)
 
 
+## Main hands its permission to the hub, and the hub to the station it makes on opening.
+func test_the_main_scenes_lobby_shows_the_talk_microphones_permission() -> String:
+	var main: Node = (load("res://main.tscn") as PackedScene).instantiate()
+	main.get_node("XRRig").call("build")
+	main.call("_ready")
+	var problem: String = _check_main_lobby(main)
+	main.free()
+	return problem
+
+
+func _check_main_lobby(main: Node) -> String:
+	var hub: HubWiring = main.get("hub") as HubWiring
+	var permission: VoiceMicPermission = (main.get("voice") as VoiceWiring).permission
+	if permission == null:
+		return "the talk microphone has no permission"
+	if not hub.open_for(RunWiring.new(7, null, Callable(), "", false)):
+		return "the base did not open"
+	if hub.coop.microphone.permission != permission:
+		return "the Co-op station does not have the talk microphone's permission"
+	return "" if _row(_in_lobby(hub.coop)) != "" else "the lobby has no microphone row"
+
+
 func _lobby(permission: VoiceMicPermission) -> CoopStation:
 	var station: CoopStation = CoopStation.new(func() -> String: return "")
 	station.microphone.permission = permission
+	return _in_lobby(station)
+
+
+func _in_lobby(station: CoopStation) -> CoopStation:
 	station.lobby = CoopLobby.new()
 	station.lobby.my_id = station.lobby.join("Noa", "")
 	station.show_screen(CoopStationRows.LOBBY)
