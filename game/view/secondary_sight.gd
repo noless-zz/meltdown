@@ -58,15 +58,17 @@ func _init(p_look: Dictionary = {}) -> void:
 
 
 ## Places the sight for `ship` (a session copy) drawn at `pose`, in the level of
-## `sim` with the drawn `robots`. Hidden without a round to fire, and whenever
-## `shown` is false: the caller passes whether the ring is.
-func show_sight(pose: Transform3D, ship: ShipState, sim: Sim, robots: Array[RobotState], shown: bool = true) -> void:
+## `sim` with the drawn `robots` and `teammates`
+## (`SecondarySightLine.teammates_in_play`). Hidden without a round to fire, and
+## whenever `shown` is false: the caller passes whether the ring is.
+func show_sight(pose: Transform3D, ship: ShipState, sim: Sim, robots: Array[RobotState], shown: bool = true,
+		teammates: Array[Vector4] = []) -> void:
 	var reach: float = SecondarySightLine.reach_of(ship) if shown else 0.0
 	visible = reach > 0.0
 	if not visible:
 		return
 	var nose: Vector3 = AimReticle.aim_axis(pose, LookAim.NOSE)
-	var distance: float = SecondarySightLine.strike_distance(sim, robots, pose.origin, nose, reach)
+	var distance: float = SecondarySightLine.strike_distance(sim, robots, pose.origin, nose, reach, teammates)
 	strikes = distance >= 0.0
 	shown_distance = maxf(distance, NEAREST_M) if strikes else float(look["distance_m"])
 	var at: Transform3D = AimReticle.placed(pose, LookAim.NOSE, shown_distance)
