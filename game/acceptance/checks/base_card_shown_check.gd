@@ -11,9 +11,9 @@ extends RefCounted
 ## scratch files, and then shows a made-up pilot's base (`made_up`), whose crew,
 ## ship and logbook are unlike the profile's own. The tavern must hold that
 ## pilot's miners with their ranks and stories, the cradle ship their guns and
-## parts, the billboard their numbers, and only the Co-op station may be offered.
+## parts, the billboard their numbers, and only the Co-op station and the dock hatch may be offered.
 ## The view may change only under a full cover. Then the pilot's own base comes
-## back as it was, with both files' bytes unchanged.
+## back as it was, with both files' bytes unchanged and the pilot at the hatch (#3294).
 ##
 ## Pictures from the visit: `<step id>_seat.png` from the seat, `_ship.png` from
 ## beside the cradle, `_tavern.png` from the tavern's stand and `_log.png` of the
@@ -63,7 +63,7 @@ static func made_up(roles: CrewRoles, miners: int = MINERS) -> BaseCard:
 	pilot.stats = ProfileStats.from_dict(LOGBOOK)
 	var fitted: Fitting = Fitting.new()
 	fitted.primary = ["arc_lance", "needle_gun"]
-	fitted.secondary = ["wisp_seeker", "drift_mortar"]
+	fitted.secondary = ["wisp_seeker", "breaker_charge"]
 	fitted.utility = ["mine_scanner", "wide_radar"]
 	fitted.parts = {"shield": "lattice_shield", "hull": "layered_plating", "engine": "torsion_drive"}
 	return BaseCard.of(pilot, fitted, roles)
@@ -155,11 +155,13 @@ static func _come_home(base: AcceptanceDrawnBase) -> String:
 		problem = shown_problem(hub, BaseCard.of(hub.run.profile, hub.fitting, hub.run.roles))
 	if problem == "" and base.measured["own"] != _own(hub):
 		problem = "home again it is %s, before it was %s" % [_own(hub), base.measured["own"]]
+	if problem == "" and (hub.stations.chosen_id() != HubDock.STATION or not hub.hop.arrived):
+		problem = "home again he is at %s, not at the hatch" % hub.stations.chosen_id()
 	base.summary = "a made-up pilot's %d miners, ship and logbook were shown, and the pilot's own again" % MINERS
 	return problem
 
 
-## The pilot's own files and what he had chosen.
+## The pilot's own files and what his base offers.
 static func _own(hub: HubWiring) -> Array[String]:
 	return [FileAccess.get_file_as_string(PROFILE_FILE).sha256_text(), FileAccess.get_file_as_string(FITTING_FILE).sha256_text(),
-		hub.stations.chosen_id(), " ".join(hub.stations.ids), str(hub.hop.at)]
+		" ".join(hub.stations.ids)]

@@ -16,7 +16,7 @@ static func _actions() -> Array[Dictionary]:
 		{"action": HubFitBay.ACTION_SLOT, "slot": "primary[0]"}]
 
 
-func test_the_stick_and_the_aim_offer_only_the_co_op_station() -> String:
+func test_the_stick_and_the_aim_offer_only_the_co_op_station_and_the_hatch() -> String:
 	var problem: String = _open(1)
 	var points: Dictionary[String, Vector3] = _hub.room.station_points()
 	var all: Array[String] = _hub.stations.ids.duplicate()
@@ -26,7 +26,7 @@ func test_the_stick_and_the_aim_offer_only_the_co_op_station() -> String:
 		_frame(Vector2.RIGHT)
 		for frame: int in 150:
 			_frame()
-		if problem == "" and not [HubVisit.OFFERED[0], _hub.hop.places.stand.id].has(_hub.stations.chosen_id()):
+		if problem == "" and not (HubVisit.OFFERED + [_hub.hop.places.stand.id]).has(_hub.stations.chosen_id()):
 			problem = "the stick chose %s" % _hub.stations.chosen_id()
 		if problem == "" and _hub.hop.at != _hub.hop.places.index_of(_hub.stations.chosen_id()):
 			problem = "the pilot was hopped to place %d" % _hub.hop.at
@@ -35,17 +35,20 @@ func test_the_stick_and_the_aim_offer_only_the_co_op_station() -> String:
 		_frame()
 	points["launch"] = HubScreenMeasure.in_space_of(_hub.stations.door, _hub.room).origin
 	for id: String in all:
+		var before: String = _hub.stations.chosen_id()
 		_aim(points[id])
 		_frame()
-		if problem == "" and _hub.stations.chosen_id() != "coop":
+		if problem == "" and _hub.stations.chosen_id() != (id if HubVisit.OFFERED.has(id) else before):
 			problem = "pointing at %s chose %s" % [id, _hub.stations.chosen_id()]
 		_press()
-		if problem == "" and (_hub.stations.in_use != "" and _hub.stations.in_use != "coop"):
+		if problem == "" and _hub.stations.in_use != "" and not HubVisit.OFFERED.has(_hub.stations.in_use):
 			problem = "pointing at %s and A took %s into use" % [id, _hub.stations.in_use]
 		if problem == "" and (not _hub.is_open() or _hub.launching.is_launching()):
 			problem = "pointing at %s and A left the base" % id
 		_hub.stations.in_use = ""
 		_hub.text.leave_station()
+		for frame: int in 200:
+			_frame()  # Any hop is over.
 	if problem == "" and not _hub.stations.door.texts().is_empty():
 		problem = "the door offers %s" % [_hub.stations.door.texts()]
 	if problem == "" and _hub.stations.signs.sign_of("launch").visible:
@@ -53,16 +56,17 @@ func test_the_stick_and_the_aim_offer_only_the_co_op_station() -> String:
 	return _done(problem)
 
 
-func test_walking_up_to_a_station_there_chooses_nothing() -> String:
+func test_walking_up_to_a_station_there_chooses_only_what_is_offered() -> String:
 	var problem: String = _open(3)
 	if problem == "":
 		problem = _go(_card())
 	for place: Dictionary in _hub.hop.places.places:
+		var chosen: String = place["station"] if HubVisit.OFFERED.has(place["station"]) else _hub.stations.chosen_id()
 		_hub.hop.walk.stand_at(_hub.hop.places.eye(_hub.hop.places.index_of(place["station"])))
 		var eye: Transform3D = _hub.hop.eye()
 		for frame: int in 3:
 			_frame()
-		if problem == "" and (_hub.stations.highlighted != 0 or _hub.hop.eye() != eye):
+		if problem == "" and (_hub.stations.chosen_id() != chosen or _hub.hop.eye() != eye):
 			problem = "by %s's spot %s is chosen" % [place["station"], _hub.stations.highlighted_id()]
 	return _done(problem)
 
@@ -78,7 +82,7 @@ func test_nothing_pressed_there_changes_the_pilots_own_files() -> String:
 	if problem == "":
 		problem = _go(card)
 	for id: String in HubStationPages.STATIONS:
-		if id == "coop":
+		if HubVisit.OFFERED.has(id):
 			continue
 		_hub.text.choose_station(id)
 		_hub.stations.in_use = "coop"
@@ -115,6 +119,9 @@ func test_the_co_op_station_is_used_there_as_at_home() -> String:
 	_hub.coop.beacon_port = 9
 	if problem == "":
 		problem = _go(_card())
+	_frame(Vector2.LEFT)  # From the hatch to the Co-op board.
+	for frame: int in 200:
+		_frame()
 	_press()
 	if problem == "" and _hub.stations.in_use != "coop":
 		problem = "A took \"%s\" into use" % _hub.stations.in_use

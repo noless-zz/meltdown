@@ -9,6 +9,11 @@ extends HubTextState
 ## `HubText` is ever made, so callers still reach each one on the hub text.
 
 
+## What the sign over station `id` says instead of its name (`HubOutside`, #3294), or "".
+func sign_words(id: String) -> String:
+	return HubOutside.sign_words(self, id)
+
+
 ## Whether the stick flips pages here and only the aim selects (#1771): the
 ## Workbench's tree and Locker (`HubBenchPages`).
 func flips_pages() -> bool:

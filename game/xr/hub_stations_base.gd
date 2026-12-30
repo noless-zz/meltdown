@@ -107,6 +107,14 @@ func offer_only(only: Array[String]) -> void:
 		_all_ids = []
 
 
+## Has the signs of stations whose rows come from outside the hub say what those
+## stations say of themselves (`HubText.sign_words`, #3294); the others keep their names.
+func _say_outside() -> void:
+	if hub.has_method("sign_words"):
+		for id: String in ids:
+			signs.say(id, str(hub.call("sign_words", id)))
+
+
 ## Frees the pictures drawn for another pilot's base (`HubKept.forget_guests`).
 func forget_guests() -> void:
 	for drawn: Node3D in _views.values():
