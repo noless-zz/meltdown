@@ -12,18 +12,18 @@ extends RefCounted
 ## The work is one step a frame under the full cover, each a part of what the
 ## base's own opening does in a frame (#1567), and the cover stays until the
 ## last miner is drawn. `HubWiring` shows the cover on the hops' quad and takes
-## no input meanwhile. A pilot who hops stands at the stop chosen afterwards; one
-## who walks stays where he is.
+## no input meanwhile. Afterwards the pilot stands at the dock hatch, facing in
+## (`HubHop.arrive`, #3294), there as well as home again.
 ##
-## While another base is shown only the Co-op station is offered, and the tavern
-## to look at. The pilot's own profile, fitting and waiting run are only read,
+## While another base is shown only the Co-op station and the hatch (`HubDock`) are
+## offered, and the tavern to look at. The pilot's own profile, fitting and waiting run are only read,
 ## to draw his base again (MP-2). What a visit had to make is freed on the way
 ## to the next base. `hub` is handed in each time, as it holds this object.
 
 enum Phase { STILL, OUT, WORK, IN }
 
-## The stations that stay in use at another base: the pilot's own lobby.
-const OFFERED: Array[String] = ["coop"]
+## The stations that stay in use at another base: the pilot's own lobby and the way on.
+const OFFERED: Array[String] = ["coop", HubDock.STATION]
 
 ## Whose base the room shows; null for the pilot's own.
 var card: BaseCard = null
@@ -33,10 +33,8 @@ var _elapsed: float = 0.0
 var _steps: Array[Callable] = []
 ## The text of the base being shown.
 var _next: HubText = null
-## The pilot's own text while another base's is open, and what was chosen at
-## home; null and "" at home.
+## The pilot's own text while another base's is open; null at home.
 var _home: HubText = null
-var _chosen: String = ""
 ## The slots whose pieces the pilot's own ship had made before the visit.
 var _own_pieces: Array[String] = []
 
@@ -166,20 +164,18 @@ func _open(hub: HubWiringBase, to: BaseCard) -> void:
 	else:
 		if _home == null:
 			_home = hub.text
-			_chosen = hub.stations.chosen_id()
 		card = to
 		hub.text = _next
-		hub.stations.change_hub(_next, OFFERED)
+		hub.stations.change_hub(_next, OFFERED, HubDock.STATION)
 	_next = null
 	hub.stations.redraw()
-	if hub.hop != null and not hub.hop.walking:
-		hub.hop.open_at(hub.stations.chosen_id())
+	if hub.hop != null and hub.hop.places.arrival >= 0:
+		hub.hop.arrive()
 
 
-## The stations hold the pilot's own text again, with the stop chosen before.
+## The stations hold the pilot's own text again, with the hatch chosen.
 func _leave(hub: HubWiringBase) -> void:
 	hub.text = _home
-	hub.stations.change_hub(_home, [], _chosen)
+	hub.stations.change_hub(_home, [], HubDock.STATION)
 	card = null
 	_home = null
-	_chosen = ""

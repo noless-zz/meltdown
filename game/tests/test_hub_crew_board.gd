@@ -13,7 +13,7 @@ const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
 const Board: GDScript = preload("res://tests/test_hub_board.gd")
 const STATION: String = "crew"
 ## The stick's circle before the board moved.
-const CIRCLE: Array[String] = ["crew", "craft", "fit", "launch", "coop"]
+const CIRCLE: Array[String] = ["crew", "craft", "fit", "launch", "coop", "dock"]
 
 
 static func _marked(view: HubBoardView) -> int:

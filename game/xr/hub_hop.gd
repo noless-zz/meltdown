@@ -26,6 +26,11 @@ extends RefCounted
 ## taking a station into use from within its reach needs no hop, and a hop to
 ## it stands him where he last chose, not back at the spot.
 
+##
+## Coming from another base he stands at the hatch with his back to it (`arrive`,
+## #3294). Taking the hatch into use from there turns him to it under a hop's
+## full cover, on every preset.
+
 enum Phase { STILL, OUT, IN }
 
 var places: HubPlaces
@@ -45,6 +50,8 @@ var _elapsed: float = 0.0
 ## A hop back to the place the view is already at: the pilot walked away from
 ## it and then took its station into use (`follow`).
 var _rejoin: bool = false
+## Whether he still stands as he came from another base, his back to the hatch.
+var arrived: bool = false
 ## Where the pilot last stood while using each place's station, from its spot
 ## in plan (x, z), by place index (#2232).
 var kept: Dictionary[int, Vector2] = {}
@@ -84,8 +91,17 @@ func open_at(id: String) -> void:
 	_elapsed = 0.0
 	_rejoin = false
 	_using = ""
+	arrived = false
 	if walk != null:
 		walk.stand_at(places.eye(at))
+
+
+## Stands the view at the hatch, facing into the base, as `open_at` does.
+func arrive() -> void:
+	open_at(places.places[places.arrival]["station"])
+	arrived = true
+	if walk != null:
+		walk.stand_at(places.arrival_eye())
 
 
 ## Chooses station `id`'s place without a hop: the pilot walked up to it, so
@@ -93,6 +109,7 @@ func open_at(id: String) -> void:
 func settle(id: String) -> void:
 	var index: int = places.index_of(id)
 	if index >= 0 and phase == Phase.STILL:
+		arrived = arrived and index == at
 		at = index
 		target = index
 
@@ -126,6 +143,7 @@ func advance(seconds: float) -> float:
 	_elapsed += seconds
 	if phase == Phase.OUT and _elapsed >= _out_seconds:
 		at = target  # The cut, under the full cover.
+		arrived = false
 		if walk != null:
 			walk.stand_at(kept_eye(at))
 		phase = Phase.IN
@@ -156,6 +174,7 @@ func follow(stations: HubStations, seconds: float) -> float:
 		_using = stations.in_use
 	elif not walking or walk == null:
 		go_to(stations.chosen_id())
+		_rejoin = _rejoin or (arrived and stations.in_use != "" and phase == Phase.STILL and target == at)
 		_using = ""
 	else:
 		if stations.in_use != "" and stations.in_use != _using:
@@ -170,12 +189,17 @@ func _take_into_use(id: String) -> void:
 	var index: int = places.index_of(id)
 	if index < 0:
 		return
-	if phase == Phase.STILL and stands_by(index):
+	if phase == Phase.STILL and stands_by(index) and not (arrived and _back_to(index)):
 		at = index
 		target = index
 		return
 	go_to(id)
 	_rejoin = phase == Phase.STILL and target == at
+
+
+## Whether the walking pilot has his back to what stands at place `index`.
+func _back_to(index: int) -> bool:
+	return absf(wrapf(walk.facing_deg - float(places.places[index]["facing_deg"]), -180.0, 180.0)) > 90.0
 
 
 ## True when the walk stands within its `use_reach` of place `index`'s spot.
@@ -227,7 +251,9 @@ func hopping() -> bool:
 
 ## The pilot's eye in room space now: the walk's while walking, else the place's.
 func eye() -> Transform3D:
-	return walk.eye() if walking and walk != null else places.eye(at)
+	if walking and walk != null:
+		return walk.eye()
+	return places.arrival_eye() if arrived else places.eye(at)
 
 
 ## The room's transform under the rig that puts the pilot's eye, at `head_point`, at the place.

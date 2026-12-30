@@ -63,6 +63,7 @@ func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 			sounds = HubStationSounds.new(stations)
 			rig.add_child(sounds)
 			stories = HubStories.for_room(room)
+			dock.hang(room)
 	_camera = rig.get_node_or_null("Camera") as Camera3D
 	aiming.rig = rig
 	launching.attach(_camera, room if room.is_built() else null)
@@ -149,6 +150,8 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 		coop.microphone.permission = microphone
 		coop.use_room_server(RoomServerSettings.load_file())  # Room codes, when a server is named (#2297).
 	text.outside["coop"] = coop  # The Co-op station's rows (#2297).
+	text.outside[HubDock.STATION] = dock  # The hatch's (#3294).
+	dock.coop = coop
 	coop.cards.use(base_card, run.roles, model.tree)  # What a teammate's visit shows (#3292).
 	if room != null:
 		room.seat_crew(CrewRoster.roles_of(run.profile), CrewRoster.ranks_of(run.profile))  # One figure per rescued miner (#1769).

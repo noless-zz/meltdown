@@ -10,13 +10,9 @@ const FULL_HALL: int = 1000
 
 func test_a_visit_shows_the_card_and_home_is_as_it_was() -> String:
 	var problem: String = _open(1)
-	_frame(Vector2.RIGHT)  # A station other than the first is chosen.
-	for frame: int in 200:
-		_frame()
+	_at_the_dock()
 	var own: HubText = _hub.text
 	var before: Dictionary = _seen()
-	if problem == "" and _hub.stations.chosen_id() == _hub.stations.ids[0]:
-		problem = "the stick chose no other station; the test proves nothing"
 	if problem == "":
 		problem = _go(_card())
 	if problem == "":
@@ -38,6 +34,7 @@ func test_a_visit_shows_the_card_and_home_is_as_it_was() -> String:
 
 func test_from_one_visit_straight_to_another_and_home() -> String:
 	var problem: String = _open(3)
+	_at_the_dock()
 	var before: Dictionary = _seen()
 	for miners: int in [40, 0]:
 		if problem == "":
@@ -45,7 +42,7 @@ func test_from_one_visit_straight_to_another_and_home() -> String:
 		if problem == "":
 			problem = Check.shown_problem(_hub, _card(miners))
 		if problem == "" and _hub.hop.eye() != before["eye"]:
-			problem = "a pilot who walks was moved"
+			problem = "a pilot who walks stands at %s" % _hub.hop.eye()
 	if problem == "":
 		problem = _go(null)
 	if problem == "" and _seen() != before:
@@ -53,23 +50,28 @@ func test_from_one_visit_straight_to_another_and_home() -> String:
 	return _done(problem)
 
 
-func test_the_tavern_place_chosen_at_home_is_chosen_again() -> String:
-	var problem: String = _open(1)
-	_frame(Vector2.LEFT)
-	for frame: int in 200:
-		_frame()
-	var stand: String = _hub.hop.places.stand.id
-	if problem == "" and _hub.stations.chosen_id() != stand:
-		problem = "stick left chose %s" % _hub.stations.chosen_id()
-	if problem == "":
-		problem = _go(_card())
-	if problem == "" and _hub.stations.chosen_id() != HubVisit.OFFERED[0]:
-		problem = "the visit begins at %s" % _hub.stations.chosen_id()
-	if problem == "":
-		problem = _go(null)
-	if problem == "" and (_hub.stations.chosen_id() != stand or _hub.hop.eye() != _hub.hop.places.stand.eye()):
-		problem = "home again %s is chosen" % _hub.stations.chosen_id()
-	return _done(problem)
+func test_the_pilot_comes_to_the_hatch_facing_in_there_and_home() -> String:
+	var problem: String = ""
+	for preset: int in [1, 3]:
+		problem = _open(preset)
+		_frame(Vector2.LEFT if preset == 1 else Vector2.ZERO)  # To the tavern, where he can hop.
+		for frame: int in 200:
+			_frame()
+		var hatch: Transform3D = _hub.hop.places.eye(_hub.hop.places.index_of(HubDock.STATION))
+		if problem == "" and _hub.stations.chosen_id() == HubDock.STATION:
+			problem = "he is at the hatch already; the test proves nothing"
+		for card: BaseCard in [_card(), null] as Array[BaseCard]:
+			if problem == "":
+				problem = _go(card)
+			var eye: Transform3D = _hub.room.pilot_eye
+			if problem == "" and _hub.stations.chosen_id() != HubDock.STATION:
+				problem = "%s is chosen" % _hub.stations.chosen_id()
+			elif problem == "" and (not eye.origin.is_equal_approx(hatch.origin) or eye.basis.z.dot(hatch.basis.z) > -0.9):
+				problem = "he stands at %s, the hatch's place is %s" % [eye, hatch]
+		if problem != "":
+			return _done("preset %d: %s" % [preset, problem])
+		_done("")
+	return ""
 
 
 func test_a_miner_there_tells_his_own_story_to_the_visitor() -> String:
@@ -77,7 +79,7 @@ func test_a_miner_there_tells_his_own_story_to_the_visitor() -> String:
 	var card: BaseCard = _card()
 	if problem == "":
 		problem = _go(card)
-	_frame(Vector2.LEFT)  # From the Co-op station to the tavern's stand, the one other stop.
+	_frame(Vector2.RIGHT)  # From the hatch to the tavern's stand, the next stop.
 	for frame: int in 200:
 		_frame()
 	if problem == "" and not _hub.stations.at_stand:

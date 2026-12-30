@@ -68,6 +68,15 @@ func _go(card: BaseCard) -> String:
 	return Check.change(_main, _hub, card, {}, "")
 
 
+## Stands the pilot as he comes through the hatch, with it chosen.
+func _at_the_dock() -> void:
+	_hub.stations.choose_stop(_hub.stations.ids.find(HubDock.STATION))
+	_hub.hop.arrive()
+	_hub.stations.redraw()
+	for frame: int in 3:
+		_frame()
+
+
 ## One frame with the stick, A or the aim as given.
 func _frame(stick: Vector2 = Vector2.ZERO, confirm: bool = false) -> void:
 	AcceptanceAimProbe.frame(_main, _hub.aiming.hand(), stick, confirm)
