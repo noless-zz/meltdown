@@ -6,7 +6,8 @@ extends RefCounted
 ## by method name. Its first screen hosts, opens the letter pad or joins a
 ## game heard on this network; the lobby shows each player with their ready
 ## mark and a mute toggle for their voice, the host's room code, ready, the
-## host's friendly fire switch (#2744), launch and leave.
+## host's choice of a new run or the kept one (#3211) and friendly fire switch
+## (#2744), launch and leave.
 ##
 ## Hosting opens the lobby to this network (`CoopLobbyHost`, announced so
 ## other headsets list it); joining a listed game connects to its lobby
@@ -39,6 +40,8 @@ var server_address: String = ""
 var server_port: int = RoomServerSettings.DEFAULT_PORT
 ## The room and its relay while hosting with a code or joined by one; null otherwise.
 var relay: CoopRelay = null
+## The team run kept on this headset, looked at when a lobby opens (#3211).
+var kept: CoopStationKept = CoopStationKept.new()
 ## Lobby ids this player muted; carried to the voice inbox when the run flies.
 var muted: Dictionary[int, bool] = {}
 ## The game asked for on the JOINING screen: a room code or "address:port".
@@ -110,7 +113,7 @@ func rows() -> Array[Dictionary]:
 	var local_only: bool = server_address == "" or (hosting and relay == null)
 	var left: int = ceili(rejoin.seconds_left(_seconds)) if rejoin != null else 0
 	return rows_maker.rows(_screen, heard, pad, lobby, hosting, room_code, muted, local_only, joining,
-		join_problem, ended, left, rejoin_gone, ended_words)
+		join_problem, ended, left, rejoin_gone, ended_words, kept)
 
 
 ## The tiles under the rows (#2702, `CoopStationTiles`): the lobby's slots and
@@ -146,6 +149,8 @@ func press(action: String) -> String:
 			_screen = CoopStationRows.MENU
 		CoopStationRows.READY:
 			CoopStationLobby.ready(self)
+		CoopStationRows.KEPT_RUN:
+			CoopStationLobby.kept_run(self)
 		CoopStationRows.FRIENDLY_FIRE:
 			CoopStationLobby.friendly_fire(self)
 		CoopStationRows.LAUNCH:
@@ -244,6 +249,7 @@ func _host() -> String:
 	lobby_host = opened
 	lobby = opened.lobby
 	hosting = true
+	kept.look()
 	_screen = CoopStationRows.LOBBY
 	if server_address != "":
 		relay = CoopRelay.hosting(server_address, server_port, opened.port)

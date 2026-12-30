@@ -42,7 +42,7 @@ func save(run: CoopRunSave) -> bool:
 	if message != "":
 		message = "not saving the team's run: %s" % message
 		return false
-	if _from_newer_build():
+	if from_newer_build():
 		message = "%s came from a newer build; not saving over it" % path
 		return false
 	message = SafeFileWrite.write(path, run.to_json(), "team run save", stop_before_rename)
@@ -72,7 +72,7 @@ func read() -> CoopRunSave:
 ## newer build's run. True when neither file remains.
 func discard() -> bool:
 	message = ""
-	if _from_newer_build():
+	if from_newer_build():
 		message = "%s came from a newer build; not deleting it" % path
 		return false
 	for file_path: String in [path, temp_path()]:
@@ -83,5 +83,6 @@ func discard() -> bool:
 	return message == ""
 
 
-func _from_newer_build() -> bool:
+## Whether the kept file came from a newer build, whose run is never touched.
+func from_newer_build() -> bool:
 	return has_save() and CoopRunSave.parse_json(FileAccess.get_file_as_string(path)).too_new
