@@ -72,11 +72,10 @@ func poll(now: float) -> bool:
 	if not _ask.done():
 		return false
 	# Leaves the door at once: waiting for a graceful close could take the ask's
-	# whole fallback time. A code rejoin's seat moves on to the game once its
-	# bridge has seen the door's connection go.
+	# whole fallback time. A code rejoin's seat moves on by itself: the game polls
+	# the relay before its own client, so the bridge sees the door's connection go
+	# before the game's comes (#3117).
 	_ask.stop()
-	if _relay != null and _relay.join.has_local():
-		return false
 	flight = _flight(_ask.answer)
 	return true
 
