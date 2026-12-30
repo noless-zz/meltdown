@@ -104,6 +104,7 @@ func test_the_place_is_read_without_changing_the_run() -> String:
 func test_co_op_and_single_player_choose_the_same_shaft_for_the_same_input() -> String:
 	for run_seed: int in [RUN_SEED, 2391]:
 		var solo: RunWiring = RunWiring.new(run_seed)
+		solo.saves = RunSaveStore.new("user://t2371_run.json")  # As in play: both panels then have a suspend row (#3210).
 		var host: CoopRun = CoopRun.new(run_seed, true)
 		var solo_choice: ShaftChoiceWiring = ShaftChoiceWiring.new()
 		var host_choice: ShaftChoiceWiring = ShaftChoiceWiring.new()
