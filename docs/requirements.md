@@ -160,6 +160,8 @@ Four presets; every setting individually adjustable; the game is completable at 
 | COOP-4 | The run succeeds if at least one ship escapes; miners count only if their carrier escapes. | M |
 | COOP-5 | Crew and unlocks earned in co-op are saved to every participant's profile. | M |
 | COOP-6 | Each player's comfort preset is independent. | M |
+| COOP-7 | Pilots in one lobby can visit each other's home base through a dock. There they see its crew, ship and logbook and each other, and can talk. A visitor changes nothing there, except at the terminal of COOP-8. | S |
+| COOP-8 | At a terminal by the dock, two pilots in one lobby can hand over banked components and miners to each other. Nothing moves until both have approved the same list. | S |
 | PUB-1 | Hosted dedicated servers in at least two regions. | C |
 | PUB-2 | 8 players per run. | C |
 | PUB-3 | Platform friends, invites and join-from-menu through Meta platform services. | C |
@@ -266,7 +268,7 @@ M5 starts.
 - **M3 Mine and escape.** One theme's module kit, generator, validators, reactor, meltdown, map. Gate G3.
 - **M4 Roguelike layer.** Multi-level runs, shaft choice, 30 parts, components, crafting and tech tree, utility slots, miners and crew, hub, profiles, suspend and resume. Gate G4.
 - **M4b Random loot.** Worked after gate G6, before M5 (#1886). The rest of the roguelike loot beyond M6's first slice: makers, elements, traits, the hold, rolls kept after an escape (LOT-1 to LOT-6); and hands-on crafting at the Workbench (CRF-8). No gate of its own: the owner checks it in the headset before M5 starts.
-- **M5 Co-op.** Worked after M6. Room codes, host and server modes, prediction, voice, pods, rejoin. Gate G5.
+- **M5 Co-op.** Worked after M6. Room codes, host and server modes, prediction, voice, pods, rejoin, visits to each other's base (COOP-7) and the terminal there (COOP-8). Gate G5.
 - **M6 Look, sound, speed.** Worked before M5. Materials, lighting, effects, audio, music, optimisation, skins (developer feature). Gate G6.
 - **M7 Content and balance.** Remaining themes, 12 robots, bosses, onboarding, alarm tuning. Gate G7.
 - **M8 Release candidate.** Stability, settings, accessibility, signed build in both households. Gate G8.
