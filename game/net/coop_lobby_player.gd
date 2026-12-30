@@ -25,10 +25,13 @@ var ship: String = ""
 ## ","; the tiles name them from the weapon files.
 var guns: String = ""
 var link: int = LINK_GOOD
+## The id of the player whose home base this one is in (#3296): their own at first.
+var base: int = 0
 
 
 func _init(p_id: int = 0, p_name: String = "", p_ready: bool = false, p_ship: String = "") -> void:
 	id = p_id
+	base = p_id
 	name = p_name
 	ready = p_ready
 	ship = p_ship
