@@ -55,6 +55,11 @@ func show_mark(state: String) -> void:
 	_mark.show_state(state)
 
 
+## Shows over the ship that its pilot talks (`PilotMark.HEARD` or `TOO_FAR`), "" for not (#3272).
+func show_talking(how: String) -> void:
+	_mark.show_talking(how)
+
+
 func mark() -> PilotMark:
 	return _mark
 
