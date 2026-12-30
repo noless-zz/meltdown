@@ -42,8 +42,9 @@ class AimSource:
 class FollowingSight:
 	extends SecondarySight
 
-	func show_sight(pose: Transform3D, ship: ShipState, sim: Sim, robots: Array[RobotState], shown: bool = true) -> void:
-		super(pose, ship, sim, robots, shown)
+	func show_sight(pose: Transform3D, ship: ShipState, sim: Sim, robots: Array[RobotState], shown: bool = true,
+			teammates: Array[Vector4] = []) -> void:
+		super(pose, ship, sim, robots, shown, teammates)
 		transform = AimReticle.placed(pose, ship.gun_direction, shown_distance)
 
 

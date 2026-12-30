@@ -4,7 +4,8 @@ extends RefCounted
 ## Where a secondary fired now would strike (#3157, CMB-1, CMB-6): the first
 ## thing on the line of the ship's nose that `ProjectileHits` stops a shot on,
 ## asked of the same core queries, so the sight and the shot cannot disagree.
-## Reads the simulation and writes nothing (MP-2).
+## With friendly fire on that is also a teammate's ship (#3212, decision record
+## 0023). Reads the simulation and writes nothing (MP-2).
 
 ## The lips are asked in pieces this long: they are found through a grid of
 ## cubes this wide, and one long slanted line would look through every cube in
@@ -24,11 +25,32 @@ static func reach_of(ship: ShipState) -> float:
 	return reach
 
 
+## The teammates' ships a shot can strike now, each as its centre and, in `w`,
+## its radius: none with friendly fire off, else those of `current` still in the
+## level (`FriendlyFire.can_hit`, asked of the copies the view has). Each is where
+## it is drawn (decision record 0021): `fraction` of the way from its entry in
+## `previous`, the same ships in the same order.
+static func teammates_in_play(sim: Sim, previous: Array[ShipState], current: Array[ShipState],
+		fraction: float) -> Array[Vector4]:
+	var found: Array[Vector4] = []
+	if sim.rules.friendly_fire == null:
+		return found
+	for index: int in current.size():
+		var ship: ShipState = current[index]
+		if ship.escaped or ship.is_destroyed():
+			continue
+		var before: ShipState = previous[index] if index < previous.size() else ship
+		var at: Vector3 = before.position.lerp(ship.position, fraction)
+		found.append(Vector4(at.x, at.y, at.z, ship.radius))
+	return found
+
+
 ## Metres from `from` along unit `along` to the first wall, lip, solid debris,
-## intact reactor or live robot of `robots` (the drawn copies) within `reach`,
-## or -1 when there is none. A robot or the reactor is met at its surface.
+## intact reactor, live robot of `robots` (the drawn copies) or ship of
+## `teammates` (`teammates_in_play`) within `reach`, or -1 when there is none. A
+## robot, the reactor or a ship is met at its surface.
 static func strike_distance(sim: Sim, robots: Array[RobotState], from: Vector3, along: Vector3,
-		reach: float) -> float:
+		reach: float, teammates: Array[Vector4] = []) -> float:
 	var to: Vector3 = from + along * reach
 	var exit: float = LineOfSight.exit_fraction(sim.walls, from, to)
 	var nearest: float = exit if exit >= 0.0 else INF
@@ -39,6 +61,8 @@ static func strike_distance(sim: Sim, robots: Array[RobotState], from: Vector3, 
 	for robot: RobotState in robots:
 		if robot.is_alive():
 			nearest = _nearer(nearest, robot.segment_entry(from, to))
+	for ship: Vector4 in teammates:
+		nearest = _nearer(nearest, Projectile.segment_entry(from, to, Vector3(ship.x, ship.y, ship.z), ship.w))
 	var before: float = minf(nearest, 1.0) * reach
 	var lip: float = _lip_distance(sim.lips, from, along, before)
 	if lip >= 0.0:
