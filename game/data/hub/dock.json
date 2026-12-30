@@ -1,0 +1,20 @@
+{
+	"notice_seconds": 12.0,
+	"base_sign": {"at_m": [-1.65, 0.95, -2.2], "pixel_size": 0.0025, "width_m": 2.2},
+	"words": {
+		"title": "Dock",
+		"sign_closed": "Dock closed",
+		"sign_open": "Dock open",
+		"sign_away": "Dock: way home",
+		"no_lobby": "Closed: host or join a game first",
+		"nobody_else": "Closed: nobody else in the lobby",
+		"home": "Go home",
+		"visit": "Visit {name}'s base",
+		"on_its_way": "{name}'s base: not here yet",
+		"cannot": "{name}'s base cannot be visited",
+		"base_of": "{name}'s base\nHome is through the dock",
+		"teammate_left": "You are home: {name} left the lobby",
+		"lobby_closed": "You are home: {reason}",
+		"you_left": "You are home: you left the lobby"
+	}
+}

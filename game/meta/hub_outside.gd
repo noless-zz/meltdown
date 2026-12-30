@@ -12,6 +12,8 @@ extends RefCounted
 ##     screen() -> String         which of its screens it shows
 ##     press(action: String) -> String   acts on a row's action; a reason, or ""
 ##
+## and may have `sign_words() -> String`, what its sign in the room says (#3294).
+##
 ## Its rows become the hub text's rows here: a row's action is wrapped as
 ## {"action": "outside", "station", "do"}, so no outside row can ever be taken
 ## for a craft, a fit or the solo launch, and its "detail" is the row's note.
@@ -27,6 +29,18 @@ static func is_outside(id: String) -> bool:
 ## The object for `text`'s station in use, or null.
 static func provider(text: HubTextState) -> Object:
 	return text.outside.get(text.station, null) if is_outside(text.station) else null
+
+
+## What station `id`'s object has its sign say; "" when it has no such words.
+static func sign_words(text: HubTextState, id: String) -> String:
+	var from: Object = text.outside.get(id, null) if is_outside(id) else null
+	return str(from.call("sign_words")) if from != null and from.has_method("sign_words") else ""
+
+
+## The screen the station in use shows now; "" with no object.
+static func shown_screen(text: HubTextState) -> String:
+	var from: Object = provider(text)
+	return str(from.call("screen")) if from != null else ""
 
 
 ## The station in use's title line; "" with no object.

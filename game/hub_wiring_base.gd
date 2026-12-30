@@ -43,8 +43,9 @@ var aiming: AimHand = AimHand.new()
 ## The Co-op station's lobby and screens (#2297); made when the hub first opens.
 var coop: CoopStation = null
 
-## Another pilot's base shown in the room (#3293).
+## Another pilot's base shown in the room (#3293), and the hatch that leads there (#3294).
 var visit: HubVisit = HubVisit.new()
+var dock: HubDock = HubDock.new()
 
 var _actions: Dictionary = {}
 ## Whether a build waits to be saved: the next `update`, or the close, saves it.
@@ -75,6 +76,7 @@ func show_base(card: BaseCard) -> String:
 func close() -> void:
 	save_if_due()
 	visit.end(self)
+	dock.close()
 	text = null
 	if coop != null:
 		coop.stop()  # Leaves its lobby and stops listening on the network.
@@ -136,9 +138,16 @@ func step_coop(seconds: float) -> void:
 		_launch_coop(coop.take_flight())
 	if coop.changed:
 		coop.changed = false
-		text.outside_changed(coop.screen())
-		if stations != null and not visit.working():  # Its last step draws them all.
-			stations.redraw()
+		_draw_outside()
+	if dock.follow(self, seconds):
+		_draw_outside()
+
+
+## Draws the stations after the lobby changed what one of them shows.
+func _draw_outside() -> void:
+	text.outside_changed(HubOutside.shown_screen(text))
+	if stations != null and not visit.working():  # Its last step draws them all.
+		stations.redraw()
 
 
 ## Hands the station's co-op level to the level start and starts the

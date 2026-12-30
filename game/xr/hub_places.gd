@@ -14,7 +14,9 @@ extends RefCounted
 ##       place to its station's screen (#2232), optional,
 ##      "log_billboard_spot_m": [x, z] where the Logbook billboard is read from
 ##       (#2529), optional,
-##      "stand": the place without a station (`HubStand`, #3004), optional}
+##      "stand": the place without a station (`HubStand`, #3004), optional,
+##      "arrival": {"station": whose place the pilot comes to from another base,
+##       "facing_deg": the way he faces then} (#3294), optional}
 ##
 ## Room space, as `HubRoom`: the seated eye is the origin. Every station of the
 ## room has one place, in the order the stick hops through them. A spot must
@@ -34,7 +36,7 @@ extends RefCounted
 
 const DEFAULT_FILE: String = "res://xr/hub_places.json"
 const PLACE_KEYS: Array[String] = ["station", "at", "spot_m", "facing_deg", "console_m"]
-const FILE_KEYS: Array[String] = ["places", "lower_screen_min_m", "log_billboard_spot_m", "stand"]
+const FILE_KEYS: Array[String] = ["places", "lower_screen_min_m", "log_billboard_spot_m", "stand", "arrival"]
 const BILLBOARD_KEY: String = "log_billboard_spot_m"
 ## The range `lower_screen_min_m` must lie in, metres.
 const LOWER_SCREEN_RANGE_M: Vector2 = Vector2(0.3, 1.5)
@@ -66,6 +68,10 @@ var billboard_spot: Vector2 = Vector2.ZERO
 var has_billboard_spot: bool = false
 ## The place without a station, or null. Its index is the one after `places`.
 var stand: HubStand = null
+## The place the pilot comes to from another base and the way he faces there, his
+## back to the hatch (#3294); -1 without one.
+var arrival: int = -1
+var arrival_facing_deg: float = 0.0
 ## "" when the file was read; otherwise the first fault, naming the field.
 var error: String = ""
 
@@ -84,7 +90,7 @@ static func parse(text: String, spec: HubRoomSpec) -> HubPlaces:
 	if typeof(data) != TYPE_DICTIONARY or not (data as Dictionary).has("places") \
 			or typeof(data["places"]) != TYPE_ARRAY \
 			or (data as Dictionary).keys().any(func(key: Variant) -> bool: return not FILE_KEYS.has(key)):
-		return _failed("the file must be {\"places\": [...]}, with \"lower_screen_min_m\", \"%s\" and \"stand\" at most" % BILLBOARD_KEY)
+		return _failed("the file must be {\"places\": [...]}, with \"lower_screen_min_m\", \"%s\", \"stand\" and \"arrival\" at most" % BILLBOARD_KEY)
 	var props: Array[String] = []
 	for prop: Dictionary in spec.props:
 		props.append(str(prop["id"]))
@@ -118,6 +124,13 @@ static func parse(text: String, spec: HubRoomSpec) -> HubPlaces:
 	for station: Dictionary in spec.stations:
 		if read.index_of(station["id"]) < 0:
 			return _failed("station \"%s\" has no place" % station["id"])
+	if (data as Dictionary).has("arrival"):
+		var comes: Variant = data["arrival"]
+		if typeof(comes) != TYPE_DICTIONARY or read.order().find(str(comes.get("station", ""))) < 0 \
+				or not typeof(comes.get("facing_deg")) in [TYPE_FLOAT, TYPE_INT] or absf(float(comes["facing_deg"])) > 180.0:
+			return _failed("\"arrival\" must be {\"station\": one with a place, \"facing_deg\": within -180..180}")
+		read.arrival = read.order().find(str(comes["station"]))
+		read.arrival_facing_deg = float(comes["facing_deg"])
 	return read
 
 
@@ -152,6 +165,11 @@ func eye(index: int) -> Transform3D:
 		return Transform3D.IDENTITY
 	var spot: Vector2 = places[index]["spot"]
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(places[index]["facing_deg"]))), Vector3(spot.x, 0.0, spot.y))
+
+
+## The pilot's eye as he comes from another base: on the arrival's spot, facing in.
+func arrival_eye() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(arrival_facing_deg)), eye(arrival).origin)
 
 
 ## The distance from the pilot's eye at place `index` to the centre of its
