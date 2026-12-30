@@ -68,16 +68,22 @@ static func parse_json(text: String, roles: CrewRoles) -> CrewStories:
 ## comes twice in a role before all that fit it are used. Among those, one told
 ## least by the whole crew goes first, so roles rarely share one either.
 func of_crew(profile: Profile) -> Array[String]:
-	var given: Array[String] = []
 	if profile == null:
-		return given
+		return []
+	return of_roles(profile.story_seed, CrewRoster.roles_of(profile))
+
+
+## The same from only what decides a story: the profile's seed and each miner's
+## role in crew order, which is all a visitor's headset has (`BaseCard`, #3291).
+func of_roles(story_seed: int, roles: Array[String]) -> Array[String]:
+	var given: Array[String] = []
 	var fitting: Dictionary[String, Array] = {}
 	var told_by_role: Dictionary[String, PackedInt32Array] = {}
 	var told: PackedInt32Array = PackedInt32Array()
 	told.resize(texts.size())
-	for place: int in profile.crew.size():
-		var role: String = String(profile.crew[place].get(Profile.CREW_ROLE, ""))
-		var miner_seed: int = hash([SEED_SALT, profile.story_seed, place])
+	for place: int in roles.size():
+		var role: String = roles[place]
+		var miner_seed: int = hash([SEED_SALT, story_seed, place])
 		if not fitting.has(role):
 			fitting[role] = _fitting(role)
 			var none_told: PackedInt32Array = PackedInt32Array()
