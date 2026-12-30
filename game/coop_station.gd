@@ -137,6 +137,8 @@ func press(action: String) -> String:
 	if action.begins_with(CoopStationRows.MUTE):
 		var id: int = int(action.trim_prefix(CoopStationRows.MUTE))
 		muted[id] = not muted.get(id, false)
+		if lobby != null:
+			lobby.voice.inbox.mute(id, muted[id])  # Silent before the launch too (#3297).
 		return ""
 	if action.begins_with(CoopStationRows.JOIN_LAN):
 		return _ask_to_join(action.trim_prefix(CoopStationRows.JOIN_LAN))

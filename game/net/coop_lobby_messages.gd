@@ -33,7 +33,8 @@ extends RefCounted
 ## the host will launch (#3211). 10: a ship's text can hold its salvage slots (#3250).
 ## 11: CARD, what each pilot's base shows (#3292). 12: POSE, how a pilot stands, and
 ## the state says whose base each is in (#3296).
-const VERSION: int = 12
+## 13: voice frames (`CoopLobbyVoice`), which have the game's layout and no version of their own (#3297).
+const VERSION: int = 13
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
