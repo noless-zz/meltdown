@@ -46,6 +46,7 @@ var coop: CoopStation = null
 ## Another pilot's base shown in the room (#3293), and the hatch that leads there (#3294).
 var visit: HubVisit = HubVisit.new()
 var dock: HubDock = HubDock.new()
+var pilots: HubPilots = HubPilots.new()  # The teammates in the same base (#3298).
 var gather: HubGather = HubGather.new()  # The team at the host's base before a launch (#3295).
 
 var _actions: Dictionary = {}
@@ -78,6 +79,7 @@ func close() -> void:
 	save_if_due()
 	visit.end(self)
 	dock.close()
+	pilots.close()
 	text = null
 	if coop != null:
 		coop.stop()  # Leaves its lobby and stops listening on the network.
@@ -143,6 +145,7 @@ func step_coop(seconds: float) -> void:
 		_draw_outside()
 	if dock.follow(self, seconds):
 		_draw_outside()
+	pilots.follow(self, seconds)
 
 
 ## Draws the stations after the lobby changed what one of them shows.
