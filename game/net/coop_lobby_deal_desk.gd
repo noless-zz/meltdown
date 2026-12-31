@@ -1,0 +1,176 @@
+class_name CoopLobbyDealDesk
+extends RefCounted
+
+## A pilot's end of the list they build with another at a transfer terminal
+## (#3335, COOP-8, MP-1): the terminal calls `open_with`, `offer`, `approve` and
+## `close`, shows `deal`, and is given each list that ended once (`take_ended`).
+## The host's own pilot has one too, so the host's `CoopLobbyDealTable` treats
+## everybody alike. No save changes here; that is for the steps of an agreed deal.
+##
+## A list is agreed in three steps. Both approve; the host says so to both; each
+## headset that still holds that very list then answers so and takes no more changes
+## (`is_settling`); and with both answers the host tells both that it is agreed. A
+## pilot who changed their side in the meantime does not answer, and that change
+## takes the other's answer back with the approvals.
+##
+## Holds no lobby, as the lobby holds this; reads no clock (`take_due`, ARC-1).
+
+## The list being built; null while there is none.
+var deal: CoopLobbyDeal = null
+
+var _ended: Array[CoopLobbyDeal] = []
+## Waiting to go to the host.
+var _out: Array[PackedByteArray] = []
+var _sent_change: int = 0
+var _side_due_at: float = -INF
+## Whether an approval waits for this side to be sent.
+var _approving: bool = false
+var _settling: bool = false
+
+
+## Asks for a list with player `other`; false while there is one. `deal` is there at
+## once, and can be filled when the host has given it its number (`is_open`).
+func open_with(other: int) -> bool:
+	if deal != null:
+		return false
+	_begin(other)
+	_out.append(CoopLobbyDealMessages.encode_open(0, other))
+	return true
+
+
+func is_open() -> bool:
+	return deal != null and deal.number != 0
+
+
+## Whether both have approved and this headset has said it holds the list.
+func is_settling() -> bool:
+	return _settling
+
+
+## Puts `side` in place of what this pilot gives, which takes back both approvals.
+## Returns "" or why not.
+func offer(side: CoopLobbyDealSide) -> String:
+	if not is_open():
+		return "no list is open"
+	if _settling:
+		return "both have approved this list"
+	var problem: String = side.problem()
+	if problem != "":
+		return problem
+	if side.same_as(deal.own):
+		return ""
+	deal.own = side.copy()
+	deal.own_change += 1
+	_unmark()
+	return ""
+
+
+## Approves the list as this headset holds it. Returns "" or why not. It shows as
+## approved once the host has it.
+func approve() -> String:
+	if not is_open():
+		return "no list is open"
+	if deal.is_empty():
+		return "there is nothing on the list"
+	_approving = not deal.own_approved
+	return ""
+
+
+## Asks to close the list. It stays until the host answers, as the last step of an
+## agreement may be on its way.
+func close() -> void:
+	if is_open():
+		_out.append(CoopLobbyDealMessages.encode_close(deal.number, CoopLobbyDeal.CLOSED))
+
+
+## The oldest list that has ended and was not taken yet, with how in `state`; else null.
+func take_ended() -> CoopLobbyDeal:
+	return _ended.pop_front() if not _ended.is_empty() else null
+
+
+## Ends the list here because of `reason`, as when the connection has gone.
+func end(reason: int) -> void:
+	_out.clear()
+	if deal == null:
+		return
+	deal.state = reason
+	_ended.append(deal)
+	deal = null
+	_unmark_desk()
+
+
+## What player `my_id` has to tell the host at `now` seconds.
+func take_due(my_id: int, now: float) -> Array[PackedByteArray]:
+	var due: Array[PackedByteArray] = _out.duplicate()
+	_out.clear()
+	if not is_open():
+		return due
+	if _sent_change != deal.own_change and now >= _side_due_at:
+		var side: PackedByteArray = CoopLobbyDealMessages.encode_side(deal.number, my_id, deal.own_change, deal.own)
+		_sent_change = deal.own_change
+		_side_due_at = now + CoopLobbyDealMessages.gap_s(side.size())
+		due.append(side)
+	if _approving and _sent_change == deal.own_change:
+		_approving = false
+		due.append(_mark(CoopLobbyDealMessages.OWN))
+	return due
+
+
+## Follows a DEAL `message` from the host. One about another list is late and dropped.
+func hear(message: Dictionary) -> void:
+	var what: int = message["what"]
+	if what == CoopLobbyDealMessages.OPEN:
+		# The other pilot may have asked first, or a third one while this one asked.
+		if not is_open():
+			_begin(message["id"])
+			deal.number = message["number"]
+		return
+	if deal == null or message["number"] != deal.number:
+		return
+	match what:
+		CoopLobbyDealMessages.SIDE:
+			if message["id"] == deal.other:
+				deal.others = message["side"]
+				deal.other_change = message["change"]
+				_unmark()
+		CoopLobbyDealMessages.MARK:
+			_hear_mark(message)
+		CoopLobbyDealMessages.CLOSE:
+			end(message["reason"])
+
+
+func _hear_mark(message: Dictionary) -> void:
+	var marks: int = message["marks"]
+	# Marks for a list that has changed here since are void; no marks always count.
+	if marks != 0 and (message["own_change"] != deal.own_change or message["other_change"] != deal.other_change):
+		return
+	if marks & CoopLobbyDealMessages.AGREED:
+		end(CoopLobbyDeal.AGREED)
+		return
+	deal.own_approved = marks & CoopLobbyDealMessages.OWN != 0
+	deal.other_approved = marks & CoopLobbyDealMessages.OTHER != 0
+	var both: bool = deal.own_approved and deal.other_approved
+	if both and not _settling:
+		_out.append(_mark(CoopLobbyDealMessages.HELD))
+	_settling = both
+
+
+func _mark(marks: int) -> PackedByteArray:
+	return CoopLobbyDealMessages.encode_mark(deal.number, deal.own_change, deal.other_change, marks)
+
+
+func _begin(other: int) -> void:
+	deal = CoopLobbyDeal.new(other)
+	_sent_change = 0
+	_unmark_desk()
+
+
+func _unmark() -> void:
+	deal.own_approved = false
+	deal.other_approved = false
+	_unmark_desk()
+
+
+func _unmark_desk() -> void:
+	_approving = false
+	_settling = false

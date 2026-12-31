@@ -31,6 +31,8 @@ var poses: CoopLobbyPoses = CoopLobbyPoses.new()
 var gather: CoopLobbyGather = CoopLobbyGather.new()
 ## What the pilots say to each other (#3297), and whom this one muted.
 var voice: CoopLobbyVoice = CoopLobbyVoice.new()
+## This pilot's end of the list they build with another at a terminal (#3335).
+var deal_desk: CoopLobbyDealDesk = CoopLobbyDealDesk.new()
 ## On a client, the host's id for this player (0 until the host says).
 var my_id: int = 0
 ## Why the most recent change was refused; empty after one that worked.
@@ -185,6 +187,8 @@ func apply(bytes: PackedByteArray) -> String:
 				cards.put(message["id"], message["card"])
 		CoopLobbyMessages.GATHER:
 			gather.turn(message["on"], message["reason"])
+		CoopLobbyMessages.DEAL:
+			deal_desk.hear(message)
 		_:
 			return "a client takes no lobby message of type %d" % message["type"]
 	return ""

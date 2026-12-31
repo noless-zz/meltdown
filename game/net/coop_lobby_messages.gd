@@ -17,7 +17,8 @@ extends RefCounted
 ##   CARD (both)     id u8 of the player whose base it shows (0 from a client:
 ##                   their own), length u16, card (`CoopLobbyCards`, #3292)
 ##
-## POSE is in `CoopLobbyPoseMessages`, GATHER in `CoopLobbyGather`, LAUNCH, SHAFT and RESULTS are in `CoopRunMessages`, WHERE and RUN_AT in
+## POSE is in `CoopLobbyPoseMessages`, GATHER in `CoopLobbyGather`, DEAL in
+## `CoopLobbyDealMessages`, LAUNCH, SHAFT and RESULTS are in `CoopRunMessages`, WHERE and RUN_AT in
 ## `CoopRunDoorMessages`; how a value is laid out is in `CoopLobbyWire` (#3080).
 ## Their numbers, the version and `decode` are here, for all of them.
 ##
@@ -36,7 +37,8 @@ extends RefCounted
 ## 13: voice frames (`CoopLobbyVoice`), which have the game's layout and no version of their own (#3297).
 ## 14: GATHER, the team comes to the host's base (#3295).
 ## 15: a ship's text can hold the seconds its crew adds to the meltdown (#3251).
-const VERSION: int = 15
+## 16: DEAL, two pilots build one list and both approve it (#3335).
+const VERSION: int = 16
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -49,6 +51,7 @@ const RUN_AT: int = 9
 const CARD: int = 10
 const POSE: int = 11
 const GATHER: int = 12
+const DEAL: int = 13
 const MAX_NAME_BYTES: int = 24
 ## A fitted ship's text is a few kilobytes; this keeps a bad length harmless.
 const MAX_SHIP_BYTES: int = 65536
@@ -146,6 +149,8 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 		GATHER:
 			message["on"] = CoopLobbyWire.read_byte(reader) == 1
 			message["reason"] = CoopLobbyWire.read_text(reader, 2, 65535)
+		DEAL:
+			CoopLobbyDealMessages.read(reader, message)
 		LAUNCH, SHAFT, RESULTS:
 			CoopRunMessages.read(reader, message)
 		WHERE, RUN_AT:

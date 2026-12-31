@@ -78,6 +78,7 @@ func poll(now: float = 0.0) -> bool:
 	if _connection != null:
 		_send_card()
 		_send_pose()
+		_send_deal(now)
 		if lobby.gather.take_answer():
 			_host.send(0, lobby.gather.message(), ENetPacketPeer.FLAG_RELIABLE)
 		_connection.flush()
@@ -114,6 +115,7 @@ func stop() -> void:
 	_connection = null
 	_host = null
 	_connected = false
+	lobby.deal_desk.end(CoopLobbyDeal.GONE)
 
 
 ## Not after the launch: this player is then on the way into the game.
@@ -138,6 +140,13 @@ func _send_pose() -> void:
 	var pose: PackedByteArray = lobby.poses.take_due(lobby)
 	if not pose.is_empty() and _host.is_active():
 		_host.send(CoopLobbyPoses.CHANNEL, pose, CoopLobbyPoses.FLAGS)
+
+
+## What this pilot did at the terminal (#3335); not after the launch, which closed the list.
+func _send_deal(now: float) -> void:
+	if is_in() and lobby.launched == null and _host.is_active():
+		for bytes: PackedByteArray in lobby.deal_desk.take_due(lobby.my_id, now):
+			_host.send(0, bytes, ENetPacketPeer.FLAG_RELIABLE)
 
 
 func _end(reason: String) -> void:

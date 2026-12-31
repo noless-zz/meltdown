@@ -10,11 +10,6 @@ extends RefCounted
 ##
 ## A joiner whose name is taken gets the next free "name 2", "name 3", so
 ## headsets that all call their player the same still fit in one lobby.
-##
-## The game's host welcomes players to ships in the order they connect, and
-## the launch gives ship `i` the fitting of the lobby's player `i`. So with a
-## game running (`poll`'s `in_game`), the launch goes to one joiner at a time,
-## in lobby order, each once every player before them is in the game.
 
 ## Connections at once: the lobby's other places and one more, so a joiner
 ## past a full lobby is told so instead of left waiting.
@@ -35,8 +30,9 @@ var card_offered: bool = false
 var _connection: ENetConnection = null
 var _ids: Dictionary[ENetPacketPeer, int] = {}
 var _name: String = ""
-## Lobby ids the launch has been sent to.
-var _launch_sent: Dictionary[int, bool] = {}
+var _launch_order: CoopLobbyLaunchOrder = CoopLobbyLaunchOrder.new()
+## The lists two pilots build together at a terminal (#3335).
+var _deal_table: CoopLobbyDealTable = CoopLobbyDealTable.new()
 ## Whether a player went to another base in this poll (#3296).
 var _moved: bool = false
 
@@ -49,6 +45,7 @@ func start(name: String, ship: String, listen_port: int = 0, address: String = "
 		beacon_address: String = LanBeacon.BROADCAST, beacon_port: int = LanListener.PORT) -> String:
 	stop()
 	lobby = CoopLobby.new()
+	_deal_table = CoopLobbyDealTable.new()
 	card_offered = false
 	lobby.my_id = lobby.join(name, ship)
 	if lobby.my_id == 0:
@@ -102,8 +99,9 @@ func poll(now: float, in_game: int = -1) -> bool:
 	var changed: bool = lobby.describe() != before
 	if changed:
 		beacon.update(_announcement())
-	if _relink() or changed or _moved:
+	if CoopLobbyLinks.rate(lobby, _ids) or changed or _moved:
 		_send_state()
+	_deal_table.run(lobby, _ids, now)  # Before a launch, which closes every list.
 	if lobby.launched != null:
 		_send_launches(in_game)
 	else:
@@ -112,20 +110,6 @@ func poll(now: float, in_game: int = -1) -> bool:
 	beacon.poll(now)
 	_connection.flush()
 	return lobby.shown() != shown_before  # A new link counts too, though the beacon needs no new word.
-
-
-## Rates each joiner's link from ENet's round trip (#2702); true when any
-## changed. ENet's smoothed round trip starts at 500 ms and comes down slowly,
-## so the latest one counts as well, or every joiner would join slow.
-func _relink() -> bool:
-	var changed: bool = false
-	for peer: ENetPacketPeer in _ids:
-		var player: CoopLobbyPlayer = lobby.find(_ids[peer])
-		if player != null and peer.is_active():
-			var rtt: float = minf(peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME),
-				peer.get_statistic(ENetPacketPeer.PEER_LAST_ROUND_TRIP_TIME))
-			changed = lobby.set_link(player.id, CoopLobbyPlayer.link_for(rtt, player.link)) or changed
-	return changed
 
 
 ## Marks this player ready or not and tells every joiner.
@@ -174,7 +158,7 @@ func launch(run_seed: int, level_seed: int, game_port: int = 0, levels: int = 0)
 	var launched: CoopLaunch = lobby.launch(run_seed, level_seed, levels)
 	if launched != null:
 		launched.game_port = game_port
-		_launch_sent.clear()
+		_launch_order.clear()
 		beacon.stop()  # A started run takes no more joiners, so it stops being listed.
 	return launched
 
@@ -196,6 +180,7 @@ func stop() -> void:
 	_connection.destroy()
 	_connection = null
 	_ids.clear()
+	lobby.deal_desk.end(CoopLobbyDeal.GONE)
 
 
 ## Closes the lobby but keeps its port open for the run's door (`CoopRunDoor`,
@@ -242,6 +227,9 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 		CoopLobbyMessages.GATHER:
 			if _ids.has(peer):
 				lobby.gather.hear(_ids[peer])
+		CoopLobbyMessages.DEAL:
+			if _ids.has(peer):
+				_deal_table.hear(lobby, _ids[peer], message)
 		CoopLobbyMessages.POSE:
 			if _ids.has(peer) and lobby.poses.hear(lobby, _ids[peer], message):
 				_moved = lobby.set_base(_ids[peer], message["base"]) or _moved
@@ -253,7 +241,7 @@ func _left(peer: ENetPacketPeer) -> void:
 	var id: int = _ids[peer]
 	# A launched player leaves the lobby once it has its launch; one that goes
 	# before then will never reach the game, which then cannot start.
-	if lobby.launched != null and not _launch_sent.has(id) and left_before_launch == "":
+	if lobby.launched != null and not _launch_order.was_sent(id) and left_before_launch == "":
 		for player: CoopLobbyPlayer in lobby.players:
 			if player.id == id:
 				left_before_launch = player.name
@@ -282,16 +270,10 @@ func _send_poses() -> void:
 
 
 func _send_launches(in_game: int) -> void:
-	for index: int in range(1, lobby.players.size()):
-		var id: int = lobby.players[index].id
-		if _launch_sent.has(id):
-			continue
-		if in_game >= 0 and in_game < index:
-			return  # The ones after wait their turn too.
+	for id: int in _launch_order.take_due(lobby, in_game):
 		for peer: ENetPacketPeer in _ids:
 			if _ids[peer] == id:
 				_send(peer, lobby.launch_message())
-		_launch_sent[id] = true
 
 
 func _send(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
