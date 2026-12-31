@@ -7,6 +7,9 @@ extends Node3D
 ## so a voice comes from where that ship is. Reads only: it is handed frames
 ## from `VoiceInbox` and ship positions, and writes nothing back (MP-2).
 ##
+## A voice on the radio (#3240) is as loud wherever it is placed and the same in both
+## ears: `VoiceRadio` says how loud.
+##
 ## Without the TwoVoIP extension (not fetched, see `tools/fetch_twovoip.sh`)
 ## `available` is false and voices are silently skipped.
 
@@ -16,6 +19,9 @@ const UNIT_SIZE: float = 8.0
 const MAX_DISTANCE: float = 120.0
 
 var available: bool = ClassDB.class_exists(DECODER_CLASS)
+
+## How loud a voice on the radio plays.
+var radio_db: float = VoiceRadio.load_file()
 
 ## Ship to its player.
 var _players: Dictionary[int, AudioStreamPlayer3D] = {}
@@ -39,10 +45,23 @@ func feed(ship: int, packets: Array[PackedByteArray]) -> float:
 	return loudest
 
 
-## Moves `ship`'s voice to `where`, in this node's space.
-func place(ship: int, where: Vector3) -> void:
-	if _players.has(ship):
-		_players[ship].position = where
+## Moves `ship`'s voice to `where`, in this node's space; with `on_radio` it is heard
+## alike from anywhere.
+func place(ship: int, where: Vector3, on_radio: bool = false) -> void:
+	if not _players.has(ship):
+		return
+	var player: AudioStreamPlayer3D = _players[ship]
+	player.position = where
+	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED if on_radio \
+		else AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	player.max_distance = 0.0 if on_radio else MAX_DISTANCE  # 0 is no limit.
+	player.panning_strength = 0.0 if on_radio else 1.0
+	player.volume_db = radio_db if on_radio else 0.0
+
+
+## What plays `ship`'s voice, or null before its first frame and after `forget`.
+func player_of(ship: int) -> AudioStreamPlayer3D:
+	return _players.get(ship)
 
 
 ## Stops and removes `ship`'s voice, as when it is muted or leaves.

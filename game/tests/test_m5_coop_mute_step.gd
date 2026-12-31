@@ -51,6 +51,8 @@ func test_the_runner_passes_the_step_with_the_host_muted_and_heard_again() -> St
 		elif (measured["heard"] as Dictionary).get("muted", -1) != 0 or (main.get("dev_menu") as DevMenuWiring).is_open():
 			problem = "the step heard %s and left the menu open: %s" % [measured["heard"],
 				(main.get("dev_menu") as DevMenuWiring).is_open()]
+		elif (measured["heard"] as Dictionary).get("on_radio", 0) <= 0:
+			problem = "the host who is out was not heard: %s" % measured["heard"]
 	if problem == "":
 		problem = words.problem(1)
 	for path: String in runner.report_paths:

@@ -154,6 +154,20 @@ func tick() -> void:
 			flight.coop.tick()
 
 
+## Puts `ship` out of the mine in every sim of the game at one and the same tick,
+## as an escape would, so their state hashes go on agreeing. Empty, or what went wrong.
+func put_out(ship: int) -> String:
+	var sims: Array[Sim] = [host.coop.host.sim, host.agreed_sim(), bot.agreed_sim()]
+	for tries: int in TRIES:
+		if sims.all(func(sim: Sim) -> bool: return sim.tick == sims[0].tick):
+			for sim: Sim in sims:
+				sim.ships[ship].escaped = true
+			return ""
+		tick()
+		OS.delay_usec(500)
+	return "the game's sims never stood at one tick"
+
+
 func _until(done: Callable) -> bool:
 	for tries: int in TRIES:
 		tick()

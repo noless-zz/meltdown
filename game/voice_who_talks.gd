@@ -27,7 +27,8 @@ func hear(ship: int, loudest: float, now: float) -> void:
 
 
 ## Shows who talks at `now`. `places`: ship -> where its voice sits; `ears`: where this
-## pilot listens, in the same space; `order`: the ships as `ships_view` draws them.
+## pilot listens, in the same space, and where a pilot who is out has their voice (#3240), so
+## they are never too far; `order`: the ships as `ships_view` draws them.
 func show(now: float, places: Dictionary[int, Vector3], ears: Vector3, order: Array[int],
 		ships_view: OtherShipsView) -> void:
 	if talkers == null:
