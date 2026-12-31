@@ -17,7 +17,7 @@ static func apply_controls(main: MainScene, values: Dictionary) -> void:
 	var session: LocalSession = main.session
 	# The remark chord is read before any menu, panel or the base takes the controls, so a
 	# remark records everywhere; its clicks reach none of them, nor flying (#2548, #2830).
-	values = main.remarks.read(values)
+	values = main.voice.hold_at_base(main.remarks.read(values))  # Then grips held to talk at the base, for the same reason (#3299).
 	values = main.hub.read(destroyed.escape.read(main.checklist.read(dev_menu.read(values))))  # An open menu or panel takes the controls.
 	values = destroyed.watch.read(values, destroyed.aiming.hand())  # A co-op pilot who is out (#3198).
 	values = main.voice.hold(values, main.scheme.is_gripped())  # Grips held to talk in co-op fly nothing (#2310).
