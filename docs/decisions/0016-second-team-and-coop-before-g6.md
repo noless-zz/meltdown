@@ -1,5 +1,9 @@
 # 0016 Two independent tracks: the Duet team builds M5 while the scheduler finishes M6
 
+*The division of work (decisions 1 and 2) no longer holds: since 29 December the scheduled Builders do all of M5
+(decision record 0030, #3300). That M5 goes ahead beside M6, what gate G5 asks for, and the choices about the game
+below stand, as later records changed them.*
+
 Date: 2026-12-13. Decided by the owner in his chat session (13 Dec, 22:35 to 22:43 Israel
 time), issue #2284. It takes effect when the pull request that adds this file merges.
 
