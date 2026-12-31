@@ -20,7 +20,8 @@ extends RefCounted
 ##
 ## `menu_at_shaft`: the step's run has the shipped shafts. After the escape, A
 ## on the escape screen opens the shaft choice; a tap must open the menu there,
-## the stick and A in it must leave the shaft panel's highlight and the choice
+## nothing of the shaft panel may show over it (one screenshot, skipped headless,
+## #3302), the stick and A in it must leave the shaft panel's highlight and the choice
 ## alone, and a second tap must close it with the choice still open. Whether the
 ## menu reads well in front of the room stays a headset check.
 
@@ -48,6 +49,10 @@ class WaitingUpdate:
 
 static func judges() -> Dictionary[String, Callable]:
 	return {CHECK_BASE: _judge_base, CHECK_SHAFT: _judge_shaft}
+
+
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK_SHAFT: _start_shaft}
 
 
 static func _judge_base(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
@@ -110,13 +115,30 @@ static func judge_at_base(main: Node, menu: DevMenuWiring, hub: HubWiring, measu
 
 
 static func _judge_shaft(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
+	return AcceptanceDrawnBase.judge(CHECK_SHAFT, runner, measurements)
+
+
+## In steps with drawn frames between, so the picture has its words (#3232).
+static func _start_shaft(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin(CHECK_SHAFT, runner, frames)
+	var menu: DevMenuWiring = runner.main.get("dev_menu") as DevMenuWiring
+	if base.problem == "" and (menu == null or not runner.main.get("destroyed") is DestroyedWiring):
+		base.problem = "the scene has no dev menu or end screens"
+	if base.problem == "":
+		frames.on_end(func() -> void:
+			if menu.is_open():
+				menu.menu.close())
+	var steps: Array[Callable] = AcceptancePicture.show_and_take(base, CHECK_SHAFT, "%s_menu.png" % step.id,
+		"screenshot_menu", _open_at_shaft.bind(base))
+	steps.append(_leave_shaft_alone.bind(base))
+	base.run(frames, steps)
+
+
+## Escapes to the shaft choice and opens the menu over it.
+static func _open_at_shaft(base: AcceptanceDrawnBase) -> String:
+	var main: Node = base.runner.main
 	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
 	var destroyed: DestroyedWiring = main.get("destroyed") as DestroyedWiring
-	if menu == null or destroyed == null:
-		return [AcceptanceReport.RESULT_FAIL, "the scene has no dev menu or end screens"]
 	var waited: int = 0
 	while not destroyed.escape.sequence.prompt_shown() and waited < WAIT_FRAMES:
 		frame(main, {})
@@ -125,31 +147,42 @@ static func _judge_shaft(_step: AcceptanceStep, runner: AcceptanceRunner, measur
 	frame(main, {"buttons": {DestroyedWiring.RESTART_BUTTON: true}})
 	var choice: ShaftChoiceWiring = destroyed.escape.choice
 	if not choice.is_open():
-		return [AcceptanceReport.RESULT_FAIL, "A on the escape screen did not open the shaft choice"]
+		return "A on the escape screen did not open the shaft choice"
 	if not AcceptanceShaftChoiceCheck.wait_for_panel(main, choice):
-		return [AcceptanceReport.RESULT_FAIL, "the shaft panel never showed after the dig"]
+		return "the shaft panel never showed after the dig"
 	frame(main, {})
-	var highlight: int = choice.model.highlight
 	tap(main)
 	if not menu.is_open() or menu.menu.model.place != DevMenuPlaces.SHAFT:
-		return [AcceptanceReport.RESULT_FAIL, "a tap at the shaft choice did not open the menu there"]
-	measurements["menu_rows"] = " | ".join(menu.menu.texts())
+		return "a tap at the shaft choice did not open the menu there"
+	base.measured["menu_rows"] = " | ".join(menu.menu.texts())
 	for kind: String in shown_kinds(menu.menu.model):
 		if MINE_ONLY.has(kind):
-			return [AcceptanceReport.RESULT_FAIL, "the shaft choice's menu offers %s" % kind]
+			return "the shaft choice's menu offers %s" % kind
+	return ""
+
+
+## Judges what shows over the menu and that its presses stay its own, and closes it.
+static func _leave_shaft_alone(base: AcceptanceDrawnBase) -> String:
+	var main: Node = base.runner.main
+	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
+	var choice: ShaftChoiceWiring = (main.get("destroyed") as DestroyedWiring).escape.choice
+	var covers: String = AcceptanceMenuCovers.problem(menu.menu)
+	if covers != "":
+		return covers
+	var highlight: int = choice.model.highlight
 	frame(main, {"right_stick": Vector2(0.0, -1.0)})
 	frame(main, {})
 	frame(main, {"buttons": {A: true}})
 	frame(main, {})
 	if not choice.is_open() or choice.model.highlight != highlight:
-		return [AcceptanceReport.RESULT_FAIL, "the stick or A in the menu reached the shaft panel"]
-	if menu.is_open():
-		tap(main)  # A opened a section; the tap closes the menu from there too.
-	else:
-		return [AcceptanceReport.RESULT_FAIL, "A in the menu closed it"]
+		return "the stick or A in the menu reached the shaft panel"
+	if not menu.is_open():
+		return "A in the menu closed it"
+	tap(main)  # A opened a section; the tap closes the menu from there too.
 	if menu.is_open() or not choice.is_open():
-		return [AcceptanceReport.RESULT_FAIL, "the second tap left the menu open or closed the shaft choice"]
-	return [AcceptanceReport.RESULT_PASS, "the menu opened and closed at the shaft choice, which kept its highlight"]
+		return "the second tap left the menu open or closed the shaft choice"
+	base.summary = "the menu opened and closed at the shaft choice, which kept its highlight"
+	return ""
 
 
 ## Every entry kind the menu offers now, in any of its lists.

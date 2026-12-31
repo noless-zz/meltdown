@@ -17,6 +17,11 @@ extends RefCounted
 ## the controllers' labels and the aim ray are, stay. In flight nothing is
 ## hidden, so the mine's scene is never walked.
 ##
+## The scene is walked once, as the menu opens. What comes into it after that, a
+## co-op pilot's vote on a shaft's card (#3302), the tree tells of (`node_added`), so
+## no later frame walks it. `follow` is the frame's last work, after everything that
+## writes, moves or adds words, whose size `DevMenuCoverBox` measures.
+##
 ## Presentation only: reads no input or comfort setting and writes no
 ## simulation state (ARC-3, MP-2); it moves nothing (CMF-8).
 
@@ -25,6 +30,12 @@ var _candidates: Dictionary[int, GeometryInstance3D] = {}
 ## Instance id -> the node's own layers, for each node hidden now.
 var _kept_layers: Dictionary[int, int] = {}
 var _collected: bool = false
+## How big each candidate is.
+var _boxes: DevMenuCoverBox = DevMenuCoverBox.new()
+## Instance ids of the nodes that came into the tree since the last `follow`.
+var _added: Array[int] = []
+## The tree that tells of them, or null outside one.
+var _tree: SceneTree = null
 
 
 ## Once a frame while `menu` shows: hides what falls behind its `plate` as seen
@@ -36,6 +47,7 @@ func follow(menu: Node3D, plate: MeshInstance3D, eye: Transform3D, place: String
 	var top: Node = top_of(menu)
 	if not _collected:
 		_collect(top, menu)
+	_take_added(menu)
 	var parent: Node = menu.get_parent()
 	var into_top: Transform3D = HubScreenMeasure.in_space_of(parent as Node3D, top) \
 		if parent is Node3D else Transform3D.IDENTITY
@@ -46,8 +58,9 @@ func follow(menu: Node3D, plate: MeshInstance3D, eye: Transform3D, place: String
 		if not is_instance_valid(node):
 			_candidates.erase(id)
 			_kept_layers.erase(id)
+			_boxes.forget(id)
 			continue
-		var covered: bool = falls_behind(eye_at, plate_at, corners_of(node, top))
+		var covered: bool = falls_behind(eye_at, plate_at, corners_in(node, top, _boxes.of(node)))
 		if covered and not _kept_layers.has(id):
 			_kept_layers[id] = node.layers
 			node.layers = 0
@@ -64,6 +77,11 @@ func uncover() -> void:
 			node.layers = _kept_layers[id]
 	_kept_layers.clear()
 	_candidates.clear()
+	_boxes.clear()
+	_added.clear()
+	if _tree != null and _tree.node_added.is_connected(_on_node_added):
+		_tree.node_added.disconnect(_on_node_added)
+	_tree = null
 	_collected = false
 
 
@@ -150,8 +168,12 @@ static func overlaps(eye: Vector3, plate: Transform3D, corners: Array[Vector3]) 
 
 ## The corners of `node`'s box in `top`'s space; its origin alone when the box is empty.
 static func corners_of(node: VisualInstance3D, top: Node) -> Array[Vector3]:
+	return corners_in(node, top, DevMenuCoverBox.new().of(node))
+
+
+## The corners in `top`'s space of `box`, which is in `node`'s.
+static func corners_in(node: VisualInstance3D, top: Node, box: AABB) -> Array[Vector3]:
 	var at: Transform3D = HubScreenMeasure.in_space_of(node, top)
-	var box: AABB = node.get_aabb()
 	if box.size == Vector3.ZERO:
 		return [at * box.position]
 	var found: Array[Vector3] = []
@@ -171,9 +193,34 @@ static func top_of(node: Node) -> Node:
 func _collect(top: Node, menu: Node) -> void:
 	_collected = true
 	for child: Node in top.find_children("*", "GeometryInstance3D", true, false):
-		var node: GeometryInstance3D = child as GeometryInstance3D
-		if node != menu and not menu.is_ancestor_of(node) and draws_over(node):
-			_candidates[node.get_instance_id()] = node
+		_consider(child as GeometryInstance3D, menu)
+	if menu.is_inside_tree():
+		_listen(menu.get_tree())
+
+
+## Hears of every node that comes into `tree` until `uncover`.
+func _listen(tree: SceneTree) -> void:
+	_tree = tree
+	_tree.node_added.connect(_on_node_added)
+
+
+func _consider(node: GeometryInstance3D, menu: Node) -> void:
+	if node != menu and not menu.is_ancestor_of(node) and draws_over(node):
+		_candidates[node.get_instance_id()] = node
+
+
+func _on_node_added(node: Node) -> void:
+	if node is GeometryInstance3D:
+		_added.append(node.get_instance_id())
+
+
+## Looks at what was added only now, as its maker may set its look after adding it.
+func _take_added(menu: Node) -> void:
+	for id: int in _added:
+		var node: GeometryInstance3D = instance_from_id(id) as GeometryInstance3D
+		if node != null and not _candidates.has(id):
+			_consider(node, menu)
+	_added.clear()
 
 
 static func _no_depth(material: Material) -> bool:

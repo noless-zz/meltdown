@@ -11,7 +11,8 @@ extends RefCounted
 ## in-process, the scene takes the joiner's seat and both ships escape level 1. A on
 ## the scene's escape screen, once the host has pressed too (#3152), opens the shaft panel, and after the dig the menu button,
 ## the stick and A choose the row (`coop_leave`'s own presses). The armed row must say
-## that this leaves the team (one screenshot, over the shaft panel); the second press
+## that this leaves the team (one screenshot, over the shaft panel, of which nothing
+## may show over the menu, #3302); the second press
 ## must open the base at once, the panel closed, with the reason, that the
 ## haul is kept (#3208) and Rejoin on the Co-op station, and the escape banked and counted once with no win and no loss. The
 ## host's choice must stay open. Only scratch profiles are written. Screenshots are
@@ -104,7 +105,9 @@ static func _go_home(seat: AcceptanceCoopSeat) -> String:
 	var hub: HubWiring = seat.base.hub
 	var own: RunWiring = seat.level_start.run
 	var choice: ShaftChoiceWiring = (main.get("destroyed") as DestroyedWiring).escape.choice
-	var problem: String = LEAVE_CHECK.asked_problem(seat)
+	var problem: String = AcceptanceMenuCovers.problem((main.get("dev_menu") as DevMenuWiring).menu)
+	if problem == "":
+		problem = LEAVE_CHECK.asked_problem(seat)
 	if problem != "":
 		return problem
 	MENU_CHECK.frame(main, {"buttons": {MENU_CHECK.A: true}})

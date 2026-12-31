@@ -17,7 +17,7 @@ extends RefCounted
 ## #3037), its row text at least the base screens' `min_text_deg` tall and its
 ## corners within the base place's `max_view_deg` (`DevMenuBaseView`). Every
 ## node drawn over everything that falls behind the plate must be hidden
-## (`DevMenuCover`). A screenshot is saved (skipped headless). A tap closes it:
+## (`AcceptanceMenuCovers`). A screenshot is saved (skipped headless). A tap closes it:
 ## every such node has its own layers back, and the head, the room and the
 ## station screens are where they were (CMF-8). The profile and fitting are
 ## kept in scratch files and the starting preset is put back.
@@ -99,7 +99,7 @@ func _open(base: AcceptanceDrawnBase, preset: int) -> String:
 func _close(base: AcceptanceDrawnBase, preset: int) -> String:
 	var main: Node = base.runner.main
 	var menu: DevMenuWiring = main.get("dev_menu") as DevMenuWiring
-	var problem: String = _look_problem(menu.menu, base.hub, DevMenuCover.top_of(menu.menu))
+	var problem: String = _look_problem(menu.menu, base.hub)
 	base.measured["menu_plate_%d" % preset] = problem if problem != "" else _summary(menu.menu)
 	MenuAtBase.tap(main)
 	if problem != "":
@@ -116,7 +116,7 @@ func _close(base: AcceptanceDrawnBase, preset: int) -> String:
 
 
 ## Why the open menu at the base does not stand clear and read; "" when it does.
-static func _look_problem(menu: DevMenu, hub: HubWiring, top: Node) -> String:
+static func _look_problem(menu: DevMenu, hub: HubWiring) -> String:
 	var rig: Node = menu.get_parent()
 	var from: Transform3D = _view_eye(menu)
 	var plate: MeshInstance3D = menu.plate()
@@ -130,13 +130,7 @@ static func _look_problem(menu: DevMenu, hub: HubWiring, top: Node) -> String:
 	var reads: String = DevMenuBaseView.problem(menu, rig, from, float(look["min_text_deg"]), float(look["cap_height_ratio"]))
 	if reads != "":
 		return reads
-	var into_top: Transform3D = HubScreenMeasure.in_space_of(rig as Node3D, top)
-	var eye: Vector3 = (into_top * menu.eye()).origin
-	var plate_at: Transform3D = HubScreenMeasure.in_space_of(plate, top)
-	for node: GeometryInstance3D in _over_layers(top, menu):
-		if DevMenuCover.falls_behind(eye, plate_at, DevMenuCover.corners_of(node, top)) and not menu.cover.is_hidden(node):
-			return "%s falls behind the plate and still draws over it" % node.get_path()
-	return ""
+	return AcceptanceMenuCovers.problem(menu)
 
 
 ## The pilot's eye turned to the head's heading: where the menu is read from.

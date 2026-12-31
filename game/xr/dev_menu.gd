@@ -139,8 +139,14 @@ func update(held: Dictionary) -> String:
 	if visible:
 		var head: Transform3D = eye()
 		transform = follow.step(transform, target(head), head)
-		cover.follow(self, _plate, head, model.place)
 	return result
+
+
+## Hides what would draw over the plate (`DevMenuCover`): the frame's last work, so the
+## words the shaft panel or the base writes this frame are covered in it (#3302).
+func cover_behind() -> void:
+	if visible:
+		cover.follow(self, _plate, eye(), model.place)
 
 
 ## The head's pose in the parent's space: the rig camera's, or the last `place`'s.

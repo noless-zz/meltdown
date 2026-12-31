@@ -39,8 +39,14 @@ static func _open(rig: Node3D, place: String) -> DevMenu:
 	menu.model.place = place
 	menu.place(Transform3D.IDENTITY)
 	menu.open("")
-	menu.update({})
+	_frame(menu)
 	return menu
+
+
+## A frame of the open menu: its controls first, what it covers last.
+static func _frame(menu: DevMenu) -> void:
+	menu.update({})
+	menu.cover_behind()
 
 
 func test_nodes_drawn_without_a_depth_test_are_the_ones_that_draw_over_the_plate() -> String:
@@ -127,7 +133,7 @@ func test_a_node_comes_back_when_the_head_moves_so_it_no_longer_falls_behind() -
 	var menu: DevMenu = _open(rig, DevMenuPlaces.SHAFT)
 	var first: int = behind.layers
 	(rig.get_node("Camera") as Node3D).position = Vector3(1.5, 0.0, 0.0)  # The menu stays where it opened.
-	menu.update({})
+	_frame(menu)
 	var moved: int = behind.layers
 	rig.free()
 	if first != 0 or moved != LAYERS:
