@@ -1,8 +1,9 @@
 extends RefCounted
 
-## The talk microphone on every level of an evening (MP-9, MP-2, #3270): each game has a
-## new encoder, which must be the one that hears the bus, and the microphone must be on
-## again after a remark switched it off. The games run in `voice_levels_probe.gd`.
+## The talk microphone on every level of an evening and in the lobby at the base before
+## and between them (MP-9, MP-2, #3270, #3299): each lobby and each game has a new
+## encoder, which must be the one that hears the bus, and the microphone must be on again
+## after a remark switched it off. They run in `voice_levels_probe.gd`.
 
 const Probe: GDScript = preload("res://tests/voice_levels_probe.gd")
 ## Half of what 0.6 s of talking makes at 50 frames a second.
@@ -10,7 +11,7 @@ const LEAST_FRAMES: int = 15
 const LEAST_LOUD: float = 0.2
 
 static var _said: Array[Dictionary] = []
-## What the probe said back at the base, between two games.
+## What the probe said back at the base after a game, with no lobby yet.
 static var _base: Dictionary = {}
 
 
