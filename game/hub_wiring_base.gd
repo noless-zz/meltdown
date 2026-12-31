@@ -139,6 +139,7 @@ func step_coop(seconds: float) -> void:
 		return
 	coop.poll(seconds)
 	gather.step(self, seconds)
+	coop.changed = coop.deals.follow(self) or coop.changed  # An agreed list and the saves (#3336).
 	if coop.flight != null:
 		_launch_coop(coop.take_flight())
 	if coop.changed:
