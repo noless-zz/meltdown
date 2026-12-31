@@ -75,8 +75,8 @@ func test_the_lobby_shows_four_slot_tiles_and_the_code_as_colours() -> String:
 	if slots.size() != CoopLobby.MAX_PLAYERS or code.size() != RoomColours.LENGTH:
 		return "%d slot tiles and %d code tiles" % [slots.size(), code.size()]
 	var lines: Array = slots.map(func(tile: Dictionary) -> Array: return tile["lines"])
-	if lines != [["You", "Pulse Cannon", "ready", "Host"], ["Tal", "Pulse Cannon", "not ready", "Good link"], ["Free"],
-			["Free"]]:
+	if lines != [["You", "Pulse Cannon", "ready", "Host", "at home"], ["Tal", "Pulse Cannon", "not ready", "Good link", "at home"],
+			["Free"], ["Free"]]:
 		return "the slots read %s" % [lines]
 	var picked: Array[int] = RoomColours.of_code("ACDEF")
 	for column: int in code.size():
@@ -114,7 +114,7 @@ func test_the_board_draws_the_tiles() -> String:
 	var result: String = ""
 	if view.items.size() != CoopLobby.MAX_PLAYERS + RoomColours.LENGTH + 2:  # The two are the run's (#3211) and friendly fire's (#2744).
 		result = "the board drew %d items" % view.items.size()
-	elif view.item_texts("slot:0") != ["You", "Pulse Cannon", "not ready", "Host"] \
+	elif view.item_texts("slot:0") != ["You", "Pulse Cannon", "not ready", "Host", "at home"] \
 			or view.item_texts("slot:3") != ["Free"]:
 		result = "the slot tiles read %s and %s" % [view.item_texts("slot:0"), view.item_texts("slot:3")]
 	elif view.items["code:0"].find_child("Colour", true, false) == null:

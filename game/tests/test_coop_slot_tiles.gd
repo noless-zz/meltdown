@@ -39,7 +39,7 @@ func test_a_joiner_hears_every_players_guns_and_link() -> String:
 	for item: Dictionary in drawn["items"]:
 		if str(item["id"]).begins_with("slot:"):
 			lines.append(item["lines"])
-	if lines[1] != ["You", "Needle Gun +1", "not ready", "Good link"] or lines[2][1] != "No guns" \
+	if lines[1] != ["You", "Needle Gun +1", "not ready", "Good link", "at home"] or lines[2][1] != "No guns" \
 			or lines[2][3] != "Slow link" or lines[0][3] != "Host":
 		return "the joiner's tiles read %s" % [lines]
 	return ""
@@ -145,7 +145,7 @@ func test_the_screen_shows_the_hosts_code_by_symbols_and_four_full_slots() -> St
 	var problem: String = ""
 	if RoomColours.code_of(read) != "ACDEF":
 		problem = "the code's tiles read %s, which is code '%s'" % [read, RoomColours.code_of(read)]
-	elif view.item_texts("slot:1") != ["Tal Ben Ari", "Needle Gun +1", "not ready", "Good link"]:
+	elif view.item_texts("slot:1") != ["Tal Ben Ari", "Needle Gun +1", "not ready", "Good link", "at home"]:
 		problem = "the second slot reads %s" % [view.item_texts("slot:1")]
 	else:
 		problem = _words_fit(view, screen)
@@ -181,8 +181,8 @@ func test_every_pad_key_shows_its_own_symbol_on_screen() -> String:
 
 
 ## Why a word on a drawn tile runs past its tile's width or height, or is
-## drawn under `SMALLEST_FONT`; or "".
-static func _words_fit(view: HubBoardView, screen: Dictionary) -> String:
+## drawn under `smallest`; or "".
+static func _words_fit(view: HubBoardView, screen: Dictionary, smallest: int = SMALLEST_FONT) -> String:
 	for id: String in view.items:
 		var spot: Node3D = view.items[id]
 		var back: MeshInstance3D = spot.find_child("Back", false, false) as MeshInstance3D
@@ -193,7 +193,7 @@ static func _words_fit(view: HubBoardView, screen: Dictionary) -> String:
 		var height: float = 0.0
 		for node: Node in labels:
 			var label: Label3D = node as Label3D
-			if label.font_size < SMALLEST_FONT:
+			if label.font_size < smallest:
 				return "tile %s draws '%s' at %d px" % [id, label.text, label.font_size]
 			if HubCardWords.width(label.text, screen, label.font_size) > size.x:
 				return "tile %s's '%s' is wider than its %.3f m" % [id, label.text, size.x]

@@ -3,8 +3,8 @@ extends RefCounted
 
 ## The Co-op station's tiles under its rows (#2702, MP-4, CRW-2): in the lobby
 ## a tile for each of the four player slots (who is in it, the guns their ship
-## carries, ready or not and how well they are connected, or free; slot 1 is
-## the host's), which run will be launched (#3211), how friendly fire is set
+## carries, ready or not, how well they are connected and whose base they are in
+## (#3321, COOP-7), or free; slot 1 is the host's), which run will be launched (#3211), how friendly fire is set
 ## (#2744), and the host's room code as
 ## its colours; on the pad the
 ## colours typed so far and the sixteen colour keys, the selected one framed.
@@ -129,8 +129,8 @@ static func _run_words(labels: Dictionary, lobby: CoopLobby, short: bool) -> Str
 
 
 ## The four slot tiles: each player in the lobby's order (its ship order, the
-## host first), then the free slots. A player's tile has four lines: who, the
-## guns, ready or not, the link.
+## host first), then the free slots. A player's tile has five lines: who, the
+## guns, ready or not, the link, where they are.
 static func _slots(labels: Dictionary, lobby: CoopLobby, font: int) -> Array:
 	var out: Array = []
 	for slot: int in CoopLobby.MAX_PLAYERS:
@@ -138,10 +138,20 @@ static func _slots(labels: Dictionary, lobby: CoopLobby, font: int) -> Array:
 		if slot < lobby.players.size():
 			var player: CoopLobbyPlayer = lobby.players[slot]
 			lines = [_word(labels, "you", {}) if player.id == lobby.my_id else player.name, _guns(labels, player.guns),
-				_word(labels, "ready" if player.ready else "not_ready", {}), _word(labels, LINK_WORDS[clampi(player.link, 0, LINK_WORDS.size() - 1)], {})]
+				_word(labels, "ready" if player.ready else "not_ready", {}), _word(labels, LINK_WORDS[clampi(player.link, 0, LINK_WORDS.size() - 1)], {}),
+				_where(labels, lobby, player)]
 		out.append({"type": TILE, "id": "slot:%d" % slot, "column": slot, "columns": CoopLobby.MAX_PLAYERS,
 			"lines": lines, "selected": false, "color": null, "dark_ink": true, "font_size": font})
 	return out
+
+
+## Where `player` is by what the lobby says of them (`CoopLobbyPlayer.base`): at
+## home, at the base of whoever reads this, or at another's by the name on that tile.
+static func _where(labels: Dictionary, lobby: CoopLobby, player: CoopLobbyPlayer) -> String:
+	var host: CoopLobbyPlayer = lobby.find(player.base)
+	if host == null or host == player:
+		return _word(labels, "at_home", {})
+	return _word(labels, "at_your_base" if host.id == lobby.my_id else "at_base_of", {"name": host.name})
 
 
 ## The name of the first weapon id in `guns` (`CoopLobbyPlayer.guns`) and how

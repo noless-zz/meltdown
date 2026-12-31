@@ -12,7 +12,8 @@ extends RefCounted
 ## dock hatch must be closed. A made-up teammate (`base_card_shown_check.gd`) joins
 ## over 127.0.0.1 and the hatch must open. On preset 1 the pilot hops to it, takes it
 ## into use, goes to the teammate's base and comes home again. On preset 3 he points
-## at it, goes there again, marks himself ready, and is brought home when the
+## at it, goes there again, reads on the Co-op board that he is there (#3321, and at
+## home that he is home), marks himself ready, and is brought home when the
 ## teammate leaves, with a sign that says so. The view may change only under a full
 ## cover, and the base shown must be the teammate's and then the pilot's own.
 ##
@@ -141,6 +142,8 @@ static func _ready(base: AcceptanceDrawnBase, guest: CoopLobbyGuest) -> String:
 	var hub: HubWiring = base.hub
 	if not AcceptanceBaseWalk.choose_station(base.runner.main, hub, "coop"):
 		return "the Co-op board there was not taken into use"
+	if _board_says(hub, "at_base_of") != "":
+		return _board_says(hub, "at_base_of")
 	if not AcceptanceBaseWalk.press_in_station(base.runner.main, hub, _row("coop", CoopStationRows.READY)):
 		return "A on Ready did nothing there"
 	AcceptanceBaseWalk.leave_station(base.runner.main, hub)
@@ -164,6 +167,11 @@ static func _judge_home(base: AcceptanceDrawnBase) -> String:
 		problem = _hatch_says(hub, "sign_closed")
 	if problem == "" and _own() != base.measured["own"]:
 		problem = "the visits changed the pilot's own files"
+	if problem == "" and not AcceptanceBaseWalk.choose_station(base.runner.main, hub, "coop"):
+		problem = "the Co-op board at home was not taken into use"
+	if problem == "":
+		problem = _board_says(hub, "at_home")
+	AcceptanceBaseWalk.leave_station(base.runner.main, hub)
 	base.summary = "a teammate's base was visited on preset 1 and on preset %d, and the launch left from the host's base" % WALKING_PRESET
 	return problem
 
@@ -275,6 +283,13 @@ static func _there_problem(hub: HubWiring) -> String:
 static func _hatch_says(hub: HubWiring, key: String) -> String:
 	var said: String = hub.stations.signs.sign_of(HubDock.STATION).text
 	return "" if said == str(hub.dock.words[key]) else "the hatch's sign says \"%s\", not \"%s\"" % [said, hub.dock.words[key]]
+
+
+## The pilot's own tile on the Co-op board ends with where he is, the word `key` (#3321).
+static func _board_says(hub: HubWiring, key: String) -> String:
+	var said: Array[String] = hub.stations.board_view("coop").item_texts("slot:0")
+	var wanted: String = str(hub.coop.rows_maker.labels[key]).format({"name": TEAMMATE})
+	return "" if not said.is_empty() and said[-1] == wanted else "the pilot's tile reads %s, not \"%s\"" % [said, wanted]
 
 
 static func _row(station: String, action: String) -> Dictionary:
