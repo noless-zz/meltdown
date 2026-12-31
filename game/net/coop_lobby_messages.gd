@@ -35,7 +35,8 @@ extends RefCounted
 ## the state says whose base each is in (#3296).
 ## 13: voice frames (`CoopLobbyVoice`), which have the game's layout and no version of their own (#3297).
 ## 14: GATHER, the team comes to the host's base (#3295).
-const VERSION: int = 14
+## 15: a ship's text can hold the seconds its crew adds to the meltdown (#3251).
+const VERSION: int = 15
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3

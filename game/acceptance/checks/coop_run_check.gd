@@ -19,7 +19,7 @@ extends RefCounted
 ## shaft, so the shaft taken must be the one drawn by lot, and the panel says so
 ## with both votes on their cards (`coop_votes_look` takes the pictures), over the start of level 2 and no longer than its time; both fly level 2 with the run's level seed, its depth and the shaft's
 ## robot scale (#2933) and its robots for two ships (#3019), the bot on the ship it flew before and each game with both
-## ships' own utility modules (#2994) and salvage slots (#3250). The escape screen of level 2 must also list
+## ships' own utility modules (#2994) and salvage slots (#3250), and the larger crew's extra seconds of meltdown (#3251). The escape screen of level 2 must also list
 ## what the team kept from level 1. Screenshots are
 ## skipped on a headless display; how the shared panel reads to the joiner stays
 ## a headset check (G5).
@@ -41,6 +41,8 @@ const HOST_MODULES: Array[String] = ["wide_radar", "aim_assist"]
 const BOT_MODULES: Array[String] = ["mine_scanner"]
 ## The salvage slots each pilot's own Cargo Riggers add (#3250).
 const SLOTS: Array[int] = [0, 2]
+## The seconds each pilot's own Reactor Hands would add to the meltdown (#3251).
+const SECONDS: Array[int] = [5, 10]
 ## What the host's pilot takes out of each level, for the escape screen (#2999).
 const HAUL: Dictionary = {"scrap_alloy": 3}
 
@@ -66,6 +68,8 @@ static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: Accep
 	pair.bot_modules = BOT_MODULES.duplicate()
 	pair.host_slots = SLOTS[0]
 	pair.bot_slots = SLOTS[1]
+	pair.host_seconds = SECONDS[0]
+	pair.bot_seconds = SECONDS[1]
 	frames.results[PAIR] = pair
 	frames.on_end(func() -> void: _close(runner, frames))
 	var steps: Array[Callable] = AcceptancePicture.show_and_take(base, SHIP_CHECK.SHOT_FOLDER, "%s_coop_offer.png" % step.id,
@@ -153,6 +157,10 @@ static func _vote_and_fly(base: AcceptanceDrawnBase, destroyed: DestroyedWiring,
 		return "the bot flies ship %d on level 2" % pair.bot.coop.client.own_ship
 	for flight: CoopFlight in [pair.host, pair.bot]:
 		var ships: Array[ShipState] = flight.coop.sim().ships
+		var reactor: ReactorState = flight.coop.sim().reactor
+		if reactor == null or reactor.crew_seconds != SECONDS.max():
+			return "level 2's meltdown has %s extra seconds, not the larger crew's %d" % [
+				reactor.crew_seconds if reactor != null else "no reactor and no", SECONDS.max()]
 		for index: int in ships.size():
 			var fitted: Array[String] = HOST_MODULES if index == 0 else BOT_MODULES
 			if ships[index].utility_slots.filter(func(id: String) -> bool: return id != "") != fitted:

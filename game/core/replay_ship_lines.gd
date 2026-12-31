@@ -48,8 +48,9 @@ static func lines(replay: Replay) -> PackedStringArray:
 
 ## One ship's tuning, weapon, module and salvage slot lines without the ship prefix:
 ## the text a player's fitted ship travels as (`read_ship` reads it back). `hold_slots`
-## are the slots its pilot's crew adds.
-static func ship_text(tuning: ShipTuning, loadout: ShipLoadout, hold_slots: int = 0) -> String:
+## are the slots its pilot's crew adds, `meltdown_seconds` what it adds to the
+## countdown, which only this text has (`ShipMeltdownLine`, #3251).
+static func ship_text(tuning: ShipTuning, loadout: ShipLoadout, hold_slots: int = 0, meltdown_seconds: int = 0) -> String:
 	var written: PackedStringArray = PackedStringArray()
 	if tuning != null:
 		written.append(ReplayLines.tuning_text(tuning))
@@ -59,6 +60,8 @@ static func ship_text(tuning: ShipTuning, loadout: ShipLoadout, hold_slots: int 
 			written.append(ReplayUtilityLine.text(loadout))
 	if hold_slots > 0:
 		written.append(ReplayHoldSlotsLine.text(hold_slots))
+	if meltdown_seconds > 0:
+		written.append(ShipMeltdownLine.text(meltdown_seconds))
 	return "\n".join(written)
 
 
@@ -66,14 +69,16 @@ static func ship_text(tuning: ShipTuning, loadout: ShipLoadout, hold_slots: int 
 ## modules and salvage slots. A module that is not in `known_modules`, the ids with a data file
 ## (`ShipLoadout.module_ids`; core opens no files), is refused, so a caller that
 ## names none takes no modules; nor are more slots than `slots_cap`, the most a crew
-## may give (`SpawnLoader.hold_slots_cap`). Returns "" or the problem; on a problem the ship
+## may give (`SpawnLoader.hold_slots_cap`), or more seconds than `seconds_cap`. The
+## seconds go to the whole team (`ShipMeltdownLine.give_team`). Returns "" or the problem; on a problem the ship
 ## keeps what it had.
 static func read_ship(replay: Replay, index: int, text: String, known_modules: Array[String] = [],
-		slots_cap: int = 0) -> String:
+		slots_cap: int = 0, seconds_cap: int = 0) -> String:
 	var seen: Dictionary[String, bool] = {Replay.FORMAT_NAME: true}
 	var scratch: Replay = Replay.new()
 	for line: String in text.split("\n", false):
-		var problem: String = _read_line(scratch, line, seen, Replay.FORMAT_VERSION)
+		var problem: String = ShipMeltdownLine.parse(scratch, line, seen, seconds_cap) \
+			if line.begins_with(ShipMeltdownLine.PREFIX) else _read_line(scratch, line, seen, Replay.FORMAT_VERSION)
 		if problem != "":
 			return problem
 	if scratch.loadout != null:
@@ -84,6 +89,7 @@ static func read_ship(replay: Replay, index: int, text: String, known_modules: A
 	if too_many != "":
 		return too_many
 	_store(replay, index, scratch)
+	ShipMeltdownLine.give_team(replay, scratch)
 	return ""
 
 

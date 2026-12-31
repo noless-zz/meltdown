@@ -21,6 +21,8 @@ const SALVAGE_FILE: String = "res://data/salvage.json"
 const COOP_FILE: String = "res://data/run/coop.json"
 ## The crew benefit that adds slots to a hold (CRW-1), as the roles file names it.
 const HOLD_SLOTS_STAT: String = "salvage_slots"
+## The crew benefit that adds seconds to the meltdown (CRW-1).
+const MELTDOWN_SECONDS_STAT: String = "meltdown_seconds"
 
 
 ## Reads a ship data file. Returns null, after printing why, when the file is
@@ -68,8 +70,17 @@ static func module_ids(dirs: Array[String]) -> Array[String]:
 ## file (CRW-3), for a ship that arrives from another player (#3250). A file that
 ## cannot be read gives no crew any slots, so 0.
 static func hold_slots_cap(path: String = CrewRoles.ROLES_FILE) -> int:
+	return _crew_cap(HOLD_SLOTS_STAT, path)
+
+
+## The same for the seconds a pilot's whole crew may add to the meltdown (#3251).
+static func meltdown_seconds_cap(path: String = CrewRoles.ROLES_FILE) -> int:
+	return _crew_cap(MELTDOWN_SECONDS_STAT, path)
+
+
+static func _crew_cap(stat: String, path: String) -> int:
 	var roles: CrewRoles = CrewRoles.parse_json(FileAccess.get_file_as_string(path))
-	return roles.cap(HOLD_SLOTS_STAT) if roles.error == "" else 0
+	return roles.cap(stat) if roles.error == "" else 0
 
 
 ## The replay in the file at `path`, for whoever flies it. A utility module this
