@@ -8,6 +8,7 @@ extends RefCounted
 
 ## Its offer has three shafts, so the first card's words begin beside the plate and end behind it.
 const RUN_SEED: int = 12345
+const Probe: GDScript = preload("res://tests/menu_cover_probe.gd")
 const FRAME: float = 1.0 / 60.0
 ## An entry of each of the menu's lists, whose plates are not equally wide.
 const LISTS: Array[String] = ["comfort", "hands", "skin", "close"]
@@ -155,6 +156,18 @@ func test_votes_and_the_taken_shaft_are_covered_for_a_joiner() -> String:
 		problem = _closing_problem()
 	_done()
 	return problem
+
+
+## The other tests tell the cover of new nodes themselves; here the running tree must.
+func test_a_running_tree_tells_the_cover_of_a_vote() -> String:
+	var output: Array = []
+	OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+		"-s", Probe.resource_path], output, true)
+	var said: String = "".join(PackedStringArray(output))
+	for line: String in said.split("\n"):
+		if line.begins_with(Probe.COVER_LINE):
+			return line.trim_prefix(Probe.COVER_LINE).strip_edges()
+	return "the probe said nothing of the cover: %s" % said.right(600)
 
 
 ## `chips` as `ShaftPanelVotes.chips_on` gives them: made while the menu was open.
