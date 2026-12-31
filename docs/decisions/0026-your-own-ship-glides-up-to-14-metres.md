@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Chosen by the lane-c Builder run for #3160 (MP-6, MP-8, CMF-8) within that issue's
 acceptance criteria. It replaces the size of 8 m chosen in #2959 for the own ship. The owner may change the
-number.
+number. **Since #3255 the size is 15 m; see the end.**
 
 ## Decision
 
@@ -39,3 +39,17 @@ The Coldfire Nozzle has the thrust for its top speed now and cruises fastest, at
 table, a ship with it can be 14.6 m off after a cut, 0.6 m more than the glide covers, and 23.5 m with the
 afterburner on. So in the worst cut its pilot can see one jump without the afterburner. The size stays 14 m here;
 covering it takes 15 m.
+
+## Added on 2026-12-31 (#3255): 15 m
+
+The size is **15 m** now, so that the worst cut worked out above, 14.6 m with the Coldfire Nozzle, glides too.
+The longest glide without the afterburner takes 1.6 s instead of 1.5 s, and one of the full 15 m takes 1.7 s.
+
+- `test_own_ship_shift_engines.gd` works the distance out for every engine part in `data/ship_parts/` and fails
+  when the glide does not cover one. A faster part then needs a larger size here, or less speed.
+- **A rare jump is left at high latency.** The table holds for one correction. When the host's missed ticks come in
+  two bursts, the second correction is added to a glide that has only begun. Of 128 flights with the Coldfire
+  Nozzle at 75 and 150 ms one way and cuts of 1 to 1.12 s, 3 jumped, by 15 to 20 m, all at 150 ms. In 352 flights
+  at 5 and 150 ms with cuts of 0.9 to 5 s none did; the furthest was 14.9 m. A larger size would hide it, but the
+  cause is the second correction.
+- With the afterburner held into the cut, one jump is still possible, as before.
