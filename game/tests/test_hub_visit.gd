@@ -133,6 +133,34 @@ func test_the_change_is_a_step_a_frame_under_a_full_cover() -> String:
 	return _done(problem)
 
 
+## The view goes dark over the fade's own time, never at a stroke (CMF-8).
+func test_the_view_goes_dark_little_by_little_and_comes_back_so() -> String:
+	var problem: String = _open(1)
+	if problem == "":
+		problem = _hub.show_base(_card())
+	var fade: LaunchFade = _hub.launching.fade
+	var most: Dictionary[HubVisit.Phase, float] = {
+		HubVisit.Phase.OUT: AcceptanceAimProbe.FRAME / fade.fade_out_seconds,
+		HubVisit.Phase.IN: AcceptanceAimProbe.FRAME / fade.fade_in_seconds}
+	var between: Dictionary[HubVisit.Phase, int] = {HubVisit.Phase.OUT: 0, HubVisit.Phase.IN: 0}
+	var cover: float = _hub.launching.alpha()
+	for frame: int in Check.FRAMES_MAX:
+		if problem != "" or not _hub.visit.changing():
+			break
+		var phase: HubVisit.Phase = _hub.visit.phase
+		_frame()
+		var now: float = _hub.launching.alpha()
+		if now > 0.0 and now < 1.0 and between.has(phase):
+			between[phase] += 1
+		if absf(now - cover) > float(most.get(phase, 0.0)) + 0.001:
+			problem = "one frame took the cover from %.2f to %.2f" % [cover, now]
+		cover = now
+	for phase: HubVisit.Phase in between:
+		if problem == "" and between[phase] < int(1.0 / most[phase]) - 2:
+			problem = "phase %d was partly dark for %d frames" % [phase, between[phase]]
+	return _done(problem)
+
+
 func test_twenty_visits_leave_no_node_and_no_picture() -> String:
 	var problem: String = _open(1)
 	var before: Dictionary = HubCensus.take(_hub.room)
