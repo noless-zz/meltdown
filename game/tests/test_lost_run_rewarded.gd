@@ -60,6 +60,7 @@ func _joined() -> Array[Dictionary]:
 func _escape_then_lose(path: String, problems: Array[String]) -> RunWiring:
 	var store: ProfileStore = ProfileStore.new(path)
 	store.draw_seed = func() -> int: return 5  # Each new profile draws its own (#3003).
+	store.draw_number = store.draw_seed
 	var run: RunWiring = _wiring(store)
 	if run.error != "" or run.state.level_index != 0:
 		problems.append("the run did not start on level 1: '%s'" % run.error)

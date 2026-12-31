@@ -173,7 +173,8 @@ func test_stats_survive_a_save_and_load_through_the_store() -> String:
 	profile.bank({"ore": 4})
 	profile.crew.append({Profile.CREW_ID: "crew-1", Profile.CREW_ROLE: "surveyor"})
 	profile.stats = _busy_stats()
-	profile.story_seed = 7  # Else the load draws one.
+	profile.story_seed = 7  # Else the load draws one, and the other number too.
+	profile.lasting_number = 8
 	var saved: bool = store.save(profile)
 	var read: Profile = ProfileStore.new(store.path).load_profile()
 	DirAccess.remove_absolute(store.path)

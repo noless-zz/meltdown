@@ -20,7 +20,8 @@ extends RefCounted
 ## Version 5 added `story_seed` (#3003), optional and bumped for the same reason.
 ## Version 6 added `empty_places` and each miner's `story` (#3333, COOP-8), both
 ## optional and bumped for the same reason.
-const VERSION: int = 6
+## Version 7 added `lasting_number` and `deals` (#3334, COOP-8), likewise.
+const VERSION: int = 7
 ## The last layout without ranks; a crew waiting for them is written as this.
 const RANKLESS_VERSION: int = 3
 const KEY_VERSION: String = "version"
@@ -30,9 +31,12 @@ const KEY_CREW: String = "crew"
 const KEY_STATS: String = "stats"
 const KEY_STORY_SEED: String = "story_seed"
 const KEY_EMPTY_PLACES: String = "empty_places"
+const KEY_LASTING_NUMBER: String = "lasting_number"
+const KEY_DEALS: String = "deals"
 ## Keys every file must have; the others may be missing (older files).
 const KEYS: Array[String] = [KEY_VERSION, KEY_BANKED, KEY_CRAFTED]
-const OPTIONAL_KEYS: Array[String] = [KEY_CREW, KEY_STATS, KEY_STORY_SEED, KEY_EMPTY_PLACES]
+const OPTIONAL_KEYS: Array[String] = [
+	KEY_CREW, KEY_STATS, KEY_STORY_SEED, KEY_EMPTY_PLACES, KEY_LASTING_NUMBER, KEY_DEALS]
 const CREW_ID: String = "id"
 const CREW_ROLE: String = "role"
 ## The miner's rank, from 1 (`CrewRanks`). May be missing, and then counts as 1.
@@ -63,6 +67,11 @@ var story_seed: int = StorySeed.NONE
 ## The places of rescued miners who went to another pilot (`CrewPlaces`). Only the
 ## stories read it: nothing else counts the ones who left.
 var empty_places: Array[Dictionary] = []
+## What another pilot's save knows this one by (COOP-8), as names change; nothing
+## in play reads it. `StorySeed.NONE` until `ProfileStore` draws one.
+var lasting_number: int = StorySeed.NONE
+## Deals at the transfer terminal that are not settled on both sides yet.
+var deals: DealBook = DealBook.new()
 ## Set when `parse_json` rejected the text; the profile is then empty.
 var error: String = ""
 ## True when the text was rejected only because its version is newer than ours.
@@ -114,10 +123,15 @@ func to_json() -> String:
 	}
 	# A crew still waiting for ranks is written in the layout from before both, so
 	# that a build of that time can read it. It gets its seed when it gets its ranks.
+	# The same goes for its lasting number.
 	if story_seed != StorySeed.NONE and version > RANKLESS_VERSION:
 		data[KEY_STORY_SEED] = story_seed
+	if lasting_number != StorySeed.NONE and version > RANKLESS_VERSION:
+		data[KEY_LASTING_NUMBER] = lasting_number
 	if not empty_places.is_empty():
 		data[KEY_EMPTY_PLACES] = empty_places.duplicate(true)
+	if not deals.is_empty():
+		data[KEY_DEALS] = deals.to_dict()
 	return JSON.stringify(data, "\t", true) + "\n"
 
 
@@ -166,6 +180,11 @@ static func parse_json(text: String) -> Profile:
 		if places_error != "":
 			return _rejected("key \"%s\": %s" % [KEY_EMPTY_PLACES, places_error])
 		profile.empty_places = CrewPlaces.read(data[KEY_EMPTY_PLACES])
+	if data.has(KEY_DEALS):
+		var deals_error: String = DealBook.problem(data[KEY_DEALS])
+		if deals_error != "":
+			return _rejected("key \"%s\": %s" % [KEY_DEALS, deals_error])
+		profile.deals = DealBook.read(data[KEY_DEALS])
 	if data.has(KEY_STATS):
 		var stats_error: String = ProfileStats.check(data[KEY_STATS])
 		if stats_error != "":
@@ -176,6 +195,7 @@ static func parse_json(text: String) -> Profile:
 	var ranked: bool = profile.crew.is_empty() or file_version > RANKLESS_VERSION
 	profile.version = VERSION if ranked else RANKLESS_VERSION
 	profile.story_seed = StorySeed.read(data.get(KEY_STORY_SEED))
+	profile.lasting_number = StorySeed.read(data.get(KEY_LASTING_NUMBER))
 	profile.bank(data[KEY_BANKED])
 	return profile
 
