@@ -169,7 +169,7 @@ func _lobby(lobby: CoopLobby, hosting: bool, room_code: String, muted: Dictionar
 	if hosting:
 		# After Ready, so the selection never starts on it and it is not switched by chance.
 		out.append(_row("turn_friendly_fire_off" if lobby.friendly_fire else "turn_friendly_fire_on", FRIENDLY_FIRE))
-		var launch: Dictionary = _row("launch", LAUNCH, lobby.launch_problem() == "")
+		var launch: Dictionary = _row("gathering" if lobby.gather.on else "launch", LAUNCH, lobby.launch_problem() == "")
 		if not launch["enabled"]:
 			launch["detail"] = lobby.launch_problem()
 		out.append(launch)

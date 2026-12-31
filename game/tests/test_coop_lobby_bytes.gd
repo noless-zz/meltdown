@@ -2,7 +2,7 @@ extends RefCounted
 
 ## Every lobby message, byte for byte (#3080, MP-11). `WRITTEN` was printed by
 ## `main` before the messages were split over several files; the cards came later
-## (#3292), whose base a player is in and the poses last (#3296). Whoever changes a layout on purpose raises `CoopLobbyMessages.VERSION`
+## (#3292), whose base a player is in and the poses (#3296), and the gathering last (#3295). Whoever changes a layout on purpose raises `CoopLobbyMessages.VERSION`
 ## and writes its line anew.
 
 ## The second byte is the lobby's version, 10 when these were written; the tests
@@ -22,6 +22,8 @@ const WRITTEN: Dictionary[String, String] = {
 	"card": "0a0b030300010002",
 	"no card": "0a0b000000",
 	"pose": "0b0c0201ffffe803fa0030f8fffdf7dfd4fe70fe0cfefefff75f000000000000fffdf7df",
+	"gather": "0c0e010000",
+	"no launch": "0c0e0003006e6f74",
 }
 
 
@@ -39,7 +41,7 @@ func test_every_message_type_is_written_down() -> String:
 	var types: Dictionary[int, bool] = {}
 	for name: String in WRITTEN:
 		types[_written(name)[0]] = true
-	for type: int in range(CoopLobbyMessages.JOIN, CoopLobbyMessages.POSE + 1):
+	for type: int in range(CoopLobbyMessages.JOIN, CoopLobbyMessages.GATHER + 1):
 		if not types.has(type):
 			return "no bytes of message type %d are written down" % type
 	return ""
@@ -87,7 +89,13 @@ func _messages() -> Dictionary[String, PackedByteArray]:
 	var results: CoopResults = CoopResults.new(99)
 	results.record_escape(0, {"scrap_plate": 3, "coil": 70000}, 1, [1, 3])
 	results.record_escape(1, {}, 0, [1])
+	var gather: CoopLobbyGather = CoopLobbyGather.new()
+	gather.turn(true, "not")
+	var called_off: CoopLobbyGather = CoopLobbyGather.new()
+	called_off.turn(false, "not")
 	return {
+		"gather": gather.message(),
+		"no launch": called_off.message(),
 		"join": CoopLobbyMessages.encode_join("טל", "tuning {}"),
 		"ready": CoopLobbyMessages.encode_ready(true),
 		"not ready": CoopLobbyMessages.encode_ready(false),
@@ -133,4 +141,8 @@ func _encoded_again(message: Dictionary) -> PackedByteArray:
 			return CoopLobbyMessages.encode_card(message["id"], message["card"])
 		CoopLobbyMessages.POSE:
 			return CoopLobbyPoseMessages.encode(message["id"], message["base"], message["number"], message["pose"])
+		CoopLobbyMessages.GATHER:
+			var gather: CoopLobbyGather = CoopLobbyGather.new()
+			gather.turn(message["on"], message["reason"])
+			return gather.message()
 	return PackedByteArray()

@@ -1,5 +1,6 @@
 {
 	"notice_seconds": 12.0,
+	"gather_seconds": 2.0,
 	"base_sign": {"at_m": [-1.65, 0.95, -2.2], "pixel_size": 0.0025, "width_m": 2.2},
 	"words": {
 		"title": "Dock",
@@ -15,6 +16,7 @@
 		"base_of": "{name}'s base\nHome is through the dock",
 		"teammate_left": "You are home: {name} left the lobby",
 		"lobby_closed": "You are home: {reason}",
-		"you_left": "You are home: you left the lobby"
+		"you_left": "You are home: you left the lobby",
+		"no_launch": "You are home, no launch: {reason}"
 	}
 }

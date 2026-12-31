@@ -186,6 +186,12 @@ func reason_text() -> String:
 	return _reason
 
 
+## Shows `reason` on the station in use from the next redraw until the next press,
+## as a refused press's: for what was refused later (#3295).
+func say_reason(reason: String) -> void:
+	_reason = reason
+
+
 ## The confirm and back cues on station `id` (#1663), or null before it was first used.
 func cues(id: String) -> HubStationCues:
 	return HubStationCues.of(_screens.get(id, null))

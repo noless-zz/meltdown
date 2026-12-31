@@ -148,6 +148,7 @@ func open_for(p_run: RunWiring, config: HubConfig = null) -> bool:
 	if coop == null:
 		coop = CoopStation.new(coop_ship, LanListener.new())
 		coop.microphone.permission = microphone
+		coop.gathers = true  # Launch brings the team here first (#3295).
 		coop.use_room_server(RoomServerSettings.load_file())  # Room codes, when a server is named (#2297).
 	text.outside["coop"] = coop  # The Co-op station's rows (#2297).
 	text.outside[HubDock.STATION] = dock  # The hatch's (#3294).
