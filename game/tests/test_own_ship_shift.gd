@@ -137,12 +137,12 @@ func test_the_ship_glides_to_where_the_hosts_state_has_it() -> String:
 	return "" if drawn == there else "after half a second the ship is drawn at %s, not %s" % [drawn, there]
 
 
-## The furthest a cut in the connection moves a ship flown flat out (#3160). It glides
+## The furthest a cut in the connection moves a ship flown flat out (#3160, #3255). It glides
 ## in the open, but with rock between the two places it is drawn on its own side at once.
 func test_a_correction_after_a_cut_glides_but_never_through_rock() -> String:
-	var ticks: int = _ticks_to_take(OwnShipShift.new(), Vector3(0.0, 0.0, 13.5))
+	var ticks: int = _ticks_to_take(OwnShipShift.new(), Vector3(0.0, 0.0, 14.7))
 	if ticks < 0 or ticks > 100:
-		return "13.5 m took %d ticks" % ticks
+		return "14.7 m took %d ticks" % ticks
 	# A corner: along x, then along z. The ship was flown round it and is put back.
 	var walls: BoxUnion = BoxUnion.new([BoxBounds.new(Vector3(-20, -3, -3), Vector3(3, 3, 3)),
 			BoxBounds.new(Vector3(-3, -3, -20), Vector3(3, 3, 3))] as Array[BoxBounds])

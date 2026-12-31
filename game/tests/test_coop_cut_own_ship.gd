@@ -12,12 +12,14 @@ extends RefCounted
 
 const DirectTest := preload("res://tests/test_coop_wifi_cut.gd")
 const CodeTest := preload("res://tests/test_coop_relay_wifi_cut.gd")
+const EngineTest := preload("res://tests/test_own_ship_shift_engines.gd")
 const CUTS_MSEC: Array[int] = [1000, 3000, 5000]
 const LATENCIES_MSEC: Array[int] = [5, 75, 150]
 const CODE_CUT_MSEC: int = 3000
-## What `torsion_drive` adds to thrust and top speed: the fastest cruise the glide always covers.
-## `coldfire_nozzle` cruises faster since #3202 and can be off by more (record 0026).
-const FASTEST: float = 1.2
+## The engine part that cruises fastest, and so is moved furthest (#3255, record 0026).
+## `test_own_ship_shift_engines.gd` flies it without a network and is moved over 14 m each
+## time; how far it is moved here depends on when the packets come.
+const FASTEST: String = "coldfire_nozzle"
 ## Flown on after the longest cut, and how much longer a slow machine may take to
 ## fly the ticks of the last glide.
 const FLY_ON_MSEC: int = 3000
@@ -79,6 +81,10 @@ class Eye:
 
 class Direct extends DirectTest.Game:
 	var eye: Eye = null
+	var engine: String = ""
+
+	func name() -> String:
+		return super() if engine == "" else "%s, %s" % [engine, super()]
 
 	func poll() -> void:
 		relay.poll()
@@ -109,8 +115,9 @@ func test_the_ship_of_a_pilot_who_was_cut_off_glides_and_does_not_jump() -> Stri
 			if problem == "":
 				problem = games[-1].start(_header, latency, cut)
 	games.append(Direct.new())
+	games[-1].engine = FASTEST
 	if problem == "":
-		problem = games[-1].start(_fastest_header, LATENCIES_MSEC[0], CODE_CUT_MSEC)
+		problem = games[-1].start(_fastest_header, LATENCIES_MSEC[0], CUTS_MSEC.max())
 	for latency: int in LATENCIES_MSEC:
 		games.append(ByCode.new())
 		if problem == "":
@@ -149,9 +156,7 @@ static func _header() -> Replay:
 
 static func _fastest_header() -> Replay:
 	var header: Replay = CoopLeadFlight.header(2)
-	header.tuning = ShipTuning.new()
-	header.tuning.max_speed *= FASTEST
-	header.tuning.acceleration *= FASTEST
+	header.tuning = EngineTest.tuning_with(EngineTest.part_named(FASTEST))
 	return header
 
 
