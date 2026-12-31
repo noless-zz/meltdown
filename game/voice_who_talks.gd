@@ -4,7 +4,7 @@ extends RefCounted
 ## Shows who is talking in a co-op game (#3272, MP-9, MP-10): their names near the edge
 ## of the view (`VoiceTalkersSign`) and a loudspeaker over their ship (`PilotMark`).
 ## `VoiceWiring` owns it, tells it the frames it plays and calls `show` once a frame.
-## It reads places only and writes no simulation state (MP-2).
+## At the base it shows the names alone. It reads places only and writes no simulation state (MP-2).
 
 var talkers: VoiceTalkers = null
 ## Null without a camera.
@@ -39,6 +39,21 @@ func show(now: float, places: Dictionary[int, Vector3], ears: Vector3, order: Ar
 	if sign != null:
 		sign.show_talking(ships, far)
 	_mark(order, ships_view)
+
+
+## The names of who talks in `lobby` at the base (#3299), where every voice is heard. A
+## pilot's number is their place in the lobby, as on the Co-op board: their ship at launch.
+func show_team(now: float, lobby: CoopLobby) -> void:
+	if talkers == null:
+		return
+	ships = []
+	far = []
+	for id: int in talkers.talking(now):
+		var place: int = lobby.players.find(lobby.find(id))
+		if place >= 0:
+			ships.append(place)
+	if sign != null:
+		sign.show_talking(ships, far)
 
 
 ## The pilot of `ship` was muted.
