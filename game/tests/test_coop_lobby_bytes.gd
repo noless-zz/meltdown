@@ -2,7 +2,7 @@ extends RefCounted
 
 ## Every lobby message, byte for byte (#3080, MP-11). `WRITTEN` was printed by
 ## `main` before the messages were split over several files; the cards came later
-## (#3292), whose base a player is in and the poses (#3296), and the gathering last (#3295). Whoever changes a layout on purpose raises `CoopLobbyMessages.VERSION`
+## (#3292), whose base a player is in and the poses (#3296), the gathering (#3295) and the deals last (#3335). Whoever changes a layout on purpose raises `CoopLobbyMessages.VERSION`
 ## and writes its line anew.
 
 ## The second byte is the lobby's version, 10 when these were written; the tests
@@ -24,6 +24,11 @@ const WRITTEN: Dictionary[String, String] = {
 	"pose": "0b0c0201ffffe803fa0030f8fffdf7dfd4fe70fe0cfefefff75f000000000000fffdf7df",
 	"gather": "0c0e010000",
 	"no launch": "0c0e0003006e6f74",
+	"deal open": "0d10000000000003",
+	"deal side": "0d10010201000002050000000104636f696c701101000106726967676572020848692e205965732e",
+	"deal empty side": "0d10010100000001010000000000",
+	"deal mark": "0d1002020100000500000000286bee04",
+	"deal close": "0d10030201000005",
 }
 
 
@@ -41,7 +46,7 @@ func test_every_message_type_is_written_down() -> String:
 	var types: Dictionary[int, bool] = {}
 	for name: String in WRITTEN:
 		types[_written(name)[0]] = true
-	for type: int in range(CoopLobbyMessages.JOIN, CoopLobbyMessages.GATHER + 1):
+	for type: int in range(CoopLobbyMessages.JOIN, CoopLobbyMessages.DEAL + 1):
 		if not types.has(type):
 			return "no bytes of message type %d are written down" % type
 	return ""
@@ -93,7 +98,13 @@ func _messages() -> Dictionary[String, PackedByteArray]:
 	gather.turn(true, "not")
 	var called_off: CoopLobbyGather = CoopLobbyGather.new()
 	called_off.turn(false, "not")
+	var side: CoopLobbyDealSide = CoopLobbyDealSide.of({"coil": 70000}, [{"role": "rigger", "rank": 2, "story": "Hi. Yes."}])
 	return {
+		"deal open": CoopLobbyDealMessages.encode_open(0, 3),
+		"deal side": CoopLobbyDealMessages.encode_side(258, 2, 5, side),
+		"deal empty side": CoopLobbyDealMessages.encode_side(1, 1, 1, CoopLobbyDealSide.new()),
+		"deal mark": CoopLobbyDealMessages.encode_mark(258, 5, 4000000000, CoopLobbyDealMessages.HELD),
+		"deal close": CoopLobbyDealMessages.encode_close(258, CoopLobbyDeal.LEAVING),
 		"gather": gather.message(),
 		"no launch": called_off.message(),
 		"join": CoopLobbyMessages.encode_join("טל", "tuning {}"),
@@ -141,8 +152,22 @@ func _encoded_again(message: Dictionary) -> PackedByteArray:
 			return CoopLobbyMessages.encode_card(message["id"], message["card"])
 		CoopLobbyMessages.POSE:
 			return CoopLobbyPoseMessages.encode(message["id"], message["base"], message["number"], message["pose"])
+		CoopLobbyMessages.DEAL:
+			return _deal_again(message)
 		CoopLobbyMessages.GATHER:
 			var gather: CoopLobbyGather = CoopLobbyGather.new()
 			gather.turn(message["on"], message["reason"])
 			return gather.message()
 	return PackedByteArray()
+
+
+static func _deal_again(message: Dictionary) -> PackedByteArray:
+	var number: int = message["number"]
+	match int(message["what"]):
+		CoopLobbyDealMessages.OPEN:
+			return CoopLobbyDealMessages.encode_open(number, message["id"])
+		CoopLobbyDealMessages.SIDE:
+			return CoopLobbyDealMessages.encode_side(number, message["id"], message["change"], message["side"])
+		CoopLobbyDealMessages.MARK:
+			return CoopLobbyDealMessages.encode_mark(number, message["own_change"], message["other_change"], message["marks"])
+	return CoopLobbyDealMessages.encode_close(number, message["reason"])
