@@ -13,12 +13,11 @@ const Lost: GDScript = preload("res://tests/test_coop_watch_lost.gd")
 class Hearing extends RefCounted:
 	var seat: CoopWatchSeat
 	var sound: CombatSound = CombatSound.new()
-	var camera: Camera3D = Camera3D.new()
+	var camera: Camera3D = null
 
 	func _init(p_seat: CoopWatchSeat) -> void:
 		seat = p_seat
-		camera.name = "Camera"
-		seat.rig.add_child(camera)
+		camera = seat.camera
 		HeadListener.attach_to(camera)
 		sound.attach(seat.world)
 

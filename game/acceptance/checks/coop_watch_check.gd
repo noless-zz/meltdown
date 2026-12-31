@@ -14,6 +14,8 @@ extends RefCounted
 ## room, and the room end with the level, its dark handed on to the escape screen with the
 ## mine never seen in between. In each view the scene hears the mine from the bot's ship, with
 ## the picture's left and right, and afterwards from the pilot's head again (#3200).
+## While the room is up nothing of the mine is in the pilot's own view, and what a drawn
+## frame of it and of the picture costs is measured (#3256).
 ##
 ## Each view and the menu are photographed once drawn, as `<step>_behind.png` and so on;
 ## headless they are skipped. Only scratch profiles are written. Whether a view is
@@ -87,7 +89,7 @@ func _words(run_seed: int) -> String:
 	if level_start == null or level_start.run == null or not level_start.run.active():
 		return "the scene flies no run"
 	_before = {"session": _main.get("session"), "source": level_start.source, "store": level_start.run.store,
-		"fittings": level_start.run.ship.fittings}
+		"fittings": level_start.run.ship.fittings, "mask": CoopWatchOwnView.camera_of(_main).cull_mask}
 	AcceptanceDrawnBase.remove_scratch([PROFILE_FILE, FITTING_FILE])
 	level_start.run.store = ProfileStore.new(PROFILE_FILE)
 	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
@@ -135,9 +137,13 @@ func _look(view: String) -> String:
 	if ears == null or ears.transform.origin.distance_to(ship) > EARS_OFF_M \
 			or not ears.transform.basis.is_equal_approx(watch.picture.camera.transform.basis):
 		return "in view \"%s\" the mine is not heard from the bot's ship" % view
+	var problem: String = CoopWatchOwnView.mine_in_view(_main, _watch().room)
+	if problem != "":
+		return problem
 	_base.measured["pictures_%s" % view] = watch.picture.pictures
 	_base.measured["camera_m_%s" % view] = snappedf(watch.picture.distance(), 0.01)
 	_shoot(view)
+	CoopWatchOwnView.measure(_main, _watch().picture, view, _base.measured)
 	if not _host_heard():
 		return "the room did not come back after the picture"
 	_frame({"right_stick": Vector2.RIGHT})
@@ -162,6 +168,9 @@ func _menu_shows() -> String:
 		return "a tap in the room did not open the menu over it"
 	if (fade.material_override as StandardMaterial3D).render_priority >= DevMenuLook.PLATE_PRIORITY:
 		return "the dark lies over the open menu"
+	var problem: String = CoopWatchOwnView.mine_in_view(_main, _watch().room)
+	if problem != "":
+		return "with the menu open, " + problem
 	_shoot("menu")
 	MENU_CHECK.tap(_main)
 	if menu.is_open() or not _host_heard():
@@ -195,6 +204,8 @@ func _level_ends() -> String:
 		return "the escape screen did not follow the room"
 	if _ears() == null or not _ears().transform.is_equal_approx(Transform3D.IDENTITY) or _ears().top_level:
 		return "after the room the ears are not on the pilot's head"
+	if CoopWatchOwnView.camera_of(_main).cull_mask != _before["mask"]:
+		return "after the room the pilot's view does not show the mine again"
 	_base.summary = "out first, the pilot reads \"%s\", %s s later watches the bot in %d views, and the escape screen follows in one dark" % [
 		_base.measured["words"], _base.measured["words_seconds"], WatchCameraLook.VIEWS.size()]
 	return ""
