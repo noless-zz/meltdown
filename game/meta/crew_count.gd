@@ -10,8 +10,10 @@ extends RefCounted
 ## so each set of rows would count the same crew three times. `HubModel` keeps one of these and hands it to every summary.
 ##
 ## It is for one profile's crew as it was when counted; `holds` says whether it
-## still is. Shipped code only ever adds to a crew (`CrewRoster.add_rescued`), so
-## the length shows a rescue without reading the list. An entry edited in place
+## still is. Miners only ever join at the end (`CrewRoster.add_rescued`,
+## `CrewHandover.receive`), so the length and the last entry show every change
+## without reading the list: a crew that gave one miner and got one is as long as
+## before but ends in another entry (#3333). An entry edited in place
 ## does not show: `HubText.move(0)`, for a model changed from outside, counts again.
 ## Reads the profile and changes nothing (MP-2).
 
@@ -25,6 +27,8 @@ var _roles: CrewRoles = null
 ## The list counted, held to tell another one from it; never read again.
 var _crew: Array[Dictionary] = []
 var _size: int = 0
+## The last entry counted, {} for no crew; held for the same reason as the list.
+var _last: Dictionary = {}
 
 
 static func of(profile: Profile, roles: CrewRoles) -> CrewCount:
@@ -35,6 +39,8 @@ static func of(profile: Profile, roles: CrewRoles) -> CrewCount:
 		return count
 	count._crew = profile.crew
 	count._size = profile.crew.size()
+	if count._size > 0:
+		count._last = profile.crew[-1]
 	count.groups = CrewGroups.of(profile, roles)
 	if roles.error == "":
 		count.totals = CrewBenefits.totals(profile, roles)
@@ -44,4 +50,8 @@ static func of(profile: Profile, roles: CrewRoles) -> CrewCount:
 ## Whether this is still the count of `profile`'s crew under `roles`.
 func holds(profile: Profile, roles: CrewRoles) -> bool:
 	return is_same(profile, _profile) and is_same(roles, _roles) \
-		and (profile == null or roles == null or (is_same(profile.crew, _crew) and profile.crew.size() == _size))
+		and (profile == null or roles == null or _same_crew(profile.crew))
+
+
+func _same_crew(crew: Array[Dictionary]) -> bool:
+	return is_same(crew, _crew) and crew.size() == _size and (_size == 0 or is_same(crew[-1], _last))

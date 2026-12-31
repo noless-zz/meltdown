@@ -38,23 +38,30 @@ static func add_rescued(profile: Profile, roles: CrewRoles, run_seed: int, level
 	if existing != "":
 		return "the profile's crew is invalid: %s" % existing
 	var joined: Array[Dictionary] = []
-	var used: Dictionary[String, bool] = {}
-	for member: Dictionary in profile.crew:
-		used[String(member[Profile.CREW_ID])] = true
-	var number: int = profile.crew.size()
+	var ids: Array[String] = new_ids(profile, count)
 	var rank: int = known.for_level(level_index + 1)
 	for miner: int in count:
 		var role: String = roles.pick(miner_seed(run_seed, level_index, miner))
 		if not roles.has_role(role):
 			return "role pick for miner %d gave unknown role \"%s\"" % [miner + 1, role]
+		joined.append({Profile.CREW_ID: ids[miner], Profile.CREW_ROLE: role, Profile.CREW_RANK: rank})
+	profile.crew.append_array(joined)
+	return ""
+
+
+## `count` ids that no crew member of `profile` has, for those who join next.
+static func new_ids(profile: Profile, count: int) -> Array[String]:
+	var used: Dictionary[String, bool] = {}
+	for member: Dictionary in profile.crew:
+		used[String(member[Profile.CREW_ID])] = true
+	var ids: Array[String] = []
+	var number: int = profile.crew.size()
+	for _miner: int in count:
 		number += 1
 		while used.has(ID_PREFIX + str(number)):
 			number += 1
-		var id: String = ID_PREFIX + str(number)
-		used[id] = true
-		joined.append({Profile.CREW_ID: id, Profile.CREW_ROLE: role, Profile.CREW_RANK: rank})
-	profile.crew.append_array(joined)
-	return ""
+		ids.append(ID_PREFIX + str(number))
+	return ids
 
 
 ## Each crew member's role, in crew order (oldest rescue first), for whatever
@@ -67,6 +74,25 @@ static func roles_of(profile: Profile) -> Array[String]:
 	for member: Dictionary in profile.crew:
 		roles.append(String(member.get(Profile.CREW_ROLE, "")))
 	return roles
+
+
+## The roles of those this pilot rescued, in crew order, without the miners from
+## another base: these are the ones who have a place of their own (`CrewPlaces`).
+static func own_roles_of(profile: Profile) -> Array[String]:
+	var roles: Array[String] = []
+	for member: Dictionary in profile.crew:
+		if not member.has(Profile.CREW_STORY):
+			roles.append(String(member.get(Profile.CREW_ROLE, "")))
+	return roles
+
+
+## The stories miners brought from another base, by index in the crew.
+static func brought_of(profile: Profile) -> Dictionary[int, String]:
+	var brought: Dictionary[int, String] = {}
+	for i: int in profile.crew.size():
+		if profile.crew[i].has(Profile.CREW_STORY):
+			brought[i] = String(profile.crew[i][Profile.CREW_STORY])
+	return brought
 
 
 ## Each crew member's rank, in the order of `roles_of`; 0 for one saved without

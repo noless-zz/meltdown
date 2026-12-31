@@ -18,7 +18,9 @@ extends RefCounted
 ## that a crew has its ranks: `RANKLESS_VERSION` or lower with crew still needs
 ## `CrewRankSpread`.
 ## Version 5 added `story_seed` (#3003), optional and bumped for the same reason.
-const VERSION: int = 5
+## Version 6 added `empty_places` and each miner's `story` (#3333, COOP-8), both
+## optional and bumped for the same reason.
+const VERSION: int = 6
 ## The last layout without ranks; a crew waiting for them is written as this.
 const RANKLESS_VERSION: int = 3
 const KEY_VERSION: String = "version"
@@ -27,15 +29,19 @@ const KEY_CRAFTED: String = "crafted"
 const KEY_CREW: String = "crew"
 const KEY_STATS: String = "stats"
 const KEY_STORY_SEED: String = "story_seed"
+const KEY_EMPTY_PLACES: String = "empty_places"
 ## Keys every file must have; the others may be missing (older files).
 const KEYS: Array[String] = [KEY_VERSION, KEY_BANKED, KEY_CRAFTED]
-const OPTIONAL_KEYS: Array[String] = [KEY_CREW, KEY_STATS, KEY_STORY_SEED]
+const OPTIONAL_KEYS: Array[String] = [KEY_CREW, KEY_STATS, KEY_STORY_SEED, KEY_EMPTY_PLACES]
 const CREW_ID: String = "id"
 const CREW_ROLE: String = "role"
 ## The miner's rank, from 1 (`CrewRanks`). May be missing, and then counts as 1.
 const CREW_RANK: String = "rank"
+## The story a miner brought from another pilot's base (`CrewHandover`), "" when
+## they had none. Whoever has the key was not rescued by this pilot.
+const CREW_STORY: String = "story"
 const CREW_KEYS: Array[String] = [CREW_ID, CREW_ROLE]
-const OPTIONAL_CREW_KEYS: Array[String] = [CREW_RANK]
+const OPTIONAL_CREW_KEYS: Array[String] = [CREW_RANK, CREW_STORY]
 
 ## `RANKLESS_VERSION` only for a crew that has no ranks yet, so that
 ## a save made before they are dealt is still one that needs them.
@@ -45,14 +51,18 @@ var banked: Dictionary[String, int] = {}
 ## Upgrade ids, in the order they were crafted. Nothing fills it yet.
 var crafted: Array[String] = []
 ## Crew members in the order they joined, each `{"id": String, "role": String,
-## "rank": int}`. Ids are unique. Whether each role exists is a question for `CrewRoles`, which
-## this class does not read; `CrewRoster.check` asks it.
+## "rank": int}`, and `"story"` for one from another base. Ids are unique. Whether
+## each role exists is a question for `CrewRoles`, which this class does not read;
+## `CrewRoster.check` asks it.
 var crew: Array[Dictionary] = []
 ## Lifetime counters (CRW-2); zero for a file written before version 3.
 var stats: ProfileStats = ProfileStats.new()
 ## What the miners' stories are given out from (CRW-5, `CrewStories`); nothing in
 ## play reads it. `StorySeed.NONE` until `ProfileStore` draws one.
 var story_seed: int = StorySeed.NONE
+## The places of rescued miners who went to another pilot (`CrewPlaces`). Only the
+## stories read it: nothing else counts the ones who left.
+var empty_places: Array[Dictionary] = []
 ## Set when `parse_json` rejected the text; the profile is then empty.
 var error: String = ""
 ## True when the text was rejected only because its version is newer than ours.
@@ -106,6 +116,8 @@ func to_json() -> String:
 	# that a build of that time can read it. It gets its seed when it gets its ranks.
 	if story_seed != StorySeed.NONE and version > RANKLESS_VERSION:
 		data[KEY_STORY_SEED] = story_seed
+	if not empty_places.is_empty():
+		data[KEY_EMPTY_PLACES] = empty_places.duplicate(true)
 	return JSON.stringify(data, "\t", true) + "\n"
 
 
@@ -120,7 +132,7 @@ static func parse_json(text: String) -> Profile:
 	var data: Dictionary = json.data
 	# The version decides how the rest is read, so it is checked before the keys:
 	# a newer build may have added keys this one does not know.
-	if not data.has(KEY_VERSION) or not _whole_number(data[KEY_VERSION]):
+	if not data.has(KEY_VERSION) or not whole_number(data[KEY_VERSION]):
 		return _rejected("key \"%s\" must be a whole number" % KEY_VERSION)
 	var file_version: int = int(data[KEY_VERSION])
 	if file_version > VERSION:
@@ -149,6 +161,11 @@ static func parse_json(text: String) -> Profile:
 		var crew_error: String = _read_crew(data[KEY_CREW], profile)
 		if crew_error != "":
 			return _rejected(crew_error)
+	if data.has(KEY_EMPTY_PLACES):
+		var places_error: String = CrewPlaces.problem(data[KEY_EMPTY_PLACES], CrewRoster.own_roles_of(profile).size())
+		if places_error != "":
+			return _rejected("key \"%s\": %s" % [KEY_EMPTY_PLACES, places_error])
+		profile.empty_places = CrewPlaces.read(data[KEY_EMPTY_PLACES])
 	if data.has(KEY_STATS):
 		var stats_error: String = ProfileStats.check(data[KEY_STATS])
 		if stats_error != "":
@@ -164,8 +181,8 @@ static func parse_json(text: String) -> Profile:
 
 
 ## Error naming the first bad crew entry, or "" when every entry is an object
-## with a non-empty string `id` and `role`, at most a `rank` of at least 1
-## besides, and no id repeats.
+## with a non-empty string `id` and `role`, at most a `rank` of at least 1 and a
+## `story` that fits on a sign besides, and no id repeats.
 static func crew_error(entries: Array) -> String:
 	var seen: Dictionary[String, bool] = {}
 	for i: int in entries.size():
@@ -182,8 +199,13 @@ static func crew_error(entries: Array) -> String:
 		for key: String in CREW_KEYS:
 			if not member.has(key) or typeof(member[key]) != TYPE_STRING or String(member[key]).is_empty():
 				return "%s: key \"%s\" must be a non-empty string" % [label, key]
-		if member.has(CREW_RANK) and (not _whole_number(member[CREW_RANK]) or float(member[CREW_RANK]) < 1.0):
+		if member.has(CREW_RANK) and (not whole_number(member[CREW_RANK]) or float(member[CREW_RANK]) < 1.0):
 			return "%s: key \"%s\" must be a whole number of at least 1" % [label, CREW_RANK]
+		if member.has(CREW_STORY):
+			var story_error: String = "must be a string" if typeof(member[CREW_STORY]) != TYPE_STRING \
+				else CrewStories.unfit(String(member[CREW_STORY]))
+			if story_error != "":
+				return "%s: key \"%s\" %s" % [label, CREW_STORY, story_error]
 		var id: String = member[CREW_ID]
 		if seen.has(id):
 			return "%s repeats an id used by an earlier entry" % label
@@ -208,6 +230,8 @@ static func _read_crew(value: Variant, profile: Profile) -> String:
 		var kept: Dictionary = {CREW_ID: String(member[CREW_ID]), CREW_ROLE: String(member[CREW_ROLE])}
 		if member.has(CREW_RANK):
 			kept[CREW_RANK] = int(member[CREW_RANK])
+		if member.has(CREW_STORY):
+			kept[CREW_STORY] = String(member[CREW_STORY])
 		profile.crew.append(kept)
 	return ""
 
@@ -216,13 +240,13 @@ static func _valid_counts(counts: Dictionary) -> bool:
 	for id: Variant in counts:
 		if typeof(id) != TYPE_STRING or String(id).is_empty():
 			return false
-		if not _whole_number(counts[id]) or float(counts[id]) < 0.0:
+		if not whole_number(counts[id]) or float(counts[id]) < 0.0:
 			return false
 	return true
 
 
 ## JSON gives every number as a float; a bool must not pass as 0 or 1.
-static func _whole_number(value: Variant) -> bool:
+static func whole_number(value: Variant) -> bool:
 	if typeof(value) == TYPE_INT:
 		return true
 	if typeof(value) != TYPE_FLOAT:

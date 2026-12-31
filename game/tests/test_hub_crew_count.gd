@@ -121,6 +121,26 @@ func test_a_rescue_a_new_profile_and_a_resumed_run_are_counted_again() -> String
 	return ""
 
 
+## The crew is as long as before, but one role went and another came (#3333).
+func test_a_crew_that_gave_one_and_got_one_is_counted_again() -> String:
+	var model: HubModel = PageRows._crewed(Keep._hub(), 4).model
+	model.summary()
+	var before: int = model.crew_counts
+	var gone: String = model.profile.crew[-1][Profile.CREW_ROLE]
+	var other: String = "surveyor" if gone != "surveyor" else "shield_tech"
+	var given: CrewHandover = CrewHandover.give(
+		model.profile, [String(model.profile.crew[-1][Profile.CREW_ID])], CrewStories.shipped(model.roles))
+	var refused: String = given.error if given.error != "" else CrewHandover.receive(
+		model.profile, [{"role": other, "rank": 4, "story": "One. Two."}], model.roles)
+	if refused != "" or model.profile.crew.size() != 4:
+		return "%d crew: %s" % [model.profile.crew.size(), refused]
+	var problem: String = _matches_fresh(model, "after one went and one came")
+	if problem != "" or model.crew_counts != before + 1:
+		return problem if problem != "" else "counted %d times" % (model.crew_counts - before)
+	model.summary()
+	return "" if model.crew_counts == before + 1 else "a crew that stayed the same was counted again"
+
+
 func test_every_summary_and_comparison_equals_one_counted_afresh() -> String:
 	var compared: int = 0
 	for size: int in SIZES:

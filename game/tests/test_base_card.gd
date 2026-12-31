@@ -91,7 +91,7 @@ func test_nothing_else_of_the_profile_is_in_it() -> String:
 		if int(property["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			names.append(property["name"])
 	names.sort()
-	if names != ["crew_ranks", "crew_roles", "error", "fitting", "stats", "story_seed"]:
+	if names != ["brought", "crew_ranks", "crew_roles", "empty_places", "error", "fitting", "stats", "story_seed"]:
 		return "a card has %s" % [names]
 	# What stays at home changes no byte either.
 	var profile: Profile = _profile(9)
@@ -217,19 +217,19 @@ func test_unknown_names_are_refused() -> String:
 func test_numbers_out_of_range_are_refused() -> String:
 	var bytes: PackedByteArray = BaseCardBytes.write(_card(1))
 	var newer: PackedByteArray = bytes.duplicate()
-	newer[0] = 2
+	newer[0] = BaseCardBytes.VERSION + 1
 	var seed_wrong: PackedByteArray = bytes.duplicate()
 	seed_wrong[4] = 255
 	var counter: PackedByteArray = bytes.duplicate()
 	counter[12] = 255
-	# The end is: the kind's rank, four bytes of count, the one miner.
+	# The end is: the kind's rank, no empty places (4), no stories (1) brought by nobody (4), four bytes of count, the one miner.
 	var rank: PackedByteArray = bytes.duplicate()
-	rank[-6] = CrewRanks.shipped().count() + 1
+	rank[-15] = CrewRanks.shipped().count() + 1
 	var kind: PackedByteArray = bytes.duplicate()
 	kind[-1] = 1
 	var many: PackedByteArray = bytes.duplicate()
 	many[-2] = 255
-	for message: String in [_refused(newer, "version 2"), _refused(seed_wrong, "story seed"),
+	for message: String in [_refused(newer, "version %d" % newer[0]), _refused(seed_wrong, "story seed"),
 			_refused(counter, "runs_started"), _refused(rank, "unknown rank 5"), _refused(kind, "of kind 2 of 1"),
 			_refused(many, "miners but 1 bytes")]:
 		if message != "":
