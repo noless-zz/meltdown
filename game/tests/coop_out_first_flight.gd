@@ -38,19 +38,23 @@ class Leaver extends ShipInputSource:
 		return ShipInput.new(Vector3i((push * 1000.0).round()))
 
 
+## How many play, the host among them, and how many metres farther from the iris the
+## joiners' ships start (#3240). Set before `start`.
+var players: int = PLAYERS
+var joiners_away_m: float = 0.0
 ## By player: 0 is the host. The joiners may be welcomed to either ship.
 var games: Array[HostedCoop] = []
 var pilots: Array[Leaver] = []
 var sessions: Array[LocalSession] = []
 
 
-## Starts the game with all three in it. Empty, or what went wrong.
+## Starts the game with everybody in it. Empty, or what went wrong.
 func start() -> String:
-	for player: int in PLAYERS:
+	for player: int in players:
 		games.append(HostedCoop.new())
 		pilots.append(Leaver.new())
-		var problem: String = games[0].open(header(), pilots[0], "127.0.0.1") if player == 0 else \
-			games[player].join(header(), pilots[player], "127.0.0.1", games[0].port())
+		var problem: String = games[0].open(header(players, joiners_away_m), pilots[0], "127.0.0.1") if player == 0 else \
+			games[player].join(header(players, joiners_away_m), pilots[player], "127.0.0.1", games[0].port())
 		if problem != "":
 			return "player %d: %s" % [player, problem]
 	for tries: int in CONNECT_TRIES:
@@ -59,7 +63,7 @@ func start() -> String:
 		if not games.any(func(game: HostedCoop) -> bool: return game.waiting()):
 			break
 		OS.delay_usec(300)
-	for player: int in PLAYERS:
+	for player: int in players:
 		if games[player].waiting():
 			return "the game never started for player %d: %s" % [player, games[player].problems()]
 		pilots[player].own = games[player].client.own_ship
@@ -87,11 +91,12 @@ func stop() -> void:
 		games[index].stop()
 
 
-static func header() -> Replay:
-	var made: Replay = Replay.new(RUN_SEED, PLAYERS)
-	made.set_box(ROOM_MIN_MM, ROOM_MAX_MM)
-	for ship: int in PLAYERS:
-		made.set_start_pose(ship, CoopStart.offset(ship), Vector3(0, 0, -1))
+static func header(ships: int = PLAYERS, joiners_away: float = 0.0) -> Replay:
+	var made: Replay = Replay.new(RUN_SEED, ships)
+	made.set_box(ROOM_MIN_MM - Vector3i(0, 0, roundi(joiners_away * 1000.0)), ROOM_MAX_MM)
+	for ship: int in ships:
+		var away: Vector3 = Vector3(0, 0, -joiners_away) if ship > 0 else Vector3.ZERO
+		made.set_start_pose(ship, CoopStart.offset(ship) + away, Vector3(0, 0, -1))
 	made.reactor = ReactorState.parse_json(REACTOR_JSON)
 	var loadout: ShipLoadout = ShipTuning.parse_json(FileAccess.get_file_as_string(SHIP_FILE)).loadout
 	var texts: Dictionary = {}
