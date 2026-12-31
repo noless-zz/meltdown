@@ -79,6 +79,35 @@ func _hears() -> String:
 	return "the two never met"
 
 
+## Whoever stood in the base he leaves does not fade out in the next one: he is gone
+## in the frame that shows it.
+func test_who_stood_in_the_base_he_left_is_gone_at_once() -> String:
+	var problem: String = _open(1)
+	if problem == "":
+		problem = _host_two()
+	_pose_of(_mates[0], 1, AT)
+	if problem == "" and not _until(func() -> bool: return _drawn(2) != null and _drawn(2).opacity() >= 1.0):
+		problem = "the visitor is not drawn"
+	if problem == "":
+		problem = _leaves_him_behind()
+	return _done(problem)
+
+
+func _leaves_him_behind() -> String:
+	if not AcceptanceBaseWalk.choose_station(_main, _hub, HubDock.STATION):
+		return "the hatch was not taken into use"
+	if not AcceptanceBaseWalk.press_in_station(_main, _hub, {"action": HubText.ACTION_OUTSIDE, "station": HubDock.STATION, "do": HubDock.VISIT + "3"}):
+		return "the hatch offers no way"
+	for frame: int in TRIES:
+		var was_drawn: bool = _drawn(2) != null
+		_step()
+		if _hub.visit.card != null:
+			if not was_drawn:
+				return "he was gone before the base changed; the test proves nothing"
+			return "" if _count() == 0 else "he is still drawn in the next base"
+	return "the base never changed"
+
+
 func test_nobody_is_left_when_the_base_closes_or_the_lobby_goes() -> String:
 	var problem: String = _open(1)
 	if problem == "":

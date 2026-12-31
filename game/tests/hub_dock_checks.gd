@@ -75,10 +75,12 @@ func _until(done: Callable) -> bool:
 	return false
 
 
+## The others' clocks are the station's: with one that stands still a pilot sends one
+## pose and never another.
 func _step() -> void:
-	_other.poll(0.0)
+	_other.poll(_hub.coop._seconds)
 	for mate: CoopLobbyGuest in _mates:
-		mate.poll()
+		mate.poll(_hub.coop._seconds)
 	_frame()
 
 

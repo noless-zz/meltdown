@@ -16,6 +16,13 @@ const FRAMES_MAX: int = 3000
 const NEAR_M: float = 0.02
 
 
+## The teammate's headset at the time of the pilot's station. A lobby sends a pose by
+## its clock: one that stands still sends the first and never another, and whoever
+## missed that one never sees him.
+static func poll(base: AcceptanceDrawnBase, guest: CoopLobbyGuest) -> void:
+	guest.poll(base.hub.coop._seconds)
+
+
 ## A step: `guest`, player 2, stands before the pilot, who is in his base; what is
 ## wrong with how the two see each other, or "".
 static func meet(base: AcceptanceDrawnBase, guest: CoopLobbyGuest) -> String:
@@ -28,7 +35,7 @@ static func meet(base: AcceptanceDrawnBase, guest: CoopLobbyGuest) -> String:
 	var body: BasePilot = null
 	for frame: int in FRAMES_MAX:
 		guest.lobby.poses.stand(guest.lobby.my_id, head, left, right)
-		guest.poll()
+		poll(base, guest)
 		AcceptanceBaseWalk._frame(base.runner.main, {}, Vector2.ZERO)
 		body = hub.pilots.view.body_of(guest.lobby.my_id)
 		if body != null and body.opacity() >= 1.0 and guest.lobby.poses.present(guest.lobby) == [1]:

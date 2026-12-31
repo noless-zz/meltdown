@@ -101,7 +101,7 @@ static func _hop_to_the_hatch(base: AcceptanceDrawnBase, guest: CoopLobbyGuest) 
 	for hop: int in hub.stations.ids.size():
 		if hub.stations.chosen_id() == HubDock.STATION:
 			return ""
-		guest.poll()
+		AcceptanceBasePilots.poll(base, guest)
 		var problem: String = HOPS._hop_right(base.runner.main, hub)
 		if problem != "":
 			return problem
@@ -166,7 +166,7 @@ static func _judge_home(base: AcceptanceDrawnBase) -> String:
 ## flies until the way is over.
 static func _through(base: AcceptanceDrawnBase, guest: CoopLobbyGuest, action: String) -> String:
 	var hub: HubWiring = base.hub
-	guest.poll()
+	AcceptanceBasePilots.poll(base, guest)
 	if not AcceptanceBaseWalk.choose_station(base.runner.main, hub, HubDock.STATION):
 		return "the hatch was not taken into use"
 	var facing: float = (-hub.room.pilot_eye.basis.z).dot(-hub.hop.places.eye(hub.hop.at).basis.z)
@@ -185,7 +185,7 @@ static func _watch_the_way(base: AcceptanceDrawnBase, guest: CoopLobbyGuest, gon
 	var seen: Transform3D = hub.room.transform
 	var text: HubText = hub.text
 	for frame: int in FRAMES_MAX:
-		guest.poll()
+		AcceptanceBasePilots.poll(base, guest)
 		AcceptanceBaseWalk._frame(base.runner.main, {}, Vector2.ZERO)
 		var cover: float = ROOM_CHECK.room_fade(hub.launching)
 		if (hub.text != text or not hub.room.transform.is_equal_approx(seen)) and cover < 1.0:
@@ -201,7 +201,7 @@ static func _watch_the_way(base: AcceptanceDrawnBase, guest: CoopLobbyGuest, gon
 
 static func _fly(base: AcceptanceDrawnBase, guest: CoopLobbyGuest, done: Callable) -> bool:
 	for frame: int in FRAMES_MAX:
-		guest.poll()
+		AcceptanceBasePilots.poll(base, guest)
 		AcceptanceBaseWalk._frame(base.runner.main, {}, Vector2.ZERO)
 		if done.call():
 			AcceptanceBaseWalk._frame(base.runner.main, {}, Vector2.ZERO)
