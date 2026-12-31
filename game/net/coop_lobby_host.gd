@@ -155,6 +155,13 @@ func offer_card(card: PackedByteArray, check: Callable = Callable()) -> void:
 	card_offered = true
 
 
+## Asks every joiner to this pilot's base before the launch, or calls that off with `why` (#3295).
+func gather(on: bool, why: String = "") -> void:
+	lobby.gather.turn(on, why)
+	for peer: ENetPacketPeer in _ids:
+		_send(peer, lobby.gather.message())
+
+
 ## Sends one 20 ms Opus frame of this pilot's voice to every joiner (#3297); false when
 ## it is no voice frame, nobody is there or the run has started.
 func speak(opus: PackedByteArray) -> bool:
@@ -232,6 +239,9 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 		CoopLobbyMessages.CARD:
 			if _ids.has(peer):
 				lobby.cards.put(_ids[peer], message["card"])  # Their own, whatever id it names.
+		CoopLobbyMessages.GATHER:
+			if _ids.has(peer):
+				lobby.gather.hear(_ids[peer])
 		CoopLobbyMessages.POSE:
 			if _ids.has(peer) and lobby.poses.hear(lobby, _ids[peer], message):
 				_moved = lobby.set_base(_ids[peer], message["base"]) or _moved

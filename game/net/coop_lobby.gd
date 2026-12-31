@@ -27,6 +27,8 @@ var kept_levels: int = 0
 var cards: CoopLobbyCards = CoopLobbyCards.new()
 ## How the pilots stand in the base they are in (#3296).
 var poses: CoopLobbyPoses = CoopLobbyPoses.new()
+## The team's coming together before a launch (#3295).
+var gather: CoopLobbyGather = CoopLobbyGather.new()
 ## What the pilots say to each other (#3297), and whom this one muted.
 var voice: CoopLobbyVoice = CoopLobbyVoice.new()
 ## On a client, the host's id for this player (0 until the host says).
@@ -181,6 +183,8 @@ func apply(bytes: PackedByteArray) -> String:
 		CoopLobbyMessages.CARD:
 			if find(message["id"]) != null:
 				cards.put(message["id"], message["card"])
+		CoopLobbyMessages.GATHER:
+			gather.turn(message["on"], message["reason"])
 		_:
 			return "a client takes no lobby message of type %d" % message["type"]
 	return ""
@@ -228,6 +232,8 @@ func shown() -> String:
 func _join_problem(name: String, ship: String, read: Replay) -> String:
 	if launched != null:
 		return "the run has already started"
+	if gather.on:
+		return "the team is leaving"  # Not ready, a newcomer would stop the launch.
 	if players.size() >= MAX_PLAYERS:
 		return "the lobby is full: %d players at most" % MAX_PLAYERS
 	if name.is_empty():

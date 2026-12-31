@@ -46,6 +46,7 @@ var coop: CoopStation = null
 ## Another pilot's base shown in the room (#3293), and the hatch that leads there (#3294).
 var visit: HubVisit = HubVisit.new()
 var dock: HubDock = HubDock.new()
+var gather: HubGather = HubGather.new()  # The team at the host's base before a launch (#3295).
 
 var _actions: Dictionary = {}
 ## Whether a build waits to be saved: the next `update`, or the close, saves it.
@@ -135,6 +136,7 @@ func step_coop(seconds: float) -> void:
 	if coop == null or text == null:
 		return
 	coop.poll(seconds)
+	gather.step(self, seconds)
 	if coop.flight != null:
 		_launch_coop(coop.take_flight())
 	if coop.changed:

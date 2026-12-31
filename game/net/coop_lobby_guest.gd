@@ -78,6 +78,8 @@ func poll(now: float = 0.0) -> bool:
 	if _connection != null:
 		_send_card()
 		_send_pose()
+		if lobby.gather.take_answer():
+			_host.send(0, lobby.gather.message(), ENetPacketPeer.FLAG_RELIABLE)
 		_connection.flush()
 	return "%s|%s|%d|%s" % [lobby.shown(), problem, lobby.my_id, lobby.launched != null] != before
 

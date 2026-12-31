@@ -42,6 +42,8 @@ var server_port: int = RoomServerSettings.DEFAULT_PORT
 var relay: CoopRelay = null
 ## The team run kept on this headset, looked at when a lobby opens (#3211).
 var kept: CoopStationKept = CoopStationKept.new()
+## Whether Launch first brings the team to this base (`HubGather`, #3295); the hub sets it.
+var gathers: bool = false
 ## Lobby ids this player muted; carried to the voice inbox when the run flies.
 var muted: Dictionary[int, bool] = {}
 ## The game asked for on the JOINING screen: a room code or "address:port".
