@@ -71,8 +71,10 @@ func finish() -> bool:
 	var escapes: Array[Dictionary] = out["escapes"]
 	if escapes.is_empty():
 		return true
+	# Asked before the load, which writes a new pilot's first profile (#3334).
+	var had_file: bool = FileAccess.file_exists(_store.path)
 	var profile: Profile = _store.load_profile()
-	if FileAccess.file_exists(_store.path) and _store.message != "":
+	if had_file and _store.message != "":
 		# An unreadable or newer profile is never overwritten with this run alone.
 		error = _store.message
 		return true
