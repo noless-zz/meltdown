@@ -29,6 +29,8 @@ var cards: CoopLobbyCards = CoopLobbyCards.new()
 var poses: CoopLobbyPoses = CoopLobbyPoses.new()
 ## The team's coming together before a launch (#3295).
 var gather: CoopLobbyGather = CoopLobbyGather.new()
+## What the pilots say to each other (#3297), and whom this one muted.
+var voice: CoopLobbyVoice = CoopLobbyVoice.new()
 ## On a client, the host's id for this player (0 until the host says).
 var my_id: int = 0
 ## Why the most recent change was refused; empty after one that worked.
@@ -79,6 +81,7 @@ func leave(id: int) -> bool:
 	players.erase(player)
 	cards.keep_only(players)
 	poses.keep_only(self)
+	voice.keep_only(self)
 	for guest: CoopLobbyPlayer in players:
 		if guest.base == id:
 			guest.base = guest.id  # Their host has gone, so they are home.
@@ -171,6 +174,7 @@ func apply(bytes: PackedByteArray) -> String:
 			kept_levels = message["kept_levels"]
 			cards.keep_only(players)
 			poses.keep_only(self)
+			voice.keep_only(self)
 			refusal = ""
 		CoopLobbyMessages.REFUSED:
 			refusal = message["reason"]
@@ -191,6 +195,19 @@ func find(id: int) -> CoopLobbyPlayer:
 		if player.id == id:
 			return player
 	return null
+
+
+## `name`, or the first of "name 2", "name 3", ... not in the lobby.
+func free_name(name: String) -> String:
+	var taken: Dictionary[String, bool] = {}
+	for player: CoopLobbyPlayer in players:
+		taken[player.name] = true
+	if not taken.has(name):
+		return name
+	var number: int = 2
+	while taken.has("%s %d" % [name, number]):
+		number += 1
+	return "%s %d" % [name, number]
 
 
 ## One line per player, "name: ready" or "name: not ready", for tests and logs.

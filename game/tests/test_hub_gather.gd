@@ -76,6 +76,8 @@ func test_a_joiner_is_brought_to_the_host_and_home_again_when_it_is_off() -> Str
 		if problem == "" and _hub.coop.screen() != CoopStationRows.LOBBY:
 			problem = "he is no longer in the lobby"
 		_other.gather(true)
+		if problem == "" and _other.lobby.gather.all_here(_other.lobby):
+			problem = "his answer to the launch before counts for the next"
 		if problem == "" and not _until(func() -> bool: return _other.lobby.gather.all_here(_other.lobby)):
 			problem = "the next launch waits for him in vain"
 		problem = _done(problem)

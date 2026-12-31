@@ -46,13 +46,14 @@ func is_in() -> bool:
 	return lobby.my_id != 0 and problem == ""
 
 
-## Handles every waiting network event at `now` seconds, which only the poses need
-## (`CoopLobbyPoses`). Returns true when anything shown
+## Handles every waiting network event at `now` seconds, which only the poses and the
+## voice need (`CoopLobbyPoses`, `CoopLobbyVoice`). Returns true when anything shown
 ## changed: the players (links and guns too), the launch or `problem`.
 func poll(now: float = 0.0) -> bool:
 	if _connection == null:
 		return false
 	lobby.poses.pass_time(now)
+	lobby.voice.pass_time(now)
 	var before: String = "%s|%s|%d|%s" % [lobby.shown(), problem, lobby.my_id, lobby.launched != null]
 	while _connection != null:
 		var event: Array = _connection.service(0)
@@ -64,8 +65,8 @@ func poll(now: float = 0.0) -> bool:
 		elif type == ENetConnection.EVENT_CONNECT:
 			_connected = true
 			_host.send(0, _join, ENetPacketPeer.FLAG_RELIABLE)
-		elif type == ENetConnection.EVENT_RECEIVE and event[3] == CoopLobbyPoses.CHANNEL:
-			_hear_pose(_host.get_packet())
+		elif type == ENetConnection.EVENT_RECEIVE and event[3] == NetVoice.CHANNEL:
+			_hear(_host.get_packet())
 		elif type == ENetConnection.EVENT_RECEIVE:
 			var reason: String = lobby.apply(_host.get_packet())
 			if reason != "":
@@ -87,6 +88,12 @@ func poll(now: float = 0.0) -> bool:
 func set_ready(ready: bool) -> void:
 	if _connected and _host != null and _host.is_active():
 		_host.send(0, CoopLobbyMessages.encode_ready(ready), ENetPacketPeer.FLAG_RELIABLE)
+
+
+## Sends one 20 ms Opus frame of this pilot's voice to everyone in the lobby, through the
+## host (#3297); false when it is no voice frame, nobody is there or the run has started.
+func speak(opus: PackedByteArray) -> bool:
+	return lobby.voice.speak(lobby, _host, opus)
 
 
 ## Gives the lobby this pilot's base `card` (#3292; empty for none), sent once the
@@ -118,8 +125,10 @@ func _send_card() -> void:
 	_host.send(0, CoopLobbyMessages.encode_card(0, lobby.cards.bytes_of(lobby.my_id)), ENetPacketPeer.FLAG_RELIABLE)
 
 
-## A bad one is dropped: it is no reason to leave the lobby.
-func _hear_pose(bytes: PackedByteArray) -> void:
+## Voice or a pose. A bad one is dropped: it is no reason to leave the lobby.
+func _hear(bytes: PackedByteArray) -> void:
+	if lobby.voice.hear(lobby, bytes):
+		return
 	var message: Dictionary = CoopLobbyMessages.decode(bytes)
 	if message.get("type") == CoopLobbyMessages.POSE:
 		lobby.poses.hear(lobby, message["id"], message)
