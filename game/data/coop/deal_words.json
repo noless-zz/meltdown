@@ -1,0 +1,7 @@
+{
+	"done": "The deal with {name} is done",
+	"nothing": "The deal with {name} is off. You both keep what you had",
+	"waiting": "The deal with {name} was cut off. What you give is set aside until you meet in a lobby again",
+	"done_later": "Your last deal with {name} was cut off. It is done now",
+	"back_later": "Your last deal with {name} was cut off. You both keep what you had"
+}

@@ -5,7 +5,8 @@ extends RefCounted
 ## (#3335, COOP-8, MP-1): the terminal calls `open_with`, `offer`, `approve` and
 ## `close`, shows `deal`, and is given each list that ended once (`take_ended`).
 ## The host's own pilot has one too, so the host's `CoopLobbyDealTable` treats
-## everybody alike. No save changes here; that is for the steps of an agreed deal.
+## everybody alike. No save changes here: `take_agreed` gives each agreed list to
+## `CoopStationDeals`, which carries it out with the words of `post` (#3336).
 ##
 ## A list is agreed in three steps. Both approve; the host says so to both; each
 ## headset that still holds that very list then answers so and takes no more changes
@@ -17,8 +18,13 @@ extends RefCounted
 
 ## The list being built; null while there is none.
 var deal: CoopLobbyDeal = null
+## What the two headsets say to each other about their saves (#3336).
+var post: CoopLobbyDealPost = CoopLobbyDealPost.new()
+## Players this pilot can open no list with yet, as an earlier deal may be unsettled.
+var unsettled: Dictionary[int, bool] = {}
 
 var _ended: Array[CoopLobbyDeal] = []
+var _agreed: Array[CoopLobbyDeal] = []
 ## Waiting to go to the host.
 var _out: Array[PackedByteArray] = []
 var _sent_change: int = 0
@@ -28,10 +34,10 @@ var _approving: bool = false
 var _settling: bool = false
 
 
-## Asks for a list with player `other`; false while there is one. `deal` is there at
+## Asks for a list with player `other`; false while there is one, or one is `unsettled`. `deal` is there at
 ## once, and can be filled when the host has given it its number (`is_open`).
 func open_with(other: int) -> bool:
-	if deal != null:
+	if deal != null or unsettled.has(other):
 		return false
 	_begin(other)
 	_out.append(CoopLobbyDealMessages.encode_open(0, other))
@@ -88,6 +94,14 @@ func take_ended() -> CoopLobbyDeal:
 	return _ended.pop_front() if not _ended.is_empty() else null
 
 
+## The lists agreed since the last call, whose goods have still to move. The terminal
+## is given them by `take_ended` too.
+func take_agreed() -> Array[CoopLobbyDeal]:
+	var agreed: Array[CoopLobbyDeal] = _agreed
+	_agreed = []
+	return agreed
+
+
 ## Ends the list here because of `reason`, as when the connection has gone.
 func end(reason: int) -> void:
 	_out.clear()
@@ -95,13 +109,17 @@ func end(reason: int) -> void:
 		return
 	deal.state = reason
 	_ended.append(deal)
+	if reason == CoopLobbyDeal.AGREED:
+		_agreed.append(deal)
 	deal = null
 	_unmark_desk()
 
 
 ## What player `my_id` has to tell the host at `now` seconds.
 func take_due(my_id: int, now: float) -> Array[PackedByteArray]:
-	var due: Array[PackedByteArray] = _out.duplicate()
+	# First, as the other pilot must hear that a deal is settled before a new list.
+	var due: Array[PackedByteArray] = post.take_due()
+	due.append_array(_out)
 	_out.clear()
 	if not is_open():
 		return due
@@ -119,6 +137,9 @@ func take_due(my_id: int, now: float) -> Array[PackedByteArray]:
 ## Follows a DEAL `message` from the host. One about another list is late and dropped.
 func hear(message: Dictionary) -> void:
 	var what: int = message["what"]
+	if what == CoopLobbyDealMessages.WORD:
+		post.hear(message)
+		return
 	if what == CoopLobbyDealMessages.OPEN:
 		# The other pilot may have asked first, or a third one while this one asked.
 		if not is_open():

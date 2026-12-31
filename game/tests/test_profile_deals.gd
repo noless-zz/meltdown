@@ -68,7 +68,8 @@ func test_the_number_decides_nothing_in_play() -> String:
 				readers.append(folder.path_join(file))
 	readers.sort()
 	var allowed: Array[String] = [
-		"res://meta/deal_steps.gd", "res://meta/pilot_deal.gd", "res://meta/profile.gd", "res://meta/profile_store.gd"]
+		"res://coop_station_deals.gd", "res://meta/deal_steps.gd", "res://meta/pilot_deal.gd",
+		"res://meta/profile.gd", "res://meta/profile_store.gd"]
 	return "" if readers == allowed else "read by %s" % [readers]
 
 

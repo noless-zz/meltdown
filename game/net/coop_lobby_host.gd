@@ -33,7 +33,7 @@ var _name: String = ""
 var _launch_order: CoopLobbyLaunchOrder = CoopLobbyLaunchOrder.new()
 ## The lists two pilots build together at a terminal (#3335).
 var _deal_table: CoopLobbyDealTable = CoopLobbyDealTable.new()
-## Whether a player went to another base in this poll (#3296).
+## Whether a player went to another base (#3296) or has another ship (#3336) in this poll.
 var _moved: bool = false
 
 
@@ -80,6 +80,7 @@ func poll(now: float, in_game: int = -1) -> bool:
 	_moved = false
 	lobby.poses.pass_time(now)
 	lobby.voice.pass_time(now)
+	lobby.cards.pass_time(now)
 	while true:
 		var event: Array = _connection.service(0)
 		var type: int = event[0]
@@ -137,6 +138,12 @@ func offer_card(card: PackedByteArray, check: Callable = Callable()) -> void:
 	lobby.cards.check = check
 	lobby.cards.put(lobby.my_id, card)
 	card_offered = true
+
+
+## This pilot's ship and card as a deal left them (#3336); the next poll sends the card.
+func renew(ship: String, card: PackedByteArray) -> void:
+	if lobby.renew(lobby.my_id, ship, card):
+		_send_state()
 
 
 ## Asks every joiner to this pilot's base before the launch, or calls that off with `why` (#3295).
@@ -218,12 +225,16 @@ func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
 				peer.peer_disconnect_later()
 				return
 			_ids[peer] = id
+			_deal_table.renewals.joined(lobby, id)
 		CoopLobbyMessages.READY:
 			if _ids.has(peer):
 				lobby.set_ready(_ids[peer], message["ready"])
 		CoopLobbyMessages.CARD:
 			if _ids.has(peer):
 				lobby.cards.put(_ids[peer], message["card"])  # Their own, whatever id it names.
+		CoopLobbyMessages.RENEW:
+			if _ids.has(peer) and _deal_table.renewals.take(_ids[peer]):
+				_moved = lobby.renew(_ids[peer], message["ship"], message["card"]) or _moved
 		CoopLobbyMessages.GATHER:
 			if _ids.has(peer):
 				lobby.gather.hear(_ids[peer])

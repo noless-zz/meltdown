@@ -6,7 +6,7 @@ extends RefCounted
 ## the station because the lobby is in `net/` and the card in `meta/`, which may
 ## not know each other. It writes no profile, fitting or simulation state (MP-2).
 
-## Returns this pilot's `BaseCard`, asked once for each lobby.
+## Returns this pilot's `BaseCard`, asked once for each lobby and after each deal.
 var _own: Callable = Callable()
 var _roles: CrewRoles = null
 var _tree: UpgradeTree = null
@@ -25,6 +25,14 @@ func follow(station: CoopStation) -> void:
 		station.lobby_host.offer_card(_own_bytes(), problem)
 	if station.guest != null and not station.guest.card_offered:
 		station.guest.offer_card(_own_bytes(), problem)
+
+
+## Gives `station`'s lobby this pilot's ship and card anew, after a deal (#3336).
+func renew(station: CoopStation) -> void:
+	if station.lobby_host != null:
+		station.lobby_host.renew(station.ship_text(), _own_bytes())
+	elif station.guest != null:
+		station.guest.renew(station.ship_text(), _own_bytes())
 
 
 ## The base of player `id` of `lobby`: null while their card is not there, one
