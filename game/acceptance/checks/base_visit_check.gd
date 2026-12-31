@@ -16,10 +16,16 @@ extends RefCounted
 ## teammate leaves, with a sign that says so. The view may change only under a full
 ## cover, and the base shown must be the teammate's and then the pilot's own.
 ##
+## Last another teammate joins (#3295). The pilot goes to that base and launches from
+## the Co-op board there: he must be home, in his own base as the host, before the
+## launch begins, `HubDock.GATHER_MAX` seconds after the press at the latest, and the
+## launch must fly a co-op level. That leaves the scene on a level whose game is closed,
+## so it is the step's last check.
+##
 ## Pictures: `<step id>_hatch.png` of the open hatch, `_there.png` as the pilot
 ## comes to the teammate's base, `_pilots.png` with the teammate before him there
-## (#3298) and `_home.png` as he reads why he is home. A
-## headless display skips them. No run is launched and the profile and fitting stay.
+## (#3298) and `_home.png` as he reads why he is home. A headless display skips them.
+## Until the launch the profile and fitting stay.
 
 const CHECK: String = "base_visit"
 const PROFILE_FILE: String = "user://meltdown_acceptance_base_visit_profile.json"
@@ -54,7 +60,7 @@ static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: Accep
 	steps.append_array([_go_home.bind(base, guest), AcceptanceBasePilots.parted.bind(base)] as Array[Callable])
 	steps.append_array([_visit_walking.bind(base, guest), _ready.bind(base, guest)] as Array[Callable])
 	steps.append_array(_shown_and_taken(base, step.id, "home", _left_alone.bind(base, guest)))
-	steps.append(_judge_home.bind(base))
+	steps.append_array([_judge_home.bind(base), _join_again.bind(base, guest), _launch_from_there.bind(base, guest)] as Array[Callable])
 	base.run(frames, steps)
 
 
@@ -158,7 +164,50 @@ static func _judge_home(base: AcceptanceDrawnBase) -> String:
 		problem = _hatch_says(hub, "sign_closed")
 	if problem == "" and _own() != base.measured["own"]:
 		problem = "the visits changed the pilot's own files"
-	base.summary = "a teammate's base was visited on preset 1 and on preset %d, and the pilot is home" % WALKING_PRESET
+	base.summary = "a teammate's base was visited on preset 1 and on preset %d, and the launch left from the host's base" % WALKING_PRESET
+	return problem
+
+
+## A teammate the pilot goes to see, ready to fly as he still is himself.
+static func _join_again(base: AcceptanceDrawnBase, guest: CoopLobbyGuest) -> String:
+	var hub: HubWiring = base.hub
+	var problem: String = guest.start(LOCAL, hub.coop.lobby_host.port, TEAMMATE, hub.coop_ship())
+	if problem != "":
+		return problem
+	guest.offer_card(BaseCardBytes.write(CARD_CHECK.made_up(hub.run.roles)), hub.coop.cards.problem)
+	if not _fly(base, guest, func() -> bool: return hub.coop.lobby.cards.state(3) == CoopLobbyCards.THERE):
+		return "the second teammate's card never came: %s" % guest.problem
+	guest.set_ready(true)
+	if not _fly(base, guest, func() -> bool: return hub.coop.lobby.launch_problem() == ""):
+		return "the team was never ready: %s" % hub.coop.lobby.launch_problem()
+	return _through(base, guest, HubDock.VISIT + "3")
+
+
+static func _launch_from_there(base: AcceptanceDrawnBase, guest: CoopLobbyGuest) -> String:
+	var hub: HubWiring = base.hub
+	var replayed: LocalSession = base.runner.main.get("session")
+	hub.level_start = base.runner.main.get("level_start") as LevelStart  # As a run's end leaves it.
+	if not AcceptanceBaseWalk.choose_station(base.runner.main, hub, "coop"):
+		return "the Co-op board there was not taken into use"
+	if not AcceptanceBaseWalk.press_in_station(base.runner.main, hub, _row("coop", CoopStationRows.LAUNCH)):
+		return "A on Launch did nothing there"
+	var problem: String = _watch_the_way(base, guest, func() -> bool: return hub.visit.card == null)
+	if problem == "" and not _fly(base, guest, hub.launching.is_launching):
+		problem = "the launch never began"
+	if problem == "" and (hub.visit.card != null or hub.dock.host_id != 0):
+		problem = "the launch began in the teammate's base"
+	base.measured["gather_seconds"] = snappedf(hub.gather.waited, 0.01)
+	if problem == "" and hub.gather.waited > HubDock.GATHER_MAX + AcceptanceBaseWalk.FRAME:
+		problem = "the launch waited %.2f s for the team" % hub.gather.waited
+	if problem == "" and not _fly(base, guest, func() -> bool: return hub.level_start.coop_flown != null):
+		problem = "the launch flew no co-op level"
+	for flight: CoopFlight in [hub.level_start.coop, hub.level_start.coop_flown]:
+		if flight != null:
+			problem = flight.end_reason if problem == "" else problem
+			flight.stop()  # Nobody else is coming.
+	hub.level_start.coop = null
+	hub.level_start.coop_flown = null
+	base.runner.main.set("session", replayed)  # The runner reads from it that the replay is over.
 	return problem
 
 

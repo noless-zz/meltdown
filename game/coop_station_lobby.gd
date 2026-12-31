@@ -39,11 +39,23 @@ static func kept_run(station: CoopStation) -> void:
 		station.lobby_host.set_kept_run(station.kept.next_level, station.kept.levels)
 
 
-## Host: leaves the flight for the hub once everyone is ready; why not, or "".
-## A kept run that can no longer be read leaves the lobby open, set to a new run.
+## Host: launches once everyone is ready; why not, or "". At a base the team comes
+## there first, and the hub then calls `leave` (`HubGather`, #3295).
 static func launch(station: CoopStation) -> String:
 	if station.lobby_host == null:
 		return ""
+	var problem: String = station.lobby.launch_problem()
+	if problem != "" or not station.gathers:
+		return problem if problem != "" else leave(station)
+	if not station.lobby.gather.on:
+		station.lobby_host.gather(true)
+	return ""
+
+
+## Host: leaves the flight for the hub; why not, or "", as a pilot may have taken their
+## ready mark back while the team came together. A kept run that can no longer be read
+## leaves the lobby open, set to a new run.
+static func leave(station: CoopStation) -> String:
 	var problem: String = station.lobby.launch_problem()
 	if problem != "":
 		return problem

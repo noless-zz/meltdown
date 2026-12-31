@@ -13,6 +13,9 @@ extends RefCounted
 ## the pilot he visits is gone, and a sign in the room (`HubBaseSign`) says why, as
 ## it says whose base he stands in while away.
 ##
+## While the host brings the team together for a launch (`HubGather`, #3295) it goes to
+## his base by itself, and offers no other way.
+##
 ## The words, times and the sign's place are data (`DEFAULT_FILE`, ARC-4); where
 ## the hatch stands is the room's file and `HubPlaces`'. It reads the lobby and
 ## writes no profile, fitting or simulation state (MP-2). It sits beside `main.gd`
@@ -21,9 +24,11 @@ extends RefCounted
 const STATION: String = "dock"
 const DEFAULT_FILE: String = "res://data/hub/dock.json"
 const WORDS: Array[String] = ["title", "sign_closed", "sign_open", "sign_away", "no_lobby", "nobody_else", "home", "visit",
-	"on_its_way", "cannot", "base_of", "teammate_left", "lobby_closed", "you_left"]
+	"on_its_way", "cannot", "base_of", "teammate_left", "lobby_closed", "you_left", "no_launch"]
 ## Row actions; a teammate's lobby id comes after VISIT.
 const HOME: String = "home"
+## No launch waits longer than this for a pilot (#3295).
+const GATHER_MAX: float = 2.0
 const VISIT: String = "visit:"
 
 ## The base's Co-op station, whose lobby this is about; set as the base opens.
@@ -35,6 +40,8 @@ var host_name: String = ""
 var sign: HubBaseSign = null
 var words: Dictionary = {}
 var notice_seconds: float = 0.0
+## The longest a launch waits for the team to come to the host's base (#3295).
+var gather_seconds: float = 0.0
 ## Why the file was rejected, naming the field; "" when it was read.
 var error: String = ""
 
@@ -43,6 +50,8 @@ var _lobby: CoopLobby = null
 var _asked: String = ""
 var _notice: String = ""
 var _notice_left: float = 0.0
+## Why the launch he was brought together for is off, until he is on his way home.
+var _called_off: String = ""
 ## The rows and sign last told to be drawn.
 var _drawn: String = ""
 var _sign_look: Dictionary = {}
@@ -64,11 +73,15 @@ func _read(text: String) -> String:
 	var seconds: Variant = data.get("notice_seconds")
 	if not typeof(seconds) in [TYPE_FLOAT, TYPE_INT] or float(seconds) <= 0.0:
 		return "\"notice_seconds\" must be a number over 0"
+	var gather: Variant = data.get("gather_seconds")
+	if not typeof(gather) in [TYPE_FLOAT, TYPE_INT] or float(gather) < 0.0 or float(gather) > GATHER_MAX:
+		return "\"gather_seconds\" must be a number from 0 to %s" % GATHER_MAX
 	var fault: String = HubBaseSign.problem(data.get("base_sign"))
 	if fault != "":
 		return fault
 	words = data["words"]
 	notice_seconds = float(seconds)
+	gather_seconds = float(gather)
 	_sign_look = data["base_sign"]
 	return ""
 
@@ -128,16 +141,24 @@ func press(action: String) -> String:
 func follow(hub: HubWiringBase, seconds: float) -> bool:
 	if not hub.visit.changing():  # During a launch `show_base` refuses.
 		var reason: String = _why_home()
+		if reason == "" and _called_off != "":
+			reason = _word("no_launch").format({"reason": _called_off})
 		if reason != "":
-			if _go(hub, 0) == "":
+			if host_id == 0 or _go(hub, 0) == "":
+				_called_off = ""
 				_notice = reason
 				_notice_left = notice_seconds
+		elif coop != null and coop.lobby != null and coop.lobby.gather.on:
+			if host_id != _team_base():
+				_go(hub, _team_base())  # Asked again on the next frame when it cannot be yet.
 		elif _asked != "":
 			var refused: String = _go(hub, 0 if _asked == HOME else int(_asked.trim_prefix(VISIT)))
 			if refused != "":
 				print("[meltdown] the dock stays shut: %s" % refused)
 		_notice_left -= seconds
 	_asked = ""
+	if coop != null and coop.lobby != null:
+		coop.lobby.gather.with_host = with_team(hub)
 	_say(hub)
 	var shown: String = sign_words()
 	for row: Dictionary in rows():
@@ -147,16 +168,36 @@ func follow(hub: HubWiringBase, seconds: float) -> bool:
 	return differs
 
 
+## Whether the pilot is where a launch would leave from, his view clear: in the host's
+## base, or where he is when that base can never be shown.
+func with_team(hub: HubWiringBase) -> bool:
+	if hub.stations == null:
+		return true
+	return not hub.visit.changing() and (host_id == _team_base()
+		or coop.lobby.cards.state(_team_base()) == CoopLobbyCards.REFUSED)
+
+
+## The launch is off because of `reason`: the pilot goes home and reads why.
+func call_off(reason: String) -> void:
+	_called_off = reason
+
+
 ## The base closes: the pilot opens it at home again.
 func close() -> void:
 	host_id = 0
 	host_name = ""
 	_lobby = null
 	_asked = ""
+	_called_off = ""
 	_notice = ""
 	_drawn = ""
 	if sign != null:
 		sign.say("")
+
+
+## Whose base the team launches from, as `host_id` has it: the host's, 0 on his own headset.
+func _team_base() -> int:
+	return 0 if coop.lobby_host != null else coop.lobby.players[0].id
 
 
 ## Why a pilot who is away has to go home now, or "".

@@ -42,6 +42,8 @@ var server_port: int = RoomServerSettings.DEFAULT_PORT
 var relay: CoopRelay = null
 ## The team run kept on this headset, looked at when a lobby opens (#3211).
 var kept: CoopStationKept = CoopStationKept.new()
+## Whether Launch first brings the team to this base (`HubGather`, #3295); the hub sets it.
+var gathers: bool = false
 ## Lobby ids this player muted; carried to the voice inbox when the run flies.
 var muted: Dictionary[int, bool] = {}
 ## The game asked for on the JOINING screen: a room code or "address:port".
@@ -137,6 +139,8 @@ func press(action: String) -> String:
 	if action.begins_with(CoopStationRows.MUTE):
 		var id: int = int(action.trim_prefix(CoopStationRows.MUTE))
 		muted[id] = not muted.get(id, false)
+		if lobby != null:
+			lobby.voice.inbox.mute(id, muted[id])  # Silent before the launch too (#3297).
 		return ""
 	if action.begins_with(CoopStationRows.JOIN_LAN):
 		return _ask_to_join(action.trim_prefix(CoopStationRows.JOIN_LAN))

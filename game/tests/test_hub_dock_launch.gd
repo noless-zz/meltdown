@@ -1,8 +1,9 @@
 extends "res://tests/hub_dock_checks.gd"
 
 ## Leaving and being interrupted at a teammate's base (#3294; COOP-7, MP-1, CMF-8,
-## MP-2): Ready and the launch work as from home, with each pilot's own ship, and
-## so do the menu, a remark and the pause of a headset taken off.
+## MP-2): Ready and the launch work as from home, with each pilot's own ship, the
+## host home first (#3295), and so do the menu, a remark and the pause of a headset
+## taken off.
 
 const MENU: GDScript = preload("res://acceptance/checks/menu_at_base_check.gd")
 const REMARKS: GDScript = preload("res://tests/remark_scene_checks.gd")
@@ -33,6 +34,10 @@ func test_the_host_launches_from_a_teammates_base_with_every_pilots_own_ship() -
 		problem = "his ship is the plain one; the test proves nothing"
 	if problem == "" and _hub.coop.press(CoopStationRows.LAUNCH) != "":
 		problem = "the launch was refused"
+	if problem == "" and not _until(func() -> bool: return _hub.launching.is_launching()):
+		problem = "the launch never began"
+	if problem == "" and (_hub.visit.card != null or _hub.dock.host_id != 0):
+		problem = "the launch began in a teammate's base"
 	if problem == "":
 		problem = _leaves()
 	if problem == "" and _bytes()[1] != files[1]:
@@ -111,12 +116,12 @@ func _visit_now() -> Array:
 		_hub.dock.sign.text, _hub.is_open(), _hub.launching.is_launching()]
 
 
-## Frames until the launch has left the base; it may not go home first.
+## Frames until the launch has left the base; once it has begun he goes nowhere.
 func _leaves() -> String:
 	var there: BaseCard = _hub.visit.card
 	for frame: int in ceili(AcceptanceBaseWalk.LAUNCH_SECONDS / AcceptanceBaseWalk.FRAME):
 		if _hub.is_open() and (_hub.visit.card != there or _hub.visit.changing()):
-			return "he was sent home during the launch"
+			return "he was taken elsewhere during the launch"
 		_other.poll(0.0)
 		_frame()
 		if not _hub.is_open():
