@@ -92,6 +92,7 @@ static func advance_frame(main: MainScene, delta_seconds: float) -> void:
 	ViewPartTimes.lap(&"map")
 	main.meltdown.update(session, main.status_panel)
 	main.update_status_panel(delta_seconds)
+	if dev_menu.is_open(): dev_menu.menu.cover_behind()  # Last: it hides what this frame wrote behind the menu (#3302).
 	ViewPartTimes.lap(&"status_panel")
 
 
