@@ -195,6 +195,8 @@ func test_a_teammate_who_is_out_too_is_heard_close_by() -> String:
 		voice.update(seat.session)
 		if voice.places[1] != WatchEye.heard_at(Vector3.ZERO) or voice.places[1].distance_to(own_places[1]) < 0.1:
 			return "the voice of the pilot who is out comes from %s" % voice.places[1]
+		if not voice.on_radio.is_empty():
+			return "the watcher hears ships %s on the radio" % [voice.on_radio]
 		if voice.places[2].distance_to(watching.model(2).position) > 0.001:
 			return "the watched pilot's voice does not come from their ship"
 		return "")

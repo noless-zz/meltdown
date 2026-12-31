@@ -11,7 +11,8 @@ extends RefCounted
 ## (`VoiceTone`). The menu button, the stick and A choose "Mute Pilot 1", the only
 ## such row: from then on the scene hears nothing of the host, whose frames still
 ## arrive, and the row reads "Unmute Pilot 1" (one screenshot). A second press brings
-## the voice back. Only scratch profiles are written. The screenshot is skipped on a
+## the voice back. Then the host is out of the mine while the scene still flies, and he is
+## heard on the radio (#3240). Only scratch profiles are written. The screenshot is skipped on a
 ## headless display.
 
 const CHECK: String = "coop_mute"
@@ -42,6 +43,7 @@ static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: Accep
 	var steps: Array[Callable] = AcceptancePicture.show_and_take(seat.base, SHIP_CHECK.SHOT_FOLDER, "%s_coop_mute.png" % step.id,
 		"screenshot_muted", seat.in_game(_mute.bind(seat, step.run_seed)))
 	steps.append(seat.in_game(_mute_and_back.bind(seat)))
+	steps.append(seat.in_game(_on_the_radio.bind(seat)))
 	seat.base.run(frames, steps)
 
 
@@ -87,7 +89,24 @@ static func _mute_and_back(seat: AcceptanceCoopSeat) -> String:
 	if got <= 0:
 		return "with the row reading \"Mute Pilot 1\" the scene heard %d frames" % got
 	(seat.main.get("dev_menu") as DevMenuWiring).menu.close()
-	seat.base.summary = "the host was muted from the menu and is heard again: %s" % heard
+	return ""
+
+
+## The host is out, and heard at the pilot's own ship from then on.
+static func _on_the_radio(seat: AcceptanceCoopSeat) -> String:
+	var voice: VoiceWiring = seat.main.get("voice") as VoiceWiring
+	if not voice.on_radio.is_empty():
+		return "the host is on the radio while he flies"
+	var problem: String = seat.pair.put_out(0)
+	if problem != "":
+		return problem
+	var heard: Dictionary = seat.base.measured["heard"]
+	heard["on_radio"] = _talk(seat.main, seat.pair)
+	var own: Vector3 = (seat.main.get("session") as LocalSession).current_ship().position
+	if heard["on_radio"] <= 0 or voice.on_radio != [0] or not voice.places[0].is_equal_approx(own):
+		return "out of the mine, the host is heard for %d frames, on the radio: %s, %.1f m from the pilot" % [
+			heard["on_radio"], voice.on_radio, voice.places[0].distance_to(own)]
+	seat.base.summary = "the host was muted from the menu, is heard again, and on the radio once out: %s" % heard
 	return ""
 
 

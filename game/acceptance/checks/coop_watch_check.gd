@@ -25,8 +25,6 @@ const PROFILE_FILE: String = "user://meltdown_acceptance_coop_watch_profile.json
 const FITTING_FILE: String = "user://meltdown_acceptance_coop_watch_fitting.json"
 ## The words stand a few seconds and the fades are short; 30 s of frames is ample.
 const WAIT_FRAMES: int = 1800
-## Polls until every sim of the game stands at one tick.
-const LEVEL_TRIES: int = 2000
 const OWN_SHIP: int = 1
 ## The bot's ship is drawn after the ears were placed by it, in the same place.
 const EARS_OFF_M: float = 0.01
@@ -103,7 +101,7 @@ func _words(run_seed: int) -> String:
 	level_start.coop_flown = _pair.bot
 	level_start.source = _pair.bot.level_path()
 	_main.set("session", _pair.bot_session)
-	problem = _put_out(OWN_SHIP)
+	problem = _pair.put_out(OWN_SHIP)
 	if problem != "":
 		return problem
 	_frame()
@@ -182,7 +180,7 @@ func _shoot(shot_name: String) -> void:
 func _level_ends() -> String:
 	if _watch().view != WatchCameraLook.VIEWS[0]:
 		return "a stick to the right in each view ended in \"%s\"" % _watch().view
-	var problem: String = _put_out(0)
+	var problem: String = _pair.put_out(0)
 	if problem != "":
 		return problem
 	var destroyed: DestroyedWiring = _main.get("destroyed") as DestroyedWiring
@@ -208,20 +206,6 @@ func _host_heard() -> bool:
 	_frame()
 	return _frames_until(func() -> bool:
 		return _pair.bot.waiting_words() == "" and _watch().fade.room >= 1.0) >= 0
-
-
-## Puts `ship` out of the mine in every sim of the game at one and the same tick,
-## as an escape would, so their state hashes go on agreeing.
-func _put_out(ship: int) -> String:
-	var sims: Array[Sim] = [_pair.host.coop.host.sim, _pair.host.agreed_sim(), _pair.bot.agreed_sim()]
-	for tries: int in LEVEL_TRIES:
-		if sims.all(func(sim: Sim) -> bool: return sim.tick == sims[0].tick):
-			for sim: Sim in sims:
-				sim.ships[ship].escaped = true
-			return ""
-		_pair.tick()
-		OS.delay_usec(500)
-	return "the game's sims never stood at one tick"
 
 
 ## The listener the scene is heard through now: the viewport's own answer where there is one.

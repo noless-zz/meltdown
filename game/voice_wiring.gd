@@ -4,9 +4,9 @@ extends RefCounted
 ## Co-op voice in the scene (MP-9, #2310): while this headset hosts a co-op
 ## game (`LocalSession.hosted`), the microphone goes out on the game connection
 ## while `VoiceTalkHold` says so, and every other player's voice plays from
-## their ship. The net side (`NetVoice`, `VoiceInbox`) carries and mutes the
-## frames; `VoiceCapture` and `VoiceSpeakers` turn them into sound. The
-## microphone starts the first time the player talks, once the system allows it
+## their ship, or on the radio once they are out of the mine (#3240). The net
+## side (`NetVoice`, `VoiceInbox`) carries and mutes the frames; `VoiceCapture`
+## and `VoiceSpeakers` turn them into sound. The microphone starts the first time the player talks, once the system allows it
 ## (`VoiceMicPermission`). Nothing here writes simulation state (MP-2): it
 ## reads ship copies and sends audio only.
 
@@ -32,6 +32,8 @@ var mic_log: VoiceMicLog = VoiceMicLog.new()
 var clock: Callable = Callable(ClickHold, "steady_seconds")
 ## Ship -> where its voice was placed last, in the world's space.
 var places: Dictionary[int, Vector3] = {}
+## The ships whose pilots are heard on the radio, as of the last frame.
+var on_radio: Array[int] = []
 
 var _world: Node3D = null
 var _microphone: AudioStreamPlayer = null
@@ -87,12 +89,12 @@ func update(session: LocalSession) -> void:
 			who.hear(ship, speakers.feed(ship, packets), float(clock.call()))
 	places = voice_places(_coop.others.ships, session.previous_others(), session.current_others(),
 			session.interpolation_fraction)
-	_sit_with_the_watcher(session.current_others())
+	var ears: Vector3 = WatchEye.heard_at(session.current_ship().position)
+	_bring_close(pilots_out(_coop.client.sim, _coop.others.ships), ears)
 	if speakers != null:
 		for ship: int in places:
-			speakers.place(ship, places[ship])
-	who.show(float(clock.call()), places, WatchEye.heard_at(session.current_ship().position), _coop.others.ships,
-			_ships_view())
+			speakers.place(ship, places[ship], on_radio.has(ship))
+	who.show(float(clock.call()), places, ears, _coop.others.ships, _ships_view())
 
 
 ## Mutes or unmutes `ship`'s voice for this player only (MP-9).
@@ -117,15 +119,22 @@ static func voice_places(ships: Array[int], previous: Array[ShipState], current:
 	return found
 
 
-## While a teammate is watched the ears are at that ship (#3200), which may be
-## farther than a voice carries from where the others who are out left the mine.
-## They sit out the level as the watcher does, so they are heard close by.
-func _sit_with_the_watcher(others: Array[ShipState]) -> void:
+## Those of `ships` whose pilots have escaped or lost their ship, in the `agreed` game:
+## a guess the host takes back must not move a voice (record 0021).
+static func pilots_out(agreed: Sim, ships: Array[int]) -> Array[int]:
+	return ships.filter(func(ship: int) -> bool:
+		return ship < agreed.ships.size() and (agreed.ships[ship].escaped or agreed.ships[ship].is_destroyed()))
+
+
+## A pilot who is out may be farther than a voice carries from where they left the
+## mine, so the voices of `out` come to `ears`. A pilot who watches a teammate sits out
+## the level as they do and hears them close by (#3200); any other has them on the radio.
+func _bring_close(out: Array[int], ears: Vector3) -> void:
+	for ship: int in out:
+		places[ship] = ears
+	on_radio = []
 	if WatchEye.heard_ship() < 0:
-		return
-	for index: int in mini(_coop.others.ships.size(), others.size()):
-		if others[index].escaped or others[index].is_destroyed():
-			places[_coop.others.ships[index]] = WatchEye.heard_at(Vector3.ZERO)
+		on_radio = out
 
 
 ## What `combat` draws the other ships with, or null in tests without it.
@@ -209,6 +218,7 @@ func _switch_to(coop: HostedCoop) -> void:
 	mic_log = VoiceMicLog.new()
 	heard.clear()
 	places.clear()
+	on_radio = []
 	if _coop != null:
 		who.clear(_coop.others.ships, _ships_view())
 	_coop = coop
