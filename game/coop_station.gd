@@ -131,44 +131,7 @@ func drawing(selected: String = "") -> Dictionary:
 
 ## Acts on a row's `action`; why it could not, or "".
 func press(action: String) -> String:
-	ended = ""
-	rejoin_gone = ""
-	if action.begins_with(CoopStationRows.KEY):
-		pad.press(action.trim_prefix(CoopStationRows.KEY))
-		return ""
-	if action.begins_with(CoopStationRows.MUTE):
-		var id: int = int(action.trim_prefix(CoopStationRows.MUTE))
-		muted[id] = not muted.get(id, false)
-		if lobby != null:
-			lobby.voice.inbox.mute(id, muted[id])  # Silent before the launch too (#3297).
-		return ""
-	if action.begins_with(CoopStationRows.JOIN_LAN):
-		return _ask_to_join(action.trim_prefix(CoopStationRows.JOIN_LAN))
-	match action:
-		CoopStationRows.HOST:
-			return _host()
-		CoopStationRows.REJOIN:
-			CoopStationRejoin.press(self, _seconds)
-		CoopStationRows.TYPE_CODE:
-			pad.clear()
-			_screen = CoopStationRows.TYPING
-		CoopStationRows.JOIN_CODE:
-			return _ask_to_join(pad.code()) if pad.code() != "" else ""
-		CoopStationRows.BACK:
-			_screen = CoopStationRows.MENU
-		CoopStationRows.READY:
-			CoopStationLobby.ready(self)
-		CoopStationRows.KEPT_RUN:
-			CoopStationLobby.kept_run(self)
-		CoopStationRows.FRIENDLY_FIRE:
-			CoopStationLobby.friendly_fire(self)
-		CoopStationRows.LAUNCH:
-			return CoopStationLobby.launch(self)
-		CoopStationRows.MICROPHONE:
-			microphone.ask()
-		CoopStationRows.LEAVE:
-			stop_lobby()
-	return ""
+	return CoopStationPress.act(self, action, _seconds)
 
 
 ## Once a frame with the frame's `seconds`: runs the lobby on the network and
@@ -217,7 +180,7 @@ func take_flight() -> CoopFlight:
 	return taken
 
 
-## Shows the screen `shown`, one of `CoopStationRows`' screens; `CoopStationGuest` calls it.
+## Shows the screen `shown`, one of `CoopStationRows`' screens; the station's helpers call it.
 func show_screen(shown: String) -> void:
 	_screen = shown
 
@@ -253,41 +216,9 @@ func stop() -> void:
 		lan.stop()
 
 
-func _host() -> String:
-	var opened: CoopLobbyHost = CoopLobbyHost.new()
-	var problem: String = opened.start(_name(), str(_ship.call()), 0, "*", beacon_address, beacon_port)
-	if problem != "":
-		opened.stop()
-		return problem
-	stop_lobby()
-	lobby_host = opened
-	lobby = opened.lobby
-	hosting = true
-	kept.look()
-	_screen = CoopStationRows.LOBBY
-	if server_address != "":
-		relay = CoopRelay.hosting(server_address, server_port, opened.port)
-		CoopStationRelay.follow(self)
-	return ""
-
-
-## `game` is "address:port" from the network list, or a typed room code.
-func _ask_to_join(game: String) -> String:
-	var at: int = game.rfind(":")
-	if at < 0 and server_address == "":
-		return str(rows_maker.labels.get("code_needs_server", ""))
-	stop_lobby()
-	joining = game
-	_screen = CoopStationRows.JOINING
-	guest = CoopLobbyGuest.new()
-	if at >= 0:
-		join_problem = guest.start(game.left(at), int(game.substr(at + 1)), _name(), str(_ship.call()))
-		return ""
-	relay = CoopRelay.joining(server_address, server_port, game)
-	join_problem = relay.problem()
-	if join_problem == "":  # The lobby connects as soon as the seat is taken.
-		join_problem = guest.start(LOCAL_ADDRESS, relay.local_port(), _name(), str(_ship.call()))
-	return ""
+## This player's fitted ship as the lobby sends it.
+func ship_text() -> String:
+	return str(_ship.call())
 
 
 ## The relay outlives the station's lobby: the game polls it from launch on.
@@ -305,7 +236,3 @@ func muted_ships() -> Array[int]:
 		if muted.get(lobby.players[index].id, false):
 			ships.append(index)
 	return ships
-
-
-func _name() -> String:
-	return str(rows_maker.labels.get("pilot", ""))
