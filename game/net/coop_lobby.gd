@@ -99,6 +99,19 @@ func set_base(id: int, base: int) -> bool:
 	return true
 
 
+## Host: player `id` has another ship and base card since a deal (#3336). False, and
+## nothing changes, for a ship a joiner would be refused with or after the launch.
+func renew(id: int, ship: String, card: PackedByteArray) -> bool:
+	var player: CoopLobbyPlayer = find(id)
+	var read: Replay = Replay.new(0, 1)
+	if player == null or launched != null or _ship_problem(ship, read) != "":
+		return false
+	player.ship = ship
+	player.guns = guns_of(read.ship_loadouts.get(0))
+	cards.renew(id, card)
+	return true
+
+
 ## Host: marks player `id` ready or not; false if there is none or the run has started.
 func set_ready(id: int, ready: bool) -> bool:
 	var player: CoopLobbyPlayer = find(id)
@@ -184,7 +197,7 @@ func apply(bytes: PackedByteArray) -> String:
 			launched = message["launch"]
 		CoopLobbyMessages.CARD:
 			if find(message["id"]) != null:
-				cards.put(message["id"], message["card"])
+				cards.renew(message["id"], message["card"])
 		CoopLobbyMessages.GATHER:
 			gather.turn(message["on"], message["reason"])
 		CoopLobbyMessages.DEAL:
@@ -247,6 +260,11 @@ func _join_problem(name: String, ship: String, read: Replay) -> String:
 	for player: CoopLobbyPlayer in players:
 		if player.name == name:
 			return "%s is already in the lobby" % name
+	return _ship_problem(ship, read)
+
+
+## Why `ship` cannot fly from this lobby, or ""; `read` gets what it carries.
+func _ship_problem(ship: String, read: Replay) -> String:
 	if ship.to_utf8_buffer().size() > CoopLobbyMessages.MAX_SHIP_BYTES:
 		return "the fitted ship is too large to send"
 	var reason: String = ReplayShipLines.read_ship(read, 0, ship, SpawnLoader.module_ids(ShipLoadout.MODULE_DIRS),

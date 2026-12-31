@@ -16,6 +16,8 @@ extends RefCounted
 ##   REFUSED (host)  length u16, reason UTF-8
 ##   CARD (both)     id u8 of the player whose base it shows (0 from a client:
 ##                   their own), length u16, card (`CoopLobbyCards`, #3292)
+##   RENEW (client)  ship length u32, ship text, length u16, card: both as a deal
+##                   left them (`CoopLobbyRenewals`, #3336)
 ##
 ## POSE is in `CoopLobbyPoseMessages`, GATHER in `CoopLobbyGather`, DEAL in
 ## `CoopLobbyDealMessages`, LAUNCH, SHAFT and RESULTS are in `CoopRunMessages`, WHERE and RUN_AT in
@@ -38,7 +40,8 @@ extends RefCounted
 ## 14: GATHER, the team comes to the host's base (#3295).
 ## 15: a ship's text can hold the seconds its crew adds to the meltdown (#3251).
 ## 16: DEAL, two pilots build one list and both approve it (#3335).
-const VERSION: int = 16
+## 17: the words of DEAL that carry a list out, and RENEW (#3336).
+const VERSION: int = 17
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -52,6 +55,7 @@ const CARD: int = 10
 const POSE: int = 11
 const GATHER: int = 12
 const DEAL: int = 13
+const RENEW: int = 14
 const MAX_NAME_BYTES: int = 24
 ## A fitted ship's text is a few kilobytes; this keeps a bad length harmless.
 const MAX_SHIP_BYTES: int = 65536
@@ -103,6 +107,13 @@ static func encode_card(id: int, card: PackedByteArray) -> PackedByteArray:
 	return bytes
 
 
+static func encode_renew(ship: String, card: PackedByteArray) -> PackedByteArray:
+	var bytes: PackedByteArray = CoopLobbyWire.head(RENEW)
+	CoopLobbyWire.put_text(bytes, ship, 4)
+	CoopLobbyWire.put_blob(bytes, card)
+	return bytes
+
+
 ## The message as a dictionary with "type" and its fields, or {"error": ...}.
 static func decode(bytes: PackedByteArray) -> Dictionary:
 	if bytes.size() < 2:
@@ -143,6 +154,9 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 			message["reason"] = CoopLobbyWire.read_text(reader, 2, 65535)
 		CARD:
 			message["id"] = CoopLobbyWire.read_byte(reader)
+			message["card"] = CoopLobbyWire.read_blob(reader)
+		RENEW:
+			message["ship"] = CoopLobbyWire.read_text(reader, 4, MAX_SHIP_BYTES)
 			message["card"] = CoopLobbyWire.read_blob(reader)
 		POSE:
 			CoopLobbyPoseMessages.read(reader, message)

@@ -14,6 +14,7 @@ extends RefCounted
 ##             `HELD` they still hold it now that both have. From the host: who has
 ##             approved it, `OWN` being the client, or `AGREED` for a list that is done
 ##     CLOSE   reason u8 (`CoopLobbyDeal`). From a client: they want it closed
+##     WORD    one headset to the other about their saves (`CoopLobbyDealPost`, #3336)
 ##
 ## Each side counts its own changes, so the two counts name one list without asking
 ## the host: whoever approves names what they see. The host's own pilot speaks to
@@ -23,6 +24,7 @@ const OPEN: int = 0
 const SIDE: int = 1
 const MARK: int = 2
 const CLOSE: int = 3
+const WORD: int = 4
 
 const OWN: int = 1
 const OTHER: int = 2
@@ -38,13 +40,13 @@ const GAP_S: float = 0.1
 
 
 static func encode_open(number: int, other: int) -> PackedByteArray:
-	var bytes: PackedByteArray = _head(OPEN, number)
+	var bytes: PackedByteArray = head(OPEN, number)
 	bytes.append(other)
 	return bytes
 
 
 static func encode_side(number: int, id: int, change: int, side: CoopLobbyDealSide) -> PackedByteArray:
-	var bytes: PackedByteArray = _head(SIDE, number)
+	var bytes: PackedByteArray = head(SIDE, number)
 	bytes.append(id)
 	CoopLobbyWire.put_u32(bytes, change)
 	side.put(bytes)
@@ -52,7 +54,7 @@ static func encode_side(number: int, id: int, change: int, side: CoopLobbyDealSi
 
 
 static func encode_mark(number: int, own_change: int, other_change: int, marks: int) -> PackedByteArray:
-	var bytes: PackedByteArray = _head(MARK, number)
+	var bytes: PackedByteArray = head(MARK, number)
 	CoopLobbyWire.put_u32(bytes, own_change)
 	CoopLobbyWire.put_u32(bytes, other_change)
 	bytes.append(marks)
@@ -60,7 +62,7 @@ static func encode_mark(number: int, own_change: int, other_change: int, marks: 
 
 
 static func encode_close(number: int, reason: int) -> PackedByteArray:
-	var bytes: PackedByteArray = _head(CLOSE, number)
+	var bytes: PackedByteArray = head(CLOSE, number)
 	bytes.append(reason)
 	return bytes
 
@@ -83,6 +85,8 @@ static func read(reader: Dictionary, message: Dictionary) -> void:
 			message["marks"] = CoopLobbyWire.read_byte(reader)
 		CLOSE:
 			message["reason"] = CoopLobbyWire.read_byte(reader)
+		WORD:
+			CoopLobbyDealPost.read(reader, message)
 		_:
 			reader["error"] = "a deal message that does %d" % message["what"]
 
@@ -92,7 +96,8 @@ static func gap_s(size: int) -> float:
 	return maxf(GAP_S, size / BYTES_PER_SECOND)
 
 
-static func _head(what: int, number: int) -> PackedByteArray:
+## The start of a DEAL that does `what` to list `number`.
+static func head(what: int, number: int) -> PackedByteArray:
 	var bytes: PackedByteArray = CoopLobbyWire.head(CoopLobbyMessages.DEAL)
 	bytes.append(what)
 	CoopLobbyWire.put_u32(bytes, number)

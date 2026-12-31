@@ -17,6 +17,9 @@ const REFUSED: int = 2
 ## moment are then less than half of what the room-code server passes from a host
 ## in a second (`RelayBudget`), and a dropped packet would end the room.
 const MAX_BYTES: int = 4096
+## Host: a renewed card is passed on no more often than this, the newest only, so
+## that no number of deals brings more than the above.
+const RENEW_GAP_S: float = 1.0
 
 ## Takes a card's bytes and returns why this headset cannot show it, or "".
 ## Without one every card of a good size is taken.
@@ -27,10 +30,18 @@ var _cards: Dictionary[int, PackedByteArray] = {}
 var _refusals: Dictionary[int, String] = {}
 ## Host: for each joiner's id, the ids of the cards they were sent.
 var _sent: Dictionary[int, Dictionary] = {}
+## Host: when each renewed card may be passed on.
+var _due_at: Dictionary[int, float] = {}
+var _now: float = 0.0
 
 
-## Keeps `card` as player `id`'s. Only their first one counts, so nobody can
-## have the host send cards round without end. One that is too large is kept as
+## Host: it is `now` seconds; only renewed cards wait for a time (ARC-1).
+func pass_time(now: float) -> void:
+	_now = now
+
+
+## Keeps `card` as player `id`'s. Only their first one counts, and `renew` takes a
+## later one, so nobody can have the host send cards round without end. One that is too large is kept as
 ## an empty one, which every headset it is passed on to refuses as well.
 func put(id: int, card: PackedByteArray) -> void:
 	if _cards.has(id):
@@ -46,6 +57,17 @@ func put(id: int, card: PackedByteArray) -> void:
 		reason = str(check.call(card))
 	if reason != "":
 		_refusals[id] = reason
+
+
+## Keeps `card` in place of the one player `id` had (#3336). On the host only for a
+## pilot whom `CoopLobbyRenewals` lets; a joiner takes what the host sends.
+func renew(id: int, card: PackedByteArray) -> void:
+	_cards.erase(id)
+	_refusals.erase(id)
+	put(id, card)
+	_due_at[id] = maxf(_now, _due_at.get(id, -INF) + RENEW_GAP_S)
+	for to: int in _sent:
+		_sent[to].erase(id)
 
 
 ## `WAITING`, `THERE` or `REFUSED` for player `id`'s card.
@@ -71,6 +93,7 @@ func keep_only(players: Array[CoopLobbyPlayer]) -> void:
 		if not players.any(func(player: CoopLobbyPlayer) -> bool: return player.id == id):
 			_cards.erase(id)
 			_refusals.erase(id)
+			_due_at.erase(id)
 
 
 ## Host: whose cards joiner `to` still has to be sent, each named only once.
@@ -79,7 +102,7 @@ func take_due(to: int) -> Array[int]:
 	var sent: Dictionary = _sent.get_or_add(to, {})
 	var due: Array[int] = []
 	for id: int in _cards:
-		if id != to and not sent.has(id):
+		if id != to and not sent.has(id) and _now >= _due_at.get(id, -INF):
 			sent[id] = true
 			due.append(id)
 	return due

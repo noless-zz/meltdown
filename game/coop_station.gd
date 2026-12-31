@@ -73,6 +73,7 @@ var ended_words: String = CoopStationRows.ENDED_EARLY
 var microphone: CoopStationMicrophone = CoopStationMicrophone.new()
 ## This pilot's base card for the lobby, and the others' (#3292).
 var cards: CoopStationCards = CoopStationCards.new()
+var deals: CoopStationDeals = CoopStationDeals.new()  # Agreed lists, carried out (#3336).
 ## Set when the network changed what the station shows (`poll`); the caller
 ## redraws and clears it. A press is drawn by the press itself.
 var changed: bool = false

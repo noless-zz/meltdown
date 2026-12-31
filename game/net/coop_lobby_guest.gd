@@ -105,6 +105,14 @@ func offer_card(card: PackedByteArray, check: Callable = Callable()) -> void:
 	card_offered = true
 
 
+## This pilot's ship and card as a deal left them (#3336). The host decides whether it
+## takes them (`CoopLobbyRenewals`); not after the launch.
+func renew(ship: String, card: PackedByteArray) -> void:
+	if is_in() and lobby.launched == null and _host != null and _host.is_active():
+		lobby.cards.renew(lobby.my_id, card)
+		_host.send(0, CoopLobbyMessages.encode_renew(ship, lobby.cards.bytes_of(lobby.my_id)), ENetPacketPeer.FLAG_RELIABLE)
+
+
 func stop() -> void:
 	if _connection == null:
 		return

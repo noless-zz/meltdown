@@ -4,7 +4,8 @@ extends RefCounted
 ## The host's side of the lists that pairs of pilots build at a transfer terminal
 ## (#3335, COOP-8, MP-1, MP-11): who has one with whom, both sides, and who has
 ## approved. It opens and closes them, passes each side on to the other pilot and
-## decides when a list is agreed (`CoopLobbyDealDesk` says how).
+## decides when a list is agreed (`CoopLobbyDealDesk` says how). It also passes on what
+## two headsets say about their saves (`CoopLobbyDealPost`, #3336), and reads none of it.
 ##
 ## It trusts nothing a pilot sends. What names another list, another's side or a list
 ## that has changed since is dropped, and that costs nobody their place. Reads no
@@ -13,17 +14,24 @@ extends RefCounted
 ## A pilot who asks for lists faster than this is told `BUSY`, so nobody can have
 ## one opened and closed before another pilot without end.
 const ASK_GAP_S: float = 0.5
+## The most words a pilot can have passed on in a second. A deal takes three and
+## meeting a full lobby nine.
+const WORDS_PER_SECOND: int = 40
 
 ## Messages that counted for nothing: late, or not the sender's to send.
 var dropped: int = 0
 ## `[player id, bytes]` to send, in order; `run` empties it.
 var outbox: Array[Array] = []
+## Who may hand in a new ship and card (#3336).
+var renewals: CoopLobbyRenewals = CoopLobbyRenewals.new()
 
 var _deals: Array[_Deal] = []
 var _next_number: int = 1
 var _now: float = 0.0
 ## Player id to when they last asked for a list.
 var _asked_at: Dictionary[int, float] = {}
+## Player id to when their second of words began, and how many it has.
+var _said: Dictionary[int, Vector2] = {}
 
 
 ## One list. Of each pair, the first is of `pilots[0]` and the second of `pilots[1]`.
@@ -75,6 +83,9 @@ func hear(lobby: CoopLobby, id: int, message: Dictionary) -> void:
 	if message["what"] == CoopLobbyDealMessages.OPEN:
 		_open(lobby, id, message["id"])
 		return
+	if message["what"] == CoopLobbyDealMessages.WORD:
+		_pass_word(lobby, id, message)
+		return
 	var deal: _Deal = _of(id)
 	if deal == null or message["number"] != deal.number:
 		dropped += 1
@@ -121,6 +132,20 @@ func _open(lobby: CoopLobby, id: int, other: int) -> void:
 		outbox.append([deal.pilots[index], CoopLobbyDealMessages.encode_open(deal.number, deal.pilots[1 - index])])
 
 
+## Not after the launch: no deal goes on in a flight, and it is a cut like any other.
+func _pass_word(lobby: CoopLobby, id: int, message: Dictionary) -> void:
+	var said: Vector2 = _said.get(id, Vector2(-INF, 0.0))
+	if _now - said.x >= 1.0:
+		said = Vector2(_now, 0.0)
+	said.y += 1.0
+	_said[id] = said
+	var to: int = message["id"]
+	if to == id or lobby.find(to) == null or lobby.launched != null or said.y > WORDS_PER_SECOND:
+		dropped += 1
+		return
+	outbox.append([to, CoopLobbyDealPost.encode_again(message, id)])
+
+
 ## An approval, or the word that a headset still holds the list both approved.
 func _hear_mark(deal: _Deal, index: int, message: Dictionary) -> void:
 	if message["own_change"] != deal.changes[index] or message["other_change"] != deal.changes[1 - index] \
@@ -134,6 +159,7 @@ func _hear_mark(deal: _Deal, index: int, message: Dictionary) -> void:
 		if deal.held == [true, true]:
 			_deals.erase(deal)
 			for to: int in 2:
+				renewals.grant(deal.pilots[to], CoopLobbyRenewals.PER_LIST)
 				outbox.append([deal.pilots[to], CoopLobbyDealMessages.encode_mark(deal.number, deal.changes[to],
 					deal.changes[1 - to], CoopLobbyDealMessages.AGREED)])
 	else:
