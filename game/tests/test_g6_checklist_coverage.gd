@@ -7,6 +7,7 @@ extends RefCounted
 const NameCheck := preload("res://tests/name_check.gd")
 const PATH: String = "res://data/checklists/g6.json"
 const OpenChecks := preload("res://tests/g6_open_checks.gd")
+const Fit := preload("res://tests/checklist_fit.gd")
 const ReturnTest := preload("res://tests/test_return_to_base.gd")
 
 ## Steps kept from the 30 Nov list (#1541) under their ids, so marks already
@@ -219,23 +220,8 @@ func test_the_lost_screens_menu_is_asked_as_the_game_shows_it() -> String:
 	return ""
 
 
-## The words area has room for `text_lines` lines: the heading, what to do, what
-## to look for, the mark and the tally. Anything longer runs into the buttons.
 func test_every_step_fits_the_boards_words_area() -> String:
-	var board: ChecklistBoard = ChecklistBoard.new()
-	var font: Font = ThemeDB.fallback_font
-	var page: ChecklistPageModel = ChecklistPageModel.new(ChecklistSession.new(_g6()))
-	var problem: String = "" if board.spec.error == "" else board.spec.error
-	for index: int in page.session.checklist.steps.size():
-		page.show_step(index)
-		var tall: float = font.get_multiline_string_size("\n".join(page.page_lines(false)), HORIZONTAL_ALIGNMENT_LEFT,
-			board.text_label.width, board.spec.text_font).y
-		var lines: int = roundi(tall / font.get_height(board.spec.text_font))
-		if lines > board.spec.text_lines and problem == "":
-			problem = "step %s takes %d lines on the board, room for %d" % [page.current_step().id, lines,
-				board.spec.text_lines]
-	board.free()
-	return problem
+	return Fit.problem(_g6())
 
 
 func test_no_step_names_the_original_games() -> String:

@@ -1,63 +1,21 @@
 extends RefCounted
 
-## The G5 checklist holds the owner's co-op headset session (#2389, gate #2312;
-## DEV-6, ARC-4). `M5_CHECKS` is every headset check the M5 issues and their
-## merged pull requests asked for, by source, mapped to the step that covers it
-## or to "dropped: <reason>". The M5 issues whose pull requests said no check
-## was needed are listed too, so `M5_ISSUES` is covered in full. The same table
-## is on gate #2312.
+## The G5 checklist holds the owner's co-op headset session (#2389, #3300, gate
+## #2312; DEV-6, DEV-7, ARC-4): every check in `g5_open_checks.gd` has a step or a
+## reason, every step answers one, and the list can be done in an evening. That its
+## steps say what the game says is `test_g5_checklist_words.gd`'s.
 
 const NameCheck := preload("res://tests/name_check.gd")
+const OpenChecks := preload("res://tests/g5_open_checks.gd")
+const Fit := preload("res://tests/checklist_fit.gd")
 const PATH: String = "res://data/checklists/g5.json"
 const G6_PATH: String = "res://data/checklists/g6.json"
-const DROPPED: String = "dropped: "
-
-## Every issue of milestone M5 but the gate and this checklist.
-const M5_ISSUES: Array[int] = [2286, 2287, 2288, 2289, 2290, 2291, 2292, 2293, 2294, 2295, 2296, 2297,
-	2298, 2299, 2300, 2301, 2302, 2303, 2304, 2305, 2306, 2307, 2308, 2309, 2310, 2311, 2350]
-
-const M5_CHECKS: Dictionary[String, String] = {
-	"#2297 / #2381: the station reads at a glance": "station_reads",
-	"#2297 / #2381: the letter pad is easy to hit, its rows easy to reach": "letter_pad",
-	"#2702: the room code is colours with symbols on the pad and in the lobby, with a tile for each slot (guns, ready, link)": "code_join",
-	"#2296 / #2327: lobby with players, ready marks and one launch": "lobby_ready",
-	"#2382: two headsets on one Wi-Fi: one hosts, the other lists it, joins, marks ready": "local_join",
-	"#2293 / #2322: the Quest hears hosts on the local network (multicast lock open question)":
-		"local_join",
-	"#2388: a player on another network types the code, gets in, both fly and hear each other": "code_join",
-	"#2294 / #2319: the server hands out a code and finds the room by it": "code_join",
-	"#2295 / #2342: the relay carries the game when headsets cannot reach each other": "code_join",
-	"#2292 / #2317: the dedicated server (the room server on the VM) hosts the room": "code_join",
-	"#2385: the G5 two-headset session is the real check of flying from the base": "launch_together",
-	"#2306 / #2343: other ships move smoothly at 150 ms, heads turn the right way": "other_ships",
-	"#2305 / #2341: head directions reach the others (seen once #2306 draws them)": "other_ships",
-	"#2742 / #2922: other ships' engines and wall hits sound from their ships, fading with distance": "other_ships",
-	"#2291 / #2337: the feel of prediction in the headset": "own_ship_feel",
-	"#2307 / #2335: each player keeps their own preset, judged in the G5 session": "own_comfort",
-	"#2361: both grips talk, the microphone is asked for once, the ship does not roll or lift": "voice_mic",
-	"#2309 / #2338 / #2340: the Opus voice codec runs on the Quest": "voice_mic",
-	"#2310 / #2346 / #2353 / #2361: voices clear and from the right ship": "voice_heard",
-	"#2310: a per-player mute": "voice_mute",
-	"#2289 / #2320: a run is won when one ship escapes": "level_end",
-	"#2302 / #2331: crew and unlocks saved to every player's profile": "level_end",
-	"#2299 / #2332: salvage comes from one pool, banked by every pilot": "level_end",
-	"#2387: the level end banks each pilot's share and opens the base": "level_end",
-	"#2304 / #2347 / #2387: host lost: pilots home with the reason, nothing banked": "host_lost",
-	"#2287 / #2350 / #2352: the hosting run shows the host under 370 kbps": "device_run_m5",
-	"#2311 / #2348: m5 suite, a hosting headset meets PRF-9": "device_run_m5",
-	"#2306 / #2356: the m5 screenshots show three other ships with crew marks": "device_run_m5",
-	"#2392: the m5 coop_pods screenshots show the pod and the repair ring": "device_run_m5",
-	"#2286 / #2323 / #2348: the 30-minute soak at 150 ms and 2% loss": "coop_soak",
-	"#2312: two headsets at home plus one remote finish a run with voice": "gate_run",
-	"#2288 / #2318: robots scale with players": DROPPED + "the pull request found nothing to check",
-	"#2290 / #2326: rollback": DROPPED + "nothing in the game uses it yet (the pull request)",
-	"#2298 / #2329 / #2391 / #2413: the shaft is picked, the run goes on deeper": "level_end",
-	"#2700 / #2887: any player may pick the shaft, the first pick counts on every headset": "level_end",
-	"#2300 / #2333 / #2392: a destroyed ship leaves a pod to tow, easy to find": "escape_pod",
-	"#2301 / #2334 / #2392: a towed pod is restored at the repair point, towing feels clear": "escape_pod",
-	"#2303 / #2339 / #2393: rejoin within five minutes, easy to find": "rejoin",
-	"#2308 / #2336 / #2394: the headset-off overlay is calm, the others see who is away": "headset_off",
-}
+## One evening's worth (#3300).
+const MOST_STEPS: int = 30
+## The ids the owner's marks are kept under since 14 Dec: none may be renamed or go.
+const KEPT: Array[String] = ["station_reads", "letter_pad", "lobby_ready", "local_join", "code_join",
+	"launch_together", "other_ships", "own_ship_feel", "own_comfort", "escape_pod", "voice_mic", "voice_heard",
+	"voice_mute", "level_end", "host_lost", "headset_off", "rejoin", "device_run_m5", "coop_soak", "gate_run"]
 
 
 static func _g5() -> Checklist:
@@ -78,37 +36,58 @@ func test_the_g5_checklist_loads_and_every_step_says_what_to_do_and_see() -> Str
 
 func test_every_m5_check_maps_to_a_step_or_a_reason() -> String:
 	var g5: Checklist = _g5()
-	for source: String in M5_CHECKS:
-		var target: String = M5_CHECKS[source]
-		if target.begins_with(DROPPED):
-			if target.length() <= DROPPED.length() + 3:
-				return "%s is dropped with no reason" % source
-		elif g5.step(target) == null:
-			return "%s maps to %s, which g5.json lacks" % [source, target]
+	for table: Dictionary[String, String] in [OpenChecks.M5_CHECKS, OpenChecks.PULL_CHECKS]:
+		for source: String in table:
+			var target: String = table[source]
+			if target.begins_with(OpenChecks.DROPPED):
+				if target.length() <= OpenChecks.DROPPED.length() + 3:
+					return "%s is dropped with no reason" % source
+			elif g5.step(target) == null:
+				return "%s maps to %s, which g5.json lacks" % [source, target]
 	return ""
 
 
 func test_every_m5_issue_is_a_source() -> String:
-	var sources: String = " ".join(M5_CHECKS.keys())
-	for issue: int in M5_ISSUES:
+	var sources: String = " ".join(OpenChecks.M5_CHECKS.keys())
+	for issue: int in OpenChecks.M5_ISSUES:
 		if not sources.contains("#%d" % issue):
 			return "M5 issue #%d has no line in the coverage table" % issue
 	return ""
 
 
+func test_no_pull_request_both_asks_for_a_check_and_for_none() -> String:
+	var sources: String = " ".join(OpenChecks.PULL_CHECKS.keys())
+	for pull: int in OpenChecks.PULLS_WITHOUT_A_CHECK:
+		if sources.contains("#%d" % pull):
+			return "#%d is listed with a check and without one" % pull
+	return ""
+
+
 func test_every_step_answers_an_m5_check() -> String:
 	var mapped: Array[String] = []
-	mapped.assign(M5_CHECKS.values())
+	mapped.assign(OpenChecks.M5_CHECKS.values() + OpenChecks.PULL_CHECKS.values())
 	for step: ChecklistStep in _g5().steps:
 		if not mapped.has(step.id):
 			return "step %s answers no M5 check" % step.id
 	return ""
 
 
+func test_no_id_was_renamed_and_one_evening_is_enough() -> String:
+	var g5: Checklist = _g5()
+	for id: String in KEPT:
+		if g5.step(id) == null:
+			return "step %s is gone, and the marks given to it" % id
+	return "" if g5.steps.size() <= MOST_STEPS else "%d steps, want %d at most" % [g5.steps.size(), MOST_STEPS]
+
+
+func test_every_step_fits_the_boards_words_area() -> String:
+	return Fit.problem(_g5())
+
+
 func test_the_owners_run_is_its_own_last_part() -> String:
 	var g5: Checklist = _g5()
-	var want: Array[String] = ["Base and lobby", "Joining", "Flying together", "Voice", "Ending a level", "Dropping out",
-		"Device runs", "The gate run"]
+	var want: Array[String] = ["Base and lobby", "Joining", "First game", "Between levels", "Later levels",
+		"Second game", "Device runs", "The gate run"]
 	if g5.parts != want:
 		return "parts %s" % [g5.parts]
 	var last: ChecklistStep = g5.steps[-1]
