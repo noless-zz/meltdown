@@ -30,7 +30,7 @@ func test_the_runner_passes_the_step_with_the_pilot_home_again() -> String:
 		problem = "exit %d: %s" % [runner.exit_code, "\n".join(runner.messages)]
 	else:
 		var measured: Dictionary = runner.reports[0].steps[0]["measurements"]
-		for view: String in ["hatch", "there", "home"]:
+		for view: String in ["hatch", "there", "pilots", "home"]:
 			if problem == "" and not str(measured.get("screenshot_%s" % view, "")).begins_with("skipped"):
 				problem = "a headless run saved a picture: %s" % measured
 		if problem == "" and (main.get("hub") as HubWiring).is_open():

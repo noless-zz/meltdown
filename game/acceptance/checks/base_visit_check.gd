@@ -23,8 +23,9 @@ extends RefCounted
 ## so it is the step's last check.
 ##
 ## Pictures: `<step id>_hatch.png` of the open hatch, `_there.png` as the pilot
-## comes to the teammate's base and `_home.png` as he reads why he is home. A
-## headless display skips them. Until the launch the profile and fitting stay.
+## comes to the teammate's base, `_pilots.png` with the teammate before him there
+## (#3298) and `_home.png` as he reads why he is home. A headless display skips them.
+## Until the launch the profile and fitting stay.
 
 const CHECK: String = "base_visit"
 const PROFILE_FILE: String = "user://meltdown_acceptance_base_visit_profile.json"
@@ -55,7 +56,9 @@ static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: Accep
 	var steps: Array[Callable] = [_host.bind(base), _join.bind(base, guest)]
 	steps.append_array(_shown_and_taken(base, step.id, "hatch", _hop_to_the_hatch.bind(base, guest)))
 	steps.append_array(_shown_and_taken(base, step.id, "there", _visit.bind(base, guest)))
-	steps.append_array([_go_home.bind(base, guest), _visit_walking.bind(base, guest), _ready.bind(base, guest)] as Array[Callable])
+	steps.append_array(_shown_and_taken(base, step.id, "pilots", AcceptanceBasePilots.meet.bind(base, guest)))
+	steps.append_array([_go_home.bind(base, guest), AcceptanceBasePilots.parted.bind(base)] as Array[Callable])
+	steps.append_array([_visit_walking.bind(base, guest), _ready.bind(base, guest)] as Array[Callable])
 	steps.append_array(_shown_and_taken(base, step.id, "home", _left_alone.bind(base, guest)))
 	steps.append_array([_judge_home.bind(base), _join_again.bind(base, guest), _launch_from_there.bind(base, guest)] as Array[Callable])
 	base.run(frames, steps)
@@ -104,7 +107,7 @@ static func _hop_to_the_hatch(base: AcceptanceDrawnBase, guest: CoopLobbyGuest) 
 	for hop: int in hub.stations.ids.size():
 		if hub.stations.chosen_id() == HubDock.STATION:
 			return ""
-		guest.poll()
+		AcceptanceBasePilots.poll(base, guest)
 		var problem: String = HOPS._hop_right(base.runner.main, hub)
 		if problem != "":
 			return problem
@@ -212,7 +215,7 @@ static func _launch_from_there(base: AcceptanceDrawnBase, guest: CoopLobbyGuest)
 ## flies until the way is over.
 static func _through(base: AcceptanceDrawnBase, guest: CoopLobbyGuest, action: String) -> String:
 	var hub: HubWiring = base.hub
-	guest.poll()
+	AcceptanceBasePilots.poll(base, guest)
 	if not AcceptanceBaseWalk.choose_station(base.runner.main, hub, HubDock.STATION):
 		return "the hatch was not taken into use"
 	var facing: float = (-hub.room.pilot_eye.basis.z).dot(-hub.hop.places.eye(hub.hop.at).basis.z)
@@ -231,7 +234,7 @@ static func _watch_the_way(base: AcceptanceDrawnBase, guest: CoopLobbyGuest, gon
 	var seen: Transform3D = hub.room.transform
 	var text: HubText = hub.text
 	for frame: int in FRAMES_MAX:
-		guest.poll()
+		AcceptanceBasePilots.poll(base, guest)
 		AcceptanceBaseWalk._frame(base.runner.main, {}, Vector2.ZERO)
 		var cover: float = ROOM_CHECK.room_fade(hub.launching)
 		if (hub.text != text or not hub.room.transform.is_equal_approx(seen)) and cover < 1.0:
@@ -247,7 +250,7 @@ static func _watch_the_way(base: AcceptanceDrawnBase, guest: CoopLobbyGuest, gon
 
 static func _fly(base: AcceptanceDrawnBase, guest: CoopLobbyGuest, done: Callable) -> bool:
 	for frame: int in FRAMES_MAX:
-		guest.poll()
+		AcceptanceBasePilots.poll(base, guest)
 		AcceptanceBaseWalk._frame(base.runner.main, {}, Vector2.ZERO)
 		if done.call():
 			AcceptanceBaseWalk._frame(base.runner.main, {}, Vector2.ZERO)
