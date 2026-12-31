@@ -20,6 +20,8 @@ var locked: bool = false
 var stop_before_rename: bool = false
 ## Draws the story seed of a profile that has none (#3003); tests hand in their own.
 var draw_seed: Callable = StorySeed.draw
+## The same for the pilot's lasting number (#3334).
+var draw_number: Callable = StorySeed.draw
 
 
 func _init(profile_path: String = DEFAULT_PATH) -> void:
@@ -34,14 +36,19 @@ func temp_path() -> String:
 ## message; a file from a newer build also locks the store against saving. A
 ## temporary file left by a killed save is ignored: the profile it was replacing
 ## is still whole. A crew saved before ranks existed gets them here, once (#2592),
-## and a profile without a story seed gets one (#3003). An existing file is then
-## written at once, because another load would draw another seed.
+## and a profile without a story seed (#3003) or a lasting number (#3334) gets one.
+## The file is then written at once, because another load would draw others; only one
+## that could not be read is left as it is.
 func load_profile() -> Profile:
 	message = ""
 	locked = false
 	if not FileAccess.file_exists(path):
+		# On disk at once: a teammate's save may know this pilot by the number before
+		# anything else here is worth a save.
+		var first: Profile = _new_profile()
+		_keep_drawn(first)
 		message = "no profile at %s yet; starting with an empty one" % path
-		return _new_profile()
+		return first
 	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		message = "cannot open %s (%s); starting with an empty profile" % [
@@ -63,27 +70,38 @@ func load_profile() -> Profile:
 		# Not in `message`: the profile itself was read well and may be saved.
 		if problem != "":
 			print("Meltdown: the saved crew got no ranks: %s" % problem)
-	if read.story_seed == StorySeed.NONE:
-		read.story_seed = draw_seed.call()
-		_keep_seed(read)
+	if _draw_missing(read):
+		_keep_drawn(read)
 	return read
 
 
 func _new_profile() -> Profile:
 	var profile: Profile = Profile.new()
-	profile.story_seed = draw_seed.call()
+	_draw_missing(profile)
 	return profile
 
 
-## Writes the seed just drawn for `read` to its file. A profile shipped with the
-## game is only ever read, and a crew that got no ranks waits for its seed too
+## Draws what `profile` keeps for good and does not have yet; true if anything.
+func _draw_missing(profile: Profile) -> bool:
+	var drawn: bool = false
+	if profile.story_seed == StorySeed.NONE:
+		profile.story_seed = draw_seed.call()
+		drawn = true
+	if profile.lasting_number == StorySeed.NONE:
+		profile.lasting_number = draw_number.call()
+		drawn = true
+	return drawn
+
+
+## Writes what was just drawn for `read` to its file. A profile shipped with the
+## game is only ever read, and a crew that got no ranks waits for these too
 ## (see `Profile.to_json`).
-func _keep_seed(read: Profile) -> void:
+func _keep_drawn(read: Profile) -> void:
 	if path.begins_with("res://") or CrewRankSpread.needed(read):
 		return
 	if not save(read):
 		# Not in `message`, for the same reason as above.
-		print("Meltdown: the story seed was not saved: %s" % message)
+		print("Meltdown: the story seed and the lasting number were not saved: %s" % message)
 		message = ""
 
 

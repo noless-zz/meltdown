@@ -73,6 +73,7 @@ static func _solo(base_opens: bool, escaped: bool) -> Array:
 	_clean()
 	var store: CountingStore = CountingStore.new(PATH)
 	store.draw_seed = func() -> int: return TEAM_SEED  # The same miners' stories in every profile.
+	store.draw_number = store.draw_seed
 	var level_start: LevelStart = LevelStart.new()
 	level_start.run = RunWiring.new(OWN_SEED, store, func() -> int: return NEXT_SEED)
 	var run: RunWiring = level_start.run

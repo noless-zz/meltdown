@@ -90,7 +90,7 @@ func test_an_unreadable_seed_is_replaced_and_nothing_else_is_lost() -> String:
 
 func test_a_good_seed_is_left_alone_and_nothing_is_written() -> String:
 	for good: int in [StorySeed.MIN, 77, StorySeed.MAX]:
-		var text: String = OLD % (", \"story_seed\": %d" % good)
+		var text: String = OLD % (", \"story_seed\": %d, \"lasting_number\": 5" % good)
 		var profile: Profile = _store(text).load_profile()
 		if profile.story_seed != good or _drawn != 0 or FileAccess.get_file_as_string(PATH) != text:
 			return _done("%d became %d after %d draws" % [good, profile.story_seed, _drawn])

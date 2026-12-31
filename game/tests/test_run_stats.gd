@@ -26,6 +26,7 @@ class CountingStore extends ProfileStore:
 
 func _scratch() -> CountingStore:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROFILE_PATH))
+	ProfileStore.new(PROFILE_PATH).load_profile()  # A new pilot's first load is a write too (#3334).
 	return CountingStore.new(PROFILE_PATH)
 
 
@@ -114,6 +115,7 @@ func test_an_escape_into_a_shaft_choice_is_recorded_once() -> String:
 
 func test_a_single_level_records_nothing() -> String:
 	var store: CountingStore = _scratch()
+	_cleanup()  # No profile at all, so that any write shows.
 	var level_start: LevelStart = LevelStart.new()
 	var picked: RunWiring = level_start.choose("res://data/levels/test_level.json", store)
 	var seeded: RunWiring = level_start.choose(LevelSwitch.SEED_PREFIX + "42", store)
