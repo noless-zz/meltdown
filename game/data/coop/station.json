@@ -62,18 +62,21 @@
 	"link_host": "Host",
 	"link_good": "Good link",
 	"link_slow": "Slow link",
+	"at_home": "at home",
+	"at_base_of": "at {name}'s",
+	"at_your_base": "at your base",
 	"tiles": {
 		"swatch_height_m": 0.026,
 		"swatch_font_size": 24,
-		"slot_height_m": 0.07,
-		"slot_font_size": 20,
+		"slot_height_m": 0.076,
+		"slot_font_size": 18,
 		"rule_height_m": 0.02,
 		"rule_font_size": 20,
 		"stacked_font_size": 16,
 		"code_columns": 8,
 		"rule_columns": 4,
 		"gap_m": 0.004,
-		"bottom_m": -0.1,
+		"bottom_m": -0.106,
 		"key_columns": 8
 	}
 }
