@@ -16,6 +16,11 @@ var crew_roles: Array[String] = []
 var crew_ranks: Array[int] = []
 ## What the miners' stories are given out from (`CrewStories`).
 var story_seed: int = StorySeed.NONE
+## The stories of miners from another base, by index in `crew_roles` (#3333).
+var brought: Dictionary[int, String] = {}
+## The places of miners who went to another pilot (`CrewPlaces`); they are not in
+## the crew, but the others' stories depend on them.
+var empty_places: Array[Dictionary] = []
 ## Upgrade id in every slot, "" where the ship file's own choice stays.
 var fitting: Fitting = Fitting.new()
 ## The Logbook's numbers.
@@ -26,8 +31,9 @@ var error: String = ""
 
 ## The card of the base `profile` and `fitting` make. A miner whose role `roles`
 ## does not know refuses it: leaving them out would change the stories of
-## everyone after them. A rank over the highest of `ranks` (the shipped file's
-## when null) counts as the highest, as it does at home.
+## everyone after them. The same goes for one who left. A rank over the highest
+## of `ranks` (the shipped file's when null) counts as the highest, as it does at
+## home.
 static func of(profile: Profile, fitted: Fitting, roles: CrewRoles, ranks: CrewRanks = null) -> BaseCard:
 	if profile == null or fitted == null:
 		return failed("no profile or no fitting to show")
@@ -35,6 +41,11 @@ static func of(profile: Profile, fitted: Fitting, roles: CrewRoles, ranks: CrewR
 	if roles == null or roles.error != "" or known.error != "":
 		return failed("no crew roles or ranks to read the crew with")
 	var crew_error: String = CrewRoster.check(profile, roles)
+	if crew_error == "":
+		crew_error = CrewPlaces.problem(profile.empty_places, CrewRoster.own_roles_of(profile).size())
+	for gone: Dictionary in profile.empty_places:
+		if crew_error == "" and not roles.has_role(gone[CrewPlaces.ROLE]):
+			crew_error = "an empty place has unknown role \"%s\"" % gone[CrewPlaces.ROLE]
 	if crew_error != "":
 		return failed(crew_error)
 	var card: BaseCard = BaseCard.new()
@@ -42,6 +53,8 @@ static func of(profile: Profile, fitted: Fitting, roles: CrewRoles, ranks: CrewR
 	for rank: int in CrewRoster.ranks_of(profile):
 		card.crew_ranks.append(mini(rank, known.count()))
 	card.story_seed = profile.story_seed
+	card.brought = CrewRoster.brought_of(profile)
+	card.empty_places = CrewPlaces.read(profile.empty_places)
 	for slot: String in FittingSlots.filled(fitted):
 		FittingSlots.put(card.fitting, slot, FittingSlots.get_id(fitted, slot))
 	card.stats = ProfileStats.from_dict(profile.stats.to_dict())
@@ -56,10 +69,11 @@ static func failed(reason: String) -> BaseCard:
 
 ## Each miner's story in crew order, the ones the pilot sees at home (CRW-5).
 func stories(from: CrewStories) -> Array[String]:
-	return from.of_roles(story_seed, crew_roles)
+	return from.of_roles(story_seed, crew_roles, brought, empty_places)
 
 
 func equals(other: BaseCard) -> bool:
 	return other != null and error == other.error and crew_roles == other.crew_roles \
 		and crew_ranks == other.crew_ranks and story_seed == other.story_seed \
+		and brought == other.brought and empty_places == other.empty_places \
 		and fitting.to_json() == other.fitting.to_json() and stats.equals(other.stats)

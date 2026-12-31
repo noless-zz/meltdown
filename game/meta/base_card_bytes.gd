@@ -9,14 +9,24 @@ extends RefCounted
 ## - layout version (1 byte), story seed (4);
 ## - the Logbook's counters in `ProfileStats.KEYS` order (8 each);
 ## - how many slots hold something (1), each as slot name and upgrade id;
-## - how many kinds of miner there are (1), each as role id and rank (1);
+## - how many roles there are (1), each as its id;
+## - how many kinds of miner there are (1), each as the number of its role (1) and
+##   its rank (1);
+## - how many empty places (4), each as its number (4) and that of its role (1);
+## - how many different stories were brought along (1), each as a text;
+## - how many miners brought one (4), each as their index in the crew (4) and
+##   which story (1);
 ## - how many miners (4), each as the number of their kind (1).
-## A miner is one byte, so a crew of 1000 stays under 2 KB. Roles and slots go by
+## A miner is one byte, so a crew of 1000 stays under 2 KB. A role's name and a
+## story are there once, however many have it: a crew of 1000 with 20 of the
+## longest stories has to fit in `CoopLobbyCards.MAX_BYTES`. Roles and slots go by
 ## name, so a card never depends on the order of a data file.
 
 ## Raised with every change of the layout; another one is refused.
-const VERSION: int = 1
+## Version 2 added the empty places and the stories brought along (#3333).
+const VERSION: int = 2
 const KINDS_MAX: int = 255
+const STORIES_MAX: int = 255
 
 var _bytes: PackedByteArray
 var _at: int = 0
@@ -29,7 +39,7 @@ func _init(bytes: PackedByteArray) -> void:
 
 
 ## The bytes of `card`; empty for one with an error, or with more kinds of miner
-## than a byte counts.
+## or stories brought along than a byte counts.
 static func write(card: BaseCard) -> PackedByteArray:
 	var bytes: PackedByteArray = PackedByteArray()
 	if card.error != "":
@@ -44,19 +54,34 @@ static func write(card: BaseCard) -> PackedByteArray:
 	for slot: String in slots:
 		_put_text(bytes, slot)
 		_put_text(bytes, FittingSlots.get_id(card.fitting, slot))
+	var roles: Dictionary[String, int] = {}
 	var kinds: Dictionary[Array, int] = {}
 	var miners: PackedByteArray = PackedByteArray()
 	for i: int in card.crew_roles.size():
-		var kind: Array = [card.crew_roles[i], card.crew_ranks[i]]
+		var kind: Array = [roles.get_or_add(card.crew_roles[i], roles.size()), card.crew_ranks[i]]
 		if not kinds.has(kind):
 			if kinds.size() == KINDS_MAX:
 				return PackedByteArray()
 			kinds[kind] = kinds.size()
 		miners.append(kinds[kind])
+	var empty: PackedByteArray = PackedByteArray()
+	_put_number(empty, card.empty_places.size(), 4)
+	for gone: Dictionary in card.empty_places:
+		var role: int = roles.get_or_add(gone[CrewPlaces.ROLE], roles.size())
+		if role == KINDS_MAX:
+			return PackedByteArray()
+		_put_number(empty, gone[CrewPlaces.PLACE], 4)
+		empty.append(role)
+	bytes.append(roles.size())
+	for role: String in roles:
+		_put_text(bytes, role)
 	bytes.append(kinds.size())
 	for kind: Array in kinds:
-		_put_text(bytes, kind[0])
+		bytes.append(kind[0])
 		bytes.append(kind[1])
+	bytes.append_array(empty)
+	if not _put_stories(bytes, card.brought):
+		return PackedByteArray()
 	_put_number(bytes, miners.size(), 4)
 	bytes.append_array(miners)
 	return bytes
@@ -106,19 +131,26 @@ func _read_slots(card: BaseCard, tree: UpgradeTree) -> void:
 
 
 func _read_crew(card: BaseCard, roles: CrewRoles, ranks: CrewRanks) -> void:
+	var names: Array[String] = []
+	for _role: int in _number(1):
+		names.append(_text("role"))
+		if _error == "" and not roles.has_role(names[-1]):
+			_refuse("unknown role \"%s\"" % names[-1])
+		if _error != "":
+			return
 	var kind_roles: Array[String] = []
 	var kind_ranks: Array[int] = []
 	for _kind: int in _number(1):
-		var role: String = _text("role")
+		var role: String = _role_name(names)
 		var rank: int = _number(1)
 		if _error != "":
 			return
-		if not roles.has_role(role):
-			_refuse("unknown role \"%s\"" % role)
 		if rank > ranks.count():
 			_refuse("unknown rank %d of \"%s\", the highest is %d" % [rank, role, ranks.count()])
 		kind_roles.append(role)
 		kind_ranks.append(rank)
+	_read_empty_places(card, names)
+	_read_stories(card)
 	var miners: int = _number(4)
 	# The miners are the last of it, so this one check finds both too few and too many bytes.
 	if _error == "" and miners != _bytes.size() - _at:
@@ -132,6 +164,47 @@ func _read_crew(card: BaseCard, roles: CrewRoles, ranks: CrewRanks) -> void:
 			return
 		card.crew_roles.append(kind_roles[kind])
 		card.crew_ranks.append(kind_ranks[kind])
+	if not card.brought.is_empty() and card.brought.keys()[-1] >= miners:
+		_refuse("miner %d of %d brought a story" % [card.brought.keys()[-1] + 1, miners])
+	_refuse(CrewPlaces.problem(card.empty_places, miners - card.brought.size()))
+
+
+func _read_empty_places(card: BaseCard, names: Array[String]) -> void:
+	for _place: int in _number(4):
+		var place: int = _number(4)
+		var role: String = _role_name(names)
+		if _error != "":
+			return
+		card.empty_places.append(CrewPlaces.entry(place, role))
+
+
+## The next number of a role in `names`, as its name.
+func _role_name(names: Array[String]) -> String:
+	var role: int = _number(1)
+	if _error == "" and role >= names.size():
+		_refuse("it names role %d of %d" % [role + 1, names.size()])
+	return names[role] if _error == "" else ""
+
+
+func _read_stories(card: BaseCard) -> void:
+	var stories: Array[String] = []
+	for _story: int in _number(1):
+		stories.append(_text("story", true))
+		_refuse(CrewStories.unfit(stories[-1]))
+		if _error != "":
+			return
+	var last: int = -1
+	for _miner: int in _number(4):
+		var miner: int = _number(4)
+		var story: int = _number(1)
+		if _error == "" and miner <= last:
+			_refuse("the miners who brought a story are not in crew order")
+		if _error == "" and story >= stories.size():
+			_refuse("a miner brought story %d of %d" % [story + 1, stories.size()])
+		if _error != "":
+			return
+		last = miner
+		card.brought[miner] = stories[story]
 
 
 ## Whether `Fitting.check` lets `id` into `slot` on a ship with every slot.
@@ -158,20 +231,20 @@ func _number(size: int) -> int:
 
 
 ## The next text, which must be an id as the data files have them or a slot name.
-## `what` names it in the reason.
-func _text(what: String) -> String:
+## `what` names it in the reason. A `story` may have spaces, or be empty.
+func _text(what: String, story: bool = false) -> String:
 	var length: int = _number(1)
 	if _error != "" or not _has(length):
 		return ""
 	var text: String = ""
 	for i: int in range(_at, _at + length):
 		# Anything but plain ASCII would reach the screen and the log.
-		if _bytes[i] <= 32 or _bytes[i] >= 127:
+		if _bytes[i] < 32 or _bytes[i] >= 127 or (_bytes[i] == 32 and not story):
 			_refuse("a %s has a character %d" % [what, _bytes[i]])
 			return ""
 		text += char(_bytes[i])
 	_at += length
-	if text == "":
+	if text == "" and not story:
 		_refuse("a %s has no name" % what)
 	return text
 
@@ -180,6 +253,25 @@ func _has(size: int) -> bool:
 	if _at + size > _bytes.size():
 		_refuse("it ends early, after %d bytes" % _bytes.size())
 		return false
+	return true
+
+
+## False when there are more different stories than a byte counts.
+static func _put_stories(bytes: PackedByteArray, brought: Dictionary[int, String]) -> bool:
+	var stories: Dictionary[String, int] = {}
+	var miners: PackedByteArray = PackedByteArray()
+	_put_number(miners, brought.size(), 4)
+	for miner: int in brought:
+		if not stories.has(brought[miner]):
+			stories[brought[miner]] = stories.size()
+		_put_number(miners, miner, 4)
+		miners.append(mini(stories[brought[miner]], STORIES_MAX))
+	if stories.size() > STORIES_MAX:
+		return false
+	bytes.append(stories.size())
+	for story: String in stories:
+		_put_text(bytes, story)
+	bytes.append_array(miners)
 	return true
 
 

@@ -8,7 +8,9 @@ extends RefCounted
 ##
 ## A miner's story comes from the profile's `story_seed` and their place in the
 ## crew (#3003), so two pilots' first miners differ. Crew only ever joins at the
-## end, so a later rescue never changes an earlier story.
+## end, so a later rescue never changes an earlier story. Neither does a miner who
+## goes to another pilot: their place stays, empty (`CrewPlaces`, #3333). One who
+## came from another pilot brought their story and has no place here.
 
 const STORIES_FILE: String = "res://data/crew/stories.json"
 const FILE_KEYS: Array[String] = ["stories"]
@@ -62,7 +64,7 @@ static func parse_json(text: String, roles: CrewRoles) -> CrewStories:
 
 
 ## Each miner's story, in the order of `profile.crew`; "" for a miner no story
-## fits, and for everyone when the file was refused.
+## fits, and for all but those who brought one when the file was refused.
 ##
 ## A miner gets one of the stories told least by their role so far, so none
 ## comes twice in a role before all that fit it are used. Among those, one told
@@ -70,12 +72,45 @@ static func parse_json(text: String, roles: CrewRoles) -> CrewStories:
 func of_crew(profile: Profile) -> Array[String]:
 	if profile == null:
 		return []
-	return of_roles(profile.story_seed, CrewRoster.roles_of(profile))
+	return of_roles(profile.story_seed, CrewRoster.roles_of(profile), CrewRoster.brought_of(profile), profile.empty_places)
 
 
-## The same from only what decides a story: the profile's seed and each miner's
-## role in crew order, which is all a visitor's headset has (`BaseCard`, #3291).
-func of_roles(story_seed: int, roles: Array[String]) -> Array[String]:
+## The same from only what decides a story, which is all a visitor's headset has
+## (`BaseCard`, #3291): the profile's seed, each miner's role in crew order, the
+## stories brought along by place in that order, and the empty places.
+func of_roles(story_seed: int, roles: Array[String], brought: Dictionary[int, String],
+		empty_places: Array[Dictionary]) -> Array[String]:
+	var own: Array[String] = []
+	for i: int in roles.size():
+		if not brought.has(i):
+			own.append(roles[i])
+	var by_place: Array[String] = _by_place(story_seed, CrewPlaces.all_roles(own, empty_places))
+	var places: Array[int] = CrewPlaces.of_own(own.size(), empty_places)
+	var given: Array[String] = []
+	var next_own: int = 0
+	for i: int in roles.size():
+		if brought.has(i):
+			given.append(brought[i])
+		else:
+			given.append(by_place[places[next_own]])
+			next_own += 1
+	return given
+
+
+## Why `text` cannot be a story on a sign; "" when it can. Plain ASCII only, so
+## that a base card carries every story in as many bytes as it has characters.
+static func unfit(text: String) -> String:
+	if text.length() > TEXT_MAX_LENGTH:
+		return "has %d characters, at most %d fit" % [text.length(), TEXT_MAX_LENGTH]
+	for i: int in text.length():
+		if text.unicode_at(i) < 32 or text.unicode_at(i) > 126:
+			return "has a character %d, only plain ASCII fits" % text.unicode_at(i)
+	return ""
+
+
+## The story of each place, whether its miner, whose role is in `roles`, is still
+## there or not.
+func _by_place(story_seed: int, roles: Array[String]) -> Array[String]:
 	var given: Array[String] = []
 	var fitting: Dictionary[String, Array] = {}
 	var told_by_role: Dictionary[String, PackedInt32Array] = {}
@@ -146,8 +181,8 @@ func _add(entry: Variant, roles: CrewRoles) -> String:
 	var text: String = story[TEXT]
 	if text != text.strip_edges():
 		return "key \"%s\" starts or ends with a space" % TEXT
-	if text.length() > TEXT_MAX_LENGTH:
-		return "key \"%s\" has %d characters, at most %d fit" % [TEXT, text.length(), TEXT_MAX_LENGTH]
+	if unfit(text) != "":
+		return "key \"%s\" %s" % [TEXT, unfit(text)]
 	var sentences: int = sentences_in(text)
 	if sentences < SENTENCES_MIN or sentences > SENTENCES_MAX:
 		return "key \"%s\" has %d whole sentences, must be %d to %d" % [TEXT, sentences, SENTENCES_MIN, SENTENCES_MAX]

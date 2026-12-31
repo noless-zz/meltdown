@@ -31,8 +31,11 @@ static func profile_of(card: BaseCard) -> Profile:
 		var member: Dictionary = {Profile.CREW_ID: "%s%d" % [CrewRoster.ID_PREFIX, i + 1], Profile.CREW_ROLE: card.crew_roles[i]}
 		if card.crew_ranks[i] > 0:
 			member[Profile.CREW_RANK] = card.crew_ranks[i]
+		if card.brought.has(i):
+			member[Profile.CREW_STORY] = card.brought[i]
 		profile.crew.append(member)
 	profile.story_seed = card.story_seed
+	profile.empty_places = CrewPlaces.read(card.empty_places)
 	profile.stats = ProfileStats.from_dict(card.stats.to_dict())
 	return profile
 
