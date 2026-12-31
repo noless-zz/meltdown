@@ -4,7 +4,7 @@ extends RefCounted
 ## the flights of `bot_escape_sweep.gd --robots --debris`; a team's level has the
 ## robot count and hulls `coop.json` asks for, times the shaft's scale; the same
 ## team flies the same flight twice; a level counts as escaped when one ship is
-## out; and the options are checked.
+## out; and the options are checked. `test_bot_team_sweep_depth.gd` holds `--depth`.
 
 const TeamSweep := preload("res://tests/bot_team_sweep.gd")
 const EscapeSweep := preload("res://tests/bot_escape_sweep.gd")
@@ -120,8 +120,8 @@ func test_one_ship_out_is_a_level_escaped() -> String:
 	var missing: LevelResult = _result(5, "NO_LEVEL", 0, 0, 0, 0)
 	missing.reason = "no room"
 	flights.append(missing)
-	var line: String = TeamSweep.summary(flights, 3, 1.5)
-	var expected: String = 'MELTDOWN_BOT_TEAM {"ships":3,"shaft_scale":1.50,"levels":5,"not_flown":1,"reactors":2,"levels_escaped":2,"ships_escaped":4,"ships_lost":6,"ships_flying":2,"robots_per_level":7.00,"median_seconds":35.0}'
+	var line: String = TeamSweep.summary(flights, 3, 1.5, 7)
+	var expected: String = 'MELTDOWN_BOT_TEAM {"ships":3,"shaft_scale":1.50,"depth":7,"levels":5,"not_flown":1,"reactors":2,"levels_escaped":2,"ships_escaped":4,"ships_lost":6,"ships_flying":2,"robots_per_level":7.00,"median_seconds":35.0}'
 	if line != expected:
 		return "%s, expected %s" % [line, expected]
 	var lost: Array[String] = TeamSweep.lost_lines(flights)
