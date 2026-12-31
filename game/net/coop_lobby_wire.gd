@@ -52,6 +52,21 @@ static func read_byte(reader: Dictionary) -> int:
 	return bytes[int(reader["at"]) - 1]
 
 
+static func read_u32(reader: Dictionary) -> int:
+	var bytes: PackedByteArray = reader["bytes"]
+	var at: int = reader["at"]
+	if reader["error"] != "" or at + 4 > bytes.size():
+		reader["error"] = "it ends early"
+		return 0
+	reader["at"] = at + 4
+	return bytes.decode_u32(at)
+
+
+static func put_u32(bytes: PackedByteArray, value: int) -> void:
+	bytes.resize(bytes.size() + 4)
+	bytes.encode_u32(bytes.size() - 4, value)
+
+
 static func read_s64(reader: Dictionary) -> int:
 	var bytes: PackedByteArray = reader["bytes"]
 	var at: int = reader["at"]
@@ -74,6 +89,19 @@ static func read_text(reader: Dictionary, width: int, limit: int) -> String:
 		return ""
 	reader["at"] = at + width + size
 	return bytes.slice(at + width, at + width + size).get_string_from_utf8()
+
+
+## A text of plain ASCII after its length in one byte. Asked of the bytes, as the
+## engine logs an error for each text that is no UTF-8, and a sender could fill the log.
+static func read_ascii(reader: Dictionary, limit: int) -> String:
+	var bytes: PackedByteArray = reader["bytes"]
+	var at: int = int(reader["at"]) + 1
+	if reader["error"] == "" and at <= bytes.size():
+		for index: int in range(at, mini(at + bytes[at - 1], bytes.size())):
+			if bytes[index] < 32 or bytes[index] > 126:
+				reader["error"] = "a text with a character %d" % bytes[index]
+				return ""
+	return read_text(reader, 1, limit)
 
 
 static func read_blob(reader: Dictionary) -> PackedByteArray:
