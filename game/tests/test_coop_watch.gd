@@ -65,6 +65,8 @@ func _watch(judge: Callable) -> String:
 	var problem: String = watching.start()
 	if problem == "":
 		problem = judge.call(watching)
+	if problem == "":
+		problem = watching.seat.view_problem()  # On every way out of the room (#3256).
 	watching.stop()
 	return problem
 
@@ -234,11 +236,13 @@ func test_the_base_or_another_level_takes_it_away_at_once() -> String:
 			false, ShipState.TICK_DT)
 		if seat.watch.room.visible or seat.watch.fade.up() or seat.watch.picture.is_watching():
 			return "at the base the room is still there"
+		seat.judge_view()
 		if not watching.in_room():
 			return "the room never came again"
 		seat.destroyed.reset()
 		if seat.watch.room.visible or seat.destroyed.fade_alpha() > 0.0:
 			return "a reset of the end screens left the room"
+		seat.judge_view()
 		if not watching.in_room():
 			return "the room never came a third time"
 		seat.session = LocalSession.new(1)

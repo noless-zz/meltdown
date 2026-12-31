@@ -24,7 +24,11 @@ func _fly(lost: int) -> String:
 		var seat: CoopWatchSeat = CoopWatchSeat.new(flight.sessions[lost], flight.screens[lost])
 		problem = _with_a_pod(flight, seat)
 		if problem == "":
+			problem = seat.view_problem()  # The tow is a way out of the room too (#3256).
+		if problem == "":
 			problem = _without_one(flight, seat)
+		if problem == "":
+			problem = seat.wrong_view
 		seat.free_nodes()
 	flight.stop()
 	return problem
