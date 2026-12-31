@@ -1,5 +1,7 @@
 # 0020 M5 is shared between the Duet team and the Builder lanes
 
+*Replaced by decision record 0030 (#3300): since 29 December the scheduled Builders do all of M5.*
+
 Date: 2026-12-23. Decided by the owner in his chat session (about 16:25 Israel time), issue #2925.
 It takes effect when the pull request that adds this file merges. It replaces the part of
 record 0016 that gives all of M5 to the Duet team. The rest of 0016 holds.
