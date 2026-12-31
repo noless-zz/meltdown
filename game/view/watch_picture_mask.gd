@@ -7,9 +7,9 @@ extends RefCounted
 ##
 ## Hiding them would not do: a hidden node is gone from both views, and the
 ## marks set `visible` themselves every frame. Instead a kept-out node changes
-## the default render layer for `OUT_LAYER_BIT`. Every other camera draws that
-## layer as it draws the default one; the picture's camera leaves it out
-## (`PICTURE_MASK`). Lights are drawn by layer too, so the pilot's own headlight
+## the default render layer for `OUT_LAYER_BIT`. The pilot's camera draws both
+## in flight and neither in the control room (`WatchOwnView`); the picture's
+## camera leaves this one out (`PICTURE_MASK`). Lights are drawn by layer too, so the pilot's own headlight
 ## does not light the picture.
 
 const DEFAULT_LAYER_BIT: int = 1

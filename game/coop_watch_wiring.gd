@@ -16,12 +16,17 @@ extends RefCounted
 ## `DestroyedWiring` owns it, since its dark and the end screens' are one.
 ## Nothing of it is built before the first pilot is out, so never in solo.
 
+## The light on the hands, under the rig; not every cockpit has one.
+const COCKPIT_LAMP: String = "CockpitFrame/" + CockpitMaterials.LIGHT_NAME
+
 var rules: Dictionary = WatchRules.load_file()
 var fade: WatchFade = WatchFade.new(rules)
 var controls: WatchControls = WatchControls.new(rules)
 ## Null until the room is first needed.
 var room: WatchRoom = null
 var picture: WatchPicture = null
+## What the pilot's own eye draws while the room is whole (#3256).
+var own_view: WatchOwnView = WatchOwnView.new()
 ## The number of the ship watched; -1 for none.
 var watched: int = -1
 ## One of `WatchCameraLook.VIEWS`, kept from one ship to the next.
@@ -128,6 +133,10 @@ func _show(world: Node3D, session: LocalSession, ships_view: OtherShipsView, fly
 	if room == null:
 		room = WatchRoom.new(WatchRoomLook.load_file())
 		rig.add_child(room)
+		WatchOwnView.keep(room)
+		var away: Node = rig.get_node_or_null("Camera/" + AwayOverlay.NODE_NAME)
+		if away != null:
+			WatchOwnView.keep(away)  # Its words are read over the room too (PLT-7).
 		picture = WatchPicture.new()
 		world.add_child(picture)
 	var sim: Sim = session.hosted.client.sim
@@ -147,6 +156,8 @@ func _show(world: Node3D, session: LocalSession, ships_view: OtherShipsView, fly
 		_state = state_of(sim, watched, flying.size(), view)
 	room.transform = head_point
 	room.show_room(picture.texture(), _state, fade.room)
+	own_view.follow(rig.get_node_or_null("Camera") as Camera3D, fade.room >= 1.0,
+		rig.get_node_or_null(COCKPIT_LAMP) as Light3D)
 
 
 ## What the room's panel says of ship `ship` of the agreed `sim`.
@@ -165,6 +176,7 @@ static func state_of(sim: Sim, ship: int, ships_left: int, p_view: String) -> Wa
 
 ## Hides the room and gives the mine back to the pilot's own eye.
 func _put_away() -> void:
+	own_view.release()
 	if room != null and is_instance_valid(room) and room.visible:
 		room.show_room(null, _state, 0.0)
 	if picture != null and is_instance_valid(picture) and picture.is_watching():

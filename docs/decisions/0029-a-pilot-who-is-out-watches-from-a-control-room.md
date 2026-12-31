@@ -47,3 +47,9 @@ ahead they are therefore the other way round than for the watched pilot. The min
 `data/coop/watch.json`) quieter than in flight, so voices come first; music and the menu are as loud as ever. The
 watcher's own ship is silent. A teammate who is out too is heard close by, wherever they left the mine. This part is
 the Planner's addition and the number the Builder's guess, both the owner's to overrule.
+
+## Added for #3256 (2026-12-31): what the watcher's own view draws
+
+While the room is whole the pilot's own camera draws only what the base's camera would: the room, the hands, an open
+menu and the signs that are up everywhere (`WatchOwnView`). The mine is drawn for the picture on the screen alone. During
+the fades it is drawn for both, as before.
