@@ -77,7 +77,9 @@ func test_each_secondary_passes_the_sight_on_every_still_target() -> String:
 			var state: String = "%s at a %s: shown %s, strikes %s, %.2f m" % [id, kind, sight.visible, sight.strikes,
 				sight.shown_distance]
 			var near: bool = sight.shown_distance < TARGET_M
-			var good: bool = sight.visible and sight.strikes and near == (kind != "wall")
+			# A Lumen Dart is a flare: only debris holds it before the wall (#3339).
+			var held: bool = kind == "debris" or (kind != "wall" and id != "lumen_dart")
+			var good: bool = sight.visible and sight.strikes and near == held
 			sight.free()
 			if not good:
 				return state
@@ -118,7 +120,7 @@ func test_the_longer_range_counts_of_the_slots_that_can_fire() -> String:
 
 
 func test_with_nothing_in_range_it_is_dimmed_at_the_look_distance() -> String:
-	var sim: Sim = _sim(["lumen_dart"] as Array[String], 500.0)
+	var sim: Sim = _sim(["breaker_charge"] as Array[String], 500.0)
 	var sight: SecondarySight = _shown(sim)
 	var problem: String = ""
 	if not sight.visible or sight.strikes or sight.shown_distance != float(sight.look["distance_m"]):
