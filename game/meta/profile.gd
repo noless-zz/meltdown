@@ -112,13 +112,30 @@ func count_of(id: String) -> int:
 	return banked.get(id, 0)
 
 
+## A profile to try a change on. Its lists are its own, but the crew's entries and the
+## deals are the same ones, as making 1000 anew takes milliseconds: take out, put in or
+## replace an entry, never change one.
+func copy() -> Profile:
+	var other: Profile = Profile.new()
+	other.version = version
+	other.banked = banked.duplicate()
+	other.crafted = crafted.duplicate()
+	other.crew = crew.duplicate()
+	other.stats = ProfileStats.from_dict(stats.to_dict())
+	other.story_seed = story_seed
+	other.empty_places = empty_places.duplicate()
+	other.lasting_number = lasting_number
+	other.deals = deals.copy()
+	return other
+
+
 ## JSON text with sorted keys, so a profile that did not change writes the same bytes.
 func to_json() -> String:
 	var data: Dictionary = {
 		KEY_VERSION: version,
-		KEY_BANKED: banked.duplicate(),
-		KEY_CRAFTED: crafted.duplicate(),
-		KEY_CREW: crew.duplicate(true),
+		KEY_BANKED: banked,
+		KEY_CRAFTED: crafted,
+		KEY_CREW: crew,
 		KEY_STATS: stats.to_dict(),
 	}
 	# A crew still waiting for ranks is written in the layout from before both, so
@@ -129,7 +146,7 @@ func to_json() -> String:
 	if lasting_number != StorySeed.NONE and version > RANKLESS_VERSION:
 		data[KEY_LASTING_NUMBER] = lasting_number
 	if not empty_places.is_empty():
-		data[KEY_EMPTY_PLACES] = empty_places.duplicate(true)
+		data[KEY_EMPTY_PLACES] = empty_places
 	if not deals.is_empty():
 		data[KEY_DEALS] = deals.to_dict()
 	return JSON.stringify(data, "\t", true) + "\n"

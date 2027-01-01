@@ -60,6 +60,22 @@ func test_nothing_is_done_while_the_team_leaves_or_flies() -> String:
 	return ""
 
 
+## Two writes on two frames in a row are drawn once, after both (#3367).
+func test_a_frame_that_writes_the_save_draws_nothing() -> String:
+	_begin()
+	_hear(1, _until_aside())  # The second's one write.
+	_carry(1)
+	for word: Dictionary in _words(0):
+		_hubs[1].coop.lobby.deal_desk.post.hear(word)  # The first is settled: the note goes.
+	var noted: bool = not _pair.pilots[1].deals.is_empty()
+	var drew: Array[bool] = []
+	for _frame: int in 3:
+		drew.append(_hubs[1].coop.deals.follow(_hubs[1]))
+	if not noted or not _pair.pilots[1].deals.is_empty():
+		return _done("the note did not go in between, so this proves nothing")
+	return _done("" if drew == [false, true, false] else "it drew on %s" % [drew])
+
+
 ## Two pilots with a save each in a lobby of two, who have met.
 func _begin() -> void:
 	_pair = DealPair.new("order")

@@ -37,22 +37,25 @@ var _asks: int = 0
 var _said: Dictionary[int, bool] = {}
 ## Whether the save has changed since the lobby was last given the ship and card.
 var _renew_due: bool = false
-var _changed: bool = false
+## Whether there is something new to draw on the next frame that writes no save (#3367).
+var draw_due: bool = false
 
 
-## One frame at the open base of `hub`, after its station heard the network. True when
-## the pilot's stores or what there is to tell have changed.
+## One frame at the open base of `hub`, after its station heard the network. True when what
+## changed on a frame before has to be drawn now.
 func follow(hub: HubWiringBase) -> bool:
-	_changed = false
+	var changed: bool = draw_due
+	draw_due = false
 	var open: CoopLobby = _open_lobby(hub)
 	if open != _lobby:
 		_leave()
 		_lobby = open
 	if _lobby == null:
-		return _changed
+		return changed
 	if hub.run != _run:
 		_run = hub.run
 		_steps = DealSteps.new(CrewStories.shipped(_run.roles), _run.roles, HubShipped.components(hub.components_dir))
+	_steps.begin_frame(_run.profile)
 	_meet()
 	if _lobby.gather.on:
 		_pause()
@@ -67,7 +70,8 @@ func follow(hub: HubWiringBase) -> bool:
 		_renew_due = false
 		moved = true
 		hub.coop.cards.renew(hub.coop)
-	return _changed
+	draw_due = draw_due or _steps.wrote
+	return changed and not _steps.wrote
 
 
 ## Whether nothing is left between this pilot and player `id`, on either side, so that
@@ -151,6 +155,7 @@ func _begin(list: CoopLobbyDeal) -> void:
 	peer.list = list
 	peer.aside = false
 	peer.deal_number = StorySeed.NONE
+	_steps.crew_due = _steps.crew_due or not list.own.miners.is_empty()
 	if not peer.first:
 		peer.deal_number = StorySeed.draw()
 		_say(peer, CoopLobbyDealPost.GO, peer.deal_number, list.number)
@@ -224,7 +229,7 @@ func _set_aside(peer: CoopDealPeer, number: int) -> void:
 		return
 	peer.aside = true
 	_renew_due = true
-	_changed = true
+	draw_due = true
 	_say(peer, CoopLobbyDealPost.ASIDE, number, peer.list.number)
 
 
@@ -287,7 +292,7 @@ func _tell(peer: CoopDealPeer, end: String) -> void:
 	told.append({"id": peer.id, "name": peer.name, "end": end, "text": CoopDealWords.of(end, peer.name)})
 	if told.size() > MOST_TOLD:
 		told.pop_front()
-	_changed = true
+	draw_due = true
 
 
 ## Logs `problem`; true when there is one.

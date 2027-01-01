@@ -25,6 +25,8 @@ const SALVAGE_STAT: String = "salvage_slots"
 const MELTDOWN_STAT: String = "meltdown_seconds"
 ## Every key of a whole crew entry, the only shape `_count` takes its short way for.
 const ENTRY_KEYS: Array[String] = [Profile.CREW_ID, Profile.CREW_ROLE, Profile.CREW_RANK]
+## The same for one who came from another pilot (#3367).
+const ARRIVAL_KEYS: Array[String] = [Profile.CREW_ID, Profile.CREW_ROLE, Profile.CREW_RANK, Profile.CREW_STORY]
 
 
 ## Stat to summed amount for the profile's crew, each clamped to its cap in
@@ -99,9 +101,10 @@ static func _count(crew: Array[Dictionary], roles: CrewRoles, top: int, counts: 
 	for i: int in roles.ids.size():
 		places[roles.ids[i]] = i * top
 	var seen: Dictionary = {}
+	var fit: Dictionary = {}  # The stories seen to fit, as many miners tell the same.
 	var whole: bool = true
 	for member: Dictionary in crew:
-		if member.size() == ENTRY_KEYS.size() and member.has_all(ENTRY_KEYS):
+		if (member.size() == ENTRY_KEYS.size() and member.has_all(ENTRY_KEYS)) or _is_arrival(member, fit):
 			var id: Variant = member[Profile.CREW_ID]
 			var role: Variant = member[Profile.CREW_ROLE]
 			var rank: Variant = member[Profile.CREW_RANK]
@@ -115,6 +118,19 @@ static func _count(crew: Array[Dictionary], roles: CrewRoles, top: int, counts: 
 		if places.has(named):
 			counts[places[named] + clampi(Profile.rank_of(member), 1, top) - 1] += 1
 	return whole and seen.size() == crew.size() and not seen.has("")
+
+
+## Whether `member` has the keys of one from another pilot and a story `check` accepts.
+static func _is_arrival(member: Dictionary, fit: Dictionary) -> bool:
+	if member.size() != ARRIVAL_KEYS.size() or not member.has_all(ARRIVAL_KEYS):
+		return false
+	var story: Variant = member[Profile.CREW_STORY]
+	if fit.has(story):
+		return true
+	if story is not String or CrewStories.unfit(story) != "":
+		return false
+	fit[story] = true
+	return true
 
 
 ## Role id of a crew entry, or "" when the entry has none.

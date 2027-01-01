@@ -59,6 +59,7 @@ static func leave(station: CoopStation) -> String:
 	var problem: String = station.lobby.launch_problem()
 	if problem != "":
 		return problem
+	station.cards.finish(station)
 	var flight: CoopFlight = CoopFlight.hosting(station.lobby_host, station.muted_ships())
 	if station.lobby.kept_level > 0:
 		problem = station.kept.put_on(flight)
