@@ -119,6 +119,9 @@ func of_roles(story_seed: int, roles: Array[String], brought: Dictionary[int, St
 static func unfit(text: String) -> String:
 	if text.length() > TEXT_MAX_LENGTH:
 		return "has %d characters, at most %d fit" % [text.length(), TEXT_MAX_LENGTH]
+	# Without a walk for one that fits, as a deal and a card ask this of many miners.
+	if text.to_utf8_buffer().size() == text.length() and text.strip_escapes() == text and not text.contains("\u007f"):
+		return ""
 	for i: int in text.length():
 		if text.unicode_at(i) < 32 or text.unicode_at(i) > 126:
 			return "has a character %d, only plain ASCII fits" % text.unicode_at(i)

@@ -158,7 +158,7 @@ func step_coop(seconds: float) -> void:
 		coop.changed = false
 		_draw_outside()
 	var differs: bool = dock.follow(self, seconds)
-	if transfer.follow(self, seconds) or differs:
+	if (transfer.follow(self, seconds) or differs) and not coop.deals.draw_due:  # Then a later frame draws it all.
 		_draw_outside()
 	pilots.follow(self, seconds)
 

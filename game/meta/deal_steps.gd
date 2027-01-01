@@ -22,10 +22,17 @@ extends RefCounted
 ## connection has gone. And no step of a deal may be sent again once its note is
 ## forgotten, as nothing then tells it from a new one.
 
+## Set when a deal is coming that takes miners from the crew: `begin_frame` then reads it.
+var crew_due: bool = false
+## Whether a step has written the save since `begin_frame`, which is enough for one frame.
+var wrote: bool = false
+
 var _stories: CrewStories
 var _roles: CrewRoles
 var _ranks: CrewRanks
 var _components: ComponentList
+## What the crew last asked about tells; null before.
+var _told: CrewTold = null
 
 
 ## `ranks` is the shipped file's when null.
@@ -34,6 +41,22 @@ func _init(stories: CrewStories, roles: CrewRoles, components: ComponentList, ra
 	_roles = roles
 	_components = components
 	_ranks = ranks if ranks != null else CrewRanks.shipped()
+
+
+## Works out what `profile`'s miners tell, unless that is known. With a crew of 1000 it
+## takes as long as the rest of a step, so a caller who sees a deal coming asks for it on
+## an earlier frame. A step asks by itself for a crew that is not the one known.
+func know_crew(profile: Profile) -> void:
+	if _stories != null and _stories.error == "" and (_told == null or not _told.fits(profile)):
+		_told = CrewTold.of(profile, _stories)
+
+
+## A new frame, before any step of it, for `profile`'s deals.
+func begin_frame(profile: Profile) -> void:
+	wrote = false
+	if crew_due:
+		crew_due = false
+		know_crew(profile)
 
 
 ## Step 1, on the first pilot's save. Everything that could stop a later step here
@@ -45,7 +68,7 @@ func set_aside(profile: Profile, store: ProfileStore, deal: PilotDeal) -> String
 	var earlier: PilotDeal = profile.deals.pending_with(deal.other)
 	if earlier != null:
 		return "" if earlier.same_as(deal) else "an earlier deal with this pilot is not settled yet"
-	var changed: Profile = _copy(profile)
+	var changed: Profile = profile.copy()
 	problem = _take(changed, deal.gives)
 	if problem != "":
 		return problem
@@ -61,12 +84,11 @@ func complete(profile: Profile, store: ProfileStore, deal: PilotDeal) -> String:
 		return problem
 	if profile.deals.noted_with(deal.other).has(deal.number):
 		return ""
-	var changed: Profile = _copy(profile)
+	var changed: Profile = profile.copy()
 	problem = _take(changed, deal.gives)
-	if problem == "":
-		problem = _put(changed, deal.gets)
 	if problem != "":
 		return problem
+	_put(changed, deal.gets)
 	changed.deals.add_note(deal)
 	return _save(profile, changed, store)
 
@@ -78,11 +100,13 @@ func settle(profile: Profile, store: ProfileStore, other: int, noted: Array[int]
 	var deal: PilotDeal = profile.deals.pending_with(other)
 	if deal == null:
 		return ""
-	var changed: Profile = _copy(profile)
-	var problem: String = _put(changed, deal.gets if noted.has(deal.number) else deal.gives)
+	var goods: DealGoods = deal.gets if noted.has(deal.number) else deal.gives
+	var problem: String = "the crew has no ranks yet" if CrewRankSpread.needed(profile) else _unknown(goods)
 	if problem != "":
 		return problem
-	changed.deals.pending.erase(changed.deals.pending_with(other))
+	var changed: Profile = profile.copy()
+	_put(changed, goods)
+	changed.deals.pending.erase(deal)
 	return _save(profile, changed, store)
 
 
@@ -93,7 +117,7 @@ func forget_notes(profile: Profile, store: ProfileStore, other: int, still_pendi
 		return note[PilotDeal.OTHER] != other or note[PilotDeal.NUMBER] == still_pending)
 	if kept.size() == profile.deals.notes.size():
 		return ""
-	var changed: Profile = _copy(profile)
+	var changed: Profile = profile.copy()
 	changed.deals.notes = kept
 	return _save(profile, changed, store)
 
@@ -126,7 +150,7 @@ func _unknown(goods: DealGoods) -> String:
 	for id: String in goods.components:
 		if not known.has(id):
 			return "unknown component \"%s\"" % id
-	return CrewHandover.receive(Profile.new(), goods.miners, _roles, _ranks)
+	return CrewHandover.problem(goods.miners, _roles, _ranks)
 
 
 ## Takes `goods` out of `profile`.
@@ -139,47 +163,31 @@ func _take(profile: Profile, goods: DealGoods) -> String:
 		return ""
 	if _stories == null or _stories.error != "":
 		return "no stories to know the miners by"
+	know_crew(profile)
 	# The list names miners by what both pilots see of them, as an id means nothing
 	# to the other. Whichever of two alike goes makes no difference to anybody.
-	var told: Array[String] = _stories.of_crew(profile)
-	var ids: Array[String] = []
+	var alike: Dictionary[Array, Array] = _told.alike(profile, goods.miners)
+	var leaving: Dictionary[int, bool] = {}
 	for miner: Dictionary in goods.miners:
-		var id: String = _find(profile, told, miner, ids)
-		if id == "":
+		var places: Array = alike[CrewTold.key_of(miner, miner[Profile.CREW_STORY])]
+		if places.is_empty():
 			return "no %s of rank %d with that story in the crew" % [miner[Profile.CREW_ROLE], miner[Profile.CREW_RANK]]
-		ids.append(id)
-	return CrewHandover.give(profile, ids, _stories).error
-
-
-## The id of a crew member like `miner` who is not in `taken`; "" for none.
-static func _find(profile: Profile, told: Array[String], miner: Dictionary, taken: Array[String]) -> String:
-	for i: int in profile.crew.size():
-		var member: Dictionary = profile.crew[i]
-		if member[Profile.CREW_ROLE] == miner[Profile.CREW_ROLE] and Profile.rank_of(member) == miner[Profile.CREW_RANK] \
-				and told[i] == miner[Profile.CREW_STORY] and not taken.has(member[Profile.CREW_ID]):
-			return member[Profile.CREW_ID]
+		leaving[places.pop_front()] = true
+	CrewHandover.take_out(profile, leaving)
 	return ""
 
 
-## Adds `goods` to `profile`.
-func _put(profile: Profile, goods: DealGoods) -> String:
-	var problem: String = _unknown(goods)
-	if problem == "":
-		problem = CrewHandover.receive(profile, goods.miners, _roles, _ranks)
-	if problem == "":
-		profile.bank(goods.components)
-	return problem
-
-
-## A profile to try a step on, by way of the text it is saved as.
-static func _copy(profile: Profile) -> Profile:
-	return Profile.parse_json(profile.to_json())
+## Adds `goods`, which `_unknown` found nothing wrong with, to `profile`.
+static func _put(profile: Profile, goods: DealGoods) -> void:
+	CrewHandover.join(profile, goods.miners)
+	profile.bank(goods.components)
 
 
 ## Writes `changed`, and only then changes `profile`, which the base goes on using.
-static func _save(profile: Profile, changed: Profile, store: ProfileStore) -> String:
+func _save(profile: Profile, changed: Profile, store: ProfileStore) -> String:
 	if not store.save(changed):
 		return store.message
+	wrote = true
 	profile.banked.assign(changed.banked)
 	profile.crew.assign(changed.crew)
 	profile.empty_places.assign(changed.empty_places)
