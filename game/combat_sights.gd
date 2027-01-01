@@ -21,7 +21,7 @@ func attach(world: Node3D) -> void:
 
 ## Shows both for the local ship of `session` drawn at `pose`. The secondaries'
 ## sight shows only where the ring does, and stands on a teammate in the way
-## when friendly fire is on (#3212).
+## when friendly fire is on (#3212), unless only flares are left to fire (#3339).
 func feed(session: LocalSession, pose: Transform3D) -> void:
 	var ship: ShipState = session.current_ship()
 	aim_reticle.show_aim(pose, ship.gun_direction, session.current_robots(), CombatReadouts.weapon_range(ship))

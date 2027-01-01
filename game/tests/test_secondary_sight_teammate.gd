@@ -8,8 +8,8 @@ extends RefCounted
 const Sight := preload("res://tests/test_secondary_sight.gd")
 const Weapons := preload("res://tests/test_secondary_weapons.gd")
 const Flow := preload("res://tests/test_coop_flow_ship_sounds.gd")
-## Those whose shot strikes ships. A Lumen Dart is a flare and strikes no ship and
-## no robot; the sight stands on both for it all the same, as it always has.
+## Those whose shot strikes ships. A Lumen Dart is a flare and strikes none
+## (`test_secondary_sight_flare.gd`).
 const STRIKERS: Array[String] = ["breaker_charge", "wisp_seeker"]
 const MATE: int = 1
 const MATE_M: float = 30.0

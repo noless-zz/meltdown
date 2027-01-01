@@ -6,7 +6,8 @@ extends Node3D
 ## turns the primaries and their ring (`AimReticle`) but never the secondaries,
 ## so with the head to the side the ring no longer says where a secondary goes.
 ##
-## It stands on what the shot would strike (`SecondarySightLine`), at full
+## It stands on what the shot would strike (`SecondarySightLine`), or where a
+## flare would stick when only flares are left to fire (#3339), at full
 ## alpha, so its stereo depth is that of the target; with nothing within range
 ## it stands at the look's distance, dimmed, as the ring does. It is scaled with
 ## its distance and so keeps one apparent size. With no round to fire there is
@@ -68,7 +69,8 @@ func show_sight(pose: Transform3D, ship: ShipState, sim: Sim, robots: Array[Robo
 	if not visible:
 		return
 	var nose: Vector3 = AimReticle.aim_axis(pose, LookAim.NOSE)
-	var distance: float = SecondarySightLine.strike_distance(sim, robots, pose.origin, nose, reach, teammates)
+	var distance: float = SecondarySightLine.strike_distance(sim, robots, pose.origin, nose, reach, teammates,
+		SecondarySightLine.only_flares(ship))
 	strikes = distance >= 0.0
 	shown_distance = maxf(distance, NEAREST_M) if strikes else float(look["distance_m"])
 	var at: Transform3D = AimReticle.placed(pose, LookAim.NOSE, shown_distance)

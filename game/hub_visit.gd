@@ -19,6 +19,9 @@ extends RefCounted
 ## transfer terminal (`HubTransfer`, #3337) are offered, and the tavern to look at. The pilot's own profile, fitting and waiting run are only read,
 ## to draw his base again (MP-2). What a visit had to make is freed on the way
 ## to the next base. `hub` is handed in each time, as it holds this object.
+##
+## `renew` draws the base being shown again in the same way, once its crew is another
+## (#3338): the pilot stays where he stands, with the station he uses still in use.
 
 enum Phase { STILL, OUT, WORK, IN }
 
@@ -56,6 +59,27 @@ func show(hub: HubWiringBase, to: BaseCard) -> String:
 	phase = Phase.OUT
 	_elapsed = 0.0
 	return ""
+
+
+## Fades out and in again on the base being shown, drawn anew: another's as `to` has it
+## now, or the pilot's own with null. Returns why it cannot, changing nothing, or "".
+func renew(hub: HubWiringBase, to: BaseCard) -> String:
+	if (to == null) != (card == null):
+		return "another base is shown"
+	if not hub.is_open() or hub.stations == null:
+		return "the base is not open"
+	if changing() or hub.stations.opening() or hub.launching.holding() or hub.launching.is_launching():
+		return "the base is still changing"
+	_steps = [_read_again.bind(hub, to), _count, _seat.bind(hub), _tell.bind(hub), _write_log.bind(hub),
+		_fit_ship.bind(hub), _show_again.bind(hub)]
+	phase = Phase.OUT
+	_elapsed = 0.0
+	return ""
+
+
+## The text of the pilot's own base, also while he is away.
+func own(hub: HubWiringBase) -> HubText:
+	return _home if _home != null else hub.text
 
 
 ## Whether the view is on its way to another base: nothing is pressed or walked then.
@@ -120,12 +144,23 @@ func _work(hub: HubWiringBase, to: BaseCard) -> Array[Callable]:
 
 
 func _read(hub: HubWiringBase, to: BaseCard) -> void:
-	var own: HubText = _home if _home != null else hub.text
 	if _home == null:
 		var mounts: HubShipMounts = HubShipMounts.of(hub.room)
 		_own_pieces = mounts.pieces.keys() if mounts != null else [] as Array[String]
-	_next = HubVisitText.of(to, own) if to != null else own
+	_next = HubVisitText.of(to, own(hub)) if to != null else own(hub)
 	_next.model.crew_count()  # Kept for the Crew board's drawing.
+
+
+func _read_again(hub: HubWiringBase, to: BaseCard) -> void:
+	if to != null:
+		card = to
+		(hub.text as HubVisitText).take(to)
+	_next = hub.text
+
+
+## A frame of its own: a full hall takes the longest of these steps but the stories.
+func _count() -> void:
+	_next.model.crew_count()
 
 
 func _seat(hub: HubWiringBase) -> void:
@@ -172,6 +207,12 @@ func _open(hub: HubWiringBase, to: BaseCard) -> void:
 	hub.stations.redraw()
 	if hub.hop != null and hub.hop.places.arrival >= 0:
 		hub.hop.arrive()
+
+
+func _show_again(hub: HubWiringBase) -> void:
+	_next = null
+	hub.stations.redraw()
+	hub.stations.stepper.hold_all()  # What was pressed in the dark acts on nothing.
 
 
 ## The stations hold the pilot's own text again, with the hatch chosen.
