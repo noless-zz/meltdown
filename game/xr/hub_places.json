@@ -10,6 +10,7 @@
 		{"station": "launch", "at": "hangar_door", "spot_m": [1.6, 0.6], "facing_deg": 180.0},
 		{"station": "coop", "at": "hangar_door", "spot_m": [-0.1, 0.66], "facing_deg": 180.0},
 		{"station": "dock", "at": "dock_board", "spot_m": [-1.65, 0.58], "facing_deg": 180.0},
+		{"station": "transfer", "at": "transfer_board", "spot_m": [-2.746, 0.64], "facing_deg": 166.0},
 		{"station": "crew", "at": "tavern_doorway", "spot_m": [-4.65, 2.9], "facing_deg": -90.0}
 	]
 }

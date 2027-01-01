@@ -15,15 +15,16 @@ extends RefCounted
 ## no input meanwhile. Afterwards the pilot stands at the dock hatch, facing in
 ## (`HubHop.arrive`, #3294), there as well as home again.
 ##
-## While another base is shown only the Co-op station and the hatch (`HubDock`) are
-## offered, and the tavern to look at. The pilot's own profile, fitting and waiting run are only read,
+## While another base is shown only the Co-op station, the hatch (`HubDock`) and the
+## transfer terminal (`HubTransfer`, #3337) are offered, and the tavern to look at. The pilot's own profile, fitting and waiting run are only read,
 ## to draw his base again (MP-2). What a visit had to make is freed on the way
 ## to the next base. `hub` is handed in each time, as it holds this object.
 
 enum Phase { STILL, OUT, WORK, IN }
 
-## The stations that stay in use at another base: the pilot's own lobby and the way on.
-const OFFERED: Array[String] = ["coop", HubDock.STATION]
+## The stations that stay in use at another base: the pilot's own lobby, the way on and the
+## terminal, which changes the two pilots' saves only once both approve (COOP-8).
+const OFFERED: Array[String] = ["coop", HubDock.STATION, HubTransfer.STATION]
 
 ## Whose base the room shows; null for the pilot's own.
 var card: BaseCard = null

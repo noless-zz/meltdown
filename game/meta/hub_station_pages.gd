@@ -28,6 +28,7 @@ const STATIONS: Dictionary[String, Dictionary] = {
 	# Its rows and title come from outside the meta layer (`HubOutside`, #2297).
 	"coop": {"pages": [], "group": "", "outside": true},
 	"dock": {"pages": [], "group": "", "outside": true},  # The hatch to a teammate's base (#3294).
+	"transfer": {"pages": [], "group": "", "outside": true},  # The transfer terminal (#3337).
 }
 
 

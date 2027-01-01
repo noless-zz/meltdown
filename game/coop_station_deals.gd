@@ -21,7 +21,7 @@ extends RefCounted
 ## The most ends kept for a terminal that never takes them.
 const MOST_TOLD: int = 8
 
-## How deals ended, oldest first: {"id": lobby id of the other, "end": one of
+## How deals ended, oldest first: {"id": lobby id of the other, "name": theirs, "end": one of
 ## `CoopDealWords.ENDS`, "text": the words}. The terminal takes them (`take_told`).
 var told: Array[Dictionary] = []
 
@@ -279,7 +279,7 @@ func _say_state(peer: CoopDealPeer, ask: int) -> void:
 func _tell(peer: CoopDealPeer, end: String) -> void:
 	if peer == null:
 		return
-	told.append({"id": peer.id, "end": end, "text": CoopDealWords.of(end, peer.name)})
+	told.append({"id": peer.id, "name": peer.name, "end": end, "text": CoopDealWords.of(end, peer.name)})
 	if told.size() > MOST_TOLD:
 		told.pop_front()
 	_changed = true

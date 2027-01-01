@@ -8,7 +8,7 @@ extends RefCounted
 ## loads and shows the same log, both on the hub text and on the billboard.
 
 const Stations: GDScript = preload("res://tests/test_hub_stations.gd")
-const STATIONS: Array[String] = ["crew", "craft", "fit", "launch", "coop", "dock"]
+const STATIONS: Array[String] = ["crew", "craft", "fit", "launch", "coop", "dock", "transfer"]
 ## A profile saved before #2529 (the m6 `hub_boards` and `log_billboard` steps' own).
 const OLD_PROFILE: String = "res://acceptance/fittings/hub_boards_profile.json"
 ## What its Logbook showed before #2529, in `ProfileStats.KEYS` order: runs

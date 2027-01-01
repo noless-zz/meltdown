@@ -12,7 +12,8 @@ extends RefCounted
 ##     screen() -> String         which of its screens it shows
 ##     press(action: String) -> String   acts on a row's action; a reason, or ""
 ##
-## and may have `sign_words() -> String`, what its sign in the room says (#3294).
+## and may have `sign_words() -> String`, what its sign in the room says (#3294),
+## and `start_at() -> String`, the action of the row a screen it changed to starts on (#3337).
 ##
 ## Its rows become the hub text's rows here: a row's action is wrapped as
 ## {"action": "outside", "station", "do"}, so no outside row can ever be taken
@@ -79,7 +80,7 @@ static func drawing(text: HubTextState, selected: String) -> Dictionary:
 
 ## Presses `action` (an outside row's) on its station's object; the object's
 ## reason, or "". When the object changed screens the selection goes to the
-## new screen's first row.
+## new screen's first row, or to the one it came from (`start_at`).
 static func press(text: HubText, action: Dictionary) -> String:
 	var from: Object = text.outside.get(str(action.get("station", "")), null)
 	if from == null:
@@ -88,5 +89,7 @@ static func press(text: HubText, action: Dictionary) -> String:
 	var reason: String = str(from.call("press", str(action.get("do", ""))))
 	if str(from.call("screen")) != before:
 		HubTextChoose.first_row(text)
+		if from.has_method("start_at"):
+			HubTextChoose.outside_row(text, str(from.call("start_at")))
 	return reason
 

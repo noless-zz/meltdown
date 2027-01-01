@@ -46,6 +46,7 @@ var coop: CoopStation = null
 ## Another pilot's base shown in the room (#3293), and the hatch that leads there (#3294).
 var visit: HubVisit = HubVisit.new()
 var dock: HubDock = HubDock.new()
+var transfer: HubTransfer = HubTransfer.new()  # The terminal beside it (#3337).
 var pilots: HubPilots = HubPilots.new()  # The teammates in the same base (#3298).
 var gather: HubGather = HubGather.new()  # The team at the host's base before a launch (#3295).
 
@@ -79,6 +80,7 @@ func close() -> void:
 	save_if_due()
 	visit.end(self)
 	dock.close()
+	transfer.close()
 	pilots.close()
 	text = null
 	if coop != null:
@@ -132,6 +134,16 @@ func base_card() -> BaseCard:
 	return BaseCard.of(run.profile, fitting, run.roles)
 
 
+## Hands the open hub's text the stations whose rows come from the lobby: the Co-op board
+## (#2297), the dock hatch (#3294) and the transfer terminal (#3337).
+func _set_outside() -> void:
+	text.outside["coop"] = coop
+	text.outside[HubDock.STATION] = dock
+	text.outside[HubTransfer.STATION] = transfer
+	dock.coop = coop
+	transfer.coop = coop
+
+
 ## One frame of the Co-op station: hears the network, and redraws when what
 ## it shows changed (`HubText.outside_changed`).
 func step_coop(seconds: float) -> void:
@@ -145,7 +157,8 @@ func step_coop(seconds: float) -> void:
 	if coop.changed:
 		coop.changed = false
 		_draw_outside()
-	if dock.follow(self, seconds):
+	var differs: bool = dock.follow(self, seconds)
+	if transfer.follow(self, seconds) or differs:
 		_draw_outside()
 	pilots.follow(self, seconds)
 

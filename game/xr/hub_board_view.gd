@@ -27,6 +27,8 @@ const PART: String = "part"
 ## A tile of words, a colour or both: the Co-op station's player slots and
 ## room code colours (#2702).
 const TILE: String = "tile"
+## A kind of goods on the transfer terminal (#3337, `HubGoodsCell`).
+const GOODS: String = "goods"
 ## The strips' depths, gaps and sizes, kept here by name for callers (#2192);
 ## `HubBoardStrips` draws with them.
 const BACK_Z_M: float = HubBoardStrips.BACK_Z_M
@@ -77,7 +79,7 @@ func show_drawing(drawing: Dictionary, _shown: Array[Dictionary], _first: int, f
 		var at: Vector2 = item["at"]
 		if str(item["type"]) == PART:
 			tile_size_m = Vector2(width / float(item["columns"]), float(drawing["tile_height_m"]))
-		if str(item["type"]) == PART or str(item["type"]) == TILE:
+		if str(item["type"]) in [PART, TILE, GOODS]:
 			at.x = -width * 0.5 + width / float(item["columns"]) * (float(item["column"]) + 0.5)
 		var content: Dictionary = item.duplicate()
 		content.erase("at")  # A kept item is placed again; everything else it was built from.
@@ -107,6 +109,8 @@ func _make_item(item: Dictionary, drawing: Dictionary, width: float) -> Node3D:
 			_strips.part(spot, item, drawing, width / float(item["columns"]))
 		TILE:
 			_strips.tile(spot, item, drawing, width / float(item["columns"]))
+		GOODS:
+			HubGoodsCell.fill(spot, item, width / float(item["columns"]), _icons, _screen, _layers)
 	return spot
 
 
