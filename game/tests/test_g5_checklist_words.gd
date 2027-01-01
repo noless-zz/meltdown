@@ -7,6 +7,7 @@ extends RefCounted
 const PATH: String = "res://data/checklists/g5.json"
 const STATION: String = "res://data/coop/station.json"
 const DOCK: String = "res://data/hub/dock.json"
+const TRANSFER: String = "res://data/hub/transfer.json"
 const MENU: String = "res://xr/dev_menu.json"
 ## Step -> [file, path of keys to the words]. What stands in braces, and all after it,
 ## is the game's to fill in, so only the words before it are looked for.
@@ -17,6 +18,7 @@ const QUOTES: Dictionary[String, Array] = {
 		[STATION, "microphone_allowed"]],
 	"local_join": [[STATION, "mark_ready"]],
 	"base_visit": [[DOCK, "words/home"]],
+	"base_transfer": [[TRANSFER, "words/title"], [TRANSFER, "words/approve"]],
 	"code_join": [[STATION, "type_code"]],
 	"own_comfort": [["res://data/upgrades/wide_radar.json", "name"], ["res://data/upgrades/look_aim.json", "name"],
 		["res://data/crew/roles.json", "roles/0/name"], ["res://data/crew/roles.json", "roles/2/name"]],

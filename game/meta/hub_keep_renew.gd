@@ -20,10 +20,40 @@ static func after_build(keep: HubTextKeep, model: HubModel, built: String) -> bo
 	if not keep._rows.has(HubTextKeep.TREE_KEY) or not model.tree.has_upgrade(built):
 		keep.forget()
 		return false
+	var old_captions: Dictionary = keep._captions
+	var queued: Array[Array] = _drop(keep, model)
+	if not renew_nodes(keep, model, [built]):
+		keep.forget()
+		return false
+	var others: Array[String] = HubTreeRenew.in_branch(model, keep.stale_nodes.keys(), model.tree.get_upgrade(built).branch)
+	_queue_again(keep, old_captions, others, queued)
+	return true
+
+
+## After a deal changed what is banked and who is in the crew (#3338, COOP-8): everything
+## `text` shows is right from now on, and no frame reads it all again. As after a build, with
+## no node to read in this frame; all is dropped when the tree's rows were not kept.
+static func after_deal(text: HubText) -> void:
+	text.model.forget_crew()
+	_make_stale(text.keep, text.model)
+	text._reselect(0)
+
+
+static func _make_stale(keep: HubTextKeep, model: HubModel) -> void:
+	if not keep._rows.has(HubTextKeep.TREE_KEY):
+		keep.forget()
+		return
+	var old_captions: Dictionary = keep._captions
+	var queued: Array[Array] = _drop(keep, model)
+	_queue_again(keep, old_captions, [], queued)
+
+
+## Drops every set kept but the tree's rows, whose nodes are all stale then, and its
+## layout, which gets its new states. What is to be read again besides the nodes, in order.
+static func _drop(keep: HubTextKeep, model: HubModel) -> Array[Array]:
 	keep.reads.clear()
 	var unread: Array[Array] = keep._queue.filter(func(each: Array) -> bool: return str(each[0]) != "node")
 	keep._queue.clear()
-	var old_captions: Dictionary = keep._captions
 	keep._captions = {}
 	keep._drop_drawn()  # What is held and built changed every caption.
 	keep._drop_ahead()  # Read before the build.
@@ -42,15 +72,15 @@ static func after_build(keep: HubTextKeep, model: HubModel, built: String) -> bo
 		keep._layout = HubTreeRenew.with_states(model, keep._layout)
 		keep.reads.append("states")
 	keep.stale_nodes = HubTreeRenew.nodes(keep._rows[HubTextKeep.TREE_KEY])
-	if not renew_nodes(keep, model, [built]):
-		keep.forget()
-		return false
-	var others: Array[String] = HubTreeRenew.in_branch(model, keep.stale_nodes.keys(), model.tree.get_upgrade(built).branch)
+	return dropped + unread  # A second build soon after the first still has the first's sets to read.
+
+
+## Queues the old captions to be freed, the stale nodes with those in `first` ahead, and `sets`.
+static func _queue_again(keep: HubTextKeep, old_captions: Dictionary, first: Array[String], sets: Array[Array]) -> void:
 	keep._queue.append(["captions", old_captions])  # Let go of on a later frame: freeing them all took as long as a card (#2585).
-	for other: String in others + keep.stale_nodes.keys():
+	for other: String in first + keep.stale_nodes.keys():
 		keep._queue.append(["node", other])  # A node met again is fresh by then and passed over.
-	keep._queue.append_array(dropped + unread)  # A second build soon after the first still has the first's sets to read.
-	return true
+	keep._queue.append_array(sets)
 
 
 ## Reads tree nodes `ids`' rows and captions afresh in the Workbench's kept
