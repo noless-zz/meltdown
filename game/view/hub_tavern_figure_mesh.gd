@@ -26,6 +26,9 @@ const SHADER: Shader = preload("res://view/hub_tavern_figure.gdshader")
 ## Few sides: sixty figures stand in one draw call on the headset.
 const ROUND_SIDES: int = 8
 const ROUND_RINGS: int = 4
+## Twice the area, in m², below which a triangle is a line or a point: the engine's
+## spheres and capsules have a ring of them at each pole (#3380, PRF-5).
+const NO_AREA: float = 0.0000001
 ## The named paints of the suit besides the role's own two (the uniform).
 const SUIT_PAINTS: Array[String] = []
 ## The share of the role's colour a black spot of the pack leaves.
@@ -76,10 +79,14 @@ static func build(spec: HubTavernCrowdSpec, pieces: Array[Dictionary] = []) -> A
 			mark_uvs.append(marks[p])
 		var local_indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 		if local_indices.is_empty():
-			for i: int in local_vertices.size():
-				indices.append(first + i)
-		for index: int in local_indices:
-			indices.append(first + index)
+			local_indices = PackedInt32Array(range(local_vertices.size()))
+		for i: int in range(0, local_indices.size(), 3):
+			var a: Vector3 = vertices[first + local_indices[i]]
+			var b: Vector3 = vertices[first + local_indices[i + 1]]
+			var c: Vector3 = vertices[first + local_indices[i + 2]]
+			if (b - a).cross(c - a).length() > NO_AREA:
+				for corner: int in 3:
+					indices.append(first + local_indices[i + corner])
 	var surface: Array = []
 	surface.resize(Mesh.ARRAY_MAX)
 	surface[Mesh.ARRAY_VERTEX] = vertices
