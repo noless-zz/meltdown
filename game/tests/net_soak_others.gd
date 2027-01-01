@@ -24,6 +24,9 @@ class WatchingClient:
 	## far it was turned beyond its own turning, in degrees.
 	var corrected: PackedFloat32Array = []
 	var beyond: PackedFloat32Array = []
+	## As `beyond`, less what a wall's bend of the glide did to it in that tick (#3257):
+	## the step the glide itself took. The same number where no wall bends it.
+	var stepped: PackedFloat32Array = []
 	var off: PackedFloat32Array = []
 	var turned: PackedFloat32Array = []
 	## Every place it was drawn at, as `corrected`.
@@ -65,6 +68,7 @@ class WatchingClient:
 	func fly() -> bool:
 		var tick_before: int = client.prediction.local_tick
 		var last: Transform3D = _pose(session.current_others())
+		var goal_before: Vector3 = _goal()
 		session.advance(TICK)
 		if client.prediction.local_tick == tick_before:
 			return false
@@ -73,6 +77,8 @@ class WatchingClient:
 		if tick_before > 0:
 			corrected.append(_before.origin.distance_to(_after.origin))
 			beyond.append((now.origin - last.origin).distance_to(guess.origin - _before.origin))
+			stepped.append(step_of(now.origin - last.origin, guess.origin - _before.origin,
+					bend(_room(), _goal()) - bend(_room(), goal_before)))
 			off.append(now.origin.distance_to(guess.origin))
 			drawn.append(now.origin)
 			if now.origin == guess.origin or _pulled_to_touch(last.origin, guess.origin) or not LineOfSight.clear(_room(), last.origin, now.origin):
@@ -87,6 +93,29 @@ class WatchingClient:
 			_watch_lost()
 		_after = guess
 		return true
+
+	## Where the glide would draw the teammate if there were no walls.
+	func _goal() -> Vector3:
+		if others._glides.is_empty():
+			return _guess().origin
+		return others._glides[0]._place + others._glides[0]._off_m
+
+	## How far a wall moves a ship that the glide has at `goal`: to the nearest place in
+	## `room`. Worked out here and not by `OtherShipGlide`, so a fault there is not excused.
+	static func bend(room: BoxUnion, goal: Vector3) -> Vector3:
+		var least: Vector3 = Vector3.INF
+		if room != null:
+			for box: BoxBounds in room.boxes:
+				var by: Vector3 = goal.clamp(box.min_corner, box.max_corner) - goal
+				if by.length_squared() < least.length_squared():
+					least = by
+		return least if least.is_finite() else Vector3.ZERO
+
+	## The glide's own step in a tick that moved the drawn ship by `moved` and the ship
+	## itself by `flown`, while the wall's bend changed by `bent`. The bend comes off as a
+	## vector: as a length added to the limit it would also let a longer step pass.
+	static func step_of(moved: Vector3, flown: Vector3, bent: Vector3) -> float:
+		return (moved - bent).distance_to(flown)
 
 	func _room() -> BoxUnion:
 		if _inner == null and sim().walls != null:
