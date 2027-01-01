@@ -3,7 +3,8 @@ extends RefCounted
 ## Whether the head camera draws the red recording dot (`RemarkMark`) over all
 ## else it draws, in the real main scene (#2901, DEV-7, CMF-8). Used by
 ## `test_remark_everywhere.gd` in each place it opens, and for the talk sign (#3271)
-## by `test_voice_sign_everywhere.gd`. The scene there is not
+## by `test_voice_sign_everywhere.gd`. Nothing may hide it by standing nearer either
+## (#3340): `test_marks_never_hidden.gd` holds the mark over a ship to that too. The scene there is not
 ## in a tree, so visibility and places are worked out from the nodes.
 
 const CAMERA_PATH: String = "XRRig/Camera"
@@ -17,6 +18,9 @@ static func shown_problem(main: Node, mark: GeometryInstance3D, beside: Array[Ge
 		return "the mark is hidden while a remark records"
 	if camera.cull_mask & mark.layers == 0:
 		return "the camera draws layers %d and the mark is on %d" % [camera.cull_mask, mark.layers]
+	var hidden: String = depth_problem(mark)
+	if hidden != "":
+		return hidden
 	var own: Vector2 = sort_key(mark, RemarkMark.RENDER_PRIORITY, camera, main)
 	if priority_of(mark) != RemarkMark.RENDER_PRIORITY:
 		return "the mark draws at priority %d" % priority_of(mark)
@@ -27,6 +31,25 @@ static func shown_problem(main: Node, mark: GeometryInstance3D, beside: Array[Ge
 		var key: Vector2 = sort_key(node, priority_of(node), camera, main)
 		if not draws_after(own, key):
 			return "%s draws over the mark: priority and depth %s against %s" % [main.get_path_to(node), key, own]
+	return ""
+
+
+## What of `part` a wall or the cockpit in front would hide, or "": all it draws has to
+## go without the depth test, as the draw order alone does not put it over what is nearer.
+static func depth_problem(part: GeometryInstance3D) -> String:
+	if part is Label3D:
+		return "" if (part as Label3D).no_depth_test else "the words %s can be hidden by what is nearer" % part.name
+	var shown: MeshInstance3D = part as MeshInstance3D
+	if shown == null or shown.mesh == null or shown.mesh.get_surface_count() == 0:
+		return "%s draws no mesh" % part.name
+	for surface: int in shown.mesh.get_surface_count():
+		var drawn: Material = shown.get_active_material(surface)
+		if drawn == null:
+			return "%s has no material, so it can be hidden by what is nearer" % part.name
+		while drawn != null:
+			if not (drawn is BaseMaterial3D and (drawn as BaseMaterial3D).no_depth_test):
+				return "the picture %s can be hidden by what is nearer" % part.name
+			drawn = drawn.next_pass
 	return ""
 
 

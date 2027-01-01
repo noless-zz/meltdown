@@ -4,6 +4,7 @@ extends RefCounted
 ## one network and by room code. The time is the test's own: a step is a frame of 1/72 s.
 
 const Poses := preload("res://tests/test_coop_lobby_poses.gd")
+const Checks := preload("res://tests/voice_heard_checks.gd")
 const FRAME_S: float = Poses.FRAME_S
 ## One 20 ms Opus frame at the capture's bitrate.
 const OPUS_BYTES: int = VoiceCapture.BITRATE / 8 / VoiceMessages.FRAMES_PER_SECOND
@@ -20,17 +21,19 @@ func test_three_pilots_one_by_code_one_muted() -> String:
 	var all: Array[CoopLobby] = party.lobbies()
 	_heard.clear()
 	if problem == "":
+		problem = Checks.hold_steady(party)
+	if problem == "":
 		all[0].voice.inbox.mute(2, true)  # The host's own choice: player 3 still hears player 2.
 		all[2].voice.inbox.mute(1, true)
 		_talk(party, [1, 2, 3], 1.0)
 		_drain(party)
-		problem = _hears({1: [3], 2: [1, 3], 3: [2]}, 50)
+		problem = Checks.problem(_heard, {1: [3], 2: [1, 3], 3: [2]}, 50, _opus)
 	if problem == "":
 		all[0].voice.inbox.mute(2, false)
 		_heard.clear()
 		_talk(party, [2], 0.5)
 		_drain(party)
-		problem = _hears({1: [2], 3: [2]}, 25)
+		problem = Checks.problem(_heard, {1: [2], 3: [2]}, 25, _opus)
 	party.stop()
 	return problem
 
@@ -40,6 +43,8 @@ func test_four_talking_and_moving_stay_inside_the_rates() -> String:
 	for by_code: bool in [false, true]:
 		var party: CoopLobbyParty = CoopLobbyParty.new()
 		var problem: String = Poses._open(party, [by_code, by_code, by_code])
+		if problem == "":
+			problem = Checks.hold_steady(party)
 		if problem == "":
 			_talk(party, [1, 2, 3, 4], 1.0, 1)
 			_drain(party)
@@ -56,7 +61,7 @@ func test_four_talking_and_moving_stay_inside_the_rates() -> String:
 					problem = "player %d sends %.1f kbps" % [index + 1, kbps]
 			print("  lobby voice, by code %s: %s kbps" % [by_code, ", ".join(rates)])
 			if problem == "":
-				problem = _hears({1: [2, 3, 4], 2: [1, 3, 4], 3: [1, 2, 4], 4: [1, 2, 3]}, 250)
+				problem = Checks.problem(_heard, {1: [2, 3, 4], 2: [1, 3, 4], 3: [1, 2, 4], 4: [1, 2, 3]}, 250, _opus)
 			if problem == "" and party.host.lobby.voice.net.over_budget > 0:
 				problem = "the host dropped %d frames of normal talkers" % party.host.lobby.voice.net.over_budget
 			if problem == "" and party.service.budget.dropped > 0:
@@ -273,25 +278,6 @@ func _step(party: CoopLobbyParty) -> void:
 		for id: int in lobby.voice.inbox.speaking():
 			(heard.get_or_add(id, []) as Array).append_array(lobby.voice.inbox.pop(id))
 	OS.delay_msec(1)
-
-
-## "" when each listener of `wanted` heard just those speakers, all `count` frames of
-## each, in order and in the speaker's own words.
-func _hears(wanted: Dictionary, count: int) -> String:
-	for listener: int in wanted:
-		var heard: Dictionary = _heard.get(listener, {})
-		var speakers: Array = heard.keys()
-		speakers.sort()
-		if speakers != wanted[listener]:
-			return "player %d heard players %s, not %s" % [listener, speakers, wanted[listener]]
-		for speaker: int in speakers:
-			var packets: Array = heard[speaker]
-			if packets.size() != count:
-				return "player %d heard %d of player %d's %d frames" % [listener, packets.size(), speaker, count]
-			for frame: int in count:
-				if packets[frame] != _opus(speaker, frame):
-					return "player %d heard another frame %d from player %d" % [listener, frame, speaker]
-	return ""
 
 
 static func _opus(speaker: int, frame: int) -> PackedByteArray:
