@@ -105,7 +105,8 @@ func poll() -> void:
 			_send(_first)
 		elif type == ENetConnection.EVENT_RECEIVE:
 			var bytes: PackedByteArray = _server.get_packet()
-			meter.received(_server, bytes.size())
+			# ENet never acknowledges what came unsequenced: voice, heads, poses (#3341).
+			meter.received(_server, bytes.size(), RelayFrames.lane_flags(event[3]) == ENetPacketPeer.FLAG_RELIABLE)
 			_receive(bytes)
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			disconnected = true
