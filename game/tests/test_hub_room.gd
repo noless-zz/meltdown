@@ -33,8 +33,8 @@ func test_the_shipped_room_builds_with_its_stations() -> String:
 			problem = "no %s" % wall
 	if spec.props.is_empty():
 		problem = "the room has no props"
-	if points.size() != 6:  # With the Co-op station (#2297) and the dock (#3294); no Logbook since #2529 and no Resume since #2753.
-		problem = "%d stations, expected 6" % points.size()
+	if points.size() != 7:  # With the Co-op station (#2297), the dock (#3294) and the transfer terminal (#3337); no Logbook since #2529 and no Resume since #2753.
+		problem = "%d stations, expected 7" % points.size()
 	room.free()
 	return problem
 
@@ -99,7 +99,7 @@ func test_a_missing_optional_key_falls_back_to_its_default() -> String:
 			"floor_areas"]:
 		data.erase(key)
 	# The stations on a wall are on these props, so they stay (#2753, #3038).
-	data["props"] = (data["props"] as Array).filter(func(prop: Dictionary) -> bool: return prop["id"] in [HubDoorPanel.PROP, "coop_board", "dock_board"])
+	data["props"] = (data["props"] as Array).filter(func(prop: Dictionary) -> bool: return prop["id"] in [HubDoorPanel.PROP, "coop_board", "dock_board", "transfer_board"])
 	(data["stations"][0] as Dictionary).erase("label")
 	data["stations"][0]["on"] = "coop_board"  # The tavern's board goes with the side room (#3065).
 	(data["materials"]["wall"] as Dictionary).erase("roughness")

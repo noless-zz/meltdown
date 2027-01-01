@@ -65,6 +65,8 @@
 	"at_home": "at home",
 	"at_base_of": "at {name}'s",
 	"at_your_base": "at your base",
+	"deal_done_later": "Cut-off deal with {name}: done now",
+	"deal_back_later": "Cut-off deal with {name}: taken back",
 	"tiles": {
 		"swatch_height_m": 0.026,
 		"swatch_font_size": 24,

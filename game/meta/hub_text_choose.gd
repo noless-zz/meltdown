@@ -72,3 +72,15 @@ static func point_action(text: HubText, action: Dictionary) -> bool:
 			text.move(0)
 			return true
 	return false
+
+
+## Selects the row of `text`'s outside station (`HubOutside`) that does `action`; the
+## selection stays where it is when none does.
+static func outside_row(text: HubText, action: String) -> void:
+	var all: Array[Dictionary] = text.rows()
+	var selectable: Array[int] = HubTextRows.selectable(all)
+	for i: int in selectable.size():
+		if all[selectable[i]]["action"].get("do", "") == action:
+			text.row = i
+			text.scroll()
+			return

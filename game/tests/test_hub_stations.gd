@@ -12,7 +12,7 @@ const SHIP_PATH: String = "res://data/ships/default_ship.json"
 const ROLES_PATH: String = "res://data/crew/roles.json"
 ## No Logbook station since #2529: the billboard is the Logbook. No Resume
 ## station since #2753: Launch is the hangar door's wall, with both.
-const ORDER: Array[String] = ["crew", "craft", "fit", "launch", "coop", "dock"]
+const ORDER: Array[String] = ["crew", "craft", "fit", "launch", "coop", "dock", "transfer"]
 const STATION_FILES: Array[String] = ["res://xr/hub_stations.gd", "res://xr/hub_stations_base.gd",
 	"res://xr/hub_station_screen.gd"]
 
