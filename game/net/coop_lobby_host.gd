@@ -32,6 +32,8 @@ var _connection: ENetConnection = null
 var _ids: Dictionary[ENetPacketPeer, int] = {}
 var _name: String = ""
 var _launch_order: CoopLobbyLaunchOrder = CoopLobbyLaunchOrder.new()
+## Who is on the way from the launch into the game (#3148).
+var _way: CoopLobbyWay = CoopLobbyWay.new()
 ## The lists two pilots build together at a terminal (#3335).
 var _deal_table: CoopLobbyDealTable = CoopLobbyDealTable.new()
 ## Whether a player went to another base (#3296) or has another ship (#3336) in this poll.
@@ -96,7 +98,7 @@ func poll(now: float, in_game: int = -1) -> bool:
 			if event[3] != NetVoice.CHANNEL or not lobby.voice.pass_on(lobby, _ids, peer, bytes):
 				_moved = CoopLobbyIntake.hear(lobby, _ids, _deal_table, peer, bytes) or _moved
 		elif type == ENetConnection.EVENT_DISCONNECT:
-			_left(peer)
+			_left(peer, event[2])
 	_moved = lobby.set_base(lobby.my_id, lobby.poses.here(lobby)) or _moved
 	var changed: bool = lobby.describe() != before
 	if changed:
@@ -105,7 +107,7 @@ func poll(now: float, in_game: int = -1) -> bool:
 		CoopLobbyPost.state(lobby, _ids)
 	_deal_table.run(lobby, _ids, now)  # Before a launch, which closes every list.
 	if lobby.launched != null:
-		CoopLobbyPost.launches(lobby, _ids, _launch_order, in_game)
+		CoopLobbyPost.launches(lobby, _ids, _launch_order, _way, in_game)
 	else:
 		CoopLobbyPost.cards(lobby, _ids)  # After the state, which names their players.
 		CoopLobbyPost.poses(lobby, _ids)
@@ -167,6 +169,7 @@ func launch(run_seed: int, level_seed: int, game_port: int = 0, levels: int = 0)
 	if launched != null:
 		launched.game_port = game_port
 		_launch_order.clear()
+		_way.clear()
 		beacon.stop()  # A started run takes no more joiners, so it stops being listed.
 	return launched
 
@@ -174,6 +177,16 @@ func launch(run_seed: int, level_seed: int, game_port: int = 0, levels: int = 0)
 ## How many joiners are connected.
 func joiner_count() -> int:
 	return _ids.size()
+
+
+## Whether the joiner at `index` of the lobby's players still has their connection.
+func holds(index: int) -> bool:
+	return _ids.values().has(lobby.players[index].id)
+
+
+## Whether the joiner at `index` went after their launch without reaching the game (#3148).
+func lost_on_way(index: int) -> bool:
+	return _way.is_lost(lobby.players[index].id)
 
 
 ## Closes the lobby; joiners see a disconnect.
@@ -206,13 +219,15 @@ func hand_over() -> ENetConnection:
 	return connection
 
 
-func _left(peer: ENetPacketPeer) -> void:
+func _left(peer: ENetPacketPeer, data: int) -> void:
 	if not _ids.has(peer):
 		return
 	var id: int = _ids[peer]
-	# A launched player leaves the lobby once it has its launch; one that goes
-	# before then will never reach the game, which then cannot start.
-	if lobby.launched != null and not _launch_order.was_sent(id) and left_before_launch == "":
+	# A launched player leaves the lobby once they are in the game; one that goes
+	# before will never reach it, and it then cannot start.
+	if lobby.launched != null and _launch_order.was_sent(id):
+		_way.left(id, data)
+	elif lobby.launched != null and left_before_launch == "":
 		for player: CoopLobbyPlayer in lobby.players:
 			if player.id == id:
 				left_before_launch = player.name

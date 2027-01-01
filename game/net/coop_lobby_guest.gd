@@ -113,11 +113,31 @@ func renew(ship: String, card: PackedByteArray) -> void:
 		_host.send(0, CoopLobbyMessages.encode_renew(ship, lobby.cards.bytes_of(lobby.my_id)), ENetPacketPeer.FLAG_RELIABLE)
 
 
+## After the launch, as often as there is a frame: answers the host, which then knows that
+## this player is still on the way into the game (#3148). What the host says counts no more.
+func keep_open() -> void:
+	while _connection != null:
+		var type: int = _connection.service(0)[0]
+		if type == ENetConnection.EVENT_NONE or type == ENetConnection.EVENT_ERROR:
+			return
+		if type == ENetConnection.EVENT_RECEIVE:
+			_host.get_packet()
+
+
+## Leaves the lobby because the game has let this player in.
+func move_on() -> void:
+	_close(CoopLobbyWay.MOVED_ON)
+
+
 func stop() -> void:
+	_close(0)
+
+
+func _close(data: int) -> void:
 	if _connection == null:
 		return
 	if _host != null and _host.is_active():
-		_host.peer_disconnect()
+		_host.peer_disconnect(data)
 		_connection.flush()
 	_connection.destroy()
 	_connection = null

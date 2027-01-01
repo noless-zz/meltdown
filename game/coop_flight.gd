@@ -41,6 +41,8 @@ var launched: CoopLaunch = null
 var address: String = ""
 ## Joiner: the host's lobby port, where the run's door answers after a drop (#2963); 0 when unknown.
 var lobby_port: int = 0
+## A joiner on this network: the lobby the launch came from, until `fly` hands it to the game (#3148).
+var lobby_guest: CoopLobbyGuest = null
 ## The room-code relay a code-joined game passes through (#2297); null on
 ## this network. The game polls and closes it.
 var relay: CoopRelay = null
@@ -215,6 +217,9 @@ func stop() -> void:
 	if lobby_host != null:
 		lobby_host.stop()
 		lobby_host = null
+	if lobby_guest != null:
+		lobby_guest.stop()
+		lobby_guest = null
 	if coop != null:
 		coop.stop()
 		coop = null

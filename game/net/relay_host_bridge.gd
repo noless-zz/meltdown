@@ -108,7 +108,7 @@ func _to_game(number: int, framed: PackedByteArray) -> void:
 	if seat != null and phase < seat.phase:
 		return  # Late from a phase the joiner has left.
 	if seat != null and phase > seat.phase:
-		_close(number, false)  # The joiner moved on: its seat stays.
+		_close(number, false, CoopLobbyWay.MOVED_ON)  # Its seat stays.
 		seat = null
 	if seat == null:
 		seat = _open(number, phase)
@@ -191,14 +191,15 @@ func _pass_to_game(peer: ENetPacketPeer, channel: int, packet: PackedByteArray) 
 	peer.send(channel, packet, RelayFrames.flags_for(channel))
 
 
-func _close(number: int, release: bool) -> void:
+## `data` is the ENet disconnect data the lobby or game reads.
+func _close(number: int, release: bool, data: int = 0) -> void:
 	if not _seats.has(number):
 		return
 	var seat: _Seat = _seats[number]
 	_seats.erase(number)
 	if seat.connection != null:
 		if seat.peer != null and seat.peer.is_active():
-			seat.peer.peer_disconnect()
+			seat.peer.peer_disconnect(data)
 			seat.connection.flush()
 		seat.connection.destroy()
 	if release:
