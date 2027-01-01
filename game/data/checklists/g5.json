@@ -45,6 +45,13 @@
 					"remarks": ["uncomfortable", "unclear", "looks wrong", "broken"]
 				},
 				{
+					"id": "base_transfer",
+					"do": "In one base, at the Transfer terminal, one gives a miner and the other components. Approve on both, then look into both taverns.",
+					"look_for": "Both read what goes where, and approving feels safe. After a dark moment the miner sits in the other tavern and tells the same story.",
+					"action": {"station": "transfer"},
+					"remarks": ["too small", "unclear", "looks wrong", "broken"]
+				},
+				{
 					"id": "code_join",
 					"do": "Host at home. A player on another network chooses Join with a room code and picks the colours your lobby shows.",
 					"look_for": "They reach your lobby, and later your level. Four tiles show each pilot's guns, ready mark and link. The two small tiles beside the code can be read."

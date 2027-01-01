@@ -47,6 +47,7 @@ var coop: CoopStation = null
 var visit: HubVisit = HubVisit.new()
 var dock: HubDock = HubDock.new()
 var transfer: HubTransfer = HubTransfer.new()  # The terminal beside it (#3337).
+var renewal: HubRenewal = HubRenewal.new()  # The base after a deal (#3338).
 var pilots: HubPilots = HubPilots.new()  # The teammates in the same base (#3298).
 var gather: HubGather = HubGather.new()  # The team at the host's base before a launch (#3295).
 
@@ -81,6 +82,7 @@ func close() -> void:
 	visit.end(self)
 	dock.close()
 	transfer.close()
+	renewal.close()
 	pilots.close()
 	text = null
 	if coop != null:
@@ -151,6 +153,7 @@ func step_coop(seconds: float) -> void:
 		return
 	coop.poll(seconds)
 	gather.step(self, seconds)
+	renewal.follow(self)
 	coop.changed = coop.deals.follow(self) or coop.changed  # An agreed list and the saves (#3336).
 	if coop.flight != null:
 		_launch_coop(coop.take_flight())

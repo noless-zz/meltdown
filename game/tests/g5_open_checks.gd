@@ -5,7 +5,8 @@ extends RefCounted
 ## Each maps to the step of `g5.json` that covers it, or to "dropped: <reason>".
 ## The first table is the Duet team's, by issue and pull request, up to 18 Dec; the
 ## second is by pull request, from the "Needs a headset check" part of each one of
-## M5 merged from 18 to 31 Dec. The next list goes on from there.
+## M5 merged from 18 to 31 Dec, and the transfer terminal's (#3338). The next list goes on
+## from there.
 
 const DROPPED: String = "dropped: "
 
@@ -123,6 +124,8 @@ const PULL_CHECKS: Dictionary[String, String] = {
 	"#3285 / #3238: the kept run is read by all and launched again": "keep_run",
 	"#3285: the two small tiles beside a room code": "code_join",
 	"#3322 / #3316: visiting by the dock hatch on presets 1 and 3 or 4": "base_visit",
+	"#3368: what goes where is read at the terminal, and approving feels safe": "base_transfer",
+	"#3338: a miner handed over sits in the other tavern": "base_transfer",
 	"#3327: the team leaves from the host's base": "launch_together",
 }
 

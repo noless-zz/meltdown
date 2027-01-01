@@ -23,6 +23,14 @@ static func of(card: BaseCard, home: HubText) -> HubVisitText:
 	return text
 
 
+## Shows `card`, a later one of the same base (#3338), with the station, screen and row
+## in use kept.
+func take(card: BaseCard) -> void:
+	model.profile = profile_of(card)
+	model.fitting = FittingSlots.copy(card.fitting)
+	HubKeepRenew.after_deal(self)
+
+
 ## A profile with what `card` says of its pilot and nothing else. A miner
 ## without a rank yet (0 on the card) has none here either.
 static func profile_of(card: BaseCard) -> Profile:
