@@ -36,6 +36,12 @@
 			"checks": ["no_script_errors", "base_station_frames"]
 		},
 		{
+			"id": "tavern_triangles",
+			"run": 12345,
+			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
+			"checks": ["no_script_errors", "tavern_triangles"]
+		},
+		{
 			"id": "render_scale",
 			"checks": ["no_script_errors", "render_scale"]
 		},

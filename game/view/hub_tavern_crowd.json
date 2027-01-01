@@ -123,7 +123,7 @@
 		"max_miners": 1000,
 		"max_draw_calls": 2,
 		"near_m": 40.0,
-		"max_near": 240,
+		"max_near": 195,
 		"reload_step_m": 1.0,
 		"instances_per_frame": 64,
 		"stand_in": [
