@@ -5,8 +5,8 @@ extends RefCounted
 ## Each maps to the step of `g5.json` that covers it, or to "dropped: <reason>".
 ## The first table is the Duet team's, by issue and pull request, up to 18 Dec; the
 ## second is by pull request, from the "Needs a headset check" part of each one of
-## M5 merged from 18 to 31 Dec, and the transfer terminal's (#3338). The next list goes on
-## from there.
+## M5 merged from 18 Dec to 1 Jan, up to #3394 (#3300, #3375), and of #3124, an M6 one that
+## needs two headsets. The next list goes on from there.
 
 const DROPPED: String = "dropped: "
 
@@ -57,7 +57,7 @@ const M5_CHECKS: Dictionary[String, String] = {
 	"#2308 / #2336 / #2394: the headset-off overlay is calm, the others see who is away": "headset_off",
 }
 
-## By pull request, merged from 18 to 31 Dec (#3300).
+## By pull request, merged from 18 Dec to 1 Jan (#3300, #3375).
 const PULL_CHECKS: Dictionary[String, String] = {
 	"#2922: a teammate's engine, boost and wall hits come from their ship": "other_ships",
 	"#2941: ships bump, gently and hard; both feel it": "own_ship_feel",
@@ -124,16 +124,28 @@ const PULL_CHECKS: Dictionary[String, String] = {
 	"#3285 / #3238: the kept run is read by all and launched again": "keep_run",
 	"#3285: the two small tiles beside a room code": "code_join",
 	"#3322 / #3316: visiting by the dock hatch on presets 1 and 3 or 4": "base_visit",
+	"#3328: who the other pilot is, where they look and point, standing close": "base_visit",
+	"#3347: the last line of each tile on the Co-op board is read from its place": "base_visit",
+	"#3353: talking from two bases, from one, and on after the launch": "base_talk",
 	"#3368: what goes where is read at the terminal, and approving feels safe": "base_transfer",
-	"#3338: a miner handed over sits in the other tavern": "base_transfer",
+	"#3368: numbers and rank marks are large enough, and there is room to walk past": "base_transfer",
+	"#3389: a miner handed over sits in the other tavern; the dark moment is comfortable": "base_transfer",
+	"#3124: one shoots at once, the other waits nearer: the robots answer the shooter": "launch_together",
+	"#3348: a pilot who is out is clear over the engine and the fight, and not too loud": "voice_heard",
+	"#3358: the Coldfire Nozzle on the joiner's ship, Wi-Fi off for three seconds": "wifi_cut",
+	"#3361: back to the words and to the screen again without a flash of an empty mine": "watch_teammate",
+	"#3361: the controllers look the same in the control room": "watch_teammate",
+	"#3361: what drawing no mine behind the control room gains": "device_run_m5",
 	"#3327: the team leaves from the host's base": "launch_together",
 }
 
 ## The pull requests of the same days that ask for nothing in a headset: their text says
-## "None" or "Nothing", or names no check, or leaves it to a part listed above.
+## "None" or "Nothing", or names no check, or leaves it to a part listed above. From #3330
+## on also those of other milestones, so that every one merged since is on a list.
 const PULLS_WITHOUT_A_CHECK: Array[int] = [
 	2704, 2737, 2767, 2799, 2887, 2942, 2948, 2949, 2953, 2966, 2975, 2977, 2982, 2990, 3036,
 	3049, 3057, 3062, 3063, 3067, 3069, 3082, 3091, 3127, 3133, 3134, 3143, 3144, 3149, 3177,
 	3179, 3180, 3184, 3187, 3190, 3215, 3220, 3223, 3226, 3231, 3239, 3259, 3260, 3264, 3265,
 	3266, 3273, 3276, 3307, 3310, 3311, 3315, 3317, 3320, 3326,
+	3330, 3346, 3351, 3352, 3356, 3360, 3364, 3365, 3370, 3388, 3390, 3394,
 ]

@@ -39,15 +39,21 @@
 				},
 				{
 					"id": "base_visit",
-					"do": "In the lobby, visit each other through the dock hatch beside the Co-op board, on preset 1 and on 3 or 4. Look round, then Go home.",
-					"look_for": "The hatch is easy to find and the way is comfortable. It is clear whose base it is: that pilot's crew, ship and logbook.",
+					"do": "In the lobby, visit each other by the dock hatch beside the Co-op board, on preset 1 and on 3 or 4. Stand close, point, Go home.",
+					"look_for": "Hatch easy to find, way and standing close comfortable. Clear: whose base (crew, ship, logbook), who is there, where they look and point. On the Co-op board each tile's last line (at home) can be read.",
 					"action": {"station": "dock"},
-					"remarks": ["uncomfortable", "unclear", "looks wrong", "broken"]
+					"remarks": ["uncomfortable", "unclear", "too small", "looks wrong", "broken"]
+				},
+				{
+					"id": "base_talk",
+					"do": "In the lobby, squeeze both grips and talk, also with the gripped controls: from two bases, then from one. Launch and talk on.",
+					"look_for": "From another base you hear a radio, clear over the base's music. In one base the voice comes from that pilot's body. In the mine you hear each other again.",
+					"remarks": ["too quiet", "too loud", "unclear", "broken"]
 				},
 				{
 					"id": "base_transfer",
 					"do": "In one base, at the Transfer terminal, one gives a miner and the other components. Approve on both, then look into both taverns.",
-					"look_for": "Both read what goes where, and approving feels safe. After a dark moment the miner sits in the other tavern and tells the same story.",
+					"look_for": "What goes where, numbers and rank marks read well; approving feels safe. After a short, comfortable dark moment the miner is in the other tavern, same story. There is room to walk in.",
 					"action": {"station": "transfer"},
 					"remarks": ["too small", "unclear", "looks wrong", "broken"]
 				},
@@ -68,8 +74,8 @@
 				},
 				{
 					"id": "launch_together",
-					"do": "All are ready, one of them away in another base or at home. The host presses Launch.",
-					"look_for": "All meet in the host's base and leave: does it feel together? Until all are in, you read Waiting for Pilot 2 and your ship stands still. Then you see each other and nobody is pushed."
+					"do": "All are ready, one in another base. The host presses Launch. In the mine one shoots at once, the other waits nearer to the robots.",
+					"look_for": "All meet in the host's base: does leaving feel together? Until all are in, you read Waiting for Pilot 2 and stand still. Then you see each other, nobody is pushed, and the robots answer the one who shot."
 				},
 				{
 					"id": "other_ships",
@@ -91,14 +97,14 @@
 				},
 				{
 					"id": "wifi_cut",
-					"do": "In flight, no boost, turn the joiner's Wi-Fi off for 3 seconds, then the host's for 2. Do it by room code too, and with the host's in a meltdown.",
+					"do": "In flight, no boost, turn the joiner's Wi-Fi off for 3 seconds, then the host's for 2. Do it by room code too, with the host's in a meltdown, and with the Coldfire Nozzle on the joiner's ship.",
 					"look_for": "The joiner reads Waiting for the host, also over the meltdown signs. All fly on in the same level and no ship jumps.",
 					"remarks": ["jerky", "unclear", "broken"]
 				},
 				{
 					"id": "watch_teammate",
 					"do": "Escape first and watch a teammate fight and come out, in all three views. Confirm shows the words again. Later watch with your ship lost.",
-					"look_for": "You are out, and nothing says escape. After 5 seconds the screen comes. All views are comfortable, it sounds like being there, you can talk.",
+					"look_for": "You are out, and nothing says escape. After 5 seconds the screen comes. No change shows a flash of an empty mine. All views and your hands look right, it sounds like being there, you can talk.",
 					"remarks": ["uncomfortable", "unclear", "too quiet", "too loud", "broken"]
 				}
 			]
@@ -129,8 +135,8 @@
 			"steps": [
 				{
 					"id": "voice_heard",
-					"do": "On level 2, and again after one of you recorded a remark, talk in turn and together, near and over 120 m apart.",
-					"look_for": "Every voice is clear and comes from that ship. The name of who talks is read at a glance, not in the way, and says too far when it is.",
+					"do": "On level 2, and after one recorded a remark, talk in turn and together, near and over 120 m apart. One escapes; talk on.",
+					"look_for": "Every voice is clear and comes from that ship. The name of who talks reads at a glance, not in the way, and says too far when it is. Once out, they are clear over a fight deep in the mine, not too loud.",
 					"remarks": ["too quiet", "too loud", "unclear", "broken"]
 				},
 				{

@@ -62,7 +62,7 @@
 				{
 					"id": "tavern_hall",
 					"do": "With many miners rescued, walk through the whole tavern hall (presets 2 to 4).",
-					"look_for": "It feels lived in, not packed: small groups with room between them; you read the ranks on their chests as you walk through."
+					"look_for": "It feels lived in, not packed: small groups with room between them; you read the ranks on their chests as you walk through. You cannot see where the far, simpler figures begin."
 				},
 				{
 					"id": "station_opening",
@@ -345,7 +345,7 @@
 				{
 					"id": "remark_at_shaft",
 					"do": "On the shaft choice after an escape, hold both stick clicks, speak, let go; the same on the screen that ends a run.",
-					"look_for": "A red dot shows low on the left both times; no shaft is picked and the pointed card stays; dev menu, Remarks lists both.",
+					"look_for": "A red dot shows low on the left both times; no shaft is picked and the pointed card stays; dev menu, Remarks lists both. With the menu open at the shaft choice, only the menu can be read there.",
 					"remarks": ["unclear", "looks wrong", "broken"]
 				},
 				{
