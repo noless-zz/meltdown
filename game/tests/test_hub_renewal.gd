@@ -5,6 +5,8 @@ extends "res://tests/hub_renewal_checks.gd"
 ## dark and without closing, and every station reads what there is now.
 
 const FULL_HALL: int = 1000
+## More than the steps a deal leaves, one a call: only after the last of them is the tavern due.
+const FOLLOWS: int = 10
 const GET_TWO: Array[String] = [HubTransfer.MINERS, "kind:reactor_hand:3", HubTransfer.MORE, HubTransfer.MORE,
 	HubTransfer.BACK, HubTransfer.BACK, HubTransfer.COMPONENTS, "kind:core_glass:0", HubTransfer.TEN_MORE]
 
@@ -175,10 +177,12 @@ func test_a_team_called_together_does_not_wait_for_the_tavern() -> String:
 	if problem == "" and not _until(func() -> bool: return _hub.run.profile.crew.size() == 2 and _hub.transfer.news() != ""):
 		problem = "nothing was handed over"
 	_hub.coop.lobby.gather.on = true
-	_hub.renewal.follow(_hub)
-	_hub.renewal.follow(_hub)
+	for call: int in FOLLOWS:
+		_hub.renewal.follow(_hub)
 	if problem == "" and _hub.visit.changing():
 		problem = "the view goes dark as the team leaves"
+	if problem == "" and (not _hub.renewal._steps.is_empty() or _hub.renewal._seated):
+		problem = "the tavern was not yet due, so this shows nothing"
 	_hub.coop.lobby.gather.on = false
 	if problem == "":
 		problem = _until_shown(2)
