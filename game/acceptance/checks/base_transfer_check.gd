@@ -53,9 +53,9 @@ static func frame_work() -> Dictionary[String, Callable]:
 
 
 static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
-	var run: RunWiring = (runner.main.get("level_start") as LevelStart).run
-	if run != null and run.profile != null:
-		_stock(run.profile, {Profile.CREW_ROLE: "surveyor", Profile.CREW_RANK: 2})
+	var level_start: LevelStart = runner.main.get("level_start") as LevelStart
+	if level_start != null and level_start.run != null and level_start.run.profile != null:
+		_stock(level_start.run.profile, {Profile.CREW_ROLE: "surveyor", Profile.CREW_RANK: 2})
 	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.open(CHECK, runner, frames, PROFILE_FILE, FITTING_FILE)
 	if base.problem != "":
 		base.run(frames)
@@ -85,10 +85,9 @@ static func _stock(profile: Profile, miner: Dictionary) -> void:
 	profile.crew.append(miner)
 
 
+## The store gives him his numbers as it first reads the save, as it does every pilot.
 static func _mate() -> AcceptanceBaseMate:
 	var profile: Profile = Profile.new()
-	profile.lasting_number = 3338
-	profile.story_seed = 38
 	for role: String in ["surveyor", "shield_tech", "reactor_hand"]:
 		profile.crew.append({Profile.CREW_ID: "%s%d" % [CrewRoster.ID_PREFIX, profile.crew.size() + 1], Profile.CREW_ROLE: role,
 			Profile.CREW_RANK: 1})
