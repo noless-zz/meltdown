@@ -16,7 +16,8 @@ var crew_roles: Array[String] = []
 var crew_ranks: Array[int] = []
 ## What the miners' stories are given out from (`CrewStories`).
 var story_seed: int = StorySeed.NONE
-## The stories of miners from another base, by index in `crew_roles` (#3333).
+## The stories of miners from another base, by index in `crew_roles` (#3333); "" for
+## one who tells none, as when theirs did not fit on the card (`BaseCardFit`).
 var brought: Dictionary[int, String] = {}
 ## The places of miners who went to another pilot (`CrewPlaces`); they are not in
 ## the crew, but the others' stories depend on them.
@@ -64,6 +65,19 @@ static func of(profile: Profile, fitted: Fitting, roles: CrewRoles, ranks: CrewR
 static func failed(reason: String) -> BaseCard:
 	var card: BaseCard = BaseCard.new()
 	card.error = reason
+	return card
+
+
+func copy() -> BaseCard:
+	var card: BaseCard = BaseCard.new()
+	card.crew_roles = crew_roles.duplicate()
+	card.crew_ranks = crew_ranks.duplicate()
+	card.story_seed = story_seed
+	card.brought = brought.duplicate()
+	card.empty_places = empty_places.duplicate(true)
+	card.fitting = FittingSlots.copy(fitting)
+	card.stats = ProfileStats.from_dict(stats.to_dict())
+	card.error = error
 	return card
 
 

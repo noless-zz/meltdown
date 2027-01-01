@@ -60,6 +60,31 @@ func test_what_a_pilot_does_not_have_moves_nothing() -> String:
 	return ""
 
 
+## The first pilot has more long stories from elsewhere than a card holds, so no headset
+## could visit them (#3371).
+func test_a_base_with_too_many_stories_can_be_visited_after_a_deal() -> String:
+	var bases: CoopDealBases = CoopDealBases.new("stories")
+	for i: int in 45:
+		bases.profile_of(0).crew.append({Profile.CREW_ID: "crew-%d" % (i + 5), Profile.CREW_ROLE: "surveyor", Profile.CREW_RANK: 1,
+			Profile.CREW_STORY: ("%d. " % i).rpad(CrewStories.TEXT_MAX_LENGTH - 1, "a") + "."})
+	var problem: String = bases.meet()
+	if problem == "":
+		problem = bases.agree(0, 1)
+	var came: String = bases.miner(1, 1)["story"] if problem == "" else ""
+	if problem == "" and not bases.until(func() -> bool: return bases.settled() and bases.told(0) == ["done"] and bases.told(1) == ["done"]):
+		problem = "it was never done: %s, %s" % [bases.told(0), bases.told(1)]
+	var fit: BaseCardFit = BaseCardFit.of(bases.pilots[0].hub.base_card(), CoopLobbyCards.MAX_BYTES)
+	if problem == "" and (fit.left_out == 0 or fit.left_out == 45):
+		problem = "%d stories left out, so this proves nothing" % fit.left_out
+	for i: int in [1, 2]:
+		var there: CoopStation = bases.station(i)
+		if problem == "" and not bases.until(func() -> bool: return there.cards.of(there.lobby, 1).equals(fit.card)):
+			problem = "pilot %d reads another card: %s" % [i, there.cards.of(there.lobby, 1).error]
+		if problem == "" and not there.cards.of(there.lobby, 1).brought.values().has(came):
+			problem = "pilot %d does not read the newcomer's story" % i
+	return bases.done(problem)
+
+
 func _whole(tag: String, one: int, two: int, by_code: bool) -> String:
 	var bases: CoopDealBases = CoopDealBases.new(tag, by_code)
 	var third: int = 3 - one - two
