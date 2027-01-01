@@ -197,7 +197,7 @@ func test_bytes_cut_short_or_too_long_are_refused() -> String:
 		if message != "":
 			return "%d of %d bytes: %s" % [size, bytes.size(), message]
 	bytes.append(0)
-	return _refused(bytes, "9 miners but 10 bytes")
+	return _refused(bytes, "0 miners brought a story but 1 bytes")
 
 
 func test_unknown_names_are_refused() -> String:
@@ -222,16 +222,16 @@ func test_numbers_out_of_range_are_refused() -> String:
 	seed_wrong[4] = 255
 	var counter: PackedByteArray = bytes.duplicate()
 	counter[12] = 255
-	# The end is: the kind's rank, no empty places (4), no stories (1) brought by nobody (4), four bytes of count, the one miner.
+	# The end is: the kind's rank, what it is, no stories (1), four bytes of count, the one place.
 	var rank: PackedByteArray = bytes.duplicate()
-	rank[-15] = CrewRanks.shipped().count() + 1
+	rank[-8] = CrewRanks.shipped().count() + 1
 	var kind: PackedByteArray = bytes.duplicate()
 	kind[-1] = 1
 	var many: PackedByteArray = bytes.duplicate()
 	many[-2] = 255
 	for message: String in [_refused(newer, "version %d" % newer[0]), _refused(seed_wrong, "story seed"),
 			_refused(counter, "runs_started"), _refused(rank, "unknown rank 5"), _refused(kind, "of kind 2 of 1"),
-			_refused(many, "miners but 1 bytes")]:
+			_refused(many, "places but 1 bytes")]:
 		if message != "":
 			return message
 	return ""

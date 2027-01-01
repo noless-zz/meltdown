@@ -78,34 +78,54 @@ func test_no_card_with_an_empty_place_that_cannot_be_read() -> String:
 
 func test_more_stories_than_a_byte_counts_are_not_written() -> String:
 	var card: BaseCard = Cards._card(300)
-	for miner: int in 256:
+	for miner: int in BaseCardBytes.STORIES_MAX + 1:
 		card.brought[miner] = "Story %d. The end." % miner
 	if not BaseCardBytes.write(card).is_empty():
-		return "256 stories were written"
-	card.brought[255] = card.brought[0]
-	return "" if Cards._read(BaseCardBytes.write(card)).equals(card) else "255 stories were not"
+		return "one story too many was written"
+	card.brought[BaseCardBytes.STORIES_MAX] = card.brought[0]
+	return "" if Cards._read(BaseCardBytes.write(card)).equals(card) else "as many as a byte counts were not"
 
 
-func test_wrong_places_and_stories_are_refused() -> String:
+func test_places_and_stories_outside_the_crew_are_not_written() -> String:
 	var cases: Dictionary[String, BaseCard] = {}
-	for why: String in ["only 9 places", "must be more than", "of 9 brought a story", "not in crew order", "at most 120"]:
-		cases[why] = _card(9, 2)
-	cases["only 9 places"].empty_places[1]["place"] = 9
-	cases["must be more than"].empty_places.reverse()
-	cases["of 9 brought a story"].brought[9] = "One. Two."
-	cases["not in crew order"].brought = {8: "One. Two.", 7: "One. Two."}
-	cases["at most 120"].brought[8] = "a".repeat(121)
-	for why: String in cases:
-		var message: String = Cards._refused(BaseCardBytes.write(cases[why]), why)
+	for what: String in ["a place outside", "places out of order", "a story of nobody"]:
+		cases[what] = _card(9, 2)
+	cases["a place outside"].empty_places[1]["place"] = 9
+	cases["places out of order"].empty_places.reverse()
+	cases["a story of nobody"].brought[9] = "One. Two."
+	for what: String in cases:
+		if not BaseCardBytes.write(cases[what]).is_empty():
+			return "%s was written" % what
+	return ""
+
+
+## Each number is counted from the end, where the last bytes are: what the empty
+## place's kind is made of (3), no stories (1), how many places (4), and both of them;
+## for a story, how many places (4), three of them, and its number.
+func test_wrong_places_and_stories_are_refused() -> String:
+	var gone: PackedByteArray = BaseCardBytes.write(_one_gone())
+	var told: PackedByteArray = BaseCardBytes.write(_told("One. Two."))
+	var messages: Array[String] = [
+		Cards._refused(_with(gone, -10, 9), "role 10 of 1"),
+		Cards._refused(_with(gone, -9, 1), "the highest is 0"),
+		Cards._refused(_with(gone, -8, 4), "a place holds 4"),
+		Cards._refused(_with(gone, -1, 2), "place 2 is of kind 3 of 2"),
+		Cards._refused(_with(told, -1, CrewStories.NAMED + 1), "story %d of %d" % [CrewStories.NAMED + 2, CrewStories.NAMED + 1]),
+		Cards._refused(_with(told, -1, 255), "story 256 of"),
+		Cards._refused(told.slice(0, -1), "1 miners brought a story but 0 bytes"),
+		Cards._refused(BaseCardBytes.write(_told("a".repeat(121))), "at most 120"),
+		Cards._refused(Cards._swapped(told, "One. Two.", "One.\nTwo."), "character 10"),
+	]
+	for message: String in messages:
 		if message != "":
 			return message
-	# From the end: 1 miner's kind, 4 of their number, 4 and 1 of no stories, then the role of the one empty place.
-	var role: PackedByteArray = BaseCardBytes.write(_one_gone())
-	role[-11] = 9
-	var unknown: String = Cards._refused(role, "role 10 of 1")
-	if unknown != "":
-		return unknown
-	return Cards._refused(Cards._swapped(BaseCardBytes.write(_told("One. Two.")), "One. Two.", "One.\nTwo."), "character 10")
+	return ""
+
+
+static func _with(bytes: PackedByteArray, at: int, value: int) -> PackedByteArray:
+	var changed: PackedByteArray = bytes.duplicate()
+	changed[at] = value
+	return changed
 
 
 static func _one_gone() -> BaseCard:

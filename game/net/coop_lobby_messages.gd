@@ -41,7 +41,8 @@ extends RefCounted
 ## 15: a ship's text can hold the seconds its crew adds to the meltdown (#3251).
 ## 16: DEAL, two pilots build one list and both approve it (#3335).
 ## 17: the words of DEAL that carry a list out, and RENEW (#3336).
-const VERSION: int = 17
+## 18: no layout changed here, but the card in CARD and RENEW has a new one (#3371).
+const VERSION: int = 18
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3

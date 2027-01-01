@@ -13,7 +13,7 @@ extends RefCounted
 const WAITING: int = 0
 const THERE: int = 1
 const REFUSED: int = 2
-## A crew of more than 3000 miners. A full lobby's cards all handed round at one
+## A crew of more than 3000 miners; `BaseCardFit` leaves out stories to stay within it. A full lobby's cards all handed round at one
 ## moment are then less than half of what the room-code server passes from a host
 ## in a second (`RelayBudget`), and a dropped packet would end the room.
 const MAX_BYTES: int = 4096
