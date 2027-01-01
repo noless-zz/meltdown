@@ -12,10 +12,13 @@ const PATH: String = "res://data/checklists/g5.json"
 const G6_PATH: String = "res://data/checklists/g6.json"
 ## One evening's worth (#3300).
 const MOST_STEPS: int = 30
-## The ids the owner's marks are kept under since 14 Dec: none may be renamed or go.
+## The ids the owner's marks are kept under, 20 since 14 Dec and 9 since 31 Dec: none may be
+## renamed or go.
 const KEPT: Array[String] = ["station_reads", "letter_pad", "lobby_ready", "local_join", "code_join",
 	"launch_together", "other_ships", "own_ship_feel", "own_comfort", "escape_pod", "voice_mic", "voice_heard",
-	"voice_mute", "level_end", "host_lost", "headset_off", "rejoin", "device_run_m5", "coop_soak", "gate_run"]
+	"voice_mute", "level_end", "host_lost", "headset_off", "rejoin", "device_run_m5", "coop_soak", "gate_run",
+	"base_visit", "base_transfer", "wifi_cut", "watch_teammate", "escape_together", "shaft_vote",
+	"leave_and_rejoin", "friendly_fire", "keep_run"]
 
 
 static func _g5() -> Checklist:
