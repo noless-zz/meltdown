@@ -77,9 +77,9 @@ func test_a_visitor_sees_the_hosts_base_change_and_his_own_at_home() -> String:
 	_hub.dock.press(HubDock.HOME)
 	var fades: int = 0
 	for frame: int in AFTER_MAX:
-		var still: bool = not _hub.visit.changing()
+		var was: HubVisit.Phase = _hub.visit.phase
 		_step()
-		fades += 1 if still and _hub.visit.changing() else 0
+		fades += 1 if _hub.visit.phase == HubVisit.Phase.OUT and was != HubVisit.Phase.OUT else 0
 	if problem == "" and fades != 1:
 		problem = "the view went dark %d times on the way home" % fades
 	if problem == "":
