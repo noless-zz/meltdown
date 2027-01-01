@@ -7,6 +7,7 @@ extends RefCounted
 ## them, their READY marks them, and their going removes them; after each
 ## change every joiner is sent the players as they should see them. Holds no
 ## nodes and runs only when `poll` is called with the time in seconds (ARC-1).
+## `CoopLobbyIntake` follows what joiners send and `CoopLobbyPost` sends to them.
 ##
 ## A joiner whose name is taken gets the next free "name 2", "name 3", so
 ## headsets that all call their player the same still fit in one lobby.
@@ -93,7 +94,7 @@ func poll(now: float, in_game: int = -1) -> bool:
 		if type == ENetConnection.EVENT_RECEIVE:
 			var bytes: PackedByteArray = peer.get_packet()
 			if event[3] != NetVoice.CHANNEL or not lobby.voice.pass_on(lobby, _ids, peer, bytes):
-				_receive(peer, bytes)
+				_moved = CoopLobbyIntake.hear(lobby, _ids, _deal_table, peer, bytes) or _moved
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			_left(peer)
 	_moved = lobby.set_base(lobby.my_id, lobby.poses.here(lobby)) or _moved
@@ -101,13 +102,13 @@ func poll(now: float, in_game: int = -1) -> bool:
 	if changed:
 		beacon.update(_announcement())
 	if CoopLobbyLinks.rate(lobby, _ids) or changed or _moved:
-		_send_state()
+		CoopLobbyPost.state(lobby, _ids)
 	_deal_table.run(lobby, _ids, now)  # Before a launch, which closes every list.
 	if lobby.launched != null:
-		_send_launches(in_game)
+		CoopLobbyPost.launches(lobby, _ids, _launch_order, in_game)
 	else:
-		_send_cards()  # After the state, which names their players.
-		_send_poses()
+		CoopLobbyPost.cards(lobby, _ids)  # After the state, which names their players.
+		CoopLobbyPost.poses(lobby, _ids)
 	beacon.poll(now)
 	_connection.flush()
 	return lobby.shown() != shown_before  # A new link counts too, though the beacon needs no new word.
@@ -116,20 +117,20 @@ func poll(now: float, in_game: int = -1) -> bool:
 ## Marks this player ready or not and tells every joiner.
 func set_ready(ready: bool) -> void:
 	if lobby.set_ready(lobby.my_id, ready):
-		_send_state()
+		CoopLobbyPost.state(lobby, _ids)
 
 
 ## Turns friendly fire on or off for the run to launch (#2744) and tells every joiner.
 func set_friendly_fire(on: bool) -> void:
 	if lobby.set_friendly_fire(on):
-		_send_state()
+		CoopLobbyPost.state(lobby, _ids)
 
 
 ## Has the launch fly the kept run on from `level` of `levels`, or a new run with 0
 ## and 0 (#3211), and tells every joiner.
 func set_kept_run(level: int, levels: int) -> void:
 	if lobby.set_kept_run(level, levels):
-		_send_state()
+		CoopLobbyPost.state(lobby, _ids)
 
 
 ## Gives the lobby this pilot's base `card` (#3292; empty for none), which the next
@@ -143,14 +144,14 @@ func offer_card(card: PackedByteArray, check: Callable = Callable()) -> void:
 ## This pilot's ship and card as a deal left them (#3336); the next poll sends the card.
 func renew(ship: String, card: PackedByteArray) -> void:
 	if lobby.renew(lobby.my_id, ship, card):
-		_send_state()
+		CoopLobbyPost.state(lobby, _ids)
 
 
 ## Asks every joiner to this pilot's base before the launch, or calls that off with `why` (#3295).
 func gather(on: bool, why: String = "") -> void:
 	lobby.gather.turn(on, why)
 	for peer: ENetPacketPeer in _ids:
-		_send(peer, lobby.gather.message())
+		CoopLobbyPost.send(peer, lobby.gather.message())
 
 
 ## Sends one 20 ms Opus frame of this pilot's voice to every joiner (#3297); false when
@@ -205,47 +206,6 @@ func hand_over() -> ENetConnection:
 	return connection
 
 
-func _receive(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
-	var message: Dictionary = CoopLobbyMessages.decode(bytes)
-	if message.has("error"):
-		if not _ids.has(peer):
-			# Not in yet: most likely a JOIN from another build. Its guest cannot
-			# read this build's refusal either, so it ends on the version error at
-			# once rather than waiting on "Joining" for a timeout.
-			_send(peer, CoopLobbyMessages.encode_refused(str(message["error"])))
-			peer.peer_disconnect_later()
-		return  # A joined player's stray bytes change nothing.
-	match int(message["type"]):
-		CoopLobbyMessages.JOIN:
-			if _ids.has(peer):
-				return
-			var id: int = lobby.join(lobby.free_name(str(message["name"]).strip_edges()), message["ship"])
-			if id == 0:
-				_send(peer, CoopLobbyMessages.encode_refused(lobby.refusal))
-				peer.peer_disconnect_later()
-				return
-			_ids[peer] = id
-			_deal_table.renewals.joined(lobby, id)
-		CoopLobbyMessages.READY:
-			if _ids.has(peer):
-				lobby.set_ready(_ids[peer], message["ready"])
-		CoopLobbyMessages.CARD:
-			if _ids.has(peer):
-				lobby.cards.put(_ids[peer], message["card"])  # Their own, whatever id it names.
-		CoopLobbyMessages.RENEW:
-			if _ids.has(peer) and _deal_table.renewals.take(_ids[peer]):
-				_moved = lobby.renew(_ids[peer], message["ship"], message["card"]) or _moved
-		CoopLobbyMessages.GATHER:
-			if _ids.has(peer):
-				lobby.gather.hear(_ids[peer])
-		CoopLobbyMessages.DEAL:
-			if _ids.has(peer):
-				_deal_table.hear(lobby, _ids[peer], message)
-		CoopLobbyMessages.POSE:
-			if _ids.has(peer) and lobby.poses.hear(lobby, _ids[peer], message):
-				_moved = lobby.set_base(_ids[peer], message["base"]) or _moved
-
-
 func _left(peer: ENetPacketPeer) -> void:
 	if not _ids.has(peer):
 		return
@@ -258,38 +218,6 @@ func _left(peer: ENetPacketPeer) -> void:
 				left_before_launch = player.name
 	lobby.leave(id)
 	_ids.erase(peer)
-
-
-func _send_state() -> void:
-	for peer: ENetPacketPeer in _ids:
-		_send(peer, lobby.state_message(_ids[peer]))
-
-
-func _send_cards() -> void:
-	for peer: ENetPacketPeer in _ids:
-		for id: int in lobby.cards.take_due(_ids[peer]):
-			_send(peer, CoopLobbyMessages.encode_card(id, lobby.cards.bytes_of(id)))
-
-
-## Each pilot's pose to the others in the same base, and to nobody else.
-func _send_poses() -> void:
-	var due: Dictionary[int, PackedByteArray] = lobby.poses.take_round(lobby)
-	for id: int in due:
-		for peer: ENetPacketPeer in _ids:
-			if _ids[peer] != id and lobby.find(_ids[peer]).base == lobby.find(id).base and peer.is_active():
-				peer.send(CoopLobbyPoses.CHANNEL, due[id], CoopLobbyPoses.FLAGS)
-
-
-func _send_launches(in_game: int) -> void:
-	for id: int in _launch_order.take_due(lobby, in_game):
-		for peer: ENetPacketPeer in _ids:
-			if _ids[peer] == id:
-				_send(peer, lobby.launch_message())
-
-
-func _send(peer: ENetPacketPeer, bytes: PackedByteArray) -> void:
-	if peer.is_active():
-		peer.send(0, bytes, ENetPacketPeer.FLAG_RELIABLE)
 
 
 func _announcement() -> PackedByteArray:
