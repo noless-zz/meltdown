@@ -25,6 +25,13 @@ const SENTENCES_MAX: int = 3
 const SENTENCE_ENDS: String = ".!?"
 ## Mixed into the seed, so it shares no random stream with another system.
 const SEED_SALT: String = "crew_stories"
+## How many stories, from the top of the file, a base card names by number. Every
+## build that reads the same `BaseCardBytes.VERSION` has these, word for word and in
+## this order: a new story goes below them, and to change, move or remove one, or to
+## name more, the version goes up. A test holds on to it.
+const NAMED: int = 60
+
+static var _named: Array[String] = []
 
 ## Every story's words, in file order.
 var texts: Array[String] = []
@@ -37,6 +44,16 @@ var error: String = ""
 ## The stories of `STORIES_FILE`, for the roles in `roles`.
 static func shipped(roles: CrewRoles) -> CrewStories:
 	return parse_json(FileAccess.get_file_as_string(STORIES_FILE), roles)
+
+
+## The words of the first `NAMED` stories of `STORIES_FILE`, by number, read once;
+## none when the file is broken.
+static func named() -> Array[String]:
+	if _named.is_empty():
+		var file: CrewStories = shipped(CrewRoles.parse_json(FileAccess.get_file_as_string(CrewRoles.ROLES_FILE)))
+		_named = file.texts.slice(0, NAMED)
+		_named.make_read_only()
+	return _named
 
 
 ## Parses the text of the stories file. On failure `error` names the story and

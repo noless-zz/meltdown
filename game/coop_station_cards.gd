@@ -65,4 +65,7 @@ func _own_bytes() -> PackedByteArray:
 	var card: BaseCard = _own.call()
 	if card.error != "":
 		print("%s this base has no card to send: %s" % [CoopFlight.LOG_PREFIX, card.error])
-	return BaseCardBytes.write(card)
+	var fit: BaseCardFit = BaseCardFit.of(card, CoopLobbyCards.MAX_BYTES)
+	if fit.left_out > 0:
+		print("%s the base card has no room for the stories of %d miners" % [CoopFlight.LOG_PREFIX, fit.left_out])
+	return fit.bytes
