@@ -13,7 +13,8 @@ extends RefCounted
 ## run has ended; it is not fed at the base. It reads and writes no simulation
 ## state (MP-2) and no comfort setting (ARC-3). Its clock is the frames' own
 ## lengths, so the beat holds in the headset and in scripted acceptance runs
-## alike; without an audio device it still records what it would play.
+## alike; without an audio device it still records what it would play. A sound
+## that does not load is named in the log by `SoundFile` (#3249).
 
 const NODE_NAME: String = "HullWarning"
 ## Where the speaker sits from the head point: low and ahead, on the dash.
@@ -43,7 +44,7 @@ func _init(p_table: HullWarningTable = HullWarningTable.load_file()) -> void:
 	if table.error != "":
 		push_warning("hull warning off: %s" % table.error)
 		return
-	_stream = load(table.sound) as AudioStream if ResourceLoader.exists(table.sound) else null
+	_stream = SoundFile.read(table.sound)
 
 
 ## Hangs the speaker under `rig`. Calling it again adds nothing.
