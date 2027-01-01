@@ -136,7 +136,7 @@
 				{
 					"id": "voice_heard",
 					"do": "On level 2, and after one recorded a remark, talk in turn and together, near and over 120 m apart. One escapes; talk on.",
-					"look_for": "Every voice is clear and comes from that ship. The name of who talks is read at a glance, and says too far when it is. Once out, they are clear over a fight deep in the mine, not too loud.",
+					"look_for": "Every voice is clear and comes from that ship. The name of who talks reads at a glance, not in the way, and says too far when it is. Once out, they are clear over a fight deep in the mine, not too loud.",
 					"remarks": ["too quiet", "too loud", "unclear", "broken"]
 				},
 				{
