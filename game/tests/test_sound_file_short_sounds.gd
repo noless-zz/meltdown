@@ -1,7 +1,7 @@
 extends RefCounted
 
-## The cues, the robots' voices and the sounds of the base, the menu and the
-## shaft choice name a file that does not load once in the log, as the looping
+## The cues, the robots' voices, the sounds of the base, the menu and the shaft
+## choice, and the low-hull tone (#3249, CMB-2) name a file that does not load once in the log, as the looping
 ## players do (#3205, AUD-1, AUD-2, DEV-6), and every file the shipped sound
 ## tables name is there. The paths differ from test to test, since what failed
 ## is remembered for the whole game.
@@ -153,6 +153,35 @@ func test_shaft_choice_sounds_try_a_bad_file_once() -> String:
 			result = _silent(sounds._streams, bad)
 		sounds.free()
 	return _verdict(result, bad, log_lines)
+
+
+func test_the_low_hull_tone_tries_a_bad_file_once_and_keeps_its_beat() -> String:
+	var bad: Dictionary[String, String] = {"gone": "res://no/such/hull.wav", "no sound": NO_SOUND % "hull_warning"}
+	var log_lines: LogCapture = _capture()
+	var result: String = ""
+	for number: int in PLAYERS:
+		for why: String in bad:
+			var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HullWarningTable.DEFAULT_FILE))
+			data["sound"] = bad[why]
+			var table: HullWarningTable = HullWarningTable.parse(JSON.stringify(data))
+			var warning: HullWarning = HullWarning.new(table)
+			warning.enabled = true
+			for time: int in PLAYS:
+				warning.update(0.0, table.fast_interval_s, false, Transform3D.IDENTITY)
+			if table.error != "" or warning._stream != null:
+				result = "%s: %s, it has %s" % [why, table.error, warning._stream]
+			elif warning.requested != PLAYS:
+				result = "%s: %d tones were asked for" % [why, warning.requested]
+	return _verdict(result, bad, log_lines)
+
+
+func test_the_shipped_low_hull_tone_is_read_and_gives_no_line() -> String:
+	var log_lines: LogCapture = _capture()
+	var warning: HullWarning = HullWarning.new()
+	var lines: PackedStringArray = log_lines.stop(LINE)
+	if warning._stream == null or warning._stream != load(warning.table.sound):
+		return "the warning has %s" % warning._stream
+	return "" if lines.is_empty() else "logged %s" % [lines]
 
 
 func test_an_empty_path_is_silent_and_gives_no_line() -> String:
