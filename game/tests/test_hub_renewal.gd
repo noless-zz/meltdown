@@ -72,15 +72,20 @@ func test_a_visitor_sees_the_hosts_base_change_and_his_own_at_home() -> String:
 	if problem == "":
 		problem = _stale()
 	AcceptanceBaseWalk.leave_station(_main, _hub)
-	if problem == "":
-		problem = _through(HubDock.HOME)
+	if problem == "" and not AcceptanceBaseWalk.choose_station(_main, _hub, HubDock.STATION):
+		problem = "the hatch was not taken into use"
+	_hub.dock.press(HubDock.HOME)
+	var fades: int = 0
+	for frame: int in AFTER_MAX:
+		var still: bool = not _hub.visit.changing()
+		_step()
+		fades += 1 if still and _hub.visit.changing() else 0
+	if problem == "" and fades != 1:
+		problem = "the view went dark %d times on the way home" % fades
 	if problem == "":
 		problem = Check.shown_problem(_hub, _hub.base_card())
 	if problem == "" and _hub.room.crowd.shown() != 4:
 		problem = "at home are %d miners" % _hub.room.crowd.shown()
-	_run(5)
-	if problem == "" and _hub.visit.changing():
-		problem = "at home the view goes dark once more"
 	return _done(problem)
 
 
