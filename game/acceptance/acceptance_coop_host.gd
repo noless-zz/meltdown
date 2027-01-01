@@ -83,6 +83,7 @@ static func new_session(step: AcceptanceStep, replay: Replay, source: ReplayInpu
 		coop.stop()
 		print("%s hosting did not start: %s" % [LOG_PREFIX, problem])
 		return session
+	AcceptancePatientWatch.bear([coop])
 	coop.bots[coop.bots.size() - 1].holds_map = true
 	coop.bots[0].away = step.checks.has(AWAY_CHECK)
 	if step.checks.has(VOICE_CHECK):

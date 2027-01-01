@@ -100,6 +100,7 @@ static func _open(base: AcceptanceDrawnBase, destroyed: DestroyedWiring, pair: A
 	var wrong: String = pair.start(run_seed)
 	if wrong != "":
 		return wrong
+	pair.bear_long_frames()
 	var runner: AcceptanceRunner = base.runner
 	var choice: ShaftChoiceWiring = destroyed.escape.choice
 	var team: CoopRun = pair.host.coop_run

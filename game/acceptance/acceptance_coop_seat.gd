@@ -50,6 +50,7 @@ func sit(run_seed: int) -> String:
 	var problem: String = pair.start(run_seed)
 	if problem != "":
 		return problem
+	pair.bear_long_frames()
 	(main.get("destroyed") as DestroyedWiring).reset()
 	level_start.coop_flown = pair.bot
 	level_start.source = pair.bot.level_path()
