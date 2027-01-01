@@ -153,15 +153,16 @@ func step_coop(seconds: float) -> void:
 		return
 	coop.poll(seconds)
 	gather.step(self, seconds)
-	renewal.follow(self)
 	coop.changed = coop.deals.follow(self) or coop.changed  # An agreed list and the saves (#3336).
+	if not coop.changed and not coop.deals.draw_due:
+		renewal.follow(self)  # Only on a frame that neither draws nor writes a save (#3367).
 	if coop.flight != null:
 		_launch_coop(coop.take_flight())
-	if coop.changed:
+	if coop.changed and not coop.deals.draw_due:  # Else a later frame draws it all.
 		coop.changed = false
 		_draw_outside()
 	var differs: bool = dock.follow(self, seconds)
-	if (transfer.follow(self, seconds) or differs) and not coop.deals.draw_due:  # Then a later frame draws it all.
+	if (transfer.follow(self, seconds) or differs) and not coop.deals.draw_due:
 		_draw_outside()
 	pilots.follow(self, seconds)
 

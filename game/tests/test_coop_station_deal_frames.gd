@@ -11,6 +11,8 @@ const WRITE: String = "write"
 const SHIP: String = "ship"
 const CARD: String = "card"
 const DRAW: String = "draw"
+## The base drops what it kept, or counts the crew (`HubRenewal`).
+const BASE: String = "base"
 
 
 class WatchedText:
@@ -61,11 +63,14 @@ func _frames_of(bases: CoopDealBases, i: int) -> String:
 		var asked: int = counting.asked
 		var saved: String = FileAccess.get_file_as_string(bases._path(i))
 		var drawn: int = text.drawn
+		var left: int = hub.renewal._steps.size()
 		bases.step(i)
 		if counting.asked != asked:
 			_now.append(STORIES)
 		if FileAccess.get_file_as_string(bases._path(i)) != saved:
 			_now.append(WRITE)
+		if hub.renewal._steps.size() != left and not hub.renewal._steps.is_empty():  # Its last step is the drawing.
+			_now.append(BASE)
 		if text.drawn != drawn:
 			_now.append(DRAW)
 		if not _now.is_empty():
@@ -82,11 +87,40 @@ func _frames_of(bases: CoopDealBases, i: int) -> String:
 	var order: Array = _did.map(func(frame: Array) -> String: return frame[0])
 	if order.count(STORIES) != 1 or order[0] != STORIES:
 		return "the stories were not worked out once and first: %s" % [order]
-	if order.count(SHIP) != 1 or order.count(CARD) != 1 or order.count(WRITE) != 2 or not order.has(DRAW):
+	if order.count(SHIP) != 1 or order.count(CARD) != 1 or order.count(WRITE) != 2 or order.count(BASE) != 2:
 		return "it went %s" % [order]
-	if order.find(CARD) != order.find(SHIP) + 1 or order.find(SHIP) < order.find(DRAW):
+	if order.find(CARD) != order.find(SHIP) + 1 or order.find(SHIP) < order.rfind(DRAW) or order.rfind(DRAW) < order.rfind(BASE):
 		return "it went %s" % [order]
 	return "" if bases.station(0).lobby.find(hub.coop.lobby.my_id).ship == hub.coop_ship() else "the host has the old ship"
+
+
+## The lobby changes on the very frame that writes the save: it is drawn on the next one.
+func test_a_change_in_the_lobby_is_not_drawn_on_a_frame_that_writes() -> String:
+	var bases: CoopDealBases = CoopDealBases.new("changed")
+	var problem: String = bases.meet()
+	if problem == "":
+		problem = bases.agree(0, 1)
+	var hub: HubWiring = bases.pilots[1].hub
+	var text: WatchedText = WatchedText.new(hub.text.model)
+	hub.text = text
+	hub._set_outside()
+	var saved: String = FileAccess.get_file_as_string(bases._path(1))
+	var wrote: bool = false
+	for frame: int in FRAMES:
+		var drawn: int = text.drawn
+		hub.coop.changed = true
+		bases.step()
+		OS.delay_msec(1)
+		if FileAccess.get_file_as_string(bases._path(1)) == saved:
+			continue
+		wrote = true
+		if text.drawn != drawn:
+			problem += "the frame that wrote drew as well"
+		bases.step(1)
+		if text.drawn == drawn:
+			problem += "the change was never drawn"
+		break
+	return bases.done(problem if wrote or problem != "" else "no save was written")
 
 
 func test_all_apps_stop_on_any_frame() -> String:

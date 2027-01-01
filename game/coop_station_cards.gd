@@ -6,9 +6,6 @@ extends RefCounted
 ## the station because the lobby is in `net/` and the card in `meta/`, which may
 ## not know each other. It writes no profile, fitting or simulation state (MP-2).
 
-## The frames `renew` lets pass first, in which the base shows what the deal changed.
-const WAIT_FRAMES: int = 3
-
 ## Returns this pilot's `BaseCard`, asked once for each lobby and after each deal.
 var _own: Callable = Callable()
 var _roles: CrewRoles = null
@@ -16,7 +13,6 @@ var _tree: UpgradeTree = null
 ## What is left to do for the last deal (`renew`), a frame each, and for which lobby.
 var _steps: Array[Callable] = []
 var _lobby: CoopLobby = null
-var _wait: int = 0
 var _ship: String = ""
 var _card: BaseCard = null
 
@@ -42,24 +38,22 @@ func follow(station: CoopStation) -> void:
 func renew(station: CoopStation) -> void:
 	_lobby = station.lobby
 	_steps = [_read_ship, _read_card, _give]
-	_wait = WAIT_FRAMES
 
 
-## One frame with the time for the next part of `renew`, if any is left.
-func go_on(station: CoopStation) -> void:
+## One frame with the time for the next part of `renew` (`HubRenewal`); false when none is left.
+func go_on(station: CoopStation) -> bool:
 	if station.lobby != _lobby:
 		_steps.clear()  # A new lobby is given today's ship and card as it opens.
-	if _wait > 0:
-		_wait -= 1
-	elif not _steps.is_empty():
-		(_steps.pop_front() as Callable).call(station)
+	if _steps.is_empty():
+		return false
+	(_steps.pop_front() as Callable).call(station)
+	return true
 
 
 ## Does what is left of `renew` at once, for a launch that flies the lobby's ships.
 func finish(station: CoopStation) -> void:
-	_wait = 0
-	while not _steps.is_empty():
-		go_on(station)
+	while go_on(station):
+		pass
 
 
 ## The base of player `id` of `lobby`: null while their card is not there, one

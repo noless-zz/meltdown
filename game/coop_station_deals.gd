@@ -70,8 +70,6 @@ func follow(hub: HubWiringBase) -> bool:
 		_renew_due = false
 		moved = true
 		hub.coop.cards.renew(hub.coop)
-	elif not changed and not _steps.wrote:
-		hub.coop.cards.go_on(hub.coop)
 	draw_due = draw_due or _steps.wrote
 	return changed and not _steps.wrote
 

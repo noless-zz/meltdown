@@ -7,8 +7,9 @@ extends RefCounted
 ##
 ## On the frame after the deal what was kept of the base's words is dropped, so that each
 ## is right the next time it is asked for (`HubKeepRenew.after_deal`); then the crew is
-## counted and the stations are drawn, a frame each. Miners who
-## came or went are put in the tavern under the full cover of `HubVisit.renew`, so nobody
+## counted and the stations are drawn, a frame each. The lobby is given the new ship and
+## card next (`CoopStationCards.renew`, #3367), so that none of it shares a frame. Miners who
+## came or went are then put in the tavern under the full cover of `HubVisit.renew`, so nobody
 ## is seen to appear. A deal of components alone covers nothing.
 ##
 ## It looks at the saves and cards and writes neither (MP-2). Beside `main.gd`, as the
@@ -26,8 +27,8 @@ var _card: BaseCard = null
 var _bytes: PackedByteArray = PackedByteArray()
 
 
-## One frame at the open base of `hub`, before this frame's deals: those of the frame
-## before are shown now, so that the long frame that wrote the save does nothing more.
+## One frame at the open base of `hub`, after its deals, on which no save was written and
+## nothing is drawn yet: each step here is long with a large crew, and is the only one.
 func follow(hub: HubWiringBase) -> void:
 	var own: HubText = hub.visit.own(hub)
 	if own != _opened:
@@ -35,11 +36,15 @@ func follow(hub: HubWiringBase) -> void:
 		_crew = own.model.profile.crew.duplicate()
 		_steps.clear()
 		_seated = true
+	elif hub.visit.working():
+		return  # The tavern of an earlier deal has a step of its own on this frame.
 	elif hub.coop.deals.moved:
 		hub.coop.deals.moved = false
 		_steps = [HubKeepRenew.after_deal.bind(own), own.model.crew_count, _draw.bind(hub, own)]
 	if not _steps.is_empty():
 		(_steps.pop_front() as Callable).call()
+		return
+	if hub.coop.cards.go_on(hub.coop):
 		return
 	if hub.visit.changing() or (hub.coop.lobby != null and hub.coop.lobby.gather.on):
 		return
