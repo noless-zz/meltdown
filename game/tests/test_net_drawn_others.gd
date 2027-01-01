@@ -9,8 +9,8 @@ extends RefCounted
 const NetSoakOthers := preload("res://tests/net_soak_others.gd")
 const NetSoakLevel := preload("res://tests/net_soak_level.gd")
 ## A short level in which the bots bump often. It was seed 205 until #3159 gave
-## that level 10 robots for two ships where it had 5. There a wall now bends a
-## glide, which draws the ship 5 mm further in a tick than `_judge` allows.
+## that level 10 robots for two ships where it had 5. Any level with enough bumps
+## will do: a wall that bends a glide no longer fails one (#3257).
 const LEVEL_SEED: int = 200
 const LINK_SEED: int = 7
 ## Of level seeds 20, 22, 139 and 200 to 230 with link seeds 7, 11 and 13, the
@@ -31,6 +31,8 @@ const FURTHEST_M: float = 5.0
 ## Fewer bumps than this show nothing.
 const FEWEST_BUMPS: int = 5
 const WALL_MARGIN_M: float = 0.85
+## Rounding allowed on top of the glide's step.
+const STEP_SLACK_M: float = 0.002
 
 
 func test_a_teammate_is_drawn_where_the_own_ship_bumps_into_them() -> String:
@@ -41,6 +43,50 @@ func test_a_teammate_is_drawn_where_the_own_ship_bumps_into_them() -> String:
 ## 95% are within 3 m, here 12 of 14, so only the furthest is judged.
 func test_no_bump_is_drawn_far_off_on_the_worst_level_found() -> String:
 	return _fly(WORST_LEVEL_SEED, WORST_LINK_SEED, 0.0)
+
+
+## A wall that bends a glide may draw the ship further in a tick than the glide's step
+## (#3257). The bend is taken out and nothing else: a step too long is still seen.
+func test_a_wall_s_bend_is_told_from_a_step_too_long() -> String:
+	var most: float = OtherShipGlide.DEFAULTS["near_step_m"] + STEP_SLACK_M
+	var bent: Vector2 = _tick_along(18.5, 1.0)
+	if bent.x <= most + 0.02:
+		return "the wall bent nothing: %.3f m, so nothing was shown" % bent.x
+	if bent.y > most:
+		return "a right step of a glide that a wall bends was taken for %.3f m" % bent.y
+	var free: Vector2 = _tick_along(0.0, 1.0)
+	if free.x != free.y or free.y > most:
+		return "away from a wall the step was taken for %.4f m, and the ship moved %.4f m" % [free.y, free.x]
+	for x: float in [18.5, 0.0]:
+		var long: Vector2 = _tick_along(x, 1.5)
+		if absf(long.y - 1.5) > STEP_SLACK_M:
+			return "at x %.1f a step of 1.5 m was taken for %.3f m" % [x, long.y]
+	return ""
+
+
+## One tick of a glide of at most `step` metres beside a wall at x 20, of a ship that
+## flies towards the wall from `x` and is drawn 9.5 m back along it: how far the drawn
+## ship moved beyond its own motion, and what of that is found to be the glide's step.
+static func _tick_along(x: float, step: float) -> Vector2:
+	var numbers: Dictionary[String, float] = OtherShipGlide.DEFAULTS.duplicate()
+	numbers["near_step_m"] = step
+	var walls: BoxUnion = BoxUnion.new([BoxBounds.new(Vector3.ONE * -20.0, Vector3.ONE * 20.0)])
+	var room: BoxUnion = OtherShipGlide.room_in(walls, numbers["wall_margin_m"])
+	var ship: ShipState = ShipState.new()
+	ship.position = Vector3(x + 0.4, 0.0, 0.0)
+	var glide: OtherShipGlide = OtherShipGlide.new(numbers)
+	glide.place(ship)
+	ship.position = Vector3(x, 9.5, 0.0)
+	glide.correct(ship)
+	var last: Vector3 = glide.position
+	var goal_before: Vector3 = glide._place + glide._off_m
+	var flown: Vector3 = Vector3(0.5, 0.0, 0.0)
+	ship.position += flown
+	glide.advance(ship, room, ship.position + Vector3(0.0, 5.0, 0.0))
+	var bent: Vector3 = NetSoakOthers.WatchingClient.bend(room, glide._place + glide._off_m) \
+			- NetSoakOthers.WatchingClient.bend(room, goal_before)
+	var moved: Vector3 = glide.position - last
+	return Vector2(moved.distance_to(flown), NetSoakOthers.WatchingClient.step_of(moved, flown, bent))
 
 
 static func _fly(level_seed: int, link_seed: int, share: float) -> String:
@@ -92,8 +138,9 @@ static func _judge(seen: NetSoakOthers.WatchingClient) -> String:
 	for tick: int in seen.beyond.size():
 		if not walls.holds(seen.drawn[tick], WALL_MARGIN_M):
 			return "tick %d draws the ship at %s, in or at a wall" % [tick, seen.drawn[tick]]
-		if seen.beyond[tick] > most + 0.002 and not seen.jumps.has(tick):
-			return "tick %d moved the drawn ship %.3f m beyond its own motion" % [tick, seen.beyond[tick]]
+		if seen.stepped[tick] > most + STEP_SLACK_M and not seen.jumps.has(tick):
+			return "tick %d moved the drawn ship %.3f m beyond its own motion, %.3f m of it the glide's step" % [
+					tick, seen.beyond[tick], seen.stepped[tick]]
 		if seen.turned[tick] > most_deg + 0.05 and not seen.settled.has(tick):
 			return "tick %d turned the drawn ship %.2f degrees beyond its own turning" % [tick, seen.turned[tick]]
 		gliding += 1 if seen.off[tick] > 0.05 else 0
