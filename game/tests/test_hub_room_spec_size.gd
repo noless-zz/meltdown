@@ -27,7 +27,7 @@ func test_hub_room_spec_still_answers_for_its_constants() -> String:
 		return "HubRoomSpec no longer extends HubRoomSpecFields"
 	if HubRoomSpec.DEFAULT_FILE != "res://data/hub/room.json":
 		return "DEFAULT_FILE is not reached through HubRoomSpec"
-	if HubRoomSpec.STATION_IDS.size() != 6 or not HubRoomSpec.STATION_IDS.has("launch"):
+	if HubRoomSpec.STATION_IDS.size() != 7 or not HubRoomSpec.STATION_IDS.has("launch"):
 		return "STATION_IDS is not reached through HubRoomSpec"
 	if not HubRoomSpec.PROP_SHAPES.has("frame") or HubRoomSpec.SHAPES.has("frame"):
 		return "SHAPES and PROP_SHAPES are not reached through HubRoomSpec"

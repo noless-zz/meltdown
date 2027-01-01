@@ -119,6 +119,7 @@ func rows() -> Array[Dictionary]:
 		heard = lan.hosts()
 	var local_only: bool = server_address == "" or (hosting and relay == null)
 	rows_maker.microphone = microphone.words()
+	rows_maker.settled_deal = CoopDealWords.later(deals.told)
 	var left: int = ceili(rejoin.seconds_left(_seconds)) if rejoin != null else 0
 	return rows_maker.rows(_screen, heard, pad, lobby, hosting, room_code, muted, local_only, joining,
 		join_problem, ended, left, rejoin_gone, ended_words, kept)

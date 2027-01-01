@@ -79,9 +79,10 @@ func test_a_miner_there_tells_his_own_story_to_the_visitor() -> String:
 	var card: BaseCard = _card()
 	if problem == "":
 		problem = _go(card)
-	_frame(Vector2.RIGHT)  # From the hatch to the tavern's stand, the next stop.
-	for frame: int in 200:
-		_frame()
+	for stop: int in 2:  # From the hatch past the transfer terminal to the tavern's stand.
+		_frame(Vector2.RIGHT)
+		for frame: int in 200:
+			_frame()
 	if problem == "" and not _hub.stations.at_stand:
 		problem = "the tavern is no stop at another base"
 	var told: int = 0

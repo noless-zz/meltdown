@@ -79,9 +79,9 @@ func show_ranks(ranks: Array, top: float) -> void:
 		if x > box.position.x and x + width + gap + across > box.end.x:
 			x = box.position.x
 			middle -= line + float(_template["row_gap_m"])
-		var mark: Node3D = _mark(rank)
-		mark.position = Vector3(x + width * 0.5, middle, 0.0)
-		mark.visible = true
+		var shown: Node3D = _mark(rank)
+		shown.position = Vector3(x + width * 0.5, middle, 0.0)
+		shown.visible = true
 		var count: Label3D = _count(rank)
 		HubCardWords.put(count, text, x + width + gap, middle, _screen)
 		_placed.append({"rank": rank, "text": text, "rect": Rect2(x, middle - height * 0.5, width, height),
@@ -119,9 +119,7 @@ func mark_height() -> float:
 
 ## Every mark is as wide as the plate, whatever its rank.
 func mark_width() -> float:
-	var frame: Rect2 = _frame()
-	var edge: float = mark_height() * EDGE_SHARE
-	return (mark_height() - edge * 2.0) * frame.size.x / frame.size.y + edge * 2.0
+	return _width(mark_height(), _crowd)
 
 
 ## What is wrong with what is shown, or "": a mark or count outside the card
@@ -147,41 +145,50 @@ func _count(rank: int) -> Label3D:
 
 ## The mark of `rank`, made the first time it is asked for.
 func _mark(rank: int) -> Node3D:
-	if _marks.has(rank):
-		return _marks[rank]
-	var mark: Node3D = Node3D.new()
-	mark.name = "%s%d" % [MARK_PREFIX, rank]
-	var height: float = mark_height()
-	var width: float = mark_width()
+	if not _marks.has(rank):
+		_marks[rank] = mark_of(rank, mark_height(), _crowd, _screen["text_color"], _layers)
+		add_child(_marks[rank])
+	return _marks[rank]
+
+
+## A mark of `rank`, `height` metres tall with its middle on the node, as `crowd`'s miners
+## wear it; `words` is the colour of the screen's words (#3337: the transfer terminal's too).
+static func mark_of(rank: int, height: float, crowd: HubTavernCrowdSpec, words: Color, layers: int) -> Node3D:
+	var made: Node3D = Node3D.new()
+	made.name = "%s%d" % [MARK_PREFIX, rank]
 	var edge: float = height * EDGE_SHARE
-	var frame: Rect2 = _frame()
+	var frame: Rect2 = _frame(crowd)
+	var width: float = _width(height, crowd)
 	var scaled_by: float = (height - edge * 2.0) / frame.size.y
-	var words: Color = _screen["text_color"]
-	mark.add_child(HubFlat.box(Vector3(0.0, 0.0, EDGE_Z_M), Vector3(width, height, HubIcon.THICK_M),
-		words.darkened(EDGE_DARK), _layers, "Edge"))
-	var worn: Array[Dictionary] = _crowd.ranks.worn(rank)
+	made.add_child(HubFlat.box(Vector3(0.0, 0.0, EDGE_Z_M), Vector3(width, height, HubIcon.THICK_M),
+		words.darkened(EDGE_DARK), layers, "Edge"))
+	var worn: Array[Dictionary] = crowd.ranks.worn(rank)
 	for i: int in worn.size():
 		var front: Rect2 = _front(worn[i])
 		var middle: Vector2 = (front.get_center() - frame.get_center()) * scaled_by
-		mark.add_child(HubFlat.box(Vector3(middle.x, middle.y, EDGE_Z_M + STEP_Z_M * float(mini(i + 1, 2))),
-			Vector3(front.size.x * scaled_by, front.size.y * scaled_by, HubIcon.THICK_M), _color(worn[i], rank),
-			_layers, "Plate" if i == 0 else "Bar%d" % i))
-	add_child(mark)
-	_marks[rank] = mark
-	return mark
+		made.add_child(HubFlat.box(Vector3(middle.x, middle.y, EDGE_Z_M + STEP_Z_M * float(mini(i + 1, 2))),
+			Vector3(front.size.x * scaled_by, front.size.y * scaled_by, HubIcon.THICK_M), _color(crowd, worn[i], rank),
+			layers, "Plate" if i == 0 else "Bar%d" % i))
+	return made
 
 
-func _color(piece: Dictionary, rank: int) -> Color:
+static func _width(height: float, crowd: HubTavernCrowdSpec) -> float:
+	var frame: Rect2 = _frame(crowd)
+	var edge: float = height * EDGE_SHARE
+	return (height - edge * 2.0) * frame.size.x / frame.size.y + edge * 2.0
+
+
+static func _color(crowd: HubTavernCrowdSpec, piece: Dictionary, rank: int) -> Color:
 	var paint: int = piece["paint"]
 	if paint == HubTavernCrowdSpec.RANK:
-		return _crowd.ranks.colours[_crowd.ranks.shown(rank) - 1]
-	return _crowd.paints[paint] if paint < _crowd.paints.size() else _crowd.other_role
+		return crowd.ranks.colours[crowd.ranks.shown(rank) - 1]
+	return crowd.paints[paint] if paint < crowd.paints.size() else crowd.other_role
 
 
 ## The plate and every bar, worn or not, so every mark is the same size.
-func _frame() -> Rect2:
-	var frame: Rect2 = _front(_crowd.ranks.plate)
-	for bar: Dictionary in _crowd.ranks.bars:
+static func _frame(crowd: HubTavernCrowdSpec) -> Rect2:
+	var frame: Rect2 = _front(crowd.ranks.plate)
+	for bar: Dictionary in crowd.ranks.bars:
 		frame = frame.merge(_front(bar))
 	return frame
 

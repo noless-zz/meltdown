@@ -14,6 +14,8 @@ const WAITING: String = "waiting"
 ## A deal cut in an earlier lobby, now that the two have met again.
 const DONE_LATER: String = "done_later"
 const BACK_LATER: String = "back_later"
+## Those of a deal that an earlier lobby cut.
+const LATER: Array[String] = [DONE_LATER, BACK_LATER]
 const ENDS: Array[String] = [DONE, NOTHING, WAITING, DONE_LATER, BACK_LATER]
 
 static var _words: Dictionary = {}
@@ -28,6 +30,21 @@ static func of(end: String, name: String) -> String:
 			for key: String in ENDS:
 				_words[key] = key + ": {name}"
 	return str(_words[end]).format({"name": name})
+
+
+## Of the ends in `told` (`CoopStationDeals`), the newest of a deal that an earlier lobby
+## cut, for the Co-op board: {} without one. It is said there until the terminal takes it
+## or the base closes (#3337).
+static func later(told: Array[Dictionary]) -> Dictionary:
+	for i: int in range(told.size() - 1, -1, -1):
+		if told[i]["end"] in LATER:
+			return told[i]
+	return {}
+
+
+## The ends in `told` but for those.
+static func without_later(told: Array[Dictionary]) -> Array[Dictionary]:
+	return told.filter(func(one: Dictionary) -> bool: return not one["end"] in LATER)
 
 
 ## The words in `text`, or {} when any is missing, unknown or names nobody.

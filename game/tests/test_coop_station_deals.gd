@@ -43,7 +43,10 @@ func test_what_a_pilot_does_not_have_moves_nothing() -> String:
 			problem = bases.agree(0, 1)
 		var before: Array[String] = bases.total()
 		var apart: Array[Array] = [bases.goods(0), bases.goods(1)]
-		bases.profile_of(poor).banked.clear()  # As when they built something meanwhile.
+		# As when they built something meanwhile, too late for the terminal to take it off the list.
+		if problem == "" and not bases.until(func() -> bool: return bases.desk(poor).is_settling() or bases.desk(poor).deal == null):
+			problem = "the list never settled"
+		bases.profile_of(poor).banked.clear()
 		if problem == "" and not bases.until(func() -> bool: return bases.told(0) == ["nothing"] and bases.told(1) == ["nothing"] \
 				and bases.all_clear()):
 			problem = "they were told %s and %s" % [bases.told(0), bases.told(1)]

@@ -56,6 +56,9 @@ var labels: Dictionary = {}
 var colours: RoomColours = RoomColours.load_file()
 ## The label of the lobby's microphone row (`CoopStationMicrophone.words`); "" for no row.
 var microphone: String = ""
+## The deal at a transfer terminal that an earlier lobby cut and this one settled, as
+## `CoopDealWords.later` has it; {} for none (#3337).
+var settled_deal: Dictionary = {}
 ## Why the labels could not be read; empty when they were.
 var error: String = ""
 
@@ -175,6 +178,8 @@ func _lobby(lobby: CoopLobby, hosting: bool, room_code: String, muted: Dictionar
 		out.append(launch)
 	if microphone != "":
 		out.insert(_place_over_ready(out), _microphone_row())
+	if not settled_deal.is_empty():
+		out.insert(_place_over_ready(out), _row("deal_" + str(settled_deal["end"]), "", false, {"name": settled_deal["name"]}))
 	out.append(_row("leave", LEAVE))
 	return out
 
