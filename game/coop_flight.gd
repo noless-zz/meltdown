@@ -156,29 +156,7 @@ func fly(session: LocalSession, input: ShipInputSource) -> String:
 	coop = HostedCoop.new()
 	coop.relay = relay
 	_start_wait.count_seats(relay)
-	if rejoin != null:
-		coop.rejoin_ship = rejoin.ship
-		coop.rejoin_token = rejoin.token
-	elif kept_ship >= 0:
-		coop.take_ship(kept_ship, kept_token)
-	var why: String = coop.open(header, input, "*", listen_port, previous) if is_host() else \
-		coop.join(header, input, address, launched.game_port)
-	if why == "" and is_host():
-		coop.where = CoopRunCatchUp.where(self)  # What the run's door tells a dropped player (#2963).
-		if relay != null:
-			if previous != null:
-				relay.host.phases += 1  # Each seat moves on once more, to this level's game.
-			relay.game_port = coop.port()  # Joiners move on to the game through their seats.
-		if previous != null:
-			coop.handoff = CoopHandoff.new(previous, NetSessionMessages.encode_next(level_index, coop_run.chose,
-				level_seed, coop.port(), coop_run.chosen_by, coop_run.vote.tied))
-			previous = null
-		elif lobby_host.launch(run_seed, level_seed, coop.port(), _levels()) == null:
-			why = lobby_host.lobby.refusal
-		else:
-			CoopRunRelaunch.name_level(lobby_host.lobby.launched, coop_run)
-			coop.lobby = lobby_host  # Hands the launch to each joiner in turn, then closes.
-			lobby_host = null
+	var why: String = CoopFlightOpening.open(self, header, input)
 	if why != "":
 		stop()
 		return why
@@ -213,46 +191,15 @@ func bank(profile: Profile, roles: CrewRoles, sim: Sim) -> String:
 	return "\n".join([refused, turned_away].filter(func(problem: String) -> bool: return problem != ""))
 
 
-## True from the frame the level ends early for this pilot, with the reason
-## in `end_reason`. Before the game starts: on the host, a launched player
-## left or never reached the first level within `START_WAIT_MSEC`, or its room-code
-## relay failed (a next level starts without them, `CoopHandoff`); on a joiner, it
-## was refused, or the host closed the game or never started it. Once the
-## game is under way, only a joiner's host can be lost (MP-8): its connection
-## dropped or it went silent (`CoopHostWatch`). There is no host migration,
-## so the level ends for this pilot. `now_msec` is the scene's clock.
+## True from the frame the level ends early for this pilot, with the reason in
+## `end_reason` (`CoopFlightEnd`). `now_msec` is the scene's clock.
 func ended_early(now_msec: int) -> bool:
-	if end_reason != "":
-		return true
-	if coop == null or coop.client == null:
-		return false
-	if coop.waiting():
-		end_reason = _start_wait.problem(self, now_msec)
-	elif not is_host() and coop.client.next_level.is_empty() and not CoopEscapeTogether.leaving(self):
-		# Once the host moved on, its new game answers.
-		if watch == null:
-			watch = CoopHostWatch.new()
-			watch.start(coop.client, now_msec)
-		elif watch.observe(coop.client, now_msec, _level_ended()):
-			end_reason = watch.reason
-	return end_reason != ""
+	return CoopFlightEnd.early(self, _start_wait, now_msec)
 
 
-## What a joiner reads while the host is quiet in flight (#2930), or "": the
-## host itself, a game that has not started and one that has ended wait for no one.
+## What a joiner reads while the host is quiet in flight (#2930), or "".
 func waiting_words() -> String:
-	if watch == null or end_reason != "" or coop == null or not coop.client.next_level.is_empty():
-		return ""
-	return watch.silence.sign_text if watch.sign_due() else ""
-
-
-## Whether the agreed level has ended: from then on the host may be choosing
-## the shaft and loading the next level, and be quiet for long (#2699), whether
-## or not this pilot has pressed on from the escape screen yet.
-func _level_ended() -> bool:
-	var agreed: Sim = agreed_sim()
-	return (agreed != null and agreed.outcome() != ExitRule.Outcome.RUNNING) \
-		or (coop_run != null and coop_run.escape_taken)
+	return CoopFlightEnd.waiting_words(self)
 
 
 ## The sim every headset agrees on, or null before `fly` started the game.
@@ -289,9 +236,9 @@ func _host_launch() -> CoopLaunch:
 		for player: CoopLobbyPlayer in lobby_host.lobby.players:
 			ships.append(player.ship)
 		friendly_fire = lobby_host.lobby.friendly_fire
-	return CoopLaunch.new(run_seed, level_seed, ships, _levels(), friendly_fire)
+	return CoopLaunch.new(run_seed, level_seed, ships, run_levels(), friendly_fire)
 
 
 ## The levels of the team's run, for the launch; 0 for a level of no run.
-func _levels() -> int:
+func run_levels() -> int:
 	return coop_run.state.plan.level_count() if coop_run != null else 0
