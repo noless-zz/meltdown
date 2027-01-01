@@ -162,7 +162,8 @@ func test_nothing_in_play_reads_the_seed() -> String:
 	readers.sort()
 	# The base card only carries it to a visitor, whose headset gives out the same stories (#3291).
 	# Showing that base takes it from the card, and the check makes a card up (#3293).
+	# What a crew tells is kept with the seed it was worked out from, to see if it still holds (#3367).
 	var allowed: Array[String] = ["res://acceptance/checks/base_card_shown_check.gd", "res://meta/base_card.gd",
-		"res://meta/base_card_bytes.gd", "res://meta/crew_stories.gd", "res://meta/hub_visit_text.gd",
+		"res://meta/base_card_bytes.gd", "res://meta/crew_stories.gd", "res://meta/crew_told.gd", "res://meta/hub_visit_text.gd",
 		"res://meta/profile.gd", "res://meta/profile_store.gd"]
 	return "" if readers == allowed else "read by %s" % str(readers)

@@ -44,6 +44,14 @@ func add_note(deal: PilotDeal) -> void:
 	notes.append({PilotDeal.NUMBER: deal.number, PilotDeal.OTHER: deal.other})
 
 
+## Lists of its own with the same deals and notes in them.
+func copy() -> DealBook:
+	var book: DealBook = DealBook.new()
+	book.pending = pending.duplicate()
+	book.notes = notes.duplicate()
+	return book
+
+
 func to_dict() -> Dictionary:
 	var deals: Array[Dictionary] = []
 	for deal: PilotDeal in pending:
