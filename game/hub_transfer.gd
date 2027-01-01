@@ -238,10 +238,9 @@ func follow(hub: HubWiringBase, seconds: float) -> bool:
 	return differs
 
 
+## An open list has ended with the lobby by now (`CoopLobbyHost.stop`, `CoopLobbyGuest.stop`).
 func _leave_lobby() -> void:
 	_hear_ends()
-	if list() != null:
-		unread.append(words.ended(CoopLobbyDeal.GONE, partner))
 	desk = null
 
 
