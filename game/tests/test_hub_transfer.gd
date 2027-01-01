@@ -79,6 +79,8 @@ func _whole_deal(preset: int) -> String:
 		problem = "after it they have %s and %s, crews of %d and %d" % [mine.banked, theirs.banked, mine.crew.size(), theirs.crew.size()]
 	if problem == "" and mine.to_json() != FileAccess.get_file_as_string(PROFILE_PATH):
 		problem = "the save on disk is another one"
+	if problem == "" and not _until(func() -> bool: return _hub.room.crowd.shown() == 5 and not _hub.visit.changing()):
+		problem = "the tavern was not drawn again"  # He presses nothing in the dark (#3338).
 	if problem == "":
 		problem = _tell([HubTransfer.READ])
 	if problem == "":

@@ -24,6 +24,9 @@ const MOST_TOLD: int = 8
 ## How deals ended, oldest first: {"id": lobby id of the other, "name": theirs, "end": one of
 ## `CoopDealWords.ENDS`, "text": the words}. The terminal takes them (`take_told`).
 var told: Array[Dictionary] = []
+## Whether the save has changed and nothing is under way any more; the base shows it then,
+## both halves of a deal at once, and sets this back (`HubRenewal`, #3338).
+var moved: bool = false
 
 var _lobby: CoopLobby = null
 var _run: RunWiring = null
@@ -62,6 +65,7 @@ func follow(hub: HubWiringBase) -> bool:
 			_lobby.deal_desk.unsettled[id] = true
 	if _renew_due and not _peers.values().any(func(peer: CoopDealPeer) -> bool: return peer.list != null):
 		_renew_due = false
+		moved = true
 		hub.coop.cards.renew(hub.coop)
 	return _changed
 
@@ -106,6 +110,7 @@ func _leave() -> void:
 		_drop(_peers[id])
 	_peers.clear()
 	_said.clear()
+	moved = moved or _renew_due
 	_renew_due = false  # The next lobby is given today's ship and card as it opens.
 
 
