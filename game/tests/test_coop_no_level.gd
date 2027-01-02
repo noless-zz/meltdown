@@ -21,7 +21,7 @@ func test_a_host_whose_first_level_cannot_be_built_is_home_with_the_reason() -> 
 		team._frame(0, false)
 		problem = _home(team, 0, flight)
 	if problem == "":
-		problem = NoGame._lobby_closed(team, SOON)
+		problem = NoGame._in_lobby(team, SOON, NOT_BUILT)
 	if problem == "" and NoGame._solo(team, 0) != before:
 		problem = "the solo run changed from %s to %s" % [before, NoGame._solo(team, 0)]
 	team.stop()

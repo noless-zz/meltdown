@@ -9,6 +9,7 @@ extends RefCounted
 ##                   fire u8 (#2744), the level index to start on u8, count u8, then per level
 ##                   so far (none for the first): kind length u8, kind (#3207); count u8, then
 ##                   per ship: ship length u32, ship text; then the game's port u16
+##                   and its room-code seat phase u8 (#3331)
 ##   SHAFT (host)    level index u8, kind length u8, kind (#2298)
 ##   RESULTS (host)  run seed s64, escape count u8, then per escape: level
 ##                   index u8, rescued u8, player count u8 and ids u8, kind
@@ -31,6 +32,7 @@ static func encode_launch(launch: CoopLaunch) -> PackedByteArray:
 	var port_at: int = bytes.size()
 	bytes.resize(port_at + 2)
 	bytes.encode_u16(port_at, launch.game_port)
+	bytes.append(launch.seat_phase)
 	return bytes
 
 
@@ -65,6 +67,7 @@ static func read(reader: Dictionary, message: Dictionary) -> void:
 			launch.start_index = start_index
 			launch.start_shafts = start_shafts
 			launch.game_port = CoopLobbyWire.read_byte(reader) | (CoopLobbyWire.read_byte(reader) << 8)
+			launch.seat_phase = CoopLobbyWire.read_byte(reader)
 			message["launch"] = launch
 		CoopLobbyMessages.SHAFT:
 			message["level_index"] = CoopLobbyWire.read_byte(reader)

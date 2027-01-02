@@ -13,6 +13,9 @@ var ships: Array[String] = []
 ## The port the host's game listens on (#2297 part 4): each joiner's
 ## `NetClient` connects there, at the address it reached the lobby on.
 var game_port: int = 0
+## Which connection of a room-code seat this launch's game is (`RelayHostBridge.phases`): 1,
+## the one after the lobby's, and one more for each launch before it that led to no game (#3331).
+var seat_phase: int = 1
 ## The levels of the team's run, the host's count (RUN-1); 0 for a level outside a run.
 var levels: int = 0
 ## Whether players' shots hit each other, on every level of the run (#2744).

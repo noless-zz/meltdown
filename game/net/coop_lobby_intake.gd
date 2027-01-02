@@ -41,8 +41,10 @@ static func hear(lobby: CoopLobby, ids: Dictionary[ENetPacketPeer, int], deal_ta
 			if ids.has(peer) and deal_table.renewals.take(ids[peer]):
 				return lobby.renew(ids[peer], message["ship"], message["card"])
 		CoopLobbyMessages.GATHER:
-			if ids.has(peer):
+			if ids.has(peer) and not message["home"]:
 				lobby.gather.hear(ids[peer])
+			elif ids.has(peer) and lobby.launched != null:  # Else the host has called it off already.
+				lobby.gather.went_home(ids[peer])
 		CoopLobbyMessages.DEAL:
 			if ids.has(peer):
 				deal_table.hear(lobby, ids[peer], message)

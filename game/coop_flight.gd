@@ -26,8 +26,7 @@ const LOG_PREFIX: String = "Meltdown: co-op:"
 ## launch goes to one joiner at a time, each connecting in well under a
 ## second, so this only runs out when one never comes.
 const START_WAIT_MSEC: int = 20000
-## A joiner waits this much longer, so a host that gave up has closed the
-## game and the joiner reads that instead of its own timeout.
+## A joiner waits this much longer, so that they read why the host gave up instead of their own timeout.
 const JOINER_EXTRA_WAIT_MSEC: int = 5000
 ## How long a joiner waits, before that extra, for a run's next level to start.
 ## The host starts it far sooner, with whoever is there (`CoopHandoff`, #2957).
@@ -41,8 +40,10 @@ var launched: CoopLaunch = null
 var address: String = ""
 ## Joiner: the host's lobby port, where the run's door answers after a drop (#2963); 0 when unknown.
 var lobby_port: int = 0
-## A joiner on this network: the lobby the launch came from, until `fly` hands it to the game (#3148).
+## Joiner: the lobby the launch came from, until `fly` hands it to the game (#3148).
 var lobby_guest: CoopLobbyGuest = null
+## The lobby to go back to when the launch led to no game (#3331); null when none.
+var lobby_back: CoopLobbyReturn = null
 ## The room-code relay a code-joined game passes through (#2297); null on
 ## this network. The game polls and closes it.
 var relay: CoopRelay = null
@@ -84,8 +85,7 @@ var escape_ready: CoopEscapeReady = CoopEscapeReady.new()
 var chosen_next: CoopFlight = null
 ## Joiner: the port the host's next-level message named; -1 before.
 var next_port: int = -1
-## Joiner: the ship flown in the run's level before and its token, which take the
-## same ship in this one (#2957); -1 on a first level.
+## Joiner: the ship flown in the level before and its token, which take it again here (#2957); -1 on a first level.
 var kept_ship: int = -1
 var kept_token: int = 0
 ## Why the game, waiting for its players, will not start.
@@ -146,22 +146,19 @@ func level_terms() -> CoopLevelTerms:
 
 
 ## Turns `session`, built from `level_path` for this player alone, into the
-## co-op game, `input` flying this player's ship. Returns "" or why not; on a
-## problem nothing is left open, the team's game before included, so its players
-## read that the host closed it, and the caller brings the pilot home (#3100).
+## co-op game, `input` flying this player's ship. Returns "" or why not; on a problem nothing
+## is left open but the lobby (`lobby_back`), and the caller brings the pilot home (#3100).
 func fly(session: LocalSession, input: ShipInputSource) -> String:
 	var problem: Array[String] = []
 	var header: Replay = level_terms().header(_host_launch() if is_host() else launched, problem)
 	if header == null:
-		stop()
-		return problem[0] if not problem.is_empty() else "the co-op level could not be built"
+		return CoopLobbyReturn.give_up(self, problem[0] if not problem.is_empty() else "the co-op level could not be built")
 	coop = HostedCoop.new()
 	coop.relay = relay
 	_start_wait.count_seats(relay)
 	var why: String = CoopFlightOpening.open(self, header, input)
 	if why != "":
-		stop()
-		return why
+		return CoopLobbyReturn.give_up(self, why)
 	for ship: int in muted_ships:
 		coop.client.voice.inbox.mute(ship, true)
 	session.fly_hosted(coop)
@@ -220,6 +217,9 @@ func stop() -> void:
 	if lobby_guest != null:
 		lobby_guest.stop()
 		lobby_guest = null
+	if lobby_back != null:
+		lobby_back.stop()
+		lobby_back = null
 	if coop != null:
 		coop.stop()
 		coop = null

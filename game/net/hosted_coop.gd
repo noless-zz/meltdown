@@ -26,8 +26,8 @@ var links: Array[NetLink] = []
 ## The lobby the game was launched from (`CoopLobbyHost`, #2297 part 4): it hands the
 ## launch to each joiner in turn until every player is in, then is closed; null when none.
 var lobby: CoopLobbyHost = null
-## Joiner on this network: the lobby the launch came from, kept until the host's game has
-## let this player in, so that the host knows at once when they are gone (#3148).
+## Joiner: the lobby the launch came from, kept until the game starts, so that the host
+## knows at once when they are gone (#3148) and they when there is no game after all (#3331).
 var lobby_guest: CoopLobbyGuest = null
 ## The room-code relay a code-joined game passes through, polled with the game
 ## (`CoopRelay`, #2297); null when everyone is on this network.
@@ -238,11 +238,11 @@ func _poll(elapsed_msec: int = 0) -> void:
 		bot.poll()
 	if relay != null:
 		relay.poll()
+	if lobby_guest != null:
+		lobby_guest.keep_open()  # Before the client, as the host says why before it closes the game.
 	if client != null:
 		# A relay's cuts are in its own connections (#3005).
 		client.poll(elapsed_msec if host == null and relay == null else 0)
-	if lobby_guest != null:
-		lobby_guest.keep_open()
-		if client.own_ship >= 0:
-			lobby_guest.move_on()
-			lobby_guest = null
+	if lobby_guest != null and not waiting():
+		lobby_guest.stop()
+		lobby_guest = null
