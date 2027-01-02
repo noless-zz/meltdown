@@ -72,6 +72,7 @@ func begin(replay: Replay, own_source: ShipInputSource, looping: bool) -> String
 	_seat_bots(replay, looping)  # After the scene, so that it flies ship 1.
 	if not _wait(func() -> bool: return hosting.host.started):
 		return "only %d of %d players joined" % [hosting.host.client_count(), replay.ship_count]
+	AcceptancePatientWatch.bear([self, hosting])
 	_host_ran_msec = Time.get_ticks_msec()
 	return ""
 

@@ -98,6 +98,7 @@ func _words(run_seed: int) -> String:
 	var problem: String = _pair.start(run_seed)
 	if problem != "":
 		return problem
+	_pair.bear_long_frames()
 	if not _main.call("use_level", _pair.bot.level_path()):  # Drawn as the launch from the base does.
 		return "the scene could not draw the team's level"
 	level_start.coop_flown = _pair.bot
@@ -187,6 +188,7 @@ func _shoot(shot_name: String) -> void:
 
 
 func _level_ends() -> String:
+	_base.measured["longest_frame_seconds"] = snappedf((_pair.bot.watch as AcceptancePatientWatch).longest_msec / 1000.0, 0.01)
 	if _watch().view != WatchCameraLook.VIEWS[0]:
 		return "a stick to the right in each view ended in \"%s\"" % _watch().view
 	var problem: String = _pair.put_out(0)
@@ -212,7 +214,8 @@ func _level_ends() -> String:
 
 
 ## Frames until the room is whole again: nobody flies the host while a frame is drawn, and
-## where that takes long the scene has begun to tell of its silence.
+## where that takes long the scene has begun to tell of its silence. However long one frame
+## takes, the host is not lost over it (`AcceptancePatientWatch`).
 func _host_heard() -> bool:
 	_frame()
 	return _frames_until(func() -> bool:

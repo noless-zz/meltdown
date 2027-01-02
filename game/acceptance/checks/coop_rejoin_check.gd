@@ -58,6 +58,7 @@ static func _offered(base: AcceptanceDrawnBase, pair: AcceptanceCoopRunPair, run
 	var offer: CoopRejoin = _drop(pair)
 	if offer == null:
 		return "the dropped bot was offered no Rejoin"
+	pair.bear_long_frames()  # The host's own player must not go too while the offer is drawn.
 	var hub: HubWiring = base.hub
 	hub.coop.show_ended("the host went quiet")
 	hub.coop.offer_rejoin(offer)
