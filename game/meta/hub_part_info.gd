@@ -4,7 +4,8 @@ extends RefCounted
 ## The numbers the Workbench shows for what an upgrade does (CRF-3, CRF-6,
 ## #1317), read from the files that already define each part, so the hub never
 ## keeps its own copy of a weapon's damage or a shield's strength (ARC-4).
-## Weapons give their damage and shots per second; shield, hull and engine parts
+## Weapons give their damage and shots per second, a light how long it burns and a
+## broad shot its size (#3304); shield, hull and engine parts
 ## their stat multipliers; modules the numbers in their own file. Read only: the
 ## simulation reads these files itself and nothing here reaches it (MP-2).
 
@@ -16,6 +17,10 @@ const MODULE_DIRS: Array[String] = ["res://data/utility", "res://data/aim"]
 const TICKS_PER_SECOND: float = 60.0
 const DAMAGE: String = "damage"
 const RATE: String = "rate"
+## Every number a weapon can have, in the order a card says them. A card short of
+## room gives up its last lines, so how long a light burns and how broad a shot
+## is, which few weapons have, come before the rate all have (#3304).
+const WEAPON_NUMBERS: Array[String] = [DAMAGE, WeaponDef.FLARE_KEY, WeaponDef.SHOT_KEY, RATE]
 
 ## Weapon id to its parsed file.
 var weapons: Dictionary[String, Dictionary] = {}
@@ -67,7 +72,7 @@ func weapon_name(id: String) -> String:
 
 
 ## What `upgrade` does, as `{"key", "value", "multiplier"}` in the file's order:
-## a weapon's `damage` and `rate` (shots per second), a part's stat multipliers,
+## a weapon's numbers (`weapon_effects`), a part's stat multipliers,
 ## a module's numbers. Empty when no file describes what it grants.
 func effects(upgrade: UpgradeDef) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -86,17 +91,27 @@ func effects(upgrade: UpgradeDef) -> Array[Dictionary]:
 	return out
 
 
-## Weapon `id`'s `damage` and `rate`, as `effects` gives them; a weapon the
-## ship starts with has no upgrade to ask by (#1555).
+## Weapon `id`'s numbers, as `effects` gives them, in `WEAPON_NUMBERS` order:
+## `rate` is shots per second, and one that is 0 is left out, so a light says no
+## damage (#3304). A weapon the ship starts with has no upgrade to ask by (#1555).
 func weapon_effects(id: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if weapons.has(id):
-		var data: Dictionary = weapons[id]
-		if _is_number(data.get(DAMAGE)):
-			out.append(_entry(DAMAGE, float(data[DAMAGE]), false))
-		var ticks: Variant = data.get("fire_interval_ticks")
-		if _is_number(ticks) and float(ticks) > 0.0:
-			out.append(_entry(RATE, TICKS_PER_SECOND / float(ticks), false))
+	var data: Dictionary = weapons.get(id, {})
+	for key: String in WEAPON_NUMBERS:
+		var number: Variant = data.get("fire_interval_ticks" if key == RATE else key)
+		if _is_number(number) and float(number) > 0.0:
+			out.append(_entry(key, TICKS_PER_SECOND / float(number) if key == RATE else float(number), false))
+	return out
+
+
+## Weapon `numbers` (key to value) as they compare with those of `other`, the
+## weapon across from it: what only `other` has is 0 here, so losing a gun's
+## damage to a light is said (#3304). An empty slot, {}, stays one.
+static func beside(numbers: Dictionary, other: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for key: String in WEAPON_NUMBERS:
+		if not numbers.is_empty() and (numbers.has(key) or other.has(key)):
+			out[key] = float(numbers.get(key, 0.0))
 	return out
 
 

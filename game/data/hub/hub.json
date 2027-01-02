@@ -187,6 +187,8 @@
 		"effect_names": {
 			"damage": "Damage {value}",
 			"rate": "{value} shots/s",
+			"light_seconds": "Light {value} s",
+			"shot_radius": "Shot size {value} m",
 			"max_shield": "Shield {value}",
 			"shield_recharge": "Recharge {value}",
 			"shield_energy_cost": "Shield energy {value}",

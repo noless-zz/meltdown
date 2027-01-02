@@ -10,7 +10,8 @@ extends RefCounted
 ## their own words.
 ##
 ## A shield, hull or engine part is compared by the ship's own numbers it would
-## change (`HubModel.preview`); a gun or module by its own. Read only (ARC-3,
+## change (`HubModel.preview`); a gun or module by its own, a number only one of
+## two guns has being 0 for the other (#3304). Read only (ARC-3,
 ## MP-2): every word is the hub file's or a data file's (ARC-4, NAM-3). How it
 ## looks and where it stands is `xr/hub_fit_dialog.gd`'s.
 
@@ -71,6 +72,10 @@ static func _swap(model: HubModel, slot: Dictionary, action: Dictionary) -> Dict
 	else:
 		now = numbers(model, slot)
 		next = numbers(model, after)
+		if HubCardCompare.WEAPON_SLOTS.values().has(slot["kind"]):
+			var held: Dictionary = now
+			now = HubPartInfo.beside(held, next)
+			next = HubPartInfo.beside(next, held)
 	out["rows"] = compared(words, now, next)
 	return out
 
