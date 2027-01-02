@@ -22,9 +22,15 @@ const GONE_WITHIN_MSEC: int = 10000
 ## From one cut's return to the next cut, in the game that has two.
 const BETWEEN_MSEC: int = 1000
 const FLY_ON_MSEC: int = 3000
+## The host sends a state hash once in 60 ticks, and a busy machine flies fewer than
+## that in what is left of `FLY_ON_MSEC` once a game is back. So it flies on until one
+## has been compared, or for this long after its cut (#3382, as #3116).
+const HASH_LIMIT_MSEC: int = 15000
 const START_LIMIT_MSEC: int = 10000
 ## Less than the host waits for a player before it goes on without them (`QuietPlayers`).
 const MOST_STALL_MSEC: int = 600
+## Three frames over that wait, for a joiner who had not asked for the missed ticks.
+const STALL_OVER_MSEC: int = 50
 ## Ticks over a round trip a headset may be ahead of the agreed game, two more
 ## than in `test_coop_lead.gd`: here a slow machine's frames are late.
 const LEAD_OVER: int = 8
@@ -60,6 +66,10 @@ class Game:
 	var host_tick_at_cut: int = 0
 	var host_tick_at_end: int = 0
 	var checks_when_back: int = 0
+	## The joiner's requests for missed ticks when the cut came, and whether after every
+	## cut one had gone out by the time the game moved again.
+	var asked_at_cut: int = 0
+	var asked_for_ticks: bool = true
 	var lost_msec: int = -1
 	var host_kept_joiner: bool = false
 
@@ -88,6 +98,7 @@ class Game:
 		elif tick_at_end >= 0 and back_msec < 0 and joiner.client.sim.tick > tick_at_end:
 			back_msec = now - cut_from - cut_msec
 			checks_when_back = joiner.client.hash_checks
+			asked_for_ticks = asked_for_ticks and joiner.client.catch_up.asked > asked_at_cut
 		elif more_cuts > 0 and back_msec >= 0 and back_msec <= BACK_WITHIN_MSEC \
 				and now - cut_from >= cut_msec + back_msec + BETWEEN_MSEC:
 			more_cuts -= 1
@@ -109,10 +120,25 @@ class Game:
 		relay.cut = true
 		cut_from = now
 		host_tick_at_cut = host.client.sim.tick
+		asked_at_cut = joiner.client.catch_up.asked
 		watch.start(joiner.client, now)
 
 	func done(now: int) -> bool:
-		return lost_msec >= 0 or (more_cuts == 0 or back_msec < 0) and now - cut_from >= cut_msec + FLY_ON_MSEC
+		var since_cut: int = now - cut_from - cut_msec
+		# A game that is back too late has failed, and its second cut never comes.
+		return lost_msec >= 0 or since_cut >= FLY_ON_MSEC and (back_msec < 0 or back_msec > BACK_WITHIN_MSEC
+				or more_cuts == 0 and (compared() or since_cut >= HASH_LIMIT_MSEC))
+
+	## Whether a state hash was compared since the joiner's game moved again.
+	func compared() -> bool:
+		return joiner.client.hash_checks > checks_when_back or not joiner.client.desyncs.is_empty()
+
+	## How long the joiner's return may hold the host's game. A joiner who was cut off for
+	## under a second of the game's own time, which a slow machine makes of a longer cut,
+	## never asked for the missed ticks. ENet then brings them one by one, and only the
+	## host's patience ends the wait.
+	func most_stall_msec() -> int:
+		return MOST_STALL_MSEC if asked_for_ticks else host.host.quiet.quiet_msec + STALL_OVER_MSEC
 
 	func stop() -> void:
 		joiner.stop()
@@ -207,7 +233,7 @@ static func _check(game: Game) -> String:
 		return "%s: the joiner stays %d ticks behind" % [game.name(), game.host.client.sim.tick - client.sim.tick]
 	if game.steers_msec < 0 or game.steers_msec > STEERS_WITHIN_MSEC:
 		return "%s: the joiner steered again %d ms after its end" % [game.name(), game.steers_msec]
-	if game.longest_stall_msec > MOST_STALL_MSEC:
+	if game.longest_stall_msec > game.most_stall_msec():
 		return "%s: the joiner's return held the game for %d ms" % [game.name(), game.longest_stall_msec]
 	if game.more_cuts > 0:
 		return "%s: the second cut never came" % game.name()
