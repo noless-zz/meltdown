@@ -4,14 +4,17 @@ extends RefCounted
 ## decision record 0005): on preset 3 the sticks walk the pilot from the seat
 ## through the gap between the ship and the Workbench, round the ship's far
 ## end and up its other side back to the seat, upright and on the floor. Each
-## leg of the route stands clear of everything drawn. Headless, the pictures
-## are noted as skipped and never fail the step.
+## leg of the route stands clear of everything drawn. The words in each picture
+## stood before it was taken (#3303). Headless, the pictures are noted as
+## skipped and never fail the step.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const STEP_ID: String = "base_walk_reach"
 const CHECK: GDScript = preload("res://acceptance/checks/base_walk_reach_check.gd")
 ## The idle replay, the destroyed screen's fade, the restart and the walk.
 const FRAME_LIMIT: int = 20000
+
+var _words: PictureWordsStood = null
 
 
 func test_the_step_walks_round_the_ship_on_preset_3() -> String:
@@ -25,6 +28,12 @@ func test_the_step_walks_round_the_ship_on_preset_3() -> String:
 		var wanted: Array = CHECK.ROUTE.map(func(point: Array) -> String: return point[0])
 		if JSON.stringify(reached) != JSON.stringify(wanted):
 			problem = "reached %s, the route is %s" % [reached, wanted]
+		if problem == "":
+			problem = _words.problem(wanted.size())
+		for point: Variant in wanted:
+			var shot: String = str(step["measurements"].get("screenshot_%s" % point, "none"))
+			if problem == "" and DisplayServer.get_name() == "headless" and not shot.begins_with("skipped base_walk_reach_%s.png" % point):
+				problem = "a headless run says of the picture at the %s: %s" % [point, shot]
 		if problem == "" and (runner.main.get("hub") as HubWiring).is_open():
 			problem = "the check left the hub open"
 	_done(runner)
@@ -85,9 +94,11 @@ func _run() -> AcceptanceRunner:
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
 	runner.setup(main, suites, null)
+	_words = PictureWordsStood.new(runner)
 	var frames: int = 0
 	while not runner.finished and frames < FRAME_LIMIT:
 		runner.process_frame()
+		_words.frame_ended()
 		frames += 1
 	return runner
 
