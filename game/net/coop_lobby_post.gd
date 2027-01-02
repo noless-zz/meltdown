@@ -27,10 +27,11 @@ static func poses(lobby: CoopLobby, ids: Dictionary[ENetPacketPeer, int]) -> voi
 
 
 static func launches(lobby: CoopLobby, ids: Dictionary[ENetPacketPeer, int],
-		order: CoopLobbyLaunchOrder, in_game: int) -> void:
+		order: CoopLobbyLaunchOrder, way: CoopLobbyWay, in_game: int) -> void:
 	for id: int in order.take_due(lobby, in_game):
 		for peer: ENetPacketPeer in ids:
 			if ids[peer] == id:
+				way.set_out(peer)
 				send(peer, lobby.launch_message())
 
 

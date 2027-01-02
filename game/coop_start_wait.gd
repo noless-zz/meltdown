@@ -8,9 +8,9 @@ extends RefCounted
 ## On the level the team was launched on the host is told whom it waited for, by the number
 ## `CoopStartSign` showed, and as soon as it is known that they will not come
 ## (#3101). A pilot by room code keeps one relay seat from the lobby into the
-## game, so a seat gone after the launch means they are gone. On this network
-## the lobby connection closes on a normal start too, so there only the wait
-## running out tells.
+## game, so a seat gone after the launch means they are gone. On this network a
+## pilot keeps the lobby connection until the game has let them in, so there its
+## going tells the same (#3148, `CoopLobbyWay`).
 
 ## How long a seat must stay gone before the pilot whose turn it is counts as
 ## gone: a pilot already in the game, or not launched yet, is reported by the
@@ -61,7 +61,7 @@ func _host_problem(flight: CoopFlight, now_msec: int, waited_msec: int) -> Strin
 		return coop.relay.problem()
 	var missing: Array[int] = CoopStartSign.missing(flight)
 	var turn: int = missing[0] if not missing.is_empty() else -1
-	if waited_msec >= CoopFlight.START_WAIT_MSEC or _seat_gone(coop, turn, now_msec):
+	if waited_msec >= CoopFlight.START_WAIT_MSEC or _gone_on_way(coop, turn) or _seat_gone(coop, turn, now_msec):
 		return "%s did not reach the game" % _pilot(turn)
 	return ""
 
@@ -70,6 +70,11 @@ func _host_problem(flight: CoopFlight, now_msec: int, waited_msec: int) -> Strin
 ## before: the run's first, or the one a kept run is flown on from (#3207).
 static func _launched_here(flight: CoopFlight) -> bool:
 	return flight.level_index == (flight.coop_run.launched_at if flight.coop_run != null else 0)
+
+
+## Whether the pilot of ship `turn` lost the lobby before the game let them in.
+static func _gone_on_way(coop: HostedCoop, turn: int) -> bool:
+	return turn >= 0 and coop.lobby != null and coop.lobby.lost_on_way(turn)
 
 
 ## Whether the pilot of ship `turn`, whose launch was sent, has lost their seat.
@@ -82,8 +87,8 @@ func _seat_gone(coop: HostedCoop, turn: int, now_msec: int) -> bool:
 		_short_from_msec = now_msec
 	if now_msec - _short_from_msec < SEAT_GONE_MSEC:
 		return false
-	# Everyone before `turn` has left the lobby for the game; those after are still in it.
-	if coop.lobby.joiner_count() < coop.lobby.lobby.players.size() - turn:
+	# With a seat they would still be in the lobby, or in the game and not `turn`.
+	if not coop.lobby.holds(turn):
 		return true
 	# The seat was no pilot's: someone who typed the code and was turned away.
 	_seats = coop.relay.host.joiners()

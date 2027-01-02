@@ -42,7 +42,9 @@ extends RefCounted
 ## 16: DEAL, two pilots build one list and both approve it (#3335).
 ## 17: the words of DEAL that carry a list out, and RENEW (#3336).
 ## 18: no layout changed here, but the card in CARD and RENEW has a new one (#3371).
-const VERSION: int = 18
+## 19: no layout changed, but a launched joiner stays in the lobby until the game has let
+## them in (#3148); a host would take an older build, which leaves at once, for gone.
+const VERSION: int = 19
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
