@@ -13,7 +13,7 @@ const CHECKS_DIR: String = "res://acceptance/checks"
 ## photograph it in a later one.
 const OVER_FRAMES: Array[String] = ["canopy_bars", "console_readouts", "coop_run", "coop_station", "coop_rejoin",
 	"coop_leave", "coop_leave_shaft", "coop_suspend", "coop_mute", "menu_look", "menu_plate", "menu_skin", "fit_on_ship", "base_hops",
-	"secondary_sight", "console_gauges", "console_alarm"]
+	"secondary_sight", "console_gauges", "console_alarm", "station_distance", "slot_popup_sides", "base_walk", "base_walk_reach"]
 
 
 static func _runner(main: Node) -> AcceptanceRunner:
