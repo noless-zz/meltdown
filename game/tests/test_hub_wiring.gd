@@ -238,11 +238,15 @@ func test_a_single_level_never_opens_the_hub() -> String:
 
 ## The hub changes only the profile and fitting (MP-2) and reads no comfort setting (ARC-3).
 func test_the_hub_wiring_reads_no_comfort_and_writes_no_sim() -> String:
-	var code: Array[String] = []
-	for line: String in FileAccess.get_file_as_string("res://hub_wiring.gd").split("\n"):
-		code.append(line.get_slice("#", 0))  # Comments may name what the hub leaves alone.
-	var text: String = "\n".join(code)
-	for word: String in ["comfort", "Comfort", ".sim.ships", "sim.collected", "replay"]:
-		if text.contains(word):
-			return "hub_wiring.gd's code mentions %s" % word
+	for file: String in ["hub_wiring.gd", "hub_coop_home.gd", "hub_leaving.gd"]:
+		var source: String = FileAccess.get_file_as_string("res://" + file)
+		if source == "":
+			return "%s cannot be read" % file
+		var code: Array[String] = []
+		for line: String in source.split("\n"):
+			code.append(line.get_slice("#", 0))  # Comments may name what the hub leaves alone.
+		var text: String = "\n".join(code)
+		for word: String in ["comfort", "Comfort", ".sim.ships", "sim.collected", "replay"]:
+			if text.contains(word):
+				return "%s's code mentions %s" % [file, word]
 	return ""

@@ -33,10 +33,11 @@ extends HubWiringBase
 ## short story (#2939, `HubStories`). `show_base` draws another pilot's base in
 ## the same room (#3293, `HubVisit`).
 ##
-## Its fields and its read, close and save helpers are `HubWiringBase`'s (#2070).
+## Its fields and its read, close and save helpers are `HubWiringBase`'s (#2070), the
+## way home from a co-op game `HubCoopHome`'s and what leaving saves `HubLeaving`'s (#3377).
 
-## What the Co-op station tells a pilot whose game ended early (#3208).
-var coop_words: CoopHomeWords = CoopHomeWords.new()
+## The way home from a co-op game (#3377).
+var coop_home: HubCoopHome = HubCoopHome.new()
 ## The talk microphone's permission, which the Co-op station shows and asks for (#3271).
 var microphone: VoiceMicPermission = null
 
@@ -79,9 +80,9 @@ func attach(rig: Node3D, p_walking: HubWalking = null) -> void:
 func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 	if p_level_start.coop_flown != null:
 		if CoopNextLevel.of(p_level_start.coop_flown) != null:
-			_bank_coop(p_level_start, session)  # On to the run's next level (#2391).
+			coop_home.bank(self, p_level_start, session)  # On to the run's next level (#2391).
 			return false
-		return _home_from_coop(p_level_start, session)
+		return coop_home.home(self, p_level_start, session)
 	if p_level_start.run != null and p_level_start.run.suspended:
 		p_level_start.run.suspended = false
 		level_start = p_level_start
@@ -95,41 +96,6 @@ func open_after(p_level_start: LevelStart, session: LocalSession) -> bool:
 		return false
 	level_start.source = RunLevelEnd.after_session(level_start.run, session)
 	return open_for(level_start.run, config)
-
-
-## The co-op level's end brings the pilot home (#2297): its escape is banked
-## into this pilot's own profile and saved (COOP-5), whether or not the base can
-## open (#3102), the game is left and the base opens on the run as it was.
-func _home_from_coop(p_level_start: LevelStart, session: LocalSession) -> bool:
-	var flight: CoopFlight = p_level_start.coop_flown
-	_bank_coop(p_level_start, session)
-	p_level_start.coop_flown = null
-	var flown: RunWiring = p_level_start.run
-	var back: CoopRejoin = CoopRejoin.after(flight, 0.0)  # Read before the game closes (#2393).
-	CoopLobbyReturn.give_up(flight, flight.end_reason)
-	if flown == null or not open_for(flown):
-		flight.stop()
-		return false
-	CoopLobbyReturn.arrive(flight, coop, coop_words.key(), back)
-	return true
-
-
-## Banks and counts the co-op level's end in this pilot's own profile (COOP-5, #2997): on the
-## way home, and after each escape that goes on to the run's next level
-## (#2391). The profile is saved here, once, because the base may not open after it (#3102).
-func _bank_coop(p_level_start: LevelStart, session: LocalSession) -> void:
-	var flight: CoopFlight = p_level_start.coop_flown
-	level_start = p_level_start
-	var flown: RunWiring = p_level_start.run
-	if flown == null or flown.profile == null or flown.roles == null:
-		return
-	var agreed: Sim = flight.agreed_sim()
-	var problem: String = CoopRunStats.end_level(flight, flown, agreed if agreed != null else session.sim)
-	if problem != "":
-		print("%s co-op banking: %s" % [LOG_PREFIX, problem])
-	coop_words.follow(flight)  # Before the game closes (#3208).
-	run = flown  # A base that never opened knows no run to save yet.
-	save_profile()
 
 
 ## Opens the hub on `p_run`'s profile, crew roles and fitting, with the hub
@@ -242,48 +208,15 @@ func update(paused: bool, head_point: Transform3D, seconds: float = 0.0) -> bool
 	return false
 
 
-## The launch row: saves, discards a waiting run, starts a new run after a
-## suspend, and closes; the caller flies the run's current level.
+## The launch row (`HubLeaving`): saves and closes; the caller flies the run's current level.
 func launch() -> void:
-	save_profile()
-	save_fitting()
-	if level_start != null and level_start.coop != null:
-		close()  # The co-op level is no level of the run: the run waits as it is.
-		print("%s launching a co-op level from the hub" % LOG_PREFIX)
-		return
-	if run.saves != null and run.saves.has_save():
-		print("%s a new run scraps the suspended one" % LOG_PREFIX)
-		if not run.saves.discard():
-			print("%s %s" % [LOG_PREFIX, run.saves.message])
-	HubLaunch.start_run(run, text.model.first_mine if text != null else null)  # Through the door's first mine (#1920).
-	if level_start != null:
-		level_start.source = run.level_source()
-	close()
-	print("%s launching from the hub" % LOG_PREFIX)
+	HubLeaving.launch(self)
 
 
-## The resume row: takes the waiting save and rebuilds the run on it. True,
-## with the hub closed, when the caller should fly the run's level; false,
-## with one logged line, the save discarded and the hub open, otherwise.
+## The resume row (`HubLeaving`): true, with the hub closed, when the caller should
+## fly the suspended run's level; false, with the save discarded and the hub open, otherwise.
 func resume_run() -> bool:
-	var saves: RunSaveStore = run.saves if run != null else null
-	var saved: RunSave = saves.take() if saves != null else null
-	if saved == null or not run.resume(saved):
-		var reason: String = "no save store" if saves == null else (saves.message if saved == null else run.error)
-		print("%s the suspended run cannot resume, discarding it: %s" % [LOG_PREFIX, reason])
-		if saves != null:
-			saves.discard()
-		if text != null:
-			text.model.set_waiting(null)
-			text.move(0)
-		return false
-	save_profile()
-	save_fitting()
-	if level_start != null:
-		level_start.source = run.level_source()
-	close()
-	launching.left()
-	return true
+	return HubLeaving.resume(self)
 
 
 ## Hands the stations the aiming hand's ray in the room's space; a controller
