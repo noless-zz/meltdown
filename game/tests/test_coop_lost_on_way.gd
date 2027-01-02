@@ -1,7 +1,7 @@
 extends RefCounted
 
-## On one network a launched joiner keeps the lobby connection until the host's game has
-## let them in (#3148, MP-8, MP-5), in real time over 127.0.0.1: a headset that answers
+## On one network a launched joiner keeps the lobby connection until the host's game
+## starts (#3148, #3331, MP-8, MP-5), in real time over 127.0.0.1: a headset that answers
 ## nothing while it builds the level is waited for, one that crashed is named once ENet
 ## gives its connection up, and the launches still go out one at a time in ship order.
 
@@ -54,7 +54,7 @@ func test_a_crashed_pilot_is_named_once_enet_gives_them_up() -> String:
 	return ""
 
 
-func test_three_joiners_get_their_launch_in_turn_and_leave_the_lobby_once_in() -> String:
+func test_three_joiners_get_their_launch_in_turn_and_leave_the_lobby_at_the_start() -> String:
 	var team: CoopWaitingTeam = CoopWaitingTeam.new()
 	var problem: String = ""
 	for turn: int in [1, 2, 3]:
@@ -70,7 +70,7 @@ func test_three_joiners_get_their_launch_in_turn_and_leave_the_lobby_once_in() -
 		team.fly_on(200)
 		var lobby: CoopLobbyHost = team.flights[0].coop.lobby
 		for player: int in [1, 2, 3]:
-			if lobby.holds(player) != (player >= turn) or lobby.lost_on_way(player):
+			if not lobby.holds(player) or lobby.lost_on_way(player):
 				problem = "on pilot %d's turn the lobby holds pilot %d: %s, lost: %s" % [turn + 1, player + 1,
 					lobby.holds(player), lobby.lost_on_way(player)]
 			if player > turn and team.stations[player].flight != null:

@@ -44,7 +44,9 @@ extends RefCounted
 ## 18: no layout changed here, but the card in CARD and RENEW has a new one (#3371).
 ## 19: no layout changed, but a launched joiner stays in the lobby until the game has let
 ## them in (#3148); a host would take an older build, which leaves at once, for gone.
-const VERSION: int = 19
+## 20: they stay until the first level starts, GATHER can say that there is none after all,
+## and the launch names the room-code seat's phase (#3331).
+const VERSION: int = 20
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3
@@ -164,7 +166,9 @@ static func decode(bytes: PackedByteArray) -> Dictionary:
 		POSE:
 			CoopLobbyPoseMessages.read(reader, message)
 		GATHER:
-			message["on"] = CoopLobbyWire.read_byte(reader) == 1
+			var gather: int = CoopLobbyWire.read_byte(reader)
+			message["on"] = gather == CoopLobbyGather.ON
+			message["home"] = gather == CoopLobbyGather.HOME
 			message["reason"] = CoopLobbyWire.read_text(reader, 2, 65535)
 		DEAL:
 			CoopLobbyDealMessages.read(reader, message)

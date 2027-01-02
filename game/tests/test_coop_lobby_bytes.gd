@@ -13,8 +13,8 @@ const WRITTEN: Dictionary[String, String] = {
 	"not ready": "020a00",
 	"state": "030a030102050201010101034e6f610a70756c73652c7261696c0300020104d798d79c00",
 	"refused": "040a040066756c6c",
-	"launch": "050afeffffffffffffffcb04fb711f01000005010102000464656570020900000074756e696e67207b7d010000007822c8",
-	"first launch": "050a01000000000000000200000000000000000000000101000000610000",
+	"launch": "050afeffffffffffffffcb04fb711f01000005010102000464656570020900000074756e696e67207b7d010000007822c803",
+	"first launch": "050a0100000000000000020000000000000000000000010100000061000001",
 	"shaft": "060a020464656570",
 	"results": "070a63000000000000000200010201030204636f696c701101000b73637261705f706c617465030000000100010100",
 	"where": "080a0300286bee",
@@ -24,6 +24,7 @@ const WRITTEN: Dictionary[String, String] = {
 	"pose": "0b0c0201ffffe803fa0030f8fffdf7dfd4fe70fe0cfefefff75f000000000000fffdf7df",
 	"gather": "0c0e010000",
 	"no launch": "0c0e0003006e6f74",
+	"no game": "0c140203006e6f74",
 	"deal open": "0d10000000000003",
 	"deal side": "0d10010201000002050000000104636f696c701101000106726967676572020848692e205965732e",
 	"deal empty side": "0d10010100000001010000000000",
@@ -91,6 +92,7 @@ func _messages() -> Dictionary[String, PackedByteArray]:
 	var players: Array[CoopLobbyPlayer] = [first, second]
 	var launch: CoopLaunch = CoopLaunch.new(-2, 1234567890123, ["tuning {}", "x"], 5, true)
 	launch.game_port = 51234
+	launch.seat_phase = 3
 	launch.start_index = 1
 	launch.start_shafts = ["", "deep"]
 	var results: CoopResults = CoopResults.new(99)
@@ -111,6 +113,7 @@ func _messages() -> Dictionary[String, PackedByteArray]:
 		"renew": CoopLobbyMessages.encode_renew("x", PackedByteArray([5, 255])),
 		"gather": gather.message(),
 		"no launch": called_off.message(),
+		"no game": CoopLobbyGather.encode(CoopLobbyGather.HOME, "not"),
 		"join": CoopLobbyMessages.encode_join("טל", "tuning {}"),
 		"ready": CoopLobbyMessages.encode_ready(true),
 		"not ready": CoopLobbyMessages.encode_ready(false),
@@ -163,6 +166,8 @@ func _encoded_again(message: Dictionary) -> PackedByteArray:
 		CoopLobbyMessages.GATHER:
 			var gather: CoopLobbyGather = CoopLobbyGather.new()
 			gather.turn(message["on"], message["reason"])
+			if message["home"]:
+				return CoopLobbyGather.encode(CoopLobbyGather.HOME, gather.refusal)
 			return gather.message()
 	return PackedByteArray()
 

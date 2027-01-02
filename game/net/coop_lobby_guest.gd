@@ -117,31 +117,42 @@ func renew(ship: String, card: PackedByteArray) -> void:
 		_host.send(0, CoopLobbyMessages.encode_renew(ship, lobby.cards.bytes_of(lobby.my_id)), ENetPacketPeer.FLAG_RELIABLE)
 
 
-## After the launch, as often as there is a frame: answers the host, which then knows that
-## this player is still on the way into the game (#3148). What the host says counts no more.
+## After the launch, as often as there is a frame until the game starts: answers the host,
+## which then knows that this player is still on the way (#3148), and hears from them when
+## there is no game after all (`CoopLobbyGather.failure`, #3331).
 func keep_open() -> void:
 	while _connection != null:
-		var type: int = _connection.service(0)[0]
+		var event: Array = _connection.service(0)
+		var type: int = event[0]
 		if type == ENetConnection.EVENT_NONE or type == ENetConnection.EVENT_ERROR:
 			return
-		if type == ENetConnection.EVENT_RECEIVE:
-			_host.get_packet()
+		if type == ENetConnection.EVENT_DISCONNECT:
+			_end(HOST_CLOSED)
+		elif type == ENetConnection.EVENT_RECEIVE:
+			var bytes: PackedByteArray = _host.get_packet()
+			if event[3] != NetVoice.CHANNEL and (lobby.apply(bytes) != "" or lobby.refusal != ""):
+				_end(HOST_CLOSED)
 
 
-## Leaves the lobby because the game has let this player in.
-func move_on() -> void:
-	_close(CoopLobbyWay.MOVED_ON)
+func is_open() -> bool:
+	return _connection != null
+
+
+## This pilot is home again from a launch without the game (#3331), and back in the lobby.
+## The host is told, unless it was the host who said so.
+func come_home() -> void:
+	if lobby.launched == null or not _host.is_active():
+		return
+	lobby.call_off("")
+	_host.send(0, CoopLobbyGather.encode(CoopLobbyGather.HOME, ""), ENetPacketPeer.FLAG_RELIABLE)
+	_connection.flush()
 
 
 func stop() -> void:
-	_close(0)
-
-
-func _close(data: int) -> void:
 	if _connection == null:
 		return
 	if _host != null and _host.is_active():
-		_host.peer_disconnect(data)
+		_host.peer_disconnect()
 		_connection.flush()
 	_connection.destroy()
 	_connection = null

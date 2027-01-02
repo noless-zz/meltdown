@@ -14,9 +14,10 @@ extends RefCounted
 ##
 ## A code join carries the lobby and then the game over one seat (#2297):
 ## `phases` is 2, the seat's first phase reaches the lobby's port and its
-## second `game_port`. A joiner moving on closes its lobby connection and opens
-## one to the game; the lobby dropping a joiner then keeps its seat. Every later
-## level adds a phase and moves `game_port`. A player who rejoined on one took a
+## second `game_port`. A joiner keeps the lobby's connection beside the game's until
+## the first level starts (#3331); the lobby dropping a joiner keeps its seat. Every later
+## level adds a phase and moves `game_port`, as does a launch that led to no game
+## (`call_off`). A player who rejoined on one took a
 ## new seat and is some phases behind the others (#3117), so what frees a seat
 ## is which game dropped the joiner (`_is_current_game`), not the seat's phase.
 
@@ -35,8 +36,10 @@ var phases: int = 1
 var game_port: int = 0
 
 var _first_port: int = 0
-## Seat to its `_Seat`.
+## Seat to its newest `_Seat`.
 var _seats: Dictionary[int, _Seat] = {}
+## Seat to its connection to the lobby, once it also has one to the game (#3331).
+var _lobby_seats: Dictionary[int, _Seat] = {}
 ## Seat to what puts its parted packets back together (#3047); kept while the
 ## seat moves from the lobby to the game.
 var _assemblers: Dictionary[int, RelayAssembler] = {}
@@ -67,7 +70,7 @@ func _init(host_room: RoomClient, first_port: int) -> void:
 
 ## Number of seats with a local connection.
 func joiners() -> int:
-	return _seats.size()
+	return _numbers().size()
 
 
 ## Passes everything waiting both ways; call it as often as the game polls.
@@ -78,21 +81,34 @@ func poll() -> void:
 	room.relayed.clear()
 	for gone: int in room.left_seats:
 		_close(gone, false)
+		_close_lobby(gone)
 		_assemblers.erase(gone)
 		_let_go.erase(gone)
 	room.left_seats.clear()
+	for number: int in _lobby_seats.keys():
+		_poll_seat(number, _lobby_seats[number])
 	for number: int in _seats.keys():
-		_poll_seat(number)
+		_poll_seat(number, _seats[number])
 	room.poll()
 
 
-## Sends `packet` to every joiner whose seat is still on its first connection, the lobby's,
+## The launch led to no game (#3331). The lobby goes on and the next launch's game gets a
+## phase of its own, so what a joiner still sends to this one never reaches it. Call it
+## before the game closes: the joiners it drops then keep their seats.
+func call_off() -> void:
+	for number: int in _numbers():
+		_let_go[number] = phases - 1
+	phases += 1
+	game_port = 0
+
+
+## Sends `packet` to every joiner whose seat still has its first connection, the lobby's,
 ## as if it came from there; whether there was one. The caller's next poll, or the close of
 ## the room, sends it on.
 func tell_lobby(packet: PackedByteArray) -> bool:
 	var told: bool = false
-	for number: int in _seats:
-		if _seats[number].phase == 0:
+	for number: int in _numbers():
+		if _lobby_seats.has(number) or _seats[number].phase == 0:
 			for part: PackedByteArray in RelayFrames.parts(0, 0, packet):
 				room.relay_send(number, part)
 			told = true
@@ -100,8 +116,15 @@ func tell_lobby(packet: PackedByteArray) -> bool:
 
 
 func stop() -> void:
-	for number: int in _seats.keys():
+	for number: int in _numbers():
 		_close(number, false)
+		_close_lobby(number)
+
+
+func _numbers() -> Array[int]:
+	var numbers: Array[int] = _seats.keys()
+	numbers.append_array(_lobby_seats.keys().filter(func(number: int) -> bool: return not _seats.has(number)))
+	return numbers
 
 
 func _port(phase: int) -> int:
@@ -114,23 +137,32 @@ func _to_game(number: int, framed: PackedByteArray) -> void:
 		if unwrapped.has("error"):
 			error = "seat %d: %s" % [number, unwrapped["error"]]
 		return
-	var phase: int = unwrapped["phase"]
-	if phase >= phases or (phase <= _let_go.get(number, -1) and phase < RelayFrames.MAX_PHASE):
-		return
-	var seat: _Seat = _seats.get(number)
-	if seat != null and phase < seat.phase:
-		return  # Late from a phase the joiner has left.
-	if seat != null and phase > seat.phase:
-		_close(number, false, CoopLobbyWay.MOVED_ON)  # Its seat stays.
-		seat = null
+	var seat: _Seat = _seat_for(number, unwrapped["phase"])
 	if seat == null:
-		seat = _open(number, phase)
-		if seat == null:
-			return
+		return
 	if seat.connected:
 		_pass_to_game(seat.peer, unwrapped["channel"], unwrapped["packet"])
 	else:
 		seat.waiting.append([unwrapped["channel"], unwrapped["packet"]])
+
+
+## The connection for what seat `number` sends in `phase`, opened when it is its first;
+## null when that goes nowhere.
+func _seat_for(number: int, phase: int) -> _Seat:
+	if phase == 0 and _lobby_seats.has(number):
+		return _lobby_seats[number]
+	var seat: _Seat = _seats.get(number)
+	if seat != null and phase == seat.phase:
+		return seat
+	if phase >= phases or (phase <= _let_go.get(number, -1) and phase < RelayFrames.MAX_PHASE):
+		return null
+	if seat != null and phase < seat.phase:
+		return null  # Late from a phase the joiner has left.
+	if seat != null and seat.phase == 0:
+		_lobby_seats[number] = seat  # Until the lobby or the joiner lets it go.
+	elif seat != null:
+		_close(number, false)  # Its seat stays.
+	return _open(number, phase)
 
 
 func _open(number: int, phase: int) -> _Seat:
@@ -160,8 +192,7 @@ func _connect(number: int, seat: _Seat) -> bool:
 	return true
 
 
-func _poll_seat(number: int) -> void:
-	var seat: _Seat = _seats[number]
+func _poll_seat(number: int, seat: _Seat) -> void:
 	if seat.connection == null:
 		if _port(seat.phase) == 0 or not _connect(number, seat):
 			return
@@ -185,11 +216,15 @@ func _poll_seat(number: int) -> void:
 		elif type == ENetConnection.EVENT_DISCONNECT:
 			# Its last packets have been passed on. The game flown now dropped this
 			# joiner and the seat goes; the lobby, the run's door or the game of the
-			# level before letting it go keeps it for the game that follows.
-			var release: bool = _is_current_game(seat)
+			# level before letting it go keeps it for the game that follows, as does a
+			# lobby that still has them (#3331).
+			if _lobby_seats.get(number) == seat:
+				_close_lobby(number)
+				return
+			var release: bool = _is_current_game(seat) and not _lobby_seats.has(number)
 			_close(number, release)
 			if not release:
-				_let_go[number] = seat.phase
+				_let_go[number] = maxi(_let_go.get(number, 0), seat.phase)
 			return
 	seat.connection.flush()
 
@@ -204,17 +239,26 @@ func _pass_to_game(peer: ENetPacketPeer, channel: int, packet: PackedByteArray) 
 	peer.send(channel, packet, RelayFrames.flags_for(channel))
 
 
-## `data` is the ENet disconnect data the lobby or game reads.
-func _close(number: int, release: bool, data: int = 0) -> void:
+func _close_lobby(number: int) -> void:
+	if _lobby_seats.has(number):
+		_disconnect(_lobby_seats[number])
+		_lobby_seats.erase(number)
+
+
+static func _disconnect(seat: _Seat) -> void:
+	if seat.connection == null:
+		return
+	if seat.peer != null and seat.peer.is_active():
+		seat.peer.peer_disconnect()
+		seat.connection.flush()
+	seat.connection.destroy()
+
+
+func _close(number: int, release: bool) -> void:
 	if not _seats.has(number):
 		return
-	var seat: _Seat = _seats[number]
+	_disconnect(_seats[number])
 	_seats.erase(number)
-	if seat.connection != null:
-		if seat.peer != null and seat.peer.is_active():
-			seat.peer.peer_disconnect(data)
-			seat.connection.flush()
-		seat.connection.destroy()
 	if release:
 		_let_go.erase(number)  # The next joiner in this seat starts afresh.
 		room.release_seat(number)

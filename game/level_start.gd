@@ -240,10 +240,10 @@ func _fly_coop(world: Node3D, input: ShipInputSource) -> LocalSession:
 	coop = null
 	coop_flown = flight
 	source = flight.level_path()
-	var problem: String = "the co-op level could not be built"
-	var session: LocalSession = session_for(world, source, input)
+	var problem: String = CoopLobbyReturn.called_off(flight)  # While the launch played (#3331).
+	var session: LocalSession = session_for(world, source, input) if problem == "" else null
 	if session == null:
-		flight.stop()
+		problem = CoopLobbyReturn.give_up(flight, problem if problem != "" else "the co-op level could not be built")
 		LevelSwitch.show_tunnel(world, TUNNEL_OFFSET)
 		session = hand_loadout(tunnel_session(input))
 	else:

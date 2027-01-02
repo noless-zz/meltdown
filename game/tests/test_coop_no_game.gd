@@ -2,8 +2,8 @@ extends RefCounted
 
 ## A co-op game that cannot be opened or joined brings the pilot home (#3100, MP-8,
 ## MP-1, RUN-7), on the run's first level and on a later one: the base opens with the
-## reason on the Co-op station, whoever is on the other end reads that the host closed
-## the game, the solo run is untouched, and what earlier escapes banked stays. Two
+## reason on the Co-op station, whoever is on the other end reads it too, in the lobby they
+## all are in again after a first level (#3331), the solo run is untouched, and what earlier escapes banked stays. Two
 ## pilots at their bases over 127.0.0.1 (`CoopShaftPilots`).
 
 const TEAM_SEED: int = 3100
@@ -30,7 +30,7 @@ func test_a_host_whose_first_level_cannot_open_is_home_with_the_reason() -> Stri
 		team._frame(0, false)
 		problem = _home(team, 0, flight, PORT_TAKEN)
 	if problem == "":
-		problem = _lobby_closed(team, SOON)
+		problem = _in_lobby(team, SOON, PORT_TAKEN)
 	if problem == "" and before != [_solo(team, 0), _solo(team, 1)]:
 		problem = "a solo run changed from %s to %s" % [before, [_solo(team, 0), _solo(team, 1)]]
 	team.stop()
@@ -44,14 +44,15 @@ func test_a_launch_the_lobby_refuses_closes_the_game_and_goes_home() -> String:
 	var before: String = _solo(team, 0)
 	var problem: String = CoopBasePilot.launch_together(team.pilots[0], team.pilots[1])
 	var flight: CoopFlight = team.pilots[0].hub.coop.flight
+	var refusal: String = ""
 	if problem == "":
 		flight.lobby_host.lobby.launched = null  # The launch is asked for again, by a player not ready.
 		flight.lobby_host.set_ready(false)
-		var refusal: String = flight.lobby_host.lobby.launch_problem()
+		refusal = flight.lobby_host.lobby.launch_problem()
 		team._frame(0, false)
 		problem = _home(team, 0, flight, refusal)
 	if problem == "":
-		problem = _lobby_closed(team, SOON)
+		problem = _in_lobby(team, SOON, refusal)
 	if problem == "" and _solo(team, 0) != before:
 		problem = "the solo run changed from %s to %s" % [before, _solo(team, 0)]
 	team.stop()
@@ -122,9 +123,9 @@ func test_a_joiner_who_cannot_join_the_second_level_keeps_what_level_one_banked(
 	return problem
 
 
-## A pilot from another home hears it at once too, and in the same words (#3142), though
-## the room goes with the lobby.
-func test_a_joiner_by_room_code_does_not_wait_in_the_lobby() -> String:
+## A pilot from another home hears it at once too, and in the same words. The room stays
+## open with the lobby (#3331).
+func test_a_joiner_by_room_code_reads_it_in_the_lobby() -> String:
 	var service: RoomService = RoomService.new(RoomRegistry.new(TEAM_SEED))
 	if service.start(0, "127.0.0.1") != OK:
 		return "the room server did not start: %s" % service.error
@@ -143,13 +144,10 @@ func test_a_joiner_by_room_code_does_not_wait_in_the_lobby() -> String:
 		var relay: CoopRelay = flight.relay
 		team._frame(0, false)
 		problem = _home(team, 0, flight, PORT_TAKEN)
-		var station: CoopStation = team.pilots[1].hub.coop
-		if problem == "" and not _until(func() -> bool: return station.join_problem != "", frame, SOON):
-			problem = "the joiner still waits in the lobby"
-		if problem == "" and station.join_problem != CoopLobbyGuest.HOST_CLOSED:
-			problem = "the joiner reads \"%s\"" % station.join_problem
-		if problem == "" and (relay == null or service.registry.open_rooms() != 0):
-			problem = "the host's room stayed open"
+		if problem == "":
+			problem = _in_lobby(team, SOON, PORT_TAKEN, frame)
+		if problem == "" and (relay == null or team.pilots[0].hub.coop.relay != relay or service.registry.open_rooms() != 1):
+			problem = "the host's room did not stay open"
 	team.stop()
 	service.stop()
 	taken.destroy()
@@ -223,12 +221,21 @@ static func _home(team: CoopShaftPilots, player: int, flight: CoopFlight, reason
 	return ""
 
 
-## "" when the joiner in the lobby reads within `frames` that the host closed the game.
-static func _lobby_closed(team: CoopShaftPilots, frames: int) -> String:
+## "" when the joiner in the lobby reads `reason` within `frames`, and both are in it, not ready.
+static func _in_lobby(team: CoopShaftPilots, frames: int, reason: String, frame: Callable = Callable()) -> String:
 	var station: CoopStation = team.pilots[1].hub.coop
-	if not _until(func() -> bool: return station.join_problem != "", func() -> void: team._frame(1, false), frames):
-		return "the joiner still waits in the lobby"
-	return "" if station.join_problem == "the host closed the game" else "the joiner reads \"%s\"" % station.join_problem
+	var both: Callable = func() -> void:
+		team._frame(0, false)
+		team._frame(1, false)
+	if not _until(func() -> bool: return station.ended != "", frame if frame.is_valid() else both, frames):
+		return "the joiner still waits for the launch"
+	if not team.station_text(1).begins_with(NEVER + reason):
+		return "the joiner reads \"%s\"" % team.station_text(1)
+	for pilot: CoopBasePilot in team.pilots:
+		var lobby: CoopLobby = pilot.hub.coop.lobby
+		if lobby == null or lobby.players.size() != 2 or lobby.players.any(func(one: CoopLobbyPlayer) -> bool: return one.ready):
+			return "the lobby is %s" % ("closed" if lobby == null else lobby.describe())
+	return ""
 
 
 ## What must not change: the run waiting at the base and the whole profile.
