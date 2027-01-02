@@ -135,7 +135,7 @@ func test_it_stays_the_slowest_and_longest_lived() -> String:
 
 
 ## The Workbench's card reads the weapon files: against a fitted Slug Thrower it
-## says the heavier shell and the slower fire.
+## says the heavier and broader shell and the slower fire.
 func test_the_card_shows_the_change() -> String:
 	var hub: HubText = Stations._hub(Stations._rich_profile())
 	hub.model.parts = HubPartInfo.load_shipped()
@@ -143,5 +143,5 @@ func test_the_card_shows_the_change() -> String:
 	var shown: Dictionary = {}
 	for entry: Dictionary in HubCardCompare.changes(hub.model, MORTAR)[HubCardCompare.FITTED]:
 		shown[entry["key"]] = [entry["before"], entry["after"]]
-	var expected: Dictionary = {"damage": [30.0, 50.0], "rate": [1.5, 1.0]}
+	var expected: Dictionary = {"damage": [30.0, 50.0], "shot_radius": [0.0, 0.4], "rate": [1.5, 1.0]}
 	return "" if shown == expected else "the card says %s, expected %s" % [shown, expected]

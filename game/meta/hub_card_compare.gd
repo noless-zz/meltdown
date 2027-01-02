@@ -12,7 +12,8 @@ extends RefCounted
 ##   bare ship file against the ship file with only this part.
 ## - A weapon or secondary is compared with the weapon in the slot it would
 ##   take (the slot it already holds, else the first of its kind) as fitted now
-##   (`Fitting.loadout`) and as the ship file has it.
+##   (`Fitting.loadout`) and as the ship file has it. A number only one of the
+##   two has is 0 for the other (`HubPartInfo.beside`, #3304).
 ## - A module is compared with any fitted module, or the ship file's own,
 ##   that gives the same number.
 ##
@@ -141,7 +142,10 @@ static func _weapon_sides(model: HubModel, upgrade: UpgradeDef) -> Array[Diction
 	var stock_loadout: Dictionary = model.ship_data.get(ShipTuning.LOADOUT_KEY, {})
 	var now: Dictionary = _weapon_numbers(model, _slot_weapon(now_loadout, kind, slot))
 	var stock: Dictionary = _weapon_numbers(model, _slot_weapon(stock_loadout, kind, slot))
-	return [now, stock, after, after, after]
+	var beside_now: Dictionary = HubPartInfo.beside(after, now)
+	var beside_stock: Dictionary = HubPartInfo.beside(after, stock)
+	return [HubPartInfo.beside(now, after), HubPartInfo.beside(stock, after), HubPartInfo.beside(beside_now, beside_stock),
+		beside_now, beside_stock]
 
 
 static func _module_sides(model: HubModel, upgrade: UpgradeDef) -> Array[Dictionary]:
