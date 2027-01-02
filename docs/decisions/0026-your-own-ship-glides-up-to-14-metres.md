@@ -2,7 +2,7 @@
 
 Date: 2026-12-28. Chosen by the lane-c Builder run for #3160 (MP-6, MP-8, CMF-8) within that issue's
 acceptance criteria. It replaces the size of 8 m chosen in #2959 for the own ship. The owner may change the
-number. **Since #3255 the size is 15 m; see the end.**
+number. **Since #3381 the size is 22 m; see the end.**
 
 ## Decision
 
@@ -53,3 +53,44 @@ The longest glide without the afterburner takes 1.6 s instead of 1.5 s, and one 
   at 5 and 150 ms with cuts of 0.9 to 5 s none did; the furthest was 14.9 m. A larger size would hide it, but the
   cause is the second correction.
 - With the afterburner held into the cut, one jump is still possible, as before.
+
+## Added on 2027-01-02 (#3381): 22 m
+
+The size is **22 m** now, and the largest the file may say is 22 instead of 20. The rare jump named above is gone.
+
+**What happens.** The first burst puts the ship back and the glide begins. Until the second one comes the headset
+flies on from there, for up to 60 ticks more, while the host's ship drifts to a stop. The second correction holds
+all of that. Worked out without a network, for every length of the two bursts and the gap:
+
+| Flown flat out, no afterburner | One answer | Two bursts |
+| --- | --- | --- |
+| The ship as it is | 11.2 m | 15.3 m |
+| With `torsion_drive` | 13.5 m | 19.4 m |
+| With `coldfire_nozzle` | 14.6 m | 21.6 m |
+
+21.6 m is the end of it: with longer bursts or a longer gap the headset waits and the host's ship stands. 20 m was
+not enough. One real flight on a busy machine had its bursts 43 ticks apart and jumped by 21 m.
+
+**Flown over a real connection:** the Coldfire Nozzle, 75 and 150 ms one way, cuts of 1 to 1.12 s, 128 flights each time.
+
+| | 15 m | 22 m |
+| --- | --- | --- |
+| Quiet machine | 12 jumped, by 15.1 to 15.2 m | 0 jumped |
+| Busy machine | 2 jumped, by 14.9 and 21.2 m | 0 and 0 jumped (flown twice) |
+
+**Why not wait with the correction until the backlog is in.** The 12 on the quiet machine came at 75 ms, most of them in
+a single step: the headset flew a few ticks more while it worked the answer out. Waiting does not help those, it has the
+pilot fly the wrong place for longer, and it costs them time before the ship listens again.
+
+**Price.** A glide of the full 22 m takes 2.5 s, where 15 m took 1.7 s. In that time the pilot flies a ship that is
+really some metres away. It happens only where the view used to jump. When the ship listens again has not changed.
+
+**A repair is put right at once, however near.** Until now only its distance told it from a correction, so one within 15 m
+of the wreck glided, and 22 m would have taken in more of them. `ClientPrediction` now says when the agreed game brought
+a destroyed ship back. A tow moves the pod and not the ship, and a rejoin starts in its place, as before.
+
+**What is left.**
+
+- With the afterburner held into the cut the ship can be 21 m off after one answer, 24 m with the Coldfire Nozzle, and
+  31 and 35 m after two bursts. Over 22 m it jumps.
+- Three bursts, each about half a second or more from the next, can leave the Coldfire Nozzle 28 m off. No flight did.

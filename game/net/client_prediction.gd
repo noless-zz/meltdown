@@ -53,6 +53,8 @@ var reflown: int = 0
 
 ## How far corrections moved the own ship since `take_moved` was last called.
 var _moved: Vector3 = Vector3.ZERO
+## The agreed game had the own ship destroyed since it was last shown flying.
+var _agreed_lost: bool = false
 ## Own inputs not yet agreed, by tick.
 var _own_inputs: Dictionary[int, ShipInput] = {}
 ## Each ship's input as the host last applied it: the guess for other ships.
@@ -110,7 +112,8 @@ func can_sample(agreed_tick: int) -> bool:
 
 
 ## How far corrections moved the own ship since the last call, metres; for what
-## is drawn only (`OwnShipShift`, #2959).
+## is drawn only (`OwnShipShift`, #2959). Infinite once a repair brought the ship back
+## (#2301): that is no correction, and nothing glides from the wreck, however near (#3381).
 func take_moved() -> Vector3:
 	var moved: Vector3 = _moved
 	_moved = Vector3.ZERO
@@ -139,6 +142,7 @@ func apply_own(input: ShipInput) -> void:
 ## The agreed sim has moved on; `applied` are the inputs of its last tick.
 func on_agreed(agreed: Sim, applied: Array[ShipInput]) -> void:
 	_guess.assign(applied)
+	_agreed_lost = _agreed_lost or agreed.ships[own_ship].is_destroyed()
 	if _first.has(agreed.tick):
 		largest_error_m = maxf(largest_error_m,
 				_first[agreed.tick].distance_to(agreed.ships[own_ship].position))
@@ -193,6 +197,11 @@ func _take_refly() -> void:
 	SimSnapshot.hand_over(_refly, predicted)
 	var after: ShipState = predicted.ships[own_ship]
 	_moved += after.position - before.position
+	if not after.is_destroyed():
+		# A loss that was only guessed, and was not so, glides like any other wrong guess.
+		if _agreed_lost and before.is_destroyed():
+			_moved = Vector3.INF
+		_agreed_lost = false
 	if predicted.tick != before_tick:
 		return
 	var jump: float = before.position.distance_to(after.position)
