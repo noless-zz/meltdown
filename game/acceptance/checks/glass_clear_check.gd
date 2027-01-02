@@ -16,9 +16,15 @@ extends RefCounted
 ## the glass on, both must stay within `MAX_CHANGE` of glass off. The step
 ## message prints both numbers for every preset.
 ##
+## A cockpit is built in one step of `AcceptanceDrawnBase` and drawn in the next: in
+## the frame that builds it, it is not yet where it belongs, and two pictures
+## without any glass are always equal (#3407). So glass that changes no pixel of the
+## judged area fails too. A preset without glass is named and not judged on that.
+##
 ## Hiding the glass only hides a view node, and the preset in force before is
-## restored, so the simulation never notices (ARC-3, MP-2; the step's
-## `final_hash`). Off a display that draws, the check is skipped.
+## restored, also when the step is cut short, so the simulation never notices
+## (ARC-3, MP-2; the step's `final_hash`). Off a display that draws, the check is
+## skipped.
 
 const CHECK: String = "glass_clear"
 ## Glass on may differ from glass off by at most this fraction (#1459).
@@ -38,42 +44,76 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
+
+
+## Builds and draws each preset's cockpit over drawn frames, before the judge.
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin(CHECK, runner, frames)
+	var comfort: ComfortWiring = runner.main.get("comfort") as ComfortWiring
+	if base.problem != "" or comfort == null or comfort.cockpit_frame == null:
+		return  # The judge says what is missing.
+	var build: Callable = func(number: int) -> String:
+		runner.main.call("set_comfort_preset", number)
+		return ""
+	var before: int = comfort.number
+	frames.on_end(func() -> void:
+		if comfort.number != before:
+			build.call(before))
+	var steps: Array[Callable] = []
+	for number: int in PRESETS:
+		steps.append(build.bind(number))
+		steps.append(_draw_pair.bind(base, comfort, number, "%s_preset%d" % [step.id, number]))
+	steps.append(build.bind(before))
+	base.run(frames, steps)
+
+
+## Notes the pair of pictures of the cockpit that stands, preset `number`'s.
+static func _draw_pair(base: AcceptanceDrawnBase, comfort: ComfortWiring, number: int, shot_name: String) -> String:
+	var main: Node = base.runner.main
+	var camera: Camera3D = main.get_viewport().get_camera_3d() if main.is_inside_tree() else null
+	base.measured["preset_%d" % number] = measure_frame(comfort.cockpit_frame, base.runner.screenshots.grab, camera,
+		base.runner.screenshots.dir.path_join(CHECK), shot_name)
+	return ""
+
+
 static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
 	if not runner.flown():
 		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var comfort: ComfortWiring = main.get("comfort") as ComfortWiring
+	var comfort: ComfortWiring = runner.main.get("comfort") as ComfortWiring
 	if comfort == null or comfort.cockpit_frame == null:
 		return [AcceptanceReport.RESULT_FAIL, "the scene has no cockpit frame"]
-	var camera: Camera3D = main.get_viewport().get_camera_3d() if main.is_inside_tree() else null
-	var before: int = comfort.number
-	var folder: String = runner.screenshots.dir.path_join(CHECK)
+	var drawn: Array = AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+	if drawn[0] != AcceptanceReport.RESULT_PASS:
+		return drawn
+	return verdict(measurements, step.required)
+
+
+## The verdict on the pairs noted in `measurements`, one for each preset.
+static func verdict(measurements: Dictionary, required: bool) -> Array:
 	var lines: PackedStringArray = []
 	var faults: PackedStringArray = []
 	for number: int in PRESETS:
-		main.call("set_comfort_preset", number)
-		var shot_name: String = "%s_preset%d" % [step.id, number]
-		var pair: Dictionary = measure_frame(comfort.cockpit_frame, runner.screenshots.grab, camera, folder, shot_name)
+		var pair: Dictionary = measurements["preset_%d" % number]
 		if pair.has("skipped"):
-			main.call("set_comfort_preset", before)
-			return [AcceptanceReport.RESULT_FAIL if step.required else AcceptanceReport.RESULT_SKIPPED,
+			return [AcceptanceReport.RESULT_FAIL if required else AcceptanceReport.RESULT_SKIPPED,
 				"nothing drawn to judge: %s" % pair["skipped"]]
-		measurements["preset_%d" % number] = pair
 		var line: String = "preset %d %s" % [number, describe(pair)]
 		lines.append(line)
 		if not passes(pair):
 			faults.append(line)
-	main.call("set_comfort_preset", before)
 	var limits: String = "glass on within %d%% of glass off" % roundi(MAX_CHANGE * 100.0)
 	if not faults.is_empty():
-		return [AcceptanceReport.RESULT_FAIL, "the glass changes the view: %s (%s)" % ["; ".join(faults), limits]]
+		return [AcceptanceReport.RESULT_FAIL, "the glass changes the view or is not seen: %s (%s)" % ["; ".join(faults), limits]]
 	return [AcceptanceReport.RESULT_PASS, "%s (%s)" % ["; ".join(lines), limits]]
 
 
 ## Draws `frame`'s view with its glass shown and hidden, saves both pictures
 ## under `folder` as `<shot_name>_glass_on.png` and `_glass_off.png`, and returns the
 ## numbers of both: `mean_on`, `mean_off`, `contrast_on`, `contrast_off`,
-## `mean_change`, `contrast_change`, `shot_on`, `shot_off`. Returns `skipped`
+## `mean_change`, `contrast_change`, `glass_seen` (the share of the judged pixels the
+## glass changed), `shot_on`, `shot_off`. Returns `skipped`
 ## with the reason when `grab` gives no picture. The glass is left as found.
 static func measure_frame(frame: CockpitFrame, grab: Callable, camera: Camera3D, folder: String,
 		shot_name: String) -> Dictionary:
@@ -83,33 +123,65 @@ static func measure_frame(frame: CockpitFrame, grab: Callable, camera: Camera3D,
 	if glass != null:
 		glass.visible = false
 	var off: Variant = _draw_and_grab(grab)
+	var pair: Dictionary = _numbers(frame, on, off, camera, folder, shot_name)
 	if glass != null:
 		glass.visible = was_visible
+	return pair
+
+
+static func _numbers(frame: CockpitFrame, on: Variant, off: Variant, camera: Camera3D, folder: String,
+		shot_name: String) -> Dictionary:
 	if not on is Image or not off is Image:
 		return {"skipped": str(off) if not off is Image else str(on)}
 	var area: Rect2i = canopy_rect(frame, camera, (on as Image).get_size())
 	var lit_on: Dictionary = stats(on as Image, area)
 	var lit_off: Dictionary = stats(off as Image, area)
-	var pair: Dictionary = {"glass_built": glass != null, "area": [area.position.x, area.position.y,
+	var pair: Dictionary = {"glass_built": frame.part("Glass") != null, "area": [area.position.x, area.position.y,
 		area.size.x, area.size.y], "mean_on": lit_on["mean"], "mean_off": lit_off["mean"],
 		"contrast_on": lit_on["contrast"], "contrast_off": lit_off["contrast"],
 		"mean_change": change(float(lit_on["mean"]), float(lit_off["mean"])),
-		"contrast_change": change(float(lit_on["contrast"]), float(lit_off["contrast"]))}
+		"contrast_change": change(float(lit_on["contrast"]), float(lit_off["contrast"])),
+		"glass_seen": changed_share(on as Image, off as Image, area)}
 	pair["shot_on"] = _save(on as Image, folder, "%s_glass_on.png" % shot_name)
 	pair["shot_off"] = _save(off as Image, folder, "%s_glass_off.png" % shot_name)
 	return pair
 
 
-## True when both numbers of `pair` stay within `MAX_CHANGE`.
+## True when both numbers of `pair` stay within `MAX_CHANGE` and its glass, if any, is seen.
 static func passes(pair: Dictionary) -> bool:
+	if pair["glass_built"] and float(pair["glass_seen"]) <= 0.0:
+		return false
 	return absf(float(pair["mean_change"])) <= MAX_CHANGE and absf(float(pair["contrast_change"])) <= MAX_CHANGE
 
 
 ## "mean 0.210 on, 0.205 off (+2.4%), contrast ..." for the step message.
 static func describe(pair: Dictionary) -> String:
-	return "mean %.3f on, %.3f off (%+.1f%%), contrast %.3f on, %.3f off (%+.1f%%)" % [
+	var seen: String = "has no glass"
+	if pair["glass_built"]:
+		seen = "glass changes %.1f%% of the pixels" % (float(pair["glass_seen"]) * 100.0) if float(pair["glass_seen"]) > 0.0 \
+			else "its glass changes no pixel: it is not in the picture"
+	return "mean %.3f on, %.3f off (%+.1f%%), contrast %.3f on, %.3f off (%+.1f%%), %s" % [
 		float(pair["mean_on"]), float(pair["mean_off"]), float(pair["mean_change"]) * 100.0,
-		float(pair["contrast_on"]), float(pair["contrast_off"]), float(pair["contrast_change"]) * 100.0]
+		float(pair["contrast_on"]), float(pair["contrast_off"]), float(pair["contrast_change"]) * 100.0, seen]
+
+
+## The share, 0 to 1, of `area`'s pixels that differ at all between two pictures of one size.
+static func changed_share(one: Image, other: Image, area: Rect2i) -> float:
+	var clipped: Rect2i = area.intersection(Rect2i(Vector2i.ZERO, one.get_size()))
+	if clipped.size.x <= 0 or clipped.size.y <= 0 or one.get_size() != other.get_size():
+		return 0.0
+	var parts: Array[Image] = [one.get_region(clipped), other.get_region(clipped)]
+	for part: Image in parts:
+		if part.is_compressed():
+			part.decompress()
+		part.convert(Image.FORMAT_RGB8)
+	var a: PackedByteArray = parts[0].get_data()
+	var b: PackedByteArray = parts[1].get_data()
+	var changed: int = 0
+	for at: int in range(0, a.size(), 3):
+		if a[at] != b[at] or a[at + 1] != b[at + 1] or a[at + 2] != b[at + 2]:
+			changed += 1
+	return float(changed) / float(clipped.get_area())
 
 
 ## How far `on` is from `off`, as a signed fraction of `off` (at least `MIN_BASE`).

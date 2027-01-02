@@ -11,7 +11,6 @@ const SUITES_DIR: String = "res://acceptance/suites"
 const LEFT: Dictionary[String, String] = {
 	"coop_watch": "the frames it flies first only bring the picture of the mine to the room's screen; the menu opened a step before",
 	"gate_lip": "walls and a gate; no words in view",
-	"glass_clear": "its cockpit is missing whole, not only the words, and what it judges has to change with it: #3407",
 	"guide_lights_brighter": "it changes the strips of light only, and saves no picture",
 	"guide_lights_drawn": "it moves only the renderer's camera, and the mine has no words",
 	"hazards_look": "rocks, a door and a fire; no words in view",
