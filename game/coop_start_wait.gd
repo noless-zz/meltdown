@@ -8,9 +8,9 @@ extends RefCounted
 ## On the level the team was launched on the host is told whom it waited for, by the number
 ## `CoopStartSign` showed, and as soon as it is known that they will not come
 ## (#3101). A pilot by room code keeps one relay seat from the lobby into the
-## game, so a seat gone after the launch means they are gone. On this network a
-## pilot keeps the lobby connection until the game has let them in, so there its
-## going tells the same (#3148, `CoopLobbyWay`).
+## game, so a seat gone after the launch means they are gone. A pilot keeps the
+## lobby connection until the game starts, so its going tells the same (#3148,
+## `CoopLobbyWay`), and by it a joiner hears why there will be no game (#3331).
 
 ## How long a seat must stay gone before the pilot whose turn it is counts as
 ## gone: a pilot already in the game, or not launched yet, is reported by the
@@ -39,8 +39,10 @@ func problem(flight: CoopFlight, now_msec: int) -> String:
 	var waited_msec: int = now_msec - _from_msec
 	if flight.is_host():
 		return _host_problem(flight, now_msec, waited_msec)
-	var wait_msec: int = CoopFlight.START_WAIT_MSEC if _launched_here(flight) else CoopFlight.NEXT_WAIT_MSEC
-	var why: String = flight.coop.join_problem()
+	var wait_msec: int = CoopFlight.START_WAIT_MSEC if launched_here(flight) else CoopFlight.NEXT_WAIT_MSEC
+	var why: String = CoopLobbyReturn.called_off(flight)
+	if why == "":
+		why = flight.coop.join_problem()
 	if why == "" and flight.coop.client.disconnected:
 		why = "the host closed the game before it started"
 	if why == "" and waited_msec >= wait_msec + CoopFlight.JOINER_EXTRA_WAIT_MSEC:
@@ -54,7 +56,7 @@ func _host_problem(flight: CoopFlight, now_msec: int, waited_msec: int) -> Strin
 		return "%s left before the level started" % _pilot(_lobby_index(coop.lobby.lobby, coop.lobby.left_before_launch))
 	if coop.host != null and coop.host.error != "":
 		return "%s left before the level started" % _pilot(_dropped(coop.host))
-	if not _launched_here(flight):
+	if not launched_here(flight):
 		return ""  # A next level starts without them (`CoopHandoff`, #2957).
 	# A room nobody came through may fail: the team on this network flies on.
 	if _seats > 0 and coop.relay != null and coop.relay.problem() != "":
@@ -68,7 +70,7 @@ func _host_problem(flight: CoopFlight, now_msec: int, waited_msec: int) -> Strin
 
 ## Whether the team came to `flight`'s level from the lobby, not from the level
 ## before: the run's first, or the one a kept run is flown on from (#3207).
-static func _launched_here(flight: CoopFlight) -> bool:
+static func launched_here(flight: CoopFlight) -> bool:
 	return flight.level_index == (flight.coop_run.launched_at if flight.coop_run != null else 0)
 
 

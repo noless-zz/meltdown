@@ -40,6 +40,8 @@ static func open(flight: CoopFlight, header: Replay, input: ShipInputSource) -> 
 			why = flight.lobby_host.lobby.refusal
 		else:
 			CoopRunRelaunch.name_level(flight.lobby_host.lobby.launched, run)
+			if flight.relay != null:
+				flight.lobby_host.lobby.launched.seat_phase = flight.relay.host.phases - 1
 			coop.lobby = flight.lobby_host  # Hands the launch to each joiner in turn, then closes.
 			flight.lobby_host = null
 	return why

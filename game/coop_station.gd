@@ -126,8 +126,11 @@ func rows() -> Array[Dictionary]:
 
 
 ## The tiles under the rows (#2702, `CoopStationTiles`): the lobby's slots and
-## room code, or the pad's colours; `selected` is the selected row's action.
+## room code, or the pad's colours; `selected` is the selected row's action. None while the
+## lobby says why a launch led to no game: the words need their room, until the next press (#3331).
 func drawing(selected: String = "") -> Dictionary:
+	if ended != "" and _screen == CoopStationRows.LOBBY:
+		return {}
 	return rows_maker.drawing(_screen, pad, lobby, hosting, room_code, selected)
 
 
@@ -142,16 +145,16 @@ func press(action: String) -> String:
 func poll(seconds: float) -> void:
 	_seconds += seconds
 	CoopStationRejoin.poll(self, _seconds, seconds)
-	if relay != null and CoopStationRelay.follow(self, _seconds):
-		_screen = CoopStationRows.JOINING
+	if relay != null:
+		CoopStationRelay.follow(self, _seconds)
 	cards.follow(self)
 	if lobby_host != null and lobby_host.poll(_seconds):
 		changed = true
-	if guest != null and guest.poll(_seconds):
-		changed = true
-		CoopStationGuest.follow(self)
-	if guest != null and guest.lobby.launched != null:
-		CoopStationGuest.follow(self)  # The launch can come with no other change.
+	if guest != null:
+		var news: bool = guest.poll(_seconds)
+		changed = changed or news
+		if news or guest.lobby.launched != null or guest.lobby.gather.failure != "":  # These two can come alone.
+			CoopStationGuest.follow(self)
 	if microphone.poll(_screen == CoopStationRows.LOBBY, _seconds):
 		changed = true
 	if lan_watch.poll(lan, _screen == CoopStationRows.MENU, _seconds):  # #2701.

@@ -99,7 +99,13 @@ func rows(screen: String, lan: Array[Dictionary] = [], pad: CoopCodePad = null, 
 		TYPING:
 			return _typing(pad if pad != null else CoopCodePad.new())
 		LOBBY:
-			return _lobby(lobby if lobby != null else CoopLobby.new(), hosting, room_code, muted, no_server, kept)
+			var shown: Array[Dictionary] = _lobby(lobby if lobby != null else CoopLobby.new(), hosting, room_code, muted,
+				no_server, kept)
+			if ended != "":  # A launch led to no game (#3331): why, and Ready under it, where the selection starts.
+				var ready: Array[Dictionary] = shown.filter(func(row: Dictionary) -> bool: return row["action"] == READY)
+				shown = shown.filter(func(row: Dictionary) -> bool: return row["action"] != READY)
+				shown = [_row(ended_words, "", false, {"reason": ended})] as Array[Dictionary] + ready + shown
+			return shown
 		JOINING:
 			var game: String = joining if joining.contains(":") else colours.names_of(RoomColours.of_code(joining))
 			var asked: Dictionary = _row("joining", "", false, {"game": game})

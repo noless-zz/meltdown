@@ -31,6 +31,8 @@ var card_offered: bool = false
 var _connection: ENetConnection = null
 var _ids: Dictionary[ENetPacketPeer, int] = {}
 var _name: String = ""
+var _beacon_address: String = ""
+var _beacon_port: int = 0
 var _launch_order: CoopLobbyLaunchOrder = CoopLobbyLaunchOrder.new()
 ## Who is on the way from the launch into the game (#3148).
 var _way: CoopLobbyWay = CoopLobbyWay.new()
@@ -54,6 +56,8 @@ func start(name: String, ship: String, listen_port: int = 0, address: String = "
 	if lobby.my_id == 0:
 		return lobby.refusal
 	_name = name
+	_beacon_address = beacon_address
+	_beacon_port = beacon_port
 	_connection = ENetConnection.new()
 	var result: Error = _connection.create_host_bound(address, listen_port, PEERS, CoopLobbyPoses.CHANNELS)
 	if result != OK:
@@ -98,7 +102,7 @@ func poll(now: float, in_game: int = -1) -> bool:
 			if event[3] != NetVoice.CHANNEL or not lobby.voice.pass_on(lobby, _ids, peer, bytes):
 				_moved = CoopLobbyIntake.hear(lobby, _ids, _deal_table, peer, bytes) or _moved
 		elif type == ENetConnection.EVENT_DISCONNECT:
-			_left(peer, event[2])
+			_left(peer)
 	_moved = lobby.set_base(lobby.my_id, lobby.poses.here(lobby)) or _moved
 	var changed: bool = lobby.describe() != before
 	if changed:
@@ -174,6 +178,22 @@ func launch(run_seed: int, level_seed: int, game_port: int = 0, levels: int = 0)
 	return launched
 
 
+## The launch led to no game because of `why` (#3331): the lobby goes on with everyone who
+## still has their connection, those on their way into the game included, and they are
+## told. Their connections keep the patience of `CoopLobbyWay`: one may be building the level now.
+func call_off(why: String) -> void:
+	lobby.call_off(why)
+	left_before_launch = ""
+	for player: CoopLobbyPlayer in lobby.players.duplicate():
+		if player.id != lobby.my_id and not _ids.values().has(player.id):
+			lobby.leave(player.id)
+	for peer: ENetPacketPeer in _ids:
+		CoopLobbyPost.send(peer, CoopLobbyGather.encode(CoopLobbyGather.HOME, why))
+	CoopLobbyPost.state(lobby, _ids)
+	beacon.start(_announcement(), _beacon_address, _beacon_port)
+	_connection.flush()
+
+
 ## How many joiners are connected.
 func joiner_count() -> int:
 	return _ids.size()
@@ -184,9 +204,10 @@ func holds(index: int) -> bool:
 	return _ids.values().has(lobby.players[index].id)
 
 
-## Whether the joiner at `index` went after their launch without reaching the game (#3148).
+## Whether the joiner at `index` went after their launch (#3148), or came home from it.
 func lost_on_way(index: int) -> bool:
-	return _way.is_lost(lobby.players[index].id)
+	var id: int = lobby.players[index].id
+	return _way.is_lost(id) or lobby.gather.is_home(id)
 
 
 ## Closes the lobby; joiners see a disconnect.
@@ -219,14 +240,13 @@ func hand_over() -> ENetConnection:
 	return connection
 
 
-func _left(peer: ENetPacketPeer, data: int) -> void:
+func _left(peer: ENetPacketPeer) -> void:
 	if not _ids.has(peer):
 		return
 	var id: int = _ids[peer]
-	# A launched player leaves the lobby once they are in the game; one that goes
-	# before will never reach it, and it then cannot start.
+	# A launched player stays until the game starts; without one that goes before, it cannot.
 	if lobby.launched != null and _launch_order.was_sent(id):
-		_way.left(id, data)
+		_way.left(id)
 	elif lobby.launched != null and left_before_launch == "":
 		for player: CoopLobbyPlayer in lobby.players:
 			if player.id == id:

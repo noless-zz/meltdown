@@ -86,6 +86,13 @@ func problem() -> String:
 	return ""
 
 
+## Host: the launch led to no game (#3331). Call it before the game closes.
+func call_off() -> void:
+	game_port = 0
+	if host != null:
+		host.call_off()
+
+
 func poll() -> void:
 	if host != null:
 		host.poll()

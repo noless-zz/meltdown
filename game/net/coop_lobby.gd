@@ -164,6 +164,15 @@ func launch(run_seed: int, level_seed: int, levels: int = 0) -> CoopLaunch:
 	return launched
 
 
+## The launch led to no game because of `why` (#3331): everything is as before it, but
+## nobody is ready, so that the next one waits for everyone.
+func call_off(why: String) -> void:
+	launched = null
+	for player: CoopLobbyPlayer in players:
+		player.ready = false
+	gather.fail(why)
+
+
 ## Host: the players as a client with id `your_id` should see them.
 func state_message(your_id: int = 0) -> PackedByteArray:
 	return CoopLobbyMessages.encode_state(players, your_id, friendly_fire, kept_level, kept_levels)
@@ -199,7 +208,10 @@ func apply(bytes: PackedByteArray) -> String:
 			if find(message["id"]) != null:
 				cards.renew(message["id"], message["card"])
 		CoopLobbyMessages.GATHER:
-			gather.turn(message["on"], message["reason"])
+			if message["home"]:
+				call_off(message["reason"])
+			else:
+				gather.turn(message["on"], message["reason"])
 		CoopLobbyMessages.DEAL:
 			deal_desk.hear(message)
 		_:

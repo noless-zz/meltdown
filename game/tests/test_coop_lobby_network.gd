@@ -189,12 +189,12 @@ func test_a_player_leaving_before_their_launch_is_named() -> String:
 	if problem == "" and not _polled(host, guests, 1, func() -> bool: return first.lobby.launched != null):
 		problem = "Tal's launch never came"
 	if problem == "":
-		first.move_on()  # As the game does once it has let them in.
+		first.stop()
 		_polled(host, [second], 1, func() -> bool: return host.joiner_count() == 1)
 		if host.left_before_launch != "":
-			problem = "Tal leaving with a launch read as a drop: %s" % host.left_before_launch
-		elif host.lost_on_way(1) or host.holds(1) or not host.holds(2):
-			problem = "Tal went on to the game: lost %s, held %s, Ori held %s" % [
+			problem = "Tal leaving with a launch read as one without: %s" % host.left_before_launch
+		elif not host.lost_on_way(1) or host.holds(1) or not host.holds(2):
+			problem = "Tal went on the way to the game: lost %s, held %s, Ori held %s" % [
 				host.lost_on_way(1), host.holds(1), host.holds(2)]
 	if problem == "":
 		second.stop()
