@@ -39,6 +39,8 @@ var _connection: ENetConnection = null
 var _server: ENetPacketPeer = null
 ## Sent as soon as ENet reports the connection.
 var _first: PackedByteArray = PackedByteArray()
+## Whether this host asked the server to close its room.
+var _closing: bool = false
 
 
 ## How patient the connection to the server is with a cut (#3031).
@@ -122,15 +124,19 @@ func close_room() -> void:
 	if _server != null:
 		_send(RoomMessages.encode_close())
 		_connection.flush()
+		_closing = true
 	code = ""
 	_first = PackedByteArray()
 
 
-## Disconnects; a host's room closes with it.
+## Disconnects; a host's room closes with it. Not right behind a `close_room`: ENet throws
+## away what a peer sent and nobody has read yet once its disconnect arrives, and the server
+## reads its socket only 20 times a second. So it would lose the close, and what went to the
+## seats before it (#3142). The server drops the connection itself then.
 func stop() -> void:
 	if _connection == null:
 		return
-	if _server != null and _server.is_active():
+	if _server != null and _server.is_active() and not _closing:
 		_server.peer_disconnect()
 		_connection.flush()
 	_connection.destroy()
@@ -148,6 +154,7 @@ func _open(server_address: String, server_port: int, first: PackedByteArray) -> 
 	relayed.clear()
 	left_seats.clear()
 	disconnected = false
+	_closing = false
 	_first = first
 	_connection = ENetConnection.new()
 	var result: Error = _connection.create_host(1, RelayFrames.LANES)

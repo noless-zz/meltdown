@@ -122,8 +122,8 @@ func test_a_joiner_who_cannot_join_the_second_level_keeps_what_level_one_banked(
 	return problem
 
 
-## A pilot from another home hears it at once too: the room goes with the lobby. The
-## relay speaks before the lobby does, so the words name the server.
+## A pilot from another home hears it at once too, and in the same words (#3142), though
+## the room goes with the lobby.
 func test_a_joiner_by_room_code_does_not_wait_in_the_lobby() -> String:
 	var service: RoomService = RoomService.new(RoomRegistry.new(TEAM_SEED))
 	if service.start(0, "127.0.0.1") != OK:
@@ -146,7 +146,7 @@ func test_a_joiner_by_room_code_does_not_wait_in_the_lobby() -> String:
 		var station: CoopStation = team.pilots[1].hub.coop
 		if problem == "" and not _until(func() -> bool: return station.join_problem != "", frame, SOON):
 			problem = "the joiner still waits in the lobby"
-		if problem == "" and not station.join_problem.contains("closed the connection"):
+		if problem == "" and station.join_problem != CoopLobbyGuest.HOST_CLOSED:
 			problem = "the joiner reads \"%s\"" % station.join_problem
 		if problem == "" and (relay == null or service.registry.open_rooms() != 0):
 			problem = "the host's room stayed open"

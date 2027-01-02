@@ -6,6 +6,10 @@ extends RefCounted
 ## fitted ship, and keeps `lobby` as the host last said, the launch included.
 ## Holds no nodes and runs only when `poll` is called (ARC-1).
 
+## What a joiner reads when the host closes the lobby. By room code the host's relay says
+## it, as the joiner's own connection ends at the relay (`CoopRelay.stop`, #3142).
+const HOST_CLOSED: String = "the host closed the game"
+
 var lobby: CoopLobby = CoopLobby.new()
 ## Why this player is not in the lobby: refused by the host, the host gone or
 ## never reached. Empty while connecting or in.
@@ -74,7 +78,7 @@ func poll(now: float = 0.0) -> bool:
 			elif lobby.refusal != "":
 				_end(lobby.refusal)
 		elif type == ENetConnection.EVENT_DISCONNECT:
-			_end("the host closed the game" if _connected else "the game could not be reached")
+			_end(HOST_CLOSED if _connected else "the game could not be reached")
 	if _connection != null:
 		_send_card()
 		_send_pose()
