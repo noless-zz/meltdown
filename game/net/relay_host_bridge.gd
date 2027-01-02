@@ -86,6 +86,19 @@ func poll() -> void:
 	room.poll()
 
 
+## Sends `packet` to every joiner whose seat is still on its first connection, the lobby's,
+## as if it came from there; whether there was one. The caller's next poll, or the close of
+## the room, sends it on.
+func tell_lobby(packet: PackedByteArray) -> bool:
+	var told: bool = false
+	for number: int in _seats:
+		if _seats[number].phase == 0:
+			for part: PackedByteArray in RelayFrames.parts(0, 0, packet):
+				room.relay_send(number, part)
+			told = true
+	return told
+
+
 func stop() -> void:
 	for number: int in _seats.keys():
 		_close(number, false)

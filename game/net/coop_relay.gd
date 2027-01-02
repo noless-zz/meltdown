@@ -93,8 +93,13 @@ func poll() -> void:
 		join.poll()
 
 
+## Gives up the room or the seat. The lobby closes with a room that still works, and the
+## joiners in it are told so first: otherwise all they would notice is that the server
+## dropped them (#3142). A room that failed leaves the lobby open on the host's network.
 func stop() -> void:
 	if host != null:
+		if problem() == "" and host.tell_lobby(CoopLobbyMessages.encode_refused(CoopLobbyGuest.HOST_CLOSED)):
+			host.room.close_room()
 		host.stop()
 		host.room.stop()
 	if join != null:

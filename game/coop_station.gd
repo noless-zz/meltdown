@@ -142,7 +142,7 @@ func press(action: String) -> String:
 func poll(seconds: float) -> void:
 	_seconds += seconds
 	CoopStationRejoin.poll(self, _seconds, seconds)
-	if relay != null and CoopStationRelay.follow(self):
+	if relay != null and CoopStationRelay.follow(self, _seconds):
 		_screen = CoopStationRows.JOINING
 	cards.follow(self)
 	if lobby_host != null and lobby_host.poll(_seconds):
