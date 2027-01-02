@@ -152,6 +152,8 @@ func step_coop(seconds: float) -> void:
 	if coop == null or text == null:
 		return
 	coop.poll(seconds)
+	if level_start != null and level_start.coop != null and level_start.coop.lobby_guest != null:
+		level_start.coop.lobby_guest.keep_open()  # While the launch plays, before the level is built (#3148).
 	gather.step(self, seconds)
 	coop.changed = coop.deals.follow(self) or coop.changed  # An agreed list and the saves (#3336).
 	if not coop.changed and not coop.deals.draw_due:

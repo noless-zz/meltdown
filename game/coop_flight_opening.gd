@@ -22,6 +22,8 @@ static func open(flight: CoopFlight, header: Replay, input: ShipInputSource) -> 
 		coop.rejoin_token = flight.rejoin.token
 	elif flight.kept_ship >= 0:
 		coop.take_ship(flight.kept_ship, flight.kept_token)
+	coop.lobby_guest = flight.lobby_guest
+	flight.lobby_guest = null
 	var why: String = coop.open(header, input, "*", flight.listen_port, flight.previous) if flight.is_host() \
 		else coop.join(header, input, flight.address, flight.launched.game_port)
 	if why == "" and flight.is_host():
