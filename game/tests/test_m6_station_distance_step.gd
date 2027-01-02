@@ -4,14 +4,16 @@ extends RefCounted
 ## lane-a's `m6/stations` part: on preset 1 a lost run opens the home base,
 ## the stick hops the pilot through every station's place, and from each the
 ## lower screen is at least the places file's distance from the eye, with a
-## picture of the terminal at each. Headless, the pictures are noted as
-## skipped and never fail the step.
+## picture of the terminal at each, whose words stood before it was taken
+## (#3303). Headless, the pictures are noted as skipped and never fail the step.
 
 const SUITE_PATH: String = "res://acceptance/suites/m6.json"
 const PART_PATH: String = "res://acceptance/suites/m6/stations.json"
 const STEP_ID: String = "station_distance"
 ## The idle replay, the destroyed screen's fade, the restart and the hops.
 const FRAME_LIMIT: int = 20000
+
+var _words: PictureWordsStood = null
 
 
 func test_the_step_measures_every_place_on_preset_1() -> String:
@@ -28,9 +30,12 @@ func test_the_step_measures_every_place_on_preset_1() -> String:
 		for id: Variant in measured:
 			if problem == "" and float(measured[id]) < places.lower_screen_min - 0.001:
 				problem = "%s's screen is %.3f m away" % [id, float(measured[id])]
-		for shot: Variant in (step["measurements"].get("screenshots", {}) as Dictionary).values():
-			if problem == "" and DisplayServer.get_name() == "headless" and not str(shot).begins_with("skipped"):
-				problem = "a headless run claims a screenshot: %s" % shot
+		if problem == "":
+			problem = _words.problem(places.places.size())
+		for id: String in places.order():
+			var shot: String = str(step["measurements"].get("screenshot_%s" % id, "none"))
+			if problem == "" and DisplayServer.get_name() == "headless" and not shot.begins_with("skipped station_distance_%s.png" % id):
+				problem = "a headless run says of the picture at %s: %s" % [id, shot]
 		if problem == "" and (runner.main.get("hub") as HubWiring).is_open():
 			problem = "the check left the hub open"
 	_done(runner)
@@ -64,9 +69,11 @@ func _run() -> AcceptanceRunner:
 	main.get_node("XRRig").call("build")
 	main.call("_ready")
 	runner.setup(main, suites, null)
+	_words = PictureWordsStood.new(runner)
 	var frames: int = 0
 	while not runner.finished and frames < FRAME_LIMIT:
 		runner.process_frame()
+		_words.frame_ended()
 		frames += 1
 	return runner
 

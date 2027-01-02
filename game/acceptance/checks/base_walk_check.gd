@@ -13,7 +13,8 @@ extends RefCounted
 ## would, to the seat, through the doorway into the tavern, and back to the
 ## seat (`ROUTE`). Every frame his eye must stay at the seat's height and his
 ## body on the floor, and no hop may cover the view. A screenshot
-## `<step id>_<point>.png` is saved at each point; one that cannot be taken is
+## `<step id>_<point>.png` is saved at each point, in the step after the leg so
+## that it has its words (`AcceptanceDrawnBase`, #3303); one that cannot be taken is
 ## noted and never fails the step. Whether walking is comfortable stays
 ## human-checked.
 
@@ -39,56 +40,51 @@ static func judges() -> Dictionary[String, Callable]:
 	return {CHECK: _judge}
 
 
-static func _judge(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
-	return judge_route(step, runner, measurements, ROUTE)
+static func frame_work() -> Dictionary[String, Callable]:
+	return {CHECK: _start}
 
 
-## The check's whole run, walking `route` ([[name, plan point]]) instead of
-## `ROUTE`: `base_walk_reach` walks round the ship this way (#2538).
-static func judge_route(step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary, route: Array[Array]) -> Array:
-	if not runner.flown():
-		return [AcceptanceReport.RESULT_FAIL, "no replay was flown"]
-	var main: Node = runner.main
-	var level_start: LevelStart = main.get("level_start") as LevelStart
-	var hub: HubWiring = main.get("hub") as HubWiring
-	if level_start == null or hub == null or level_start.run == null or not level_start.run.active():
-		return [AcceptanceReport.RESULT_FAIL, "the scene flies no run"]
-	_remove_scratch()
-	level_start.run.store = ProfileStore.new(PROFILE_FILE)
-	level_start.run.ship.fittings = FittingStore.new(FITTING_FILE)
-	var verdict: Array = ROOM_CHECK.judge_open_room(main, hub, measurements)
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		var arrival: String = ROOM_CHECK.wait_for_arrival(main, hub)
-		if arrival != "":
-			verdict = [AcceptanceReport.RESULT_FAIL, arrival]
-	if verdict[0] == AcceptanceReport.RESULT_PASS:
-		verdict = judge_walk(main, hub, measurements, func(point: String) -> String:
-			return LAYOUT_CHECK._screenshot(runner, "%s_%s" % [step.id, point]), route)
-	if hub.is_open():
-		hub.close()
-	_remove_scratch()
-	return verdict
+static func _start(step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook) -> void:
+	start_route(CHECK, step, runner, frames, ROUTE)
 
 
-## Walks `route` with the sticks; `shoot` takes a point's picture. [result, message].
-static func judge_walk(main: Node, hub: HubWiring, measurements: Dictionary, shoot: Callable,
-		route: Array[Array] = ROUTE) -> Array:
-	if hub.hop == null or hub.hop.walk == null or hub.stations == null:
-		return [AcceptanceReport.RESULT_FAIL, "the base has no walk"]
-	var shots: Dictionary = {}
-	var reached: Array[String] = []
+static func _judge(_step: AcceptanceStep, runner: AcceptanceRunner, measurements: Dictionary) -> Array:
+	return AcceptanceDrawnBase.judge(CHECK, runner, measurements)
+
+
+## The whole walk of `check` along `route` ([[name, plan point]]), which leaves what it
+## judged for `AcceptanceDrawnBase.judge`: `base_walk_reach` walks round the ship this way (#2538).
+static func start_route(check: String, step: AcceptanceStep, runner: AcceptanceRunner, frames: AcceptanceFrameHook,
+		route: Array[Array]) -> void:
+	var base: AcceptanceDrawnBase = AcceptanceDrawnBase.begin_lost(check, runner, frames, PROFILE_FILE, FITTING_FILE)
+	var steps: Array[Callable] = [base.lose_run, _arrive.bind(base)]
 	for point: Array in route:
-		var problem: String = _walk_to(main, hub, point[1])
-		if problem == "" and point[0] == "tavern" and not _in_tavern(hub):
-			problem = "the tavern point %s is not in the tavern" % point[1]
-		if problem != "":
-			measurements["reached"] = reached
-			return [AcceptanceReport.RESULT_FAIL, "walking to the %s: %s" % [point[0], problem]]
-		reached.append(point[0])
-		shots[point[0]] = shoot.call(point[0])
-	measurements["reached"] = reached
-	measurements["screenshots"] = shots
-	return [AcceptanceReport.RESULT_PASS, "walked %s, upright and on the floor" % " > ".join(reached)]
+		steps.append_array(AcceptancePicture.show_and_take(base, LAYOUT_CHECK.SHOT_FOLDER, "%s_%s.png" % [step.id, point[0]],
+			"screenshot_%s" % point[0], _walk_leg.bind(base, point[0], point[1])))
+	base.run(frames, steps)
+
+
+static func _arrive(base: AcceptanceDrawnBase) -> String:
+	var problem: String = base.arrive()
+	if problem != "":
+		return problem
+	if base.hub.hop == null or base.hub.hop.walk == null or base.hub.stations == null:
+		return "the base has no walk"
+	base.measured["reached"] = [] as Array[String]
+	return ""
+
+
+## Walks to the point `name` of the route with the sticks.
+static func _walk_leg(base: AcceptanceDrawnBase, name: String, point: Vector2) -> String:
+	var problem: String = _walk_to(base.runner.main, base.hub, point)
+	if problem == "" and name == "tavern" and not _in_tavern(base.hub):
+		problem = "the tavern point %s is not in the tavern" % point
+	if problem != "":
+		return "walking to the %s: %s" % [name, problem]
+	var reached: Array[String] = base.measured["reached"]
+	reached.append(name)
+	base.summary = "walked %s, upright and on the floor" % " > ".join(reached)
+	return ""
 
 
 ## Frames of the sticks steering towards `target` until the pilot is there;
@@ -140,10 +136,3 @@ static func _in_tavern(hub: HubWiring) -> bool:
 		if (room["rect"] as Rect2).has_point(hub.hop.walk.position):
 			return true
 	return false
-
-
-static func _remove_scratch() -> void:
-	for path: String in [PROFILE_FILE, FITTING_FILE]:
-		for each: String in [path, SafeFileWrite.temp_path(path)]:
-			if FileAccess.file_exists(each):
-				DirAccess.remove_absolute(each)
