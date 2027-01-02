@@ -15,6 +15,8 @@ var desks: Dictionary[int, CoopLobbyDealDesk]
 var up: Dictionary[int, Array]
 var down: Dictionary[int, Array]
 var now: float
+## For `frame`, oldest first: [when it arrives, whether at the host, player id, bytes].
+var _on_way: Array[Array] = []
 
 
 ## The largest side there can be with the names the game has, `mark` coils on it.
@@ -32,6 +34,7 @@ func begin() -> void:
 	lobby = CoopLobby.new()
 	table = CoopLobbyDealTable.new()
 	now = 0.0
+	_on_way.clear()
 	for id: int in [1, 2, 3]:
 		lobby.join("Pilot %d" % id, CoopLobbyParty.ship())
 		lobby.set_base(id, 1)
@@ -91,3 +94,27 @@ func deliver_all(id: int) -> void:
 func deliver_one(id: int) -> void:
 	if not down[id].is_empty():
 		desks[id].hear(CoopLobbyMessages.decode(down[id].pop_front()))
+
+
+## One frame of 1/72 s as the host and its joiners have it, in `CoopLobbyDealTable.run`'s
+## order: player 1 is the host's own pilot, who waits for no network, and the others'
+## messages take `one_way_s` seconds each way.
+func frame(one_way_s: float) -> void:
+	now += 1.0 / 72.0
+	while not _on_way.is_empty() and _on_way[0][0] <= now:
+		var arrived: Array = _on_way.pop_front()
+		var message: Dictionary = CoopLobbyMessages.decode(arrived[3])
+		if arrived[1]:
+			table.hear(lobby, arrived[2], message)
+		else:
+			desks[arrived[2]].hear(message)
+	send(1)
+	hear_all(1)
+	table_steps()
+	deliver_all(1)
+	for id: int in [2, 3]:
+		for bytes: PackedByteArray in down[id]:
+			_on_way.append([now + one_way_s, false, id, bytes])
+		down[id].clear()
+		for bytes: PackedByteArray in desks[id].take_due(id, now):
+			_on_way.append([now + one_way_s, true, id, bytes])
