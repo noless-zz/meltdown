@@ -4,7 +4,8 @@ extends RefCounted
 ## 0005): after m6's flight, each preset's view is drawn with the cockpit glass
 ## on and off, both pictures saved, and the area seen through the canopy must
 ## keep its mean luminance and contrast within 10 percent. Only the headset
-## draws; here the check's parts are driven with pictures made to order.
+## draws; here the check's parts are driven with pictures made to order. The
+## whole step over frames is in `test_m6_glass_clear_frames.gd`.
 
 const CHECK_SCRIPT: String = "res://acceptance/checks/glass_clear_check.gd"
 const FrameTests := preload("res://tests/test_cockpit_frame.gd")
@@ -105,6 +106,33 @@ func test_a_veil_fails_on_the_contrast() -> String:
 	if check.passes(pair) or float(pair["contrast_change"]) > -0.1:
 		return "a veil judged %s" % pair
 	return ""
+
+
+func test_glass_that_changes_no_pixel_fails_and_says_so() -> String:
+	var same: Image = _ramp(64, 0.1, 0.5)
+	var pair: Dictionary = _measure(same, same, "")[0]
+	var check: GDScript = load(CHECK_SCRIPT)
+	if check.passes(pair) or not check.describe(pair).contains("glass changes no pixel"):
+		return "two equal pictures judged %s: %s" % [check.passes(pair), check.describe(pair)]
+	var other: Image = same.duplicate()
+	other.set_pixel(32, 32, Color.WHITE)
+	pair = _measure(same, other, "")[0]
+	return "" if check.passes(pair) else "one changed pixel judged %s" % pair
+
+
+func test_a_cockpit_without_glass_is_named_and_not_failed_for_it() -> String:
+	var data: Dictionary = FrameTests.valid_data()
+	data["glass_transmission"] = 1.0
+	var frame: CockpitFrame = CockpitFrame.new(CockpitSpec.parse_json(JSON.stringify(data)))
+	var built: bool = frame.part("Glass") != null
+	var check: GDScript = load(CHECK_SCRIPT)
+	var same: Image = _ramp(64, 0.1, 0.5)
+	var pair: Dictionary = check.measure_frame(frame, func() -> Variant: return same, null, "", "test")
+	frame.free()
+	if built:
+		return "a cockpit that lets all light through still has glass; the test shows nothing"
+	return "" if check.passes(pair) and check.describe(pair).contains("has no glass") \
+		else "judged %s: %s" % [check.passes(pair), check.describe(pair)]
 
 
 func test_no_picture_is_skipped_and_leaves_the_glass_shown() -> String:
