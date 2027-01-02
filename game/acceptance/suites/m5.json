@@ -100,7 +100,8 @@
 			"id": "coop_watch",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
-			"checks": ["no_script_errors", "coop_watch"]
+			"checks": ["no_script_errors", "coop_watch"],
+			"time_limit_seconds": 420.0
 		},
 		{
 			"id": "coop_watch_frames",
@@ -117,7 +118,8 @@
 			"id": "coop_talk_sign",
 			"run": 12345,
 			"replay": "res://acceptance/replays/craft_and_fit_idle.replay",
-			"checks": ["no_script_errors", "coop_talk_sign"]
+			"checks": ["no_script_errors", "coop_talk_sign"],
+			"time_limit_seconds": 420.0
 		},
 		{
 			"id": "base_card_shown",

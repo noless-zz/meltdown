@@ -46,6 +46,7 @@ func start() -> String:
 	if error != "":
 		return error
 	clients = [hosted.client]
+	AcceptancePatientWatch.bear([hosted])
 	if _latency_msec > 0 or _loss > 0.0:
 		hosted.condition(_latency_msec, _loss, _link_seed)
 		links = hosted.links

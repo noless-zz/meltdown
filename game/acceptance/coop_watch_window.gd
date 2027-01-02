@@ -67,6 +67,8 @@ func open(flown: Replay) -> HostedCoop:
 		problem = (_game as CoopJoinedGame).begin(flown, source, false)
 	if problem != "":
 		return null
+	if seat == HOST:
+		AcceptancePatientWatch.bear([_game])  # A joiner's game does so itself.
 	for sim: Sim in _sims():
 		if sim.tick != 0:
 			problem = "the game was at tick %d before its first frame" % sim.tick

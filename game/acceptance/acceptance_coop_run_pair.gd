@@ -15,6 +15,9 @@ extends RefCounted
 ##
 ## The co-op flow checker (#2697) gives each side its own scripted pilot and
 ## reads each side's session, the one the scene would draw and feel.
+##
+## A check that draws frames while the two games are up calls `bear_long_frames`
+## once both fly: nobody flies them meanwhile (#3376).
 
 const SHIP_PATH: String = "res://data/ships/default_ship.json"
 ## Polls, a millisecond apart, before a wait gives up.
@@ -152,6 +155,16 @@ func tick() -> void:
 	for flight: CoopFlight in _old + [host, bot]:
 		if flight != null and flight.coop != null:
 			flight.coop.tick()
+
+
+## From here on a drawn frame that takes longer than a game waits costs neither the bot
+## its host nor anyone their connection (`AcceptancePatientWatch`). The bot may be gone.
+func bear_long_frames() -> void:
+	var games: Array[HostedCoop] = [host.coop]
+	if bot != null:
+		AcceptancePatientWatch.over(bot)
+		games.append(bot.coop)
+	AcceptancePatientWatch.bear(games)
 
 
 ## Puts `ship` out of the mine in every sim of the game at one and the same tick,
