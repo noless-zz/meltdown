@@ -14,6 +14,9 @@ extends RefCounted
 ## pilot who changed their side in the meantime does not answer, and that change
 ## takes the other's answer back with the approvals.
 ##
+## The host may have given this pilot a list of another's while their own question was on
+## its way. Each question names the last list they heard of, so the host can tell (#3373).
+##
 ## Holds no lobby, as the lobby holds this; reads no clock (`take_due`, ARC-1).
 
 ## The list being built; null while there is none.
@@ -32,6 +35,10 @@ var _side_due_at: float = -INF
 ## Whether an approval waits for this side to be sent.
 var _approving: bool = false
 var _settling: bool = false
+## Whether the list was closed before the host gave it its number (#3373).
+var _closing: bool = false
+## The number of the last list the host gave this pilot.
+var _last_number: int = 0
 
 
 ## Asks for a list with player `other`; false while there is one, or one is `unsettled`. `deal` is there at
@@ -40,12 +47,13 @@ func open_with(other: int) -> bool:
 	if deal != null or unsettled.has(other):
 		return false
 	_begin(other)
-	_out.append(CoopLobbyDealMessages.encode_open(0, other))
+	_out.append(CoopLobbyDealMessages.encode_open(_last_number, other))
 	return true
 
 
+## Whether the list can be filled and approved.
 func is_open() -> bool:
-	return deal != null and deal.number != 0
+	return deal != null and deal.number != 0 and not _closing
 
 
 ## Whether both have approved and this headset has said it holds the list.
@@ -83,9 +91,12 @@ func approve() -> String:
 
 
 ## Asks to close the list. It stays until the host answers, as the last step of an
-## agreement may be on its way.
+## agreement may be on its way. One without a number yet takes nothing more, and the
+## host is asked as soon as the number comes.
 func close() -> void:
-	if is_open():
+	if deal != null and deal.number == 0:
+		_closing = true
+	elif is_open():
 		_out.append(CoopLobbyDealMessages.encode_close(deal.number, CoopLobbyDeal.CLOSED))
 
 
@@ -112,6 +123,7 @@ func end(reason: int) -> void:
 	if reason == CoopLobbyDeal.AGREED:
 		_agreed.append(deal)
 	deal = null
+	_closing = false
 	_unmark_desk()
 
 
@@ -141,10 +153,7 @@ func hear(message: Dictionary) -> void:
 		post.hear(message)
 		return
 	if what == CoopLobbyDealMessages.OPEN:
-		# The other pilot may have asked first, or a third one while this one asked.
-		if not is_open():
-			_begin(message["id"])
-			deal.number = message["number"]
+		_hear_open(message["number"], message["id"])
 		return
 	if deal == null or message["number"] != deal.number:
 		return
@@ -158,6 +167,21 @@ func hear(message: Dictionary) -> void:
 			_hear_mark(message)
 		CoopLobbyDealMessages.CLOSE:
 			end(message["reason"])
+
+
+## The other pilot may have asked first, or a third one while this one asked.
+func _hear_open(number: int, other: int) -> void:
+	_last_number = number
+	if deal != null and deal.number != 0:
+		return
+	var closing: bool = _closing and deal.other == other
+	if _closing and not closing:
+		end(CoopLobbyDeal.CLOSED)  # The third one's list is not the one that was closed.
+	_begin(other)
+	deal.number = number
+	if closing:
+		close()
+		_closing = true
 
 
 func _hear_mark(message: Dictionary) -> void:
@@ -183,6 +207,7 @@ func _mark(marks: int) -> PackedByteArray:
 func _begin(other: int) -> void:
 	deal = CoopLobbyDeal.new(other)
 	_sent_change = 0
+	_closing = false
 	_unmark_desk()
 
 

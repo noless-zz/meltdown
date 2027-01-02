@@ -46,7 +46,8 @@ extends RefCounted
 ## them in (#3148); a host would take an older build, which leaves at once, for gone.
 ## 20: they stay until the first level starts, GATHER can say that there is none after all,
 ## and the launch names the room-code seat's phase (#3331).
-const VERSION: int = 20
+## 21: no layout changed, but a pilot who asks for a list names the last one they had (#3373).
+const VERSION: int = 21
 const JOIN: int = 1
 const READY: int = 2
 const STATE: int = 3

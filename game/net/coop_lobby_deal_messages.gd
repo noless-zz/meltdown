@@ -5,8 +5,9 @@ extends RefCounted
 ## version that `CoopLobbyMessages` puts before every message:
 ##
 ##   DEAL (both)  what u8, the list's number u32 (0 for none yet), then for
-##     OPEN    id u8 of the other pilot. From a client: they want a list with them.
-##             From the host: they have one.
+##     OPEN    id u8 of the other pilot. From a client: they want a list with them,
+##             and the number is the last list they were given (#3373). From the host:
+##             they have one.
 ##     SIDE    id u8 of the pilot whose side it is, its change u32, the side
 ##             (`CoopLobbyDealSide`). From a client their own, from the host the other's
 ##     MARK    the change of the client's own side u32 and of the other's u32, which

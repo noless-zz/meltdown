@@ -30,6 +30,8 @@ var _next_number: int = 1
 var _now: float = 0.0
 ## Player id to when they last asked for a list.
 var _asked_at: Dictionary[int, float] = {}
+## Player id to the number of the last list they were given.
+var _given: Dictionary[int, int] = {}
 ## Player id to when their second of words began, and how many it has.
 var _said: Dictionary[int, Vector2] = {}
 
@@ -81,7 +83,7 @@ func step(lobby: CoopLobby, now: float) -> void:
 func hear(lobby: CoopLobby, id: int, message: Dictionary) -> void:
 	_close_ended(lobby)  # The team may have been called together since the last step.
 	if message["what"] == CoopLobbyDealMessages.OPEN:
-		_open(lobby, id, message["id"])
+		_open(lobby, id, message["id"], message["number"])
 		return
 	if message["what"] == CoopLobbyDealMessages.WORD:
 		_pass_word(lobby, id, message)
@@ -106,15 +108,17 @@ func hear(lobby: CoopLobby, id: int, message: Dictionary) -> void:
 			_close(deal, CoopLobbyDeal.CLOSED)
 
 
-func _open(lobby: CoopLobby, id: int, other: int) -> void:
-	var already: _Deal = _of(id)
-	if already != null and already.pilots.has(other):
-		return  # Both asked at once: they have the list.
+## Player `id` wants a list with `other`; `heard` is the last one they knew of.
+func _open(lobby: CoopLobby, id: int, other: int, heard: int) -> void:
+	# They were given a list while they asked, as when both ask at once. That one is their
+	# answer, also when it is closed by now: another would come up after they saw it end.
+	if heard < _given.get(id, 0):
+		return
 	var reason: int = CoopLobbyDeal.OPEN
 	var too_soon: bool = _now - _asked_at.get(id, -INF) < ASK_GAP_S
 	if not too_soon:
 		_asked_at[id] = _now
-	if too_soon or already != null or _of(other) != null:
+	if too_soon or _of(id) != null or _of(other) != null:
 		reason = CoopLobbyDeal.BUSY
 	elif lobby.launched != null or lobby.gather.on:
 		reason = CoopLobbyDeal.LEAVING
@@ -129,6 +133,7 @@ func _open(lobby: CoopLobby, id: int, other: int) -> void:
 	_next_number += 1
 	_deals.append(deal)
 	for index: int in 2:
+		_given[deal.pilots[index]] = deal.number
 		outbox.append([deal.pilots[index], CoopLobbyDealMessages.encode_open(deal.number, deal.pilots[1 - index])])
 
 
