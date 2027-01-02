@@ -10,7 +10,7 @@ const SHIP_PATH: String = "res://data/ships/default_ship.json"
 const TO_FULL_SPEED_TICKS: int = 600
 ## The most a drawn ship may move in a tick beyond its own flight.
 const MOST_BEYOND_M: float = 0.152
-## Time for the longest glide, which takes 100 ticks, to end.
+## Time for the longest glide, which takes 147 ticks, to end.
 const FLY_ON_TICKS: int = 150
 ## What the glide covered before #3255.
 const OLD_AT_ONCE_M: float = 14.0
@@ -32,8 +32,8 @@ static func part_named(id: String) -> ShipPartDef:
 
 ## How far apart a cut can bring the two places of a ship with `part` that is flown flat
 ## out: the headset flies on for `MAX_AHEAD` ticks and then waits, while the host, which
-## hears nothing, lets it drift. This is for an answer that comes in one piece; one in
-## two bursts can add a second correction to a glide just begun (record 0026).
+## hears nothing, lets it drift. This is for an answer that comes in one piece;
+## `test_own_ship_shift_bursts.gd` has the one that comes in two, which leaves it further off.
 static func _furthest_apart_m(part: ShipPartDef) -> float:
 	var tuning: ShipTuning = tuning_with(part)
 	var flown: ShipState = ShipState.new()
@@ -91,8 +91,8 @@ func test_a_part_too_fast_for_the_glide_is_caught() -> String:
 	var faster: ShipPartDef = ShipPartDef.new()
 	faster.id = "a_faster_part"
 	faster.kind = "engine"
-	faster.stats = {"max_speed": 1.4, "acceleration": 1.4}
-	return "" if _not_covered(faster, OwnShipShift.new().numbers["at_once_m"]) != "" else "a cruise of 27 m/s passes"
+	faster.stats = {"max_speed": 2.0, "acceleration": 2.0}
+	return "" if _not_covered(faster, OwnShipShift.new().numbers["at_once_m"]) != "" else "a cruise of 39 m/s passes"
 
 
 ## A flight with the Coldfire Nozzle through the longest cut a headset flies on in. The
